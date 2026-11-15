@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 01, 08, 09, 10, 11, 12
+Blocked by: 01, 08, 09, 10, 11, 12, 23
 
 ## Question
 

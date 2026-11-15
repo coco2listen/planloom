@@ -15,10 +15,12 @@ Labels: wayfinder:map
 - 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
 - 页面确认标准：`design/reference/<page>-vN.png` 获用户确认；`design/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
 - ChatGPT 环节：agent 写提示词到 `design/prompts/<page>.md`，用户手动在 ChatGPT 出图，存为 `design/reference/<page>-vN.png`。
-- 产物位置：设计 `design/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 草稿 `skills/<name>/SKILL.md`；research 产出在本地分支 `research/<name>`（无远程，不推送）。
+- 产物位置：设计 `design/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 草稿路径待技术选型确认 ticket 决定（原定 `skills/<name>/` 两个客户端都不读，检索推荐 `.agents/skills/` + `.claude/skills/` 符号链接）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
 
 ## Decisions so far
+
+- [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
 
 ## Not yet specified
 
