@@ -16,10 +16,12 @@ Labels: wayfinder:map
 - 页面确认标准：`design/reference/<page>-vN.png` 获用户确认；`design/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
 - ChatGPT 环节：agent 写提示词到 `design/prompts/<page>.md`，用户手动在 ChatGPT 出图，存为 `design/reference/<page>-vN.png`。
 - 产物位置：设计 `design/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 草稿路径待技术选型确认 ticket 决定（原定 `skills/<name>/` 两个客户端都不读，检索推荐 `.agents/skills/` + `.claude/skills/` 符号链接）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
+- 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
 - 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
 
 ## Decisions so far
 
+- [契约工具链检索](issues/09-research-contract-toolchain.md)：推荐 openapi-generator spring（interfaceOnly）+ orval 双客户端 + Redocly lint + mockmvc 响应校验 + oasdiff 防破坏性变更；`x-mcp-tool` 映射需自建；OAS 3.1 限定子集。
 - [测试与本地运行检索](issues/12-research-testing-local-runtime.md)：推荐 pixelmatch 直接比对设计 PNG（容差实测标定）、SQLite/H2 临时文件库测试无需 Docker、LaunchAgent 自启、Spring Boot 单端口托管前端。
 - [后端技术栈检索](issues/08-research-backend-stack.md)：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，版本列乐观锁 + 幂等键表；同字段冲突需另行设计。
 - [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
