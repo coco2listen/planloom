@@ -15,6 +15,10 @@
 - [Planloom 需求事实清单](../../.scratch/planloom-clarify/assets/requirements-inventory.md)：从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。
 - [Planloom 页面清单与 sitemap](../../.scratch/planloom-clarify/assets/sitemap.md)：Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。
 
+## `.scratch/planloom-clarify/assets/font-probe/`
+
+- [OpenPencil 字体探针（ticket 24 Q12）](../../.scratch/planloom-clarify/assets/font-probe/README.md)：OpenPencil 0.16.0 headless 导出中文的字体探针：PingFang SC 预加载注册脚本、TTC 拆分脚本、渲染截图与已知字体问题。
+
 ## `.scratch/planloom-clarify/issues/`
 
 - [01: 页面清单与页面关系](../../.scratch/planloom-clarify/issues/01-page-inventory.md)：决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。
@@ -33,12 +37,12 @@
 - [14: 数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md)：用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。
 - [15: API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md)：用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。
 - [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。
-- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认。
+- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。
 - [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。
 - [19: 全部页面复现与验收](../../.scratch/planloom-clarify/issues/19-full-replica.md)：用 OpenPencil 复现全部页面，补齐交互状态与 1366×768 布局并定稿。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
 - [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。
 - [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
 - [23: MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md)：用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。
-- [24: 前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md)：确认组件库、样式与主题方案、日计划时间轴自研与否等直接影响核心页面效果图的前端选型，每项一篇 ADR。
+- [24: 前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md)：确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。
 <!-- project-index:end -->

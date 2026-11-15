@@ -1,11 +1,13 @@
 {
   "dirs": {
     "docs/adr": {
-      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分与任务目标归属口径。",
+      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径与前端组件层、时间轴选型。",
       "index": "docs/adr/INDEX.md",
       "items": [
         "docs/adr/0001-business-day-boundary.md",
-        "docs/adr/0002-task-goal-attribution.md"
+        "docs/adr/0002-task-goal-attribution.md",
+        "docs/adr/0003-ui-component-layer-and-token-chain.md",
+        "docs/adr/0004-self-built-mini-timeline.md"
       ],
       "title": "架构决策记录"
     },
@@ -21,6 +23,14 @@
     }
   },
   "docs": {
+    ".scratch/planloom-clarify/assets/font-probe/README.md": {
+      "description": "OpenPencil 0.16.0 headless 导出中文的字体探针：PingFang SC 预加载注册脚本、TTC 拆分脚本、渲染截图与已知字体问题。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "be2e11bddb8085493f28a78d88deb01c0766763edf214ca54355ad8b57e9f2c2",
+      "title": "OpenPencil 字体探针（ticket 24 Q12）",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/assets/requirements-inventory.md": {
       "description": "从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。",
       "index": "docs/.project-index/scratch-INDEX.md",
@@ -137,7 +147,7 @@
       "description": "基于检索结论逐项确认后端、数据库、契约工具链、前端配套库、MCP 与测试方案，每项一篇 ADR。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a5d8f334e3a2103bf1837622bf3eb5a58d8047f83d8f614b2d0bc267d9ce516b",
+      "sha256": "a5cee0f7fd79338e65a0ce25877bbc95ef1e3fe8f7234abfbfba09e1fa5b9d54",
       "title": "13: 技术选型确认",
       "type": "md"
     },
@@ -161,15 +171,15 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "99fc458f24ab6f56e05f737467d64d289a2c8626ead9e4bdfa28705761af0d4a",
+      "sha256": "61a199f6f6d9e7b3f3bdcf139e6441ae7404e99d109f4b4c37bb269658c3a29a",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/17-core-page-replica.md": {
-      "description": "用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认。",
+      "description": "用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5d361805ef9135e25592ae438820df39291e8a4a38fc149603314985fb9b6deb",
+      "sha256": "53b4a7a9364668e4dfcda2fd46e432654e9cfdeda09bb73e9263cc34e8360f0f",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -209,7 +219,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "656b84935a3e13dae6738039e38c4d0e9489696850043f44516b947381abf2a5",
+      "sha256": "741911365a061c2f56ea7d3daf7d5f181ee90e99828a6f1daca0672f72190764",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -222,10 +232,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/24-ui-stack-selection.md": {
-      "description": "确认组件库、样式与主题方案、日计划时间轴自研与否等直接影响核心页面效果图的前端选型，每项一篇 ADR。",
+      "description": "确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "6e1c5857efb72bfd4eb23d9ff6b47a97d6852e0f2f201f12d87a3ea02fcce3d0",
+      "sha256": "868b49c3403af503821f0f3637d4dd74eb4a31831562c22fa66bd882b3d6d63b",
       "title": "24: 前端组件库与 UI 相关选型确认",
       "type": "md"
     },
@@ -233,7 +243,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7187847539b23bb278217f12bc511f7b64307f81156fdb57f4a8be53d29ae97d",
+      "sha256": "313ccd169781a58cdf4de8da5ba1999bdb68e504fb67538d08aa949a1dc9cc94",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -259,6 +269,22 @@
       "parsed": true,
       "sha256": "eb080fed81f3bd7079e6d44b4ac4f9f50e2f7768f4561e368d95072bcab6e1a8",
       "title": "任务可由多个目标共享，投入按发生时的归属统计",
+      "type": "md"
+    },
+    "docs/adr/0003-ui-component-layer-and-token-chain.md": {
+      "description": "决定前端组件层采用 shadcn/ui（Radix）+ Tailwind v4，以 OpenPencil 导出的 token 为唯一主题来源，只做浅色主题并以 PingFang SC 为唯一字体族。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "2b0cd8e05e7e7cb72ec4c1def0758037362f0d7ef6d39e3f7e5eaf76be058fe1",
+      "title": "组件层采用 shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 是唯一主题来源",
+      "type": "md"
+    },
+    "docs/adr/0004-self-built-mini-timeline.md": {
+      "description": "决定 day-plan 的比例缩略时间轴自研、按业务日实际时长定位且不引入 FullCalendar 等日历库。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "5ec135f50354b776b171e3cb5e1b170473c4242e83cefc5b0e67cc9dcea22345",
+      "title": "日计划缩略时间轴自研，不引入日历库",
       "type": "md"
     },
     "docs/agents/domain.md": {

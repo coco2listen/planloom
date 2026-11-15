@@ -10,7 +10,7 @@ Labels: wayfinder:map
 
 - 需求原文：`docs/ideas/ideas.md`（第 3 行：只含最终有效功能，缺失的 F 编号视为已删除）。事实清单与 20 个疑点：[requirements-inventory.md](assets/requirements-inventory.md)，只用于定位，结论必须回到原文核对。
 - 每个 grilling ticket 调用 `grilling` 与 `domain-modeling`；术语落 `GLOSSARY.md`，难以逆转的取舍落 `docs/adr/`。
-- 专项 skill：数据库设计用 `database-schema-designer`；API 用 `api-design` + `contract-first`；设计复现用 `open-pencil`（CLI headless 已验证可建画板、组件并导出 PNG；自动布局画板固定高度需设 `primaryAxisSizingMode = "FIXED"`）；Skill 用 `skill-creator`；MCP 用 `mcp-builder`（只支持 TypeScript/Python，MCP 为独立进程，经 REST 调用 Spring Boot）。
+- 专项 skill：数据库设计用 `database-schema-designer`；API 用 `api-design` + `contract-first`；设计复现用 `open-pencil`（CLI headless 已验证可建画板、组件并导出 PNG；自动布局画板固定高度需设 `primaryAxisSizingMode = "FIXED"`；CLI 读不到系统字体，中文须按 ADR 0003 预加载注册 PingFang SC 并检查文字完整性）；Skill 用 `skill-creator`；MCP 用 `mcp-builder`（只支持 TypeScript/Python，MCP 为独立进程，经 REST 调用 Spring Boot）。
 - 技术前提：前端 React + Vite + TypeScript；后端 Spring Boot；仅 macOS；仅桌面端 1366–1920 宽，设计基准 1440×900；仅简体中文界面，不做 i18n。
 - 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
 - 页面确认标准：`design/reference/<page>-vN.png` 获用户确认；`design/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
@@ -34,6 +34,7 @@ Labels: wayfinder:map
 - [目标与任务模型及可改字段](issues/05-goal-task-model.md)：阶段可选且可并行、里程碑直属目标；任务多目标共享、子任务继承根任务归属、投入按发生时归属统计（ADR 0002）；四类对象状态机，完成/达成只在 Web 由用户确认并可撤销；成果证明逐条只由用户在 Web 记录；列出 Web 可改字段与 MCP 写入权限表，扩充重大操作（目标恢复、规则停用与恢复、历史归属更正）并界定重大路线变更；后端判定可排程；永久删除只在 Web 且有阻断项检查。
 - [作息、规则与复习](issues/06-schedule-rules-review.md)：唯一作息由周模板与整日作息例外组成，初始为「未配置」，只在 Web 修改；作息例外管时段、指定日期规则管时段内安排；规则范围为目标集合 × 业务日期区间，冲突交用户裁决；复习以原任务上的复习序列承载（四态），轮次与到期日由后端从 Web 达标确认推导，D1/D3/D7/D14/D30 为相邻间隔；新增排程冲突类型「不可排程」，发布时重新校验。
 - [HTML 快照与本地服务](issues/07-snapshot-and-service.md)：单个快照文件放在规划空间 `snapshot/`，覆盖 7 个业务日加之后的正式计划，内容为闭合清单，有 10 项触发并与业务事务解耦，永久删除后须处理残留；启动方式为「手动启动」「登录后自动启动」（默认手动、以 macOS 实际配置为准、不自动重启）；`planloom start`/`stop`/`status`；Web 三态连接状态与「结果待核实」；只监听 `127.0.0.1`，Host/Origin/CSRF 防护，MCP 用本机令牌，且不能执行 Web 专属操作。
+- [前端组件库与 UI 相关选型确认](issues/24-ui-stack-selection.md)：shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 为唯一主题来源（ADR 0003）；只做浅色主题；`lucide-react` 图标；shadcn Calendar（`zhCN`、周一开始）；PingFang SC 为唯一字体族，OpenPencil 0.16.0 经预加载注册（仅 Regular 已验证）；`day-plan` 为计划项列表 + 自研比例缩略时间轴，不拖拽、不引入日历库（ADR 0004）。
 
 ## Not yet specified
 
@@ -43,5 +44,6 @@ Labels: wayfinder:map
 ## Out of scope
 
 - 平板与手机布局、国际化、云同步、Web 调用 AI：已在澄清开始前排除。
+- 暗色模式：需求未提及，只做浅色主题，避免页面画板与状态变体加倍（[前端组件库与 UI 相关选型确认](issues/24-ui-stack-selection.md) 第一轮）。
 - 原文缺号的需求（F34、F39、F40、F47、F52、F63、F70–F76、F82）：原文声明只含最终有效功能。
 - 各切片的 spec 与实现 tickets：map 完成后由 `/to-spec`、`/to-tickets` 产出。
