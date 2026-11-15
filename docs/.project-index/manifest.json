@@ -56,7 +56,7 @@
       "description": "统一执行状态词汇，决定执行记录修正与删除边界、复盘撤销与补做、计时方式及统计口径。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "e25bd644607514710f9d6ce1abb2565dc73b06c470d37cbec87d5a43134776da",
+      "sha256": "8a041bfb1cc0ba5eca9d93bdda409c760423a4c423922fea42a3bb82f768d6e2",
       "title": "04: 执行记录与复盘口径",
       "type": "md"
     },
@@ -64,7 +64,7 @@
       "description": "枚举 Web 可改字段，决定阶段与里程碑成果证明的记录方式、MCP 可写对象范围及任务与目标的关系。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "75bc9b9f0b24acf7f0b76fa5ec9c91a56df3d2e04d4e08a3899e142e34dfc94e",
+      "sha256": "7a7ec36d7b1dd22217c1c07b1dba606f9545fc1e05ec428eeaefe41d5bb269a5",
       "title": "05: 目标与任务模型及可改字段",
       "type": "md"
     },
@@ -72,7 +72,7 @@
       "description": "决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "fdba3eebd6c7f376accf006554596d411104f2ea12fc1e2ded2d6a6a73039faa",
+      "sha256": "b2983c85e3871b4f2367eb0590a92d02fbd60da71b2503d62ff3bfbb6e1e2e7f",
       "title": "06: 作息、规则与复习",
       "type": "md"
     },
@@ -80,7 +80,7 @@
       "description": "决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态检查机制。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "58480340f785f0f6838f8465d9754cd5724dfecb6d86ef67a7e6d20372ba2d45",
+      "sha256": "208b56074a221d97c890061957d7c7d260d39c3ac74bc9626f87a8a3f168235c",
       "title": "07: HTML 快照与本地服务",
       "type": "md"
     },
@@ -136,7 +136,7 @@
       "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "50a6f4006ed970cb48285deffdd140b8cb75a5916f0ba984d3e942a8269ae34b",
+      "sha256": "a9e09020fca170bf5370973afce81b9143cece474db643a4f112665f2c6be652",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -144,7 +144,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b695ed9fd44b1af6bee2b4631efc721b5a844e8aa488c42e21eda4f90cb4904d",
+      "sha256": "9bde4d64b3d3b6bb61534f15d9677a2e71292d861205ac34202b15c896d75f15",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -152,7 +152,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "91fe4adbf5a88f57bedfa2d4c1bbc7882a04b59a854ba789852482d3cf17285f",
+      "sha256": "379873a82342e893ea550806e840c028956d900985114284684a7f5382d9f8f1",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -168,7 +168,7 @@
       "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "fe771848932a8ad36ddb4949ea8b86758e371af8b086c525fe6485868512e4ec",
+      "sha256": "f052803a22acde70e8074fb72da2066beff19fca126a6b1f46d11a543e7ca226",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -192,7 +192,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3a336c7afbb81a6533a5235e5d68ee5addcd90220bd1a7021518eee2afb5684a",
+      "sha256": "eca277c3895b251758e8087cb078b2679e57c1ad99722dcf15da007bf19d6e52",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -200,7 +200,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "6aa336462cefdb82079c51af314a239ed75382310a3f5ae7bc59ce351852b337",
+      "sha256": "73ed7b8879936375ac4644421d257535a0e91401e1463d901fbfb07b8083eb99",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -208,7 +208,7 @@
       "description": "用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "1ce9fdf17c9261044d3fd31417da1c86647c68735878081917101d5fa3a1995a",
+      "sha256": "bb1ee092df44a09798fc0da5f4c67cc28b5891bfb329399da50aecf3ef08220a",
       "title": "23: MCP 传输探针验证",
       "type": "md"
     },
@@ -224,15 +224,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f3f9281b810668cbbe1a645ede6cc2280e8855918ed644b5127c947a7b47727c",
+      "sha256": "c74821af5173f59821db32ba76cee18aaeb0885b7fc4ee7cf9bc3acd6d0f628d",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、正式计划、草稿、业务日期、日界、计划项、排程冲突、同字段冲突、执行记录、复盘、复习达标及重大操作、真实确认、待确认变更等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、业务日期、排程冲突、同字段冲突、执行状态、执行时段、实际耗时、估计进度、快捷反馈、处置意愿、计划外活动、作废、复盘确认、复习达标及重大操作、真实确认、待确认变更等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "d496c26c113acd83f591cd439f64e76c831dd4fecd920c2ce16fc36d130f68f2",
+      "sha256": "603cbf78bbda95b2fe2b8d15259a907c32921f4e789aca3062b67fc007d373e8",
       "title": "Planloom 术语表",
       "type": "md"
     },

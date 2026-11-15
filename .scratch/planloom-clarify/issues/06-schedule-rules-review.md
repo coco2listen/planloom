@@ -14,3 +14,4 @@ Blocked by: None
 
 - 来自 [用户确认渠道与 MCP 确认依据](02-confirmation-channels.md) Q4：复习达标只能由用户在 Web 确认，MCP 不写达标结果；复习计划项须区分「执行完成」与「复习达标」。本 ticket 决定轮次推导与达标标准。
 - 来自 [日计划生命周期](03-daily-plan-lifecycle.md) Q1、Q15：作息轴与时间轴按实际日界展示（默认 04:00 至次日 04:00，不写死）；`/schedule` 只读显示日界标记，修改入口在 `/settings`。
+- 来自 [执行记录与复盘口径](04-execution-and-review.md) Q9：计划外活动的字段与记录规则已定，生活活动是否纳入执行记录（F04 L210）由本 ticket 决定。
