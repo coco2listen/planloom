@@ -89,7 +89,7 @@
       "description": "决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态检查机制。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "208b56074a221d97c890061957d7c7d260d39c3ac74bc9626f87a8a3f168235c",
+      "sha256": "e3160e8fc0477dfdad4c5b8a96f55cbe54cc94a7f0df26c199029f648a1947b1",
       "title": "07: HTML 快照与本地服务",
       "type": "md"
     },
@@ -137,7 +137,7 @@
       "description": "基于检索结论逐项确认后端、数据库、契约工具链、前端配套库、MCP 与测试方案，每项一篇 ADR。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2ddf2d725113f56b2df61db8498f3f27acd361bb87b1b4cf049fc9fb8382b611",
+      "sha256": "a5d8f334e3a2103bf1837622bf3eb5a58d8047f83d8f614b2d0bc267d9ce516b",
       "title": "13: 技术选型确认",
       "type": "md"
     },
@@ -145,7 +145,7 @@
       "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "47706b696011651540defdaf15e0a56f2a1fdb42e08566d79c2b90c8df16f53d",
+      "sha256": "b0c2a07a726c252b6919c5a1c19f1e0ab8e1065f371d0f4cc39f9a199d72cc6e",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -153,7 +153,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "cfe31a118c28ddb7d318fc9771ba590fcaeedf97035fbb437b08dcc5367fe34e",
+      "sha256": "df3e521d2811526a04b0b09e85f18b9e7e5829a5417274aa4ef848597ce10ea8",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -161,7 +161,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "dc4c8d7de91ea04e698d6ea0d7ebd3a298aab78e5d180b5314ff315d87f4c2d2",
+      "sha256": "99fc458f24ab6f56e05f737467d64d289a2c8626ead9e4bdfa28705761af0d4a",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -177,7 +177,7 @@
       "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5df4bf3c23cacd57c8d091f78d6fa0f40c96487278d5c7307ce58d0e6c56a831",
+      "sha256": "208ddf4ae4570b26581f15a3af817981f812e1816a9689676ceef5cf7e663ab1",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -201,7 +201,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9eb3ef640a93c8d1ed4959cf0548a655820bf1c060da244d5851c435c92cfc4b",
+      "sha256": "d13fc859c7b7fd18b1ff1c246b6aa455a97e09a465baefccb361e795728d5713",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -209,7 +209,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "73ed7b8879936375ac4644421d257535a0e91401e1463d901fbfb07b8083eb99",
+      "sha256": "656b84935a3e13dae6738039e38c4d0e9489696850043f44516b947381abf2a5",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -233,15 +233,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d392909a9c069ac50cf1cd1a5524aebcc01d1ce83635305dbbc5ee019b51328d",
+      "sha256": "7187847539b23bb278217f12bc511f7b64307f81156fdb57f4a8be53d29ae97d",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、复习序列、复习可排程，以及重大操作、重大路线变更、历史归属更正、待确认变更等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "520cd61a9f377b9bea307eabff18efa258f16020508f6a671634293f651d2926",
+      "sha256": "841905f1b921c670158ce191d6b639738c771f8026ae2dccbf5bb6ba8cea8371",
       "title": "Planloom 术语表",
       "type": "md"
     },

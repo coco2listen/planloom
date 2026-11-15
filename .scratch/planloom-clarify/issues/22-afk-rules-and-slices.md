@@ -12,3 +12,4 @@ Blocked by: 20, 21
 
 - 来自 [日计划生命周期](03-daily-plan-lifecycle.md) Q16：必测 seam 为业务日期计算、配置切换、发布事务与版本并发，用例清单见该 ticket 的 Q16。
 - 来自 [执行记录与复盘口径](04-execution-and-review.md) Q15、Q16、Q19、Q20、Q7：必测 seam 增加执行时段重叠与并发计时、跨业务日归属、统计去重与层级汇总、作废与永久删除后的统计及历史一致性。
+- 来自 [HTML 快照与本地服务](07-snapshot-and-service.md)：S5 范围包括单文件快照（Q1–Q4）、10 项触发（Q11）、`planloom start`/`stop`/`status` 与退出码（Q12）、启动方式切换（Q5、Q13）、Web 三态连接状态（Q8）、Host/Origin/CSRF 与 MCP 令牌（Q10、Q14）；必测 seam 候选：快照转义与内容闭合、永久删除与关闭备注后的残留处理、并发生成不倒退、Web 专属操作拒绝 MCP 令牌、跨站请求被拒。

@@ -33,6 +33,7 @@ Labels: wayfinder:map
 - [MCP 传输探针验证](issues/23-mcp-transport-probe.md)：Codex 0.169.0（`read-only` 沙箱）不限制 stdio MCP 进程访问 `127.0.0.1`，选 stdio、无需 HTTP 兜底；Claude Code 协商 `2026-07-28`（`server/discover`），Codex 协商 `2025-06-18`（`initialize`），`serveStdio` 保持默认 `legacy: 'serve'`。
 - [目标与任务模型及可改字段](issues/05-goal-task-model.md)：阶段可选且可并行、里程碑直属目标；任务多目标共享、子任务继承根任务归属、投入按发生时归属统计（ADR 0002）；四类对象状态机，完成/达成只在 Web 由用户确认并可撤销；成果证明逐条只由用户在 Web 记录；列出 Web 可改字段与 MCP 写入权限表，扩充重大操作（目标恢复、规则停用与恢复、历史归属更正）并界定重大路线变更；后端判定可排程；永久删除只在 Web 且有阻断项检查。
 - [作息、规则与复习](issues/06-schedule-rules-review.md)：唯一作息由周模板与整日作息例外组成，初始为「未配置」，只在 Web 修改；作息例外管时段、指定日期规则管时段内安排；规则范围为目标集合 × 业务日期区间，冲突交用户裁决；复习以原任务上的复习序列承载（四态），轮次与到期日由后端从 Web 达标确认推导，D1/D3/D7/D14/D30 为相邻间隔；新增排程冲突类型「不可排程」，发布时重新校验。
+- [HTML 快照与本地服务](issues/07-snapshot-and-service.md)：单个快照文件放在规划空间 `snapshot/`，覆盖 7 个业务日加之后的正式计划，内容为闭合清单，有 10 项触发并与业务事务解耦，永久删除后须处理残留；启动方式为「手动启动」「登录后自动启动」（默认手动、以 macOS 实际配置为准、不自动重启）；`planloom start`/`stop`/`status`；Web 三态连接状态与「结果待核实」；只监听 `127.0.0.1`，Host/Origin/CSRF 防护，MCP 用本机令牌，且不能执行 Web 专属操作。
 
 ## Not yet specified
 
