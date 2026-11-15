@@ -1,0 +1,42 @@
+<!-- project-index:begin -->
+<!-- 本区域由 project-index 根据实际文件生成；区域外的内容不会被改动。 -->
+# 临时资料（.scratch/）
+
+> 上级：[项目文档导航](../INDEX.md)
+
+`.scratch/` 中的临时需求、讨论稿与研究资料；`.scratch/` 内不写索引，由本文件导航。
+
+## `.scratch/planloom-clarify/`
+
+- [Planloom 需求澄清](../../.scratch/planloom-clarify/map.md)：需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。
+
+## `.scratch/planloom-clarify/assets/`
+
+- [Planloom 需求事实清单](../../.scratch/planloom-clarify/assets/requirements-inventory.md)：从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。
+
+## `.scratch/planloom-clarify/issues/`
+
+- [01: 页面清单与页面关系](../../.scratch/planloom-clarify/issues/01-page-inventory.md)：决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。
+- [02: 用户确认渠道与 MCP 确认依据](../../.scratch/planloom-clarify/issues/02-confirmation-channels.md)：决定各用户确认动作在 Web 还是外部对话，MCP 重大操作的确认依据机制及同字段冲突的处理位置。
+- [03: 日计划生命周期](../../.scratch/planloom-clarify/issues/03-daily-plan-lifecycle.md)：决定日计划草稿与正式版本的状态机、草稿合并、冲突调整的保存规则及跨午夜的「明天」边界。
+- [04: 执行记录与复盘口径](../../.scratch/planloom-clarify/issues/04-execution-and-review.md)：统一执行状态词汇，决定执行记录修正与删除边界、复盘撤销与补做、计时方式及统计口径。
+- [05: 目标与任务模型及可改字段](../../.scratch/planloom-clarify/issues/05-goal-task-model.md)：枚举 Web 可改字段，决定阶段与里程碑成果证明的记录方式、MCP 可写对象范围及任务与目标的关系。
+- [06: 作息、规则与复习](../../.scratch/planloom-clarify/issues/06-schedule-rules-review.md)：决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。
+- [07: HTML 快照与本地服务](../../.scratch/planloom-clarify/issues/07-snapshot-and-service.md)：决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态展示方式。
+- [08: 后端技术栈检索](../../.scratch/planloom-clarify/issues/08-research-backend-stack.md)：已完成的检索：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，含乐观锁与幂等键方案。
+- [09: 契约工具链检索](../../.scratch/planloom-clarify/issues/09-research-contract-toolchain.md)：已完成的检索：推荐 openapi-generator spring、orval 双客户端、Redocly lint、mockmvc 校验与 oasdiff。
+- [10: 前端技术栈检索](../../.scratch/planloom-clarify/issues/10-research-frontend-stack.md)：已完成的检索：推荐 shadcn/ui（Radix）+ Tailwind v4 + TanStack Router/Query 等前端组合及 TS 版本约束。
+- [11: MCP 与 Skill 运行环境检索](../../.scratch/planloom-clarify/issues/11-research-mcp-skill-runtime.md)：已完成的检索：推荐 stdio + TS SDK v2，说明 Codex 对 SKILL.md 的兼容范围与 Skill 目录布局。
+- [12: 测试与本地运行检索](../../.scratch/planloom-clarify/issues/12-research-testing-local-runtime.md)：已完成的检索：推荐 pixelmatch 比对设计 PNG、临时文件库数据库测试、LaunchAgent 自启与单端口托管。
+- [13: 技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md)：基于检索结论逐项确认后端、数据库、契约工具链、前端、MCP 与测试方案，每项一篇 ADR。
+- [14: 数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md)：用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。
+- [15: API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md)：用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。
+- [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：由用户在 ChatGPT 生成并确认核心页面高保真效果图。
+- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认。
+- [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。
+- [19: 全部页面复现与验收](../../.scratch/planloom-clarify/issues/19-full-replica.md)：用 OpenPencil 复现全部页面，补齐交互状态与 1366×768 布局并定稿。
+- [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
+- [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。
+- [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
+- [23: MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md)：用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。
+<!-- project-index:end -->

@@ -4,6 +4,12 @@
 
 > 按任务涉及的业务逐层进入目录索引，再阅读原始文档。条目描述只用于定位，不能代替原文。
 
+## docs/ 目录
+
 - [Agent 技能配置](agents/INDEX.md)：工程类技能启动时读取的配置：议题存放位置、triage 标签词表，以及领域文档的阅读规则。
 - [Planloom 完整功能详解（最终定稿）](ideas/ideas.md)：单人本地优先的目标规划、明日计划、执行记录、每日复盘、学习复习、历史统计、MCP 与 Skill 等 13 个模块的完整业务功能说明与规则边界。
+
+## 临时资料
+
+- [临时资料（.scratch/）](.project-index/scratch-INDEX.md)：`.scratch/` 中的临时需求、讨论稿与研究资料。
 <!-- project-index:end -->

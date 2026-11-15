@@ -12,6 +12,206 @@
     }
   },
   "docs": {
+    ".scratch/planloom-clarify/assets/requirements-inventory.md": {
+      "description": "从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "dcbc044293413b947fccc7588ca607fbbc239f6008f5cbed1c1abcf3666da5b9",
+      "title": "Planloom 需求事实清单",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/01-page-inventory.md": {
+      "description": "决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e184d2bc87c161e93849006389f4d463cfd4c158b1c1e0eaec3725326d134205",
+      "title": "01: 页面清单与页面关系",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/02-confirmation-channels.md": {
+      "description": "决定各用户确认动作在 Web 还是外部对话，MCP 重大操作的确认依据机制及同字段冲突的处理位置。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "90c2d4d1c098f8f1b3b848f8116586e331400ae54cda8208afeb16ddb92e0c8f",
+      "title": "02: 用户确认渠道与 MCP 确认依据",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/03-daily-plan-lifecycle.md": {
+      "description": "决定日计划草稿与正式版本的状态机、草稿合并、冲突调整的保存规则及跨午夜的「明天」边界。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "df9c0135d14a56b0f2a2d764256c357a87275a0bfed1441c10ef065313376a1a",
+      "title": "03: 日计划生命周期",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/04-execution-and-review.md": {
+      "description": "统一执行状态词汇，决定执行记录修正与删除边界、复盘撤销与补做、计时方式及统计口径。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "10f6f33de806f4b3ba3df4884346705bc7b83ed4c775cec11e8e1e781412df08",
+      "title": "04: 执行记录与复盘口径",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/05-goal-task-model.md": {
+      "description": "枚举 Web 可改字段，决定阶段与里程碑成果证明的记录方式、MCP 可写对象范围及任务与目标的关系。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "75bc9b9f0b24acf7f0b76fa5ec9c91a56df3d2e04d4e08a3899e142e34dfc94e",
+      "title": "05: 目标与任务模型及可改字段",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/06-schedule-rules-review.md": {
+      "description": "决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3153d230d04f2124e6c84b0a9dfa29390c7d5c536ab21b1beda419c71591b398",
+      "title": "06: 作息、规则与复习",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/07-snapshot-and-service.md": {
+      "description": "决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态展示方式。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "20d9e5cc4c2debec1d454953a4d13120f65a480470459efefa334e02d30e50c7",
+      "title": "07: HTML 快照与本地服务",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/08-research-backend-stack.md": {
+      "description": "已完成的检索：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，含乐观锁与幂等键方案。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "571c2b8b0068bcbf7f2464f8297fe8b288868c3b765abddb67569db18767c475",
+      "title": "08: 后端技术栈检索",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/09-research-contract-toolchain.md": {
+      "description": "已完成的检索：推荐 openapi-generator spring、orval 双客户端、Redocly lint、mockmvc 校验与 oasdiff。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "ce29f65576d43097962e1dced5f146ef01489919fdae00408979e0ad2fdc5c4a",
+      "title": "09: 契约工具链检索",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/10-research-frontend-stack.md": {
+      "description": "已完成的检索：推荐 shadcn/ui（Radix）+ Tailwind v4 + TanStack Router/Query 等前端组合及 TS 版本约束。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "18c65149bd9a3954dd31923cea2436339aebd971779e7637c233c014249c48b9",
+      "title": "10: 前端技术栈检索",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/11-research-mcp-skill-runtime.md": {
+      "description": "已完成的检索：推荐 stdio + TS SDK v2，说明 Codex 对 SKILL.md 的兼容范围与 Skill 目录布局。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3cf327df1932766068628e7c7b1d44a7f29404a8139e9ae6d7c336a539d51db3",
+      "title": "11: MCP 与 Skill 运行环境检索",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/12-research-testing-local-runtime.md": {
+      "description": "已完成的检索：推荐 pixelmatch 比对设计 PNG、临时文件库数据库测试、LaunchAgent 自启与单端口托管。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "06b030c568f5aad8ed663967f1e71dbff0b37b859c1a7d588e25f64d0d2466c9",
+      "title": "12: 测试与本地运行检索",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/13-tech-selection.md": {
+      "description": "基于检索结论逐项确认后端、数据库、契约工具链、前端、MCP 与测试方案，每项一篇 ADR。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "12704a1d9720b193511a00f0d1b9a899c70ca9df6262b2a3f559d5c9cbb7e306",
+      "title": "13: 技术选型确认",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/14-database-design.md": {
+      "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "445bb5f43b82f041c5765196a79b6fec8557e0e12d7ed6515203953736e83a77",
+      "title": "14: 数据库设计",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/15-api-draft.md": {
+      "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "8ee4618e681a72c074e54620d3c52d8d5e6640541c192db0f4dc89dc559643f6",
+      "title": "15: API 草案与 MCP 工具映射",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/16-core-page-visuals.md": {
+      "description": "由用户在 ChatGPT 生成并确认核心页面高保真效果图。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b7298275f17a51ee780210a37d491d09e9d6fde0abc01da7ef7eb412a3a3c9dd",
+      "title": "16: 核心页面效果图",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/17-core-page-replica.md": {
+      "description": "用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "5d361805ef9135e25592ae438820df39291e8a4a38fc149603314985fb9b6deb",
+      "title": "17: OpenPencil 复现核心页面并提取设计规范",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/18-other-page-visuals.md": {
+      "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "9ab5d5672e4d9b9d266dc47f6145d7a428c38c23ab703d1107cce07d4ac70c38",
+      "title": "18: 其他页面效果图",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/19-full-replica.md": {
+      "description": "用 OpenPencil 复现全部页面，补齐交互状态与 1366×768 布局并定稿。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "39c4529adeb7558601a0010b57b408a1f290a5129b8016ab444718cb8698fb6f",
+      "title": "19: 全部页面复现与验收",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/20-contract-freeze.md": {
+      "description": "逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "4dd8ed28252a4168a7294a74f1aec72360b10c4e4abc743c1811474ba1826dca",
+      "title": "20: 契约对账与冻结",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/21-skill-drafts.md": {
+      "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "5030c87ada1fb896498f7c377ad289e3bbbd35d371b73c82f2e488ae173d4ed5",
+      "title": "21: Skill 草稿与评估用例",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/22-afk-rules-and-slices.md": {
+      "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d4054160127dae14fbc2cdff99d97e3be0300ee9ff5d7b89aec0b3f5c6c2bad9",
+      "title": "22: 自主实现规则与交付切片",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/23-mcp-transport-probe.md": {
+      "description": "用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "1ce9fdf17c9261044d3fd31417da1c86647c68735878081917101d5fa3a1995a",
+      "title": "23: MCP 传输探针验证",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/map.md": {
+      "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "4041c1e47169202d46c103926a675c1c81da783814099a9681898b196fa1c151",
+      "title": "Planloom 需求澄清",
+      "type": "md"
+    },
     "docs/agents/domain.md": {
       "description": "本仓库的 GLOSSARY.md 与 docs/adr/ 阅读规则：探索代码库前先读什么、单上下文与多上下文两种布局的差异，以及输出与既有 ADR 冲突时如何显式标注。",
       "index": "docs/agents/INDEX.md",
