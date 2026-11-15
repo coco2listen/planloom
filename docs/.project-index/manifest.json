@@ -37,10 +37,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/02-confirmation-channels.md": {
-      "description": "决定各用户确认动作在 Web 还是外部对话，MCP 重大操作的确认依据机制及同字段冲突的处理位置。",
+      "description": "已决定各用户确认动作的渠道、MCP 重大操作经 Web 待确认变更确认的机制与生命周期，以及同字段冲突、初始化数据安全与规则 Web 可改范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b9a2b6d977603c99f42d32c9f0697727fb13341b35def939f913b00595315cc6",
+      "sha256": "c5911c12548843fa4648a8205c57cad267fd5031702832464d166cb647ee1da5",
       "title": "02: 用户确认渠道与 MCP 确认依据",
       "type": "md"
     },
@@ -72,7 +72,7 @@
       "description": "决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "634777ef462db1b4903ce8baafa684404166efaaf8cf1af99038cc20f6468c78",
+      "sha256": "a37863353620a1cfc27c74840fe9ca0bfcdad7f325eaec612f6b814ec69959b3",
       "title": "06: 作息、规则与复习",
       "type": "md"
     },
@@ -80,7 +80,7 @@
       "description": "决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态检查机制。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "0766859e57ac3646915623425daa3eb9001a5e365d0a9f6ec8d86c0be63bc9e0",
+      "sha256": "58480340f785f0f6838f8465d9754cd5724dfecb6d86ef67a7e6d20372ba2d45",
       "title": "07: HTML 快照与本地服务",
       "type": "md"
     },
@@ -136,7 +136,7 @@
       "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "445bb5f43b82f041c5765196a79b6fec8557e0e12d7ed6515203953736e83a77",
+      "sha256": "9817c6ba81457dcb306060b68910cb83ce097ae4ea6721cf49172abe70901632",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -144,7 +144,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8ee4618e681a72c074e54620d3c52d8d5e6640541c192db0f4dc89dc559643f6",
+      "sha256": "ffbe5575d0f5989a91905a92ffc4565049563dca83e89e737d609a2c07cb785f",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -152,7 +152,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "092925477d40ea36af4a13a2dbd554e986d5964fa593ea168769db49ae00095d",
+      "sha256": "3e8782473a12d34f231b189841e59edb7725d8d03b0a70d54b4c49dbc7ef1094",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -192,7 +192,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5030c87ada1fb896498f7c377ad289e3bbbd35d371b73c82f2e488ae173d4ed5",
+      "sha256": "7710f3f0bf98c2a6b9f7c499941f9811fd94cc648e408b5832f8b4148f3e7984",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -224,15 +224,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "016cfa7d86781ad0c48322276ebb300999d7ba238e904ac07380d54c6f7b97e3",
+      "sha256": "2a817543a70170fd1f91e5cab9591fbfb644768de137da4dc9f90731fdc94c2a",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、正式计划、草稿、计划项、执行记录、复盘等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、正式计划、草稿、计划项、执行记录、复盘、复习达标及重大操作、真实确认、待确认变更等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "d1f1d0f672d885b3de42fd1445809c4ec2f3f0cbb6a3a10946aa8b1de577f670",
+      "sha256": "da168bedee54a0773b7a31acc6b170bfe97319c8462f3ae746a838754b629f17",
       "title": "Planloom 术语表",
       "type": "md"
     },

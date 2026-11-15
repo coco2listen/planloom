@@ -27,6 +27,7 @@ Labels: wayfinder:map
 - [后端技术栈检索](issues/08-research-backend-stack.md)：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，版本列乐观锁 + 幂等键表；同字段冲突需另行设计。
 - [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
 - [页面清单与页面关系](issues/01-page-inventory.md)：日计划按日期切换（`/day/:date` 及 `/review`、`/draft` 子视图，不建历史页），另有初始化、目标、任务、作息、规则与决策、统计、设置页与离线 HTML 快照；固定左侧主导航；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](assets/sitemap.md)。
+- [用户确认渠道与 MCP 确认依据](issues/02-confirmation-channels.md)：防 AI 自述；重大操作由 AI 经 MCP 提议为待确认变更、只在 Web 确认（不用 elicitation），绑定目标版本、确认即执行，同对象最多一条 `pending`；Web 可直接暂停/恢复/取消目标与里程碑；同字段冲突由被拒一方渠道二选一；复习达标只在 Web 确认；取舍理由随草稿保存。
 
 ## Not yet specified
 
