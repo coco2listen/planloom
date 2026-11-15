@@ -1,0 +1,50 @@
+{
+  "dirs": {
+    "docs/agents": {
+      "description": "工程类技能启动时读取的配置：议题存放位置、triage 标签词表，以及领域文档的阅读规则。",
+      "index": "docs/agents/INDEX.md",
+      "items": [
+        "docs/agents/domain.md",
+        "docs/agents/issue-tracker.md",
+        "docs/agents/triage-labels.md"
+      ],
+      "title": "Agent 技能配置"
+    }
+  },
+  "docs": {
+    "docs/agents/domain.md": {
+      "description": "本仓库的 GLOSSARY.md 与 docs/adr/ 阅读规则：探索代码库前先读什么、单上下文与多上下文两种布局的差异，以及输出与既有 ADR 冲突时如何显式标注。",
+      "index": "docs/agents/INDEX.md",
+      "parsed": true,
+      "sha256": "593a7042218689f1d24df89df14eaf0a20e19e0d0a7d479a01947ac78f0784b9",
+      "title": "Domain Docs",
+      "type": "md"
+    },
+    "docs/agents/issue-tracker.md": {
+      "description": "声明以 `.scratch/` 下的本地 markdown 作为本仓库的议题跟踪方式，并规定 spec、ticket、triage 状态与 wayfinding 的文件命名约定。",
+      "index": "docs/agents/INDEX.md",
+      "parsed": true,
+      "sha256": "7dcda20a2eb4bdc89b95d1143423c0691309921cadae3132e6424f371030506e",
+      "title": "Issue tracker: Local Markdown",
+      "type": "md"
+    },
+    "docs/agents/triage-labels.md": {
+      "description": "把五个标准 triage 角色映射为本仓库议题跟踪器实际使用的标签字符串。",
+      "index": "docs/agents/INDEX.md",
+      "parsed": true,
+      "sha256": "ae512af838c78b8750471c42cd2b20fa32319553e61d84c9a23d171b40ce14aa",
+      "title": "Triage Labels",
+      "type": "md"
+    },
+    "docs/ideas/ideas.md": {
+      "description": "空占位文件，尚未记录任何想法。",
+      "index": "docs/INDEX.md",
+      "parsed": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "title": "Ideas",
+      "type": "md"
+    }
+  },
+  "locale": "zh",
+  "version": 1
+}
