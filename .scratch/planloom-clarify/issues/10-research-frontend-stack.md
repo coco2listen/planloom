@@ -1,7 +1,7 @@
 # 10: 前端技术栈检索
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: None
 
 ## Question

@@ -1,7 +1,7 @@
 # 09: 契约工具链检索
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: None
 
 ## Question

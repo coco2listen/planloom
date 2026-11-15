@@ -1,7 +1,7 @@
 # 11: MCP 与 Skill 运行环境检索
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: None
 
 ## Question

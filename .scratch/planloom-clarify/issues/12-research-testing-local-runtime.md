@@ -1,7 +1,7 @@
 # 12: 测试与本地运行检索
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: None
 
 ## Question
