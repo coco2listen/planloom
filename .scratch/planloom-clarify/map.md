@@ -20,6 +20,7 @@ Labels: wayfinder:map
 
 ## Decisions so far
 
+- [后端技术栈检索](issues/08-research-backend-stack.md)：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，版本列乐观锁 + 幂等键表；同字段冲突需另行设计。
 - [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
 
 ## Not yet specified
