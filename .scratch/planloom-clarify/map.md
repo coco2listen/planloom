@@ -31,6 +31,7 @@ Labels: wayfinder:map
 - [日计划生命周期](issues/03-daily-plan-lifecycle.md)：业务日期以可配置日界（默认 04:00）与固定业务时区划分（ADR 0001）；每个业务日期最多发布一次，草稿 `published`/`rejected` 终态、过期为派生状态；Plan Tomorrow 整份替换草稿、差异在对话中裁决；排程冲突 Web 保存并提示（草稿未解决不能发布）、MCP 拒绝写入；计划层逐次保存成版本，业务日结束后冻结；不开逻辑原型，改为必测 seam。
 - [执行记录与复盘口径](issues/04-execution-and-review.md)：计划项四态执行状态只由用户改变，顺延并入处置意愿；耗时由互不重叠的执行时段累计（开始时刻须属于计划项业务日期）；补录不设窗口，记录先作废、可确认后永久删除；MCP 执行侧只写处置意愿；复盘确认不可撤销、可补做；统计区分计划内与计划外投入，周从周一开始。
 - [MCP 传输探针验证](issues/23-mcp-transport-probe.md)：Codex 0.169.0（`read-only` 沙箱）不限制 stdio MCP 进程访问 `127.0.0.1`，选 stdio、无需 HTTP 兜底；Claude Code 协商 `2026-07-28`（`server/discover`），Codex 协商 `2025-06-18`（`initialize`），`serveStdio` 保持默认 `legacy: 'serve'`。
+- [目标与任务模型及可改字段](issues/05-goal-task-model.md)：阶段可选且可并行、里程碑直属目标；任务多目标共享、子任务继承根任务归属、投入按发生时归属统计（ADR 0002）；四类对象状态机，完成/达成只在 Web 由用户确认并可撤销；成果证明逐条只由用户在 Web 记录；列出 Web 可改字段与 MCP 写入权限表，扩充重大操作（目标恢复、规则停用与恢复、历史归属更正）并界定重大路线变更；后端判定可排程；永久删除只在 Web 且有阻断项检查。
 
 ## Not yet specified
 

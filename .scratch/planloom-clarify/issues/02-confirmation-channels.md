@@ -15,6 +15,7 @@ Blocked by: None
 ## Comments
 
 - 事实核对（子任务，一手资料）：Claude Code 2.1.311 与 Codex CLI 0.169.0 都支持本地 stdio MCP server 发起的 `elicitation/create`（form 与 url）。注意事项：Claude Code 的 `Elicitation` hook 可不弹窗直接答复，`--permission-prompts none` 下未被 hook 答复的请求会被取消；Codex 在 `approval_policy` 为 `never`（`codex exec` 默认）时直接 `Decline`，表单无字段且权限自动批准时自动 `Accept`；用户回答是否进入模型上下文 **Unconfirmed**。SDK `@modelcontextprotocol/server` 2.4.0 在 2026-07-28 协议上需用 `inputRequired.elicit()`，旧的 `elicitInput` 会抛错。来源：`code.claude.com/docs/en/mcp.md` L1658–1693、`hooks.md` L3745–3970、`headless.md` L356；Codex tag `rust-v0.169.0` 的 `codex-mcp/src/elicitation.rs` L565–718、`exec/src/lib.rs` L630–632。
+- 来自 [目标与任务模型及可改字段](05-goal-task-model.md) Q11：重大操作清单扩充目标从已暂停恢复、规则停用与恢复、历史归属更正，并界定重大路线变更的范围（Q10）；本 ticket 其余结论不变。
 
 ## Answer
 

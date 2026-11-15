@@ -1,5 +1,14 @@
 {
   "dirs": {
+    "docs/adr": {
+      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分与任务目标归属口径。",
+      "index": "docs/adr/INDEX.md",
+      "items": [
+        "docs/adr/0001-business-day-boundary.md",
+        "docs/adr/0002-task-goal-attribution.md"
+      ],
+      "title": "架构决策记录"
+    },
     "docs/agents": {
       "description": "工程类技能启动时读取的配置：议题存放位置、triage 标签词表，以及领域文档的阅读规则。",
       "index": "docs/agents/INDEX.md",
@@ -40,7 +49,7 @@
       "description": "已决定各用户确认动作的渠道、MCP 重大操作经 Web 待确认变更确认的机制与生命周期，以及同字段冲突、初始化数据安全与规则 Web 可改范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c5911c12548843fa4648a8205c57cad267fd5031702832464d166cb647ee1da5",
+      "sha256": "a373bdd17cd993943c057ed73188e088416c578368b60642032c27ade53d23b5",
       "title": "02: 用户确认渠道与 MCP 确认依据",
       "type": "md"
     },
@@ -61,10 +70,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/05-goal-task-model.md": {
-      "description": "枚举 Web 可改字段，决定阶段与里程碑成果证明的记录方式、MCP 可写对象范围及任务与目标的关系。",
+      "description": "已决定目标、阶段、里程碑与任务的结构关系和状态机，成果证明的记录方式，Web 可改字段、MCP 写入权限、可排程判定与永久删除规则。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7a7ec36d7b1dd22217c1c07b1dba606f9545fc1e05ec428eeaefe41d5bb269a5",
+      "sha256": "fc78b5b3db8496abc6eb5763e2bb9fec57aecf8d0d1fa27e054361e1b01f6a73",
       "title": "05: 目标与任务模型及可改字段",
       "type": "md"
     },
@@ -72,7 +81,7 @@
       "description": "决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b2983c85e3871b4f2367eb0590a92d02fbd60da71b2503d62ff3bfbb6e1e2e7f",
+      "sha256": "b555fbecab9ccc92328af3648719f6b07b063db27f1c832c30ac7bc6a85faddd",
       "title": "06: 作息、规则与复习",
       "type": "md"
     },
@@ -136,7 +145,7 @@
       "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a9e09020fca170bf5370973afce81b9143cece474db643a4f112665f2c6be652",
+      "sha256": "1171a722e10ce81c4a3cdda822d3c77efd63639566b73928f54ab521ae45de90",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -144,7 +153,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9bde4d64b3d3b6bb61534f15d9677a2e71292d861205ac34202b15c896d75f15",
+      "sha256": "74b7e5eac751852c5accbb688b7465bc5257c521189a4f1b4890b891cbb09dbf",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -152,7 +161,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "379873a82342e893ea550806e840c028956d900985114284684a7f5382d9f8f1",
+      "sha256": "8d399b4d4e56ce58564f4fd4ac1d648119d34628504e7c356d1f906f4436f442",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -168,7 +177,7 @@
       "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f052803a22acde70e8074fb72da2066beff19fca126a6b1f46d11a543e7ca226",
+      "sha256": "16451ca10d0d729fbf54b57e8cbd453e0b8dfe28415e5cf3f91667cc797a030c",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -192,7 +201,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "eca277c3895b251758e8087cb078b2679e57c1ad99722dcf15da007bf19d6e52",
+      "sha256": "69a6353c87882065c6d2542ea4eedf7fbc6235dc7da5c843f4dda4af13a13ba0",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -224,24 +233,32 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c74821af5173f59821db32ba76cee18aaeb0885b7fc4ee7cf9bc3acd6d0f628d",
+      "sha256": "661b2624724f011588b10f1ae1eae63fc5933a5ff699b46909a90f70f91dc5cf",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、业务日期、排程冲突、同字段冲突、执行状态、执行时段、实际耗时、估计进度、快捷反馈、处置意愿、计划外活动、作废、复盘确认、复习达标及重大操作、真实确认、待确认变更等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，以及重大操作、重大路线变更、历史归属更正、待确认变更等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "603cbf78bbda95b2fe2b8d15259a907c32921f4e789aca3062b67fc007d373e8",
+      "sha256": "749a1138d8328334cf64689a33032e3aba1c1f33c7d277d3271afa60dd0778c9",
       "title": "Planloom 术语表",
       "type": "md"
     },
     "docs/adr/0001-business-day-boundary.md": {
       "description": "决定以业务时区与可配置日界（默认 04:00）划分业务日期，含配置修改的生效规则与夏令时处理规则。",
-      "index": "docs/INDEX.md",
+      "index": "docs/adr/INDEX.md",
       "parsed": true,
       "sha256": "3c682cf41c324fdcb03116070bffea993e6a772f63697c7439253fd1fc5c29e9",
       "title": "以可配置日界划分业务日期",
+      "type": "md"
+    },
+    "docs/adr/0002-task-goal-attribution.md": {
+      "description": "决定任务与目标多对多、子任务继承根任务归属、投入按执行发生时的归属统计，以及历史归属更正的确认与审计边界。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "eb080fed81f3bd7079e6d44b4ac4f9f50e2f7768f4561e368d95072bcab6e1a8",
+      "title": "任务可由多个目标共享，投入按发生时的归属统计",
       "type": "md"
     },
     "docs/agents/domain.md": {
