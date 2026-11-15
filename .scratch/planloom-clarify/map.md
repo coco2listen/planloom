@@ -29,6 +29,7 @@ Labels: wayfinder:map
 - [页面清单与页面关系](issues/01-page-inventory.md)：日计划按日期切换（`/day/:date` 及 `/review`、`/draft` 子视图，不建历史页），另有初始化、目标、任务、作息、规则与决策、统计、设置页与离线 HTML 快照；固定左侧主导航；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](assets/sitemap.md)。
 - [用户确认渠道与 MCP 确认依据](issues/02-confirmation-channels.md)：防 AI 自述；重大操作由 AI 经 MCP 提议为待确认变更、只在 Web 确认（不用 elicitation），绑定目标版本、确认即执行，同对象最多一条 `pending`；Web 可直接暂停/恢复/取消目标与里程碑；同字段冲突由被拒一方渠道二选一；复习达标只在 Web 确认；取舍理由随草稿保存。
 - [日计划生命周期](issues/03-daily-plan-lifecycle.md)：业务日期以可配置日界（默认 04:00）与固定业务时区划分（ADR 0001）；每个业务日期最多发布一次，草稿 `published`/`rejected` 终态、过期为派生状态；Plan Tomorrow 整份替换草稿、差异在对话中裁决；排程冲突 Web 保存并提示（草稿未解决不能发布）、MCP 拒绝写入；计划层逐次保存成版本，业务日结束后冻结；不开逻辑原型，改为必测 seam。
+- [MCP 传输探针验证](issues/23-mcp-transport-probe.md)：Codex 0.169.0（`read-only` 沙箱）不限制 stdio MCP 进程访问 `127.0.0.1`，选 stdio、无需 HTTP 兜底；Claude Code 协商 `2026-07-28`（`server/discover`），Codex 协商 `2025-06-18`（`initialize`），`serveStdio` 保持默认 `legacy: 'serve'`。
 
 ## Not yet specified
 
