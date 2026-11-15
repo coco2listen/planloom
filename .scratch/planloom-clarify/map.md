@@ -1,0 +1,34 @@
+# Planloom 需求澄清
+
+Labels: wayfinder:map
+
+## Destination
+
+七项产物全部定稿：全部页面设计已确认、数据库 schema 已确认、`openapi.yaml` 已冻结、技术选型 ADR 已确认、三个 Skill 的 HITL 部分（`SKILL.md` 草稿、`evals/evals.json` 用例与断言、触发描述正反用例）已确认、AFK 实现规则已确认、交付切片已划定。之后交给 `/to-spec` 按切片产出 spec 与 tickets。
+
+## Notes
+
+- 需求原文：`docs/ideas/ideas.md`（第 3 行：只含最终有效功能，缺失的 F 编号视为已删除）。事实清单与 20 个疑点：[requirements-inventory.md](assets/requirements-inventory.md)，只用于定位，结论必须回到原文核对。
+- 每个 grilling ticket 调用 `grilling` 与 `domain-modeling`；术语落 `GLOSSARY.md`，难以逆转的取舍落 `docs/adr/`。
+- 专项 skill：数据库设计用 `database-schema-designer`；API 用 `api-design` + `contract-first`；设计复现用 `open-pencil`（CLI headless 已验证可建画板、组件并导出 PNG；自动布局画板固定高度需设 `primaryAxisSizingMode = "FIXED"`）；Skill 用 `skill-creator`；MCP 用 `mcp-builder`（只支持 TypeScript/Python，MCP 为独立进程，经 REST 调用 Spring Boot）。
+- 技术前提：前端 React + Vite + TypeScript；后端 Spring Boot；仅 macOS；仅桌面端 1366–1920 宽，设计基准 1440×900；仅简体中文界面，不做 i18n。
+- 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
+- 页面确认标准：`design/reference/<page>-vN.png` 获用户确认；`design/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
+- ChatGPT 环节：agent 写提示词到 `design/prompts/<page>.md`，用户手动在 ChatGPT 出图，存为 `design/reference/<page>-vN.png`。
+- 产物位置：设计 `design/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 草稿 `skills/<name>/SKILL.md`；research 产出在本地分支 `research/<name>`（无远程，不推送）。
+- 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
+
+## Decisions so far
+
+## Not yet specified
+
+- 核心页面以外各页面的交互细节，会在其他页面效果图阶段暴露，届时可能衍生新的 grilling ticket。
+- 日计划生命周期是否需要逻辑原型（`/prototype` 的 LOGIC 分支），由日计划生命周期 ticket 决定。
+- MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据，形状要等数据库设计和 API 草案完成后才能确定。
+- 核心页面效果图 ticket 的业务依赖：页面清单与页面关系 ticket 选定核心页面后，补上相关业务 ticket 作为阻塞项。
+
+## Out of scope
+
+- 平板与手机布局、国际化、云同步、Web 调用 AI：已在澄清开始前排除。
+- 原文缺号的需求（F34、F39、F40、F47、F52、F63、F70–F76、F82）：原文声明只含最终有效功能。
+- 各切片的 spec 与实现 tickets：map 完成后由 `/to-spec`、`/to-tickets` 产出。
