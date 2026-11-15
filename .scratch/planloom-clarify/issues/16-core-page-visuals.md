@@ -15,3 +15,4 @@ HITL：为核心页面 `day-plan`、`day-draft`、`goal-detail` 写 ChatGPT 提�
 ## Comments
 
 - 来自 [用户确认渠道与 MCP 确认依据](02-confirmation-channels.md)：已定的页面状态包括字段旁同字段冲突二选一（Q3，`day-plan`、`day-draft`）、复习计划项的达标确认控件（Q4，`day-plan`）、AI 取舍理由只读展示（Q5，`day-draft`）、目标与里程碑的暂停/恢复/取消入口及待确认变更审核区（Q11、Q12、Q14，`goal-detail`）。
+- 来自 [日计划生命周期](03-daily-plan-lifecycle.md) Q4、Q6、Q8、Q10、Q12、Q13、Q15：`day-plan` 的无正式计划空状态、草稿入口、排程冲突提示、过去业务日计划层只读、时间轴按实际日界展示；`day-draft` 的与上一修订差异切换（与排程冲突报告区分）、有排程冲突时禁止发布、拒绝（理由选填）与过期草稿只读状态。

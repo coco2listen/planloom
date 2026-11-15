@@ -19,7 +19,7 @@
 
 - [01: 页面清单与页面关系](../../.scratch/planloom-clarify/issues/01-page-inventory.md)：决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。
 - [02: 用户确认渠道与 MCP 确认依据](../../.scratch/planloom-clarify/issues/02-confirmation-channels.md)：已决定各用户确认动作的渠道、MCP 重大操作经 Web 待确认变更确认的机制与生命周期，以及同字段冲突、初始化数据安全与规则 Web 可改范围。
-- [03: 日计划生命周期](../../.scratch/planloom-clarify/issues/03-daily-plan-lifecycle.md)：决定日计划草稿与正式版本的状态机、草稿合并、冲突调整的保存规则及跨午夜的「明天」边界。
+- [03: 日计划生命周期](../../.scratch/planloom-clarify/issues/03-daily-plan-lifecycle.md)：决定草稿与正式计划的状态机、草稿更新合并、排程冲突的保存策略、正式计划版本与冻结，以及业务日期与日界、业务时区的规则。
 - [04: 执行记录与复盘口径](../../.scratch/planloom-clarify/issues/04-execution-and-review.md)：统一执行状态词汇，决定执行记录修正与删除边界、复盘撤销与补做、计时方式及统计口径。
 - [05: 目标与任务模型及可改字段](../../.scratch/planloom-clarify/issues/05-goal-task-model.md)：枚举 Web 可改字段，决定阶段与里程碑成果证明的记录方式、MCP 可写对象范围及任务与目标的关系。
 - [06: 作息、规则与复习](../../.scratch/planloom-clarify/issues/06-schedule-rules-review.md)：决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。

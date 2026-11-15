@@ -17,7 +17,7 @@
 | 作息 | `/schedule` | `schedule` | 24 小时作息、长期模板、日期例外、活动标签、专注与休息、可选研究建议；跨午夜作息归属 F04 | 复习间隔归属：[作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 规则与决策 | `/rules` | `rules` | 规则分区与只读决策分区（已确认、跳过、待处理）；数据来自已有业务数据，不维护另一套事实 | Web 可改范围与确认机制：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md)、[作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 统计 | `/stats` | `stats` | 按日、周、月及目标或活动类别统计投入与预计对比 | — |
-| 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、快照相关入口 | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md) |
+| 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、业务日界与业务时区（修改前预览影响与生效日期）、快照相关入口 | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md) |
 
 ## 覆盖层
 
@@ -39,7 +39,7 @@
 
 - 固定左侧主导航，参考宽度约 200px（不锁死尺寸）：日计划、目标、任务、作息、规则与决策、统计；设置固定在底部。
 - 复盘、草稿不进入主导航，只从日计划进入；`/setup` 不显示主导航。
-- `/`：未初始化进入 `/setup`，否则进入当天的 `/day/:date`；不建概览首页。「今天」的日期计算与跨午夜归属交由 [日计划生命周期](../issues/03-daily-plan-lifecycle.md)。
+- `/`：未初始化进入 `/setup`，否则进入当天的 `/day/:date`；不建概览首页。「今天」指当前业务日期，按日界与业务时区划分，见 [ADR 0001](../../../docs/adr/0001-business-day-boundary.md) 与 [日计划生命周期](../issues/03-daily-plan-lifecycle.md)。
 - 1366px 宽度下内容区须可正常使用；间距、交互与响应式细节在页面设计阶段确定。
 
 ## 核心页面

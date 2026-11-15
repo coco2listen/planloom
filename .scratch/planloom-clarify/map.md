@@ -28,11 +28,11 @@ Labels: wayfinder:map
 - [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
 - [页面清单与页面关系](issues/01-page-inventory.md)：日计划按日期切换（`/day/:date` 及 `/review`、`/draft` 子视图，不建历史页），另有初始化、目标、任务、作息、规则与决策、统计、设置页与离线 HTML 快照；固定左侧主导航；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](assets/sitemap.md)。
 - [用户确认渠道与 MCP 确认依据](issues/02-confirmation-channels.md)：防 AI 自述；重大操作由 AI 经 MCP 提议为待确认变更、只在 Web 确认（不用 elicitation），绑定目标版本、确认即执行，同对象最多一条 `pending`；Web 可直接暂停/恢复/取消目标与里程碑；同字段冲突由被拒一方渠道二选一；复习达标只在 Web 确认；取舍理由随草稿保存。
+- [日计划生命周期](issues/03-daily-plan-lifecycle.md)：业务日期以可配置日界（默认 04:00）与固定业务时区划分（ADR 0001）；每个业务日期最多发布一次，草稿 `published`/`rejected` 终态、过期为派生状态；Plan Tomorrow 整份替换草稿、差异在对话中裁决；排程冲突 Web 保存并提示（草稿未解决不能发布）、MCP 拒绝写入；计划层逐次保存成版本，业务日结束后冻结；不开逻辑原型，改为必测 seam。
 
 ## Not yet specified
 
 - 核心页面以外各页面的交互细节，会在其他页面效果图阶段暴露，届时可能衍生新的 grilling ticket。
-- 日计划生命周期是否需要逻辑原型（`/prototype` 的 LOGIC 分支），由日计划生命周期 ticket 决定。
 - MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据，形状要等数据库设计和 API 草案完成后才能确定。
 
 ## Out of scope
