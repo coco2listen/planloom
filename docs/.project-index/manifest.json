@@ -33,7 +33,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "60a9a622d2ca7e1465b2cac70ff89a05be90ddb5f6da74d7da2ee5272300f443",
+      "sha256": "e5773e0f3727da7ca35cdc9439a5d5ad73d04b3eae35628b6745bb37ae2a4d97",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -57,7 +57,7 @@
       "description": "决定草稿与正式计划的状态机、草稿更新合并、排程冲突的保存策略、正式计划版本与冻结，以及业务日期与日界、业务时区的规则。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f6f2f32cbad4e7b0621e271b1bd9897dda1cf98c52db514af471d27101b9d7b2",
+      "sha256": "6f62307bb7bdb7624abe482f2cfa90bdc18db5229e47b67e8db5131f7eadac1e",
       "title": "03: 日计划生命周期",
       "type": "md"
     },
@@ -65,7 +65,7 @@
       "description": "统一执行状态词汇，决定执行记录修正与删除边界、复盘撤销与补做、计时方式及统计口径。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8a041bfb1cc0ba5eca9d93bdda409c760423a4c423922fea42a3bb82f768d6e2",
+      "sha256": "0f2ecfefc06e35506d0b864564e7b5d076c06136ee9b9091bbc09cbd0b1fb8aa",
       "title": "04: 执行记录与复盘口径",
       "type": "md"
     },
@@ -73,7 +73,7 @@
       "description": "已决定目标、阶段、里程碑与任务的结构关系和状态机，成果证明的记录方式，Web 可改字段、MCP 写入权限、可排程判定与永久删除规则。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "fc78b5b3db8496abc6eb5763e2bb9fec57aecf8d0d1fa27e054361e1b01f6a73",
+      "sha256": "c703d6cf04d4a3b307ec3bf62535754b988641833a96f2ef1e68a1768c1009f0",
       "title": "05: 目标与任务模型及可改字段",
       "type": "md"
     },
@@ -81,7 +81,7 @@
       "description": "决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b555fbecab9ccc92328af3648719f6b07b063db27f1c832c30ac7bc6a85faddd",
+      "sha256": "196ed7b152232719fd5ee4531df58996fefd6a52e1618f9e0b4258e9f500303f",
       "title": "06: 作息、规则与复习",
       "type": "md"
     },
@@ -145,7 +145,7 @@
       "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "1171a722e10ce81c4a3cdda822d3c77efd63639566b73928f54ab521ae45de90",
+      "sha256": "47706b696011651540defdaf15e0a56f2a1fdb42e08566d79c2b90c8df16f53d",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -153,7 +153,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "74b7e5eac751852c5accbb688b7465bc5257c521189a4f1b4890b891cbb09dbf",
+      "sha256": "cfe31a118c28ddb7d318fc9771ba590fcaeedf97035fbb437b08dcc5367fe34e",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -161,7 +161,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8d399b4d4e56ce58564f4fd4ac1d648119d34628504e7c356d1f906f4436f442",
+      "sha256": "dc4c8d7de91ea04e698d6ea0d7ebd3a298aab78e5d180b5314ff315d87f4c2d2",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -177,7 +177,7 @@
       "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "16451ca10d0d729fbf54b57e8cbd453e0b8dfe28415e5cf3f91667cc797a030c",
+      "sha256": "5df4bf3c23cacd57c8d091f78d6fa0f40c96487278d5c7307ce58d0e6c56a831",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -201,7 +201,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "69a6353c87882065c6d2542ea4eedf7fbc6235dc7da5c843f4dda4af13a13ba0",
+      "sha256": "9eb3ef640a93c8d1ed4959cf0548a655820bf1c060da244d5851c435c92cfc4b",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -233,15 +233,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "661b2624724f011588b10f1ae1eae63fc5933a5ff699b46909a90f70f91dc5cf",
+      "sha256": "d392909a9c069ac50cf1cd1a5524aebcc01d1ce83635305dbbc5ee019b51328d",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，以及重大操作、重大路线变更、历史归属更正、待确认变更等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、复习序列、复习可排程，以及重大操作、重大路线变更、历史归属更正、待确认变更等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "749a1138d8328334cf64689a33032e3aba1c1f33c7d277d3271afa60dd0778c9",
+      "sha256": "520cd61a9f377b9bea307eabff18efa258f16020508f6a671634293f651d2926",
       "title": "Planloom 术语表",
       "type": "md"
     },
@@ -249,7 +249,7 @@
       "description": "决定以业务时区与可配置日界（默认 04:00）划分业务日期，含配置修改的生效规则与夏令时处理规则。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "3c682cf41c324fdcb03116070bffea993e6a772f63697c7439253fd1fc5c29e9",
+      "sha256": "28e88b9d8b3fa8271a28c018b0164df18ea2e3404f8f54c7bc2b7332121d7eb9",
       "title": "以可配置日界划分业务日期",
       "type": "md"
     },

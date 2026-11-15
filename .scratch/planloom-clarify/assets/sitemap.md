@@ -13,8 +13,8 @@
 | 目标列表 | `/goals` | `goal-list` | 浏览和筛选目标及其状态 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
 | 目标详情 | `/goals/:id` | `goal-detail` | 目标属性、阶段路线、里程碑与完成条件、进度、变更历史；阶段与里程碑不另建页面 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
 | 任务列表 | `/tasks` | `task-list` | 按目标、类型、优先级、日期、状态筛选与排序；筛选不改任务状态 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
-| 任务详情 | `/tasks/:id` | `task-detail` | F21/F78：资料、步骤、完成标准、子任务、多日执行历史；可从日计划进入，跳转与返回交互在设计阶段确定 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
-| 作息 | `/schedule` | `schedule` | 24 小时作息、长期模板、日期例外、活动标签、专注与休息、可选研究建议；跨午夜作息归属 F04 | 复习间隔归属：[作息、规则与复习](../issues/06-schedule-rules-review.md) |
+| 任务详情 | `/tasks/:id` | `task-detail` | F21/F78：资料、步骤、完成标准、子任务、多日执行历史、复习序列；可从日计划进入，跳转与返回交互在设计阶段确定 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md)、复习序列：[作息、规则与复习](../issues/06-schedule-rules-review.md) |
+| 作息 | `/schedule` | `schedule` | 周模板、作息例外、活动标签、专注与休息、复习默认间隔、研究建议开关；跨午夜作息归属 F04 | [作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 规则与决策 | `/rules` | `rules` | 规则分区与只读决策分区（已确认、跳过、待处理）；数据来自已有业务数据，不维护另一套事实 | Web 可改范围与确认机制：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md)、[作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 统计 | `/stats` | `stats` | 按日、周、月及目标或活动类别统计投入与预计对比 | — |
 | 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、业务日界与业务时区（修改前预览影响与生效日期）、快照相关入口 | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md) |
