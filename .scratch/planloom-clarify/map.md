@@ -26,13 +26,13 @@ Labels: wayfinder:map
 - [测试与本地运行检索](issues/12-research-testing-local-runtime.md)：推荐 pixelmatch 直接比对设计 PNG（容差实测标定）、SQLite/H2 临时文件库测试无需 Docker、LaunchAgent 自启、Spring Boot 单端口托管前端。
 - [后端技术栈检索](issues/08-research-backend-stack.md)：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，版本列乐观锁 + 幂等键表；同字段冲突需另行设计。
 - [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
+- [页面清单与页面关系](issues/01-page-inventory.md)：日计划按日期切换（`/day/:date` 及 `/review`、`/draft` 子视图，不建历史页），另有初始化、目标、任务、作息、规则与决策、统计、设置页与离线 HTML 快照；固定左侧主导航；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](assets/sitemap.md)。
 
 ## Not yet specified
 
 - 核心页面以外各页面的交互细节，会在其他页面效果图阶段暴露，届时可能衍生新的 grilling ticket。
 - 日计划生命周期是否需要逻辑原型（`/prototype` 的 LOGIC 分支），由日计划生命周期 ticket 决定。
 - MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据，形状要等数据库设计和 API 草案完成后才能确定。
-- 核心页面效果图 ticket 的业务依赖：页面清单与页面关系 ticket 选定核心页面后，补上相关业务 ticket 作为阻塞项。
 
 ## Out of scope
 

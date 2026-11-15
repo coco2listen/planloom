@@ -20,11 +20,19 @@
       "title": "Planloom 需求事实清单",
       "type": "md"
     },
+    ".scratch/planloom-clarify/assets/sitemap.md": {
+      "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "479723d686b64e4e67005640491ae14cc38c2275e534862d24f6fe70cc165f14",
+      "title": "Planloom 页面清单与 sitemap",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/issues/01-page-inventory.md": {
       "description": "决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "e184d2bc87c161e93849006389f4d463cfd4c158b1c1e0eaec3725326d134205",
+      "sha256": "37d63c6c48918c764570778c8064527d3e2fc54dda5dc331b7a4ce86dba2f3fa",
       "title": "01: 页面清单与页面关系",
       "type": "md"
     },
@@ -32,7 +40,7 @@
       "description": "决定各用户确认动作在 Web 还是外部对话，MCP 重大操作的确认依据机制及同字段冲突的处理位置。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "90c2d4d1c098f8f1b3b848f8116586e331400ae54cda8208afeb16ddb92e0c8f",
+      "sha256": "b9a2b6d977603c99f42d32c9f0697727fb13341b35def939f913b00595315cc6",
       "title": "02: 用户确认渠道与 MCP 确认依据",
       "type": "md"
     },
@@ -64,15 +72,15 @@
       "description": "决定作息日期例外与指定日期规则的分工，以及复习间隔调整、复习记录写入与复习在日计划中的形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3153d230d04f2124e6c84b0a9dfa29390c7d5c536ab21b1beda419c71591b398",
+      "sha256": "634777ef462db1b4903ce8baafa684404166efaaf8cf1af99038cc20f6468c78",
       "title": "06: 作息、规则与复习",
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/07-snapshot-and-service.md": {
-      "description": "决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态展示方式。",
+      "description": "决定 HTML 只读快照的触发节点、粒度、保存位置与内容项，以及本地服务启动、自启与状态检查机制。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "20d9e5cc4c2debec1d454953a4d13120f65a480470459efefa334e02d30e50c7",
+      "sha256": "0766859e57ac3646915623425daa3eb9001a5e365d0a9f6ec8d86c0be63bc9e0",
       "title": "07: HTML 快照与本地服务",
       "type": "md"
     },
@@ -117,10 +125,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/13-tech-selection.md": {
-      "description": "基于检索结论逐项确认后端、数据库、契约工具链、前端、MCP 与测试方案，每项一篇 ADR。",
+      "description": "基于检索结论逐项确认后端、数据库、契约工具链、前端配套库、MCP 与测试方案，每项一篇 ADR。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "12704a1d9720b193511a00f0d1b9a899c70ca9df6262b2a3f559d5c9cbb7e306",
+      "sha256": "82cab42b305ab746cd627da1e3d17f710006d67e796200f0bec548963e8acf67",
       "title": "13: 技术选型确认",
       "type": "md"
     },
@@ -141,10 +149,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/16-core-page-visuals.md": {
-      "description": "由用户在 ChatGPT 生成并确认核心页面高保真效果图。",
+      "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b7298275f17a51ee780210a37d491d09e9d6fde0abc01da7ef7eb412a3a3c9dd",
+      "sha256": "092925477d40ea36af4a13a2dbd554e986d5964fa593ea168769db49ae00095d",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -160,7 +168,7 @@
       "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9ab5d5672e4d9b9d266dc47f6145d7a428c38c23ab703d1107cce07d4ac70c38",
+      "sha256": "fe771848932a8ad36ddb4949ea8b86758e371af8b086c525fe6485868512e4ec",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -204,12 +212,28 @@
       "title": "23: MCP 传输探针验证",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/24-ui-stack-selection.md": {
+      "description": "确认组件库、样式与主题方案、日计划时间轴自研与否等直接影响核心页面效果图的前端选型，每项一篇 ADR。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "6e1c5857efb72bfd4eb23d9ff6b47a97d6852e0f2f201f12d87a3ea02fcce3d0",
+      "title": "24: 前端组件库与 UI 相关选型确认",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "4041c1e47169202d46c103926a675c1c81da783814099a9681898b196fa1c151",
+      "sha256": "016cfa7d86781ad0c48322276ebb300999d7ba238e904ac07380d54c6f7b97e3",
       "title": "Planloom 需求澄清",
+      "type": "md"
+    },
+    "GLOSSARY.md": {
+      "description": "日计划、正式计划、草稿、计划项、执行记录、复盘等领域术语的规范定义与应避免的叫法。",
+      "index": "docs/INDEX.md",
+      "parsed": true,
+      "sha256": "d1f1d0f672d885b3de42fd1445809c4ec2f3f0cbb6a3a10946aa8b1de577f670",
+      "title": "Planloom 术语表",
       "type": "md"
     },
     "docs/agents/domain.md": {

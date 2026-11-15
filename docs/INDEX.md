@@ -9,6 +9,10 @@
 - [Agent 技能配置](agents/INDEX.md)：工程类技能启动时读取的配置：议题存放位置、triage 标签词表，以及领域文档的阅读规则。
 - [Planloom 完整功能详解（最终定稿）](ideas/ideas.md)：单人本地优先的目标规划、明日计划、执行记录、每日复盘、学习复习、历史统计、MCP 与 Skill 等 13 个模块的完整业务功能说明与规则边界。
 
+## 仓库其他位置
+
+- [Planloom 术语表](../GLOSSARY.md)：日计划、正式计划、草稿、计划项、执行记录、复盘等领域术语的规范定义与应避免的叫法。
+
 ## 临时资料
 
 - [临时资料（.scratch/）](.project-index/scratch-INDEX.md)：`.scratch/` 中的临时需求、讨论稿与研究资料。

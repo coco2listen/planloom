@@ -2,8 +2,12 @@
 
 Type: task
 Status: open
-Blocked by: 01, 13
+Blocked by: 01, 02, 03, 04, 05, 06, 24
 
 ## Question
 
-HITL：为页面清单 ticket 选定的核心页面写 ChatGPT 提示词（design/prompts/<page>.md），由用户出图并存为 design/reference/<page>-vN.png，反复调整至用户确认。核心页面选定后，在本行补上相关业务 ticket 作为阻塞项。
+HITL：为核心页面 `day-plan`、`day-draft`、`goal-detail` 写 ChatGPT 提示词（design/prompts/<page>.md），由用户出图并存为 design/reference/<page>-vN.png，反复调整至用户确认。页面结构、路由、职责与主导航已由 [页面清单与页面关系](01-page-inventory.md) 确定（见 [sitemap.md](../assets/sitemap.md)），本 ticket 不重新讨论。
+
+设计输入（来源为页面清单 ticket）：视觉方向浅色、低饱和、紧凑，优先保证信息层级、对齐和日常操作效率；`day-plan` 在 1440×900 下首屏尽量完整展示 5 个计划项，属优化目标，不得以字号过小、严重压缩内容或损害可读性为代价。仓库当前没有可复用的 FIG 文件或设计规范。
+
+阻塞范围：各阻塞 ticket 只需先解决直接影响三个核心页面布局、内容、操作入口、状态显示及反馈的事项；底层机制可并行。「作息、规则与复习」只需先明确复习内容在日计划中的表现方式、作息时段是否显示及相关交互；组件库与 UI 相关选型由 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) 决定，本 ticket 不等待其余技术选型。

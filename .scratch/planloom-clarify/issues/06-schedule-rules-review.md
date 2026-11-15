@@ -6,4 +6,6 @@ Blocked by: None
 
 ## Question
 
-作息「唯一一份」与「每天不同配置」、F04 日期例外与 F06 指定日期规则如何分工（疑点 11）；复习间隔由谁在哪里调整，复习轮次与实际完成日期由 Web 执行记录推导还是由 MCP 写入，复习在日计划中表现为任务还是计划项（疑点 9）。见 [requirements-inventory.md](../assets/requirements-inventory.md) §4.3、§7。
+作息「唯一一份」与「每天不同配置」、F04 日期例外与 F06 指定日期规则如何分工（疑点 11）；复习间隔由谁在哪里调整，复习轮次与实际完成日期由 Web 执行记录推导还是由 MCP 写入，复习在日计划中的表现方式（疑点 9）。见 [requirements-inventory.md](../assets/requirements-inventory.md) §4.3、§7。
+
+[核心页面效果图](16-core-page-visuals.md) 只等待其中直接影响 `day-plan` 的部分：复习内容在日计划中的表现方式、作息时段是否在日计划中显示及相关交互；复习算法等底层细节不阻塞效果图。复习任务与计划项不是天然互斥的概念，数据关系由本 ticket 与数据库设计决定。复习间隔的配置入口若落在作息页 `/schedule`，以 [sitemap.md](../assets/sitemap.md) 的页面归属为准。
