@@ -21,6 +21,7 @@ Labels: wayfinder:map
 
 ## Decisions so far
 
+- [前端技术栈检索](issues/10-research-frontend-stack.md)：推荐 shadcn/ui（Radix）+ Tailwind v4 + TanStack Router/Query + RHF/Zod + date-fns + Recharts，TS 锁 6.0.x，时间轴自研；OpenPencil tokens 可直接接入 shadcn 主题（已实测）。
 - [契约工具链检索](issues/09-research-contract-toolchain.md)：推荐 openapi-generator spring（interfaceOnly）+ orval 双客户端 + Redocly lint + mockmvc 响应校验 + oasdiff 防破坏性变更；`x-mcp-tool` 映射需自建；OAS 3.1 限定子集。
 - [测试与本地运行检索](issues/12-research-testing-local-runtime.md)：推荐 pixelmatch 直接比对设计 PNG（容差实测标定）、SQLite/H2 临时文件库测试无需 Docker、LaunchAgent 自启、Spring Boot 单端口托管前端。
 - [后端技术栈检索](issues/08-research-backend-stack.md)：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，版本列乐观锁 + 幂等键表；同字段冲突需另行设计。
