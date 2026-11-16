@@ -17,7 +17,7 @@ Blocked by: 01, 08, 09, 10, 11, 12, 23, 24, 25
 
 ## Answer
 
-已完成：第一至五轮（Q1–Q31）已确认，[MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 主方案成立，六篇 ADR 已定稿：[0005 后端运行时与持久化](../../../docs/adr/0005-backend-runtime-and-persistence.md)、[0006 OpenAPI 契约与工具链](../../../docs/adr/0006-openapi-contract-and-toolchain.md)、[0007 前端配套库](../../../docs/adr/0007-frontend-supporting-libraries.md)、[0008 本地服务与请求防护](../../../docs/adr/0008-local-service-launchd-and-request-protection.md)、[0009 Skill 与 MCP 分发](../../../docs/adr/0009-skill-and-mcp-distribution.md)、[0010 测试基线](../../../docs/adr/0010-test-baseline.md)。各项 **Unverified** 已写入对应 ADR 的 Consequences，由实现切片负责验证。
+已完成：第一至六轮（Q1–Q36）已确认，[MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 主方案成立，六篇 ADR 已定稿：[0005 后端运行时与持久化](../../../docs/adr/0005-backend-runtime-and-persistence.md)、[0006 OpenAPI 契约与工具链](../../../docs/adr/0006-openapi-contract-and-toolchain.md)、[0007 前端配套库](../../../docs/adr/0007-frontend-supporting-libraries.md)、[0008 本地服务与请求防护](../../../docs/adr/0008-local-service-launchd-and-request-protection.md)、[0009 Skill 与 MCP 分发](../../../docs/adr/0009-skill-and-mcp-distribution.md)、[0010 测试基线](../../../docs/adr/0010-test-baseline.md)。各项 **Unverified** 已写入对应 ADR 的 Consequences，由实现切片负责验证。第六轮确认图结构、排程冲突与状态转换不新增技术选型，不写 ADR。
 
 本轮新要求优先于此前与之冲突的推荐：数据访问由 `JdbcClient` 手写 SQL 改为 MyBatis-Plus；取消 Safari 与 WebKit 测试；Skill 与 MCP 改为快捷安装，不再要求用户手工注册。
 
@@ -315,3 +315,33 @@ Blocked by: 01, 08, 09, 10, 11, 12, 23, 24, 25
        5. 验收结果须报告修改范围与最终配置状态。
 
     剩余阻塞不变：[MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 与 ADR 0005–0010。
+
+### 第六轮（Q32–Q36，图结构与排程约束校验，已确认）
+
+重开原因：[目标与任务模型及可改字段](05-goal-task-model.md) Q17.7 把「图结构校验与状态转换机制」交给后续技术 ticket，第一至五轮未覆盖。结论是不新增技术选型，只确定实现方式与验收要求；不涉及新依赖、不难逆转，因此不写 ADR。
+
+事实依据：
+
+- **Verified**（本机，2026-11-15）：`hutool-core` `5.8.48` 的 jar 中没有图结构或环检测，只有 `lang.tree.TreeUtil`；本机 `sqlite3` 3.54.0 上递归 CTE 的可达性查询返回正确结果；Maven Central 上 Spring Statemachine 最新为 `4.0.2`，依赖 Spring Framework `6.2.19`（Boot 4.1 基于 Framework 7）；JGraphT 最新 `1.5.3`；Timefold Solver 最新 `2.8.0`。
+- **Verified**（[MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 第 9 项）：`transactionMode=IMMEDIATE` 的连接池中，`sqlite-jdbc` 在 `setAutoCommit(false)` 时执行 `BEGIN IMMEDIATE`，即 Spring 写事务开始时已取得写锁。
+- 排程由外部 AI 完成，后端只校验已排好的方案（F27「Web 不提供完整智能排程入口」、F30「后端强制校验」）；依赖满足与阶段进入条件只看直接关系（05 Q17、Q18）。
+
+32. **图结构校验用递归 CTE，不引入图库**（选方案 1）：
+    1. 任务依赖、任务父子与阶段先后的无环校验，以及「依赖不得指向自己、祖先或后代」，由服务层在写事务内用 MyBatis Mapper XML 中的递归 CTE 查询可达性，不把整张图载入内存，不引入 JGraphT、Guava `graph` 等图库，不用 JDK 自写通用图算法。
+    2. 单条关系新增或修改时，检查新边两端的可达性。
+    3. 批量修改时，必须校验变更后的完整关系：在同一事务内先写入全部变更，再对变更后的关系做无环校验，有环则整体回滚；不得针对变更前的图逐条检查每条边，否则会遗漏批量操作共同形成的环。
+    4. 校验与写入在同一个 Spring 写事务中完成，事务由写池的 `transactionMode=IMMEDIATE` 开启；Mapper 与服务代码不得在已开启的事务内再执行 `BEGIN IMMEDIATE` 或其他手工事务语句。
+    5. 依赖满足与阶段进入条件只检查直接关系，不维护传递闭包；「修改依赖后只重新检查受影响任务」也按直接关系查询。
+    6. **Unverified**，由实现切片验证：递归 CTE 经 MyBatis XML 在 Spring `IMMEDIATE` 写事务中执行，校验与写入确在同一事务与同一连接，且无重复 `BEGIN`；批量变更形成的环能被检出并整体回滚。SQL 语义已有本机 `sqlite3` 依据。
+33. **排程冲突校验用 `java.time` 与服务层业务代码**：七类排程冲突（时间重叠、容量超出、依赖不满足、占用固定活动、睡眠或自由时间、缺少必要休息、不可排程）不引入约束求解器（如 Timefold）、规则引擎（如 Drools、Easy Rules）或区间库（如 Guava `RangeSet`）。Web 与 MCP 共用统一校验入口与报告结构（[日计划生命周期](03-daily-plan-lifecycle.md) Q8.5）；时间重叠与业务日期判断遵守 [ADR 0001](../../../docs/adr/0001-business-day-boundary.md)，包括跨午夜与夏令时规则。
+34. **状态转换用 `TEXT` 状态值、`CHECK` 约束与服务层显式转换方法**：不引入 Spring Statemachine。数据库约束负责状态值合法，服务层负责状态转换及关联业务条件；非法转换返回明确的业务错误。适用于目标、阶段、里程碑、任务，以及草稿、待确认变更、复习序列等已定状态。
+35. **记录方式**：不新增 ADR；本轮结论只记录在此，并同步：[目标与任务模型及可改字段](05-goal-task-model.md) Q17.7 指向本轮；[数据库设计](14-database-design.md) 只在 Comments 追加引用（该 ticket 由其他会话认领，不改正文）；[自主实现规则与交付切片](22-afk-rules-and-slices.md) Comments 追加必测项。
+36. **维持严格的任务依赖规则**：只有前置任务实际为「已完成」时，后续任务才能排程（05 Q18）。即使同一计划中 A 排在上午、B 排在下午，只要 A 尚未完成，B 仍报告「依赖不满足」，草稿不得发布。不新增「同日先后安排视为依赖满足」的例外。
+
+一致性核对：
+
+- 与 [数据库设计](14-database-design.md) 草稿 Q6.2「无环校验用递归 CTE，在 `IMMEDIATE` 事务中执行」、Q7.2「枚举存大写 `TEXT` 并加 `CHECK`」一致；Q32.3 的批量规则是对其补充。
+- 与 ADR 0005「写事务使用 `transactionMode=IMMEDIATE`」一致；Q32.4 不改变事务配置。
+- 与第一轮 Q3.3「框架无法表达的 SQL 用 Mapper/XML」、全局开发约束「不自定义与 Hutool、Spring、JDK 重复的通用工具」一致。
+- Q36 与需求原文 F19（「A 任务尚未完成……不能把 B 当作前置已满足的任务安排」）、05 Q18、`GLOSSARY.md`「排程冲突」一致，术语无变化。
+- 待数据库设计确认：F09「避免循环决策依赖」。现有模型中决策只有「关联对象」，未定义决策之间的依赖；若数据库设计把它建模为决策间关系，同样适用 Q32 的校验方式。
