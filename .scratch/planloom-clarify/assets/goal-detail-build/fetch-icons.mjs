@@ -2,9 +2,9 @@
 // 已缓存的图标不重新获取：上游图标改版不会改变已确认画板的像素。
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 const NAMES = [
-  'arrow-right', 'ban', 'calendar', 'calendar-clock', 'calendar-days', 'chart-spline', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up',
+  'arrow-left-right', 'arrow-right', 'ban', 'calendar', 'calendar-clock', 'calendar-days', 'chart-spline', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up',
   'circle-alert', 'circle-check', 'circle-x', 'clock', 'cloud-off', 'ellipsis', 'file-text', 'flag-triangle-right', 'folder',
-  'git-fork', 'history', 'info', 'link', 'list', 'loader-circle', 'lock', 'moon-star', 'pause', 'pencil', 'play', 'plus',
+  'git-fork', 'history', 'info', 'link', 'list', 'loader-circle', 'lock', 'minus', 'moon-star', 'pause', 'pencil', 'play', 'plus',
   'refresh-cw', 'rotate-ccw', 'sliders-horizontal', 'square', 'trash-2', 'triangle-alert', 'undo-2', 'wifi-off', 'x',
 ]
 const file = new URL('./icons.lucide.json', import.meta.url)

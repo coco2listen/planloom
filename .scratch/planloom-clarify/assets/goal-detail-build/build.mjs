@@ -1,4 +1,4 @@
-// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan）。
+// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft）。
 // 用法：node build.mjs --out <file.fig>
 // 警告：从零重建，输出文件中构建脚本之外的内容（例如之后直接在 .fig 中设计的页面）会被覆盖。
 import { execFileSync } from 'node:child_process'
@@ -10,11 +10,13 @@ import { SECTIONS, NAV_WIDTH } from './components.mjs'
 import { ARTBOARDS } from './page.mjs'
 import { VARIANTS } from './variants.mjs'
 import { DAY_PLAN_ARTBOARDS, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
+import { DAY_DRAFT_ARTBOARDS } from './day-draft.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
   ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
   ['day-plan', DAY_PLAN_ARTBOARDS],
+  ['day-draft', DAY_DRAFT_ARTBOARDS],
 ]
 
 const args = process.argv.slice(2)
@@ -155,7 +157,7 @@ const nav = evalJs(work, `figma.root.children.flatMap(p => p.children.filter(n =
   return [ab.name, o.width, r.x - o.x + r.width / 2, r.width];
 }))`)
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -163,18 +165,18 @@ for (const [name, w, center, navW] of nav) {
 }
 log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
 
-// 7. 实测：day-plan 三栏（时间轴、计划项、任务详情）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
-const cols = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+// 7. 实测：day-plan 与 day-draft 三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
+const cols = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan" || p.name === "day-draft").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
   const o = ab.absoluteBoundingBox;
   const box = (name) => { const n = ab.findOne(k => k.name === name); const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
-  return [ab.name, o.width, box("Timeline"), box("Plan items"), box("Plan item detail")];
+  return [ab.name, o.width, box("Timeline"), box("Plan items"), box("Aside")];
 })`)
 for (const [name, w, tl, list, detail] of cols) {
   const tops = [tl[1], list[1], detail[1]]
   if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)
   if (w === 1440 && JSON.stringify([tl, list, detail].map(([x, , cw]) => [x, cw])) !== JSON.stringify([[32, 128], [176, 782], [978, 430]])) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
 }
-log('day-plan 三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
+log('三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
 
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致
 const tips = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").flatMap(ab => {

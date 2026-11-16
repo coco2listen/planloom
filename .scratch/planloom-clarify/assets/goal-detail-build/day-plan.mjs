@@ -49,7 +49,7 @@ let S = {}
 
 // ---------- 日期工具栏 ----------
 // 横跨整个工作区（x 32–1408），直接放在页面背景上；第一行日期与页面操作，第二行正式计划摘要
-const sep = () => Frame({ name: 'Separator', w: 1, h: 12, bg: col('border-strong') })
+export const sep = () => Frame({ name: 'Separator', w: 1, h: 12, bg: col('border-strong') })
 
 function summary() {
   const n = (k) => ITEMS.filter((it) => it.status === k).length
@@ -70,25 +70,34 @@ function summary() {
   )
 }
 
+// 日期与日期切换：day-draft 沿用（11-17 不是今天时「今天」为 Default）
+export function dateHeading(day = '16日', weekday = '星期一', ...extra) {
+  return Frame(
+    { name: 'Date', flex: 'col', gap: 0, w: 'hug', h: 'hug' },
+    T('2026 年 11 月', { size: 'xs', color: 'muted-foreground', name: 'Month' }),
+    row('Day line', { gap: 8, w: 'hug', items: 'end' }, T(day, { size: '3xl', weight: 600, name: 'Day' }), Frame({ name: 'Weekday wrap', flex: 'row', w: 'hug', h: 'hug', pb: 4, gap: 10, items: 'center' }, T(weekday, { size: 'base', color: 'muted-foreground', name: 'Weekday' }), ...extra)),
+  )
+}
+
+export function dateNav(today = 'Current') {
+  return row(
+    'Date nav',
+    { gap: 8, w: 'hug' },
+    Inst('IconButton', { Icon: 'ChevronLeft', Variant: 'Outline', State: 'Default' }),
+    Inst('IconButton', { Icon: 'ChevronRight', Variant: 'Outline', State: 'Default' }),
+    Inst('Pill/Today', { State: today }),
+    Inst('IconButton', { Icon: 'CalendarDays', Variant: 'Outline', State: 'Default' }),
+  )
+}
+
 function toolbar() {
   return Frame(
     { name: 'Date toolbar', flex: 'col', gap: 14, w: 'fill', h: 'hug', pt: 2, pb: 2 },
     row(
       'Toolbar main',
       { gap: 20, items: 'end' },
-      Frame(
-        { name: 'Date', flex: 'col', gap: 0, w: 'hug', h: 'hug' },
-        T('2026 年 11 月', { size: 'xs', color: 'muted-foreground', name: 'Month' }),
-        row('Day line', { gap: 8, w: 'hug', items: 'end' }, T('16日', { size: '3xl', weight: 600, name: 'Day' }), Frame({ name: 'Weekday wrap', flex: 'row', w: 'hug', h: 'hug', pb: 4 }, T('星期一', { size: 'base', color: 'muted-foreground', name: 'Weekday' }))),
-      ),
-      row(
-        'Date nav',
-        { gap: 8, w: 'hug' },
-        Inst('IconButton', { Icon: 'ChevronLeft', Variant: 'Outline', State: 'Default' }),
-        Inst('IconButton', { Icon: 'ChevronRight', Variant: 'Outline', State: 'Default' }),
-        Inst('Pill/Today', { State: 'Current' }),
-        Inst('IconButton', { Icon: 'CalendarDays', Variant: 'Outline', State: 'Default' }),
-      ),
+      dateHeading(),
+      dateNav(),
       spacer(),
       row('Page actions', { gap: 8, w: 'hug' }, btn('Link', '编辑当日作息例外'), btn('Ghost', '版本历史'), btn('Secondary', '开始复盘')),
     ),
@@ -124,8 +133,8 @@ function hatch(w, h) {
 }
 
 // 任务轨块：类别强调色，无文字与图标；选中为主色 2px 描边，悬停同步为 ring 色 2px 描边
-function block(it) {
-  const st = it.id === S.selected ? 'primary' : it.id === S.hover ? 'ring' : null
+function block(it, selected, hover) {
+  const st = it.id === selected ? 'primary' : it.id === hover ? 'ring' : null
   return abs(`Task/${it.id}`, KX, y(it.start) + 1, KW, Math.max(4, y(it.end) - y(it.start) - 2), {
     bg: accent(it.cat),
     rounded: rad('xs'),
@@ -133,7 +142,8 @@ function block(it) {
   })
 }
 
-function timeline() {
+// items、schedule、now 默认为 day-plan 的示例；now 为 null 时不画当前时刻（如查看未来日期的草稿）
+export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, selected, hover } = {}) {
   const H = y(DAY_START + 24) + PAD + 8
   return Frame(
     { name: 'Timeline', w: 128, h: H, bg: col('card'), stroke: col('page-day-border'), rounded: rad('lg') },
@@ -144,7 +154,7 @@ function timeline() {
     [4, 8, 12, 16, 20, 28].map((t) => abs(`Tick/${fmt(t)}`, TX, y(t) - 9, TW, 18, {}, tick(fmt(t)))),
     // 跨午夜刻度用双行：00:00 / 次日
     abs('Tick/次日 00:00', TX, y(24) - 9, TW, 36, { flex: 'col' }, tick('00:00'), tick('次日')),
-    SCHEDULE.map(([s, e, label, fixed]) => {
+    schedule.map(([s, e, label, fixed]) => {
       const h = y(e) - y(s) - 2
       return abs(
         `Activity/${fmt(s)} ${label}`,
@@ -158,10 +168,10 @@ function timeline() {
         h >= 18 ? abs('Label wrap', 0, 0, AW, h, { flex: 'row', items: 'center', justify: 'center' }, T(label, { size: 'xs', color: 'neutral-foreground', name: 'Label' })) : null,
       )
     }),
-    ITEMS.map(block),
+    items.map((it) => block(it, selected, hover)),
     // 当前时刻：刻度列显示时刻，细线横跨两条轨道；静态，不闪烁
-    abs('Now label', TX, y(NOW) - 9, TW, 18, { bg: col('card') }, tick(fmt(NOW), 'destructive', 500)),
-    abs('Now line', AX, y(NOW), KX + KW - AX, 1.5, { bg: col('destructive') }),
+    now == null ? null : abs('Now label', TX, y(now) - 9, TW, 18, { bg: col('card') }, tick(fmt(now), 'destructive', 500)),
+    now == null ? null : abs('Now line', AX, y(now), KX + KW - AX, 1.5, { bg: col('destructive') }),
   )
 }
 
@@ -357,7 +367,7 @@ export function dayPlan({ width, height, name, st = {} }) {
       toolbar(),
       Frame(
         { name: 'Workspace', flex: 'row', items: 'start', gap: 20, w: 'fill', h: 'hug' },
-        Frame({ name: 'Plan area', flex: 'row', items: 'start', gap: 16, w: 'fill', h: 'hug' }, timeline(), Frame({ name: 'Lists', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, planList(), unplanned())),
+        Frame({ name: 'Plan area', flex: 'row', items: 'start', gap: 16, w: 'fill', h: 'hug' }, timeline({ selected: S.selected, hover: S.hover }), Frame({ name: 'Lists', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, planList(), unplanned())),
         Frame({ name: 'Aside', flex: 'col', gap: 16, w: 430, h: 'hug' }, detail()),
       ),
     ),

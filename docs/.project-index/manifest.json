@@ -92,7 +92,7 @@
       "description": "决定草稿与正式计划的状态机、草稿更新合并、排程冲突的保存策略、正式计划版本与冻结，以及业务日期与日界、业务时区的规则。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "6f62307bb7bdb7624abe482f2cfa90bdc18db5229e47b67e8db5131f7eadac1e",
+      "sha256": "d68525382aed45eef73cbc33e76bbb1fc6cfc6d59201e4348df5ca19147180e8",
       "title": "03: 日计划生命周期",
       "type": "md"
     },
@@ -188,7 +188,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7712e2832f9960c50dedb3d5dc8c1791c7f4469e1e52460049a1026108ef02c3",
+      "sha256": "8a94ec1b71e0cdb176cb9a1da58124bb9e8c3f00010a27972e4fc283474b9856",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -212,7 +212,7 @@
       "description": "基于核心页面与设计规范，在 OpenPencil 中逐页设计并确认其余页面（含 HTML 快照），视觉被否定时退回 ChatGPT 出图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9e43bba1de47b03bd5d831f6941edf12e5812526e2e17aa12619ae46bebd2b77",
+      "sha256": "27734be4b31d730aa2c5f36c47a9cc0c6fd86a20cc8d6927923fe29b5fdc593e",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -281,10 +281,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/27-day-draft-design.md": {
-      "description": "在 OpenPencil 中用 Components 直接设计 day-draft 页面并扩充组件与令牌，导出图交用户确认。",
+      "description": "已确认 day-draft 默认页面：沿用 day-plan 三栏并以审阅面板为右栏、以最近一次 AI 更新前的修订为差异基准、差异标记与排程冲突的视觉区分、不显示内部修订序号及新增组件；状态变体拆至 ticket 29。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "82708d7c6e216f86b950b01076965ad87904c00499fe0107490d3ae149b3fea2",
+      "sha256": "098688d120f9463b89806933ee66a37ea5693d2e180196ef3426696d47df2054",
       "title": "27: day-draft 设计",
       "type": "md"
     },
@@ -296,11 +296,19 @@
       "title": "28: day-plan 状态变体",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/29-day-draft-state-variants.md": {
+      "description": "按 day-draft 已确认的版面与差异表达，补齐可发布与拒绝确认、过期只读、不可排程、作息未配置、编辑表单、版本变化、同字段冲突、连接与保存状态、加载中等状态变体并交用户确认。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d32c1becc93232af23ce4022e921787d5996f1b47c9d4cbb47a955f6c207e1cd",
+      "title": "29: day-draft 状态变体",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "4820f5f632b9b64439c2557d91e882d24b16c103340a4ccde843e618aa741921",
+      "sha256": "8a9de1c9e4da42d89e6c0859ada1958d6bc39f5ebfee8a1bcdbf0382fc1fb949",
       "title": "Planloom 需求澄清",
       "type": "md"
     },

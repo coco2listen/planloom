@@ -155,7 +155,7 @@ function button() {
 }
 
 function iconButton() {
-  const icons = { More: 'ellipsis', Close: 'x', Pencil: 'pencil', ChevronLeft: 'chevron-left', ChevronRight: 'chevron-right', Calendar: 'calendar', CalendarDays: 'calendar-days' }
+  const icons = { More: 'ellipsis', Close: 'x', Pencil: 'pencil', ChevronLeft: 'chevron-left', ChevronRight: 'chevron-right', Calendar: 'calendar', CalendarDays: 'calendar-days', Trash: 'trash-2' }
   const kids = []
   for (const [k, icon] of Object.entries(icons))
     for (const v of ['Outline', 'Plain'])
@@ -174,7 +174,7 @@ function iconButton() {
           ),
         )
       }
-  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。ChevronLeft / ChevronRight / CalendarDays 用于日计划的日期切换与日期选择（Hover 120ms、Pressed 80ms）。', Set('IconButton', { w: 1180 }, kids))
+  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。ChevronLeft / ChevronRight / CalendarDays 用于日计划的日期切换与日期选择（Hover 120ms、Pressed 80ms）。Pencil / Trash 用于草稿计划项的编辑与删除。', Set('IconButton', { w: 1180 }, kids))
 }
 
 function badge() {
@@ -866,6 +866,48 @@ function todayPill() {
   )
 }
 
+// ---------- day-draft 新增 ----------
+// 开关：shadcn Switch 加右侧标签；用于草稿页「显示差异」
+function toggleSwitch() {
+  const kids = []
+  for (const on of ['True', 'False'])
+    for (const s of ['Default', 'Disabled']) {
+      const dis = s === 'Disabled'
+      kids.push(
+        Comp(
+          `Checked=${on}, State=${s}`,
+          { flex: 'row', items: 'center', gap: 8, w: 'hug', h: 32 },
+          Frame(
+            { name: 'Track', flex: 'row', items: 'center', justify: on === 'True' ? 'end' : 'start', w: 32, h: 18, px: 2, rounded: rad('full'), bg: dis ? col('disabled') : on === 'True' ? col('primary') : col('muted-foreground') },
+            Frame({ name: 'Thumb', w: 14, h: 14, rounded: rad('full'), bg: col('card') }),
+          ),
+          T('开关', { size: 'sm', color: dis ? 'subtle-foreground' : 'foreground-soft', prop: 'label', name: 'Label' }),
+        ),
+      )
+    }
+  return section(
+    'Switch',
+    '开关（shadcn Switch）：轨道 32×18，开为主色、关为 muted-foreground，滑块 14；右侧标签 13。对比度（WCAG 1.4.11 非文字 ≥ 3:1）：开轨道对页面背景 4.59:1、滑块对开轨道 4.84:1，关轨道对页面背景 5.47:1、滑块对关轨道 5.76:1；color/track（1.34:1）不满足，不用于可交互状态。Disabled 为非活动组件，按 WCAG 豁免。用于草稿页「显示差异」：默认打开，关闭时只隐藏差异标记、原值与删除项，不修改草稿数据。滑块 150ms 平移。',
+    Set('Switch', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '开关' }] }, kids),
+  )
+}
+
+// 草稿修订差异标记：白底细边框胶囊 + 图标 + 「类型 · 来源」；不用颜色区分类型，与类别色、执行状态、选中、排程冲突（Alert/Inline）互不覆盖
+export const DIFF = { Added: ['plus', '新增'], Removed: ['minus', '删除'], Moved: ['clock', '移动'], Changed: ['arrow-left-right', '字段变化'] }
+function diffMarker() {
+  return section(
+    'Diff/Marker',
+    '草稿修订差异（03 Q13）：新增、删除、移动、字段变化，标签写「类型 · 来源」（AI / Web）。比较基准为最近一次 AI 整份替换之前的修订，当前为最新内容。差异只用图标与文字表达，白底、1px border-strong、文字 foreground-soft，不占用类别色、执行状态色、选中色与警示色；排程冲突始终用 Alert/Inline（琥珀色三角），两者不混用。移动与字段变化在行内用删除线显示原值；删除的计划项以虚线边框、白底、删除线的不可编辑行留在原位置，只在「显示差异」打开时出现；它不计入当前计划项数，不参与当前排程与时间轴。',
+    Set(
+      'Diff/Marker',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '新增 · AI' }] },
+      Object.entries(DIFF).map(([k, [icon, label]]) =>
+        Comp(`Kind=${k}`, { flex: 'row', items: 'center', gap: 4, w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col('card'), stroke: col('border-strong') }, Icon(icon, 12, 'foreground-soft'), T(`${label} · AI`, { size: 'xs', color: 'foreground-soft', prop: 'label', name: 'Label' })),
+      ),
+    ),
+  )
+}
+
 const SECTION_TITLES = {
   colorTokens: 'Tokens/Color', typeTokens: 'Tokens/Typography', shapeTokens: 'Tokens/Radius & Spacing', button: 'Button', iconButton: 'IconButton',
   badge: 'Badge', navItem: 'Nav/Item', connection: 'Status/Connection', topBar: 'Shell/TopBar', phaseNode: 'Phase/Node', segment: 'Progress/Segment',
@@ -874,7 +916,7 @@ const SECTION_TITLES = {
   dialogConfirm: 'Dialog/Confirm', dialogParts: 'Dialog/Parts', popover: 'Popover/Panel',
   execStatus: 'Exec/Status', timerButton: 'Timer/Button', chipToggle: 'Chip/Toggle', saveStatus: 'Status/Save',
   alertInline: 'Alert/Inline', tooltip: 'Tooltip', categoryTag: 'Tag/Category',
-  todayPill: 'Pill/Today',
+  todayPill: 'Pill/Today', toggleSwitch: 'Switch', diffMarker: 'Diff/Marker',
 }
 export const SECTIONS = [
   ['tokens-color', colorTokens],
@@ -911,5 +953,7 @@ export const SECTIONS = [
   ['tooltip', tooltip],
   ['category-tag', categoryTag],
   ['today-pill', todayPill],
+  ['switch', toggleSwitch],
+  ['diff-marker', diffMarker],
 ]
 for (const [, fn] of SECTIONS) fn.sectionName = `Section/${SECTION_TITLES[fn.name]}`
