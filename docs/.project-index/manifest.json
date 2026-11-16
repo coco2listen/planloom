@@ -1,13 +1,20 @@
 {
   "dirs": {
     "docs/adr": {
-      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径与前端组件层、时间轴选型。",
+      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链、本地服务、测试基线与修订历史存储。",
       "index": "docs/adr/INDEX.md",
       "items": [
         "docs/adr/0001-business-day-boundary.md",
         "docs/adr/0002-task-goal-attribution.md",
         "docs/adr/0003-ui-component-layer-and-token-chain.md",
-        "docs/adr/0004-self-built-mini-timeline.md"
+        "docs/adr/0004-self-built-mini-timeline.md",
+        "docs/adr/0005-backend-runtime-and-persistence.md",
+        "docs/adr/0006-openapi-contract-and-toolchain.md",
+        "docs/adr/0007-frontend-supporting-libraries.md",
+        "docs/adr/0008-local-service-launchd-and-request-protection.md",
+        "docs/adr/0009-skill-and-mcp-distribution.md",
+        "docs/adr/0010-test-baseline.md",
+        "docs/adr/0011-operation-record-and-field-revision.md"
       ],
       "title": "架构决策记录"
     },
@@ -83,7 +90,7 @@
       "description": "已决定目标、阶段、里程碑与任务的结构关系和状态机，成果证明的记录方式，Web 可改字段、MCP 写入权限、可排程判定与永久删除规则。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c703d6cf04d4a3b307ec3bf62535754b988641833a96f2ef1e68a1768c1009f0",
+      "sha256": "151a1aa774b0260e9e36842e9a1af039ce47347243ffae4ff0adee820f79fdb6",
       "title": "05: 目标与任务模型及可改字段",
       "type": "md"
     },
@@ -144,18 +151,18 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/13-tech-selection.md": {
-      "description": "进行中的技术选型决定：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本与 ADR 拆分，探针已完成，待撰写 ADR 0005–0010。",
+      "description": "已决定的技术选型：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本、图结构与状态转换校验方式，及 ADR 0005–0010 的拆分。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a3c9af3f17692f63094fe5c90991044d8978874feb4e5d8c90fd1a897fa2feb7",
+      "sha256": "db8c02d1a331287c7e5664d887d3529b2f8cab56a41c303cdac799ebd9f70b0f",
       "title": "13: 技术选型确认",
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/14-database-design.md": {
-      "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
+      "description": "已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "1f9034ba4f61a78f51ce39cb6b142ee9a27fcc1718393ac6940d10f44d9257ff",
+      "sha256": "3f6d4475dc1c5c383478d50a620d128687271c09a9bd693ced746d0c55770c21",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -163,7 +170,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "93c73f02535787113b8b7f7cea383b2b614f7113b7b00fa76b33e7f0d8b32471",
+      "sha256": "e0d969597c24d77f22ece4bdbd3a1c8d3499450e07a2fa3f6beefc8eb51fb876",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -219,7 +226,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5f03f95af81cf89254c8a7650e0f89ca507fdc0bc66766325d7330ae593d32bf",
+      "sha256": "04b8f23a50b21761ad749f73e33ae56b10ff960bda94bf69fdb8fa3843be05bc",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -251,15 +258,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7d4752f1e606ec9fed1211520be1229c68bb2d08f0901b59dbfc103154232a03",
+      "sha256": "7c8dc01c55f9f142f53650535b5887d6747eb9585806d6f50ed625f9e7366d59",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "841905f1b921c670158ce191d6b639738c771f8026ae2dccbf5bb6ba8cea8371",
+      "sha256": "f5880ca3142da1b7330339a143d49416f2c7beb61197ae16dd9f2e4dda256e1f",
       "title": "Planloom 术语表",
       "type": "md"
     },
@@ -267,7 +274,7 @@
       "description": "决定以业务时区与可配置日界（默认 04:00）划分业务日期，含配置修改的生效规则与夏令时处理规则。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "28e88b9d8b3fa8271a28c018b0164df18ea2e3404f8f54c7bc2b7332121d7eb9",
+      "sha256": "2b5f03e4885dfc9fde2962cedee72ea2146e2d7f0910132617d1bd7a87cd37cb",
       "title": "以可配置日界划分业务日期",
       "type": "md"
     },
@@ -275,7 +282,7 @@
       "description": "决定任务与目标多对多、子任务继承根任务归属、投入按执行发生时的归属统计，以及历史归属更正的确认与审计边界。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "eb080fed81f3bd7079e6d44b4ac4f9f50e2f7768f4561e368d95072bcab6e1a8",
+      "sha256": "c6307f8f68085a940d1c8f67ba6d7bd1d3adf95f4b5f512e2217d8ce8d346b6a",
       "title": "任务可由多个目标共享，投入按发生时的归属统计",
       "type": "md"
     },
@@ -293,6 +300,62 @@
       "parsed": true,
       "sha256": "5ec135f50354b776b171e3cb5e1b170473c4242e83cefc5b0e67cc9dcea22345",
       "title": "日计划缩略时间轴自研，不引入日历库",
+      "type": "md"
+    },
+    "docs/adr/0005-backend-runtime-and-persistence.md": {
+      "description": "决定后端技术栈、业务数据访问统一用 MyBatis-Plus，以及路由数据源实现 `/setup` 后免重启的读写分池与 BUSY 处理。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "28ce82120467ce0e273b016aae7f75edef67385b315b7e39c9ae2a7724ac31c5",
+      "title": "后端采用 Spring Boot 4.1 + Java 25 + SQLite + MyBatis-Plus，数据库在运行期初始化",
+      "type": "md"
+    },
+    "docs/adr/0006-openapi-contract-and-toolchain.md": {
+      "description": "决定 OpenAPI 3.1 受限子集、openapi-generator + orval + Redocly + oasdiff 工具链与冻结标准。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "e209d7c130ddb9b8e4a81e0cd9f2abaf7605abeb673013d4d95911905584b2b7",
+      "title": "`contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担",
+      "type": "md"
+    },
+    "docs/adr/0007-frontend-supporting-libraries.md": {
+      "description": "决定前端路由、服务端状态、表单、日期与图表库及其使用边界。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "bd2442ed5031a82262efb498a3ea56b0fd8dc19a23258c9c9075e253382d213e",
+      "title": "前端配套采用 TanStack Router/Query、React Hook Form + Zod、date-fns 与 Recharts",
+      "type": "md"
+    },
+    "docs/adr/0008-local-service-launchd-and-request-protection.md": {
+      "description": "决定服务进程管理、本机文件布局、Java 路径、Spring Security 请求防护与快照写入方式。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "d812cbb31239597425c40642f4b71ceacabe0b90a25c5f64eeeae5727e1cc0c6",
+      "title": "本地服务由 launchd 管理，只监听 127.0.0.1，快照原子替换",
+      "type": "md"
+    },
+    "docs/adr/0009-skill-and-mcp-distribution.md": {
+      "description": "决定 MCP 传输、Skill 源目录与安装方式、安装器约束及只用 Codex 验收。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "6aa3e79683926f4e9b2309f9cb2de72c8224eb3bbafa7b4f4b3d3d01c20d820a",
+      "title": "MCP 用 TypeScript + stdio，Skill 与 MCP 通过独立安装器快捷安装",
+      "type": "md"
+    },
+    "docs/adr/0010-test-baseline.md": {
+      "description": "决定后端、前端、浏览器与 MCP 的测试工具与不做的测试。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "6dba7c212c37f50ce423cc1a201c1ab027f8b69227fab48ce2792718154798a9",
+      "title": "测试基线：真实 SQLite、仅 Chromium、契约验证",
+      "type": "md"
+    },
+    "docs/adr/0011-operation-record-and-field-revision.md": {
+      "description": "决定以 operation_record 与 field_revision 两张通用表保存操作来源与字段级修订历史、日计划用整份快照，以及永久删除时的内容清理边界。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "8e8486b7a4d78a85e19638e0e8d8a8d19204c665cbf7d23d40286b38299b4f33",
+      "title": "修订历史用「操作记录 + 字段修订」两张通用表，日计划用整份快照",
       "type": "md"
     },
     "docs/agents/domain.md": {
@@ -319,11 +382,19 @@
       "title": "Triage Labels",
       "type": "md"
     },
+    "docs/design/database/schema.md": {
+      "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
+      "index": "docs/INDEX.md",
+      "parsed": true,
+      "sha256": "a9ec0cff046ee64d07ec2dcdc3ead3e2691467d7bcbd28014849f8d9a9419405",
+      "title": "Planloom 数据库结构",
+      "type": "md"
+    },
     "docs/engineering/code-structure.md": {
       "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "37004cd1ac5d31974210c5013bed66b42087c8ac38437057485ea3acb23c5dae",
+      "sha256": "31eea6fc3ddebf1caecfb512dfd6cfab38a98d3973a2eaa9b957a4871a899878",
       "title": "代码结构与复用规范",
       "type": "md"
     },

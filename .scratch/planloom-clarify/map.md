@@ -39,11 +39,12 @@ Labels: wayfinder:map
 - [前端组件库与 UI 相关选型确认](issues/24-ui-stack-selection.md)：shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 为唯一主题来源（ADR 0003）；只做浅色主题；`lucide-react` 图标；shadcn Calendar（`zhCN`、周一开始）；PingFang SC 为唯一字体族，OpenPencil 0.16.0 经预加载注册（仅 Regular 已验证）；`day-plan` 为计划项列表 + 自研比例缩略时间轴，不拖拽、不引入日历库（ADR 0004）。
 - [MyBatis-Plus 动态初始化与 Java 25 组合探针](issues/25-mybatis-plus-dynamic-init-probe.md)：路由数据源主方案成立，`/setup` 后无需重启；分页须引入 `mybatis-plus-jsqlparser`；只读事务须经自定义事务管理器路由到读池（`LazyConnectionDataSourceProxy` 在 BUSY 后泄漏连接，不可用）；Hikari 须在 `SQLITE_BUSY` 时驱逐连接；JVM 加 `--enable-native-access=ALL-UNNAMED`；崩溃恢复与迁移中途失败为 Unverified。
 - [技术选型确认](issues/13-tech-selection.md)：后端 Spring Boot 4.1.2 + Java 25 + SQLite + MyBatis-Plus + Flyway（`/setup` 后无需重启，探针已验证）、OpenAPI 契约工具链、前端配套库、launchd 本地服务与请求防护、Skill/MCP 快捷安装（只用 Codex 验收）、测试基线；ADR 0005–0010 已定稿；第六轮确认图结构、排程冲突与状态转换不新增选型（递归 CTE、`java.time`、服务层显式转换，维持严格依赖规则）。
+- [数据库设计](issues/14-database-design.md)：49 张表定稿于 [schema.md](../../docs/design/database/schema.md)；雪花 ID（契约用 string）、业务日按引用固化且连续不可改、作息例外按本地时刻并锚定业务日起止、操作记录 + 字段修订（ADR 0011）与同字段冲突、轻量幂等、归属区间 + 时段物化 + 更正、计划层快照与执行层分离、统计实时聚合、外键全 `RESTRICT` 与永久删除矩阵、递归 CTE 无环校验；数据库级约束已验证，Service、Mapper 与事务集成待实现切片验证。
 
 ## Not yet specified
 
 - 核心页面以外各页面的交互细节，会在其他页面效果图阶段暴露，届时可能衍生新的 grilling ticket。
-- MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据，形状要等数据库设计和 API 草案完成后才能确定。
+- MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据：数据库结构已定稿（[schema.md](../../docs/design/database/schema.md)），形状还要等 API 草案完成后才能确定。
 
 ## Out of scope
 

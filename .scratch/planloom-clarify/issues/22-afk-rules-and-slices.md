@@ -43,3 +43,16 @@ Blocked by: 20, 21
   3. 安装器测试隔离：临时 `HOME` 与 `CODEX_HOME`，先实测 `codex mcp add/get` 的读写位置与行为；覆盖同名冲突、重复安装、符号链接、路径失效与结果核验；Web 子进程继承测试环境；不修改真实 Codex 配置与 `~/.agents/skills/`。
   4. 真实环境安装验收（Q22 第 12 条）：执行前必须单独取得用户明确确认；未获确认不执行任何真实安装、覆盖、删除或修复，结果标记 Unverified；获授权后遵守幂等与不覆盖规则，并报告修改范围与最终配置状态。
 - 来自 [技术选型确认](13-tech-selection.md) 第六轮 Q32–Q36：图结构、排程冲突与状态转换不引入图库、求解器、规则引擎或状态机框架。必测项：任务依赖、任务父子与阶段先后的环检测（自环、指向祖先或后代、跨目标的环、批量变更共同形成的环，有环时整体回滚）；校验与写入位于同一 Spring `IMMEDIATE` 写事务，代码中不重复执行 `BEGIN IMMEDIATE`（**Unverified**，由本切片验证）；依赖只按直接前置判定，前置未完成时即使同日更早安排也报告「依赖不满足」，前置已取消时带「依赖已取消」标记；发布时以最新状态重新校验；非法状态转换返回明确业务错误。
+- 来自 [数据库设计](14-database-design.md) 第一轮至第三轮（结构草案见 [schema-draft.sql](../assets/schema-draft.sql)，以定稿后的 `docs/design/database/schema.md` 为准）：
+  - 后端第一个切片：显式注册 MyBatis-Plus 内置的 `DefaultIdentifierGenerator(1, 1)`；读池、写池与 Flyway 用的原始数据源都启用外键；约束违例经 Spring + MyBatis 后统一是 `UncategorizedSQLException`，业务错误翻译须沿 cause 链找到 `SQLiteException`，按 `getResultCode()` 与消息标记（如 `SEGMENT_OVERLAP`）映射。
+  - 必测项（数据库只是兜底，服务层逻辑须实测）：
+    - 业务日固化（向前、向后连续，以及配置变更生效日期的校验）；
+    - 作息例外按新配置重新解析；
+    - 归属区间维护、物化、更正的应用顺序与持续生效；
+    - 执行时段的重叠与运行中计时，计划外活动的连带作废与恢复；
+    - 同字段冲突检测（`field_revision` 与 `baseVersion` 取交集）；
+    - 幂等重放，含资源已删除；
+    - 待确认变更确认时的重新校验与失效；
+    - 永久删除矩阵与 `field_revision` 清理；
+    - 统计去重，以及「未记录」不等于 0。
+- 来自 [数据库设计](14-database-design.md) 定稿：Flyway `V1` 以 [schema.md](../../../docs/design/database/schema.md) 为准编写，[schema-draft.sql](../assets/schema-draft.sql) 是与之一致的 SQL 草案，数据库级回归可复用 [schema-checks/constraints.sh](../assets/schema-checks/constraints.sh)。补充必测项：作息例外锚定的解析与变更预览（只改时区、日界提前与推后、首末段无效、内部缺口与重叠、单时段全天、夏令时 Gap 与 Overlap，用例见 [exception-anchor.jsh](../assets/schema-checks/exception-anchor.jsh)）；递归 CTE 经 MyBatis XML 在 Spring `IMMEDIATE` 事务内与写入同一连接、无重复 `BEGIN`、并发写入不能绕过、批量成环整体回滚；`schema.md` 第 8 节列出的全部 Unverified 项。

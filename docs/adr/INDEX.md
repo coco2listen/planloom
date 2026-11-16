@@ -14,4 +14,5 @@
 - [本地服务由 launchd 管理，只监听 127.0.0.1，快照原子替换](0008-local-service-launchd-and-request-protection.md)：决定服务进程管理、本机文件布局、Java 路径、Spring Security 请求防护与快照写入方式。
 - [MCP 用 TypeScript + stdio，Skill 与 MCP 通过独立安装器快捷安装](0009-skill-and-mcp-distribution.md)：决定 MCP 传输、Skill 源目录与安装方式、安装器约束及只用 Codex 验收。
 - [测试基线：真实 SQLite、仅 Chromium、契约验证](0010-test-baseline.md)：决定后端、前端、浏览器与 MCP 的测试工具与不做的测试。
+- [修订历史用「操作记录 + 字段修订」两张通用表，日计划用整份快照](0011-operation-record-and-field-revision.md)：决定以 operation_record 与 field_revision 两张通用表保存操作来源与字段级修订历史、日计划用整份快照，以及永久删除时的内容清理边界。
 <!-- project-index:end -->

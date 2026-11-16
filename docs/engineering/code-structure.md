@@ -1,6 +1,6 @@
 # 代码结构与复用规范
 
-AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必须先读本文。决策来源与取舍见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q20、Q23，第三轮 Q24–Q26 与第四轮 Q27、Q28 与第五轮 Q31。本文只规定结构与复用规则，不改变任何已定稿的功能、页面、接口契约、数据归属、权限或状态规则。
+AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必须先读本文。决策来源与取舍见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q20、Q23，第三轮 Q24–Q26 与第四轮 Q27、Q28 与第五轮 Q31；`audit`、`decision` 两个模块见 [数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md) 第三轮 Q15。本文只规定结构与复用规则，不改变任何已定稿的功能、页面、接口契约、数据归属、权限或状态规则。
 
 ## 1. 全局约束
 
@@ -25,8 +25,10 @@ AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必�
 | `task` | 任务、子任务、任务依赖、任务归属 |
 | `schedule` | 作息、周模板、作息例外、活动标签 |
 | `rule` | 规则 |
+| `decision` | 决策、决策关联与决策依赖 |
 | `repetition` | 复习序列与复习达标 |
 | `pendingchange` | 待确认变更 |
+| `audit` | 操作记录、字段修订、删除记录、幂等记录及修订历史读取 |
 | `stats` | 统计 |
 | `snapshot` | HTML 快照 |
 | `settings` | 日界、业务时区、启动方式 |

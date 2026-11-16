@@ -33,8 +33,8 @@
 - [10: 前端技术栈检索](../../.scratch/planloom-clarify/issues/10-research-frontend-stack.md)：已完成的检索：推荐 shadcn/ui（Radix）+ Tailwind v4 + TanStack Router/Query 等前端组合及 TS 版本约束。
 - [11: MCP 与 Skill 运行环境检索](../../.scratch/planloom-clarify/issues/11-research-mcp-skill-runtime.md)：已完成的检索：推荐 stdio + TS SDK v2，说明 Codex 对 SKILL.md 的兼容范围与 Skill 目录布局。
 - [12: 测试与本地运行检索](../../.scratch/planloom-clarify/issues/12-research-testing-local-runtime.md)：已完成的检索：推荐 pixelmatch 比对设计 PNG、临时文件库数据库测试、LaunchAgent 自启与单端口托管。
-- [13: 技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md)：进行中的技术选型决定：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本与 ADR 拆分，探针已完成，待撰写 ADR 0005–0010。
-- [14: 数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md)：用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。
+- [13: 技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md)：已决定的技术选型：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本、图结构与状态转换校验方式，及 ADR 0005–0010 的拆分。
+- [14: 数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md)：已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。
 - [15: API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md)：用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。
 - [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。
 - [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。
