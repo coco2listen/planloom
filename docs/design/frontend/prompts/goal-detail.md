@@ -61,7 +61,7 @@
 
 ## 补充提示词
 
-主图确认后，在同一个 ChatGPT 对话中继续使用，保持同一视觉风格。补充图的文件命名在使用前与用户确认，未确认前不出图。
+当前只需出主图。下列状态由 [OpenPencil 复现核心页面并提取设计规范](../../../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用组件搭建，补充提示词只作设计说明；只在该页退回 ChatGPT 出图时使用。
 
 ### A：目标完成确认
 
@@ -89,7 +89,7 @@
 
 ## 状态覆盖清单
 
-核对 [核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `goal-detail` 相关的条目。「主图」「补充 A/B」由 ChatGPT 出图；「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `docs/design/frontend/planloom.fig` 中补齐。
+核对 [核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `goal-detail` 相关的条目。「主图」由 ChatGPT 出图；「补充 A/B」与「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `docs/design/frontend/planloom.fig` 中补齐。
 
 | 条目 | 来源 | 覆盖 |
 |---|---|---|

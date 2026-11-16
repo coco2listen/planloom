@@ -2,11 +2,11 @@
 
 Type: task
 Status: open
-Blocked by: 17, 02, 03, 04, 05, 06, 07
+Blocked by: 27, 02, 03, 04, 05, 06, 07
 
 ## Question
 
-HITL：基于核心页面与设计规范，为其余页面（含 HTML 只读快照）逐页写提示词，由用户出图并确认。页面清单与画板以 [sitemap.md](../assets/sitemap.md) 为准；`day-review` 须完整覆盖已确认的复盘功能与交互状态。
+HITL：基于核心页面与设计规范，为其余页面（含 HTML 只读快照）逐页设计并由用户确认。设计方法见 map Notes「设计方法」：agent 直接在 OpenPencil 中用 Components 设计、导出图交用户确认，视觉质量被整体否定时该页退回 ChatGPT 出图；按会话的拆分见 map「Not yet specified」。页面清单与画板以 [sitemap.md](../assets/sitemap.md) 为准；`day-review` 须完整覆盖已确认的复盘功能与交互状态。
 
 ## Comments
 

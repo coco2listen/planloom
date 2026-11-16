@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 14, 17
+Blocked by: 14, 27
 
 ## Question
 
@@ -34,3 +34,4 @@ Blocked by: 14, 17
   - 实际耗时为空表示「未记录耗时」，响应不得把它填成 0。
 - 来自 [数据库设计](14-database-design.md) 定稿（结构以 [schema.md](../../../docs/design/database/schema.md) 为准）：作息例外时段的首段开始、末段结束可为「业务日起点 / 终点」锚定（存储为 NULL），契约须能表达锚定与可选的显式偏移；日界与时区变更预览按例外逐个返回无效、重叠、缺口或不能覆盖的原因；图结构写入（依赖、父子、阶段先后、决策依赖）成环或指向祖先、后代时返回明确错误；统计实际耗时为空即「未记录耗时」。
 - 来自 [数据库设计](14-database-design.md) 补记（自由文本残留）：永久删除在界面与契约中称为「删除对象及其关联数据」；删除预览响应须包含自由文本残留列表（记录类型与标识、字段、必要的文本片段）和固定说明「名称子串匹配可能遗漏简称、旧称、代称或间接引用，未发现匹配不代表不存在残留；部分历史记录只读，删除后其中文字仍可能显示」；残留提示不阻断删除，确认后照常执行；片段只用于展示，不写入任何历史记录。匹配范围见 [schema.md](../../../docs/design/database/schema.md) 第 4.8 节。
+- 阻塞调整（2026-11-15，用户确认）：核心页面改为 `goal-detail` 先行复现、`day-plan` 与 `day-draft` 在 OpenPencil 中直接设计，阻塞由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 改为 [day-draft 设计](27-day-draft-design.md)（其前置为 [day-plan 设计](26-day-plan-design.md)），使读取接口仍以三个核心页面的定稿设计为依据。

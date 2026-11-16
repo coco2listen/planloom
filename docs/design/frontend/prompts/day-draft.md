@@ -1,9 +1,9 @@
 # day-draft 效果图提示词
 
 - 画板：`day-draft`；路由 `/day/:date/draft`；核心页面，代表「草稿审核、差异与冲突展示、发布」布局。
-- 输出：`docs/design/frontend/reference/day-draft-vN.png`（N 从 1 递增，每次重新出图加 1）。
+- 输出：OpenPencil 导出图 `docs/design/frontend/exports/day-draft-<宽度>.png`；退回 ChatGPT 时效果图存为 `docs/design/frontend/reference/day-draft-vN.png`。
 - 依据：[页面清单与页面关系](../../../../.scratch/planloom-clarify/issues/01-page-inventory.md)、[sitemap.md](../../../../.scratch/planloom-clarify/assets/sitemap.md)、[核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments、`GLOSSARY.md`。
-- 用法：把「主图提示词」代码块的全部内容粘贴到 ChatGPT 生成图片。ChatGPT 不一定按 1440×900 输出，宽高比接近即可，精确尺寸由 OpenPencil 复现时保证。
+- 用法：本页不经 ChatGPT 出图，由 [day-draft 设计](../../../../.scratch/planloom-clarify/issues/27-day-draft-design.md) 在 OpenPencil 中直接设计，本文件作为内容、示例数据与布局的设计说明。只有该页导出图的视觉质量被用户整体否定时，才把「主图提示词」粘贴到 ChatGPT 出图，并上传 Components 导出图作参考。
 - 示例场景：2026-11-16 周一 22:40，审阅 11-17 周二的草稿（第 2 次修订），打开「显示与上一修订的差异」，存在 1 项未解决的排程冲突，因此不能发布。
 
 ## 主图提示词
@@ -54,7 +54,7 @@
 
 ## 补充提示词
 
-主图确认后，在同一个 ChatGPT 对话中继续使用，保持同一视觉风格。补充图的文件命名在使用前与用户确认，未确认前不出图。
+作为 OpenPencil 中对应状态画板的设计说明；只在退回 ChatGPT 出图时，于主图确认后在同一对话中使用。
 
 ### A：冲突已解决，可发布；拒绝对话框
 
@@ -78,7 +78,7 @@
 
 ## 状态覆盖清单
 
-核对 [核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `day-draft` 相关的条目。「主图」「补充 A/B」由 ChatGPT 出图；「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `docs/design/frontend/planloom.fig` 中补齐。
+核对 [核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `day-draft` 相关的条目。「主图」「补充 A/B」「变体」全部由 [day-draft 设计](../../../../.scratch/planloom-clarify/issues/27-day-draft-design.md) 在 `docs/design/frontend/planloom.fig` 中用 Components 设计。
 
 | 条目 | 来源 | 覆盖 |
 |---|---|---|

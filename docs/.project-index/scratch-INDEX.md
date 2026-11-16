@@ -36,14 +36,16 @@
 - [13: 技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md)：已决定的技术选型：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本、图结构与状态转换校验方式，及 ADR 0005–0010 的拆分。
 - [14: 数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md)：已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。
 - [15: API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md)：用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。
-- [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。
-- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。
-- [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。
-- [19: 全部页面复现与验收](../../.scratch/planloom-clarify/issues/19-full-replica.md)：用 OpenPencil 复现全部页面，补齐交互状态与 1366×768 布局并定稿。
+- [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：由用户在 ChatGPT 生成并确认先行页面 goal-detail 的效果图，Comments 汇集三个核心页面的设计输入。
+- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。
+- [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：基于核心页面与设计规范，在 OpenPencil 中逐页设计并确认其余页面（含 HTML 快照），视觉被否定时退回 ChatGPT 出图。
+- [19: 全部页面复现与验收](../../.scratch/planloom-clarify/issues/19-full-replica.md)：在 OpenPencil 中完成全部页面，补齐交互状态与 1366×768 布局并定稿。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
 - [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。
 - [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
 - [23: MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md)：用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。
 - [24: 前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md)：确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。
 - [25: MyBatis-Plus 动态初始化与 Java 25 组合探针](../../.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)：已完成的 AFK 探针：用真实 SQLite 与 Flyway 验证 MyBatis-Plus 在 Java 25、Spring Boot 4.1 下的动态初始化、乐观锁、事务、只读事务路由与 SQLITE_BUSY 处理，含 Verified/Failed/Unverified 结论。
+- [26: day-plan 设计](../../.scratch/planloom-clarify/issues/26-day-plan-design.md)：在 OpenPencil 中用 Components 直接设计 day-plan 页面并扩充组件与令牌，导出图交用户确认，含退回 ChatGPT 的条件。
+- [27: day-draft 设计](../../.scratch/planloom-clarify/issues/27-day-draft-design.md)：在 OpenPencil 中用 Components 直接设计 day-draft 页面并扩充组件与令牌，导出图交用户确认。
 <!-- project-index:end -->

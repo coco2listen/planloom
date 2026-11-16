@@ -13,12 +13,12 @@ Labels: wayfinder:map
 - 专项 skill：数据库设计用 `database-schema-designer`；API 用 `api-design` + `contract-first`；设计复现用 `open-pencil`（CLI headless 已验证可建画板、组件并导出 PNG；自动布局画板固定高度需设 `primaryAxisSizingMode = "FIXED"`；CLI 读不到系统字体，中文须按 ADR 0003 预加载注册 PingFang SC 并检查文字完整性）；Skill 用 `skill-creator`；MCP 用 `mcp-builder`（只支持 TypeScript/Python，MCP 为独立进程，经 REST 调用 Spring Boot）。
 - 技术前提：前端 React + Vite + TypeScript；后端 Spring Boot；仅 macOS；仅桌面端 1366–1920 宽，设计基准 1440×900；仅简体中文界面，不做 i18n。
 - 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
-- 页面确认标准：`docs/design/frontend/reference/<page>-vN.png` 获用户确认；`docs/design/frontend/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
-- ChatGPT 环节：agent 写提示词到 `docs/design/frontend/prompts/<page>.md`，用户手动在 ChatGPT 出图，存为 `docs/design/frontend/reference/<page>-vN.png`。
-- 产物位置：设计 `docs/design/frontend/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
+- 页面确认标准：以 OpenPencil 导出图 `docs/design/frontend/exports/<page>-<宽度>.png` 获用户确认为准（ChatGPT 效果图只是设计输入，不作定稿依据）；`docs/design/frontend/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
+- 设计方法：只有先行页面 `goal-detail` 经 ChatGPT 出图定方向（agent 写提示词到 `docs/design/frontend/prompts/<page>.md`，用户手动出图，存为 `docs/design/frontend/reference/<page>-vN.png`），复现后提取 Components 页与令牌；之后的页面由 agent 直接在 OpenPencil 中用 Components 设计，导出图交用户确认。某页导出图的视觉质量被用户整体否定时，该页退回 ChatGPT 出图（沿用提示词文件，上传 Components 导出图作参考）。已写的 `day-plan`、`day-draft` 提示词作为设计内容依据与退回时的输入。
+- 产物位置：设计 `docs/design/frontend/`（`prompts/`、`reference/`、`exports/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
 - Skill 与 MCP 的评估、回归与验收只用真实 Codex 客户端（`codex exec --json`），不用 Claude Code 或 Anthropic API 作为执行器；Claude Code 只保留安装支持，兼容性标记 Unverified（[技术选型确认](issues/13-tech-selection.md) 第四轮 Q29、第五轮 Q30）。
-- 设计顺序：数据库设计与页面设计并行（前者依据业务规则，后者不依赖表结构）；API 草案在数据库设计与核心页面复现之后，读取接口按核心页面的数据需求设计；其余页面的数据需求在契约冻结时对账（见 [API 草案与 MCP 工具映射](issues/15-api-draft.md) Comments）。
+- 设计顺序：数据库设计与页面设计并行（前者依据业务规则，后者不依赖表结构）；API 草案在数据库设计与三个核心页面设计（`goal-detail` 复现、`day-plan` 与 `day-draft` 在 OpenPencil 中设计）之后，读取接口按核心页面的数据需求设计；其余页面的数据需求在契约冻结时对账（见 [API 草案与 MCP 工具映射](issues/15-api-draft.md) Comments）。
 - 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
 
 ## Decisions so far
@@ -43,7 +43,8 @@ Labels: wayfinder:map
 
 ## Not yet specified
 
-- 核心页面以外各页面的交互细节，会在其他页面效果图阶段暴露，届时可能衍生新的 grilling ticket。
+- 核心页面以外各页面的交互细节，会在其他页面设计阶段暴露，届时可能衍生新的 grilling ticket。
+- 其余页面（[其他页面效果图](issues/18-other-page-visuals.md)）在 OpenPencil 中的设计如何按会话拆分：待 [day-plan 设计](issues/26-day-plan-design.md) 与 [day-draft 设计](issues/27-day-draft-design.md) 验证直接设计的方法与工作量后再切分。
 - MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据：数据库结构已定稿（[schema.md](../../docs/design/database/schema.md)），形状还要等 API 草案完成后才能确定。
 
 ## Out of scope

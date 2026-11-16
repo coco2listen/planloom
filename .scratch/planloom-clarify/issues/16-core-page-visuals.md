@@ -6,7 +6,7 @@ Blocked by: 01, 02, 03, 04, 05, 06, 24
 
 ## Question
 
-HITL：为核心页面 `day-plan`、`day-draft`、`goal-detail` 写 ChatGPT 提示词（docs/design/frontend/prompts/<page>.md），由用户出图并存为 docs/design/frontend/reference/<page>-vN.png，反复调整至用户确认。页面结构、路由、职责与主导航已由 [页面清单与页面关系](01-page-inventory.md) 确定（见 [sitemap.md](../assets/sitemap.md)），本 ticket 不重新讨论。
+HITL：为先行页面 `goal-detail` 写 ChatGPT 提示词（docs/design/frontend/prompts/goal-detail.md），由用户出图并存为 docs/design/frontend/reference/goal-detail-vN.png，反复调整至用户确认视觉方向。`day-plan`、`day-draft` 不再经 ChatGPT 出图，改由 [day-plan 设计](26-day-plan-design.md) 与 [day-draft 设计](27-day-draft-design.md) 在 OpenPencil 中直接设计；本 ticket Comments 中与它们相关的设计输入由这两个 ticket 引用。页面结构、路由、职责与主导航已由 [页面清单与页面关系](01-page-inventory.md) 确定（见 [sitemap.md](../assets/sitemap.md)），本 ticket 不重新讨论。
 
 设计输入（来源为页面清单 ticket）：视觉方向浅色、低饱和、紧凑，优先保证信息层级、对齐和日常操作效率；`day-plan` 在 1440×900 下首屏尽量完整展示 5 个计划项，属优化目标，不得以字号过小、严重压缩内容或损害可读性为代价。仓库当前没有可复用的 FIG 文件或设计规范。
 
@@ -24,3 +24,4 @@ HITL：为核心页面 `day-plan`、`day-draft`、`goal-detail` 写 ChatGPT 提�
 - 来自 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) Q3–Q5、Q9–Q12：只做浅色主题；图标为 Lucide 风格线性图标；字体为 macOS PingFang SC 风格；`day-plan` 主体为按开始时刻排序的计划项列表，旁边为只读比例缩略时间轴（作息色带、固定占用、计划项分布、当前时刻，点击定位列表条目，跨午夜计划项为一个完整条目），不做拖拽或拉伸，时段在计划项编辑表单中修改；日期选择为中文、周一开始的日历弹层，支持单日与日期区间。组件按 shadcn/ui（Radix）可实现的形态设计。
 - 2026-11-15 提示词 v1 已写入 [day-plan](../../../docs/design/frontend/prompts/day-plan.md)、[day-draft](../../../docs/design/frontend/prompts/day-draft.md)、[goal-detail](../../../docs/design/frontend/prompts/goal-detail.md)：三份共用逐字相同的外壳与视觉规范；每份含主图提示词、主图确认后使用的补充提示词（命名待定）与状态覆盖清单，未进主图的状态交由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 作为变体补齐。待用户出图并确认。
 - 2026-11-15 按用户决定，设计产物根目录由 `design/` 改为 `docs/design/frontend/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；map Notes、sitemap、相关 ticket、ADR 0003 与 `code-structure.md` 中的路径已同步。
+- 2026-11-15 按用户同意的拆分调整：本 ticket 收窄为先行页面 `goal-detail` 的 ChatGPT 效果图，只需主图；其补充提示词 A、B 改为仅在退回 ChatGPT 时使用，对应状态由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 用组件搭建。`day-plan`、`day-draft` 改为在 OpenPencil 中直接设计（[day-plan 设计](26-day-plan-design.md)、[day-draft 设计](27-day-draft-design.md)），理由：Components 页已是视觉验收标准（ADR 0003），令牌建立后 ChatGPT 图只是要再复现一次的有损中间稿，且两页的布局与内容已在提示词文件中写定。

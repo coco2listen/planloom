@@ -1,6 +1,6 @@
 # Planloom 页面清单与 sitemap
 
-> 来源：[页面清单与页面关系](../issues/01-page-inventory.md)。本文件只确定页面是否存在、路由归属、设计画板与一句话职责；底层机制以各「交由」列指向的 ticket 为准。画板 slug 用于 `docs/design/frontend/prompts/<slug>.md` 与 `docs/design/frontend/reference/<slug>-vN.png`。
+> 来源：[页面清单与页面关系](../issues/01-page-inventory.md)。本文件只确定页面是否存在、路由归属、设计画板与一句话职责；底层机制以各「交由」列指向的 ticket 为准。画板 slug 用于 `docs/design/frontend/prompts/<slug>.md`、`docs/design/frontend/reference/<slug>-vN.png` 与 `docs/design/frontend/exports/<slug>-<宽度>.png`。
 
 ## Web 页面（需 Spring Boot 运行）
 
@@ -50,4 +50,4 @@
 | `day-draft` | 草稿审核、差异与冲突展示、发布 |
 | `goal-detail` | 目标层级、阶段、里程碑、进度、变更历史 |
 
-三个核心页面确认后提取统一设计规范，再推进其他页面。`day-review` 不是核心页面，但后续页面设计须完整覆盖已确认的复盘功能与交互状态。
+先以 `goal-detail` 的效果图复现建立设计规范（Components 页与令牌），再在 OpenPencil 中直接设计 `day-plan`、`day-draft` 并扩充规范，之后推进其他页面。`day-review` 不是核心页面，但后续页面设计须完整覆盖已确认的复盘功能与交互状态。

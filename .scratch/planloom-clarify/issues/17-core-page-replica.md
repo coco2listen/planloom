@@ -6,7 +6,7 @@ Blocked by: 16
 
 ## Question
 
-AFK 复现：用 openpencil CLI 在 docs/design/frontend/planloom.fig 中复现已确认的核心页面（1440×900 与 1366×768），提取 Components 页与设计变量（openpencil tokens 导出到 docs/design/frontend/tokens/），用 lint/analyze 检查一致性；导出 PNG 与效果图并排交用户确认（HITL）。
+AFK 复现：用 openpencil CLI 在 docs/design/frontend/planloom.fig 中复现已确认的先行页面 `goal-detail`（1440×900 与 1366×768），提取 Components 页与第一版设计变量（openpencil tokens 导出到 docs/design/frontend/tokens/），用 lint/analyze 检查一致性；用组件搭建 [goal-detail 提示词](../../../docs/design/frontend/prompts/goal-detail.md) 状态覆盖清单中的补充 A、B 与变体；导出图存为 `docs/design/frontend/exports/goal-detail-<宽度>.png`，与效果图并排交用户确认（HITL）。`day-plan`、`day-draft` 不在本 ticket 范围，见 [day-plan 设计](26-day-plan-design.md)、[day-draft 设计](27-day-draft-design.md)。
 
 ## 验收条件：字体
 

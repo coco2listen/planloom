@@ -56,3 +56,4 @@ Blocked by: 20, 21
     - 永久删除矩阵与 `field_revision` 清理；
     - 统计去重，以及「未记录」不等于 0。
 - 来自 [数据库设计](14-database-design.md) 定稿：Flyway `V1` 以 [schema.md](../../../docs/design/database/schema.md) 为准编写，[schema-draft.sql](../assets/schema-draft.sql) 是与之一致的 SQL 草案，数据库级回归可复用 [schema-checks/constraints.sh](../assets/schema-checks/constraints.sh)。补充必测项：作息例外锚定的解析与变更预览（只改时区、日界提前与推后、首末段无效、内部缺口与重叠、单时段全天、夏令时 Gap 与 Overlap，用例见 [exception-anchor.jsh](../assets/schema-checks/exception-anchor.jsh)）；递归 CTE 经 MyBatis XML 在 Spring `IMMEDIATE` 事务内与写入同一连接、无重复 `BEGIN`、并发写入不能绕过、批量成环整体回滚；`schema.md` 第 8 节列出的全部 Unverified 项。
+- 来自 [核心页面效果图](16-core-page-visuals.md) 的设计方法调整（2026-11-15）：像素比对中的「设计 PNG」指 OpenPencil 导出图 `docs/design/frontend/exports/<page>-<宽度>.png`，不是 `reference/` 下的 ChatGPT 效果图；页面以导出图定稿。
