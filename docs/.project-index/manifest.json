@@ -188,7 +188,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "fed09fe1669a7c49ea9f5043cd4943b6aaa1a2d4b383dd26e119efd87f3d9ca1",
+      "sha256": "7712e2832f9960c50dedb3d5dc8c1791c7f4469e1e52460049a1026108ef02c3",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -273,10 +273,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/26-day-plan-design.md": {
-      "description": "在 OpenPencil 中用 Components 直接设计 day-plan 页面并扩充组件与令牌，导出图交用户确认，含退回 ChatGPT 的条件。",
+      "description": "已确认 day-plan 默认页面：全宽日期工具栏加三栏对齐的版面、双轨缩略时间轴、类别色与状态色分工、计划项行与任务详情结构、页面级令牌及新增组件；状态变体拆至 ticket 28。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "0e66823615ac13362f8c624a92bfba3eb6ab360b61ea619de78abe2714e1a2a2",
+      "sha256": "0cff4b4d1c23e86e3146226099af86bac390d23a60e7f43f25f6cb93041c8138",
       "title": "26: day-plan 设计",
       "type": "md"
     },
@@ -284,15 +284,23 @@
       "description": "在 OpenPencil 中用 Components 直接设计 day-draft 页面并扩充组件与令牌，导出图交用户确认。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2d136387502a61b0b2ab7be240fc686e71438a6a0a8cc86d6191a4d3f0c89643",
+      "sha256": "82708d7c6e216f86b950b01076965ad87904c00499fe0107490d3ae149b3fea2",
       "title": "27: day-draft 设计",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/28-day-plan-state-variants.md": {
+      "description": "按 day-plan 已确认的版面与组件，补齐空状态、草稿入口、过去与未来日期、断连与保存失败、同字段冲突、各类表单等状态变体并交用户确认。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "93733775424c58b7fa6bdce442dde2b2e4d316dd6586695157094cfd7086bdfd",
+      "title": "28: day-plan 状态变体",
       "type": "md"
     },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b88b0b5c3f1f3f000abd7d0cf524c893bf645a59eca6927313e97c559e4f5df7",
+      "sha256": "4820f5f632b9b64439c2557d91e882d24b16c103340a4ccde843e618aa741921",
       "title": "Planloom 需求澄清",
       "type": "md"
     },

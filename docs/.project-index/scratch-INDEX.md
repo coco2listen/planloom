@@ -46,6 +46,7 @@
 - [23: MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md)：用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。
 - [24: 前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md)：确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。
 - [25: MyBatis-Plus 动态初始化与 Java 25 组合探针](../../.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)：已完成的 AFK 探针：用真实 SQLite 与 Flyway 验证 MyBatis-Plus 在 Java 25、Spring Boot 4.1 下的动态初始化、乐观锁、事务、只读事务路由与 SQLITE_BUSY 处理，含 Verified/Failed/Unverified 结论。
-- [26: day-plan 设计](../../.scratch/planloom-clarify/issues/26-day-plan-design.md)：在 OpenPencil 中用 Components 直接设计 day-plan 页面并扩充组件与令牌，导出图交用户确认，含退回 ChatGPT 的条件。
+- [26: day-plan 设计](../../.scratch/planloom-clarify/issues/26-day-plan-design.md)：已确认 day-plan 默认页面：全宽日期工具栏加三栏对齐的版面、双轨缩略时间轴、类别色与状态色分工、计划项行与任务详情结构、页面级令牌及新增组件；状态变体拆至 ticket 28。
 - [27: day-draft 设计](../../.scratch/planloom-clarify/issues/27-day-draft-design.md)：在 OpenPencil 中用 Components 直接设计 day-draft 页面并扩充组件与令牌，导出图交用户确认。
+- [28: day-plan 状态变体](../../.scratch/planloom-clarify/issues/28-day-plan-state-variants.md)：按 day-plan 已确认的版面与组件，补齐空状态、草稿入口、过去与未来日期、断连与保存失败、同字段冲突、各类表单等状态变体并交用户确认。
 <!-- project-index:end -->

@@ -177,6 +177,94 @@
     },
     "phase-gray-soft": {
       "$value": "#F6F2EF"
+    },
+    "label-study": {
+      "$value": "#EAF3FC",
+      "$description": "活动标签「学习」：计划项整行与作息色带底色"
+    },
+    "label-study-accent": {
+      "$value": "#7A9CC6",
+      "$description": "活动标签「学习」：时间轴计划项块与类别圆点"
+    },
+    "label-review": {
+      "$value": "#F2ECFA",
+      "$description": "活动标签「复习」：计划项整行与作息色带底色"
+    },
+    "label-review-accent": {
+      "$value": "#9B86B8",
+      "$description": "活动标签「复习」：时间轴计划项块与类别圆点"
+    },
+    "label-practice": {
+      "$value": "#E8F4EE",
+      "$description": "活动标签「实践」：计划项整行与作息色带底色"
+    },
+    "label-practice-accent": {
+      "$value": "#76A994",
+      "$description": "活动标签「实践」：时间轴计划项块与类别圆点"
+    },
+    "label-work": {
+      "$value": "#F0F1F6",
+      "$description": "活动标签「工作」：计划项整行与作息色带底色"
+    },
+    "label-work-accent": {
+      "$value": "#8C94AE",
+      "$description": "活动标签「工作」：时间轴计划项块与类别圆点"
+    },
+    "label-planning": {
+      "$value": "#E8F4F4",
+      "$description": "活动标签「规划」：计划项整行与作息色带底色"
+    },
+    "label-planning-accent": {
+      "$value": "#6AA7A3",
+      "$description": "活动标签「规划」：时间轴计划项块与类别圆点"
+    },
+    "label-meal": {
+      "$value": "#FFF2E3",
+      "$description": "活动标签「用餐」：计划项整行与作息色带底色"
+    },
+    "label-meal-accent": {
+      "$value": "#D0A16B",
+      "$description": "活动标签「用餐」：时间轴计划项块与类别圆点"
+    },
+    "label-exercise": {
+      "$value": "#FCEBE7",
+      "$description": "活动标签「运动」：计划项整行与作息色带底色"
+    },
+    "label-exercise-accent": {
+      "$value": "#D39180",
+      "$description": "活动标签「运动」：时间轴计划项块与类别圆点"
+    },
+    "label-sleep": {
+      "$value": "#E8ECF8",
+      "$description": "活动标签「睡眠」：计划项整行与作息色带底色"
+    },
+    "label-sleep-accent": {
+      "$value": "#8799C9",
+      "$description": "活动标签「睡眠」：时间轴计划项块与类别圆点"
+    },
+    "label-rest": {
+      "$value": "#EFF5E9",
+      "$description": "活动标签「休息」：计划项整行与作息色带底色"
+    },
+    "label-rest-accent": {
+      "$value": "#95AD7B",
+      "$description": "活动标签「休息」：时间轴计划项块与类别圆点"
+    },
+    "label-free": {
+      "$value": "#F4F1ED",
+      "$description": "活动标签「自由」：计划项整行与作息色带底色"
+    },
+    "label-free-accent": {
+      "$value": "#A79B8E",
+      "$description": "活动标签「自由」：时间轴计划项块与类别圆点"
+    },
+    "page-day-background": {
+      "$value": "#FAF9F6",
+      "$description": "day-plan 页面背景（页面级令牌）。已定稿的 day-plan 规范值；goal-detail 仍用 background（#F8F7F6），其像素基线已确认，两组暂时共存，统一须另行决定"
+    },
+    "page-day-border": {
+      "$value": "#E5E8E7",
+      "$description": "day-plan 卡片与时间轴边框（页面级令牌）。原因同 page-day-background；goal-detail 仍用 border（#E6E8E8）"
     }
   },
   "font": {
@@ -339,7 +427,6 @@
     }
   },
   "spacing": {
-    "$type": "dimension",
     "1": {
       "$value": {
         "value": 4,
@@ -383,6 +470,7 @@
       },
       "$description": "页面左右外边距、控件高度"
     },
+    "$type": "dimension",
     "topbar": {
       "$value": {
         "value": 56,

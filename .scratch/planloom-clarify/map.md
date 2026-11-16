@@ -15,7 +15,7 @@ Labels: wayfinder:map
 - 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
 - 页面确认标准：以 OpenPencil 导出图 `docs/design/frontend/exports/<page>-<宽度>.png` 获用户确认为准（ChatGPT 效果图只是设计输入，不作定稿依据）；`docs/design/frontend/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
 - 设计方法：只有先行页面 `goal-detail` 经 ChatGPT 出图定方向（agent 写提示词到 `docs/design/frontend/prompts/<page>.md`，用户手动出图，存为 `docs/design/frontend/reference/<page>-vN.png`），复现后提取 Components 页与令牌；之后的页面由 agent 直接在 OpenPencil 中用 Components 设计，导出图交用户确认。某页导出图的视觉质量被用户整体否定时，该页退回 ChatGPT 出图（届时为该页写提示词，上传 Components 导出图作参考）。`day-plan`、`day-draft` 的 v1 提示词已删除，只保留在提交 `be43f6d` 中供参考。
-- `planloom.fig` 目前由 [goal-detail-build](assets/goal-detail-build/) 从零重建（必须 `--out`，会覆盖脚本之外的内容）；[day-plan 设计](issues/26-day-plan-design.md) 开始前要决定后续页面是扩展该脚本还是改为直接编辑 `.fig`（之后不再整体重建）。导出后都要运行 `docs/design/frontend/tools/check-text.mjs`。
+- `planloom.fig` 只由 [goal-detail-build](assets/goal-detail-build/) 从零重建（必须 `--out`，会覆盖脚本之外的内容）；后续页面扩展该脚本，在 `build.mjs` 的 `PAGES` 中登记（[day-plan 设计](issues/26-day-plan-design.md) 用户决定）。改动后先与重建前的导出图逐像素比对，回查已确认画板；导出后都要运行 `docs/design/frontend/tools/check-text.mjs`。
 - 产物位置：设计 `docs/design/frontend/`（`prompts/`、`reference/`、`exports/`、`planloom.fig`、`tokens/`、`tools/`：PingFang SC 预加载的 `openpencil.sh` 与导出后文字完整性检查 `check-text.mjs`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
 - Skill 与 MCP 的评估、回归与验收只用真实 Codex 客户端（`codex exec --json`），不用 Claude Code 或 Anthropic API 作为执行器；Claude Code 只保留安装支持，兼容性标记 Unverified（[技术选型确认](issues/13-tech-selection.md) 第四轮 Q29、第五轮 Q30）。
@@ -43,11 +43,12 @@ Labels: wayfinder:map
 - [数据库设计](issues/14-database-design.md)：49 张表定稿于 [schema.md](../../docs/design/database/schema.md)；雪花 ID（契约用 string）、业务日按引用固化且连续不可改、作息例外按本地时刻并锚定业务日起止、操作记录 + 字段修订（ADR 0011）与同字段冲突、轻量幂等、归属区间 + 时段物化 + 更正、计划层快照与执行层分离、统计实时聚合、外键全 `RESTRICT` 与永久删除矩阵、递归 CTE 无环校验；数据库级约束已验证，Service、Mapper 与事务集成待实现切片验证。
 - [核心页面效果图](issues/16-core-page-visuals.md)：`goal-detail` 按 [goal-detail-v1.png](../../docs/design/frontend/reference/goal-detail-v1.png) 定视觉方向，一切以图片为准；主导航改为顶部居中，待确认变更只占左栏，属性默认三项可展开、历史默认两条另有抽屉，进度不显示整体百分比。
 - [OpenPencil 复现核心页面并提取设计规范](issues/17-core-page-replica.md)：`planloom.fig` 含 Components 页（令牌说明与 24 个组件集）与 `goal-detail` 默认 1440/1366 画板、18 张整页变体及局部状态板，导出图与 `tokens/theme.css` 已生成；版面 912/24/440、比例数字（ADR 0003）、确认弹窗统一为 Dialog/Confirm、侧边面板统一为无遮罩的 Popover/Panel、编辑态未保存内容保护规则；交互由实现阶段的 Playwright 验收。
+- [day-plan 设计](issues/26-day-plan-design.md)：版面改为全宽日期工具栏 + 三栏（时间轴 128 / 计划 782 / 详情 430，顶端对齐）；双轨缩略时间轴；类别色、状态色、选中色、警示色分工，十类活动标签配色入令牌；day-plan 用页面级背景与边框令牌，与 goal-detail 的共享令牌暂时共存；状态变体拆至 [day-plan 状态变体](issues/28-day-plan-state-variants.md)，完成前 day-plan 未达页面确认标准。
 
 ## Not yet specified
 
 - 核心页面以外各页面的交互细节，会在其他页面设计阶段暴露，届时可能衍生新的 grilling ticket。
-- 其余页面（[其他页面效果图](issues/18-other-page-visuals.md)）在 OpenPencil 中的设计如何按会话拆分：待 [day-plan 设计](issues/26-day-plan-design.md) 与 [day-draft 设计](issues/27-day-draft-design.md) 验证直接设计的方法与工作量后再切分。
+- 其余页面（[其他页面效果图](issues/18-other-page-visuals.md)）在 OpenPencil 中的设计如何按会话拆分：[day-plan 设计](issues/26-day-plan-design.md) 显示默认页面与状态变体需分开会话（变体单独成 [day-plan 状态变体](issues/28-day-plan-state-variants.md)）；待 [day-draft 设计](issues/27-day-draft-design.md) 再验证一次后切分。
 - MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据：数据库结构已定稿（[schema.md](../../docs/design/database/schema.md)），形状还要等 API 草案完成后才能确定。
 
 ## Out of scope

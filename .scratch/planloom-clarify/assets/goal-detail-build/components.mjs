@@ -155,7 +155,7 @@ function button() {
 }
 
 function iconButton() {
-  const icons = { More: 'ellipsis', Close: 'x', Pencil: 'pencil' }
+  const icons = { More: 'ellipsis', Close: 'x', Pencil: 'pencil', ChevronLeft: 'chevron-left', ChevronRight: 'chevron-right', Calendar: 'calendar', CalendarDays: 'calendar-days' }
   const kids = []
   for (const [k, icon] of Object.entries(icons))
     for (const v of ['Outline', 'Plain'])
@@ -174,7 +174,7 @@ function iconButton() {
           ),
         )
       }
-  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。', Set('IconButton', { w: 1180 }, kids))
+  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。ChevronLeft / ChevronRight / CalendarDays 用于日计划的日期切换与日期选择（Hover 120ms、Pressed 80ms）。', Set('IconButton', { w: 1180 }, kids))
 }
 
 function badge() {
@@ -711,12 +711,170 @@ function stat() {
   )
 }
 
+// ---------- day-plan 新增 ----------
+export const EXEC = {
+  NotStarted: ['subtle-foreground', '未开始'],
+  InProgress: ['info', '进行中'],
+  Done: ['success', '已完成'],
+  Undone: ['warning-dot', '未完成'],
+}
+
+function execStatus() {
+  const kids = []
+  for (const [k, [dot, label]] of Object.entries(EXEC))
+    for (const s of ['Default', 'Hover', 'Disabled'])
+      kids.push(
+        Comp(
+          `Status=${k}, State=${s}`,
+          { flex: 'row', items: 'center', gap: 6, w: 96, h: 32, px: 10, rounded: rad('md'), bg: s === 'Disabled' ? col('disabled') : s === 'Hover' ? col('secondary') : col('card'), stroke: s === 'Disabled' ? undefined : col('border-strong') },
+          Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(s === 'Disabled' ? 'subtle-foreground' : dot) }),
+          T(label, { size: 'sm', color: s === 'Disabled' ? 'subtle-foreground' : 'foreground', name: 'Label', w: 'fill' }),
+          Icon('chevron-down', 14, s === 'Disabled' ? 'subtle-foreground' : 'muted-foreground'),
+        ),
+      )
+  return section(
+    'Exec/Status',
+    '计划项执行状态选择（04 Q1）：高 32；四态只由用户操作改变，用文字加圆点表达（未开始 subtle-foreground、进行中 info、已完成 success、未完成 warning-dot），与活动标签的类别色相互独立，不改变计划项整行底色。下拉为 Menu/Item 列表。Disabled 用于未来日期（只允许备注）与断连。',
+    Set('Exec/Status', { w: 1180 }, kids),
+  )
+}
+
+function timerButton() {
+  const look = {
+    Idle: { bg: col('card'), stroke: col('border-strong'), icon: ['play', 'foreground-soft'] },
+    Running: { bg: col('accent'), stroke: col('primary'), icon: ['square', 'accent-foreground'] },
+    Disabled: { bg: col('disabled'), icon: ['play', 'subtle-foreground'] },
+  }
+  return section(
+    'Timer/Button',
+    '计时按钮：视觉 32×32，点击区域 36×36。Idle 开始计时（播放图标），Running 停止计时（方块图标）；悬停提示文字为「开始计时」「停止计时」。开始计时可同时把「未开始」改为「进行中」（04 Q21.2）；已有运行中的计时时，开始另一个计时先询问「停止并开始」（04 Q16.2）。提交中禁用防止重复计时。已完成的计划项不显示计时按钮：再次计时须先由用户明确恢复执行（04 Q21.5）。',
+    Set(
+      'Timer/Button',
+      {},
+      Object.entries(look).map(([k, l]) =>
+        Comp(
+          `State=${k}`,
+          { flex: 'row', items: 'center', justify: 'center', w: 36, h: 36 },
+          Frame({ name: 'Visual', flex: 'row', items: 'center', justify: 'center', w: 32, h: 32, rounded: rad('md'), bg: l.bg, stroke: l.stroke }, Icon(l.icon[0], 16, l.icon[1])),
+        ),
+      ),
+    ),
+  )
+}
+
+function chipToggle() {
+  const kids = []
+  for (const sel of ['True', 'False'])
+    for (const s of ['Default', 'Hover', 'Disabled']) {
+      const on = sel === 'True'
+      const dis = s === 'Disabled'
+      kids.push(
+        Comp(
+          `Selected=${sel}, State=${s}`,
+          { flex: 'row', items: 'center', gap: 4, w: 'hug', h: 32, px: 12, rounded: rad('full'), bg: dis ? col('disabled') : on ? col('accent') : s === 'Hover' ? col('secondary') : col('card'), stroke: dis ? undefined : on ? col('primary') : col('border-strong') },
+          on ? Icon('check', 14, dis ? 'subtle-foreground' : 'accent-foreground') : null,
+          T('选项', { size: 'sm', color: dis ? 'subtle-foreground' : on ? 'accent-foreground' : 'foreground-soft', prop: 'label', name: 'Label' }),
+        ),
+      )
+    }
+  return section(
+    'Chip/Toggle',
+    '可切换标签：用于快捷反馈「时间不够」「时间太长」「暂时不想做」（04 Q23，可组合，「时间不够」与「时间太长」互斥，切换互斥项时提示会取消另一项）。选中为 accent 底加对勾。',
+    Set('Chip/Toggle', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '选项' }] }, kids),
+  )
+}
+
+const SAVE = {
+  Saved: ['circle-check', 'success-foreground', 'muted-foreground', '已保存'],
+  Saving: ['loader-circle', 'muted-foreground', 'muted-foreground', '保存中…'],
+  Failed: ['circle-x', 'destructive', 'destructive', '保存失败'],
+  Unverified: ['circle-alert', 'warning', 'warning', '结果待核实'],
+}
+function saveStatus() {
+  return section(
+    'Status/Save',
+    '自动保存状态（F41、07 Q8.3）：字段修改后自动保存。保存失败与结果待核实只由用户手动重试（旁边放 Button Link「重试」），不自动重放；连接恢复后重新读取数据核实结果。',
+    Set(
+      'Status/Save',
+      {},
+      Object.entries(SAVE).map(([k, [icon, ic, fg, label]]) =>
+        Comp(`State=${k}`, { flex: 'row', items: 'center', gap: 4, w: 'hug', h: 20 }, Icon(icon, 14, ic), T(label, { size: 'xs', color: fg, name: 'Label' })),
+      ),
+    ),
+  )
+}
+
+
+// 行内警示：排程冲突、超出计划时长等；宽度随内容，不占满整行
+const INLINE = { Warning: ['warning-soft', 'warning', 'triangle-alert'], Danger: ['destructive-soft', 'destructive-hover', 'circle-x'], Info: ['info-soft', 'info-foreground', 'info'] }
+function alertInline() {
+  return section(
+    'Alert/Inline',
+    '紧凑行内警示：放在对象行内（如计划项的排程冲突「占用固定活动（工作 16:00–17:00）」、不可排程），只写实际冲突对象与时段，不推算未定义的数值。底色独立于活动标签的类别色。',
+    Set(
+      'Alert/Inline',
+      { properties: [{ id: 'text', name: 'Text', type: 'TEXT', defaultValue: '提示' }] },
+      Object.entries(INLINE).map(([k, [bg, fg, icon]]) =>
+        Comp(`Tone=${k}`, { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 24, px: 8, rounded: rad('sm'), bg: col(bg) }, Icon(icon, 14, fg), T('提示', { size: 'sm', color: fg, prop: 'text', name: 'Text' })),
+      ),
+    ),
+  )
+}
+
+function tooltip() {
+  return section(
+    'Tooltip',
+    '悬停说明：白底、radius/md、1px border-strong，无阴影；标题 13 Medium，说明 12。用于缩略时间轴的计划项块与作息时段，内容为名称、时间区间与类型；悬停 300ms 后出现，120–160ms 淡入，移开即消失，不承载可点击内容。时间轴上过窄的块用透明命中区域扩大到至少 8px 高，命中区域不与相邻块重叠。定位：放在时间轴卡片右侧（不压时间刻度、当前时刻线与被悬停的块），纵向停在被悬停块的上方，不遮住对应的列表行。OpenPencil 0.16.0 的 Behaviours/Preview 未验证：悬停出现、同步高亮与命中区域只是设计说明，未做成可运行的原型交互。',
+    Set(
+      'Tooltip',
+      { properties: [{ id: 'title', name: 'Title', type: 'TEXT', defaultValue: '标题' }, { id: 'meta', name: 'Meta', type: 'TEXT', defaultValue: '说明' }] },
+      Comp('State=Default', { flex: 'col', gap: 0, w: 'hug', h: 'hug', px: 10, py: 6, rounded: rad('md'), bg: col('card'), stroke: col('border-strong') }, T('标题', { size: 'sm', weight: 500, prop: 'title', name: 'Title' }), T('说明', { size: 'xs', color: 'muted-foreground', prop: 'meta', name: 'Meta' })),
+    ),
+  )
+}
+
+// 活动标签：默认十类，用 color/label-<key> 底色与 color/label-<key>-accent 圆点；自定义标签未映射时用中性兜底，不冒充默认类别
+export const CATEGORY = { 学习: 'study', 复习: 'review', 实践: 'practice', 工作: 'work', 规划: 'planning', 用餐: 'meal', 运动: 'exercise', 睡眠: 'sleep', 休息: 'rest', 自由: 'free' }
+function categoryTag() {
+  const kids = Object.entries(CATEGORY).map(([name, key]) =>
+    Comp(`Category=${key}`, { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col(`label-${key}`) }, Frame({ name: 'Dot', w: 6, h: 6, rounded: rad('full'), bg: col(`label-${key}-accent`) }), T(name, { size: 'xs', color: 'foreground-soft', name: 'Label' })),
+  )
+  kids.push(Comp('Category=custom', { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col('neutral-soft') }, Frame({ name: 'Dot', w: 6, h: 6, rounded: rad('full'), bg: col('subtle-foreground') }), T('自定义', { size: 'xs', color: 'foreground-soft', prop: 'label', name: 'Label' })))
+  return section(
+    'Tag/Category',
+    '活动标签的类别标识。类别色（color/label-*）只表示活动标签：计划项整行与作息色带用底色，缩略时间轴计划项块与本标识圆点用强调色（-accent）；执行状态、选中、警示各用自己的颜色，互不覆盖。任务类：学习、复习、实践、工作、规划；生活类：用餐、运动、睡眠、休息、自由。custom 为未映射的自定义标签的中性兜底（标签名为属性）。',
+    Set('Tag/Category', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '自定义' }], w: 1180 }, kids),
+  )
+}
+
+
+// 日期工具栏的「今天」：浅蓝轻量胶囊；当前已是今天时为 Current（保持轻量选中，不再另加「今天」标签），点击返回当前业务日期
+function todayPill() {
+  const look = {
+    Current: { bg: col('info-soft'), fg: 'info-foreground' },
+    Default: { bg: col('card'), stroke: col('border-strong'), fg: 'foreground-soft' },
+    Hover: { bg: col('secondary'), stroke: col('border-strong'), fg: 'foreground' },
+  }
+  return section(
+    'Pill/Today',
+    '日期工具栏的「今天」按钮：高 32、胶囊圆角、浅蓝轻量样式，不用青绿主按钮。Current 表示正在查看当前业务日期；查看其他日期时为 Default，点击返回当前业务日期。Hover 120ms、Pressed 80ms。',
+    Set(
+      'Pill/Today',
+      {},
+      Object.entries(look).map(([k, l]) => Comp(`State=${k}`, { flex: 'row', items: 'center', h: 32, w: 'hug', px: 14, rounded: rad('full'), bg: l.bg, stroke: l.stroke }, T('今天', { size: 'sm', weight: k === 'Current' ? 500 : 400, color: l.fg, name: 'Label' }))),
+    ),
+  )
+}
+
 const SECTION_TITLES = {
   colorTokens: 'Tokens/Color', typeTokens: 'Tokens/Typography', shapeTokens: 'Tokens/Radius & Spacing', button: 'Button', iconButton: 'IconButton',
   badge: 'Badge', navItem: 'Nav/Item', connection: 'Status/Connection', topBar: 'Shell/TopBar', phaseNode: 'Phase/Node', segment: 'Progress/Segment',
   condition: 'Milestone/Condition', dateValue: 'Change/Value', fieldRow: 'Field/Row', historyItem: 'History/Item', disclosure: 'Disclosure', stat: 'Stat',
   input: 'Field/Input', choice: 'Choice', menu: 'Menu/Item', alert: 'Alert', toast: 'Toast', skeleton: 'Skeleton',
   dialogConfirm: 'Dialog/Confirm', dialogParts: 'Dialog/Parts', popover: 'Popover/Panel',
+  execStatus: 'Exec/Status', timerButton: 'Timer/Button', chipToggle: 'Chip/Toggle', saveStatus: 'Status/Save',
+  alertInline: 'Alert/Inline', tooltip: 'Tooltip', categoryTag: 'Tag/Category',
+  todayPill: 'Pill/Today',
 }
 export const SECTIONS = [
   ['tokens-color', colorTokens],
@@ -745,5 +903,13 @@ export const SECTIONS = [
   ['dialog-parts', dialogParts],
   ['dialog-confirm', dialogConfirm],
   ['popover', popover],
+  ['exec-status', execStatus],
+  ['timer-button', timerButton],
+  ['chip-toggle', chipToggle],
+  ['save-status', saveStatus],
+  ['alert-inline', alertInline],
+  ['tooltip', tooltip],
+  ['category-tag', categoryTag],
+  ['today-pill', todayPill],
 ]
 for (const [, fn] of SECTIONS) fn.sectionName = `Section/${SECTION_TITLES[fn.name]}`

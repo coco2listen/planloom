@@ -17,3 +17,7 @@ HITL：在 `docs/design/frontend/planloom.fig` 中用 Components 页直接设计
 4. 修订差异与排程冲突在视觉上必须明确区分。
 
 退回条件同 [day-plan 设计](26-day-plan-design.md)。
+
+## Comments
+
+- 2026-11-16 来自 [day-plan 设计](26-day-plan-design.md) Answer 的约束：版面为「全宽日期工具栏 + 三栏工作区」（时间轴 128 | 16 | 工作区 | 20 | 详情 430，三栏同一容器顶端对齐）；类别色、执行状态、选中、警示四者分工；页面级令牌 `page-day-background`、`page-day-border` 与共享令牌暂时共存的原因；计划项行、双轨时间轴与 Components 页新增组件可直接复用。`day-draft` 是否沿用同一版面在本 ticket 中决定。

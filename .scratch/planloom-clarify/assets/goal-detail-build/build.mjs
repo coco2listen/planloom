@@ -1,4 +1,4 @@
-// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → goal-detail 画板。
+// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan）。
 // 用法：node build.mjs --out <file.fig>
 // 警告：从零重建，输出文件中构建脚本之外的内容（例如之后直接在 .fig 中设计的页面）会被覆盖。
 import { execFileSync } from 'node:child_process'
@@ -9,6 +9,13 @@ import { HERE, ROOT, tool, evalJs, pageId, nodeId, Frame, col } from './lib.mjs'
 import { SECTIONS, NAV_WIDTH } from './components.mjs'
 import { ARTBOARDS } from './page.mjs'
 import { VARIANTS } from './variants.mjs'
+import { DAY_PLAN_ARTBOARDS, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
+
+// 设计页面与其画板；新增页面在此登记
+const PAGES = [
+  ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
+  ['day-plan', DAY_PLAN_ARTBOARDS],
+]
 
 const args = process.argv.slice(2)
 const outIdx = args.indexOf('--out')
@@ -24,7 +31,7 @@ const seed = join(tmpdir(), 'pl-seed.html')
 writeFileSync(seed, '<html><body><div>seed</div></body></html>')
 execFileSync('openpencil', ['import', seed, '-o', work], { stdio: 'ignore' })
 tool(work, 'create_page', { name: 'Components' })
-tool(work, 'create_page', { name: 'goal-detail' })
+for (const [name] of PAGES) tool(work, 'create_page', { name })
 tool(work, 'delete_node', { id: pageId(work, 'DOM/CSS') })
 log('种子文档完成')
 
@@ -48,10 +55,12 @@ for (const id of slotIds) tool(work, 'create_slot', { id })
 log(`插槽：${slotIds.length} 个`)
 
 // 4. 页面画板
-const page = pageId(work, 'goal-detail')
-for (const ab of [...ARTBOARDS, ...VARIANTS]) {
-  tool(work, 'render', { parent_id: page, x: ab.x, y: ab.y, jsx: ab.jsx() })
-  log(`画板：${ab.name}`)
+for (const [name, boards] of PAGES) {
+  const page = pageId(work, name)
+  for (const ab of boards) {
+    tool(work, 'render', { parent_id: page, x: ab.x, y: ab.y, jsx: ab.jsx() })
+    log(`画板：${ab.name}`)
+  }
 }
 
 // 把 SlotFill 中渲染好的内容移入同一挂载框里实例的插槽（JSX 实例的子节点不会进入插槽，只能事后移动）
@@ -90,7 +99,7 @@ const filled = evalJs(work, `(() => {
 log(`插槽内容：${filled.length} 处`)
 
 // 5. 安全修复：把与令牌同值的硬编码颜色（内联 SVG 描边等）绑定到变量
-for (const name of ['Components', 'goal-detail']) {
+for (const name of ['Components', ...PAGES.map(([n]) => n)]) {
   const fix = tool(work, 'lint_fix', { ids: [pageId(work, name)], rules: ['no-hardcoded-colors'] })
   log(`lint_fix ${name}：${JSON.stringify(fix).slice(0, 200)}`)
 }
@@ -111,6 +120,17 @@ evalJs(work, `(() => {
   // 所以根框改为不用自动布局：按顺序写死各分区坐标，并固定为实测尺寸
   let y = 64, w = 0;
   const secs = names.map(name => root.children.find(c => c.name === name));
+  // 分区同理：重新打开时组件集所在的 Body 被挪到分区最前，自动布局把它叠在标题与说明上。分区改为不用自动布局，按「标题 → 说明 → 内容」写死坐标
+  for (const sec of secs) {
+    const body = sec.children.find(c => c.name === "Body");
+    const texts = sec.children.filter(c => c !== body).sort((a, b) => b.fontSize - a.fontSize);
+    const parts = [...texts, body];
+    const sw = Math.max(...parts.map(c => c.width));
+    sec.layoutMode = "NONE";
+    let sy = 0;
+    for (const c of parts) { c.x = 0; c.y = sy; sy += c.height + 12 }
+    sec.resize(sw, sy - 12);
+  }
   root.layoutMode = "NONE";
   for (const sec of secs) { sec.x = 64; sec.y = y; y += sec.height + 64; w = Math.max(w, sec.width) }
   root.resize(w + 128, y);
@@ -134,12 +154,41 @@ const nav = evalJs(work, `figma.root.children.flatMap(p => p.children.filter(n =
   const o = ab.absoluteBoundingBox, r = nav.absoluteBoundingBox;
   return [ab.name, o.width, r.x - o.x + r.width / 2, r.width];
 }))`)
-if (nav.filter(([n]) => n !== 'Components').length < ARTBOARDS.length) throw new Error(`导航实测数量不符：${JSON.stringify(nav)}`)
+// 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
+const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
   if (Math.abs(center - w / 2) > 1 || ![NAV_WIDTH, NAV_WIDTH - 24].includes(navW)) throw new Error(`${name}：导航中心 ${center}，画板中心 ${w / 2}，导航宽 ${navW}（NAV_WIDTH=${NAV_WIDTH}）`)
 }
 log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
+
+// 7. 实测：day-plan 三栏（时间轴、计划项、任务详情）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
+const cols = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const box = (name) => { const n = ab.findOne(k => k.name === name); const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
+  return [ab.name, o.width, box("Timeline"), box("Plan items"), box("Plan item detail")];
+})`)
+for (const [name, w, tl, list, detail] of cols) {
+  const tops = [tl[1], list[1], detail[1]]
+  if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)
+  if (w === 1440 && JSON.stringify([tl, list, detail].map(([x, , cw]) => [x, cw])) !== JSON.stringify([[32, 128], [176, 782], [978, 430]])) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
+}
+log('day-plan 三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
+
+// 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致
+const tips = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").flatMap(ab => {
+  const tip = ab.findOne(n => n.type === "INSTANCE" && n.name === "Tooltip");
+  if (!tip) return [];
+  const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  const t = tip.absoluteBoundingBox;
+  const row = ab.findAll(n => n.name.startsWith("Plan item/") && n.strokes && n.strokes.length && !n.findOne(k => k.name === "Selection" && k.fills && k.fills.length))[0];
+  return [[ab.name, Math.round(t.height), hit(t, ab.findOne(n => n.name === "Timeline").absoluteBoundingBox), row ? row.name : null, row ? hit(t, row.absoluteBoundingBox) : null]];
+})`)
+for (const [name, h, onTimeline, rowName, onRow] of tips) {
+  if (h !== TOOLTIP_H || onTimeline || !rowName || onRow) throw new Error(`${name}：悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），压时间轴 ${onTimeline}，悬停行 ${rowName} 被遮挡 ${onRow}`)
+}
+log('悬停说明定位：' + tips.map(([n, h, , r]) => `${n} 高 ${h}，不压时间轴与 ${r}`).join('；'))
 
 copyFileSync(work, OUT)
 log(`已写入 ${OUT}`)
