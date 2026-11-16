@@ -1,6 +1,6 @@
 # 组件层采用 shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 是唯一主题来源
 
-页面在 OpenPencil 中定稿，Components 页是组件视觉验收标准，实现须逐像素对齐，因此组件源码要留在仓库内可改，主题值要能从设计文件直接导出。决定采用 shadcn/ui + Tailwind v4，底座统一为 Radix（`npx shadcn@latest init -b radix`）；`design/planloom.fig` 中的设计变量是颜色、圆角、间距、字号等具体值的唯一来源，用 `openpencil tokens design/planloom.fig --format tailwind` 生成 `design/tokens/theme.css` 并纳入版本控制，前端在 Tailwind 导入之后引入。只做浅色主题；界面只用 PingFang SC 一个字体族。决策细节见 [前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md) 第一至三轮。
+页面在 OpenPencil 中定稿，Components 页是组件视觉验收标准，实现须逐像素对齐，因此组件源码要留在仓库内可改，主题值要能从设计文件直接导出。决定采用 shadcn/ui + Tailwind v4，底座统一为 Radix（`npx shadcn@latest init -b radix`）；`docs/design/frontend/planloom.fig` 中的设计变量是颜色、圆角、间距、字号等具体值的唯一来源，用 `openpencil tokens docs/design/frontend/planloom.fig --format tailwind` 生成 `docs/design/frontend/tokens/theme.css` 并纳入版本控制，前端在 Tailwind 导入之后引入。只做浅色主题；界面只用 PingFang SC 一个字体族。决策细节见 [前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md) 第一至三轮。
 
 ## Consequences
 

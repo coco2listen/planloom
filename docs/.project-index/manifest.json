@@ -1,15 +1,5 @@
 {
   "dirs": {
-    "design/prompts": {
-      "description": "按画板逐页编写、供用户在 ChatGPT 生成页面效果图的提示词及其状态覆盖清单。",
-      "index": "design/prompts/INDEX.md",
-      "items": [
-        "design/prompts/day-draft.md",
-        "design/prompts/day-plan.md",
-        "design/prompts/goal-detail.md"
-      ],
-      "title": "效果图提示词"
-    },
     "docs/adr": {
       "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链、本地服务、测试基线与修订历史存储。",
       "index": "docs/adr/INDEX.md",
@@ -37,6 +27,25 @@
         "docs/agents/triage-labels.md"
       ],
       "title": "Agent 技能配置"
+    },
+    "docs/design": {
+      "description": "数据库结构设计与前端页面视觉设计资料。",
+      "index": "docs/design/INDEX.md",
+      "items": [
+        "docs/design/database/schema.md",
+        "docs/design/frontend/prompts/INDEX.md"
+      ],
+      "title": "设计"
+    },
+    "docs/design/frontend/prompts": {
+      "description": "按画板逐页编写、供用户在 ChatGPT 生成页面效果图的提示词及其状态覆盖清单。",
+      "index": "docs/design/frontend/prompts/INDEX.md",
+      "items": [
+        "docs/design/frontend/prompts/day-draft.md",
+        "docs/design/frontend/prompts/day-plan.md",
+        "docs/design/frontend/prompts/goal-detail.md"
+      ],
+      "title": "效果图提示词"
     }
   },
   "docs": {
@@ -60,7 +69,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2487b1baf8c484c542777d8397c330727a2900550ffd35566a38def3619ab688",
+      "sha256": "a9e7d6a0df2e17af42999e001387277b4e83d4fcdd27547d63174574b208ca0d",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -68,7 +77,7 @@
       "description": "决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "37d63c6c48918c764570778c8064527d3e2fc54dda5dc331b7a4ce86dba2f3fa",
+      "sha256": "3b79a351fb6e36efff74f853677f4eb9e562ecc7b9e97bc00df4a264069de3f0",
       "title": "01: 页面清单与页面关系",
       "type": "md"
     },
@@ -164,7 +173,7 @@
       "description": "已决定的技术选型：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本、图结构与状态转换校验方式，及 ADR 0005–0010 的拆分。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "db8c02d1a331287c7e5664d887d3529b2f8cab56a41c303cdac799ebd9f70b0f",
+      "sha256": "efe44e2b119022e19ebf548c65a0afd67acc66c8529aa16c13d18c2cf2a6fa5a",
       "title": "13: 技术选型确认",
       "type": "md"
     },
@@ -188,7 +197,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "efad92367ea3471d0bb7c2af07c925b27007bfe62acbe124b8ad092c44c5366b",
+      "sha256": "4bc5892aca7a703ab31060f7fa71e467ab56486bcb6e9e5adb08bb804954d061",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -196,7 +205,7 @@
       "description": "用 OpenPencil CLI 复现核心页面，提取组件与设计变量并交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "53b4a7a9364668e4dfcda2fd46e432654e9cfdeda09bb73e9263cc34e8360f0f",
+      "sha256": "de5ed6f1e15ec82cd0f781014625eb6037a3a5da2afaf9fd963a2b69208b245b",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -236,7 +245,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "04b8f23a50b21761ad749f73e33ae56b10ff960bda94bf69fdb8fa3843be05bc",
+      "sha256": "9ca48103d6f91741a2c1078fcf798b5e9aa3be745c85bd203cd562cd3fca3f30",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -252,7 +261,7 @@
       "description": "确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "868b49c3403af503821f0f3637d4dd74eb4a31831562c22fa66bd882b3d6d63b",
+      "sha256": "348795e941f0ad60569c1ef63e147f6e4f1ff3cc5ac19bda4b8de5476a03e107",
       "title": "24: 前端组件库与 UI 相关选型确认",
       "type": "md"
     },
@@ -268,7 +277,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7c8dc01c55f9f142f53650535b5887d6747eb9585806d6f50ed625f9e7366d59",
+      "sha256": "e06d2fb596db7492a04b428540493f04ec03e63da6991c1d702b43a3d52e1fee",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -278,30 +287,6 @@
       "parsed": true,
       "sha256": "f5880ca3142da1b7330339a143d49416f2c7beb61197ae16dd9f2e4dda256e1f",
       "title": "Planloom 术语表",
-      "type": "md"
-    },
-    "design/prompts/day-draft.md": {
-      "description": "草稿审阅页面（修订差异、排程冲突、AI 取舍理由、发布与拒绝）的 ChatGPT 出图提示词，含可发布、拒绝对话框与过期草稿的补充提示词及状态覆盖清单。",
-      "index": "design/prompts/INDEX.md",
-      "parsed": true,
-      "sha256": "f6c1f860fa8fba4f042a388717558f78c3fedae502ed717854d904a5e789689c",
-      "title": "day-draft 效果图提示词",
-      "type": "md"
-    },
-    "design/prompts/day-plan.md": {
-      "description": "日计划页面（计划项列表、缩略时间轴、执行详情面板）的 ChatGPT 出图提示词，含无正式计划与草稿入口的补充提示词及状态覆盖清单。",
-      "index": "design/prompts/INDEX.md",
-      "parsed": true,
-      "sha256": "bf1b0eb0740d1e73fd5491f715f08e1d44563f3a9c32ab3e416a5b1c642d809a",
-      "title": "day-plan 效果图提示词",
-      "type": "md"
-    },
-    "design/prompts/goal-detail.md": {
-      "description": "目标详情页面（阶段路线、里程碑与成果证明、待确认变更、进度与变更历史）的 ChatGPT 出图提示词，含目标完成确认与已取消只读的补充提示词及状态覆盖清单。",
-      "index": "design/prompts/INDEX.md",
-      "parsed": true,
-      "sha256": "c27fe871d85f757d3f7b70692925bb11b23c704e9245ebe1b281a1aba839d68b",
-      "title": "goal-detail 效果图提示词",
       "type": "md"
     },
     "docs/adr/0001-business-day-boundary.md": {
@@ -324,7 +309,7 @@
       "description": "决定前端组件层采用 shadcn/ui（Radix）+ Tailwind v4，以 OpenPencil 导出的 token 为唯一主题来源，只做浅色主题并以 PingFang SC 为唯一字体族。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "2b0cd8e05e7e7cb72ec4c1def0758037362f0d7ef6d39e3f7e5eaf76be058fe1",
+      "sha256": "5a8200cf1c95d0d6491285940b5a532782fdc27e4e938481f4034f0b8472c109",
       "title": "组件层采用 shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 是唯一主题来源",
       "type": "md"
     },
@@ -418,17 +403,41 @@
     },
     "docs/design/database/schema.md": {
       "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
-      "index": "docs/INDEX.md",
+      "index": "docs/design/INDEX.md",
       "parsed": true,
       "sha256": "a9ec0cff046ee64d07ec2dcdc3ead3e2691467d7bcbd28014849f8d9a9419405",
       "title": "Planloom 数据库结构",
+      "type": "md"
+    },
+    "docs/design/frontend/prompts/day-draft.md": {
+      "description": "草稿审阅页面（修订差异、排程冲突、AI 取舍理由、发布与拒绝）的 ChatGPT 出图提示词，含可发布、拒绝对话框与过期草稿的补充提示词及状态覆盖清单。",
+      "index": "docs/design/frontend/prompts/INDEX.md",
+      "parsed": true,
+      "sha256": "620d4855b49184217621ebf803eb814434f4cea4754e8bec3bcc9557168b68c9",
+      "title": "day-draft 效果图提示词",
+      "type": "md"
+    },
+    "docs/design/frontend/prompts/day-plan.md": {
+      "description": "日计划页面（计划项列表、缩略时间轴、执行详情面板）的 ChatGPT 出图提示词，含无正式计划与草稿入口的补充提示词及状态覆盖清单。",
+      "index": "docs/design/frontend/prompts/INDEX.md",
+      "parsed": true,
+      "sha256": "c4bec69555d4fb4830e5ed0260d321655ec33958c438380bfe5e76696dd1305e",
+      "title": "day-plan 效果图提示词",
+      "type": "md"
+    },
+    "docs/design/frontend/prompts/goal-detail.md": {
+      "description": "目标详情页面（阶段路线、里程碑与成果证明、待确认变更、进度与变更历史）的 ChatGPT 出图提示词，含目标完成确认与已取消只读的补充提示词及状态覆盖清单。",
+      "index": "docs/design/frontend/prompts/INDEX.md",
+      "parsed": true,
+      "sha256": "910825b41da4bd07c408f2edade3a436074499dee613f0b2ea4ff8bbd94da110",
+      "title": "goal-detail 效果图提示词",
       "type": "md"
     },
     "docs/engineering/code-structure.md": {
       "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "31eea6fc3ddebf1caecfb512dfd6cfab38a98d3973a2eaa9b957a4871a899878",
+      "sha256": "850ba766b09fbb8abe8f9dc3729289e57793fe119f2d925fd0f2d5fb19b690d3",
       "title": "代码结构与复用规范",
       "type": "md"
     },

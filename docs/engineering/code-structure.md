@@ -147,7 +147,7 @@ web/
 6. **契约客户端**：Orval 产物统一放 `src/api/generated/`（`client: 'react-query'`，`httpClient: 'fetch'`），不手改。业务模块可以封装调用，但不重复手写相同的接口与类型。
 7. **HTTP 层**：不引入 Axios，不写重复的请求层。`lib/http.ts` 只作为 Orval 的 fetch `mutator`，承载确有需要的统一处理，例如 CSRF Token 请求头与错误转换。
 8. **全局目录**：`hooks/`、`types/`、`utils/` 只放真正跨模块复用的内容。`store/` 不预先创建：服务端状态用 TanStack Query，页面状态用路由 search params；需要全局客户端状态库时须先另行决定，不擅自引入。
-9. **样式**：`styles/` 引入 Tailwind 与 OpenPencil 导出的 `design/tokens/theme.css`，设计值只以 OpenPencil token 为来源，不手写第二套主题值（[ADR 0003](../adr/0003-ui-component-layer-and-token-chain.md)）。
+9. **样式**：`styles/` 引入 Tailwind 与 OpenPencil 导出的 `docs/design/frontend/tokens/theme.css`，设计值只以 OpenPencil token 为来源，不手写第二套主题值（[ADR 0003](../adr/0003-ui-component-layer-and-token-chain.md)）。
 10. **命名**：页面、组件与文件名遵循 [GLOSSARY.md](../../GLOSSARY.md) 中已确认的业务术语，不引入新的产品概念。
 11. **环境文件**：Web 由 Spring Boot 同源托管，开发期经 Vite proxy 访问后端；`.env*` 按实际需要维护，不存放 MCP 令牌、密码等凭据。
 12. **测试**：

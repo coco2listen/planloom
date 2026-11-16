@@ -1,6 +1,6 @@
 # Planloom 页面清单与 sitemap
 
-> 来源：[页面清单与页面关系](../issues/01-page-inventory.md)。本文件只确定页面是否存在、路由归属、设计画板与一句话职责；底层机制以各「交由」列指向的 ticket 为准。画板 slug 用于 `design/prompts/<slug>.md` 与 `design/reference/<slug>-vN.png`。
+> 来源：[页面清单与页面关系](../issues/01-page-inventory.md)。本文件只确定页面是否存在、路由归属、设计画板与一句话职责；底层机制以各「交由」列指向的 ticket 为准。画板 slug 用于 `docs/design/frontend/prompts/<slug>.md` 与 `docs/design/frontend/reference/<slug>-vN.png`。
 
 ## Web 页面（需 Spring Boot 运行）
 

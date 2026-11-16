@@ -13,7 +13,7 @@ Blocked by: 20, 21
 - 来自 [日计划生命周期](03-daily-plan-lifecycle.md) Q16：必测 seam 为业务日期计算、配置切换、发布事务与版本并发，用例清单见该 ticket 的 Q16。
 - 来自 [执行记录与复盘口径](04-execution-and-review.md) Q15、Q16、Q19、Q20、Q7：必测 seam 增加执行时段重叠与并发计时、跨业务日归属、统计去重与层级汇总、作废与永久删除后的统计及历史一致性。
 - 来自 [HTML 快照与本地服务](07-snapshot-and-service.md)：S5 范围包括单文件快照（Q1–Q4）、10 项触发（Q11）、`planloom start`/`stop`/`status` 与退出码（Q12）、启动方式切换（Q5、Q13）、Web 三态连接状态（Q8）、Host/Origin/CSRF 与 MCP 令牌（Q10、Q14）；必测 seam 候选：快照转义与内容闭合、永久删除与关闭备注后的残留处理、并发生成不倒退、Web 专属操作拒绝 MCP 令牌、跨站请求被拒。
-- 来自 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) Q8、Q12：须决定 `design/tokens/theme.css` 与 `design/planloom.fig` 的生成一致性自动校验；设计 PNG 与 Web 截图使用同一字体族（PingFang SC）和已验证字重，pixelmatch 固定截图尺寸、DPR、测试系统与浏览器环境，容差按实测标定，不要求不同渲染引擎逐像素相同。
+- 来自 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) Q8、Q12：须决定 `docs/design/frontend/tokens/theme.css` 与 `docs/design/frontend/planloom.fig` 的生成一致性自动校验；设计 PNG 与 Web 截图使用同一字体族（PingFang SC）和已验证字重，pixelmatch 固定截图尺寸、DPR、测试系统与浏览器环境，容差按实测标定，不要求不同渲染引擎逐像素相同。
 - 来自 [技术选型确认](13-tech-selection.md) 第一轮：
   1. 全局开发约束写入 AFK 规则：Java 数据访问必须用 MyBatis-Plus；按需引入 `hutool-core` 等组件、不引入 `hutool-all`；不自定义与 Hutool、MyBatis-Plus、Spring 或 Java 标准库重复的工具类与包装层；技术变更不改变业务规则；未验证内容不视为已完成。
   2. 切片承担的实现与验收：MyBatis-Plus 动态初始化（`/setup` 后不重启即可用 `DataSource`、`SqlSessionFactory`、Mapper、事务管理器与 Flyway 迁移）落入后端第一个切片，并作为必测 seam；快捷安装器（Web「AI 集成」与 `.command` 共用一套逻辑，冲突检测、幂等、安装后核验）落入 MCP 与 Skill 切片；Java 25 路径校验、launchd 行为与受隐私保护目录访问落入本地服务切片；MSW 3 兼容验证（失败回退 `2.15.0`）落入前端第一个切片。

@@ -1,8 +1,8 @@
 # day-plan 效果图提示词
 
 - 画板：`day-plan`；路由 `/day/:date`；核心页面，代表「时间轴、计划项、执行状态、自动保存」布局。
-- 输出：`design/reference/day-plan-vN.png`（N 从 1 递增，每次重新出图加 1）。
-- 依据：[页面清单与页面关系](../../.scratch/planloom-clarify/issues/01-page-inventory.md)、[sitemap.md](../../.scratch/planloom-clarify/assets/sitemap.md)、[核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments、`GLOSSARY.md`。
+- 输出：`docs/design/frontend/reference/day-plan-vN.png`（N 从 1 递增，每次重新出图加 1）。
+- 依据：[页面清单与页面关系](../../../../.scratch/planloom-clarify/issues/01-page-inventory.md)、[sitemap.md](../../../../.scratch/planloom-clarify/assets/sitemap.md)、[核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments、`GLOSSARY.md`。
 - 用法：把「主图提示词」代码块的全部内容粘贴到 ChatGPT 生成图片。ChatGPT 不一定按 1440×900 输出，宽高比接近即可，精确尺寸由 OpenPencil 复现时保证。
 - 示例场景：2026-11-16 周一（今天），当前时刻 14:20，业务日界 04:00，已有正式计划（第 3 版），选中第 3 个计划项。
 
@@ -92,7 +92,7 @@
 
 ## 状态覆盖清单
 
-核对 [核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `day-plan` 相关的条目。「主图」「补充 A/B」由 ChatGPT 出图；「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `design/planloom.fig` 中补齐。
+核对 [核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `day-plan` 相关的条目。「主图」「补充 A/B」由 ChatGPT 出图；「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `docs/design/frontend/planloom.fig` 中补齐。
 
 | 条目 | 来源 | 覆盖 |
 |---|---|---|

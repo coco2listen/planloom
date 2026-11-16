@@ -35,7 +35,7 @@ Blocked by: 10
 8. **token 链路**：
    1. OpenPencil `.fig` 中的设计变量是具体主题值的唯一来源。
    2. 优先按 Tailwind v4 与 shadcn 的语义命名空间设置变量，包括颜色、圆角、间距和字号。
-   3. 用 `openpencil tokens design/planloom.fig --format tailwind` 生成 `design/tokens/theme.css`，纳入版本控制。
+   3. 用 `openpencil tokens docs/design/frontend/planloom.fig --format tailwind` 生成 `docs/design/frontend/tokens/theme.css`，纳入版本控制。
    4. 前端在 Tailwind 导入之后引入生成的主题文件。
    5. 不维护第二套手写的颜色、圆角、间距或字号具体值。
    6. shadcn 需要 `--chart-1`、`--radius` 等兼容变量时，允许独立维护只含引用关系的别名文件，不写具体值。

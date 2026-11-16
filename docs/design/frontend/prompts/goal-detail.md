@@ -1,8 +1,8 @@
 # goal-detail 效果图提示词
 
 - 画板：`goal-detail`；路由 `/goals/:id`；核心页面，代表「目标层级、阶段、里程碑、进度、变更历史」布局。
-- 输出：`design/reference/goal-detail-vN.png`（N 从 1 递增，每次重新出图加 1）。
-- 依据：[页面清单与页面关系](../../.scratch/planloom-clarify/issues/01-page-inventory.md)、[sitemap.md](../../.scratch/planloom-clarify/assets/sitemap.md)、[核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments、`GLOSSARY.md`。
+- 输出：`docs/design/frontend/reference/goal-detail-vN.png`（N 从 1 递增，每次重新出图加 1）。
+- 依据：[页面清单与页面关系](../../../../.scratch/planloom-clarify/issues/01-page-inventory.md)、[sitemap.md](../../../../.scratch/planloom-clarify/assets/sitemap.md)、[核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments、`GLOSSARY.md`。
 - 用法：把「主图提示词」代码块的全部内容粘贴到 ChatGPT 生成图片。ChatGPT 不一定按 1440×900 输出，宽高比接近即可，精确尺寸由 OpenPencil 复现时保证。
 - 示例场景：目标「Java 后端」进行中；阶段路线「基础」→（「项目实践」∥「面试准备」）→「求职冲刺」；里程碑「完成订单服务」有一条 AI 提议的延期待确认；展开该里程碑的成果条件。
 
@@ -89,7 +89,7 @@
 
 ## 状态覆盖清单
 
-核对 [核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `goal-detail` 相关的条目。「主图」「补充 A/B」由 ChatGPT 出图；「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `design/planloom.fig` 中补齐。
+核对 [核心页面效果图](../../../../.scratch/planloom-clarify/issues/16-core-page-visuals.md) Comments 中与 `goal-detail` 相关的条目。「主图」「补充 A/B」由 ChatGPT 出图；「变体」由 [OpenPencil 复现核心页面并提取设计规范](../../../../.scratch/planloom-clarify/issues/17-core-page-replica.md) 用已确认的组件在 `docs/design/frontend/planloom.fig` 中补齐。
 
 | 条目 | 来源 | 覆盖 |
 |---|---|---|

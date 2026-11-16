@@ -2,7 +2,7 @@
 <!-- 本区域由 project-index 根据实际文件生成；区域外的内容不会被改动。 -->
 # 效果图提示词
 
-> 目录：`design/prompts/` · 上级：[项目文档导航](../../docs/INDEX.md)
+> 目录：`docs/design/frontend/prompts/` · 上级：[设计](../../INDEX.md)
 
 - [day-draft 效果图提示词](day-draft.md)：草稿审阅页面（修订差异、排程冲突、AI 取舍理由、发布与拒绝）的 ChatGPT 出图提示词，含可发布、拒绝对话框与过期草稿的补充提示词及状态覆盖清单。
 - [day-plan 效果图提示词](day-plan.md)：日计划页面（计划项列表、缩略时间轴、执行详情面板）的 ChatGPT 出图提示词，含无正式计划与草稿入口的补充提示词及状态覆盖清单。
