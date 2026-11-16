@@ -1,7 +1,7 @@
 # 13: 技术选型确认
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 01, 08, 09, 10, 11, 12, 23, 24, 25
 
 ## Question
@@ -17,7 +17,7 @@ Blocked by: 01, 08, 09, 10, 11, 12, 23, 24, 25
 
 ## Answer
 
-进行中：第一轮（Q1–Q14）与第二轮（Q15–Q23）已确认，第三轮（Q24–Q26 工程结构）、第四轮（Q27–Q29）与第五轮（Q30、Q31）已确认。剩余阻塞：探针与 ADR 0005–0010。[MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 已完成，下一步撰写 ADR 0005–0010 并关闭本 ticket；ADR 0005 依探针结果定稿。
+已完成：第一至五轮（Q1–Q31）已确认，[MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 主方案成立，六篇 ADR 已定稿：[0005 后端运行时与持久化](../../../docs/adr/0005-backend-runtime-and-persistence.md)、[0006 OpenAPI 契约与工具链](../../../docs/adr/0006-openapi-contract-and-toolchain.md)、[0007 前端配套库](../../../docs/adr/0007-frontend-supporting-libraries.md)、[0008 本地服务与请求防护](../../../docs/adr/0008-local-service-launchd-and-request-protection.md)、[0009 Skill 与 MCP 分发](../../../docs/adr/0009-skill-and-mcp-distribution.md)、[0010 测试基线](../../../docs/adr/0010-test-baseline.md)。各项 **Unverified** 已写入对应 ADR 的 Consequences，由实现切片负责验证。
 
 本轮新要求优先于此前与之冲突的推荐：数据访问由 `JdbcClient` 手写 SQL 改为 MyBatis-Plus；取消 Safari 与 WebKit 测试；Skill 与 MCP 改为快捷安装，不再要求用户手工注册。
 
