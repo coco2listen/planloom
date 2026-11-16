@@ -124,4 +124,4 @@
 
 ## 迭代记录
 
-- v1：待出图。
+- v1：已出图并确认（`docs/design/frontend/reference/goal-detail-v1.png`），按图片为准。与本提示词的差异：主导航改为顶部居中；待确认变更只占左栏；目标属性默认三项可展开；变更历史默认两条另有抽屉；配色改为暖白底与青绿主色。复现规格见 [goal-detail 复现提示词](goal-detail-replica.md)。

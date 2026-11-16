@@ -6,7 +6,17 @@ Blocked by: 16
 
 ## Question
 
-AFK 复现：用 openpencil CLI 在 docs/design/frontend/planloom.fig 中复现已确认的先行页面 `goal-detail`（1440×900 与 1366×768），提取 Components 页与第一版设计变量（openpencil tokens 导出到 docs/design/frontend/tokens/），用 lint/analyze 检查一致性；用组件搭建 [goal-detail 提示词](../../../docs/design/frontend/prompts/goal-detail.md) 状态覆盖清单中的补充 A、B 与变体；导出图存为 `docs/design/frontend/exports/goal-detail-<宽度>.png`，与效果图并排交用户确认（HITL）。`day-plan`、`day-draft` 不在本 ticket 范围，见 [day-plan 设计](26-day-plan-design.md)、[day-draft 设计](27-day-draft-design.md)。
+AFK 复现：用 openpencil CLI 在 docs/design/frontend/planloom.fig 中复现已确认的先行页面 `goal-detail`（1440×900 与 1366×768），提取 Components 页与第一版设计变量（openpencil tokens 导出到 docs/design/frontend/tokens/），用 lint/analyze 检查一致性；用组件搭建 [goal-detail 提示词](../../../docs/design/frontend/prompts/goal-detail.md) 状态覆盖清单中的补充 A、B 与变体（补充说明里的左侧导航按已确认的顶部导航改画）；导出图存为 `docs/design/frontend/exports/goal-detail-<宽度>.png`，与效果图并排交用户确认（HITL）。`day-plan`、`day-draft` 不在本 ticket 范围，见 [day-plan 设计](26-day-plan-design.md)、[day-draft 设计](27-day-draft-design.md)。
+
+## 验收条件：依据与优先级
+
+复现依据为 [goal-detail-v1.png](../../../docs/design/frontend/reference/goal-detail-v1.png)（[核心页面效果图](16-core-page-visuals.md) Answer）与 [goal-detail 复现提示词](../../../docs/design/frontend/prompts/goal-detail-replica.md)。冲突时按以下顺序取舍：
+
+1. 已确认的业务规则与状态：以 [goal-detail 提示词](../../../docs/design/frontend/prompts/goal-detail.md) 的状态覆盖清单为准。复现提示词中待确认变更的「Conflict」改为「已失效」与「提议可能已失效」提示（[用户确认渠道与 MCP 确认依据](02-confirmation-channels.md) Q12）；覆盖清单中复现提示词未列的状态（连接状态三态、「结果待核实」、已暂停目标的恢复、目标完成确认、已取消只读、删除预览、成果证明记录表单、证明已失效等）照样补齐。
+2. 本 ticket 的字体、画板（含 1366×768）、文件路径与导出命名要求：复现提示词中的「无法使用 PingFang SC 时采用最接近字体」、`Planloom_Goal_Detail.fig` 等文件名不适用。
+3. 效果图图片：布局与视觉以图片为准。复现提示词第 1 节「待确认变更跨两栏」作废，待确认变更只占左栏。
+4. 复现提示词中的色值、尺寸、组件与变体清单：先对照图片采样核对再固化为令牌；与图片不一致时以图片为准。
+5. Behaviours 与 Preview：本机 headless CLI 未验证（Unverified），只作可选项，不作验收条件。
 
 ## 验收条件：字体
 

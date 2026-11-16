@@ -142,7 +142,7 @@ web/
 1. **`features/<模块>/`**：模块专属的 API 封装、组件、hooks、页面与类型；模块私有内容不放到全局目录。
 2. **路由**：TanStack Router 文件路由。`src/routes/` 是路由入口，`routeTree.gen.ts` 由 `@tanstack/router-plugin` 生成、不手改；`app/router.tsx` 如存在，只创建 Router 实例，不手写路由映射。业务页面放 `features/<模块>/pages/`，由 `routes/` 中的路由文件引用。
 3. **`src/pages/`**：只放不属于任何 feature 的页面（例如未匹配路由页）；没有这类页面时不创建。
-4. **`app/`**：应用初始化、Router 实例与全局 Providers（TanStack Query 的 `QueryClient` 等）；`layouts/` 放公共布局（固定左侧主导航）。
+4. **`app/`**：应用初始化、Router 实例与全局 Providers（TanStack Query 的 `QueryClient` 等）；`layouts/` 放公共布局（顶部居中主导航，见 [sitemap.md](../../.scratch/planloom-clarify/assets/sitemap.md)）。
 5. **组件**：`components/ui/` 只放经 shadcn CLI 添加的基础组件；`components/common/` 只放真正跨业务复用的组件。shadcn CLI 生成的 `lib/utils.ts`（`cn`）保留原样。
 6. **契约客户端**：Orval 产物统一放 `src/api/generated/`（`client: 'react-query'`，`httpClient: 'fetch'`），不手改。业务模块可以封装调用，但不重复手写相同的接口与类型。
 7. **HTTP 层**：不引入 Axios，不写重复的请求层。`lib/http.ts` 只作为 Orval 的 fetch `mutator`，承载确有需要的统一处理，例如 CSRF Token 请求头与错误转换。

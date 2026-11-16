@@ -14,7 +14,7 @@ Labels: wayfinder:map
 - 技术前提：前端 React + Vite + TypeScript；后端 Spring Boot；仅 macOS；仅桌面端 1366–1920 宽，设计基准 1440×900；仅简体中文界面，不做 i18n。
 - 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
 - 页面确认标准：以 OpenPencil 导出图 `docs/design/frontend/exports/<page>-<宽度>.png` 获用户确认为准（ChatGPT 效果图只是设计输入，不作定稿依据）；`docs/design/frontend/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
-- 设计方法：只有先行页面 `goal-detail` 经 ChatGPT 出图定方向（agent 写提示词到 `docs/design/frontend/prompts/<page>.md`，用户手动出图，存为 `docs/design/frontend/reference/<page>-vN.png`），复现后提取 Components 页与令牌；之后的页面由 agent 直接在 OpenPencil 中用 Components 设计，导出图交用户确认。某页导出图的视觉质量被用户整体否定时，该页退回 ChatGPT 出图（沿用提示词文件，上传 Components 导出图作参考）。已写的 `day-plan`、`day-draft` 提示词作为设计内容依据与退回时的输入。
+- 设计方法：只有先行页面 `goal-detail` 经 ChatGPT 出图定方向（agent 写提示词到 `docs/design/frontend/prompts/<page>.md`，用户手动出图，存为 `docs/design/frontend/reference/<page>-vN.png`），复现后提取 Components 页与令牌；之后的页面由 agent 直接在 OpenPencil 中用 Components 设计，导出图交用户确认。某页导出图的视觉质量被用户整体否定时，该页退回 ChatGPT 出图（届时为该页写提示词，上传 Components 导出图作参考）。`day-plan`、`day-draft` 的 v1 提示词已删除，只保留在提交 `be43f6d` 中供参考。
 - 产物位置：设计 `docs/design/frontend/`（`prompts/`、`reference/`、`exports/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
 - Skill 与 MCP 的评估、回归与验收只用真实 Codex 客户端（`codex exec --json`），不用 Claude Code 或 Anthropic API 作为执行器；Claude Code 只保留安装支持，兼容性标记 Unverified（[技术选型确认](issues/13-tech-selection.md) 第四轮 Q29、第五轮 Q30）。
@@ -28,7 +28,7 @@ Labels: wayfinder:map
 - [测试与本地运行检索](issues/12-research-testing-local-runtime.md)：推荐 pixelmatch 直接比对设计 PNG（容差实测标定）、SQLite/H2 临时文件库测试无需 Docker、LaunchAgent 自启、Spring Boot 单端口托管前端。
 - [后端技术栈检索](issues/08-research-backend-stack.md)：推荐 Spring Boot 4.1.x + SQLite + Flyway + JdbcClient，版本列乐观锁 + 幂等键表；同字段冲突需另行设计。
 - [MCP 与 Skill 运行环境检索](issues/11-research-mcp-skill-runtime.md)：推荐 stdio + TS SDK v2；Codex 兼容 SKILL.md（只读 name/description），Skill 源目录宜放 `.agents/skills/`；Codex 沙箱是否阻断本机网络待探针验证。
-- [页面清单与页面关系](issues/01-page-inventory.md)：日计划按日期切换（`/day/:date` 及 `/review`、`/draft` 子视图，不建历史页），另有初始化、目标、任务、作息、规则与决策、统计、设置页与离线 HTML 快照；固定左侧主导航；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](assets/sitemap.md)。
+- [页面清单与页面关系](issues/01-page-inventory.md)：日计划按日期切换（`/day/:date` 及 `/review`、`/draft` 子视图，不建历史页），另有初始化、目标、任务、作息、规则与决策、统计、设置页与离线 HTML 快照；主导航（后由核心页面效果图改为顶部居中）；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](assets/sitemap.md)。
 - [用户确认渠道与 MCP 确认依据](issues/02-confirmation-channels.md)：防 AI 自述；重大操作由 AI 经 MCP 提议为待确认变更、只在 Web 确认（不用 elicitation），绑定目标版本、确认即执行，同对象最多一条 `pending`；Web 可直接暂停/恢复/取消目标与里程碑；同字段冲突由被拒一方渠道二选一；复习达标只在 Web 确认；取舍理由随草稿保存。
 - [日计划生命周期](issues/03-daily-plan-lifecycle.md)：业务日期以可配置日界（默认 04:00）与固定业务时区划分（ADR 0001）；每个业务日期最多发布一次，草稿 `published`/`rejected` 终态、过期为派生状态；Plan Tomorrow 整份替换草稿、差异在对话中裁决；排程冲突 Web 保存并提示（草稿未解决不能发布）、MCP 拒绝写入；计划层逐次保存成版本，业务日结束后冻结；不开逻辑原型，改为必测 seam。
 - [执行记录与复盘口径](issues/04-execution-and-review.md)：计划项四态执行状态只由用户改变，顺延并入处置意愿；耗时由互不重叠的执行时段累计（开始时刻须属于计划项业务日期）；补录不设窗口，记录先作废、可确认后永久删除；MCP 执行侧只写处置意愿；复盘确认不可撤销、可补做；统计区分计划内与计划外投入，周从周一开始。
@@ -40,6 +40,7 @@ Labels: wayfinder:map
 - [MyBatis-Plus 动态初始化与 Java 25 组合探针](issues/25-mybatis-plus-dynamic-init-probe.md)：路由数据源主方案成立，`/setup` 后无需重启；分页须引入 `mybatis-plus-jsqlparser`；只读事务须经自定义事务管理器路由到读池（`LazyConnectionDataSourceProxy` 在 BUSY 后泄漏连接，不可用）；Hikari 须在 `SQLITE_BUSY` 时驱逐连接；JVM 加 `--enable-native-access=ALL-UNNAMED`；崩溃恢复与迁移中途失败为 Unverified。
 - [技术选型确认](issues/13-tech-selection.md)：后端 Spring Boot 4.1.2 + Java 25 + SQLite + MyBatis-Plus + Flyway（`/setup` 后无需重启，探针已验证）、OpenAPI 契约工具链、前端配套库、launchd 本地服务与请求防护、Skill/MCP 快捷安装（只用 Codex 验收）、测试基线；ADR 0005–0010 已定稿；第六轮确认图结构、排程冲突与状态转换不新增选型（递归 CTE、`java.time`、服务层显式转换，维持严格依赖规则）。
 - [数据库设计](issues/14-database-design.md)：49 张表定稿于 [schema.md](../../docs/design/database/schema.md)；雪花 ID（契约用 string）、业务日按引用固化且连续不可改、作息例外按本地时刻并锚定业务日起止、操作记录 + 字段修订（ADR 0011）与同字段冲突、轻量幂等、归属区间 + 时段物化 + 更正、计划层快照与执行层分离、统计实时聚合、外键全 `RESTRICT` 与永久删除矩阵、递归 CTE 无环校验；数据库级约束已验证，Service、Mapper 与事务集成待实现切片验证。
+- [核心页面效果图](issues/16-core-page-visuals.md)：`goal-detail` 按 [goal-detail-v1.png](../../docs/design/frontend/reference/goal-detail-v1.png) 定视觉方向，一切以图片为准；主导航改为顶部居中，待确认变更只占左栏，属性默认三项可展开、历史默认两条另有抽屉，进度不显示整体百分比。
 
 ## Not yet specified
 

@@ -38,11 +38,10 @@
       "title": "设计"
     },
     "docs/design/frontend/prompts": {
-      "description": "按画板逐页编写、供用户在 ChatGPT 生成页面效果图的提示词及其状态覆盖清单。",
+      "description": "页面效果图的 ChatGPT 出图提示词与 OpenPencil 复现规格。",
       "index": "docs/design/frontend/prompts/INDEX.md",
       "items": [
-        "docs/design/frontend/prompts/day-draft.md",
-        "docs/design/frontend/prompts/day-plan.md",
+        "docs/design/frontend/prompts/goal-detail-replica.md",
         "docs/design/frontend/prompts/goal-detail.md"
       ],
       "title": "效果图提示词"
@@ -69,7 +68,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a184a69e5a4f48cda4bacf09c9b0bd95a1d544295942c7054bbbe3f959658cf9",
+      "sha256": "6403e43149e8d9e34e3c9060a2e5572ecbc35c8552b05ae2b916b4b9b4ae60b3",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -77,7 +76,7 @@
       "description": "决定 Web 全部页面、页面合并与拆分、初始化与服务状态入口，并选定核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3b79a351fb6e36efff74f853677f4eb9e562ecc7b9e97bc00df4a264069de3f0",
+      "sha256": "1ccd5d20bd48eb08ff18f294164bcfb3173dce7dd0e0238f95142db01c75baa2",
       "title": "01: 页面清单与页面关系",
       "type": "md"
     },
@@ -194,18 +193,18 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/16-core-page-visuals.md": {
-      "description": "由用户在 ChatGPT 生成并确认先行页面 goal-detail 的效果图，Comments 汇集三个核心页面的设计输入。",
+      "description": "用户确认 goal-detail 效果图为视觉方向（顶部居中导航、待确认变更占左栏等以图片为准），Comments 汇集三个核心页面的设计输入。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "388d997b4cdf08451ee7df5ccf5ff0eec88a2bf4674aeb8e0fe19f85e27aa880",
+      "sha256": "4e875fc4ecea199ababa9834ed956159aa94422bedf59b43527448bc1ce3697d",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/17-core-page-replica.md": {
-      "description": "用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。",
+      "description": "用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c7f1b56d6b1f9d7829bab52024d82dd51c701330be9d5b046ef1c59bd1ac2bb2",
+      "sha256": "b1f1bb963da30c50b7c0a419a1ed560804ef2c45c4f568058b7d389668cdd407",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -277,7 +276,7 @@
       "description": "在 OpenPencil 中用 Components 直接设计 day-plan 页面并扩充组件与令牌，导出图交用户确认，含退回 ChatGPT 的条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "78f3d3a119386dc8dae8c686b960baa82fdb27960d8f22c49306f7af7e06c4f6",
+      "sha256": "0e66823615ac13362f8c624a92bfba3eb6ab360b61ea619de78abe2714e1a2a2",
       "title": "26: day-plan 设计",
       "type": "md"
     },
@@ -285,7 +284,7 @@
       "description": "在 OpenPencil 中用 Components 直接设计 day-draft 页面并扩充组件与令牌，导出图交用户确认。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "077799c9546f3f7b01d568a5663b38e4ab4c57cf0c40e4be72c3c7285aa40bb0",
+      "sha256": "2d136387502a61b0b2ab7be240fc686e71438a6a0a8cc86d6191a4d3f0c89643",
       "title": "27: day-draft 设计",
       "type": "md"
     },
@@ -293,7 +292,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "58dae2be78b6248678c3449e59b4526eb8eb4e8d521b05ec82ef8afe86ddacef",
+      "sha256": "5b8f8163999541185948384244da2f27de262e5400c0518f7ab321aaaa626126",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -425,27 +424,19 @@
       "title": "Planloom 数据库结构",
       "type": "md"
     },
-    "docs/design/frontend/prompts/day-draft.md": {
-      "description": "草稿审阅页面（修订差异、排程冲突、AI 取舍理由、发布与拒绝）的设计说明与备用 ChatGPT 提示词，含可发布、拒绝对话框与过期草稿的补充说明及状态覆盖清单。",
+    "docs/design/frontend/prompts/goal-detail-replica.md": {
+      "description": "用户在出图对话中生成的 goal-detail OpenPencil 复现规格：全局色值与尺寸、布局与图层结构、各模块文案、组件与交互变体清单及验收清单。",
       "index": "docs/design/frontend/prompts/INDEX.md",
       "parsed": true,
-      "sha256": "49c0545b8fe0be70309e59b202bb728d375821139a50ed370be57af752098668",
-      "title": "day-draft 效果图提示词",
-      "type": "md"
-    },
-    "docs/design/frontend/prompts/day-plan.md": {
-      "description": "日计划页面（计划项列表、缩略时间轴、执行详情面板）的设计说明与备用 ChatGPT 提示词，含无正式计划与草稿入口的补充说明及状态覆盖清单。",
-      "index": "docs/design/frontend/prompts/INDEX.md",
-      "parsed": true,
-      "sha256": "f5e24b86d4be0d61e311442b5baf4d397f21d93e7d19eb0f57bc2c23fdc94c0e",
-      "title": "day-plan 效果图提示词",
+      "sha256": "e2f925c4dde6d942482b41b732c717999ec79644b8104395adc7cb9d18f09063",
+      "title": "Planloom「目标详情」OpenPencil 像素级复现与完整交互设计提示词",
       "type": "md"
     },
     "docs/design/frontend/prompts/goal-detail.md": {
       "description": "目标详情页面（阶段路线、里程碑与成果证明、待确认变更、进度与变更历史）的 ChatGPT 出图提示词，含目标完成确认与已取消只读的补充提示词及状态覆盖清单。",
       "index": "docs/design/frontend/prompts/INDEX.md",
       "parsed": true,
-      "sha256": "d58e4c7bf4c9780ffd4b72a324cc202375af5ff5096045f5654c1c15fd94fbd5",
+      "sha256": "d5bc2fbbf2ed61f9ab1eb6a2c3b8ffabdcbb47e0d7e94b327ad77a14cb799f32",
       "title": "goal-detail 效果图提示词",
       "type": "md"
     },
@@ -453,7 +444,7 @@
       "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "850ba766b09fbb8abe8f9dc3729289e57793fe119f2d925fd0f2d5fb19b690d3",
+      "sha256": "d420894484c0007ed1a4586d9279caa04772810b37a90332503bac8f94dca76c",
       "title": "代码结构与复用规范",
       "type": "md"
     },

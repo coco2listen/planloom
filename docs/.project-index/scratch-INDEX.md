@@ -36,8 +36,8 @@
 - [13: 技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md)：已决定的技术选型：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本、图结构与状态转换校验方式，及 ADR 0005–0010 的拆分。
 - [14: 数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md)：已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。
 - [15: API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md)：用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。
-- [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：由用户在 ChatGPT 生成并确认先行页面 goal-detail 的效果图，Comments 汇集三个核心页面的设计输入。
-- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含 PingFang SC 字体加载与文字完整性验收条件。
+- [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：用户确认 goal-detail 效果图为视觉方向（顶部居中导航、待确认变更占左栏等以图片为准），Comments 汇集三个核心页面的设计输入。
+- [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。
 - [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：基于核心页面与设计规范，在 OpenPencil 中逐页设计并确认其余页面（含 HTML 快照），视觉被否定时退回 ChatGPT 出图。
 - [19: 全部页面复现与验收](../../.scratch/planloom-clarify/issues/19-full-replica.md)：在 OpenPencil 中完成全部页面，补齐交互状态与 1366×768 布局并定稿。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。

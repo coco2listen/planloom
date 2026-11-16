@@ -12,6 +12,7 @@ Blocked by: None
 
 - 第一轮（Q1–Q10）已定：页面、路由、画板与职责见 [sitemap.md](../assets/sitemap.md)；术语写入 `GLOSSARY.md`。待第二轮：主导航结构、默认首页、核心页面选择。
 - 第二轮（Q11–Q14）已定：草稿定义去掉「调整草稿」并列入 `_Avoid_`；固定左侧主导航；`/` 按初始化状态进入 `/setup` 或当天 `/day/:date`；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](../assets/sitemap.md)。
+- 修订（2026-11-15，用户确认）：[核心页面效果图](16-core-page-visuals.md) 确认的 `goal-detail` 效果图采用顶部居中导航，取代本 ticket 的「固定左侧主导航」；连接状态与「设置」移到顶栏右侧。[sitemap.md](../assets/sitemap.md) 已同步，下方 Answer 中的左侧导航表述以此修订为准。
 
 ## Answer
 

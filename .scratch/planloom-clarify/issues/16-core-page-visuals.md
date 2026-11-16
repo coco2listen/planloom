@@ -1,7 +1,7 @@
 # 16: 核心页面效果图
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 24
 
 ## Question
@@ -22,6 +22,20 @@ HITL：为先行页面 `goal-detail` 写 ChatGPT 提示词（docs/design/fronten
 - 来自 [作息、规则与复习](06-schedule-rules-review.md) Q12、Q16、Q23、Q31：`day-plan` 时间轴底层显示只读作息标签色带与固定占用标识（低饱和，不干扰计划项），提供「编辑当日作息例外」跳转 `/schedule?date=<date>`；复习计划项显示「复习·第 N 轮」与原任务名、可展开锁定范围与完成标准，执行状态与「确认复习达标」并列独立，同轮多个计划项只需确认一次；生活计划项可选记录、未开始不显示为未完成；作息未配置时不显示色带，显示提示与配置入口。Q22：`day-draft` 的冲突报告含「不可排程」，未解决禁止发布；`day-plan` 对不可排程计划项只显示警告。
 - 来自 [HTML 快照与本地服务](07-snapshot-and-service.md) Q8：全局连接状态分「已连接」「服务不可用」「服务异常」三态；断连后禁用提交、保留已加载数据并注明可能已过期；保存结果分「保存失败」与「结果待核实」，均由用户手动重试，恢复连接后重新读取数据。三个核心页面都需要这些状态变体。
 - 来自 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) Q3–Q5、Q9–Q12：只做浅色主题；图标为 Lucide 风格线性图标；字体为 macOS PingFang SC 风格；`day-plan` 主体为按开始时刻排序的计划项列表，旁边为只读比例缩略时间轴（作息色带、固定占用、计划项分布、当前时刻，点击定位列表条目，跨午夜计划项为一个完整条目），不做拖拽或拉伸，时段在计划项编辑表单中修改；日期选择为中文、周一开始的日历弹层，支持单日与日期区间。组件按 shadcn/ui（Radix）可实现的形态设计。
-- 2026-11-15 提示词 v1 已写入 [day-plan](../../../docs/design/frontend/prompts/day-plan.md)、[day-draft](../../../docs/design/frontend/prompts/day-draft.md)、[goal-detail](../../../docs/design/frontend/prompts/goal-detail.md)：三份共用逐字相同的外壳与视觉规范；每份含主图提示词、主图确认后使用的补充提示词（命名待定）与状态覆盖清单，未进主图的状态交由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 作为变体补齐。待用户出图并确认。
+- 2026-11-15 提示词 v1 已写入 `day-plan`、`day-draft`（已删除，见下条）、[goal-detail](../../../docs/design/frontend/prompts/goal-detail.md)：三份共用逐字相同的外壳与视觉规范；每份含主图提示词、主图确认后使用的补充提示词（命名待定）与状态覆盖清单，未进主图的状态交由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 作为变体补齐。待用户出图并确认。
 - 2026-11-15 按用户决定，设计产物根目录由 `design/` 改为 `docs/design/frontend/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；map Notes、sitemap、相关 ticket、ADR 0003 与 `code-structure.md` 中的路径已同步。
 - 2026-11-15 按用户同意的拆分调整：本 ticket 收窄为先行页面 `goal-detail` 的 ChatGPT 效果图，只需主图；其补充提示词 A、B 改为仅在退回 ChatGPT 时使用，对应状态由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 用组件搭建。`day-plan`、`day-draft` 改为在 OpenPencil 中直接设计（[day-plan 设计](26-day-plan-design.md)、[day-draft 设计](27-day-draft-design.md)），理由：Components 页已是视觉验收标准（ADR 0003），令牌建立后 ChatGPT 图只是要再复现一次的有损中间稿，且两页的布局与内容已在提示词文件中写定。
+- 2026-11-15 按用户要求删除 `day-plan`、`day-draft` 的提示词文件（两页改在 OpenPencil 中直接设计）；原文保留在提交 `be43f6d`，[day-plan 设计](26-day-plan-design.md)、[day-draft 设计](27-day-draft-design.md) 以 `git show` 引用作参考。
+
+## Answer
+
+用户确认 [goal-detail-v1.png](../../../docs/design/frontend/reference/goal-detail-v1.png)（1586×992，16:10）为 `goal-detail` 的视觉方向，裁定「一切按图片为基准」：图片与提示词不一致处一律以图片为准。由此确定：
+
+1. **主导航改为顶部居中胶囊导航**，取代 [页面清单与页面关系](01-page-inventory.md) 的「固定左侧主导航」，适用全部 Web 页面（`/setup` 仍不显示主导航）：左侧品牌「Planloom」；居中六项「日计划」「目标」「任务」「作息」「规则与决策」「统计」，「目标」「规则与决策」带待确认数量徽标；右侧连接状态与「设置」。已同步 [sitemap.md](../assets/sitemap.md) 与 `docs/engineering/code-structure.md`。
+2. **待确认变更卡片只占左侧主栏**，位于页头下方；右栏从顶部依次为「进度」「目标属性」「变更历史」；左栏在待确认变更之后依次为「阶段路线」「里程碑」。
+3. **目标属性默认显示说明、期望成果、完成标准三项**，「查看全部属性」展开为全部七项；**变更历史默认显示最近两条**，「查看全部」打开右侧抽屉列出全部记录。
+4. **进度用分段图形与计数表达**：阶段四段、里程碑三段、关联任务 15 个单元，以及累计投入与本月投入；不显示目标整体完成百分比（`ideas.md` F15）。
+5. **成果证明缺失时「确认达成」禁用并提示缺失条数**（提示词中标为 Unconfirmed 的解读，随图片确认）。
+6. **视觉语言**：暖白背景、白色卡片、细边框、低饱和多色阶段配色、青绿主色、Lucide 线性图标；具体色值与尺寸由 [goal-detail 复现提示词](../../../docs/design/frontend/prompts/goal-detail-replica.md) 给出（用户在出图对话中生成），在 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 中以图片采样核对后固化为令牌。
+
+复现提示词第 1 节「待确认变更跨两栏」的裁定与图片冲突，按本条第 2 项作废。
