@@ -20,12 +20,12 @@ const note = (text, color = 'muted-foreground') => T(text, { size: 'sm', color, 
 const box = (name, ...kids) => Frame({ name, flex: 'col', gap: 4, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') }, ...kids)
 const label = (text) => T(text, { size: 'sm', weight: 500, color: 'foreground-soft', name: 'Label' })
 const input = (Kind, Value, State = 'Default', p = {}) => Inst('Field/Input', { Kind, State, Value, w: 'fill', ...p })
-const formField = (l, ...kids) => Frame({ name: `Field/${l}`, flex: 'col', gap: 6, w: 'fill', h: 'hug' }, label(l), ...kids)
+export const formField = (l, ...kids) => Frame({ name: `Field/${l}`, flex: 'col', gap: 6, w: 'fill', h: 'hug' }, label(l), ...kids)
 const toast = (Text) => Inst('Toast', { Tone: 'Success', Text })
 
 // ---------- 弹窗与浮层 ----------
 // 居中确认弹窗（Dialog/Confirm）：Body 与 Actions 内容先渲染在 SlotFill 里，构建末尾移入实例插槽
-const confirmDialog = ({ title, desc, note, size = 'Default', body, actions }) =>
+export const confirmDialog = ({ title, desc, note, size = 'Default', body, actions }) =>
   Frame(
     { name: `Dialog/${title}`, flex: 'col', w: 'hug', h: 'hug' },
     Inst('Dialog/Confirm', { Size: size, Title: title, Description: desc ?? '', ShowDescription: Boolean(desc), FooterNote: note ?? '', ShowFooterNote: Boolean(note) }),
@@ -35,7 +35,7 @@ const confirmDialog = ({ title, desc, note, size = 'Default', body, actions }) =
       Frame({ name: 'Fill/Actions', flex: 'row', items: 'center', gap: 8, w: 'hug', h: 'hug' }, actions),
     ),
   )
-const fact = (Label, Text) => Inst('Dialog/Fact', { State: 'Default', Label: Label ?? '', ShowLabel: Boolean(Label), Text, w: 'fill' })
+export const fact = (Label, Text) => Inst('Dialog/Fact', { State: 'Default', Label: Label ?? '', ShowLabel: Boolean(Label), Text, w: 'fill' })
 const groups = (rows, { counts = true } = {}) =>
   Frame(
     { name: 'Groups', flex: 'col', w: 'fill', h: 'hug' },
@@ -115,7 +115,7 @@ const deletePreviewDialog = () =>
   })
 
 // 侧边浮层（Popover/Panel）：内容先渲染在 SlotFill 里，构建末尾移入实例插槽；anchor 给出定位依据
-const sidePanel = ({ title, kind = 'View', state = 'Default', note, meta, body, actions, w }) =>
+export const sidePanel = ({ title, kind = 'View', state = 'Default', note, meta, body, actions, w }) =>
   Frame(
     { name: `Popover/${title}`, flex: 'col', w: 'hug', h: 'hug' },
     Inst('Popover/Panel', { Kind: kind, State: state, Title: title, FooterNote: note ?? '', ...(w ? { w } : {}) }),

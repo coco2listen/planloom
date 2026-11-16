@@ -45,6 +45,7 @@ Labels: wayfinder:map
 - [OpenPencil 复现核心页面并提取设计规范](issues/17-core-page-replica.md)：`planloom.fig` 含 Components 页（令牌说明与 24 个组件集）与 `goal-detail` 默认 1440/1366 画板、18 张整页变体及局部状态板，导出图与 `tokens/theme.css` 已生成；版面 912/24/440、比例数字（ADR 0003）、确认弹窗统一为 Dialog/Confirm、侧边面板统一为无遮罩的 Popover/Panel、编辑态未保存内容保护规则；交互由实现阶段的 Playwright 验收。
 - [day-plan 设计](issues/26-day-plan-design.md)：版面改为全宽日期工具栏 + 三栏（时间轴 128 / 计划 782 / 详情 430，顶端对齐）；双轨缩略时间轴；类别色、状态色、选中色、警示色分工，十类活动标签配色入令牌；day-plan 用页面级背景与边框令牌，与 goal-detail 的共享令牌暂时共存；状态变体拆至 [day-plan 状态变体](issues/28-day-plan-state-variants.md)，完成前 day-plan 未达页面确认标准。
 - [day-draft 设计](issues/27-day-draft-design.md)：沿用 day-plan 三栏，右栏为审阅面板（排程冲突、AI 取舍理由）；差异基准为最近一次 AI 更新之前的修订，Diff/Marker 以图标与「类型 · 来源」表达、不占颜色，冲突只用琥珀色；界面不显示内部修订序号；状态变体拆至 [day-draft 状态变体](issues/29-day-draft-state-variants.md)，完成前 day-draft 未达页面确认标准。
+- [day-plan 状态变体](issues/28-day-plan-state-variants.md)：25 张变体定稿，day-plan 达到页面确认标准；无选中对象时不显示右栏，过去业务日计划层冻结、未来日期只开放备注，断连与不可靠的服务异常禁用提交，同字段冲突时保存状态区分「其他修改已保存」与待解决字段（`Status/Save` Conflict）；作息未配置示例与过去日期隐藏作息例外入口只是展示约定。
 
 ## Not yet specified
 

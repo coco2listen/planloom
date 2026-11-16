@@ -48,6 +48,7 @@
 - [25: MyBatis-Plus 动态初始化与 Java 25 组合探针](../../.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)：已完成的 AFK 探针：用真实 SQLite 与 Flyway 验证 MyBatis-Plus 在 Java 25、Spring Boot 4.1 下的动态初始化、乐观锁、事务、只读事务路由与 SQLITE_BUSY 处理，含 Verified/Failed/Unverified 结论。
 - [26: day-plan 设计](../../.scratch/planloom-clarify/issues/26-day-plan-design.md)：已确认 day-plan 默认页面：全宽日期工具栏加三栏对齐的版面、双轨缩略时间轴、类别色与状态色分工、计划项行与任务详情结构、页面级令牌及新增组件；状态变体拆至 ticket 28。
 - [27: day-draft 设计](../../.scratch/planloom-clarify/issues/27-day-draft-design.md)：已确认 day-draft 默认页面：沿用 day-plan 三栏并以审阅面板为右栏、以最近一次 AI 更新前的修订为差异基准、差异标记与排程冲突的视觉区分、不显示内部修订序号及新增组件；状态变体拆至 ticket 29。
-- [28: day-plan 状态变体](../../.scratch/planloom-clarify/issues/28-day-plan-state-variants.md)：按 day-plan 已确认的版面与组件，补齐空状态、草稿入口、过去与未来日期、断连与保存失败、同字段冲突、各类表单等状态变体并交用户确认。
+- [28: day-plan 状态变体](../../.scratch/planloom-clarify/issues/28-day-plan-state-variants.md)：已定稿 day-plan 的 25 张状态变体：空状态与草稿入口、过去与未来日期、未结束计时、作息未配置、不可排程、连接与保存状态、同字段冲突、复习与生活计划项、各类确认与表单弹窗；day-plan 达到页面确认标准。
 - [29: day-draft 状态变体](../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md)：按 day-draft 已确认的版面与差异表达，补齐可发布与拒绝确认、过期只读、不可排程、作息未配置、编辑表单、版本变化、同字段冲突、连接与保存状态、加载中等状态变体并交用户确认。
+- [30: Components 组件集布局溢出修复](../../.scratch/planloom-clarify/issues/30-components-layout-overflow.md)：修复 Components 页 Field/Input 等组件集自动换行后容器高度不增长、内容压住下一分区的问题，并排查同类溢出，保持组件与实例关系及已确认画板像素不变。
 <!-- project-index:end -->

@@ -268,7 +268,7 @@ export function goalDetail({ width, height, name, st = {} }) {
 }
 
 // 遮罩：10% 暗色；dialog 居中，drawer 贴右
-function overlay(width, height, { kind, content, top, bottom }) {
+export function overlay(width, height, { kind, content, top, bottom }) {
   // 侧边浮层无遮罩；靠右（右缘对齐信息栏）。最终坐标在构建末尾按实测高度计算：top 为触发元素上缘，bottom 为浮层底边应停的位置，并夹在视口内（边距 16）
   if (kind === 'popover')
     return Frame({ name: `Popover layer|${top !== undefined ? `top=${top}` : `bottom=${bottom}`}`, position: 'absolute', x: 0, y: 0, w: width, h: height }, content)

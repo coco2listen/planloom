@@ -11,11 +11,12 @@ import { ARTBOARDS } from './page.mjs'
 import { VARIANTS } from './variants.mjs'
 import { DAY_PLAN_ARTBOARDS, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { DAY_DRAFT_ARTBOARDS } from './day-draft.mjs'
+import { DAY_PLAN_VARIANTS } from './day-plan-variants.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
   ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
-  ['day-plan', DAY_PLAN_ARTBOARDS],
+  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS]],
   ['day-draft', DAY_DRAFT_ARTBOARDS],
 ]
 
@@ -157,7 +158,7 @@ const nav = evalJs(work, `figma.root.children.flatMap(p => p.children.filter(n =
   return [ab.name, o.width, r.x - o.x + r.width / 2, r.width];
 }))`)
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -165,17 +166,30 @@ for (const [name, w, center, navW] of nav) {
 }
 log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
 
-// 7. 实测：day-plan 与 day-draft 三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
-const cols = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan" || p.name === "day-draft").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+// 7. 实测：day-plan 与 day-draft 已确认画板三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
+const measure = (names) => evalJs(work, `figma.root.children.filter(p => p.name === "day-plan" || p.name === "day-draft").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(names)}.includes(ab.name)).map(ab => {
   const o = ab.absoluteBoundingBox;
-  const box = (name) => { const n = ab.findOne(k => k.name === name); const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
+  const box = (name) => { const n = ab.findOne(k => k.name === name); if (!n) return null; const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
   return [ab.name, o.width, box("Timeline"), box("Plan items"), box("Aside")];
 })`)
+const cols = measure([...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name))
+if (cols.length !== DAY_PLAN_ARTBOARDS.length + DAY_DRAFT_ARTBOARDS.length) throw new Error(`三栏实测只找到 ${cols.length} 张画板`)
 for (const [name, w, tl, list, detail] of cols) {
   const tops = [tl[1], list[1], detail[1]]
   if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)
   if (w === 1440 && JSON.stringify([tl, list, detail].map(([x, , cw]) => [x, cw])) !== JSON.stringify([[32, 128], [176, 782], [978, 430]])) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
 }
+// 状态变体（ticket 28）：标题提示条可把工作区整体下移，只要求各栏顶端互相对齐；没有选中对象的变体不显示右栏，计划工作区随之加宽到 1232
+const vcols = measure(DAY_PLAN_VARIANTS.map((a) => a.name))
+if (vcols.length !== DAY_PLAN_VARIANTS.length) throw new Error(`变体实测只找到 ${vcols.length} 张画板`)
+for (const [name, , tl, list, detail] of vcols) {
+  if (!tl || !list) throw new Error(`${name}：缺少 Timeline 或 Plan items`)
+  const tops = [tl, list, detail].filter(Boolean).map((b) => b[1])
+  const want = detail ? [[32, 128], [176, 782], [978, 430]] : [[32, 128], [176, 1232]]
+  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`${name}：各栏顶端 ${tops.join('/')}`)
+  if (JSON.stringify([tl, list, detail].filter(Boolean).map(([x, , cw]) => [x, cw])) !== JSON.stringify(want)) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
+}
+log('变体各栏对齐：' + vcols.map(([n, , tl, , d]) => `${n.replace('day-plan / 变体 / ', '')} 顶端 ${tl[1]}${d ? '' : '（无右栏）'}`).join('；'))
 log('三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
 
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致

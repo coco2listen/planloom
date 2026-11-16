@@ -5,7 +5,7 @@
 // 颜色分工（2026-11-16 用户确认）：类别色（color/label-*）只表示活动标签——计划项整行与作息色带用底色，时间轴计划项块用强调色；
 // 执行状态用 Exec/Status 的文字加圆点；选中用主色左侧细条加细描边；警示用 Alert/Inline。四者互不覆盖。
 import { Frame, T, Svg, col, rad, hex, Inst } from './lib.mjs'
-import { card, row, spacer, divider, btn, badge } from './page.mjs'
+import { card, row, spacer, divider, btn, badge, overlay } from './page.mjs'
 import { EXEC, CATEGORY } from './components.mjs'
 
 // ---------- 示例数据 ----------
@@ -52,13 +52,16 @@ let S = {}
 export const sep = () => Frame({ name: 'Separator', w: 1, h: 12, bg: col('border-strong') })
 
 function summary() {
-  const n = (k) => ITEMS.filter((it) => it.status === k).length
+  if (S.summary !== undefined) return S.summary
+  const items = S.items ?? ITEMS
+  const n = (k) => items.filter((it) => it.status === k).length
+  const life = items.filter((it) => it.life).length
   return row(
     'Summary',
     { gap: 12 },
-    T('正式计划 · 第 3 版', { size: 'sm', color: 'foreground-soft', name: 'Plan version' }),
+    T(S.version ?? '正式计划 · 第 3 版', { size: 'sm', color: 'foreground-soft', name: 'Plan version' }),
     sep(),
-    T(`共 ${ITEMS.length} 项`, { size: 'sm', color: 'foreground-soft', name: 'Total' }),
+    T(`共 ${items.length} 项${life ? `（含生活计划项 ${life}）` : ''}`, { size: 'sm', color: 'foreground-soft', name: 'Total' }),
     sep(),
     row(
       'Status counts',
@@ -96,10 +99,10 @@ function toolbar() {
     row(
       'Toolbar main',
       { gap: 20, items: 'end' },
-      dateHeading(),
-      dateNav(),
+      dateHeading(...(S.date ?? [])),
+      dateNav(S.today),
       spacer(),
-      row('Page actions', { gap: 8, w: 'hug' }, btn('Link', '编辑当日作息例外'), btn('Ghost', '版本历史'), btn('Secondary', '开始复盘')),
+      row('Page actions', { gap: 8, w: 'hug' }, S.actions ?? [btn('Link', '编辑当日作息例外'), btn('Ghost', '版本历史'), btn('Secondary', '开始复盘')]),
     ),
     summary(),
   )
@@ -143,7 +146,7 @@ function block(it, selected, hover) {
 }
 
 // items、schedule、now 默认为 day-plan 的示例；now 为 null 时不画当前时刻（如查看未来日期的草稿）
-export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, selected, hover } = {}) {
+export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, selected, hover, unconfigured } = {}) {
   const H = y(DAY_START + 24) + PAD + 8
   return Frame(
     { name: 'Timeline', w: 128, h: H, bg: col('card'), stroke: col('page-day-border'), rounded: rad('lg') },
@@ -168,6 +171,8 @@ export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, select
         h >= 18 ? abs('Label wrap', 0, 0, AW, h, { flex: 'row', items: 'center', justify: 'center' }, T(label, { size: 'xs', color: 'neutral-foreground', name: 'Label' })) : null,
       )
     }),
+    // 作息未配置：不显示虚构的作息色带（06 Q31.6）
+    unconfigured ? abs('Unconfigured', AX, y(DAY_START) + 1, AW, TRACK_H - 2, { rounded: rad('xs'), stroke: col('border-strong'), flex: 'col', items: 'center', pt: 8 }, T('未配置', { size: 'xs', color: 'muted-foreground', name: 'Label' })) : null,
     items.map((it) => block(it, selected, hover)),
     // 当前时刻：刻度列显示时刻，细线横跨两条轨道；静态，不闪烁
     now == null ? null : abs('Now label', TX, y(now) - 9, TW, 18, { bg: col('card') }, tick(fmt(now), 'destructive', 500)),
@@ -181,6 +186,8 @@ const ACTUAL_W = 108
 const ACTION_W = 92
 
 function actual(it) {
+  if (it.life && !it.actual)
+    return Frame({ name: 'Actual', flex: 'col', gap: 0, w: ACTUAL_W, h: 'hug' }, T('未记录', { size: 'sm', color: 'muted-foreground', name: 'Value' }), T('可选记录', { size: 'xs', color: 'muted-foreground', name: 'Caption' }))
   if (it.running)
     return Frame(
       { name: 'Actual', flex: 'col', gap: 0, w: ACTUAL_W, h: 'hug' },
@@ -198,9 +205,11 @@ function actual(it) {
 function action(it) {
   const off = S.offline
   const kid =
-    it.status === 'Done'
+    it.reviewed ? T(it.reviewed, { size: 'xs', color: 'success-foreground', name: 'Reviewed' })
+    : it.status === 'Done'
       ? it.reviewConfirm ? btn('Link', '确认复习达标', off ? 'Disabled' : 'Default') : null
-      : Inst('Timer/Button', { State: off ? 'Disabled' : it.running ? 'Running' : 'Idle' })
+      : S.mode === 'past' || S.mode === 'future' ? null
+      : Inst('Timer/Button', { State: off || it.timerDisabled ? 'Disabled' : it.running ? 'Running' : 'Idle' })
   return Frame({ name: 'Action', flex: 'row', items: 'center', justify: 'end', w: ACTION_W, h: 36 }, kid)
 }
 
@@ -229,28 +238,33 @@ function planItem(it) {
           T(it.title, { size: 'base', weight: 500, name: 'Title' }),
           (it.tags ?? []).map((t) => badge('Neutral', t)),
           it.due ? badge('Warning', '已到计划时间') : null,
+          it.life ? badge('Neutral', '生活计划项') : null,
         ),
         T(metaText(it), { size: 'xs', color: 'muted-foreground', name: 'Meta' }),
       ),
-      Frame({ name: 'Status group', flex: 'row', items: 'center', gap: 12, w: 'hug', h: 'hug' }, Inst('Exec/Status', { Status: it.status, State: S.offline ? 'Disabled' : 'Default' }), actual(it)),
+      Frame({ name: 'Status group', flex: 'row', items: 'center', gap: 12, w: 'hug', h: 'hug' }, Inst('Exec/Status', { Status: it.status, State: S.offline || S.mode === 'future' ? 'Disabled' : 'Default' }), actual(it)),
       action(it),
       ),
       it.conflict ? Frame({ name: 'Conflict', flex: 'row', w: 'fill', h: 'hug', pl: 104 }, Inst('Alert/Inline', { Tone: 'Warning', Text: it.conflict })) : null,
+      it.extra ? Frame({ name: 'Extra', flex: 'row', w: 'fill', h: 'hug', pl: 104 }, it.extra) : null,
     ),
   )
 }
 
 function planList() {
+  if (S.planList !== undefined) return S.planList
   return card(
     'Plan items',
     { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') },
-    row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 }), spacer(), btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default')),
-    Frame({ name: 'Items', flex: 'col', gap: 6, w: 'fill', h: 'hug' }, ITEMS.map(planItem)),
+    row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 }), spacer(), S.mode === 'past' ? T('业务日已结束，计划已冻结', { size: 'xs', color: 'muted-foreground', name: 'Frozen' }) : btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default')),
+    S.listNotice ?? null,
+    Frame({ name: 'Items', flex: 'col', gap: 6, w: 'fill', h: 'hug' }, (S.items ?? ITEMS).map(planItem)),
   )
 }
 
 // 计划外活动：独立分区，行同样按活动标签着色；没有执行状态与计划时段，不与正式计划行混排
 function unplanned() {
+  if (S.unplanned === null) return null
   return card(
     'Unplanned activities',
     { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') },
@@ -262,7 +276,7 @@ function unplanned() {
       spacer(),
       btn('Secondary', '记录计划外活动', S.offline ? 'Disabled' : 'Default'),
     ),
-    UNPLANNED.map((u) =>
+    (S.unplanned ?? UNPLANNED).map((u) =>
       Frame(
         { name: 'Unplanned item', flex: 'row', w: 'fill', h: 'hug', bg: bg(u.cat), rounded: rad('md') },
         Frame({ name: 'Selection', w: 3, h: 'fill' }),
@@ -282,46 +296,77 @@ function unplanned() {
 // ---------- 详情栏 ----------
 const label = (text) => T(text, { size: 'sm', color: 'foreground-soft', name: 'Label', w: 64 })
 const fieldLine = (l, ...kids) => row(`Field/${l}`, { gap: 12, items: 'center' }, label(l), Frame({ name: 'Control', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug' }, ...kids))
-const input = (Kind, Value, p = {}) => Inst('Field/Input', { Kind, State: S.offline ? 'Disabled' : 'Default', Value, w: 'fill', ...p })
 const group = (name, title, ...kids) => Frame({ name, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, T(title, { size: 'sm', weight: 600, color: 'muted-foreground', name: 'Group title' }), ...kids)
 
+// 选中计划项的执行事实（默认为第 3 项）；变体按需覆盖。slot 为插在对应字段之后的状态节点（保存失败、同字段冲突、互斥提示等）
+export const DETAIL = {
+  actual: '45 分钟',
+  progress: '40%',
+  segments: [['11:10–11:55', '45 分钟']],
+  chips: ['时间不够'],
+  position: '讲到 MVCC',
+  problem: '间隙锁的加锁范围还不清楚',
+  disposition: '继续',
+  note: '明天先做两道锁相关的题',
+  reason: '属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。',
+  save: 'Saved',
+  deleteNote: '已有执行事实，不能删除',
+  slot: {},
+}
+
 function detail() {
-  const it = ITEMS.find((x) => x.id === S.selected)
+  const it = (S.items ?? ITEMS).find((x) => x.id === S.selected)
+  const d = { ...DETAIL, ...S.detail }
+  const slot = (k) => d.slot[k] ?? null
+  const fut = S.mode === 'future'
+  const past = S.mode === 'past'
+  // 未来日期只开放备注（04 Q25）；断连时全部禁用
+  const inp = (Kind, Value, p = {}, onlyNote) => Inst('Field/Input', { Kind, State: S.offline || (fut && !onlyNote) ? 'Disabled' : 'Default', Value, w: 'fill', ...p })
+  const blank = (v) => (v ? v : '未填写')
   return card(
     'Plan item detail',
     { gap: 12, stroke: col('page-day-border') },
     Frame(
       { name: 'Detail header', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
-      row('Title row', { gap: 8 }, T(it.title, { size: 'lg', weight: 600, name: 'Title' }), spacer(), Inst('Status/Save', { State: 'Saved' })),
-      row('Meta row', { gap: 8 }, T(it.goal, { size: 'sm', color: 'muted-foreground', name: 'Goal' }), Inst('Tag/Category', { Category: CATEGORY[it.cat] })),
+      row('Title row', { gap: 8 }, T(it.title, { size: 'lg', weight: 600, name: 'Title' }), spacer(), Inst('Status/Save', { State: d.save, ...(d.savePending ? { Pending: d.savePending } : {}) }), slot('save')),
+      row('Meta row', { gap: 8 }, it.goal ? T(it.goal, { size: 'sm', color: 'muted-foreground', name: 'Goal' }) : null, it.review ? T(it.review, { size: 'sm', color: 'muted-foreground', name: 'Review' }) : null, Inst('Tag/Category', { Category: CATEGORY[it.cat] })),
     ),
+    slot('top'),
     divider(),
     group(
       'Plan group',
       '计划安排',
-      fieldLine('时段', T(`${it.time} · ${it.dur}`, { size: 'base', name: 'Value' }), spacer(), Inst('IconButton', { Icon: 'Pencil', Variant: 'Plain', State: 'Default' })),
-      row('Delete', { gap: 8 }, btn('Link', '删除计划项', 'Disabled'), T('已有执行事实，不能删除', { size: 'xs', color: 'muted-foreground' })),
+      // 过去业务日计划层已冻结（03 Q10）：不提供时段编辑与删除
+      fieldLine('时段', T(`${it.time} · ${it.dur}`, { size: 'base', name: 'Value' }), spacer(), past ? null : Inst('IconButton', { Icon: 'Pencil', Variant: 'Plain', State: S.offline ? 'Disabled' : 'Default' })),
+      past
+        ? T('业务日已结束，计划层已冻结；执行记录仍可补录与修正。', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
+        : row('Delete', { gap: 8 }, btn('Link', '删除计划项', d.deleteNote || S.offline ? 'Disabled' : 'Default'), d.deleteNote ? T(d.deleteNote, { size: 'xs', color: 'muted-foreground' }) : null),
     ),
+    slot('review'),
     divider(),
     group(
       'Execution group',
       '执行概况',
-      fieldLine('执行状态', Inst('Exec/Status', { Status: it.status, State: 'Default' })),
+      fut ? Inst('Alert', { Tone: 'Info', Text: '未来日期只能填写备注；执行状态、计时与补录在当天开放。', w: 'fill' }) : null,
+      fieldLine('执行状态', Inst('Exec/Status', { Status: it.status, State: S.offline || fut ? 'Disabled' : 'Default' })),
       // 实际耗时与估计进度：浅中性信息区，数值为已记录的事实，估计进度为用户自评的选填值
       Frame(
         { name: 'Summary', flex: 'row', gap: 0, w: 'fill', h: 'hug', bg: col('secondary'), rounded: rad('md') },
         Frame(
           { name: 'Actual', flex: 'col', gap: 2, w: 'fill', h: 'hug', px: 12, py: 10 },
           T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
-          T('45 分钟', { size: 'xl', weight: 600, name: 'Value' }),
+          T(d.actual ?? '未记录', { size: 'xl', weight: 600, color: d.actual ? 'foreground' : 'muted-foreground', name: 'Value' }),
           T(`计划 ${it.dur}`, { size: 'xs', color: 'muted-foreground', name: 'Planned' }),
         ),
-        Frame({ name: 'Divider', w: 1, h: 56, bg: col('border') }),
-        Frame(
-          { name: 'Progress', flex: 'col', gap: 4, w: 'fill', h: 'hug', px: 12, py: 10 },
-          T('估计进度（选填）', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
-          row('Progress input', { gap: 8 }, input('Input', '40%', { w: 72 }), T('按任务整体估计', { size: 'xs', color: 'muted-foreground', name: 'Hint' })),
-        ),
+        // 生活计划项不关联任务，没有估计进度（06 Q16.3）
+        d.life ? null : Frame({ name: 'Divider', w: 1, h: 56, bg: col('border') }),
+        d.life
+          ? null
+          : Frame(
+              { name: 'Progress', flex: 'col', gap: 4, w: 'fill', h: 'hug', px: 12, py: 10 },
+              T('估计进度（选填）', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
+              row('Progress input', { gap: 8 }, inp('Input', blank(d.progress), { w: 72 }), T('按任务整体估计', { size: 'xs', color: 'muted-foreground', name: 'Hint' })),
+            ),
       ),
       row(
         'Field/执行时段',
@@ -329,8 +374,10 @@ function detail() {
         Frame({ name: 'Label wrap', flex: 'row', items: 'center', w: 64, h: 28 }, label('执行时段')),
         Frame(
           { name: 'Control', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
-          row('Segment', { gap: 8, h: 28 }, T('11:10–11:55', { size: 'base', name: 'Range' }), T('45 分钟', { size: 'sm', color: 'muted-foreground', name: 'Duration' }), spacer(), Inst('IconButton', { Icon: 'More', Variant: 'Plain', State: 'Default' })),
-          btn('Link', '补录时段'),
+          d.segments.length
+            ? d.segments.map(([r, du]) => row('Segment', { gap: 8, h: 28 }, T(r, { size: 'base', name: 'Range' }), T(du, { size: 'sm', color: 'muted-foreground', name: 'Duration' }), spacer(), Inst('IconButton', { Icon: 'More', Variant: 'Plain', State: S.offline ? 'Disabled' : 'Default' })))
+            : row('Segment', { gap: 8, h: 28 }, T('暂无执行时段', { size: 'sm', color: 'muted-foreground', name: 'Empty' })),
+          fut ? null : btn('Link', '补录时段', S.offline ? 'Disabled' : 'Default'),
         ),
       ),
     ),
@@ -338,39 +385,55 @@ function detail() {
     group(
       'Feedback group',
       '执行反馈',
-      fieldLine('快捷反馈', row('Chips', { gap: 6, w: 'hug' }, ['时间不够', '时间太长', '暂时不想做'].map((l, i) => Inst('Chip/Toggle', { Selected: i === 0 ? 'True' : 'False', State: 'Default', Label: l })))),
-      fieldLine('执行位置', input('Input', '讲到 MVCC')),
-      fieldLine('问题', input('Input', '间隙锁的加锁范围还不清楚')),
-      fieldLine('处置意愿', input('Select', '继续', { w: 160 })),
-      row('Field/备注', { gap: 12, items: 'start' }, Frame({ name: 'Label wrap', flex: 'row', items: 'center', w: 64, h: 32 }, label('备注')), input('Textarea', '明天先做两道锁相关的题', { h: 56 })),
+      d.life ? null : fieldLine('快捷反馈', row('Chips', { gap: 6, w: 'hug' }, ['时间不够', '时间太长', '暂时不想做'].map((l) => Inst('Chip/Toggle', { Selected: d.chips.includes(l) ? 'True' : 'False', State: S.offline || fut ? 'Disabled' : d.chipHover === l ? 'Hover' : 'Default', Label: l })))),
+      slot('chips'),
+      d.life ? null : fieldLine('执行位置', inp('Input', blank(d.position))),
+      slot('position'),
+      d.life ? null : fieldLine('问题', inp('Input', blank(d.problem))),
+      slot('problem'),
+      d.life ? null : slot('dispositionField') ?? fieldLine('处置意愿', inp('Select', blank(d.disposition), { w: 160 })),
+      slot('disposition'),
+      row('Field/备注', { gap: 12, items: 'start' }, Frame({ name: 'Label wrap', flex: 'row', items: 'center', w: 64, h: 32 }, label('备注')), inp('Textarea', blank(d.note), { h: 56 }, true)),
+      slot('note'),
     ),
-    divider(),
-    Frame(
-      { name: 'AI reason', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
-      T('AI 安排理由', { size: 'xs', weight: 500, color: 'muted-foreground', name: 'Group title' }),
-      Frame({ name: 'Reason box', flex: 'col', w: 'fill', h: 'hug', px: 12, py: 8, bg: col('muted'), rounded: rad('md') }, T('属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。', { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Reason' })),
-    ),
+    d.reason
+      ? [
+          divider(),
+          Frame(
+            { name: 'AI reason', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
+            T('AI 安排理由', { size: 'xs', weight: 500, color: 'muted-foreground', name: 'Group title' }),
+            Frame({ name: 'Reason box', flex: 'col', w: 'fill', h: 'hug', px: 12, py: 8, bg: col('muted'), rounded: rad('md') }, T(d.reason, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Reason' })),
+          ),
+        ]
+      : null,
   )
 }
 
 // ---------- 画板 ----------
 // 结构：顶部导航 → 全宽日期工具栏 → 三栏工作区（时间轴 128 | 16 | 计划工作区 | 20 | 任务详情 430）。
 // 三栏在同一个水平自动布局容器内顶端对齐；各栏高度随内容，整页自然纵向滚动，不设栏内滚动条。
-// st：selected（选中计划项 id）、hover（悬停同步的计划项 id）、tooltip（时间轴悬停说明的位置与文字）、offline、connection
+// st：selected（选中计划项 id）、hover（悬停同步的计划项 id）、tooltip（时间轴悬停说明的位置与文字）、offline、connection；
+// 状态变体（ticket 28）另用：mode（today / past / future）、date、today、actions、version、summary、items、schedule（null 为作息未配置）、now、
+// unplanned（null 为不显示分区）、planList、listNotice、banner、timelineNode、aside（null 为不显示右栏）、detail、overlay、toast
 export function dayPlan({ width, height, name, st = {} }) {
   S = { selected: 3, ...st }
+  const items = S.items ?? ITEMS
+  const tl = S.timelineNode ?? timeline({ items, schedule: S.schedule === null ? [] : S.schedule ?? SCHEDULE, now: 'now' in S ? S.now : NOW, selected: S.selected, hover: S.hover, unconfigured: S.schedule === null })
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('page-day-background'), overflow: height ? 'hidden' : undefined },
     Inst('Shell/TopBar', { Page: 'day', Connection: S.connection ?? 'Connected', GoalCount: 'Shown', w: 'fill' }),
     Frame(
       { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 16, pb: 24 },
       toolbar(),
+      S.banner ?? null,
       Frame(
         { name: 'Workspace', flex: 'row', items: 'start', gap: 20, w: 'fill', h: 'hug' },
-        Frame({ name: 'Plan area', flex: 'row', items: 'start', gap: 16, w: 'fill', h: 'hug' }, timeline({ selected: S.selected, hover: S.hover }), Frame({ name: 'Lists', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, planList(), unplanned())),
-        Frame({ name: 'Aside', flex: 'col', gap: 16, w: 430, h: 'hug' }, detail()),
+        Frame({ name: 'Plan area', flex: 'row', items: 'start', gap: 16, w: 'fill', h: 'hug' }, tl, Frame({ name: 'Lists', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, planList(), unplanned(), S.afterList ?? null)),
+        S.aside === null ? null : Frame({ name: 'Aside', flex: 'col', gap: 16, w: 430, h: 'hug' }, S.aside ?? detail()),
       ),
     ),
+    S.toast ? Frame({ name: 'Toast layer', position: 'absolute', x: 0, y: 64, w: width, h: 40, flex: 'row', justify: 'center' }, S.toast) : null,
+    S.overlay ? overlay(width, height, S.overlay) : null,
     // 悬停说明画在页面最上层，按画板坐标定位（时间轴卡片右侧）
     S.tooltip ? Inst('Tooltip', { State: 'Default', Title: S.tooltip.title, Meta: S.tooltip.meta, name: 'Tooltip', position: 'absolute', x: S.tooltip.x, y: S.tooltip.y }) : null,
   )

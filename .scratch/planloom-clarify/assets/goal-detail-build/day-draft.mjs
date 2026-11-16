@@ -10,7 +10,7 @@ import { timeline, dateHeading, dateNav, sep } from './day-plan.mjs'
 
 // ---------- 示例数据 ----------
 // 11-17 有效作息：任务类可分配时段共 8 小时 30 分（复习 1.5 + 实践 1.5 + 学习 1 + 实践 2 + 学习 1 + 学习 1.5；工作为固定占用，不计入）
-const SCHEDULE = [
+export const SCHEDULE = [
   [4, 7.5, '睡眠'],
   [7.5, 8, '用餐'],
   [8, 9.5, '复习'],

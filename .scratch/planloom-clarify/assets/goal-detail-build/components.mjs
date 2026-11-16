@@ -793,12 +793,21 @@ const SAVE = {
 function saveStatus() {
   return section(
     'Status/Save',
-    '自动保存状态（F41、07 Q8.3）：字段修改后自动保存。保存失败与结果待核实只由用户手动重试（旁边放 Button Link「重试」），不自动重放；连接恢复后重新读取数据核实结果。',
+    '自动保存状态（F41、07 Q8.3）：字段修改后自动保存。保存失败与结果待核实只由用户手动重试（旁边放 Button Link「重试」），不自动重放；连接恢复后重新读取数据核实结果。Conflict：某字段存在未解决的同字段冲突（02 Q3）时，区分已持久化的其他修改与待解决的字段（Pending 为字段名 +「待解决」），不笼统显示「已保存」；保存与冲突处理机制不变。',
     Set(
       'Status/Save',
-      {},
+      { properties: [{ id: 'pending', name: 'Pending', type: 'TEXT', defaultValue: '字段待解决' }] },
       Object.entries(SAVE).map(([k, [icon, ic, fg, label]]) =>
         Comp(`State=${k}`, { flex: 'row', items: 'center', gap: 4, w: 'hug', h: 20 }, Icon(icon, 14, ic), T(label, { size: 'xs', color: fg, name: 'Label' })),
+      ),
+      Comp(
+        'State=Conflict',
+        { flex: 'row', items: 'center', gap: 4, w: 'hug', h: 20 },
+        Icon('circle-check', 14, 'success-foreground'),
+        // 「·」不单独成文字节点（笔画像素过少会被文字完整性检查判为缺失）
+        T('其他修改已保存 ·', { size: 'xs', color: 'muted-foreground', name: 'Label' }),
+        Icon('triangle-alert', 14, 'warning'),
+        T('字段待解决', { size: 'xs', color: 'warning', prop: 'pending', name: 'Pending' }),
       ),
     ),
   )
