@@ -1,5 +1,15 @@
 {
   "dirs": {
+    "design/prompts": {
+      "description": "按画板逐页编写、供用户在 ChatGPT 生成页面效果图的提示词及其状态覆盖清单。",
+      "index": "design/prompts/INDEX.md",
+      "items": [
+        "design/prompts/day-draft.md",
+        "design/prompts/day-plan.md",
+        "design/prompts/goal-detail.md"
+      ],
+      "title": "效果图提示词"
+    },
     "docs/adr": {
       "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链、本地服务、测试基线与修订历史存储。",
       "index": "docs/adr/INDEX.md",
@@ -178,7 +188,7 @@
       "description": "由用户在 ChatGPT 生成并确认 day-plan、day-draft、goal-detail 三个核心页面的效果图，含设计输入与阻塞范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "61a199f6f6d9e7b3f3bdcf139e6441ae7404e99d109f4b4c37bb269658c3a29a",
+      "sha256": "efad92367ea3471d0bb7c2af07c925b27007bfe62acbe124b8ad092c44c5366b",
       "title": "16: 核心页面效果图",
       "type": "md"
     },
@@ -268,6 +278,30 @@
       "parsed": true,
       "sha256": "f5880ca3142da1b7330339a143d49416f2c7beb61197ae16dd9f2e4dda256e1f",
       "title": "Planloom 术语表",
+      "type": "md"
+    },
+    "design/prompts/day-draft.md": {
+      "description": "草稿审阅页面（修订差异、排程冲突、AI 取舍理由、发布与拒绝）的 ChatGPT 出图提示词，含可发布、拒绝对话框与过期草稿的补充提示词及状态覆盖清单。",
+      "index": "design/prompts/INDEX.md",
+      "parsed": true,
+      "sha256": "f6c1f860fa8fba4f042a388717558f78c3fedae502ed717854d904a5e789689c",
+      "title": "day-draft 效果图提示词",
+      "type": "md"
+    },
+    "design/prompts/day-plan.md": {
+      "description": "日计划页面（计划项列表、缩略时间轴、执行详情面板）的 ChatGPT 出图提示词，含无正式计划与草稿入口的补充提示词及状态覆盖清单。",
+      "index": "design/prompts/INDEX.md",
+      "parsed": true,
+      "sha256": "bf1b0eb0740d1e73fd5491f715f08e1d44563f3a9c32ab3e416a5b1c642d809a",
+      "title": "day-plan 效果图提示词",
+      "type": "md"
+    },
+    "design/prompts/goal-detail.md": {
+      "description": "目标详情页面（阶段路线、里程碑与成果证明、待确认变更、进度与变更历史）的 ChatGPT 出图提示词，含目标完成确认与已取消只读的补充提示词及状态覆盖清单。",
+      "index": "design/prompts/INDEX.md",
+      "parsed": true,
+      "sha256": "c27fe871d85f757d3f7b70692925bb11b23c704e9245ebe1b281a1aba839d68b",
+      "title": "goal-detail 效果图提示词",
       "type": "md"
     },
     "docs/adr/0001-business-day-boundary.md": {

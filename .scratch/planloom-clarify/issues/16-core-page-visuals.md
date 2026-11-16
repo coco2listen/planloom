@@ -1,7 +1,7 @@
 # 16: 核心页面效果图
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 02, 03, 04, 05, 06, 24
 
 ## Question
@@ -22,3 +22,4 @@ HITL：为核心页面 `day-plan`、`day-draft`、`goal-detail` 写 ChatGPT 提�
 - 来自 [作息、规则与复习](06-schedule-rules-review.md) Q12、Q16、Q23、Q31：`day-plan` 时间轴底层显示只读作息标签色带与固定占用标识（低饱和，不干扰计划项），提供「编辑当日作息例外」跳转 `/schedule?date=<date>`；复习计划项显示「复习·第 N 轮」与原任务名、可展开锁定范围与完成标准，执行状态与「确认复习达标」并列独立，同轮多个计划项只需确认一次；生活计划项可选记录、未开始不显示为未完成；作息未配置时不显示色带，显示提示与配置入口。Q22：`day-draft` 的冲突报告含「不可排程」，未解决禁止发布；`day-plan` 对不可排程计划项只显示警告。
 - 来自 [HTML 快照与本地服务](07-snapshot-and-service.md) Q8：全局连接状态分「已连接」「服务不可用」「服务异常」三态；断连后禁用提交、保留已加载数据并注明可能已过期；保存结果分「保存失败」与「结果待核实」，均由用户手动重试，恢复连接后重新读取数据。三个核心页面都需要这些状态变体。
 - 来自 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) Q3–Q5、Q9–Q12：只做浅色主题；图标为 Lucide 风格线性图标；字体为 macOS PingFang SC 风格；`day-plan` 主体为按开始时刻排序的计划项列表，旁边为只读比例缩略时间轴（作息色带、固定占用、计划项分布、当前时刻，点击定位列表条目，跨午夜计划项为一个完整条目），不做拖拽或拉伸，时段在计划项编辑表单中修改；日期选择为中文、周一开始的日历弹层，支持单日与日期区间。组件按 shadcn/ui（Radix）可实现的形态设计。
+- 2026-11-15 提示词 v1 已写入 [day-plan](../../../design/prompts/day-plan.md)、[day-draft](../../../design/prompts/day-draft.md)、[goal-detail](../../../design/prompts/goal-detail.md)：三份共用逐字相同的外壳与视觉规范；每份含主图提示词、主图确认后使用的补充提示词（命名待定）与状态覆盖清单，未进主图的状态交由 [OpenPencil 复现核心页面并提取设计规范](17-core-page-replica.md) 作为变体补齐。待用户出图并确认。
