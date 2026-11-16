@@ -17,7 +17,7 @@
 | 作息 | `/schedule` | `schedule` | 周模板、作息例外、活动标签、专注与休息、复习默认间隔、研究建议开关；跨午夜作息归属 F04 | [作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 规则与决策 | `/rules` | `rules` | 规则分区与只读决策分区（已确认、跳过、待处理）；数据来自已有业务数据，不维护另一套事实 | Web 可改范围与确认机制：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md)、[作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 统计 | `/stats` | `stats` | 按日、周、月及目标或活动类别统计投入与预计对比 | — |
-| 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、业务日界与业务时区（修改前预览影响与生效日期）、快照相关入口 | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md) |
+| 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、业务日界与业务时区（修改前预览影响与生效日期）、快照相关入口、AI 集成（Claude Code 与 Codex 的 MCP、Skill 安装状态与安装入口） | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md)、AI 集成：[技术选型确认](../issues/13-tech-selection.md) |
 
 ## 覆盖层
 

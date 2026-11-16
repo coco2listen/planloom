@@ -19,6 +19,10 @@ Single-context layout: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See 
 - Key terms, type names, function names, commands, config keys, logs and error messages keep their English originals.
 - Do not mix Chinese and English for the same concept, and do not translate existing English terminology into Chinese just to fit.
 
+## Code structure
+
+Before creating any directory, file or type under `server/` or `web/`, read `docs/engineering/code-structure.md` and follow its module layout and reuse rules. Do not hand-edit generated code.
+
 <!-- project-index:begin -->
 ## 项目文档导航（project-index）
 

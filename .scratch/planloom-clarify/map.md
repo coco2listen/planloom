@@ -15,8 +15,10 @@ Labels: wayfinder:map
 - 契约：`contracts/openapi.yaml` 是唯一权威契约；MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注，schema 引用 `components/schemas`。冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`；冻结后变更只能走 HITL。
 - 页面确认标准：`design/reference/<page>-vN.png` 获用户确认；`design/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
 - ChatGPT 环节：agent 写提示词到 `design/prompts/<page>.md`，用户手动在 ChatGPT 出图，存为 `design/reference/<page>-vN.png`。
-- 产物位置：设计 `design/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 草稿路径待技术选型确认 ticket 决定（原定 `skills/<name>/` 两个客户端都不读，检索推荐 `.agents/skills/` + `.claude/skills/` 符号链接）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
+- 产物位置：设计 `design/`（`prompts/`、`reference/`、`planloom.fig`、`tokens/`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
+- Skill 与 MCP 的评估、回归与验收只用真实 Codex 客户端（`codex exec --json`），不用 Claude Code 或 Anthropic API 作为执行器；Claude Code 只保留安装支持，兼容性标记 Unverified（[技术选型确认](issues/13-tech-selection.md) 第四轮 Q29、第五轮 Q30）。
+- 设计顺序：数据库设计与页面设计并行（前者依据业务规则，后者不依赖表结构）；API 草案在数据库设计与核心页面复现之后，读取接口按核心页面的数据需求设计；其余页面的数据需求在契约冻结时对账（见 [API 草案与 MCP 工具映射](issues/15-api-draft.md) Comments）。
 - 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
 
 ## Decisions so far
@@ -35,6 +37,7 @@ Labels: wayfinder:map
 - [作息、规则与复习](issues/06-schedule-rules-review.md)：唯一作息由周模板与整日作息例外组成，初始为「未配置」，只在 Web 修改；作息例外管时段、指定日期规则管时段内安排；规则范围为目标集合 × 业务日期区间，冲突交用户裁决；复习以原任务上的复习序列承载（四态），轮次与到期日由后端从 Web 达标确认推导，D1/D3/D7/D14/D30 为相邻间隔；新增排程冲突类型「不可排程」，发布时重新校验。
 - [HTML 快照与本地服务](issues/07-snapshot-and-service.md)：单个快照文件放在规划空间 `snapshot/`，覆盖 7 个业务日加之后的正式计划，内容为闭合清单，有 10 项触发并与业务事务解耦，永久删除后须处理残留；启动方式为「手动启动」「登录后自动启动」（默认手动、以 macOS 实际配置为准、不自动重启）；`planloom start`/`stop`/`status`；Web 三态连接状态与「结果待核实」；只监听 `127.0.0.1`，Host/Origin/CSRF 防护，MCP 用本机令牌，且不能执行 Web 专属操作。
 - [前端组件库与 UI 相关选型确认](issues/24-ui-stack-selection.md)：shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 为唯一主题来源（ADR 0003）；只做浅色主题；`lucide-react` 图标；shadcn Calendar（`zhCN`、周一开始）；PingFang SC 为唯一字体族，OpenPencil 0.16.0 经预加载注册（仅 Regular 已验证）；`day-plan` 为计划项列表 + 自研比例缩略时间轴，不拖拽、不引入日历库（ADR 0004）。
+- [MyBatis-Plus 动态初始化与 Java 25 组合探针](issues/25-mybatis-plus-dynamic-init-probe.md)：路由数据源主方案成立，`/setup` 后无需重启；分页须引入 `mybatis-plus-jsqlparser`；只读事务须经自定义事务管理器路由到读池（`LazyConnectionDataSourceProxy` 在 BUSY 后泄漏连接，不可用）；Hikari 须在 `SQLITE_BUSY` 时驱逐连接；JVM 加 `--enable-native-access=ALL-UNNAMED`；崩溃恢复与迁移中途失败为 Unverified。
 
 ## Not yet specified
 

@@ -43,7 +43,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "e5773e0f3727da7ca35cdc9439a5d5ad73d04b3eae35628b6745bb37ae2a4d97",
+      "sha256": "2487b1baf8c484c542777d8397c330727a2900550ffd35566a38def3619ab688",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -144,10 +144,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/13-tech-selection.md": {
-      "description": "基于检索结论逐项确认后端、数据库、契约工具链、前端配套库、MCP 与测试方案，每项一篇 ADR。",
+      "description": "进行中的技术选型决定：Java 25 + Spring Boot 4.1 + SQLite + MyBatis-Plus + Flyway、契约工具链、前端配套库、MCP 与 Skill 快捷安装、launchd 本地服务、测试基线、精确版本与 ADR 拆分，探针已完成，待撰写 ADR 0005–0010。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a5cee0f7fd79338e65a0ce25877bbc95ef1e3fe8f7234abfbfba09e1fa5b9d54",
+      "sha256": "a3c9af3f17692f63094fe5c90991044d8978874feb4e5d8c90fd1a897fa2feb7",
       "title": "13: 技术选型确认",
       "type": "md"
     },
@@ -155,7 +155,7 @@
       "description": "用 database-schema-designer 设计实体、关系、表结构与 ER 图，覆盖版本、幂等、日期归属与追溯。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b0c2a07a726c252b6919c5a1c19f1e0ab8e1065f371d0f4cc39f9a199d72cc6e",
+      "sha256": "1f9034ba4f61a78f51ce39cb6b142ee9a27fcc1718393ac6940d10f44d9257ff",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -163,7 +163,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "df3e521d2811526a04b0b09e85f18b9e7e5829a5417274aa4ef848597ce10ea8",
+      "sha256": "93c73f02535787113b8b7f7cea383b2b614f7113b7b00fa76b33e7f0d8b32471",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -187,7 +187,7 @@
       "description": "基于核心页面与设计规范，逐页生成并确认其余页面（含 HTML 快照）的效果图。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "208ddf4ae4570b26581f15a3af817981f812e1816a9689676ceef5cf7e663ab1",
+      "sha256": "d720b6d537e0f3de7c21c1fbb7d62e0df6c135de37a3e61b931f65603ed94909",
       "title": "18: 其他页面效果图",
       "type": "md"
     },
@@ -211,7 +211,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d13fc859c7b7fd18b1ff1c246b6aa455a97e09a465baefccb361e795728d5713",
+      "sha256": "59f252ac6410256cab59f751b95ea0b1bf3616fed68f5076a00ed2d7f03a97e3",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -219,7 +219,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "741911365a061c2f56ea7d3daf7d5f181ee90e99828a6f1daca0672f72190764",
+      "sha256": "5f03f95af81cf89254c8a7650e0f89ca507fdc0bc66766325d7330ae593d32bf",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -239,11 +239,19 @@
       "title": "24: 前端组件库与 UI 相关选型确认",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md": {
+      "description": "已完成的 AFK 探针：用真实 SQLite 与 Flyway 验证 MyBatis-Plus 在 Java 25、Spring Boot 4.1 下的动态初始化、乐观锁、事务、只读事务路由与 SQLITE_BUSY 处理，含 Verified/Failed/Unverified 结论。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "49ead69839bbe6b0ac5cc6afeb8cf564f88bee9ceabc76aa81fad469f4d11414",
+      "title": "25: MyBatis-Plus 动态初始化与 Java 25 组合探针",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "313ccd169781a58cdf4de8da5ba1999bdb68e504fb67538d08aa949a1dc9cc94",
+      "sha256": "7d4752f1e606ec9fed1211520be1229c68bb2d08f0901b59dbfc103154232a03",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -309,6 +317,14 @@
       "parsed": true,
       "sha256": "ae512af838c78b8750471c42cd2b20fa32319553e61d84c9a23d171b40ce14aa",
       "title": "Triage Labels",
+      "type": "md"
+    },
+    "docs/engineering/code-structure.md": {
+      "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
+      "index": "docs/INDEX.md",
+      "parsed": true,
+      "sha256": "37004cd1ac5d31974210c5013bed66b42087c8ac38437057485ea3acb23c5dae",
+      "title": "代码结构与复用规范",
       "type": "md"
     },
     "docs/ideas/ideas.md": {

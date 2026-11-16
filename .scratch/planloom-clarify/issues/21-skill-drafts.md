@@ -6,7 +6,7 @@ Blocked by: 02, 03, 06, 13, 15
 
 ## Question
 
-用 skill-creator 访谈并写出 Goal Planning、Plan Tomorrow、Review Scheduler 的 SKILL.md 草稿（路径按技术选型确认 ticket 的决定），定稿 evals/evals.json 的用例与断言，以及触发描述的正反用例。实现阶段只做自动评估迭代，不再等用户评审。
+用 skill-creator 访谈并写出 Goal Planning、Plan Tomorrow、Review Scheduler 的 SKILL.md 草稿（路径按技术选型确认 ticket 的决定），定稿 evals/evals.json 的用例与断言，以及触发描述的正反用例。实现阶段使用真实 Codex 客户端进行自动评估与迭代（不使用 Claude Code 或 Anthropic API 作为评估执行器），不再等用户评审。
 
 ## Comments
 
@@ -17,3 +17,7 @@ Blocked by: 02, 03, 06, 13, 15
 - 来自 [目标与任务模型及可改字段](05-goal-task-model.md) Q16–Q18：用户要求更正历史投入时，Goal Planning 创建历史归属更正的待确认变更（同一任务最多一条）；提议取消阶段时须说明对后继阶段的影响；遇到「依赖已取消」时按用户决定移除或替换依赖，不得视为已满足。
 - 来自 [作息、规则与复习](06-schedule-rules-review.md) Q2、Q6、Q13、Q14、Q19–Q23、Q31：含糊需求先澄清是作息还是规则，不擅自转换，作息变化提醒用户到 Web 设作息例外；读取全部匹配规则，日期规则与目标规则不按「更具体」自动排序，冲突交用户裁决；研究建议须附依据、限制与不确定性，被拒不得强行采用；作息未配置时不排具体任务并提示配置；Review Scheduler 只排已到期、复习可排程的轮次，每序列只一个待完成轮次，分块不降低完整范围要求，不得把执行完成当作达标，只能提醒用户到 Web 确认。
 - 来自 [HTML 快照与本地服务](07-snapshot-and-service.md) Q9：MCP 返回 `SERVICE_UNAVAILABLE` 时，Skill 提示用户执行 `planloom start`，不重试写入、不在对话中假称已保存，也不自行启动服务。
+- 来自 [技术选型确认](13-tech-selection.md) 第一轮 Q8、Q9：草稿路径定为 `skills/<name>/SKILL.md`，经快捷安装器链接到 `~/.agents/skills/<name>` 与 `~/.claude/skills/<name>`，须能在仓库以外的对话目录中使用；frontmatter 只依赖 `name` 与 `description`，正文不用 `${CLAUDE_SKILL_DIR}`，工具只写 server 名与裸工具名；首次使用先调只读工具检查 Planloom 服务状态，不可用时明确提示、不自动启动。evals 须覆盖服务不可用与 MCP 未安装两种前置失败。
+- 来自 [技术选型确认](13-tech-selection.md) 第四轮 Q29：Skill 的触发与执行验收只用真实 Codex 客户端加实际运行的 Planloom 服务，不用 Claude Code 测试或验收，也不为 Claude Code 编写专门用例；Claude Code 兼容性标记 Unverified。`evals/evals.json` 的用例与断言按 Codex 执行来写；`skill-creator` 自带脚本依赖 `claude -p`，如何在 Codex 上执行评估由技术选型确认 Q30 决定。
+- 来自 [技术选型确认](13-tech-selection.md) 第五轮 Q30：`skill-creator` 只用于编写 `SKILL.md`、设计用例与维护 `evals/evals.json` 格式，不运行其 `claude -p` 脚本；评估用 `codex exec --json` 的 JSONL 轨迹做确定性断言，覆盖正向触发（不得用 `$skill-name` 伪造自然触发）、负向触发、规定流程、MCP 使用与结果正确性；成功依据轨迹与服务端结果判定，不凭最终文字；每个用例使用独立的临时规划空间与数据库。本 ticket 定稿的用例与断言须能在该方式下执行，同一份 evals 数据用于实现阶段的回归。
+- 来自 [技术选型确认](13-tech-selection.md) 第五轮 Q31：评估用例的执行环境遵守其隔离机制：每个用例使用测试专用 `PLANLOOM_HOME`（独立规划空间、数据库、端口与令牌），MCP 经临时注册连接测试服务，Skill 从测试工作目录的 `.agents/skills/` 加载；评估前核验实际加载的 Skill 与 MCP，用户级同名 Skill 干扰时不判通过。用例设计须包含这些前置核验，结果依据轨迹与测试数据库中的服务端数据判定。

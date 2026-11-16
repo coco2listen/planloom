@@ -14,3 +14,31 @@ Blocked by: 20, 21
 - 来自 [执行记录与复盘口径](04-execution-and-review.md) Q15、Q16、Q19、Q20、Q7：必测 seam 增加执行时段重叠与并发计时、跨业务日归属、统计去重与层级汇总、作废与永久删除后的统计及历史一致性。
 - 来自 [HTML 快照与本地服务](07-snapshot-and-service.md)：S5 范围包括单文件快照（Q1–Q4）、10 项触发（Q11）、`planloom start`/`stop`/`status` 与退出码（Q12）、启动方式切换（Q5、Q13）、Web 三态连接状态（Q8）、Host/Origin/CSRF 与 MCP 令牌（Q10、Q14）；必测 seam 候选：快照转义与内容闭合、永久删除与关闭备注后的残留处理、并发生成不倒退、Web 专属操作拒绝 MCP 令牌、跨站请求被拒。
 - 来自 [前端组件库与 UI 相关选型确认](24-ui-stack-selection.md) Q8、Q12：须决定 `design/tokens/theme.css` 与 `design/planloom.fig` 的生成一致性自动校验；设计 PNG 与 Web 截图使用同一字体族（PingFang SC）和已验证字重，pixelmatch 固定截图尺寸、DPR、测试系统与浏览器环境，容差按实测标定，不要求不同渲染引擎逐像素相同。
+- 来自 [技术选型确认](13-tech-selection.md) 第一轮：
+  1. 全局开发约束写入 AFK 规则：Java 数据访问必须用 MyBatis-Plus；按需引入 `hutool-core` 等组件、不引入 `hutool-all`；不自定义与 Hutool、MyBatis-Plus、Spring 或 Java 标准库重复的工具类与包装层；技术变更不改变业务规则；未验证内容不视为已完成。
+  2. 切片承担的实现与验收：MyBatis-Plus 动态初始化（`/setup` 后不重启即可用 `DataSource`、`SqlSessionFactory`、Mapper、事务管理器与 Flyway 迁移）落入后端第一个切片，并作为必测 seam；快捷安装器（Web「AI 集成」与 `.command` 共用一套逻辑，冲突检测、幂等、安装后核验）落入 MCP 与 Skill 切片；Java 25 路径校验、launchd 行为与受隐私保护目录访问落入本地服务切片；MSW 3 兼容验证（失败回退 `2.15.0`）落入前端第一个切片。
+  3. 浏览器基线只用 Playwright Chromium，不安排 Safari 或 WebKit 测试；`oasdiff` 固定版本并在门禁脚本中校验。
+  4. 测试不用虚假数据库、虚假 Repository 或 Fake Model TDD，重点验证业务约束、事务一致性、状态转换、幂等与用户可见行为。
+- 来自 [技术选型确认](13-tech-selection.md) 第二轮：
+  1. Q20 工具优先顺序写入 AFK 规则：JDK 标准库 → Spring → Hutool → 必要的业务代码；不为使用 Hutool 而替换更简单的标准库调用，不创建重复的工具类、包装器或通用抽象。
+  2. Q23 Lombok 规则写入 AFK 规则：手写 Java 类不手写 getter、setter、构造器、`equals`/`hashCode`、`toString`、builder 与日志字段，改用 Lombok；Spring bean 用 `final` 字段 + `@RequiredArgsConstructor`；不用 `val`/`var`、`@ExtensionMethod`、`@SneakyThrows` 与 `lombok.experimental`；生成代码不要求改用 Lombok。
+  3. Q18 安装器安全约束列为 MCP 与 Skill 切片的必测项：只执行受支持的客户端与操作；不把用户输入拼进 shell，固定可执行路径、参数数组传递；同名目标指向其他程序时拒绝覆盖；安装后重读配置核验；重复执行幂等；不读取或输出 MCP 令牌；Claude Code 的 `claude mcp get` 解析不测试、标记 Unverified，无法可靠判定已有配置时按冲突处理、不覆盖。
+  4. Q19 安装包要求列入本地服务切片：`dist/Planloom-<version>/` 与两个 `.command`；安装前校验 Java 25、Node 24 的实际版本与路径；路径含空格与特殊字符；运行中实例不被覆盖，升级前检查服务状态；产品安装与 AI 集成安装分开。
+  5. 后端第一个切片以 [MyBatis-Plus 动态初始化与 Java 25 组合探针](25-mybatis-plus-dynamic-init-probe.md) 的结论为准，探针中的 Unverified 或 Failed 项须在该切片中处理或上报。
+  6. Q22 列为 MCP 与 Skill 切片的安装器验收项：
+     1. 两个 `.command` 探测 `claude`、`codex`、`node`，记录 `command -v` 返回的稳定入口（不解析 Homebrew 符号链接的版本目标），且须是存在、可执行的绝对路径（排除 alias、function 与无效路径）；脚本自身验证双击运行时的实际 `PATH`。
+     2. Web 入口只用记录的绝对路径，子进程显式设置包含程序目录与必要系统目录的 `PATH`（兼容 `#!/usr/bin/env node` 入口），参数安全传递、不拼接 shell 命令；不依赖 launchd 默认 `PATH`。
+     3. 区分并分别提示「程序未安装」「路径已失效」「执行失败」；路径缺失或失效时提示重新运行 `安装 AI 集成.command`，不猜测目录、不静默换用其他程序、不解析 nvm 配置。
+     4. 重新运行脚本只更新路径记录，不覆盖用户已有的其他 MCP 或 Skill 配置。
+     5. 验收须从 launchd 启动的正式安装版实测 Web 入口为 Codex 安装 MCP 与 Skill，记录 Verified 或 Failed（Claude Code 不测试，标记 Unverified）；不实现常见目录自动搜索、登录 shell 解析或自定义 Node 版本管理器。
+- 来自 [技术选型确认](13-tech-selection.md) 第三轮 Q24–Q26：AFK 规则须强制要求 agent 在 `server/`、`web/` 新建目录、文件或类型前先读 [代码结构与复用规范](../../../docs/engineering/code-structure.md)，并遵守其中的分包与复用约束：后端按业务模块 + Controller → Service → Mapper 分层，前端按 feature 组织；HTTP 请求与响应直接用生成模型，不另写同形 DTO/VO；生成代码与手写代码隔离、不手改生成文件；不预建空目录、样板文件、`BaseController`/`BaseService`、通用 CRUD 包装器、全局状态库或重复的工具与组件；复用前先检查现有实现。Lombok 与 `record` 分工见 Q23 第 9 条。code-review 的 Standards 轴以该规范为依据之一。
+- 来自 [技术选型确认](13-tech-selection.md) 第四轮：
+  1. Q29 Skill 与 MCP 只用 Codex 验收：安装、注册、工具发现、调用、权限校验、异常处理与 Skill 触发和执行，都用真实 Codex 客户端加实际运行的 Planloom 服务验收，不以 Mock 或配置文件检查判定成功。不安排 Claude Code 测试，不编写 Claude Code 专用用例，不要求 Claude Code 验证结果；Claude Code 的安装支持保留，兼容性一律标记 Unverified，不得宣称通过验收。
+  2. Q28 测试隔离：Vitest 测试放在被测源码旁，收集范围 `src/**/*.test.{ts,tsx}`；Playwright 只收集 `web/tests/`（`testDir: './tests'`）。
+  3. Q27 模块命名：以 [代码结构与复用规范](../../../docs/engineering/code-structure.md) 第 2 节为唯一清单。
+- 来自 [技术选型确认](13-tech-selection.md) 第五轮 Q30：MCP 与 Skill 切片的评估执行器只用真实 Codex 客户端（`codex exec --json`，依据 JSONL 轨迹与服务端结果判定），不运行 `skill-creator` 的 `claude -p` 脚本或 `mcp-builder` 的 Anthropic API 脚本；复用 `evals/evals.json` 与 MCP 问题集；优先复用已验证的 Codex 原生评估工具，否则只写最小运行脚本（读用例、执行 Codex、保存轨迹、检查断言），不开发通用 Agent 评估框架；每个用例用独立临时规划空间与数据库，不修改真实用户数据；用最小必要权限，不默认使用 `--dangerously-bypass-approvals-and-sandbox`；保存每个用例的结果、失败原因与必要轨迹，支持重复评估。MCP 评估覆盖工具发现、真实调用、参数校验、权限拒绝、服务不可用、版本冲突与业务结果。
+- 来自 [技术选型确认](13-tech-selection.md) 第五轮 Q31：
+  1. 测试隔离为所有切片的必测前置：Spring Boot、CLI、`planloom-mcp`、`planloom-integrations` 支持 `PLANLOOM_HOME`，设置后只用指定目录、无效时明确失败、不回退真实目录；每个测试使用独立的配置目录、规划空间、SQLite 数据库、端口、MCP 令牌、日志与快照；启动前验证配置路径与服务身份，结束后清理临时服务，不停止或修改真实运行实例；正式安装版与 LaunchAgent 不设置 `PLANLOOM_HOME`。
+  2. Codex 评估隔离：MCP 临时注册并传递测试 `PLANLOOM_HOME`；Skill 放在测试工作目录 `.agents/skills/` 并用 `-C` 指向；评估前核验实际加载的 Skill 与 MCP，存在用户级同名 Skill 干扰时不判通过，必要时改用测试 `HOME` 与 Codex 配置环境；独立 `CODEX_HOME` 的认证须实测并经正常授权解决，不复制真实凭据；只读场景用 `-s read-only`，写入测试限制在临时工作区，MCP 写入只连测试数据库。
+  3. 安装器测试隔离：临时 `HOME` 与 `CODEX_HOME`，先实测 `codex mcp add/get` 的读写位置与行为；覆盖同名冲突、重复安装、符号链接、路径失效与结果核验；Web 子进程继承测试环境；不修改真实 Codex 配置与 `~/.agents/skills/`。
+  4. 真实环境安装验收（Q22 第 12 条）：执行前必须单独取得用户明确确认；未获确认不执行任何真实安装、覆盖、删除或修复，结果标记 Unverified；获授权后遵守幂等与不覆盖规则，并报告修改范围与最终配置状态。
