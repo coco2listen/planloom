@@ -1,0 +1,749 @@
+// Components 页：令牌说明与组件主件。每个 section 单独 render 一次，便于定位错误。
+import { el, Frame, T, Icon, Svg, col, rad, dv, hex, textRef, visRef, raw } from './lib.mjs'
+
+const props = (list) => raw(JSON.stringify(list))
+const Set = (name, p, ...kids) =>
+  el('ComponentSet', { name, flex: p.flex ?? 'row', wrap: p.flex ? undefined : true, gap: 16, rowGap: p.flex ? undefined : 16, p: 16, w: p.w ?? 'hug', h: 'hug', bg: '#FFFFFF', stroke: '#E6E8E8', rounded: 10, items: 'start', properties: p.properties ? props(p.properties) : undefined }, ...kids)
+const Comp = (name, p, ...kids) => el('Component', { name, ...p }, ...kids)
+
+function section(title, note, ...body) {
+  return Frame(
+    { name: `Section/${title}`, flex: 'col', gap: 12, w: 'hug', h: 'hug' },
+    T(title, { size: 'xl', weight: 600 }),
+    note ? T(note, { size: 'sm', color: 'muted-foreground', w: 1100 }) : null,
+    // 组件集单独包一层，避免创建时被插到分区标题之前
+    Frame({ name: 'Body', flex: 'col', gap: 16, w: 'hug', h: 'hug' }, ...body),
+  )
+}
+
+// ---------- 令牌说明 ----------
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { HERE } from './lib.mjs'
+const TOKENS = JSON.parse(readFileSync(join(HERE, 'tokens.tokens.json'), 'utf8'))
+
+function colorTokens() {
+  const names = Object.keys(TOKENS.color).filter((k) => !k.startsWith('$'))
+  return section(
+    'Tokens/Color',
+    '颜色令牌（Planloom 集合，Light 模式）。色板填充绑定对应变量；前端经 openpencil tokens --format tailwind 导出为 --color-*。',
+    Frame(
+      { name: 'Swatches', grid: true, columns: 'repeat(6, 176px)', gap: 12, w: 'hug', h: 'hug' },
+      names.map((n) =>
+        Frame(
+          { name: `Swatch/${n}`, flex: 'col', gap: 6, w: 176, h: 'hug' },
+          Frame({ name: 'Chip', w: 'fill', h: 44, rounded: rad('md'), bg: col(n), stroke: col('border') }),
+          T(`color/${n}`, { size: 'xs', weight: 500, w: 'fill' }),
+          T(TOKENS.color[n].$value + (TOKENS.color[n].$description ? ` · ${TOKENS.color[n].$description}` : ''), { size: 'xs', color: 'muted-foreground', w: 'fill' }),
+        ),
+      ),
+    ),
+  )
+}
+
+function typeTokens() {
+  const sizes = ['xs', 'sm', 'base', 'md', 'lg', 'xl', '2xl', '3xl']
+  const usage = {
+    xs: '徽标、辅助说明、进度标签',
+    sm: '面包屑、元信息、时间与来源、属性标签',
+    base: '正文、按钮、里程碑名称',
+    md: '导航、待确认变更标题',
+    lg: '分区标题',
+    xl: '进度数值、弹窗标题',
+    '2xl': '日期对照数值、品牌名',
+    '3xl': '页面标题（目标名称）',
+  }
+  return section(
+    'Tokens/Typography',
+    '唯一字体族 PingFang SC；字重只用 400 / 500 / 600（font-weight/normal、medium、semibold）。字号与行高成对绑定 text/<名> 与 leading/<名>（导出为 --text-* 与 --leading-*，前端写 text-sm leading-sm）。数值与日期用 PingFang SC 默认比例数字，前端不加 tabular-nums（与设计 PNG 像素比对一致）；需要对齐的数字列用固定列宽右对齐。每行三种字重都实际导出核对。',
+    Frame(
+      { name: 'Type scale', flex: 'col', gap: 0, w: 'hug', h: 'hug', bg: col('card'), stroke: col('border'), rounded: rad('lg') },
+      sizes.map((s) =>
+        Frame(
+          { name: `Type/${s}`, flex: 'row', items: 'center', gap: 24, px: 16, py: 10, w: 'hug', h: 'hug', strokeWeights: { top: 0, right: 0, bottom: 1, left: 0 }, stroke: col('divider') },
+          Frame(
+            { name: 'Meta', flex: 'col', gap: 0, w: 220, h: 'hug' },
+            T(`text/${s} · ${TOKENS.text[s].$value.value}/${TOKENS.leading[s].$value.value}`, { size: 'sm', weight: 500 }),
+            T(usage[s], { size: 'xs', color: 'muted-foreground' }),
+          ),
+          [400, 500, 600].map((w) => T(`${w} 目标详情 Java 46 小时 2027-03-31`, { size: s, weight: w, name: `Sample ${w}` })),
+        ),
+      ),
+    ),
+  )
+}
+
+function shapeTokens() {
+  const radii = Object.entries(TOKENS.radius).filter(([k]) => !k.startsWith('$'))
+  const spaces = Object.entries(TOKENS.spacing).filter(([k]) => !k.startsWith('$'))
+  return section(
+    'Tokens/Radius & Spacing',
+    '圆角：卡片 radius/lg，按钮与内层区域 radius/md，胶囊与徽标 radius/full。间距按 4 的倍数；页面左右外边距 32、卡片内边距 16、卡片间距 16、主栏与信息栏间距 24、信息栏宽 spacing/aside。只有细边框，不用阴影。',
+    Frame(
+      { name: 'Radius', flex: 'row', gap: 16, w: 'hug', h: 'hug' },
+      radii.map(([k, t]) =>
+        Frame(
+          { name: `Radius/${k}`, flex: 'col', gap: 6, w: 120, h: 'hug' },
+          Frame({ name: 'Box', w: 120, h: 64, bg: col('muted'), stroke: col('border-strong'), rounded: rad(k) }),
+          T(`radius/${k} · ${t.$value.value}px`, { size: 'xs', w: 'fill' }),
+        ),
+      ),
+    ),
+    Frame(
+      { name: 'Spacing', flex: 'col', gap: 6, w: 'hug', h: 'hug' },
+      spaces.map(([k, t]) =>
+        Frame(
+          { name: `Spacing/${k}`, flex: 'row', items: 'center', gap: 12, w: 'hug', h: 'hug' },
+          T(`spacing/${k}`, { size: 'xs', w: 120 }),
+          Frame({ name: 'Bar', w: Math.min(t.$value.value, 440), h: 8, bg: col('primary'), rounded: rad('xs') }),
+          T(`${t.$value.value}px`, { size: 'xs', color: 'muted-foreground' }),
+        ),
+      ),
+    ),
+  )
+}
+
+// ---------- 组件 ----------
+const loader = (color) => Icon('loader-circle', 16, color)
+
+function button() {
+  const spec = {
+    Primary: { states: ['Default', 'Hover', 'Pressed', 'Focus', 'Disabled', 'Loading'] },
+    Secondary: { states: ['Default', 'Hover', 'Pressed', 'Focus', 'Disabled', 'Loading'] },
+    Ghost: { states: ['Default', 'Hover', 'Pressed', 'Focus', 'Disabled'] },
+    Danger: { states: ['Default', 'Hover', 'Pressed', 'Focus', 'Disabled'] },
+    DangerSolid: { states: ['Default', 'Hover', 'Pressed', 'Focus', 'Disabled', 'Loading'] },
+    Link: { states: ['Default', 'Hover', 'Focus', 'Disabled'] },
+  }
+  const look = (v, s) => {
+    const dis = s === 'Disabled'
+    const ring = s === 'Focus' ? { strokes: [{ color: hex('ring'), weight: 2, align: 'outside' }] } : {}
+    switch (v) {
+      case 'Primary':
+        return { bg: dis ? col('disabled') : col(s === 'Hover' ? 'primary-hover' : s === 'Pressed' ? 'primary-pressed' : 'primary'), fg: dis ? 'subtle-foreground' : 'primary-foreground', weight: 500, ...ring }
+      case 'DangerSolid':
+        return { bg: dis ? col('disabled') : col(s === 'Hover' || s === 'Pressed' ? 'destructive-hover' : 'destructive'), fg: dis ? 'subtle-foreground' : 'primary-foreground', weight: 500, ...ring }
+      case 'Secondary':
+        return { bg: dis ? col('disabled') : col(s === 'Hover' ? 'secondary' : s === 'Pressed' ? 'secondary-pressed' : 'card'), stroke: dis ? undefined : col('border-strong'), fg: dis ? 'subtle-foreground' : 'foreground', weight: 400, ...ring }
+      case 'Ghost':
+        return { bg: s === 'Hover' ? col('secondary') : s === 'Pressed' ? col('secondary-pressed') : undefined, fg: dis ? 'subtle-foreground' : 'foreground-soft', weight: 400, ...ring }
+      case 'Danger':
+        return { bg: s === 'Hover' || s === 'Pressed' ? col('destructive-soft') : undefined, fg: dis ? 'subtle-foreground' : s === 'Hover' || s === 'Pressed' ? 'destructive-hover' : 'destructive', weight: 400, ...ring }
+      case 'Link':
+        return { fg: dis ? 'subtle-foreground' : s === 'Hover' ? 'primary-hover' : 'primary', weight: 400, underline: s === 'Hover', ...ring }
+    }
+  }
+  const kids = []
+  for (const [v, { states }] of Object.entries(spec))
+    for (const s of states) {
+      const l = look(v, s)
+      const link = v === 'Link'
+      kids.push(
+        Comp(
+          `Variant=${v}, State=${s}`,
+          { flex: 'row', items: 'center', justify: 'center', gap: 6, h: link ? 24 : 32, w: 'hug', px: link ? 2 : 14, rounded: rad('md'), bg: l.bg, stroke: l.stroke, strokes: l.strokes },
+          s === 'Loading' ? loader(l.fg) : null,
+          T(s === 'Loading' && v === 'Primary' ? '执行中…' : '按钮', { size: link ? 'sm' : 'base', weight: l.weight, color: l.fg, prop: 'label', name: 'Label', textDecoration: l.underline ? 'underline' : undefined }),
+        ),
+      )
+    }
+  return section(
+    'Button',
+    '高 32、圆角 radius/md、左右内边距 14；Link 为行内文字按钮。Primary 每个区域至多一个；Danger 为危险文字按钮，DangerSolid 只用于危险确认弹窗。禁用态无悬停；Loading 只禁用会重复提交的按钮。',
+    Set('Button', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '按钮' }], w: 1180 }, kids),
+  )
+}
+
+function iconButton() {
+  const icons = { More: 'ellipsis', Close: 'x', Pencil: 'pencil' }
+  const kids = []
+  for (const [k, icon] of Object.entries(icons))
+    for (const v of ['Outline', 'Plain'])
+      for (const s of ['Default', 'Hover', 'Focus', 'Disabled']) {
+        const size = v === 'Outline' ? 32 : 28
+        kids.push(
+          Comp(
+            `Icon=${k}, Variant=${v}, State=${s}`,
+            {
+              flex: 'row', items: 'center', justify: 'center', w: size, h: size, rounded: rad('md'),
+              bg: s === 'Hover' ? col('secondary') : v === 'Outline' ? col('card') : undefined,
+              stroke: v === 'Outline' ? col('border-strong') : undefined,
+              strokes: s === 'Focus' ? [{ color: hex('ring'), weight: 2, align: 'outside' }] : undefined,
+            },
+            Icon(icon, 16, s === 'Disabled' ? 'subtle-foreground' : s === 'Hover' ? 'foreground' : 'foreground-soft'),
+          ),
+        )
+      }
+  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。', Set('IconButton', { w: 1180 }, kids))
+}
+
+function badge() {
+  const tones = {
+    Info: { soft: ['info-soft', 'info-foreground'], solid: ['info', 'primary-foreground'] },
+    Success: { soft: ['success-soft', 'success-foreground'], solid: ['success', 'primary-foreground'] },
+    Neutral: { soft: ['neutral-soft', 'neutral-foreground'], solid: ['neutral-foreground', 'primary-foreground'] },
+    Warning: { soft: ['warning-soft', 'warning'], solid: ['warning', 'primary-foreground'] },
+    Danger: { soft: ['destructive-soft', 'destructive-hover'], solid: ['destructive', 'primary-foreground'] },
+  }
+  const kids = []
+  for (const [t, c] of Object.entries(tones))
+    for (const st of ['Soft', 'Solid'])
+      for (const sz of ['Sm', 'Md']) {
+        const [bg, fg] = c[st.toLowerCase()]
+        kids.push(
+          Comp(
+            `Tone=${t}, Style=${st}, Size=${sz}`,
+            { flex: 'row', items: 'center', h: sz === 'Sm' ? 20 : 24, w: 'hug', px: sz === 'Sm' ? 8 : 10, rounded: rad('full'), bg: col(bg) },
+            T('状态', { size: sz === 'Sm' ? 'xs' : 'sm', weight: 400, color: fg, prop: 'label', name: 'Label' }),
+          ),
+        )
+      }
+  return section('Badge', '状态徽标与提示标签。Sm 用于列表与卡片内，Md 用于页头。语义：Info 进行中，Success 已完成/已达成，Neutral 未开始/未达成/已取消，Warning 待确认与提醒，Danger 失效与错误。', Set('Badge', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '状态' }], w: 1180 }, kids))
+}
+
+
+function input() {
+  const look = {
+    Default: { stroke: col('border-strong') },
+    Focus: { stroke: col('primary'), strokes: [{ color: hex('ring'), weight: 2, align: 'outside' }] },
+    Error: { stroke: col('destructive') },
+    Disabled: { bg: col('disabled') },
+  }
+  const field = (kind, st, l) =>
+    Comp(
+      `Kind=${kind}, State=${st}`,
+      { flex: 'row', items: kind === 'Textarea' ? 'start' : 'center', gap: 8, w: 320, h: kind === 'Textarea' ? 80 : 32, px: 10, py: kind === 'Textarea' ? 6 : 0, rounded: rad('md'), bg: l.bg ?? col('card'), stroke: l.stroke, strokes: l.strokes },
+      T('值', { size: 'base', color: st === 'Disabled' ? 'subtle-foreground' : 'foreground', prop: 'value', name: 'Value', w: 'fill' }),
+      kind === 'Select' ? Icon('chevron-down', 16, 'muted-foreground') : kind === 'Date' ? Icon('calendar', 16, 'muted-foreground') : null,
+    )
+  const kids = []
+  for (const kind of ['Input', 'Textarea', 'Select', 'Date']) for (const [st, l] of Object.entries(look)) kids.push(field(kind, st, l))
+  return section(
+    'Field/Input',
+    '表单控件：文本框、多行文本、下拉选择、日期（日历弹层为 shadcn Calendar，中文、周一开始）。高 32，多行 80；Focus 为主色描边加外轮廓，Error 为危险色描边。占位文字用 subtle-foreground。',
+    Set('Field/Input', { properties: [{ id: 'value', name: 'Value', type: 'TEXT', defaultValue: '值' }], w: 1400 }, kids),
+  )
+}
+
+function choice() {
+  return section(
+    'Choice',
+    '单选项：用于同字段冲突二选一等。Checked 为选中。',
+    Set(
+      'Choice',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '选项' }, { id: 'meta', name: 'Meta', type: 'TEXT', defaultValue: '说明' }] },
+      ['True', 'False'].map((c) =>
+        Comp(
+          `Checked=${c}`,
+          { flex: 'row', items: 'start', gap: 10, w: 380, h: 'hug', p: 10, rounded: rad('md'), bg: c === 'True' ? col('accent') : col('card'), stroke: c === 'True' ? col('primary') : col('border') },
+          Frame(
+            { name: 'Radio wrap', flex: 'row', items: 'center', justify: 'center', w: 24, h: 24 },
+            Frame({ name: 'Radio', flex: 'row', items: 'center', justify: 'center', w: 16, h: 16, rounded: rad('full'), stroke: c === 'True' ? col('primary') : col('border-strong'), strokeWidth: 1.5, bg: col('card') }, c === 'True' ? Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col('primary') }) : null),
+          ),
+          Frame({ name: 'Body', flex: 'col', gap: 0, w: 'fill', h: 'hug' }, T('选项', { size: 'base', prop: 'label', name: 'Label', w: 'fill' }), T('说明', { size: 'xs', color: 'muted-foreground', prop: 'meta', name: 'Meta', w: 'fill' })),
+        ),
+      ),
+    ),
+  )
+}
+
+function menu() {
+  const kids = []
+  for (const tone of ['Default', 'Danger'])
+    for (const st of ['Default', 'Hover', 'Disabled'])
+      kids.push(
+        Comp(
+          `Tone=${tone}, State=${st}`,
+          { flex: 'row', items: 'center', w: 150, h: 32, px: 10, rounded: rad('sm'), bg: st === 'Hover' ? col(tone === 'Danger' ? 'destructive-soft' : 'secondary') : undefined },
+          T('菜单项', { size: 'base', color: st === 'Disabled' ? 'subtle-foreground' : tone === 'Danger' ? (st === 'Hover' ? 'destructive-hover' : 'destructive') : 'foreground', prop: 'label', name: 'Label', w: 'fill' }),
+        ),
+      )
+  return section(
+    'Menu/Item',
+    '更多菜单项：菜单容器白底、radius/md、细边框、内边距 4；只列已定稿的操作，危险操作用 Danger 并放在最后。',
+    Set('Menu/Item', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '菜单项' }] }, kids),
+  )
+}
+
+const ALERT = {
+  Info: ['info-soft', 'info-foreground', 'info'],
+  Success: ['success-soft', 'success-foreground', 'circle-check'],
+  Warning: ['warning-soft', 'warning', 'triangle-alert'],
+  Danger: ['destructive-soft', 'destructive-hover', 'circle-x'],
+  Neutral: ['muted', 'foreground-soft', 'lock'],
+}
+function alert() {
+  return section(
+    'Alert',
+    '提示条：页面级与卡片内的状态说明（已暂停、已取消只读、服务不可用、待确认变更可能已失效、保存失败、结果待核实等）。需要处理的错误不用一闪而过的 Toast。',
+    Set(
+      'Alert',
+      { properties: [{ id: 'text', name: 'Text', type: 'TEXT', defaultValue: '提示' }] },
+      Object.entries(ALERT).map(([k, [bg, fg, icon]]) =>
+        Comp(
+          `Tone=${k}`,
+          { flex: 'row', items: 'start', gap: 8, w: 520, h: 'hug', px: 12, py: 8, rounded: rad('md'), bg: col(bg) },
+          Frame({ name: 'Icon wrap', flex: 'row', items: 'center', w: 16, h: 20 }, Icon(icon, 16, fg)),
+          T('提示', { size: 'sm', color: fg, prop: 'text', name: 'Text', w: 'fill' }),
+        ),
+      ),
+    ),
+  )
+}
+
+function toast() {
+  return section(
+    'Toast',
+    '操作成功的轻量反馈，显示在页面顶部居中，约 160ms 淡入，可自动隐藏。',
+    Set(
+      'Toast',
+      { properties: [{ id: 'text', name: 'Text', type: 'TEXT', defaultValue: '已完成' }] },
+      Comp('Tone=Success', { flex: 'row', items: 'center', gap: 8, w: 'hug', h: 40, px: 14, rounded: rad('md'), bg: col('card'), stroke: col('border-strong') }, Icon('circle-check', 16, 'success-foreground'), T('已完成', { size: 'base', prop: 'text', name: 'Text' })),
+    ),
+  )
+}
+
+function skeleton() {
+  return section(
+    'Skeleton',
+    '加载占位：浅灰块，不显示假数据；只替换正在加载的区域，不锁死整页。',
+    Set(
+      'Skeleton',
+      {},
+      Comp('Shape=Line', { w: 200, h: 12, rounded: rad('xs'), bg: col('muted') }),
+      Comp('Shape=Block', { w: 200, h: 56, rounded: rad('md'), bg: col('muted') }),
+    ),
+  )
+}
+
+
+// 居中确认弹窗：Body 与 Actions 是插槽（实例内容由构建脚本移入）；普通、危险、仅告知由 Actions 中的按钮区分
+function dialogConfirm() {
+  const slot = (name, p) => Frame({ name, flex: p.flex, gap: p.gap, w: p.w, h: p.h ?? 'hug', items: p.items }, T('插槽', { size: 'sm', color: 'subtle-foreground', name: 'Placeholder' }))
+  return section(
+    'Dialog/Confirm',
+    '居中确认弹窗（业务状态变化、取消与删除、需要确认操作后果的场景）：白底、radius/lg、1px 边框、内边距 24、模块间距 16；标题 16 Semibold，说明 13，辅助 12；高度随内容。先放需要确认的核心事实（Dialog/Fact），再放风险与关联影响（Dialog/Group 分组清单）。页脚左侧为可选说明（如「确认后可以撤销」「取消后不可恢复」），右侧 Actions 插槽：普通确认 = Secondary + Primary，危险确认 = Secondary + DangerSolid，仅告知 = Primary。遮罩 color/overlay（10%）。交互：打开 180ms 淡入并上移 4px，关闭 140ms 淡出；Esc 关闭；焦点锁定在弹窗内，初始焦点放在安全操作（取消/返回），关闭后回到触发元素；提交中主按钮为 Loading 并阻止重复提交，只有成功后才关闭，失败时保留内容并在 Body 内显示 Alert；内容超过视口时限制最大高度，只滚动 Body，标题与页脚保持可见。表单类弹窗（成果证明记录、编辑里程碑）不套用本结构。OpenPencil 0.16.0 的 Behaviours/Preview 未验证，以上交互为设计说明。',
+    Set(
+      'Dialog/Confirm',
+      {
+        properties: [
+          { id: 'title', name: 'Title', type: 'TEXT', defaultValue: '标题' },
+          { id: 'desc', name: 'Description', type: 'TEXT', defaultValue: '说明' },
+          { id: 'showDesc', name: 'ShowDescription', type: 'BOOLEAN', defaultValue: 'true' },
+          { id: 'note', name: 'FooterNote', type: 'TEXT', defaultValue: '页脚说明' },
+          { id: 'showNote', name: 'ShowFooterNote', type: 'BOOLEAN', defaultValue: 'true' },
+        ],
+      },
+      [['Default', 520], ['Compact', 440]].map(([k, w]) =>
+        Comp(
+          `Size=${k}`,
+          { flex: 'col', gap: 16, w, h: 'hug', p: 24, bg: col('card'), stroke: col('border'), rounded: rad('lg') },
+          Frame(
+            { name: 'Header', flex: 'row', items: 'start', gap: 12, w: 'fill', h: 'hug' },
+            Frame(
+              { name: 'Heading', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
+              T('标题', { size: 'lg', weight: 600, prop: 'title', name: 'Title', w: 'fill' }),
+              T('说明', { size: 'sm', color: 'foreground-soft', name: 'Description', w: 'fill', propertyRefs: raw('[{propertyId:"desc",field:"TEXT"},{propertyId:"showDesc",field:"VISIBLE"}]') }),
+            ),
+            el('Instance', { of: 'IconButton', Icon: 'Close', Variant: 'Plain', State: 'Default' }),
+          ),
+          slot('Slot/Body', { flex: 'col', gap: 16, w: 'fill' }),
+          Frame(
+            { name: 'Footer', flex: 'row', items: 'center', gap: 12, w: 'fill', h: 'hug' },
+            T('页脚说明', { size: 'xs', color: 'muted-foreground', name: 'Footer note', w: 'fill', propertyRefs: raw('[{propertyId:"note",field:"TEXT"},{propertyId:"showNote",field:"VISIBLE"}]') }),
+            slot('Slot/Actions', { flex: 'row', gap: 8, w: 'hug', h: 32, items: 'center' }),
+          ),
+        ),
+      ),
+    ),
+  )
+}
+
+function dialogParts() {
+  return section(
+    'Dialog/Parts',
+    'Dialog/Fact：确认弹窗的首要事实（如完成标准、取消后的结果），浅灰底 radius/md。Dialog/Group：分组清单的一行，左侧组名与数量（13 Medium），右侧对象名称逐行列出（13 Regular），组间用 color/divider 细线；Toggle 用于折叠较长的组（「查看另外 N 个…」，箭头 160ms 旋转 180°，内容高度 200ms 展开）。',
+    Set(
+      'Dialog/Fact',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '完成标准' }, { id: 'showLabel', name: 'ShowLabel', type: 'BOOLEAN', defaultValue: 'true' }, { id: 'text', name: 'Text', type: 'TEXT', defaultValue: '事实' }] },
+      Comp('State=Default', { flex: 'col', gap: 2, w: 472, h: 'hug', px: 14, py: 10, bg: col('muted'), rounded: rad('md') }, T('完成标准', { size: 'xs', color: 'muted-foreground', name: 'Label', propertyRefs: raw('[{propertyId:"label",field:"TEXT"},{propertyId:"showLabel",field:"VISIBLE"}]') }), T('事实', { size: 'base', weight: 500, prop: 'text', name: 'Text', w: 'fill' })),
+    ),
+    Set(
+      'Dialog/Group',
+      {
+        properties: [
+          { id: 'label', name: 'Label', type: 'TEXT', defaultValue: '分组' },
+          { id: 'count', name: 'Count', type: 'TEXT', defaultValue: '0' },
+          { id: 'showCount', name: 'ShowCount', type: 'BOOLEAN', defaultValue: 'true' },
+          { id: 'items', name: 'Items', type: 'TEXT', defaultValue: '对象' },
+          { id: 'toggle', name: 'ToggleLabel', type: 'TEXT', defaultValue: '查看另外 0 个' },
+        ],
+      },
+      ['None', 'Collapsed', 'Expanded'].map((tg) =>
+        Comp(
+          `Toggle=${tg}`,
+          { flex: 'row', items: 'start', gap: 12, w: 472, h: 'hug', py: 4 },
+          Frame({ name: 'Head', flex: 'row', items: 'center', gap: 6, w: 132, h: 'hug' }, T('分组', { size: 'sm', weight: 500, prop: 'label', name: 'Label' }), T('0', { size: 'sm', color: 'muted-foreground', name: 'Count', propertyRefs: raw('[{propertyId:"count",field:"TEXT"},{propertyId:"showCount",field:"VISIBLE"}]') })),
+          Frame(
+            { name: 'Values', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
+            T('对象', { size: 'sm', prop: 'items', name: 'Items', w: 'fill' }),
+            tg === 'None' ? null : Frame({ name: 'Toggle', flex: 'row', items: 'center', gap: 4, w: 'hug', h: 20 }, T(tg === 'Expanded' ? '收起' : '查看另外 0 个', { size: 'sm', color: 'primary', prop: tg === 'Expanded' ? undefined : 'toggle', name: 'Toggle label' }), Icon(tg === 'Expanded' ? 'chevron-up' : 'chevron-down', 14, 'primary')),
+          ),
+        ),
+      ),
+    ),
+  )
+}
+
+// 右侧浮层：变更历史「查看全部」等信息查看；无遮罩，宽 420，高度随内容
+// 侧边浮层基础组件：查看、详情、轻量编辑都用它；无遮罩，宽 420（内容多时实例可放宽到 440），高度随内容
+function popover() {
+  const slot = (name, p) => Frame({ name, flex: p.flex, gap: p.gap, w: p.w, h: p.h ?? 'hug', items: p.items }, T('插槽', { size: 'sm', color: 'subtle-foreground', name: 'Placeholder' }))
+  const kids = []
+  for (const kind of ['View', 'Detail', 'Edit'])
+    for (const st of ['Default', 'Loading'])
+      kids.push(
+        Comp(
+          `Kind=${kind}, State=${st}`,
+          { flex: 'col', gap: 16, w: 420, h: 'hug', p: 20, bg: col('card'), stroke: col('border'), rounded: rad('lg') },
+          Frame(
+            { name: 'Header', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug' },
+            T('标题', { size: 'lg', weight: 600, prop: 'title', name: 'Title' }),
+            kind === 'View' ? null : slot('Slot/Meta', { flex: 'row', gap: 6, w: 'hug', items: 'center' }),
+            Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+            // 关闭按钮视觉 28×28，点击区域 36×36
+            Frame({ name: 'Close hit area', flex: 'row', items: 'center', justify: 'center', w: 36, h: 36 }, el('Instance', { of: 'IconButton', Icon: 'Close', Variant: 'Plain', State: 'Default' })),
+          ),
+          st === 'Loading'
+            ? Frame(
+                { name: 'Loading', flex: 'col', gap: 12, w: 'fill', h: 'hug' },
+                el('Instance', { of: 'Skeleton', Shape: 'Line', w: 'fill' }),
+                el('Instance', { of: 'Skeleton', Shape: 'Line', w: 240 }),
+                el('Instance', { of: 'Skeleton', Shape: 'Block', w: 'fill' }),
+                el('Instance', { of: 'Skeleton', Shape: 'Block', w: 'fill' }),
+              )
+            : slot('Slot/Body', { flex: 'col', gap: 16, w: 'fill' }),
+          kind === 'View' || st === 'Loading'
+            ? null
+            : Frame(
+                { name: 'Footer', flex: 'row', items: 'center', gap: 12, w: 'fill', h: 'hug' },
+                kind === 'Edit' ? T('页脚说明', { size: 'xs', color: 'muted-foreground', prop: 'note', name: 'Footer note', w: 'fill' }) : Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+                slot('Slot/Actions', { flex: 'row', gap: 8, w: 'hug', h: 32, items: 'center' }),
+              ),
+        ),
+      )
+  return section(
+    'Popover/Panel',
+    '侧边浮层（查看、详情、轻量编辑）：宽 420，内容多时可放宽到 440；白底、radius/lg、1px 边框、内边距 20、模块间距 16，无遮罩与阴影；高度随内容，最大不超过视口可用高度，超过时只滚动 Body，标题与底部操作保持可见。结构：顶部标题 + 状态（Slot/Meta）+ 关闭（点击区域 36×36）；主体为业务信息与分组（Slot/Body）；底部只放业务需要的操作（Slot/Actions）。Kind=View 只读查看（如变更历史），Detail 对象详情（如阶段详情），Edit 轻量编辑（如阶段名称与说明）；State=Loading 用骨架占位。定位：靠页面右侧（右缘对齐信息栏），贴近触发元素，向视口有空间的方向展开，距视口边缘至少 16。交互：打开时向左移入约 12px 并淡入 200ms，关闭时右移约 8px 并淡出 160ms；Hover 120ms 浅底，Pressed 80ms，Focus 用 color/ring 外轮廓；Esc 与关闭按钮关闭，关闭后焦点回到触发元素；点击外部时查看型与详情型直接关闭；编辑型（以及表单弹窗）有未保存修改时，点击外部与 Esc 不关闭、保留输入，页脚说明改为「有未保存的修改」，点「取消」或关闭按钮则直接放弃修改、不二次确认；不锁定页面滚动。Behaviours/Preview 未验证，以上为设计说明。',
+    Set(
+      'Popover/Panel',
+      { properties: [{ id: 'title', name: 'Title', type: 'TEXT', defaultValue: '标题' }, { id: 'note', name: 'FooterNote', type: 'TEXT', defaultValue: '页脚说明' }] },
+      kids,
+    ),
+  )
+}
+
+export const NAV_WIDTH = 694
+export const NAV = [
+  { key: 'day', label: '日计划', icon: 'calendar-clock' },
+  { key: 'goals', label: '目标', icon: 'flag-triangle-right', count: 'count' },
+  { key: 'tasks', label: '任务', icon: 'list' },
+  { key: 'schedule', label: '作息', icon: 'moon-star' },
+  { key: 'rules', label: '规则与决策', icon: 'git-fork', count: 'destructive' },
+  { key: 'stats', label: '统计', icon: 'chart-spline' },
+]
+
+function navItem() {
+  const kids = []
+  for (const it of NAV)
+    for (const s of ['Default', 'Hover', 'Selected']) {
+      const sel = s === 'Selected'
+      kids.push(
+        Comp(
+          `Item=${it.key}, State=${s}`,
+          { flex: 'row', items: 'center', gap: 6, h: 36, w: 'hug', px: 14, rounded: rad('full'), bg: sel ? col('accent') : s === 'Hover' ? col('nav-hover') : undefined },
+          Icon(it.icon, 18, sel ? 'accent-foreground' : 'foreground-soft'),
+          T(it.label, { size: 'md', weight: sel ? 500 : 400, color: sel ? 'accent-foreground' : 'foreground', name: 'Label' }),
+          it.count
+            ? Frame(
+                { name: 'Count', flex: 'row', items: 'center', justify: 'center', w: 18, h: 18, rounded: rad('full'), bg: col(it.count), propertyRefs: visRef('showCount') },
+                T('1', { size: 'xs', weight: 500, color: 'primary-foreground', prop: 'count', name: 'Count value' }),
+              )
+            : null,
+        ),
+      )
+    }
+  return section(
+    'Nav/Item',
+    '主导航项（顶部居中胶囊）。只有「目标」「规则与决策」带待确认数量徽标，数量为 0 时隐藏（ShowCount）。',
+    Set('Nav/Item', { properties: [{ id: 'count', name: 'Count', type: 'TEXT', defaultValue: '1' }, { id: 'showCount', name: 'ShowCount', type: 'BOOLEAN', defaultValue: 'true' }], w: 1180 }, kids),
+  )
+}
+
+const CONN = {
+  Connected: ['online', '已连接'],
+  Unavailable: ['destructive', '服务不可用'],
+  Error: ['warning-dot', '服务异常'],
+}
+
+function connection() {
+  return section(
+    'Status/Connection',
+    '全局连接状态三态（07 Q8）：只读，不是按钮。',
+    Set(
+      'Status/Connection',
+      {},
+      Object.entries(CONN).map(([k, [c, label]]) =>
+        Comp(`State=${k}`, { flex: 'row', items: 'center', gap: 8, h: 32, w: 'hug' }, Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(c) }), T(label, { size: 'md', name: 'Label' })),
+      ),
+    ),
+  )
+}
+
+function brandMark(size = 28) {
+  // 几何化的圆角字母 P：主笔画为品牌色，内侧交织路径为浅色
+  return Svg('Mark', size, size, [
+    { d: 'M7 25V9a4 4 0 0 1 4-4h4.5a7 7 0 0 1 0 14H12', stroke: hex('brand'), width: 5 },
+    { d: 'M12 12.5h3.4', stroke: hex('brand-soft'), width: 2.4 },
+  ])
+}
+
+function topBar() {
+  const kids = []
+  for (const it of NAV)
+    for (const [ck, [c, label]] of Object.entries(CONN))
+      for (const gc of ['Shown', 'Hidden']) {
+      // 「目标」待确认数量为 0 时徽标隐藏，导航变窄（徽标 18 + 间距 6）
+      const navW = NAV_WIDTH - (gc === 'Hidden' ? 24 : 0)
+      kids.push(
+        Comp(
+          `Page=${it.key}, Connection=${ck}, GoalCount=${gc}`,
+          { flex: 'row', items: 'center', w: 1440, h: dv('spacing/topbar'), px: 40 },
+          Frame(
+            { name: 'Brand', flex: 'row', items: 'center', gap: 10, w: 'hug', h: 'hug' },
+            brandMark(),
+            T('Planloom', { size: '2xl', weight: 600, name: 'Brand name' }),
+          ),
+          Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+          // 导航绝对定位并水平居中约束：实例缩放到 1366 等宽度时仍以页面中心为中心（NAV_WIDTH 由构建末尾实测校验）
+          Frame(
+            { name: 'Nav', position: 'absolute', x: (1440 - navW) / 2, y: 6, constraints: { horizontal: 'center', vertical: 'center' }, flex: 'row', items: 'center', gap: 16, h: 44, w: 'hug', px: 4, rounded: rad('full'), bg: col('nav'), stroke: col('border') },
+            NAV.map((n) =>
+              el('Instance', {
+                of: 'Nav/Item', Item: n.key, State: n.key === it.key ? 'Selected' : 'Default',
+                ...(n.count ? { ShowCount: !(n.key === 'goals' && gc === 'Hidden'), Count: '1' } : {}),
+              }),
+            ),
+          ),
+          Frame(
+            { name: 'Right', flex: 'row', items: 'center', justify: 'end', gap: 20, w: 'hug', h: 'hug' },
+            el('Instance', { of: 'Status/Connection', State: ck }),
+            Frame({ name: 'Divider', w: 1, h: 18, bg: col('border') }),
+            Frame({ name: 'Settings', flex: 'row', items: 'center', gap: 8, h: 32, w: 'hug' }, Icon('sliders-horizontal', 18, 'foreground-soft'), T('设置', { size: 'md' })),
+          ),
+        ),
+      )
+      }
+  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。', Set('Shell/TopBar', { flex: 'col' }, kids))
+}
+
+const PHASE_STATUS = {
+  Completed: ['Success', 'Solid', '已完成'],
+  InProgress: ['Info', 'Soft', '进行中'],
+  NotStarted: ['Neutral', 'Soft', '未开始'],
+  Cancelled: ['Neutral', 'Soft', '已取消'],
+}
+function phaseNode() {
+  const kids = []
+  for (const tone of ['Green', 'Blue', 'Purple', 'Gray'])
+    for (const [st, [bt, bs, label]] of Object.entries(PHASE_STATUS))
+    for (const ia of ['Default', 'Hover']) {
+      const t = tone.toLowerCase()
+      kids.push(
+        Comp(
+          `Tone=${tone}, Status=${st}, Interaction=${ia}`,
+          { flex: 'col', justify: 'center', gap: 0, w: 230, h: 52, px: 16, rounded: rad('md'), bg: col(`phase-${t}-soft`), stroke: col(`phase-${t}`), strokeWidth: ia === 'Hover' ? 2 : undefined, opacity: st === 'Cancelled' ? 0.6 : undefined },
+          Frame(
+            { name: 'Head', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug' },
+            T('阶段', { size: 'base', weight: 600, prop: 'name', name: 'Name' }),
+            el('Instance', { of: 'Badge', Tone: bt, Style: bs, Size: 'Sm', Label: label }),
+          ),
+          T('退出条件 0/0 条已有证明', { size: 'xs', color: 'muted-foreground', prop: 'detail', name: 'Detail', propertyRefs: raw('[{propertyId:"detail",field:"TEXT"},{propertyId:"showDetail",field:"VISIBLE"}]') }),
+        ),
+      )
+    }
+  return section(
+    'Phase/Node',
+    '阶段路线节点：点击打开阶段详情抽屉（查看与记录退出条件的成果证明、编辑名称与说明，05 Q5、Q12），Hover 描边加粗；状态只读，只能经已确认的阶段切换改变。Tone 只区分并行分支，状态由 Status 决定。连接线为 color/connector 1.25px 细线箭头。',
+    Set('Phase/Node', { properties: [{ id: 'name', name: 'Name', type: 'TEXT', defaultValue: '阶段' }, { id: 'detail', name: 'Detail', type: 'TEXT', defaultValue: '退出条件 0/0 条已有证明' }, { id: 'showDetail', name: 'ShowDetail', type: 'BOOLEAN', defaultValue: 'true' }], w: 1000 }, kids),
+  )
+}
+
+function segment() {
+  const tones = { Green: 'phase-green', Blue: 'phase-blue', Purple: 'phase-purple', Gray: 'phase-gray', Success: 'success', Track: 'track', Invalid: 'destructive' }
+  return section(
+    'Progress/Segment',
+    '进度分段与任务单元：每段代表一个可计数对象（阶段、里程碑、成果条件、任务），不表示比例；高 10、圆角 radius/xs。只读。',
+    Set('Progress/Segment', {}, Object.entries(tones).map(([k, c]) => Comp(`Tone=${k}`, { w: 40, h: 10, rounded: rad('xs'), bg: col(c) }))),
+  )
+}
+
+function condition() {
+  const st = {
+    Proven: { mark: Frame({ name: 'Mark', flex: 'row', items: 'center', justify: 'center', w: 18, h: 18, rounded: rad('full'), bg: col('success') }, Icon('check', 12, 'primary-foreground')), sub: 'muted-foreground', trail: el('Instance', { of: 'IconButton', Icon: 'Pencil', Variant: 'Plain', State: 'Default' }) },
+    Missing: { mark: Frame({ name: 'Mark', w: 18, h: 18, rounded: rad('full'), stroke: col('track'), strokeWidth: 1.5 }), sub: 'warning', trail: el('Instance', { of: 'Button', Variant: 'Link', State: 'Default', Label: '记录成果证明' }) },
+    Invalid: { mark: Frame({ name: 'Mark', flex: 'row', items: 'center', justify: 'center', w: 18, h: 18, rounded: rad('full'), bg: col('destructive-soft') }, Icon('x', 12, 'destructive')), sub: 'destructive', trail: el('Instance', { of: 'Button', Variant: 'Link', State: 'Default', Label: '重新记录证明' }) },
+    ReadOnly: { mark: Frame({ name: 'Mark', flex: 'row', items: 'center', justify: 'center', w: 18, h: 18, rounded: rad('full'), bg: col('success') }, Icon('check', 12, 'primary-foreground')), sub: 'muted-foreground', trail: null },
+    MissingReadOnly: { mark: Frame({ name: 'Mark', w: 18, h: 18, rounded: rad('full'), stroke: col('track'), strokeWidth: 1.5 }), sub: 'warning', trail: null },
+  }
+  return section(
+    'Milestone/Condition',
+    '成果条件行：Proven 已有证明（可编辑）、Missing 缺少证明（记录入口）、Invalid 证明已失效、ReadOnly / MissingReadOnly 只读（已取消目标）。',
+    Set(
+      'Milestone/Condition',
+      { properties: [{ id: 'text', name: 'Text', type: 'TEXT', defaultValue: '成果条件' }, { id: 'sub', name: 'Sub', type: 'TEXT', defaultValue: '说明' }], w: 900 },
+      Object.entries(st).map(([k, s]) =>
+        Comp(
+          `State=${k}`,
+          { flex: 'row', items: 'center', gap: 12, w: 860, h: 'hug', py: 2 },
+          s.mark,
+          Frame({ name: 'Body', flex: 'col', gap: 0, w: 'fill', h: 'hug' }, T('成果条件', { size: 'base', prop: 'text', name: 'Condition', w: 'fill' }), T('说明', { size: 'xs', color: s.sub, prop: 'sub', name: 'Sub', w: 'fill' })),
+          s.trail,
+        ),
+      ),
+    ),
+  )
+}
+
+function dateValue() {
+  return section(
+    'Change/Value',
+    '待确认变更的字段对照：Before 为当前有效值，After 为尚未生效的拟变更值。',
+    Set(
+      'Change/Value',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '变更前' }, { id: 'value', name: 'Value', type: 'TEXT', defaultValue: '11月30日' }] },
+      ['Before', 'After'].map((k) =>
+        Comp(
+          `Tone=${k}`,
+          { flex: 'col', justify: 'center', gap: 0, w: 400, h: 58, px: 16, rounded: rad('md'), bg: col(k === 'Before' ? 'muted' : 'after') },
+          T(k === 'Before' ? '变更前' : '变更后', { size: 'xs', color: 'muted-foreground', prop: 'label', name: 'Label' }),
+          T(k === 'Before' ? '11月30日' : '12月15日', { size: '2xl', weight: 500, prop: 'value', name: 'Value' }),
+        ),
+      ),
+    ),
+  )
+}
+
+function fieldRow() {
+  return section(
+    'Field/Row',
+    '目标属性行：标签列 100，值自然换行。悬停或键盘聚焦时出现铅笔（预留宽度，文字不跳动）。',
+    Set(
+      'Field/Row',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '说明' }, { id: 'value', name: 'Value', type: 'TEXT', defaultValue: '值' }] },
+      ['Default', 'Hover'].map((s) =>
+        Comp(
+          `State=${s}`,
+          { flex: 'row', items: 'start', gap: 12, w: 408, h: 'hug', py: 4, px: 4, rounded: rad('sm'), bg: s === 'Hover' ? col('secondary') : undefined },
+          T('说明', { size: 'sm', color: 'foreground-soft', prop: 'label', name: 'Label', w: 96 }),
+          T('值', { size: 'sm', prop: 'value', name: 'Value', w: 'fill' }),
+          Frame({ name: 'Edit', flex: 'row', items: 'center', justify: 'center', w: 20, h: 20 }, s === 'Hover' ? Icon('pencil', 14, 'muted-foreground') : null),
+        ),
+      ),
+    ),
+  )
+}
+
+function historyItem() {
+  const tones = { Warning: 'warning-dot', Neutral: 'track', Success: 'success', Danger: 'destructive' }
+  return section(
+    'History/Item',
+    '变更历史条目：时间 · 来源一行、内容一行；圆点表示待确认（Warning）、普通（Neutral）、确认（Success）、失败/失效（Danger）。不画贯穿时间轴。Size=Default 用于页面卡片（13/14px），Compact 用于变更历史浮层（12/13px，条目间距 16）。',
+    Set(
+      'History/Item',
+      { properties: [{ id: 'meta', name: 'Meta', type: 'TEXT', defaultValue: '11月15日 21:40 · Web' }, { id: 'body', name: 'Body', type: 'TEXT', defaultValue: '内容' }] },
+      Object.entries(tones).flatMap(([k, c]) =>
+        ['Default', 'Compact'].map((size) =>
+          Comp(
+            `Tone=${k}, Size=${size}`,
+            { flex: 'row', items: 'start', gap: size === 'Compact' ? 12 : 14, w: size === 'Compact' ? 380 : 408, h: 'hug', py: size === 'Compact' ? 0 : 6 },
+            Frame({ name: 'Dot wrap', flex: 'row', items: 'center', justify: 'center', w: 8, h: 18 }, Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(c) })),
+            Frame(
+              { name: 'Body', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
+              T('11月15日 21:40 · Web', { size: size === 'Compact' ? 'xs' : 'sm', color: 'muted-foreground', prop: 'meta', name: 'Meta', w: 'fill' }),
+              T('内容', { size: size === 'Compact' ? 'sm' : 'base', prop: 'body', name: 'Body', w: 'fill' }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  )
+}
+
+function disclosure() {
+  return section(
+    'Disclosure',
+    '折叠入口：「查看全部属性」与「收起」两态切换。',
+    Set(
+      'Disclosure',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '查看全部属性' }] },
+      ['Collapsed', 'Expanded'].map((s) =>
+        Comp(
+          `State=${s}`,
+          { flex: 'row', items: 'center', justify: 'center', gap: 6, w: 408, h: 28, rounded: rad('sm') },
+          T(s === 'Collapsed' ? '查看全部属性' : '收起', { size: 'base', color: 'foreground-soft', prop: 'label', name: 'Label' }),
+          Icon(s === 'Collapsed' ? 'chevron-down' : 'chevron-up', 16, 'foreground-soft'),
+        ),
+      ),
+    ),
+  )
+}
+
+function stat() {
+  return section(
+    'Stat',
+    '投入时间数值：只显示具体值，不显示比例。',
+    Set(
+      'Stat',
+      { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '累计投入' }, { id: 'value', name: 'Value', type: 'TEXT', defaultValue: '0 小时' }] },
+      Comp('State=Default', { flex: 'col', gap: 2, w: 180, h: 'hug' }, T('累计投入', { size: 'sm', color: 'foreground-soft', prop: 'label', name: 'Label' }), T('46 小时 30 分', { size: 'xl', weight: 600, prop: 'value', name: 'Value' })),
+    ),
+  )
+}
+
+const SECTION_TITLES = {
+  colorTokens: 'Tokens/Color', typeTokens: 'Tokens/Typography', shapeTokens: 'Tokens/Radius & Spacing', button: 'Button', iconButton: 'IconButton',
+  badge: 'Badge', navItem: 'Nav/Item', connection: 'Status/Connection', topBar: 'Shell/TopBar', phaseNode: 'Phase/Node', segment: 'Progress/Segment',
+  condition: 'Milestone/Condition', dateValue: 'Change/Value', fieldRow: 'Field/Row', historyItem: 'History/Item', disclosure: 'Disclosure', stat: 'Stat',
+  input: 'Field/Input', choice: 'Choice', menu: 'Menu/Item', alert: 'Alert', toast: 'Toast', skeleton: 'Skeleton',
+  dialogConfirm: 'Dialog/Confirm', dialogParts: 'Dialog/Parts', popover: 'Popover/Panel',
+}
+export const SECTIONS = [
+  ['tokens-color', colorTokens],
+  ['tokens-type', typeTokens],
+  ['tokens-shape', shapeTokens],
+  ['button', button],
+  ['icon-button', iconButton],
+  ['badge', badge],
+  ['nav-item', navItem],
+  ['connection', connection],
+  ['top-bar', topBar],
+  ['phase-node', phaseNode],
+  ['segment', segment],
+  ['condition', condition],
+  ['change-value', dateValue],
+  ['field-row', fieldRow],
+  ['history-item', historyItem],
+  ['disclosure', disclosure],
+  ['stat', stat],
+  ['input', input],
+  ['choice', choice],
+  ['menu', menu],
+  ['alert', alert],
+  ['toast', toast],
+  ['skeleton', skeleton],
+  ['dialog-parts', dialogParts],
+  ['dialog-confirm', dialogConfirm],
+  ['popover', popover],
+]
+for (const [, fn] of SECTIONS) fn.sectionName = `Section/${SECTION_TITLES[fn.name]}`

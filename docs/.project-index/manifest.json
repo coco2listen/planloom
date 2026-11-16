@@ -204,7 +204,7 @@
       "description": "用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b1f1bb963da30c50b7c0a419a1ed560804ef2c45c4f568058b7d389668cdd407",
+      "sha256": "c2121ffc06c132cb3a5811b5f8c24a3f9c32292e3fbb4843b7f1ae19a7c2ef91",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -244,7 +244,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c2a26d94273b24b39fbe8199c96c4cfa89cd61277c7342e0977f9f5b39e440b1",
+      "sha256": "ecfbb0b04ed2514b06cfac96ee06fc789f012109a380678e955940ba90f99650",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -292,7 +292,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5b8f8163999541185948384244da2f27de262e5400c0518f7ab321aaaa626126",
+      "sha256": "b88b0b5c3f1f3f000abd7d0cf524c893bf645a59eca6927313e97c559e4f5df7",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -324,7 +324,7 @@
       "description": "决定前端组件层采用 shadcn/ui（Radix）+ Tailwind v4，以 OpenPencil 导出的 token 为唯一主题来源，只做浅色主题并以 PingFang SC 为唯一字体族。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "5a8200cf1c95d0d6491285940b5a532782fdc27e4e938481f4034f0b8472c109",
+      "sha256": "3a77d5e5beb725a99185ab930b902dce6a25e9d8c0e60ef7694c47b37fb3af61",
       "title": "组件层采用 shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 是唯一主题来源",
       "type": "md"
     },
