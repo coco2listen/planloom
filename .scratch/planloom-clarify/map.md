@@ -18,7 +18,7 @@ Labels: wayfinder:map
 - `planloom.fig` 只由 [goal-detail-build](assets/goal-detail-build/) 从零重建（必须 `--out`，会覆盖脚本之外的内容）；后续页面扩展该脚本，在 `build.mjs` 的 `PAGES` 中登记（[day-plan 设计](issues/26-day-plan-design.md) 用户决定）。导出后都要运行 `docs/design/frontend/tools/check-text.mjs` 与 `check-overlaps.mjs`（只对删除线设精确例外，见 [day-draft 设计](issues/27-day-draft-design.md)）。流程见 [构建与检查提速](issues/43-build-speedup.md)（ticket 42 之后用户决定）：
   1. 改动前用 `build.mjs --snapshot <基线.json>` 保存生成 JSX 快照，并保存基线 `.fig`：可以用 `git show HEAD:docs/design/frontend/planloom.fig` 取出已提交的文件（它由脚本完整重建写入，已验证与重新构建逐像素一致），也可以用当前脚本完整重建一份（约 3 分钟）。
   2. 迭代时不从零重建产物：`build.mjs --pages <页面…> --out <临时文件>` 只构建 Components 与所列页面（单页约 2 分钟，其中 Components 约 1.7 分钟），拒绝写入 `planloom.fig`。改动波及共享模块时，把受影响的页面加进 `--pages`。
-  3. 迭代检查只跑改动过的画板：`check-text.mjs <临时文件> <目录> --changed <基线.json> <新.json>`（或 `--boards <画板名…>`）。Components 分区、令牌或图标有变化时自动检查全部画板；改动 `build.mjs` 中渲染之后的处理步骤时手动全量检查。`check-overlaps` 按页面运行在临时文件上；按画板范围（`--boards`、`--changed`）由 [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md) 提供，day-versions 设计等它完成。
+  3. 迭代检查只跑改动过的画板：`check-text.mjs <临时文件> <目录> --changed <基线.json> <新.json>`（或 `--boards <画板名…>`）。Components 分区、令牌或图标有变化时自动检查全部画板；改动 `build.mjs` 中渲染之后的处理步骤时手动全量检查。`check-overlaps.mjs <临时文件> <页面名> --changed <基线.json> <新.json>`（或 `--boards <完整画板名…>`）仍按整页分析，只输出所选画板；共享组件、令牌或图标变化时输出该页全部画板，显式指定不在该页的画板时报错。详见 [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md)。
   4. 定稿前只做一次完整重建并写入 `planloom.fig`，然后全量回查：`jsx-diff.mjs` 核对已确认画板的 JSX；`compare-boards.mjs <基线.fig> <新.fig>` 逐像素比对（按「页面 / 名称」配对）；回查 `exports/`；全量 `check-text`（约 1 分钟）；`lint-diff.mjs` 与基线逐项比对。
   5. 单进程检查工具经 `openpencil.sh --script` 运行 `headless.mjs`，一个进程只能打开一个 `.fig`：不同文件的节点 ID 会重复，渲染缓存会串用矢量。
 - 页面设计 ticket（[day-review 设计](issues/31-day-review-design.md) 至 [snapshot 设计](issues/41-snapshot-design.md) 及从中拆出的 ticket，拆分见 [其他页面效果图](issues/18-other-page-visuals.md)）：按 `Blocked by` 链串行，不得并行（都修改 `build.mjs` 并从零重建 `planloom.fig`）。每个 ticket 先设计默认页面（1440×900 与 1366×768，导出 `exports/<slug>-<宽度>.png`），缺少的组件与令牌先补进 Components 页并重新导出 `tokens/theme.css`；默认页面确认后决定状态变体是否在本 ticket 内完成。从页面 ticket 拆出的任何 ticket（状态变体或分区续作）都插入串行链：状态变体仿照 [day-plan 状态变体](issues/28-day-plan-state-variants.md) 写明待搭建清单与依据；拆出的 ticket 加进下一个页面 ticket 与 [跨页一致性收口](issues/19-full-replica.md) 的 `Blocked by`。
@@ -60,6 +60,7 @@ Labels: wayfinder:map
 - [day-review 设计](issues/31-day-review-design.md)：沿用 day-plan 三栏，中栏为待核对提醒、复盘概况（四口径）、计划与实际对比的计划项、计划外活动，右栏复用计划项详情但不提供计划层修改；时间轴为「计划」「实际」双轨；计划外活动复习达标入口两页共用；未来日期重定向到 day-plan；另定跨页侧栏吸附规则（[页面布局与滚动规范](../../docs/design/frontend/page-layout.md)）；状态变体拆至 [day-review 状态变体](issues/42-day-review-state-variants.md)，完成前 day-review 未达页面确认标准。
 - [day-review 状态变体](issues/42-day-review-state-variants.md)：18 张变体与 2 张 day-plan 增补定稿，day-review 达到页面确认标准；复盘已确认用 Success、确认后有更新用 Neutral；无正式计划时计划口径显示「—」；计划外活动可选中，两页共用详情（作废、确认任务完成、复习达标与撤销）；运行中计时之后的记录被拒绝时点名计时并提供「修正结束时刻」，另立执行时段冲突反馈规范。
 - [构建与检查提速](issues/43-build-speedup.md)：`build.mjs` 新增 `--pages`（拒绝写入产物）与 `--snapshot`，按页面批量渲染；`check-text` 改为单进程，并支持 `--boards`、`--changed`；新增 `jsx-diff`、`compare-boards`、`lint-diff` 工具。完整重建 555→185 s，全量 `check-text` 979→66 s，产物逐像素不变。单进程工具一个进程只能打开一个文件。
+- [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md)：新增 `--boards`、`--changed`，按顶层画板汇总并保留逐条删除线判定；三页全量报告与旧版一致，按页临时构建验证通过，day-versions 的此项阻塞已解除。
 
 ## Not yet specified
 

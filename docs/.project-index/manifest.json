@@ -430,7 +430,7 @@
       "description": "给 check-overlaps 增加按画板范围输出（--boards、--changed）并按画板归组汇总，供页面设计 ticket 只检查改动过的画板。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "58ecfcbf1a0804ce12ae34af62f87fdaff1287427ee8fdffda65f502d58748da",
+      "sha256": "1da2c9a9fb5c82c8274b6ca1902460bf1a59bcdf7d3e95150f0d4cd1315b9a43",
       "title": "44: check-overlaps 按画板范围",
       "type": "md"
     },
@@ -438,7 +438,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "ac08e32b6191b00105eeade62d8e734dafda396ad0e51e67764982fe358340fe",
+      "sha256": "1e8c74f4378b5db6233fbcfe73130c86e08329510a5237b224610c1e17880ec8",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
