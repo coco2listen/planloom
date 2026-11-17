@@ -28,6 +28,7 @@ Labels: wayfinder:map
 - 设计顺序：数据库设计与页面设计并行（前者依据业务规则，后者不依赖表结构）；API 草案在数据库设计与三个核心页面设计（`goal-detail` 复现、`day-plan` 与 `day-draft` 在 OpenPencil 中设计）之后，读取接口按核心页面的数据需求设计；其余页面的数据需求在契约冻结时对账（见 [API 草案与 MCP 工具映射](issues/15-api-draft.md) Comments）。
 - 执行时段冲突反馈：[执行时段冲突反馈规范](../../docs/design/frontend/execution-segment-conflict.md) 是跨页规则（[day-review 状态变体](issues/42-day-review-state-variants.md) 用户决定）——写入执行时段的各入口区分「与已结束执行时段重叠」与「与运行中计时重叠」，后者点名计时并提供「修正结束时刻」，处理后重新校验；后续页面涉及执行时段时沿用。
 - 页面布局与滚动：[页面布局与滚动规范](../../docs/design/frontend/page-layout.md) 是跨页规则（[day-review 设计](issues/31-day-review-design.md) 用户决定）——整页自然滚动，顶部导航与日期工具栏不固定；多栏页面的非主栏吸附（短侧栏吸顶，长侧栏双向吸附，距视口上下各 16px），单栏页面与 HTML 快照除外；侧栏比主栏长时接受主栏留白。各页面设计 ticket 须注明主栏；已确认画板不重画，验收见该规范的 Playwright 条件。
+- 状态徽标：[状态徽标规范](../../docs/design/frontend/status-badge.md) 是跨页规则（[task-list 设计](issues/34-task-list-design.md) 用户决定）——列表类页面的状态徽标用 `Badge` Soft，对象详情页页头保留 Solid，色调语义一致，警告类标记仍用 Warning Soft；已确认画板不追溯。
 - 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
 
 ## Decisions so far
@@ -64,6 +65,7 @@ Labels: wayfinder:map
 - [day-versions 设计](issues/32-day-versions-design.md)：版本历史为日计划页的 Popover/Panel 覆盖层（宽 440，不另建更宽覆盖层），打开时右栏详情让位；每个版本与上一版本比较、可展开完整内容，第 1 版只显示「由草稿发布」摘要；含过去业务日、滚动、加载中、服务不可用等 6 张变体，day-versions 达到页面确认标准；新增术语「计划版本」。
 - [task-detail 设计](issues/33-task-detail-design.md)：页头横跨两栏，下方为 goal-detail 的 912/440 两栏（左栏主栏，两栏顶端对齐），左栏完成标准与执行详情、子任务与依赖（只读）、执行历史，右栏投入、目标归属与可排程、复习序列、属性与变更历史；日计划等详情中的任务名称可点击整页进入，面包屑显示来源日期、返回恢复选中项；含 16 张状态变体与弹窗（完成确认、撤销完成、永久删除与快照残留、更正历史归属），task-detail 达到页面确认标准。
 - [过高画板分段导出](issues/45-tall-board-export.md)：Components 高于 headless 导出上限后，`exportPng` 对高于 12000 的画板改用整张 2 倍表面按条缩小，与 CLI 整张导出逐字节相同（平移分段渲染因 float32 舍入最多相差 42/255，不采用），面积上限 3424×26000；`compare-boards` 新增 `--base-area`；task-list 临时构建上 `check-text` 与基线范围比对通过。
+- [task-list 设计](issues/34-task-list-design.md)：单栏，横向筛选栏（`Filter/Button`、`Menu/Option`）+ 轻量表格式平铺列表，整行进入 task-detail；默认「状态：待办、已暂停」以可移除标签显示，`/tasks?status=all` 为已清除；期限按业务日期、优先级只用文字、本身累计只计已结束时段；不可排程徽标只标后端判定的待办任务；新建独立任务弹窗与 `Toast/Action`；另定 [状态徽标规范](../../docs/design/frontend/status-badge.md)；16 张变体，task-list 达到页面确认标准。
 
 ## Not yet specified
 

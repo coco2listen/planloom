@@ -1,4 +1,4 @@
-// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft、day-review、day-versions、task-detail）。
+// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft、day-review、day-versions、task-detail、task-list）。
 // 用法：node build.mjs --out <file.fig> [--pages <页面...>] [--snapshot <file.json>]
 //   --pages：只构建 Components 页与所列页面（含其状态变体），实测只针对所构建的画板；用于迭代，不能写入 docs/design/frontend/planloom.fig。
 //   --snapshot：把全部画板与 Components 分区的生成 JSX 及令牌、图标输入的摘要写入 JSON（不启动 OpenPencil，与 --pages 无关），
@@ -21,6 +21,7 @@ import { DAY_REVIEW_ARTBOARDS } from './day-review.mjs'
 import { DAY_REVIEW_VARIANTS, DAY_PLAN_REVIEW_VARIANTS } from './day-review-variants.mjs'
 import { DAY_VERSIONS_ARTBOARDS, DAY_VERSIONS_VARIANTS } from './day-versions.mjs'
 import { TASK_DETAIL_ARTBOARDS, TASK_DETAIL_VARIANTS, TASK_DETAIL_DAY_PLAN_VARIANTS, TITLE_TIP_GAP } from './task-detail.mjs'
+import { TASK_LIST_ARTBOARDS, TASK_LIST_VARIANTS, TASK_COLUMNS, FILTER_TOP, POPOVER_GAP } from './task-list.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
@@ -30,6 +31,7 @@ const PAGES = [
   ['day-review', [...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS]],
   ['day-versions', [...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS]],
   ['task-detail', [...TASK_DETAIL_ARTBOARDS, ...TASK_DETAIL_VARIANTS]],
+  ['task-list', [...TASK_LIST_ARTBOARDS, ...TASK_LIST_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -325,7 +327,29 @@ const versionsCode = `figma.root.children.filter(p => p.name === "day-versions")
   const panel = ab.findOne(n => n.name === "Popover/版本历史");
   return [ab.name, o.width, o.height, panel && b(panel), b(ab.findOne(n => n.name === "Lists")), b(ab.findOne(n => n.name === "Aside"))];
 })`
-const { nav, cols, vcols, tips, titleTips, tasks, compBad, versions } = evalJs(work, `({
+// 11. （ticket 34）task-list 单栏：列表 x 32、宽为画板宽 − 64；表头各列与每一行的同名单元格左缘、宽度一致（±1px）；名称列 1440 下宽 572。
+//     默认画板必须有行；状态变体中的空状态与加载中没有行（局部状态汇总板没有页面版面，不测）。
+//     筛选与排序浮层：顶端在触发按钮下方 POPOVER_GAP，触发按钮顶端为 FILTER_TOP；筛选浮层左缘对齐按钮，排序浮层右缘对齐按钮
+const LIST_SHEET = 'task-list / 局部状态'
+const LIST_BOARDS = only([...TASK_LIST_ARTBOARDS, ...TASK_LIST_VARIANTS]).filter((a) => a.name !== LIST_SHEET)
+const LIST_DEFAULTS = only(TASK_LIST_ARTBOARDS).map((a) => a.name)
+const listCode = `figma.root.children.filter(p => p.name === "task-list").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ab.name !== ${JSON.stringify(LIST_SHEET)}).map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const list = ab.findOne(n => n.name === "Task list");
+  if (!list) return [ab.name, null];
+  const l = list.absoluteBoundingBox;
+  const pop = ab.findOne(n => n.name.startsWith("Popover/"));
+  const trig = pop && ab.findOne(n => n.type === "INSTANCE" && (n.name === "Sort" || n.name === "Filter/" + pop.name.slice(8)));
+  const b = (n) => { const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
+  const popover = pop ? [pop.name, b(pop), trig ? [trig.name, b(trig)] : null] : null;
+  const hd = list.findOne(n => n.name === "List head");
+  if (!hd) return [ab.name, o.width, Math.round(l.x - o.x), Math.round(l.width), null, 0, [], popover];
+  const head = hd.children.map(c => [Math.round(c.absoluteBoundingBox.x - o.x), Math.round(c.width)]);
+  const bad = list.children.filter(r => r.name.startsWith("Row/")).flatMap(r => r.children.map((c, i) => [r.name, i, Math.round(c.absoluteBoundingBox.x - o.x), Math.round(c.width)]).filter(([, i, x, w]) => !head[i] || Math.abs(head[i][0] - x) > 1 || Math.abs(head[i][1] - w) > 1));
+  return [ab.name, o.width, Math.round(l.x - o.x), Math.round(l.width), head, list.children.filter(r => r.name.startsWith("Row/")).length, bad.slice(0, 5), popover];
+})`
+const { nav, cols, vcols, tips, titleTips, tasks, compBad, versions, lists } = evalJs(work, `({
+  lists: ${listCode},
   titleTips: ${titleTipsCode},
   tasks: ${taskCode},
   versions: ${versionsCode},
@@ -337,7 +361,7 @@ const { nav, cols, vcols, tips, titleTips, tasks, compBad, versions } = evalJs(w
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -388,6 +412,20 @@ for (const [name, w, h, panel, lists, aside] of versions) {
   if (px < lists[0] + lists[2] || px + pw !== aside[0] + aside[2] || py + ph > h - 16 || (py !== lists[1] && py + ph !== h - 16)) throw new Error(`${name}：浮层 ${panel}，中栏 ${lists}，右栏 ${aside}，画板 ${w}×${h}`)
 }
 log('版本历史浮层：' + versions.map(([n, , h, [px, py, pw, ph]]) => `${n} x ${px}–${px + pw}，y ${py}–${py + ph}（画板高 ${h}）`).join('；'))
+
+if (lists.length !== LIST_BOARDS.length) throw new Error(`task-list 列表实测只找到 ${lists.length} 张画板`)
+for (const [name, w, x, lw, head, n, bad, popover] of lists) {
+  if (x === undefined) throw new Error(`${name}：没有任务列表`)
+  if (x !== 32 || lw !== w - 64 || (head && (head.length !== TASK_COLUMNS.length || bad.length || (w === 1440 && head[0][1] !== 572))) || (LIST_DEFAULTS.includes(name) && !n)) throw new Error(`${name}：列表 x ${x} 宽 ${lw}，表头 ${JSON.stringify(head)}，行 ${n}，未对齐 ${JSON.stringify(bad)}`)
+  if (popover) {
+    const [pn, [px, py, pw], t] = popover
+    if (!t) throw new Error(`${name}：${pn} 没有找到触发按钮`)
+    const [, [tx, ty, tw, th]] = t
+    const aligned = t[0] === 'Sort' ? px + pw === tx + tw : px === tx
+    if (ty !== FILTER_TOP || py !== ty + th + POPOVER_GAP || !aligned) throw new Error(`${name}：${pn} ${JSON.stringify(popover)}，FILTER_TOP=${FILTER_TOP}`)
+  }
+}
+if (lists.length) log('task-list 列表：' + lists.map(([n, , x, lw, head, rows, , pop]) => `${n} x ${x} 宽 ${lw}${head ? `，名称列 ${head[0][1]}，${rows} 行各列与表头对齐` : '，无行'}${pop ? `，${pop[0]} 位于触发按钮下方 ${POPOVER_GAP}` : ''}`).join('；'))
 
 if (compBad.length) throw new Error(`Components 页布局：\n${compBad.join('\n')}`)
 log('Components 页：容器包住全部子项，分区与组件集变体互不重叠')

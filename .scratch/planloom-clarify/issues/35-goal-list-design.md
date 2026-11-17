@@ -21,3 +21,7 @@ HITL：设计 `goal-list`（`/goals`），按 map Notes「页面设计 ticket」
 3. [用户确认渠道与 MCP 确认依据](02-confirmation-channels.md) Q14：标记存在待确认提议的目标（05 Q11.9 示例：AI 经 MCP 恢复已暂停的「数据库专项」，该目标显示提议标记）；主导航「目标」徽标数量与之对应。
 
 本 ticket 须决定：列表中的进度表达。goal-detail 不显示整体百分比（[核心页面效果图](16-core-page-visuals.md)），是否同样适用于列表由本 ticket 决定。
+
+## Comments
+
+- 来自 [task-list 设计](34-task-list-design.md)：可复用 `task-list.mjs` 导出的 `filterBar`、`filter`、`sortButton`、`listTable`（表头与行逐列对齐，行状态用 `p` 传入：悬停 secondary 底、键盘焦点 ring 内描边、新建高亮 accent 底）、`optionsBox`（`Menu/Option` 浮层，在触发按钮下方 4px，筛选浮层左对齐、排序浮层右对齐；构建按 `FILTER_TOP` 实测）与 Components 页的 `Filter/Button`、`Menu/Option`、`Toast/Action`。列表中的状态徽标按 [状态徽标规范](../../../docs/design/frontend/status-badge.md) 用 Soft；默认范围、`status=all` 的 URL 约定、「清除筛选」保留排序、共享对象只计一次、「包含已归档」不起作用时的说明，可沿用 task-list 的做法。

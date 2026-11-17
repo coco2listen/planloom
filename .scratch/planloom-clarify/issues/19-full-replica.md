@@ -23,3 +23,6 @@ HITL：全部页面逐页定稿后（[其他页面效果图](18-other-page-visua
 ## Comments
 
 - 来自 [task-detail 设计](33-task-detail-design.md)：进入任务详情的入口只在 day-plan 画了一张悬停变体（右栏任务名称下划线与悬停说明）；同一规则适用于 day-review、day-draft 的计划项详情与计划外活动详情中的「关联任务」名称，只以规则表达、不重画已确认画板，一致性收口时核对规则覆盖即可。对 day-plan 页运行 `check-overlaps` 时，该变体会多出 1 条 `parent-overflow critical · Title / Title row` 与 2 条相关报告，是下划线被算进文字范围的误报（与删除线同类；去掉下划线后消失、节点边界不变），见 ticket 33 检查点 1。
+- 来自 [task-list 设计](34-task-list-design.md)：`Switch` 的组件说明仍写「用于草稿页「显示差异」」，task-list 筛选栏的「包含已归档」也用它；改说明会改变已确认的 Components 像素，所以留到 Components 审查时统一更新组件说明。
+- 来自 [task-list 设计](34-task-list-design.md)：新增跨页规则 [状态徽标规范](../../../docs/design/frontend/status-badge.md)（列表类页面的状态徽标用 Soft，详情页保留 Solid，色调语义一致）。`Badge` 组件说明仍写「Sm 用于列表与卡片内，Md 用于页头」，没有写 Soft / Solid 的分工；改说明会改变已确认的 Components 像素，留到 Components 审查时与 `Switch` 说明一并更新。一致性收口时核对各列表类页面是否遵循该规范。
+- 来自 [task-list 设计](34-task-list-design.md)：`Tooltip` 组件说明仍只写缩略时间轴的用法；task-detail 的任务名称悬停与 task-list 的「不可排程」说明（悬停或键盘聚焦徽标时显示）也用它，Components 审查时与 `Switch`、`Badge` 说明一并更新。

@@ -38,12 +38,13 @@
       "title": "设计"
     },
     "docs/design/frontend": {
-      "description": "前端页面的效果图提示词，以及跨页布局滚动与执行时段冲突反馈规范。",
+      "description": "前端页面的效果图提示词，以及跨页布局滚动、执行时段冲突反馈与状态徽标规范。",
       "index": "docs/design/frontend/INDEX.md",
       "items": [
         "docs/design/frontend/prompts/INDEX.md",
         "docs/design/frontend/execution-segment-conflict.md",
-        "docs/design/frontend/page-layout.md"
+        "docs/design/frontend/page-layout.md",
+        "docs/design/frontend/status-badge.md"
       ],
       "title": "前端设计"
     },
@@ -78,7 +79,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "4a1ae01f9b6d14e1ef60ff110a5fe31c0b92c36a6e68922e7ae1292b8048ab3a",
+      "sha256": "b5aee418683d37eef9aec7ff0bc1308908bb00ac4163c4337cd1a59cce9e1826",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -214,7 +215,7 @@
       "description": "用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "532e3f69bc152e1e4fcf32a320d70427f8fa260af431e5d4d9ca215c5b6d98bf",
+      "sha256": "dd833a48b7f67d87d55678ad68f46a0b0326b61ff2539cfc00278d6cb1a96c91",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -230,7 +231,7 @@
       "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a1b32546070e40dc41f88f33dc2539d296eede24a19e186021d081c2ddad8ce5",
+      "sha256": "4471673984d9415debca2bdd92f5c180462043c13ac4373bb3a498797ff9aec2",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -238,7 +239,7 @@
       "description": "逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "4dd8ed28252a4168a7294a74f1aec72360b10c4e4abc743c1811474ba1826dca",
+      "sha256": "644f57e9d9a21b3ac9b5dfb0ee91c35d9e1a6072c1d3214e27ae38d0134f0525",
       "title": "20: 契约对账与冻结",
       "type": "md"
     },
@@ -342,7 +343,7 @@
       "description": "设计任务详情页：可改字段与生命周期操作、历史归属更正、子任务与依赖、执行投入、复习序列，以及从日计划跳转与返回的方式。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a80df96647612dc6f9f26dc11d1886df3f2c268ab2335d61fb5d2c3d4bc303aa",
+      "sha256": "3c8230d5111237b2b2f6455b314c168c76ed2a830a10fb5fb4a4e65ce918ae50",
       "title": "33: task-detail 设计",
       "type": "md"
     },
@@ -350,7 +351,7 @@
       "description": "设计任务列表页的筛选、排序、归档隐藏与新建独立任务，首次引入列表与筛选组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b19f7cb23ddea7a9676be06d0d8ec8c56e7be1c119f0749ac46c08fa546f0c11",
+      "sha256": "d0076dc4a615a07f6c59aaae97e2c1d7fee1445b7bf3858356e7dc501adb3cf9",
       "title": "34: task-list 设计",
       "type": "md"
     },
@@ -358,7 +359,7 @@
       "description": "设计目标列表页的状态与归档筛选、进度表达和待确认提议标记，复用任务列表组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9da4d1948c3484471b1e5db540a028295ae55d7545b0e562aa93ba55bbb9a5de",
+      "sha256": "79765e14a48673e544ff89ed103b8965b0dd9c3cc46617c65d7e7bbf03fa0ec9",
       "title": "35: goal-list 设计",
       "type": "md"
     },
@@ -434,11 +435,19 @@
       "title": "44: check-overlaps 按画板范围",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/45-tall-board-export.md": {
+      "description": "让设计检查工具导出超过 headless 内存上限的高画板（如 Components）：整张 2 倍表面按条缩小、与 CLI 导出逐字节相同，并给 compare-boards 增加基线范围比对的工具 ticket。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "9ac2504a2f48df7072d77505d563593fde65caa842513c57794757eb3f87ecf5",
+      "title": "45: 过高画板分段导出",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2ea2bc265408db14bd043a045a5bf849c3cd66b895df59d226c3f6fe4fb35cc4",
+      "sha256": "aa64cf3d182a593eaaf61f9c57566fb166c8b7f7a4b563a9956b7640d4069d36",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -600,6 +609,14 @@
       "parsed": true,
       "sha256": "d5bc2fbbf2ed61f9ab1eb6a2c3b8ffabdcbb47e0d7e94b327ad77a14cb799f32",
       "title": "goal-detail 效果图提示词",
+      "type": "md"
+    },
+    "docs/design/frontend/status-badge.md": {
+      "description": "列表类页面与对象详情页之间状态徽标的跨页规则：列表用 Badge Soft、详情页页头保留 Solid、色调语义一致，警告类标记仍用 Warning。",
+      "index": "docs/design/frontend/INDEX.md",
+      "parsed": true,
+      "sha256": "6fe7321371f64e621032aae2a15103fb0ffc1cff2367864fbb15bfba45d3d197",
+      "title": "状态徽标规范",
       "type": "md"
     },
     "docs/engineering/code-structure.md": {

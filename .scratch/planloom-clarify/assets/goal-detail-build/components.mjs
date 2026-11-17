@@ -919,6 +919,81 @@ function diffMarker() {
   )
 }
 
+// 列表筛选栏（ticket 34 task-list，goal-list 复用）：筛选按钮、已生效的筛选标签与排序
+function filterButton() {
+  const look = (kind, on, s) => {
+    const ring = s === 'Focus' ? [{ color: hex('ring'), weight: 2, align: 'outside' }] : undefined
+    if (s === 'Disabled') return { bg: kind === 'Sort' ? undefined : col('disabled'), fg: 'subtle-foreground' }
+    if (kind === 'Sort') return { bg: s === 'Hover' ? col('secondary') : undefined, fg: 'foreground-soft', strokes: ring }
+    if (on) return { bg: col('accent'), stroke: col('primary'), fg: 'accent-foreground', strokes: ring }
+    return { bg: s === 'Hover' ? col('secondary') : col('card'), stroke: col('border-strong'), fg: 'foreground-soft', strokes: ring }
+  }
+  const kids = []
+  for (const [kind, on] of [['Filter', 'False'], ['Filter', 'True'], ['Sort', 'False']])
+    for (const s of ['Default', 'Hover', 'Focus', 'Disabled']) {
+      const l = look(kind, on === 'True', s)
+      kids.push(
+        Comp(
+          `Kind=${kind}, Active=${on}, State=${s}`,
+          { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 32, pl: kind === 'Sort' ? 10 : 12, pr: on === 'True' ? 4 : 10, rounded: rad('md'), bg: l.bg, stroke: l.stroke, strokes: l.strokes },
+          T(kind === 'Sort' ? '排序：期限' : on === 'True' ? '状态：待办' : '筛选', { size: 'sm', weight: on === 'True' ? 500 : 400, color: l.fg, prop: 'label', name: 'Label' }),
+          Icon('chevron-down', 14, s === 'Disabled' ? 'subtle-foreground' : on === 'True' ? 'accent-foreground' : 'muted-foreground'),
+          on === 'True' ? Frame({ name: 'Separator', w: 1, h: 16, bg: col(s === 'Disabled' ? 'border-strong' : 'primary') }) : null,
+          on === 'True' ? Frame({ name: 'Remove', flex: 'row', items: 'center', justify: 'center', w: 24, h: 24, rounded: rad('sm') }, Icon('x', 14, s === 'Disabled' ? 'subtle-foreground' : 'accent-foreground')) : null,
+        ),
+      )
+    }
+  return section(
+    'Filter/Button',
+    '列表筛选栏（F20）：Filter 未生效时为白底细边框的「维度名 + 下拉箭头」，点击打开该维度的选项浮层；生效后为 accent 底、主色边框，标签写「维度：所选值」（多个值用顿号，超过两个写「等 N 个」），右侧「×」单独移除该条件（键盘可聚焦，读作「移除筛选：维度」）。Sort 为无边框的「排序：方式」。Focus 同时表示键盘焦点与浮层打开；Disabled 用于服务不可用（07 Q8）。高 32，圆角 radius/md，文字 13；空间不足时整栏换行，不缩小字号。同一维度多选为 OR，不同维度为 AND；筛选只改变查询范围，不改变对象状态。',
+    Set('Filter/Button', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '筛选' }], w: 1180 }, kids),
+  )
+}
+
+// 筛选与排序浮层的选项（ticket 34）：Multi 为复选框（同一维度多选，OR），Single 为单选对勾（期限、开始情况、排序）
+function menuOption() {
+  const kids = []
+  for (const kind of ['Multi', 'Single'])
+    for (const on of ['True', 'False'])
+      for (const s of ['Default', 'Hover']) {
+        const box = kind === 'Multi'
+          ? Frame({ name: 'Checkbox', flex: 'row', items: 'center', justify: 'center', w: 16, h: 16, rounded: rad('xs'), bg: on === 'True' ? col('primary') : col('card'), stroke: on === 'True' ? undefined : col('border-strong'), strokeWidth: 1.5 }, on === 'True' ? Icon('check', 12, 'primary-foreground') : null)
+          : Frame({ name: 'Check', flex: 'row', items: 'center', justify: 'center', w: 16, h: 16 }, on === 'True' ? Icon('check', 16, 'primary') : null)
+        kids.push(
+          Comp(
+            `Kind=${kind}, Checked=${on}, State=${s}`,
+            { flex: 'row', items: 'center', gap: 8, w: 220, h: 32, px: 8, rounded: rad('sm'), bg: s === 'Hover' ? col('secondary') : undefined },
+            box,
+            T('选项', { size: 'base', color: 'foreground', prop: 'label', name: 'Label', w: 'fill' }),
+          ),
+        )
+      }
+  return section(
+    'Menu/Option',
+    '筛选与排序浮层中的选项：容器同 Menu/Item（白底、radius/md、细边框、内边距 4），在触发按钮下方 4px、左缘对齐（排序菜单右缘对齐）。Multi 为复选框，勾选立即生效、浮层保持打开；Single 为单选对勾，选择后关闭浮层。键盘：方向键移动高亮（与 Hover 相同），空格或回车勾选，Esc 关闭并把焦点还给触发按钮。',
+    Set('Menu/Option', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '选项' }] }, kids),
+  )
+}
+
+// 带操作的成功提示（ticket 34）：外观同 Toast，右侧一个 Link
+function toastAction() {
+  return section(
+    'Toast/Action',
+    '带一个操作的成功提示：外观与位置同 Toast，右侧为 Link（如新建的任务不在当前筛选结果中时的「查看」）。停留时间比 Toast 长，鼠标悬停或键盘聚焦时不自动隐藏；只放一个与提示直接相关的操作。',
+    Set(
+      'Toast/Action',
+      { properties: [{ id: 'text', name: 'Text', type: 'TEXT', defaultValue: '已完成' }, { id: 'action', name: 'Action', type: 'TEXT', defaultValue: '查看' }] },
+      Comp(
+        'Tone=Success',
+        { flex: 'row', items: 'center', gap: 8, w: 'hug', h: 40, pl: 14, pr: 10, rounded: rad('md'), bg: col('card'), stroke: col('border-strong') },
+        Icon('circle-check', 16, 'success-foreground'),
+        T('已完成', { size: 'base', prop: 'text', name: 'Text' }),
+        Frame({ name: 'Action', flex: 'row', items: 'center', w: 'hug', h: 24, px: 4 }, T('查看', { size: 'sm', color: 'primary', prop: 'action', name: 'Label' })),
+      ),
+    ),
+  )
+}
+
 const SECTION_TITLES = {
   colorTokens: 'Tokens/Color', typeTokens: 'Tokens/Typography', shapeTokens: 'Tokens/Radius & Spacing', button: 'Button', iconButton: 'IconButton',
   badge: 'Badge', navItem: 'Nav/Item', connection: 'Status/Connection', topBar: 'Shell/TopBar', phaseNode: 'Phase/Node', segment: 'Progress/Segment',
@@ -927,7 +1002,7 @@ const SECTION_TITLES = {
   dialogConfirm: 'Dialog/Confirm', dialogParts: 'Dialog/Parts', popover: 'Popover/Panel',
   execStatus: 'Exec/Status', timerButton: 'Timer/Button', chipToggle: 'Chip/Toggle', saveStatus: 'Status/Save',
   alertInline: 'Alert/Inline', tooltip: 'Tooltip', categoryTag: 'Tag/Category',
-  todayPill: 'Pill/Today', toggleSwitch: 'Switch', diffMarker: 'Diff/Marker',
+  todayPill: 'Pill/Today', toggleSwitch: 'Switch', diffMarker: 'Diff/Marker', filterButton: 'Filter/Button', menuOption: 'Menu/Option', toastAction: 'Toast/Action',
 }
 export const SECTIONS = [
   ['tokens-color', colorTokens],
@@ -966,5 +1041,8 @@ export const SECTIONS = [
   ['today-pill', todayPill],
   ['switch', toggleSwitch],
   ['diff-marker', diffMarker],
+  ['filter-button', filterButton],
+  ['menu-option', menuOption],
+  ['toast-action', toastAction],
 ]
 for (const [, fn] of SECTIONS) fn.sectionName = `Section/${SECTION_TITLES[fn.name]}`
