@@ -84,6 +84,7 @@ AFK 复现：用 openpencil CLI 在 docs/design/frontend/planloom.fig 中复现�
 - 2026-11-16 用户确认：编辑型浮层与表单弹窗的未保存内容保护采用「拦截误操作、主动关闭直接放弃」（新增变体「阶段详情浮层 编辑 有未保存修改」）；浮层与弹窗的交互行为以组件说明为规格，到实现阶段用 Playwright 验收（已记入 [自主实现规则与交付切片](22-afk-rules-and-slices.md) Comments）。用户确认本版设计并同意关闭。
 - 2026-11-16 来自 [day-draft 状态变体](29-day-draft-state-variants.md) 的用户决定：「组件边界」中「表单弹窗不套用 Dialog/Confirm」有一个有限例外。弹窗的主要目的是确认一项业务操作、且只需要一个简单的选填字段时，可以在 Dialog/Confirm 中直接收集该字段，例如「拒绝这份草稿？」中选填的拒绝理由。复杂表单仍须使用独立的表单弹窗，规则不因此放宽。
 - 2026-11-17 定稿后用户要求修改版面（与 [task-detail 设计](33-task-detail-design.md) 一致）：页头（面包屑、名称与状态、管理操作、元信息行）横跨主栏与右栏，去掉右内边距 14，管理操作右缘对齐右栏右缘（x 1408）；页头下方两栏顶端对齐（y 176），主栏内容位置不变，右栏下移 108。加载中、空目标变体的页头同样横跨两栏。变更历史浮层仍按「底边停在『查看全部』上方」定位（锚点 920），「查看全部」已在 1440×900 视口外，浮层按侧边浮层规则夹在视口内（底边 884）。`build.mjs` 的两栏实测加入 goal-detail（页头 x 32、宽为画板宽 − 64、在两栏之上）。评审图 [goal-detail-review](../assets/goal-detail-review/) 中的 17 张变体、`goal-detail-1366-full.png` 与 `exports/goal-detail-1440.png`、`goal-detail-1366.png` 已重新导出。定稿检查（完整重建，与提交 `2d11208` 比较）：129 张画板中 109 张逐像素一致，不一致的 20 张都是 goal-detail 页画板（局部状态汇总板不变）；其他页面的导出图逐字节不变；全量 `check-text` 文字缺失 0、字体合规；`lint-diff` 差异全部在 goal-detail 页，错误仍为 76 条；`analyze` 不变；`check-overlaps` 中没有覆盖层的画板报告数与改动前相同。
+- 2026-11-17 用户确认上述 goal-detail 版面修改，定稿。
 
 ## Answer
 
