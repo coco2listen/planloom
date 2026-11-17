@@ -1,5 +1,5 @@
 // task-detail 页面画板（task-detail 设计 ticket 33）。版面沿用 goal-detail：32 + 912 + 24 + 440 + 32，左栏为主栏，右栏吸附（页面布局与滚动规范）。
-// 用户决定：左栏为页头 → 完成标准与执行详情 → 子任务与依赖（只读）→ 执行历史；右栏为投入 → 目标归属与可排程 → 复习 → 任务属性 → 变更历史。
+// 用户决定：页头横跨两栏（2026-11-17 定稿后修改）；左栏为完成标准与执行详情 → 子任务与依赖（只读）→ 执行历史，右栏为投入 → 目标归属与可排程 → 复习 → 任务属性 → 变更历史，两栏顶端对齐。
 // 结构关系（目标归属、父子结构、依赖）在 Web 只读，由 Goal Planning 对话维护（05 Q12.2、02 Q6）；「是否已开始」由执行事实派生（05 Q8）。
 // 示例任务为待办的「刷 MySQL 面试题」，11-16 的执行数据与 day-plan 默认页面一致；状态变体另用「MySQL 索引原理」（已完成，复习序列与 day-plan 的
 // 「复习 · 第 2 轮」一致）、子任务「索引与 B+ 树（第 1–15 题）」与独立任务「整理电脑文件」（05 Q7.5）。其余数据为示例（不是需求事实），见 ticket 33 Comments。
@@ -169,7 +169,7 @@ function header() {
   const h = HEADER[S.status ?? D.status]()
   const crumbs = S.from === 'day' ? ['日计划 · 11月16日'] : D.crumbs
   return Frame(
-    { name: 'Task header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4, pr: 14 },
+    { name: 'Task header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4 },
     row(
       'Breadcrumb',
       { gap: 6 },
@@ -407,7 +407,7 @@ function changeHistory() {
 }
 
 // ---------- 画板 ----------
-// st：task（任务数据，默认「刷 MySQL 面试题」）、from（'day' 表示从日计划进入）、status、started、banner、offline、connection、
+// st：task（任务数据，默认「刷 MySQL 面试题」）、from（'day' 表示从日计划进入）、status、started、banner、offline、connection、header（页头替换）、
 // before / after / depNote（依赖区替换）、links / schedulable（归属区替换）、review、changes、main / aside（整栏替换）、overlay
 export function taskDetail({ width, height, name, st = {} }) {
   D = st.task ?? MYSQL
@@ -415,10 +415,15 @@ export function taskDetail({ width, height, name, st = {} }) {
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
     Inst('Shell/TopBar', { Page: 'tasks', Connection: st.connection ?? 'Connected', GoalCount: 'Shown', w: 'fill' }),
+    // 页头横跨主栏与右栏（2026-11-17 用户决定），两栏在页头下方顶端对齐；提示条仍在主栏顶部
     Frame(
-      { name: 'Body', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
-      Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, st.main ?? [header(), st.banner, details(), structure(), executionHistory()]),
-      Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, st.aside ?? [investment(), attribution(), review(), attributes(), changeHistory()]),
+      { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
+      st.header ?? header(),
+      Frame(
+        { name: 'Workspace', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug' },
+        Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, st.main ?? [st.banner, details(), structure(), executionHistory()]),
+        Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, st.aside ?? [investment(), attribution(), review(), attributes(), changeHistory()]),
+      ),
     ),
     st.overlay ? overlay(width, height, st.overlay) : null,
   )
@@ -558,8 +563,8 @@ const UNSCHEDULABLE = {
   schedulable: ['warn', '不可排程：2 条归属路径都无效（两个目标均已暂停）。已在计划中的计划项保留，并显示不可排程警告。'],
 }
 
+const loadingHeader = () => Frame({ name: 'Task header', flex: 'col', gap: 12, w: 'fill', h: 'hug', pl: 4, pt: 4 }, sk(120), sk(260, 'Line', 24), sk(320))
 const loadingMain = () => [
-  Frame({ name: 'Task header', flex: 'col', gap: 12, w: 'fill', h: 'hug', pl: 4, pt: 4 }, sk(120), sk(260, 'Line', 24), sk(320)),
   card('Execution details', { gap: 12 }, sk(160), sk('fill'), sk('fill'), sk(360)),
   card('Structure', { gap: 12 }, sk(120), sk('fill', 'Block', 36), sk('fill', 'Block', 36), sk('fill', 'Block', 36)),
   card('Execution history', { gap: 12 }, sk(100), sk('fill', 'Block', 56), sk('fill', 'Block', 56)),
@@ -603,7 +608,7 @@ const VARIANT_LIST = [
   ['永久删除预览', { task: FILES, overlay: { kind: 'dialog', content: deletePreviewDialog() } }],
   ['永久删除结果 快照残留', { task: FILES, overlay: { kind: 'dialog', content: deleteResidueDialog() } }],
   ['更正历史归属', { overlay: { kind: 'dialog', content: correctionDialog() } }],
-  ['加载中', { main: loadingMain(), aside: loadingAside() }],
+  ['加载中', { header: loadingHeader(), main: loadingMain(), aside: loadingAside() }],
   ['服务不可用', { connection: 'Unavailable', offline: true, banner: alert('Danger', '无法连接本地服务。以下数据可能已过期，修改已暂停；连接恢复后会重新读取。') }],
 ]
 
