@@ -301,7 +301,7 @@
       "description": "已定稿 day-plan 的 25 张状态变体：空状态与草稿入口、过去与未来日期、未结束计时、作息未配置、不可排程、连接与保存状态、同字段冲突、复习与生活计划项、各类确认与表单弹窗；day-plan 达到页面确认标准。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "13197f6071e914b4771fc724c1bbe7817abb06c7e8bf860dd0b8b5d113d933a7",
+      "sha256": "2d7f0395ef304d97920d05407c4ccfa081305ca3c03708aece9b05051f00883e",
       "title": "28: day-plan 状态变体",
       "type": "md"
     },

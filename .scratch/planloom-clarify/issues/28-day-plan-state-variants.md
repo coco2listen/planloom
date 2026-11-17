@@ -114,6 +114,7 @@ HITL：在 `docs/design/frontend/planloom.fig` 的 `day-plan` 页，按 [day-pla
   - 未实现的真实交互：以上全部是静态状态画板。悬停、点击定位、下拉展开、计时走字、自动保存与重试、弹窗的打开关闭动效、Esc 与点击外部、焦点锁定与恢复、提交防重只写在画板与组件说明中；没有配置 OpenPencil 原型交互（Behaviours/Preview 未验证），由实现阶段的 Playwright 验收。
   - 尚未完成：用户逐张视觉验收 25 张画板；验收通过前 ticket 保持 `claimed`，不更新 map，不提交最终版本。
 - 2026-11-16 用户定稿：25 张状态变体逐张验收通过。
+- 2026-11-16 来自 [day-review 设计](31-day-review-design.md) 用户决定 2：06 Q24 的计划外活动复习达标入口由 day-plan 与 day-review 共用。本 ticket 已确认的「记录计划外活动」表单（第 18 张）没有「标记为复习」与复习轮次字段，计划外活动行也不能选中、没有详情；这些增补（计划外活动的选中与详情、表单的「标记为复习」与轮次选择、复习已达标状态）在 [day-review 状态变体](42-day-review-state-variants.md) 中作为 day-plan 新增变体设计，已确认画板不变。
 
 ## Answer
 
