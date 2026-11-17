@@ -334,7 +334,7 @@
       "description": "设计日计划的版本历史与比较覆盖层，决定它与 Popover/Panel 侧边面板规范的统一方式和版本比较对象。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "218cd9e76f887bf183ab915e9dcf151cb47af71a765fb022ca307f0454880633",
+      "sha256": "abaff5c35987d4d0dc1b59205d8a246a00517c557dcb2d23ba56b4e30041a9f9",
       "title": "32: day-versions 设计",
       "type": "md"
     },
@@ -426,11 +426,19 @@
       "title": "43: 构建与检查提速",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/44-check-overlaps-board-scope.md": {
+      "description": "给 check-overlaps 增加按画板范围输出（--boards、--changed）并按画板归组汇总，供页面设计 ticket 只检查改动过的画板。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "58ecfcbf1a0804ce12ae34af62f87fdaff1287427ee8fdffda65f502d58748da",
+      "title": "44: check-overlaps 按画板范围",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3b17a5f4f5b346bd646b21afceea7785a128067949b6bbe5f8efba4c7acc6cc6",
+      "sha256": "ac08e32b6191b00105eeade62d8e734dafda396ad0e51e67764982fe358340fe",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
