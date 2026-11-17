@@ -1,9 +1,17 @@
-# 19: 全部页面复现与验收
+# 19: 跨页一致性收口
 
 Type: task
 Status: open
-Blocked by: 18
+Blocked by: 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
 
 ## Question
 
-在 OpenPencil 中完成全部页面，复用组件，补齐交互状态（空、加载、保存失败、同字段冲突、未记录等）与 1366×768 布局，交用户确认定稿。
+HITL：全部页面逐页定稿后（[其他页面效果图](18-other-page-visuals.md) Answer 的页面设计 ticket，以及它们拆出的状态变体 ticket），对 `docs/design/frontend/planloom.fig` 做最后一轮跨页检查，交用户确认后达成 map Destination 中的「全部页面设计已确认」。
+
+1. 令牌统一：[day-plan 设计](26-day-plan-design.md) Answer 中 day-plan 页面级令牌 `color/page-day-background`、`color/page-day-border` 与共享令牌 `background`、`border` 暂时共存，是否统一须另行决定；在本 ticket 决定，统一时同步 `tokens/theme.css`，并重新确认受影响画板的基线。
+2. Components 页审查：重复或未使用的组件、命名、组件说明与令牌说明是否与各页实际用法一致。
+3. 全局元素一致：主导航（当前项、「目标」「规则与决策」待确认数量徽标、连接状态、设置）在各页一致；`/setup` 与 `snapshot` 不显示主导航。
+4. 永久删除结果：goal-detail 与 task-detail 的永久删除结果都显示快照残留警告（[HTML 快照与本地服务](07-snapshot-and-service.md)）。
+5. 覆盖核对：sitemap 中每个画板都有 1440×900 与 1366×768 默认画板与导出图，以及已确认的状态变体；全量运行 `check-text`、`check-overlaps`、`lint`、`analyze` 并汇总。
+
+原题「全部页面复现与验收」（补齐交互状态与 1366×768 布局）已由逐页的页面设计 ticket 承担，本 ticket 只做跨页收口。

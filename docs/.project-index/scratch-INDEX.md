@@ -38,8 +38,8 @@
 - [15: API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md)：用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。
 - [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：用户确认 goal-detail 效果图为视觉方向（顶部居中导航、待确认变更占左栏等以图片为准），Comments 汇集三个核心页面的设计输入。
 - [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。
-- [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：基于核心页面与设计规范，在 OpenPencil 中逐页设计并确认其余页面（含 HTML 快照），视觉被否定时退回 ChatGPT 出图。
-- [19: 全部页面复现与验收](../../.scratch/planloom-clarify/issues/19-full-replica.md)：在 OpenPencil 中完成全部页面，补齐交互状态与 1366×768 布局并定稿。
+- [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：把其余 11 个画板拆成逐页设计 ticket，按组件复用顺序串行、状态变体按需拆出，并把全部页面复现收窄为跨页一致性收口。
+- [19: 跨页一致性收口](../../.scratch/planloom-clarify/issues/19-full-replica.md)：全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航与各页两种宽度画板并全量运行导出检查。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
 - [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。
 - [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
@@ -51,4 +51,15 @@
 - [28: day-plan 状态变体](../../.scratch/planloom-clarify/issues/28-day-plan-state-variants.md)：已定稿 day-plan 的 25 张状态变体：空状态与草稿入口、过去与未来日期、未结束计时、作息未配置、不可排程、连接与保存状态、同字段冲突、复习与生活计划项、各类确认与表单弹窗；day-plan 达到页面确认标准。
 - [29: day-draft 状态变体](../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md)：已定稿 day-draft 的 19 张状态变体：可发布与发布确认、版本变化重新审核、拒绝确认、过期只读、差异关闭与从未被 AI 更新、不可排程与作息未配置、新增与编辑表单、裁决标记、同字段冲突、连接与保存状态、加载中；day-draft 达到页面确认标准。
 - [30: Components 组件集布局溢出修复](../../.scratch/planloom-clarify/issues/30-components-layout-overflow.md)：修复 Components 页 Field/Input 等组件集自动换行后容器高度不增长、内容压住下一分区的问题，以及 Dialog/Confirm 无页脚说明时按钮靠左的缺陷，并排查同类问题，保持组件与实例关系。
+- [31: day-review 设计](../../.scratch/planloom-clarify/issues/31-day-review-design.md)：在 OpenPencil 中设计复盘页：复盘确认两态、未结束计时提醒、执行事实核对与修正，并决定计划外活动复习达标的入口。
+- [32: day-versions 设计](../../.scratch/planloom-clarify/issues/32-day-versions-design.md)：设计日计划的版本历史与比较覆盖层，决定它与 Popover/Panel 侧边面板规范的统一方式和版本比较对象。
+- [33: task-detail 设计](../../.scratch/planloom-clarify/issues/33-task-detail-design.md)：设计任务详情页：可改字段与生命周期操作、历史归属更正、子任务与依赖、执行投入、复习序列，以及从日计划跳转与返回的方式。
+- [34: task-list 设计](../../.scratch/planloom-clarify/issues/34-task-list-design.md)：设计任务列表页的筛选、排序、归档隐藏与新建独立任务，首次引入列表与筛选组件。
+- [35: goal-list 设计](../../.scratch/planloom-clarify/issues/35-goal-list-design.md)：设计目标列表页的状态与归档筛选、进度表达和待确认提议标记，复用任务列表组件。
+- [36: schedule 设计](../../.scratch/planloom-clarify/issues/36-schedule-design.md)：设计作息页：周模板与作息例外、未配置状态、活动标签及其颜色分配、专注休息与复习间隔、修改生效预览。
+- [37: rules 设计](../../.scratch/planloom-clarify/issues/37-rules-design.md)：设计规则与决策页：规则正文与适用范围编辑、停用恢复、待确认提议与只读决策区。
+- [38: stats 设计](../../.scratch/planloom-clarify/issues/38-stats-design.md)：设计统计页：按日周月与目标或类别统计四种投入口径、不完整周期与未计入时段提示，首次引入图表组件。
+- [39: settings 设计](../../.scratch/planloom-clarify/issues/39-settings-design.md)：设计设置页：业务日界与时区修改预览、快照区、运行配置与启动方式状态、AI 集成安装状态与入口。
+- [40: setup 设计](../../.scratch/planloom-clarify/issues/40-setup-design.md)：设计全屏初始化引导页：三种目录状态的处理、默认路径、接续与中断恢复，以及初始化进度与失败状态。
+- [41: snapshot 设计](../../.scratch/planloom-clarify/issues/41-snapshot-design.md)：设计离线 HTML 只读快照：按闭合清单的页头与日期分区内容、隐私提示和自包含约束。
 <!-- project-index:end -->

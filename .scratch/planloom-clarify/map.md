@@ -16,6 +16,7 @@ Labels: wayfinder:map
 - 页面确认标准：以 OpenPencil 导出图 `docs/design/frontend/exports/<page>-<宽度>.png` 获用户确认为准（ChatGPT 效果图只是设计输入，不作定稿依据）；`docs/design/frontend/planloom.fig` 中有 1440×900 与 1366×768 画板及空、加载、保存失败、同字段冲突等状态变体；组件全部来自 Components 页；确认记录写在对应 ticket 的 `## Answer`。HTML 只读快照按页面对待，走完整设计流程。
 - 设计方法：只有先行页面 `goal-detail` 经 ChatGPT 出图定方向（agent 写提示词到 `docs/design/frontend/prompts/<page>.md`，用户手动出图，存为 `docs/design/frontend/reference/<page>-vN.png`），复现后提取 Components 页与令牌；之后的页面由 agent 直接在 OpenPencil 中用 Components 设计，导出图交用户确认。某页导出图的视觉质量被用户整体否定时，该页退回 ChatGPT 出图（届时为该页写提示词，上传 Components 导出图作参考）。`day-plan`、`day-draft` 的 v1 提示词已删除，只保留在提交 `be43f6d` 中供参考。
 - `planloom.fig` 只由 [goal-detail-build](assets/goal-detail-build/) 从零重建（必须 `--out`，会覆盖脚本之外的内容）；后续页面扩展该脚本，在 `build.mjs` 的 `PAGES` 中登记（[day-plan 设计](issues/26-day-plan-design.md) 用户决定）。改动后先与重建前的导出图逐像素比对，回查已确认画板；导出后都要运行 `docs/design/frontend/tools/check-text.mjs` 与 `check-overlaps.mjs`（只对删除线设精确例外，见 [day-draft 设计](issues/27-day-draft-design.md)）。
+- 页面设计 ticket（[day-review 设计](issues/31-day-review-design.md) 至 [snapshot 设计](issues/41-snapshot-design.md)，拆分见 [其他页面效果图](issues/18-other-page-visuals.md)）：按 `Blocked by` 链串行，不得并行（都修改 `build.mjs` 并从零重建 `planloom.fig`）。每个 ticket 先设计默认页面（1440×900 与 1366×768，导出 `exports/<slug>-<宽度>.png`），缺少的组件与令牌先补进 Components 页并重新导出 `tokens/theme.css`；默认页面确认后决定状态变体是否在本 ticket 内完成。从页面 ticket 拆出的任何 ticket（状态变体或分区续作）都插入串行链：状态变体仿照 [day-plan 状态变体](issues/28-day-plan-state-variants.md) 写明待搭建清单与依据；拆出的 ticket 加进下一个页面 ticket 与 [跨页一致性收口](issues/19-full-replica.md) 的 `Blocked by`。
 - 产物位置：设计 `docs/design/frontend/`（`prompts/`、`reference/`、`exports/`、`planloom.fig`、`tokens/`、`tools/`：PingFang SC 预加载的 `openpencil.sh` 与导出后文字完整性检查 `check-text.mjs`、重叠检查 `check-overlaps.mjs`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
 - Skill 与 MCP 的评估、回归与验收只用真实 Codex 客户端（`codex exec --json`），不用 Claude Code 或 Anthropic API 作为执行器；Claude Code 只保留安装支持，兼容性标记 Unverified（[技术选型确认](issues/13-tech-selection.md) 第四轮 Q29、第五轮 Q30）。
@@ -48,10 +49,11 @@ Labels: wayfinder:map
 - [day-plan 状态变体](issues/28-day-plan-state-variants.md)：25 张变体定稿，day-plan 达到页面确认标准；无选中对象时不显示右栏，过去业务日计划层冻结、未来日期只开放备注，断连与不可靠的服务异常禁用提交，同字段冲突时保存状态区分「其他修改已保存」与待解决字段（`Status/Save` Conflict）；作息未配置示例与过去日期隐藏作息例外入口只是展示约定。
 - [day-draft 状态变体](issues/29-day-draft-state-variants.md)：19 张变体定稿，day-draft 达到页面确认标准；发布前弹确认，版本变化时在弹窗内要求重新审核；过期草稿只读；裁决标记按修订推导、措辞中性；草稿同字段冲突按计划项字段检测，在表单内二选一；AI 取舍理由的容量为快照，标「AI 更新时 / 生成时」。
 - [Components 组件集布局溢出修复](issues/30-components-layout-overflow.md)：组件集在渲染后固定坐标与尺寸，避开 0.16.0 打开文件时重排变体却不重算尺寸的问题；Dialog/Confirm 与 Popover/Panel 页脚整体靠右，不依赖说明占位；构建实测 Components 容器包含与不重叠；已确认画板中只有「计时中改为已完成」的按钮改为靠右，已获确认。
+- [其他页面效果图](issues/18-other-page-visuals.md)：其余 11 个画板各建一个页面设计 ticket，按组件复用顺序串行（day-review → day-versions → task-detail → task-list → goal-list → schedule → rules → stats → settings → setup → snapshot），状态变体由各页按需拆出；[全部页面复现与验收](issues/19-full-replica.md) 收窄为跨页一致性收口。
 
 ## Not yet specified
 
-- 核心页面以外各页面的交互细节，会在其他页面设计阶段暴露，届时可能衍生新的 grilling ticket。
+- 各页面的状态变体 ticket：由对应页面设计 ticket 在默认页面确认后按需拆出；设计中暴露的交互细节也可能衍生新的 grilling ticket。
 - MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据：数据库结构已定稿（[schema.md](../../docs/design/database/schema.md)），形状还要等 API 草案完成后才能确定。
 
 ## Out of scope
