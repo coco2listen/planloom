@@ -36,7 +36,7 @@ export const confirmDialog = ({ title, desc, note, size = 'Default', body, actio
     ),
   )
 export const fact = (Label, Text) => Inst('Dialog/Fact', { State: 'Default', Label: Label ?? '', ShowLabel: Boolean(Label), Text, w: 'fill' })
-const groups = (rows, { counts = true } = {}) =>
+export const groups = (rows, { counts = true } = {}) =>
   Frame(
     { name: 'Groups', flex: 'col', w: 'fill', h: 'hug' },
     rows.flatMap(([Label, items, toggle], i) => [
@@ -45,7 +45,7 @@ const groups = (rows, { counts = true } = {}) =>
     ]),
   )
 // 关联影响：说明与数量标签同一行，下方为辅助说明，再接分组清单（组内间距 8）
-const impact = (text, sub, chips, rows) =>
+export const impact = (text, sub, chips, rows) =>
   Frame(
     { name: 'Impact', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
     row('Intro', { gap: 8 }, T(text, { size: 'sm', weight: 500 }), spacer(), chips ? row('Counts', { gap: 6, w: 'hug' }, chips.map((c) => badge('Neutral', c))) : null),
@@ -234,7 +234,7 @@ const emptyAside = () => [
 ]
 
 // 目标 ⋯ 菜单（05 Q14：永久删除只在 Web，存在业务历史时会被拒绝）
-const menuBox = (name, items) =>
+export const menuBox = (name, items) =>
   Frame({ name, flex: 'col', gap: 0, w: 'hug', h: 'hug', p: 4, bg: col('card'), stroke: col('border'), rounded: rad('md') }, items.map(([Tone, Label, State = 'Default']) => Inst('Menu/Item', { Tone, State, Label })))
 
 // ---------- 整页变体 ----------

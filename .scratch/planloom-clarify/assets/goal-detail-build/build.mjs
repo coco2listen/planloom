@@ -1,4 +1,4 @@
-// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft、day-review、day-versions）。
+// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft、day-review、day-versions、task-detail）。
 // 用法：node build.mjs --out <file.fig> [--pages <页面...>] [--snapshot <file.json>]
 //   --pages：只构建 Components 页与所列页面（含其状态变体），实测只针对所构建的画板；用于迭代，不能写入 docs/design/frontend/planloom.fig。
 //   --snapshot：把全部画板与 Components 分区的生成 JSX 及令牌、图标输入的摘要写入 JSON（不启动 OpenPencil，与 --pages 无关），
@@ -20,14 +20,16 @@ import { DAY_DRAFT_VARIANTS } from './day-draft-variants.mjs'
 import { DAY_REVIEW_ARTBOARDS } from './day-review.mjs'
 import { DAY_REVIEW_VARIANTS, DAY_PLAN_REVIEW_VARIANTS } from './day-review-variants.mjs'
 import { DAY_VERSIONS_ARTBOARDS, DAY_VERSIONS_VARIANTS } from './day-versions.mjs'
+import { TASK_DETAIL_ARTBOARDS, TASK_DETAIL_VARIANTS, TASK_DETAIL_DAY_PLAN_VARIANTS, TITLE_TIP_GAP } from './task-detail.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
   ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
-  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS]],
+  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...TASK_DETAIL_DAY_PLAN_VARIANTS]],
   ['day-draft', [...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS]],
   ['day-review', [...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS]],
   ['day-versions', [...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS]],
+  ['task-detail', [...TASK_DETAIL_ARTBOARDS, ...TASK_DETAIL_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -224,16 +226,17 @@ evalJs(work, `(() => {
 })()`, { write: true })
 log('Components 分区已重排')
 
-// 局部状态汇总板含插槽实例，重新打开时「按内容收缩」的高度同样不可靠，固定为实测尺寸
-if (built.has('goal-detail / 局部状态')) evalJs(work, `(() => {
-  const sheet = figma.root.findAll(n => n.type === "FRAME" && n.name === "goal-detail / 局部状态")[0];
+// 局部状态汇总板含插槽实例，重新打开时「按内容收缩」的高度同样不可靠，固定为实测尺寸（goal-detail 与 task-detail 各一张）
+const SHEETS = ['goal-detail / 局部状态', 'task-detail / 局部状态'].filter((n) => built.has(n))
+if (SHEETS.length) evalJs(work, `${JSON.stringify(SHEETS)}.map(name => {
+  const sheet = figma.root.findAll(n => n.type === "FRAME" && n.name === name)[0];
   // 横向换行布局：宽度保持固定，只让高度（交叉轴）按内容计算后再固定
   const w = sheet.width;
   sheet.counterAxisSizingMode = "AUTO";
   const h = sheet.height;
   sheet.counterAxisSizingMode = "FIXED"; sheet.resize(w, h);
   return [w, h];
-})()`, { write: true })
+})`, { write: true })
 
 // 6–8. 实测：以下检查都只读，脚本合并为一次 eval（每次调用都要重新加载整个文件），断言按原顺序逐项执行
 // 导航必须以画板中心为中心（±1px）
@@ -254,16 +257,39 @@ const COL_REVIEW_BOARDS = only(DAY_REVIEW_ARTBOARDS)
 // 状态变体（ticket 28、29、42）：标题提示条可把工作区整体下移，只要求各栏顶端互相对齐；没有选中对象的变体不显示右栏，计划工作区随之加宽到 1232。
 // day-review 变体与默认画板一样测量整个中栏（Lists）
 // day-versions 变体的宿主同样是 day-plan（右栏详情让位，栏宽保留）
-const VARIANT_BOARDS = only([...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_VARIANTS])
+// task-detail 的日计划入口变体（ticket 33）同样是 day-plan 变体
+const VARIANT_BOARDS = only([...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_VARIANTS, ...TASK_DETAIL_DAY_PLAN_VARIANTS])
 const REVIEW_VARIANT_BOARDS = only(DAY_REVIEW_VARIANTS)
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致
-const tipsCode = `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").flatMap(ab => {
+// 右栏计划项名称的悬停说明（ticket 33）另行检查（titleTips）
+const TITLE_TIP_BOARDS = only(TASK_DETAIL_DAY_PLAN_VARIANTS).map((a) => a.name)
+const tipsCode = `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && !${JSON.stringify(TITLE_TIP_BOARDS)}.includes(ab.name)).flatMap(ab => {
   const tip = ab.findOne(n => n.type === "INSTANCE" && n.name === "Tooltip");
   if (!tip) return [];
   const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
   const t = tip.absoluteBoundingBox;
   const row = ab.findAll(n => n.name.startsWith("Plan item/") && n.strokes && n.strokes.length && !n.findOne(k => k.name === "Selection" && k.fills && k.fills.length))[0];
   return [[ab.name, Math.round(t.height), hit(t, ab.findOne(n => n.name === "Timeline").absoluteBoundingBox), row ? row.name : null, row ? hit(t, row.absoluteBoundingBox) : null]];
+})`
+// （ticket 33）右栏计划项名称的悬停说明：底边距名称上缘 TITLE_TIP_GAP，左缘与名称对齐，不与名称、目标与活动标签所在的元信息行相交，高度为 TOOLTIP_H
+const titleTipsCode = `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(TITLE_TIP_BOARDS)}.includes(ab.name)).map(ab => {
+  const tip = ab.findOne(n => n.type === "INSTANCE" && n.name === "Tooltip");
+  const head = ab.findOne(n => n.name === "Detail header");
+  const title = head && head.findOne(n => n.name === "Title");
+  const meta = head && head.findOne(n => n.name === "Meta row");
+  const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  if (!tip || !title) return [ab.name, null];
+  const t = tip.absoluteBoundingBox, n = title.absoluteBoundingBox;
+  return [ab.name, Math.round(t.height), Math.round(n.y - (t.y + t.height)), Math.round(t.x - n.x), hit(t, n) || hit(t, meta.absoluteBoundingBox), title.textDecoration];
+})`
+// 10. （ticket 33）task-detail 两栏：主栏与右栏顶端对齐；1440 下主栏 x 32 宽 912、右栏 x 968 宽 440（goal-detail 版面），1366 下右栏仍为 440。
+//     状态变体同样实测（局部状态汇总板没有页面版面，不测）
+const TASK_SHEET = 'task-detail / 局部状态'
+const TASK_BOARDS = only([...TASK_DETAIL_ARTBOARDS, ...TASK_DETAIL_VARIANTS]).filter((a) => a.name !== TASK_SHEET)
+const taskCode = `figma.root.children.filter(p => p.name === "task-detail").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ab.name !== ${JSON.stringify(TASK_SHEET)}).map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const box = (name) => { const n = ab.findOne(k => k.name === name); if (!n) return null; const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
+  return [ab.name, o.width, box("Main column"), box("Aside")];
 })`
 // 8. （ticket 30）Components 页根框、分区、Body 与其中的组件集等容器包住全部可见子项，组件集内变体互不重叠，分区之间不重叠
 const compCode = `(() => {
@@ -297,7 +323,9 @@ const versionsCode = `figma.root.children.filter(p => p.name === "day-versions")
   const panel = ab.findOne(n => n.name === "Popover/版本历史");
   return [ab.name, o.width, o.height, panel && b(panel), b(ab.findOne(n => n.name === "Lists")), b(ab.findOne(n => n.name === "Aside"))];
 })`
-const { nav, cols, vcols, tips, compBad, versions } = evalJs(work, `({
+const { nav, cols, vcols, tips, titleTips, tasks, compBad, versions } = evalJs(work, `({
+  titleTips: ${titleTipsCode},
+  tasks: ${taskCode},
   versions: ${versionsCode},
   nav: ${navCode},
   cols: [...${measureCode(COL_BOARDS.map((a) => a.name))}, ...${measureCode(COL_REVIEW_BOARDS.map((a) => a.name), 'Lists')}],
@@ -307,7 +335,7 @@ const { nav, cols, vcols, tips, compBad, versions } = evalJs(work, `({
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -336,6 +364,18 @@ for (const [name, h, onTimeline, rowName, onRow] of tips) {
   if (h !== TOOLTIP_H || onTimeline || !rowName || onRow) throw new Error(`${name}：悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），压时间轴 ${onTimeline}，悬停行 ${rowName} 被遮挡 ${onRow}`)
 }
 log('悬停说明定位：' + tips.map(([n, h, , r]) => `${n} 高 ${h}，不压时间轴与 ${r}`).join('；'))
+
+if (titleTips.length !== TITLE_TIP_BOARDS.length) throw new Error(`名称悬停说明实测只找到 ${titleTips.length} 张画板`)
+for (const [name, h, gap, dx, onText, deco] of titleTips) {
+  if (h !== TOOLTIP_H || gap !== TITLE_TIP_GAP || dx !== 0 || onText || deco !== 'UNDERLINE') throw new Error(`${name}：名称悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），距名称 ${gap}，左缘差 ${dx}，压名称或元信息 ${onText}，名称装饰 ${deco}`)
+}
+if (titleTips.length) log('名称悬停说明：' + titleTips.map(([n, h, gap]) => `${n} 高 ${h}，距名称 ${gap}`).join('；'))
+
+if (tasks.length !== TASK_BOARDS.length) throw new Error(`task-detail 两栏实测只找到 ${tasks.length} 张画板`)
+for (const [name, w, main, aside] of tasks) {
+  if (!main || !aside || main[1] !== aside[1] || main[0] !== 32 || aside[2] !== 440 || aside[0] + 440 !== w - 32 || main[0] + main[2] + 24 !== aside[0] || (w === 1440 && main[2] !== 912)) throw new Error(`${name}：主栏 ${main}，右栏 ${aside}，画板宽 ${w}`)
+}
+if (tasks.length) log('task-detail 两栏：' + tasks.map(([n, , m, a]) => `${n} 顶端 ${m[1]}/${a[1]}，x ${m[0]}/${a[0]}，宽 ${m[2]}/${a[2]}`).join('；'))
 
 if (versions.length !== only([...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS]).length) throw new Error(`版本历史浮层实测只找到 ${versions.length} 张画板`)
 for (const [name, w, h, panel, lists, aside] of versions) {

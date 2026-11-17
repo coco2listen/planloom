@@ -62,6 +62,7 @@ Labels: wayfinder:map
 - [构建与检查提速](issues/43-build-speedup.md)：`build.mjs` 新增 `--pages`（拒绝写入产物）与 `--snapshot`，按页面批量渲染；`check-text` 改为单进程，并支持 `--boards`、`--changed`；新增 `jsx-diff`、`compare-boards`、`lint-diff` 工具。完整重建 555→185 s，全量 `check-text` 979→66 s，产物逐像素不变。单进程工具一个进程只能打开一个文件。
 - [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md)：新增 `--boards`、`--changed`，按顶层画板汇总并保留逐条删除线判定；三页全量报告与旧版一致，按页临时构建验证通过，day-versions 的此项阻塞已解除。
 - [day-versions 设计](issues/32-day-versions-design.md)：版本历史为日计划页的 Popover/Panel 覆盖层（宽 440，不另建更宽覆盖层），打开时右栏详情让位；每个版本与上一版本比较、可展开完整内容，第 1 版只显示「由草稿发布」摘要；含过去业务日、滚动、加载中、服务不可用等 6 张变体，day-versions 达到页面确认标准；新增术语「计划版本」。
+- [task-detail 设计](issues/33-task-detail-design.md)：沿用 goal-detail 两栏（左栏主栏），左栏完成标准与执行详情、子任务与依赖（只读）、执行历史，右栏投入、目标归属与可排程、复习序列、属性与变更历史；日计划等详情中的任务名称可点击整页进入，面包屑显示来源日期、返回恢复选中项；含 16 张状态变体与弹窗（完成确认、撤销完成、永久删除与快照残留、更正历史归属），task-detail 达到页面确认标准。
 
 ## Not yet specified
 

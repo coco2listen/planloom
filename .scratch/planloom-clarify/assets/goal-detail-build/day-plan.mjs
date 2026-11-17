@@ -346,7 +346,8 @@ function detail() {
     { gap: 12, stroke: col('page-day-border') },
     Frame(
       { name: 'Detail header', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
-      row('Title row', { gap: 8 }, T(it.title, { size: 'lg', weight: 600, name: 'Title' }), spacer(), Inst('Status/Save', { State: d.save, ...(d.savePending ? { Pending: d.savePending } : {}) }), slot('save')),
+      // 关联任务的名称可点击，进入任务详情（ticket 33）：静止态不变，悬停（titleHover）显示下划线
+      row('Title row', { gap: 8 }, T(it.title, { size: 'lg', weight: 600, name: 'Title', textDecoration: S.titleHover ? 'underline' : undefined }), spacer(), Inst('Status/Save', { State: d.save, ...(d.savePending ? { Pending: d.savePending } : {}) }), slot('save')),
       row('Meta row', { gap: 8 }, it.goal ? T(it.goal, { size: 'sm', color: 'muted-foreground', name: 'Goal' }) : null, it.review ? T(it.review, { size: 'sm', color: 'muted-foreground', name: 'Review' }) : null, Inst('Tag/Category', { Category: CATEGORY[it.cat] })),
     ),
     slot('top'),
@@ -511,6 +512,7 @@ export function unplannedDetail(u, o = {}) {
 // 结构：顶部导航 → 全宽日期工具栏 → 三栏工作区（时间轴 128 | 16 | 计划工作区 | 20 | 任务详情 430）。
 // 三栏在同一个水平自动布局容器内顶端对齐；各栏高度随内容，整页自然纵向滚动，不设栏内滚动条。
 // st：selected（选中计划项 id）、hover（悬停同步的计划项 id）、tooltip（时间轴悬停说明的位置与文字）、offline、connection；
+// task-detail（ticket 33）另用：titleHover（右栏计划项名称悬停，进入任务详情的入口）；
 // 状态变体（ticket 28）另用：mode（today / past / future）、date、today、actions、version、summary、items、schedule（null 为作息未配置）、now、
 // unplanned（null 为不显示分区）、planList、listNotice、banner、timelineNode、aside（null 为不显示右栏）、detail、overlay、toast；
 // day-review（ticket 31）另用：mode review（只保留停止计时，不提供计划层修改）、actual（计划与实际对比列）、beforeList（计划项之前的复盘概况）
