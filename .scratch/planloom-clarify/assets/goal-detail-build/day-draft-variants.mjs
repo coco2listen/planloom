@@ -37,7 +37,6 @@ const publishDialog = () =>
 const publishStaleDialog = () =>
   confirmDialog({
     title: '发布 11月17日 的草稿？',
-    // Dialog/Confirm 隐藏页脚说明时 Actions 会靠左，所以确认弹窗一律给页脚说明
     note: '草稿没有发布',
     body: [...publishFacts(), alert('Warning', '未发布：你审阅期间草稿已被修改（AI 更新于 11月16日 22:52）。请重新审核差异与排程冲突后再发布。')],
     actions: [btn('Secondary', '关闭'), btn('Primary', '重新审核', 'Focus')],

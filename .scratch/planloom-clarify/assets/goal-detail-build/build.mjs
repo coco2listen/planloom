@@ -48,9 +48,26 @@ log(`令牌导入：新增 ${imp.added}`)
 // 3. Components 页
 const comps = pageId(work, 'Components')
 tool(work, 'render', { parent_id: comps, x: 0, y: 0, jsx: Frame({ name: 'Components', flex: 'col', gap: 64, p: 64, w: 'hug', h: 'hug', bg: col('background') }) })
+// 0.16.0 重新打开文件时，被实例首次引用的组件变体会挪到组件集最前，子项按新顺序重排，组件集「按内容收缩」的尺寸却仍按文件内顺序计算，
+// 换行组件集因此溢出（如 Field/Input）。所以每个分区渲染后、还没有实例引用其中的组件时，组件集一律改为不用自动布局，按渲染时的坐标与尺寸固定。
+// 颜色令牌的网格（Swatches）渲染后宽度只有 100，同样固定为子项实际范围
 for (const [i, [key, fn]] of SECTIONS.entries()) {
   tool(work, 'render', { parent_id: nodeId(work, 'Components', 'Components'), insert_index: i, jsx: fn() })
-  log(`Components：${key}`)
+  const pinned = evalJs(work, `(() => {
+    const sec = figma.root.findAll(n => n.type === "FRAME" && n.name === ${JSON.stringify(fn.sectionName)})[0];
+    return sec.findAll(n => n.type === "COMPONENT_SET" || n.name === "Swatches").map(s => {
+      const kids = s.children.map(c => [c, c.x, c.y]);
+      // 子项必须仍是渲染顺序（逐行从左到右），否则说明已被重排，固定下来的就不是目录顺序
+      kids.forEach(([c, x, y], j) => { if (j && !(y > kids[j - 1][2] || (y === kids[j - 1][2] && x > kids[j - 1][1]))) throw new Error(s.name + " 的子项已被重排：" + c.name) });
+      const w = s.name === "Swatches" ? Math.max(...kids.map(([c, x]) => x + c.width)) : s.width;
+      const h = s.name === "Swatches" ? Math.max(...kids.map(([c, , y]) => y + c.height)) : s.height;
+      s.layoutMode = "NONE";
+      kids.forEach(([c, x, y]) => { c.x = x; c.y = y });
+      s.resize(w, h);
+      return s.name + " " + w + "×" + h;
+    });
+  })()`, { write: true })
+  log(`Components：${key}${pinned.length ? `（固定 ${pinned.join('、')}）` : ''}`)
 }
 
 // 弹窗与浮层的内容区设为插槽：实例可放自己的内容
@@ -207,6 +224,33 @@ for (const [name, h, onTimeline, rowName, onRow] of tips) {
   if (h !== TOOLTIP_H || onTimeline || !rowName || onRow) throw new Error(`${name}：悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），压时间轴 ${onTimeline}，悬停行 ${rowName} 被遮挡 ${onRow}`)
 }
 log('悬停说明定位：' + tips.map(([n, h, , r]) => `${n} 高 ${h}，不压时间轴与 ${r}`).join('；'))
+
+// 8. 实测（ticket 30）：Components 页根框、分区、Body 与其中的组件集等容器包住全部可见子项，组件集内变体互不重叠，分区之间不重叠
+const compBad = evalJs(work, `(() => {
+  const root = figma.root.findAll(n => n.type === "FRAME" && n.name === "Components")[0];
+  const bad = [];
+  const shown = p => p.children.filter(c => c.visible !== false);
+  const hit = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
+  const contain = (p, path) => { for (const c of shown(p)) if (c.x < -0.5 || c.y < -0.5 || c.x + c.width > p.width + 0.5 || c.y + c.height > p.height + 0.5) bad.push(path + " 超出：" + c.name) };
+  contain(root, "Components");
+  const secs = shown(root);
+  secs.forEach((s, i) => secs.slice(i + 1).forEach(t => { if (hit(s, t)) bad.push("分区重叠：" + s.name + " / " + t.name) }));
+  for (const sec of secs) {
+    contain(sec, sec.name);
+    const body = sec.children.find(c => c.name === "Body");
+    if (!body) { bad.push(sec.name + " 缺少 Body"); continue }
+    contain(body, sec.name + "/Body");
+    for (const box of shown(body)) {
+      contain(box, sec.name + "/" + box.name);
+      if (box.type !== "COMPONENT_SET") continue;
+      const kids = shown(box);
+      kids.forEach((a, i) => kids.slice(i + 1).forEach(b => { if (hit(a, b)) bad.push(box.name + " 变体重叠：" + a.name + " / " + b.name) }));
+    }
+  }
+  return bad;
+})()`)
+if (compBad.length) throw new Error(`Components 页布局：\n${compBad.join('\n')}`)
+log('Components 页：容器包住全部子项，分区与组件集变体互不重叠')
 
 copyFileSync(work, OUT)
 log(`已写入 ${OUT}`)

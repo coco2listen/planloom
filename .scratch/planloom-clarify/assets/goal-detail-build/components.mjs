@@ -348,8 +348,9 @@ function dialogConfirm() {
             el('Instance', { of: 'IconButton', Icon: 'Close', Variant: 'Plain', State: 'Default' }),
           ),
           slot('Slot/Body', { flex: 'col', gap: 16, w: 'fill' }),
+          // 页脚整体靠右：隐藏页脚说明时 Actions 仍靠右，不依赖说明占位
           Frame(
-            { name: 'Footer', flex: 'row', items: 'center', gap: 12, w: 'fill', h: 'hug' },
+            { name: 'Footer', flex: 'row', items: 'center', justify: 'end', gap: 12, w: 'fill', h: 'hug' },
             T('页脚说明', { size: 'xs', color: 'muted-foreground', name: 'Footer note', w: 'fill', propertyRefs: raw('[{propertyId:"note",field:"TEXT"},{propertyId:"showNote",field:"VISIBLE"}]') }),
             slot('Slot/Actions', { flex: 'row', gap: 8, w: 'hug', h: 32, items: 'center' }),
           ),
@@ -426,8 +427,9 @@ function popover() {
           kind === 'View' || st === 'Loading'
             ? null
             : Frame(
-                { name: 'Footer', flex: 'row', items: 'center', gap: 12, w: 'fill', h: 'hug' },
-                kind === 'Edit' ? T('页脚说明', { size: 'xs', color: 'muted-foreground', prop: 'note', name: 'Footer note', w: 'fill' }) : Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+                // 与 Dialog/Confirm 相同：页脚整体靠右，Detail 没有页脚说明也不用占位
+                { name: 'Footer', flex: 'row', items: 'center', justify: 'end', gap: 12, w: 'fill', h: 'hug' },
+                kind === 'Edit' ? T('页脚说明', { size: 'xs', color: 'muted-foreground', prop: 'note', name: 'Footer note', w: 'fill' }) : null,
                 slot('Slot/Actions', { flex: 'row', gap: 8, w: 'hug', h: 32, items: 'center' }),
               ),
         ),

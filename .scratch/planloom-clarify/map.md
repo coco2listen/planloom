@@ -47,6 +47,7 @@ Labels: wayfinder:map
 - [day-draft 设计](issues/27-day-draft-design.md)：沿用 day-plan 三栏，右栏为审阅面板（排程冲突、AI 取舍理由）；差异基准为最近一次 AI 更新之前的修订，Diff/Marker 以图标与「类型 · 来源」表达、不占颜色，冲突只用琥珀色；界面不显示内部修订序号；状态变体拆至 [day-draft 状态变体](issues/29-day-draft-state-variants.md)，完成前 day-draft 未达页面确认标准。
 - [day-plan 状态变体](issues/28-day-plan-state-variants.md)：25 张变体定稿，day-plan 达到页面确认标准；无选中对象时不显示右栏，过去业务日计划层冻结、未来日期只开放备注，断连与不可靠的服务异常禁用提交，同字段冲突时保存状态区分「其他修改已保存」与待解决字段（`Status/Save` Conflict）；作息未配置示例与过去日期隐藏作息例外入口只是展示约定。
 - [day-draft 状态变体](issues/29-day-draft-state-variants.md)：19 张变体定稿，day-draft 达到页面确认标准；发布前弹确认，版本变化时在弹窗内要求重新审核；过期草稿只读；裁决标记按修订推导、措辞中性；草稿同字段冲突按计划项字段检测，在表单内二选一；AI 取舍理由的容量为快照，标「AI 更新时 / 生成时」。
+- [Components 组件集布局溢出修复](issues/30-components-layout-overflow.md)：组件集在渲染后固定坐标与尺寸，避开 0.16.0 打开文件时重排变体却不重算尺寸的问题；Dialog/Confirm 与 Popover/Panel 页脚整体靠右，不依赖说明占位；构建实测 Components 容器包含与不重叠；已确认画板中只有「计时中改为已完成」的按钮改为靠右，已获确认。
 
 ## Not yet specified
 
