@@ -65,4 +65,5 @@
 - [42: day-review 状态变体](../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md)：day-review 的 18 张状态变体与 day-plan 计划外活动增补的定稿记录：复盘确认状态、过去日期、无正式计划、确认弹窗、修正结束时刻与运行中计时重叠、计划外活动详情与复习达标、冲突、连接与保存状态、加载中。
 - [43: 构建与检查提速](../../.scratch/planloom-clarify/issues/43-build-speedup.md)：改造设计构建脚本与检查工具：按页构建临时文件、批量渲染、只检查改动过的画板，并以逐像素回查与耗时对比验收，供后续页面设计 ticket 使用。
 - [44: check-overlaps 按画板范围](../../.scratch/planloom-clarify/issues/44-check-overlaps-board-scope.md)：给 check-overlaps 增加按画板范围输出（--boards、--changed）并按画板归组汇总，供页面设计 ticket 只检查改动过的画板。
+- [45: 过高画板分段导出](../../.scratch/planloom-clarify/issues/45-tall-board-export.md)：让设计检查工具导出超过 headless 内存上限的高画板（如 Components）：整张 2 倍表面按条缩小、与 CLI 导出逐字节相同，并给 compare-boards 增加基线范围比对的工具 ticket。
 <!-- project-index:end -->

@@ -1,6 +1,8 @@
 // 逐像素比较两个 .fig 中的同名画板：每个文件在各自的子进程中只加载一次并导出 PNG，再比较解码出的 RGBA 原始字节。
-// 用法：node docs/design/frontend/tools/compare-boards.mjs <基线.fig> <新.fig> [--boards <画板名...>] [--out <目录>]
+// 用法：node docs/design/frontend/tools/compare-boards.mjs <基线.fig> <新.fig> [--boards <画板名...>] [--out <目录>] [--base-area]
 //   不带 --boards 时比较基线中的全部顶层画板（含 Components）；画板按「页面 / 名称」配对，节点 ID 在两次构建之间不同，不参与配对。
+//   --base-area：新画板比基线宽或高（如 Components 新增分区）时，只比较新画板左上角与基线同尺寸的区域，相同即算一致；
+//     用于证明原有区域不变，新增区域另行目视核对。新画板更小时照常报告尺寸不同。
 //   --out：不一致的画板把两边的 PNG 写到该目录，便于目视核对。
 // 两个文件不能在同一进程中导出（见 headless.mjs：渲染缓存按节点 ID 命中，会跨文件串用矢量）。
 // 任何画板缺失、尺寸不同或像素不同时以 1 退出。
@@ -47,8 +49,9 @@ const flagAt = args.findIndex((a) => a.startsWith('--'))
 const [baseFile, nextFile] = flagAt < 0 ? args : args.slice(0, flagAt)
 const only = listOf('--boards')
 const outDir = listOf('--out')?.[0]
+const baseArea = args.includes('--base-area')
 if (!baseFile || !nextFile) {
-  console.error('用法：node compare-boards.mjs <基线.fig> <新.fig> [--boards <画板名...>] [--out <目录>]')
+  console.error('用法：node compare-boards.mjs <基线.fig> <新.fig> [--boards <画板名...>] [--out <目录>] [--base-area]')
   process.exit(2)
 }
 
@@ -75,14 +78,27 @@ for (const b of base) {
   }
   for (const [side, r] of [['基线', b], ['新文件', n]]) if (r.fontIssues.length) console.log(`  ${side} ${b.key} 字体替换：${r.fontIssues.join(', ')}`)
   const [ia, ib] = [decodePng(readFileSync(b.png)), decodePng(readFileSync(n.png))]
-  if (ia.width === ib.width && ia.height === ib.height && Buffer.compare(Buffer.from(ia.data), Buffer.from(ib.data)) === 0) {
+  const sameSize = ia.width === ib.width && ia.height === ib.height
+  if (sameSize && Buffer.compare(Buffer.from(ia.data), Buffer.from(ib.data)) === 0) {
     same++
     continue
   }
-  bad++
+  // 逐像素比较基线尺寸的区域（尺寸相同时即整张画板）
+  const inBase = baseArea && !sameSize && ib.width >= ia.width && ib.height >= ia.height
   let diff = 0
-  if (ia.width === ib.width && ia.height === ib.height) for (let i = 0; i < ia.data.length; i += 4) if (ia.data[i] !== ib.data[i] || ia.data[i + 1] !== ib.data[i + 1] || ia.data[i + 2] !== ib.data[i + 2] || ia.data[i + 3] !== ib.data[i + 3]) diff++
-  console.log(`不一致：${b.key}（${ia.width}×${ia.height} / ${ib.width}×${ib.height}${diff ? `，${diff} 个像素不同` : ''}）`)
+  if (sameSize || inBase)
+    for (let y = 0; y < ia.height; y++)
+      for (let x = 0; x < ia.width; x++) {
+        const [i, j] = [(y * ia.width + x) * 4, (y * ib.width + x) * 4]
+        if (ia.data[i] !== ib.data[j] || ia.data[i + 1] !== ib.data[j + 1] || ia.data[i + 2] !== ib.data[j + 2] || ia.data[i + 3] !== ib.data[j + 3]) diff++
+      }
+  if (inBase && diff === 0) {
+    same++
+    console.log(`基线范围内一致：${b.key}（${ia.width}×${ia.height} / ${ib.width}×${ib.height}）`)
+    continue
+  }
+  bad++
+  console.log(`不一致：${b.key}（${ia.width}×${ia.height} / ${ib.width}×${ib.height}${diff ? `，${inBase ? '基线范围内 ' : ''}${diff} 个像素不同` : ''}）`)
   if (outDir) {
     mkdirSync(outDir, { recursive: true })
     const slug = b.key.replace(/[\s/\\:]+/g, '_')

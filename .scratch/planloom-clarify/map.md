@@ -19,8 +19,8 @@ Labels: wayfinder:map
   1. 改动前用 `build.mjs --snapshot <基线.json>` 保存生成 JSX 快照，并保存基线 `.fig`：可以用 `git show HEAD:docs/design/frontend/planloom.fig` 取出已提交的文件（它由脚本完整重建写入，已验证与重新构建逐像素一致），也可以用当前脚本完整重建一份（约 3 分钟）。
   2. 迭代时不从零重建产物：`build.mjs --pages <页面…> --out <临时文件>` 只构建 Components 与所列页面（单页约 2 分钟，其中 Components 约 1.7 分钟），拒绝写入 `planloom.fig`。改动波及共享模块时，把受影响的页面加进 `--pages`。
   3. 迭代检查只跑改动过的画板：`check-text.mjs <临时文件> <目录> --changed <基线.json> <新.json>`（或 `--boards <画板名…>`）。Components 分区、令牌或图标有变化时自动检查全部画板；改动 `build.mjs` 中渲染之后的处理步骤时手动全量检查。`check-overlaps.mjs <临时文件> <页面名> --changed <基线.json> <新.json>`（或 `--boards <完整画板名…>`）仍按整页分析，只输出所选画板；共享组件、令牌或图标变化时输出该页全部画板，显式指定不在该页的画板时报错。详见 [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md)。
-  4. 定稿前只做一次完整重建并写入 `planloom.fig`，然后全量回查：`jsx-diff.mjs` 核对已确认画板的 JSX；`compare-boards.mjs <基线.fig> <新.fig>` 逐像素比对（按「页面 / 名称」配对）；回查 `exports/`；全量 `check-text`（约 1 分钟）；`lint-diff.mjs` 与基线逐项比对。
-  5. 单进程检查工具经 `openpencil.sh --script` 运行 `headless.mjs`，一个进程只能打开一个 `.fig`：不同文件的节点 ID 会重复，渲染缓存会串用矢量。
+  4. 定稿前只做一次完整重建并写入 `planloom.fig`，然后全量回查：`jsx-diff.mjs` 核对已确认画板的 JSX；`compare-boards.mjs <基线.fig> <新.fig>` 逐像素比对（按「页面 / 名称」配对；Components 因新增组件变高时，另用 `--boards Components --base-area` 证明基线范围内不变，新增区域目视核对）；回查 `exports/`；全量 `check-text`（约 1 分钟）；`lint-diff.mjs` 与基线逐项比对。
+  5. 单进程检查工具经 `openpencil.sh --script` 运行 `headless.mjs`，一个进程只能打开一个 `.fig`：不同文件的节点 ID 会重复，渲染缓存会串用矢量。高于 12000 的画板（Components）由 `headless.mjs` 改用整张 2 倍表面按条缩小导出，与 CLI 整张导出逐字节相同；面积上限 3424×26000，超过时报错，届时先压缩画板或重新实测上限（[过高画板分段导出](issues/45-tall-board-export.md)）。
 - 页面设计 ticket（[day-review 设计](issues/31-day-review-design.md) 至 [snapshot 设计](issues/41-snapshot-design.md) 及从中拆出的 ticket，拆分见 [其他页面效果图](issues/18-other-page-visuals.md)）：按 `Blocked by` 链串行，不得并行（都修改 `build.mjs` 并从零重建 `planloom.fig`）。每个 ticket 先设计默认页面（1440×900 与 1366×768，导出 `exports/<slug>-<宽度>.png`），缺少的组件与令牌先补进 Components 页并重新导出 `tokens/theme.css`；默认页面确认后决定状态变体是否在本 ticket 内完成。从页面 ticket 拆出的任何 ticket（状态变体或分区续作）都插入串行链：状态变体仿照 [day-plan 状态变体](issues/28-day-plan-state-variants.md) 写明待搭建清单与依据；拆出的 ticket 加进下一个页面 ticket 与 [跨页一致性收口](issues/19-full-replica.md) 的 `Blocked by`。
 - 产物位置：设计 `docs/design/frontend/`（`prompts/`、`reference/`、`exports/`、`planloom.fig`、`tokens/`、`tools/`：PingFang SC 预加载的 `openpencil.sh` 与导出后文字完整性检查 `check-text.mjs`、重叠检查 `check-overlaps.mjs`）；数据库 `docs/design/database/schema.md`；契约 `contracts/openapi.yaml`；ADR `docs/adr/`；Skill 源目录 `skills/<name>/`，经快捷安装器链接到用户级 `~/.agents/skills/` 与 `~/.claude/skills/`（[技术选型确认](issues/13-tech-selection.md) 第一轮 Q9）；research 产出在本地分支 `research/<name>`（无远程，不推送）。
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
@@ -63,6 +63,7 @@ Labels: wayfinder:map
 - [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md)：新增 `--boards`、`--changed`，按顶层画板汇总并保留逐条删除线判定；三页全量报告与旧版一致，按页临时构建验证通过，day-versions 的此项阻塞已解除。
 - [day-versions 设计](issues/32-day-versions-design.md)：版本历史为日计划页的 Popover/Panel 覆盖层（宽 440，不另建更宽覆盖层），打开时右栏详情让位；每个版本与上一版本比较、可展开完整内容，第 1 版只显示「由草稿发布」摘要；含过去业务日、滚动、加载中、服务不可用等 6 张变体，day-versions 达到页面确认标准；新增术语「计划版本」。
 - [task-detail 设计](issues/33-task-detail-design.md)：页头横跨两栏，下方为 goal-detail 的 912/440 两栏（左栏主栏，两栏顶端对齐），左栏完成标准与执行详情、子任务与依赖（只读）、执行历史，右栏投入、目标归属与可排程、复习序列、属性与变更历史；日计划等详情中的任务名称可点击整页进入，面包屑显示来源日期、返回恢复选中项；含 16 张状态变体与弹窗（完成确认、撤销完成、永久删除与快照残留、更正历史归属），task-detail 达到页面确认标准。
+- [过高画板分段导出](issues/45-tall-board-export.md)：Components 高于 headless 导出上限后，`exportPng` 对高于 12000 的画板改用整张 2 倍表面按条缩小，与 CLI 整张导出逐字节相同（平移分段渲染因 float32 舍入最多相差 42/255，不采用），面积上限 3424×26000；`compare-boards` 新增 `--base-area`；task-list 临时构建上 `check-text` 与基线范围比对通过。
 
 ## Not yet specified
 
