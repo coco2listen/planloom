@@ -19,3 +19,7 @@ HITL：全部页面逐页定稿后（[其他页面效果图](18-other-page-visua
 构建与检查（用户决定，工具见 [构建与检查提速](43-build-speedup.md)）：中途修正用 `build.mjs --pages` 迭代并只检查改动过的画板；第 5 项的全量检查与统一令牌后的基线回查只在一次完整重建上进行，写入 `docs/design/frontend/planloom.fig`。
 
 原题「全部页面复现与验收」（补齐交互状态与 1366×768 布局）已由逐页的页面设计 ticket 承担，本 ticket 只做跨页收口。
+
+## Comments
+
+- 来自 [task-detail 设计](33-task-detail-design.md)：进入任务详情的入口只在 day-plan 画了一张悬停变体（右栏任务名称下划线与悬停说明）；同一规则适用于 day-review、day-draft 的计划项详情与计划外活动详情中的「关联任务」名称，只以规则表达、不重画已确认画板，一致性收口时核对规则覆盖即可。对 day-plan 页运行 `check-overlaps` 时，该变体会多出 1 条 `parent-overflow critical · Title / Title row` 与 2 条相关报告，是下划线被算进文字范围的误报（与删除线同类；去掉下划线后消失、节点边界不变），见 ticket 33 检查点 1。
