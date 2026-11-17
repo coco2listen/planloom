@@ -61,6 +61,7 @@ Labels: wayfinder:map
 - [day-review 状态变体](issues/42-day-review-state-variants.md)：18 张变体与 2 张 day-plan 增补定稿，day-review 达到页面确认标准；复盘已确认用 Success、确认后有更新用 Neutral；无正式计划时计划口径显示「—」；计划外活动可选中，两页共用详情（作废、确认任务完成、复习达标与撤销）；运行中计时之后的记录被拒绝时点名计时并提供「修正结束时刻」，另立执行时段冲突反馈规范。
 - [构建与检查提速](issues/43-build-speedup.md)：`build.mjs` 新增 `--pages`（拒绝写入产物）与 `--snapshot`，按页面批量渲染；`check-text` 改为单进程，并支持 `--boards`、`--changed`；新增 `jsx-diff`、`compare-boards`、`lint-diff` 工具。完整重建 555→185 s，全量 `check-text` 979→66 s，产物逐像素不变。单进程工具一个进程只能打开一个文件。
 - [check-overlaps 按画板范围](issues/44-check-overlaps-board-scope.md)：新增 `--boards`、`--changed`，按顶层画板汇总并保留逐条删除线判定；三页全量报告与旧版一致，按页临时构建验证通过，day-versions 的此项阻塞已解除。
+- [day-versions 设计](issues/32-day-versions-design.md)：版本历史为日计划页的 Popover/Panel 覆盖层（宽 440，不另建更宽覆盖层），打开时右栏详情让位；每个版本与上一版本比较、可展开完整内容，第 1 版只显示「由草稿发布」摘要；含过去业务日、滚动、加载中、服务不可用等 6 张变体，day-versions 达到页面确认标准；新增术语「计划版本」。
 
 ## Not yet specified
 

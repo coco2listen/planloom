@@ -4,7 +4,7 @@
 //   --changed：只检查生成 JSX 相对基线有变化的画板（快照由 goal-detail-build/build.mjs --snapshot 生成，判定规则见 jsx-diff.mjs）；
 //     Components 分区、令牌或图标输入有变化时检查全部画板。
 //   1. 每个 TEXT 节点的字体族必须是 PingFang SC，字重只能是 Regular / Medium / Semi Bold（始终检查整个文件）；
-//   2. 逐个导出所选的顶层画板，每个可见、未被画板边缘截去一半以上、未被 Dialog/*、Drawer/*、Popover/* 图层（及「悬停」状态画板中的 Tooltip 实例）遮住的文字区域必须有足够的笔画像素。
+//   2. 逐个导出所选的顶层画板，每个可见、未被画板边缘或画板内裁切内容的框（如浮层的滚动区）截去一半以上、未被 Dialog/*、Drawer/*、Popover/* 图层（及「悬停」状态画板中的 Tooltip 实例）遮住的文字区域必须有足够的笔画像素。
 // 整个文件只加载一次（经 openpencil.sh --script 运行 headless.mjs），文字区域一次取回全部所选画板。
 // 依赖 python3 与 Pillow；任一检查失败时以非零状态退出。
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -75,10 +75,16 @@ const regions = boards.length
       const inside = (n, c) => { for (let p = n; p; p = p.parent) if (p === c) return true; return false };
       const hidden = t => covers.some(c => { if (inside(t, c)) return false; const a = t.absoluteBoundingBox, b = c.absoluteBoundingBox;
         return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y });
+      // 画板内裁切内容的框（clipsContent）截去一半以上面积的文字与画板边缘外的文字同样算在可视范围外，不检查
+      const cut = t => { const a = t.absoluteBoundingBox; let x1 = a.x, y1 = a.y, x2 = a.x + a.width, y2 = a.y + a.height;
+        for (let p = t.parent; p && p !== ab; p = p.parent) if (p.type === "FRAME" && p.clipsContent === true) { const b = p.absoluteBoundingBox;
+          x1 = Math.max(x1, b.x); y1 = Math.max(y1, b.y); x2 = Math.min(x2, b.x + b.width); y2 = Math.min(y2, b.y + b.height) }
+        return Math.max(0, x2 - x1) * Math.max(0, y2 - y1) < 0.5 * a.width * a.height };
       const all = ab.findAll(n => n.type === "TEXT" && n.characters.trim().length > 0 && shown(n));
       return [id, {
         skipped: all.filter(hidden).map(t => t.characters.slice(0, 20)),
-        texts: all.filter(t => !hidden(t)).map(t => {
+        cut: all.filter(t => !hidden(t) && cut(t)).length,
+        texts: all.filter(t => !hidden(t) && !cut(t)).map(t => {
           const r = t.absoluteBoundingBox;
           return { name: t.name, text: t.characters.slice(0, 30), chars: t.characters.split("").filter(c => c.trim()).length, lines: t.characters.split(String.fromCharCode(10)).length, size: typeof t.fontSize === "number" ? t.fontSize : 14, x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height };
         }),
@@ -93,11 +99,11 @@ for (const b of boards) {
   const png = join(outDir, `${slug}.png`)
   const { png: data, fontIssues } = await exportPng(graph, b.id)
   writeFileSync(png, data)
-  const { texts, skipped } = regions[b.id]
+  const { texts, skipped, cut } = regions[b.id]
   const boxes = join(outDir, `${slug}.texts.json`)
   writeFileSync(boxes, JSON.stringify(texts))
   const r = JSON.parse(execFileSync('python3', ['-I', join(here, 'check-text.py'), png, boxes], { encoding: 'utf8' }))
-  console.log(`${b.page} / ${b.name}：${r.size.join('×')}，文字 ${r.checked} 处已检查、${r.clipped} 处在可视范围外，缺失 ${r.missing.length}`)
+  console.log(`${b.page} / ${b.name}：${r.size.join('×')}，文字 ${r.checked} 处已检查、${r.clipped + cut} 处在可视范围外，缺失 ${r.missing.length}`)
   if (fontIssues.length) console.log(`    字体替换：${fontIssues.join(', ')}`)
   for (const m of r.missing) console.log('    缺失：', JSON.stringify(m))
   if (skipped.length) console.log(`    被遮挡层盖住、未检查 ${skipped.length} 处：${skipped.join('｜')}`)

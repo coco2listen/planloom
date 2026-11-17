@@ -260,6 +260,9 @@ const addUnplanned = () =>
   )
 
 // ---------- 画板 ----------
+// 过去业务日的宿主参数；day-versions 的过去业务日变体复用（ticket 32）
+export const PAST_DAY = { mode: 'past', date: ['15日', '星期日'], today: 'Default', now: null, items: PAST_ITEMS, version: '正式计划 · 第 2 版', actions: [btn('Ghost', '版本历史'), btn('Secondary', '开始复盘')], selected: 5, detail: { ...BLANK, reason: '订单服务里程碑临近，优先安排测试。' } }
+
 const VARIANT_LIST = [
   ['补充A 今天没有正式计划', NO_PLAN],
   [
@@ -270,10 +273,7 @@ const VARIANT_LIST = [
     '未来日期 正式计划只允许备注',
     { ...FUTURE, items: FUTURE_ITEMS, version: '正式计划 · 第 1 版', actions: [btn('Link', '编辑当日作息例外'), btn('Ghost', '版本历史')], detail: { ...BLANK, note: '先做两道锁相关的题', reason: '11月16日 估计进度 40%，执行位置「讲到 MVCC」，处置意愿为继续。', deleteNote: '已有执行事实（备注），不能删除' } },
   ],
-  [
-    '过去业务日 计划层冻结',
-    { mode: 'past', date: ['15日', '星期日'], today: 'Default', now: null, items: PAST_ITEMS, version: '正式计划 · 第 2 版', actions: [btn('Ghost', '版本历史'), btn('Secondary', '开始复盘')], selected: 5, detail: { ...BLANK, reason: '订单服务里程碑临近，优先安排测试。' } },
-  ],
+  ['过去业务日 计划层冻结', PAST_DAY],
   ['未结束计时提醒', { now: 9 + 20 / 60, items: MORNING_ITEMS, selected: 1, banner: runningTimerNotice(), unplanned: [], detail: { ...BLANK, reason: '第 2 轮于 11月16日 到期。' } }],
   ['作息未配置', { ...NO_PLAN, schedule: null, actions: [btn('Secondary', '开始复盘')], banner: row('Schedule notice', { gap: 8, items: 'start' }, alert('Warning', '作息未配置：时间轴不显示作息色带，Plan Tomorrow 不会生成具体排程。配置作息周模板后才能发布计划。'), btn('Secondary', '前往作息配置')) }],
   ['不可排程警告', { items: ITEMS.map((it) => (it.id === 7 ? { ...it, conflict: '排程冲突：不可排程（关联任务已取消）' } : it)) }],

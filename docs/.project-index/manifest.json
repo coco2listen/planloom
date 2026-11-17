@@ -78,7 +78,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "6403e43149e8d9e34e3c9060a2e5572ecbc35c8552b05ae2b916b4b9b4ae60b3",
+      "sha256": "4a1ae01f9b6d14e1ef60ff110a5fe31c0b92c36a6e68922e7ae1292b8048ab3a",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -334,7 +334,7 @@
       "description": "设计日计划的版本历史与比较覆盖层，决定它与 Popover/Panel 侧边面板规范的统一方式和版本比较对象。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "abaff5c35987d4d0dc1b59205d8a246a00517c557dcb2d23ba56b4e30041a9f9",
+      "sha256": "9c64ba3502d7d47d14ab979591293bc76b52e45b01105d1c5317658a1ce5997e",
       "title": "32: day-versions 设计",
       "type": "md"
     },
@@ -438,15 +438,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "1e8c74f4378b5db6233fbcfe73130c86e08329510a5237b224610c1e17880ec8",
+      "sha256": "2ea2bc265408db14bd043a045a5bf849c3cd66b895df59d226c3f6fe4fb35cc4",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "f5880ca3142da1b7330339a143d49416f2c7beb61197ae16dd9f2e4dda256e1f",
+      "sha256": "f72edf8afd865a4dbc862d2866db44aa04a8177f46de380452bb2f140cac2f98",
       "title": "Planloom 术语表",
       "type": "md"
     },
