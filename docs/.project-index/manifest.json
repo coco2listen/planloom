@@ -92,7 +92,7 @@
       "description": "决定草稿与正式计划的状态机、草稿更新合并、排程冲突的保存策略、正式计划版本与冻结，以及业务日期与日界、业务时区的规则。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d68525382aed45eef73cbc33e76bbb1fc6cfc6d59201e4348df5ca19147180e8",
+      "sha256": "241d67247bba22d45239a08b5cf0a46f70de628ea59effa91f0e43fb91adba03",
       "title": "03: 日计划生命周期",
       "type": "md"
     },
@@ -188,7 +188,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8a94ec1b71e0cdb176cb9a1da58124bb9e8c3f00010a27972e4fc283474b9856",
+      "sha256": "b31f74317615a6c6b40a43ad49350c3dc3c1968e3903d7cd1e500b514d629873",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -204,7 +204,7 @@
       "description": "用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c2121ffc06c132cb3a5811b5f8c24a3f9c32292e3fbb4843b7f1ae19a7c2ef91",
+      "sha256": "532e3f69bc152e1e4fcf32a320d70427f8fa260af431e5d4d9ca215c5b6d98bf",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -289,26 +289,34 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/28-day-plan-state-variants.md": {
-      "description": "按 day-plan 已确认的版面与组件，补齐空状态、草稿入口、过去与未来日期、断连与保存失败、同字段冲突、各类表单等状态变体并交用户确认。",
+      "description": "已定稿 day-plan 的 25 张状态变体：空状态与草稿入口、过去与未来日期、未结束计时、作息未配置、不可排程、连接与保存状态、同字段冲突、复习与生活计划项、各类确认与表单弹窗；day-plan 达到页面确认标准。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "93733775424c58b7fa6bdce442dde2b2e4d316dd6586695157094cfd7086bdfd",
+      "sha256": "13197f6071e914b4771fc724c1bbe7817abb06c7e8bf860dd0b8b5d113d933a7",
       "title": "28: day-plan 状态变体",
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/29-day-draft-state-variants.md": {
-      "description": "按 day-draft 已确认的版面与差异表达，补齐可发布与拒绝确认、过期只读、不可排程、作息未配置、编辑表单、版本变化、同字段冲突、连接与保存状态、加载中等状态变体并交用户确认。",
+      "description": "已定稿 day-draft 的 19 张状态变体：可发布与发布确认、版本变化重新审核、拒绝确认、过期只读、差异关闭与从未被 AI 更新、不可排程与作息未配置、新增与编辑表单、裁决标记、同字段冲突、连接与保存状态、加载中；day-draft 达到页面确认标准。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d32c1becc93232af23ce4022e921787d5996f1b47c9d4cbb47a955f6c207e1cd",
+      "sha256": "03d4921171a242cbcf942272b99da82bac94a3e8a156406d08b1e16ce829247d",
       "title": "29: day-draft 状态变体",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/30-components-layout-overflow.md": {
+      "description": "修复 Components 页 Field/Input 等组件集自动换行后容器高度不增长、内容压住下一分区的问题，以及 Dialog/Confirm 无页脚说明时按钮靠左的缺陷，并排查同类问题，保持组件与实例关系。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "924381e28f4493c20197fed03f1534f7eb95ba3f2b5e34f85a178479d63b286a",
+      "title": "30: Components 组件集布局溢出修复",
       "type": "md"
     },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8a9de1c9e4da42d89e6c0859ada1958d6bc39f5ebfee8a1bcdbf0382fc1fb949",
+      "sha256": "0d4a274ae6a929b684b4beeecd4947d01696ba31ed2321fd5b2f10bc13c70bd5",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -436,7 +444,7 @@
       "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
       "index": "docs/design/INDEX.md",
       "parsed": true,
-      "sha256": "a9ec0cff046ee64d07ec2dcdc3ead3e2691467d7bcbd28014849f8d9a9419405",
+      "sha256": "f184ad16de9adee510679d4797326f17e62a92fcbfc375a22867a2917b740b7c",
       "title": "Planloom 数据库结构",
       "type": "md"
     },

@@ -49,6 +49,6 @@
 - [26: day-plan 设计](../../.scratch/planloom-clarify/issues/26-day-plan-design.md)：已确认 day-plan 默认页面：全宽日期工具栏加三栏对齐的版面、双轨缩略时间轴、类别色与状态色分工、计划项行与任务详情结构、页面级令牌及新增组件；状态变体拆至 ticket 28。
 - [27: day-draft 设计](../../.scratch/planloom-clarify/issues/27-day-draft-design.md)：已确认 day-draft 默认页面：沿用 day-plan 三栏并以审阅面板为右栏、以最近一次 AI 更新前的修订为差异基准、差异标记与排程冲突的视觉区分、不显示内部修订序号及新增组件；状态变体拆至 ticket 29。
 - [28: day-plan 状态变体](../../.scratch/planloom-clarify/issues/28-day-plan-state-variants.md)：已定稿 day-plan 的 25 张状态变体：空状态与草稿入口、过去与未来日期、未结束计时、作息未配置、不可排程、连接与保存状态、同字段冲突、复习与生活计划项、各类确认与表单弹窗；day-plan 达到页面确认标准。
-- [29: day-draft 状态变体](../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md)：按 day-draft 已确认的版面与差异表达，补齐可发布与拒绝确认、过期只读、不可排程、作息未配置、编辑表单、版本变化、同字段冲突、连接与保存状态、加载中等状态变体并交用户确认。
-- [30: Components 组件集布局溢出修复](../../.scratch/planloom-clarify/issues/30-components-layout-overflow.md)：修复 Components 页 Field/Input 等组件集自动换行后容器高度不增长、内容压住下一分区的问题，并排查同类溢出，保持组件与实例关系及已确认画板像素不变。
+- [29: day-draft 状态变体](../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md)：已定稿 day-draft 的 19 张状态变体：可发布与发布确认、版本变化重新审核、拒绝确认、过期只读、差异关闭与从未被 AI 更新、不可排程与作息未配置、新增与编辑表单、裁决标记、同字段冲突、连接与保存状态、加载中；day-draft 达到页面确认标准。
+- [30: Components 组件集布局溢出修复](../../.scratch/planloom-clarify/issues/30-components-layout-overflow.md)：修复 Components 页 Field/Input 等组件集自动换行后容器高度不增长、内容压住下一分区的问题，以及 Dialog/Confirm 无页脚说明时按钮靠左的缺陷，并排查同类问题，保持组件与实例关系。
 <!-- project-index:end -->

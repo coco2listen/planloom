@@ -490,7 +490,7 @@ erDiagram
 
 - 每次逻辑写入一行 `operation_record`（渠道由服务端依据 MCP 令牌或 Web 同源校验判定；`client_label` 为 MCP 自报名称，只作标签）。与待确认变更的关联由 `pending_change.proposed_operation_id`、`resolved_operation_id` 表达。
 - 实体创建时为需要审计的非空初始业务字段各写一行 `field_revision`（`entity_version = 0`、`old_value = NULL`），之后每次业务字段变化各写一行；不记录 `version`、`created_at` 等内部字段，不写入凭据。系统生成的 JSON 引用其他实体时只存标识。
-- 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前值、拟写入值、当前版本、来源）。草稿整份替换任何版本变化都冲突。
+- 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前值、拟写入值、当前版本、来源）。草稿整份替换任何版本变化都冲突。Web 对草稿单个计划项的修改不写 `field_revision`，改为按 `plan_item_id` 比较提交所基于的草稿修订与最新修订得出变化字段（与 `day-draft` 差异计算相同），再与本次提交字段取交集，交集为空则合并为新修订，非空则返回 `VERSION_CONFLICT`（[day-draft 状态变体](../../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md) 用户决定 3）。
 - 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；重放不重新执行写入，返回原状态码与资源当前表示，资源已永久删除时返回「资源已删除」；保留 30 天，服务启动时清理。
 
 ### 4.7 待确认变更
@@ -1731,7 +1731,7 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 | Question：未记录与零的区分 | `execution_segment`、`plan_item_execution`、`unplanned_activity` | 不存耗时总数；`estimated_progress` 可空 | 聚合返回 NULL，不补 0 | Mapper Unverified（口径 SQL 已验证） |
 | Question：历史版本不可追溯覆盖 | 快照表、`operation_record`、`field_revision`、`deletion_record`、`attribution_correction`、`day_boundary_setting`、`business_day` | 不可改、不可删触发器 | 只追加写入 | DB Verified |
 | Question：操作来源追溯（F86） | `operation_record`、`field_revision`、`pending_change` | `channel` `CHECK`；只追加 | 渠道由令牌或同源校验判定；每次写入记录来源与字段前后值 | DB Verified；Service Unverified |
-| 02 Q3：同字段冲突由发起渠道二选一，后端不持久化待裁决冲突 | `field_revision`、`operation_record`、各实体 `version` | `version` 非空；修订只追加 | `baseVersion` 与 `field_revision` 取交集；`VERSION_CONFLICT` 含当前值、拟写入值、版本与来源；合并后整行仍须校验 | Service Unverified |
+| 02 Q3：同字段冲突由发起渠道二选一，后端不持久化待裁决冲突 | `field_revision`、`draft_revision_item`、`operation_record`、各实体 `version` | `version` 非空；修订只追加 | `baseVersion` 与 `field_revision` 取交集；草稿单个计划项按 `plan_item_id` 比较草稿修订快照取交集；`VERSION_CONFLICT` 含当前值、拟写入值、版本与来源；合并后整行仍须校验 | Service Unverified |
 | 02 Q12：提议状态 | `pending_change` | `status` `CHECK`；状态与解决信息一致性 `CHECK` | 合法转换；终态不可重新执行 | DB Verified；Service Unverified |
 | 02 Q10：绑定目标版本 | `pending_change` | `bound_versions` 非空 | 确认时同事务重新校验，差异转 `INVALIDATED` | Service Unverified |
 | 02 Q13：每个主目标对象最多一条 `PENDING` | `pending_change` | 部分唯一索引 | 取代同事务；返回 `PENDING_CHANGE_EXISTS` | DB Verified；Service Unverified |
