@@ -264,7 +264,7 @@ function planList() {
     { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') },
     row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 }), spacer(),
       S.mode === 'past' ? T('业务日已结束，计划已冻结', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
-      : S.mode === 'review' ? T(REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
+      : S.mode === 'review' ? T(S.planNote ?? REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
       : btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default')),
     S.listNotice ?? null,
     Frame({ name: 'Items', flex: 'col', gap: 6, w: 'fill', h: 'hug' }, (S.items ?? ITEMS).map(planItem)),
@@ -285,10 +285,12 @@ function unplanned() {
       spacer(),
       btn('Secondary', '记录计划外活动', S.offline ? 'Disabled' : 'Default'),
     ),
-    (S.unplanned ?? UNPLANNED).map((u) =>
-      Frame(
-        { name: 'Unplanned item', flex: 'row', w: 'fill', h: 'hug', bg: bg(u.cat), rounded: rad('md') },
-        Frame({ name: 'Selection', w: 3, h: 'fill' }),
+    (S.unplanned ?? UNPLANNED).map((u) => {
+      // 选中（ticket 42）：与计划项相同，主色左侧细条加细描边，右栏显示计划外活动详情
+      const selected = u.title === S.selectedUnplanned
+      return Frame(
+        { name: 'Unplanned item', flex: 'row', w: 'fill', h: 'hug', bg: bg(u.cat), rounded: rad('md'), strokes: selected ? [{ color: hex('primary'), weight: 1, align: 'inside' }] : undefined },
+        Frame({ name: 'Selection', w: 3, h: 'fill', bg: selected ? col('primary') : undefined }),
         row(
           'Content',
           { gap: 12, items: 'center', pl: 9, pr: 8, py: 8 },
@@ -302,8 +304,8 @@ function unplanned() {
           Frame({ name: 'Actual', flex: 'col', gap: 0, w: ACTUAL_W, h: 'hug' }, T(u.actual, { size: 'sm', color: 'foreground-soft', name: 'Value' }), T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' })),
           u.action ? Frame({ name: 'Action', flex: 'row', items: 'center', justify: 'end', w: ACTION_W, h: 36 }, u.action) : Frame({ name: 'Action', w: ACTION_W, h: 36 }),
         ),
-      ),
-    ),
+      )
+    }),
   )
 }
 
@@ -357,7 +359,7 @@ function detail() {
       past
         ? T('业务日已结束，计划层已冻结；执行记录仍可补录与修正。', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
         : review
-          ? T(REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
+          ? T(S.planNote ?? REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
           : row('Delete', { gap: 8 }, btn('Link', '删除计划项', d.deleteNote || S.offline ? 'Disabled' : 'Default'), d.deleteNote ? T(d.deleteNote, { size: 'xs', color: 'muted-foreground' }) : null),
     ),
     slot('review'),
@@ -427,6 +429,84 @@ function detail() {
   )
 }
 
+// ---------- 计划外活动详情（ticket 42）----------
+// 与计划项详情同一右栏，day-plan 与 day-review 共用（ticket 31 用户决定 2）。字段按 04 Q9、Q17、Q22–Q24：执行时段与补录、关联任务、
+// 估计进度、执行位置、问题、备注；没有快捷反馈（04 Q23.4）；关联任务后才有处置意愿（04 Q24）。活动可作废（04 Q7）。
+// u：活动（title、cat、task、review、actual、segments）；o：save、savePending、offline、progress、position、problem、disposition、note、
+// voidNote（作废禁用的原因）、slot（top、review、disposition、note 等插在对应位置的状态节点）
+export function unplannedDetail(u, o = {}) {
+  const slot = (k) => o.slot?.[k] ?? null
+  const off = o.offline
+  const inp = (Kind, Value, p = {}) => Inst('Field/Input', { Kind, State: off ? 'Disabled' : 'Default', Value: Value || '未填写', w: 'fill', ...p })
+  return card(
+    'Unplanned activity detail',
+    { gap: 12, stroke: col('page-day-border') },
+    Frame(
+      { name: 'Detail header', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
+      row('Title row', { gap: 8 }, T(u.title, { size: 'lg', weight: 600, name: 'Title' }), spacer(), Inst('Status/Save', { State: o.save ?? 'Saved', ...(o.savePending ? { Pending: o.savePending } : {}) })),
+      row('Meta row', { gap: 8 }, T('计划外活动', { size: 'sm', color: 'muted-foreground', name: 'Kind' }), u.review ? T(u.review, { size: 'sm', color: 'muted-foreground', name: 'Review' }) : null, Inst('Tag/Category', { Category: CATEGORY[u.cat] })),
+    ),
+    slot('top'),
+    divider(),
+    group(
+      'Activity group',
+      '活动信息',
+      fieldLine('关联任务', T(u.task ?? '未关联任务', { size: 'base', color: u.task ? 'foreground' : 'muted-foreground', name: 'Value' }), spacer(), u.task ? btn('Link', '确认任务完成', off ? 'Disabled' : 'Default') : null),
+      T('不改变正式计划；关联任务后投入仍计入计划外实际投入。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Hint' }),
+      btn('Link', '编辑名称、标签与关联任务', off ? 'Disabled' : 'Default'),
+    ),
+    slot('review'),
+    divider(),
+    group(
+      'Execution group',
+      '执行概况',
+      Frame(
+        { name: 'Summary', flex: 'row', gap: 0, w: 'fill', h: 'hug', bg: col('secondary'), rounded: rad('md') },
+        Frame(
+          { name: 'Actual', flex: 'col', gap: 2, w: 'fill', h: 'hug', px: 12, py: 10 },
+          T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
+          T(u.actual, { size: 'xl', weight: 600, name: 'Value' }),
+          T('计入计划外实际投入', { size: 'xs', color: 'muted-foreground', name: 'Planned' }),
+        ),
+        Frame({ name: 'Divider', w: 1, h: 56, bg: col('border') }),
+        Frame(
+          { name: 'Progress', flex: 'col', gap: 4, w: 'fill', h: 'hug', px: 12, py: 10 },
+          T('估计进度（选填）', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
+          row('Progress input', { gap: 8 }, inp('Input', o.progress, { w: 72 }), T(u.task ? '按任务整体估计' : '按本项工作估计', { size: 'xs', color: 'muted-foreground', name: 'Hint' })),
+        ),
+      ),
+      row(
+        'Field/执行时段',
+        { gap: 12, items: 'start' },
+        Frame({ name: 'Label wrap', flex: 'row', items: 'center', w: 64, h: 28 }, label('执行时段')),
+        Frame(
+          { name: 'Control', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
+          u.segments.map(([r, du]) => row('Segment', { gap: 8, h: 28 }, T(r, { size: 'base', name: 'Range' }), T(du, { size: 'sm', color: 'muted-foreground', name: 'Duration' }), spacer(), Inst('IconButton', { Icon: 'More', Variant: 'Plain', State: off ? 'Disabled' : 'Default' }))),
+          btn('Link', '补录时段', off ? 'Disabled' : 'Default'),
+        ),
+      ),
+    ),
+    divider(),
+    group(
+      'Feedback group',
+      '执行反馈',
+      fieldLine('执行位置', inp('Input', o.position)),
+      slot('position'),
+      fieldLine('问题', inp('Input', o.problem)),
+      slot('problem'),
+      u.task
+        ? slot('dispositionField') ?? fieldLine('处置意愿', inp('Select', o.disposition, { w: 160 }))
+        : fieldLine('处置意愿', T('关联任务后才能记录处置意愿', { size: 'sm', color: 'muted-foreground', name: 'Value' })),
+      slot('disposition'),
+      row('Field/备注', { gap: 12, items: 'start' }, Frame({ name: 'Label wrap', flex: 'row', items: 'center', w: 64, h: 32 }, label('备注')), inp('Textarea', o.note, { h: 56 })),
+      slot('note'),
+      T('计划外活动不提供快捷反馈。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Hint' }),
+    ),
+    divider(),
+    row('Void', { gap: 8 }, btn('Link', '作废计划外活动', o.voidNote || off ? 'Disabled' : 'Default'), o.voidNote ? T(o.voidNote, { size: 'xs', color: 'muted-foreground', w: 'fill' }) : null),
+  )
+}
+
 // ---------- 画板 ----------
 // 结构：顶部导航 → 全宽日期工具栏 → 三栏工作区（时间轴 128 | 16 | 计划工作区 | 20 | 任务详情 430）。
 // 三栏在同一个水平自动布局容器内顶端对齐；各栏高度随内容，整页自然纵向滚动，不设栏内滚动条。
@@ -434,7 +514,8 @@ function detail() {
 // 状态变体（ticket 28）另用：mode（today / past / future）、date、today、actions、version、summary、items、schedule（null 为作息未配置）、now、
 // unplanned（null 为不显示分区）、planList、listNotice、banner、timelineNode、aside（null 为不显示右栏）、detail、overlay、toast；
 // day-review（ticket 31）另用：mode review（只保留停止计时，不提供计划层修改）、actual（计划与实际对比列）、beforeList（计划项之前的复盘概况）
-// 以及计划外活动的 review（复习轮次）与 action（行操作）
+// 以及计划外活动的 review（复习轮次）与 action（行操作）；
+// day-review 状态变体（ticket 42）另用：selectedUnplanned（选中的计划外活动标题，右栏用 aside 传入 unplannedDetail()）、planNote（复盘页计划层说明）
 export function dayPlan({ width, height, name, st = {} }) {
   S = { selected: 3, ...st }
   const items = S.items ?? ITEMS

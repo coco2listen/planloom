@@ -39,7 +39,7 @@
 - [16: 核心页面效果图](../../.scratch/planloom-clarify/issues/16-core-page-visuals.md)：用户确认 goal-detail 效果图为视觉方向（顶部居中导航、待确认变更占左栏等以图片为准），Comments 汇集三个核心页面的设计输入。
 - [17: OpenPencil 复现核心页面并提取设计规范](../../.scratch/planloom-clarify/issues/17-core-page-replica.md)：用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。
 - [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：把其余 11 个画板拆成逐页设计 ticket，按组件复用顺序串行、状态变体按需拆出，并把全部页面复现收窄为跨页一致性收口。
-- [19: 跨页一致性收口](../../.scratch/planloom-clarify/issues/19-full-replica.md)：全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航与各页两种宽度画板并全量运行导出检查。
+- [19: 跨页一致性收口](../../.scratch/planloom-clarify/issues/19-full-replica.md)：全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
 - [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。
 - [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
@@ -62,5 +62,5 @@
 - [39: settings 设计](../../.scratch/planloom-clarify/issues/39-settings-design.md)：设计设置页：业务日界与时区修改预览、快照区、运行配置与启动方式状态、AI 集成安装状态与入口。
 - [40: setup 设计](../../.scratch/planloom-clarify/issues/40-setup-design.md)：设计全屏初始化引导页：三种目录状态的处理、默认路径、接续与中断恢复，以及初始化进度与失败状态。
 - [41: snapshot 设计](../../.scratch/planloom-clarify/issues/41-snapshot-design.md)：设计离线 HTML 只读快照：按闭合清单的页头与日期分区内容、隐私提示和自包含约束。
-- [42: day-review 状态变体](../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md)：搭建 day-review 的 13 项状态变体：复盘已确认与确认后有更新、过去日期、无正式计划、确认弹窗、修正结束时刻、计划外活动详情与复习达标（含 day-plan 增补「标记为复习」）、冲突、连接与保存状态、加载中。
+- [42: day-review 状态变体](../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md)：day-review 的 18 张状态变体与 day-plan 计划外活动增补的定稿记录：复盘确认状态、过去日期、无正式计划、确认弹窗、修正结束时刻与运行中计时重叠、计划外活动详情与复习达标、冲突、连接与保存状态、加载中。
 <!-- project-index:end -->

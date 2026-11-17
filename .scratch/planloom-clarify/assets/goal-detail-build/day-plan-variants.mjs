@@ -1,6 +1,7 @@
 // day-plan 状态变体（day-plan 状态变体 ticket 28，1440×900）。版面、组件与颜色分工沿用 ticket 26 Answer；
 // 确认弹窗用 Dialog/Confirm，表单弹窗用 dialog()（ticket 17 的组件边界与未保存内容保护规则）。
 // 依据：03 Q4/Q10/Q12；04 Q4/Q6/Q9/Q14/Q16/Q18/Q21/Q23/Q25；05 Q6；06 Q12/Q16/Q22/Q23/Q31；02 Q3；07 Q8。
+// 部分辅助函数与示例数据导出给 day-review 状态变体（ticket 42）复用。
 // 示例数据沿用 ticket 26 的 11月16日 场景；11月17日 的作息沿用 day-draft；新增的示例数据（不是需求事实）在 ticket 28 Comments 中注明。
 import { Frame, T, Icon, col, rad, Inst } from './lib.mjs'
 import { card, row, spacer, btn, badge, alert, dialog } from './page.mjs'
@@ -10,18 +11,18 @@ import { SCHEDULE as SCHEDULE_1117 } from './day-draft.mjs'
 
 const W = 1440
 const H = 900
-const note = (text, color = 'muted-foreground', size = 'sm') => T(text, { size, color, w: 'fill', name: 'Note' })
-const input = (Kind, Value, State = 'Default', p = {}) => Inst('Field/Input', { Kind, State, Value, w: 'fill', ...p })
+export const note = (text, color = 'muted-foreground', size = 'sm') => T(text, { size, color, w: 'fill', name: 'Note' })
+export const input = (Kind, Value, State = 'Default', p = {}) => Inst('Field/Input', { Kind, State, Value, w: 'fill', ...p })
 const choice = (Checked, Label, Meta) => Inst('Choice', { Checked, Label, Meta, w: 'fill' })
 const item = (id, patch = {}) => ({ ...ITEMS.find((it) => it.id === id), ...patch })
-const BLANK = { actual: null, progress: '', segments: [], chips: [], position: '', problem: '', disposition: '', note: '', deleteNote: null }
+export const BLANK = { actual: null, progress: '', segments: [], chips: [], position: '', problem: '', disposition: '', note: '', deleteNote: null }
 const summaryText = (text) => row('Summary', { gap: 12 }, T(text, { size: 'sm', color: 'foreground-soft', name: 'Plan version' }))
-const listCard = (...kids) => card('Plan items', { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') }, row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 })), ...kids)
-const sk = (w, shape = 'Line', h) => Inst('Skeleton', { Shape: shape, w, ...(h ? { h } : {}) })
+export const listCard = (...kids) => card('Plan items', { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') }, row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 })), ...kids)
+export const sk = (w, shape = 'Line', h) => Inst('Skeleton', { Shape: shape, w, ...(h ? { h } : {}) })
 
 // ---------- 补充 A：今天没有正式计划（03 Q12、04 Q9.2）----------
 // 不提供生成或新建整份计划的入口（03 Q12.1、06 Q31.5）；计划外活动照常记录；没有选中对象，不显示右栏
-const emptyToday = (title, text) =>
+export const emptyToday = (title, text) =>
   listCard(
     Frame(
       { name: 'Empty state', flex: 'col', items: 'center', gap: 6, w: 'fill', h: 'hug', py: 28 },
@@ -30,8 +31,8 @@ const emptyToday = (title, text) =>
       T(text, { size: 'sm', color: 'muted-foreground', name: 'Text' }),
     ),
   )
-const UNPLANNED_A = [{ time: '10:00–11:20', dur: '1 小时 20 分', cat: '学习', title: '阅读 Spring 官方文档：事务管理', meta: '未关联任务', actual: '1 小时 20 分' }]
-const NO_PLAN = {
+export const UNPLANNED_A = [{ time: '10:00–11:20', dur: '1 小时 20 分', cat: '学习', title: '阅读 Spring 官方文档：事务管理', meta: '未关联任务', actual: '1 小时 20 分' }]
+export const NO_PLAN = {
   selected: null,
   items: [],
   summary: summaryText('无正式计划'),
@@ -129,7 +130,7 @@ const LIFE = { id: 9, start: 12, end: 12.5, time: '12:00–12:30', dur: '30 分�
 const LIFE_ITEMS = [...ITEMS.slice(0, 3), LIFE, ...ITEMS.slice(3)]
 
 // ---------- 同字段冲突（02 Q3）：处置意愿是 MCP 可写的执行侧字段（04 Q8）----------
-const conflictBox = () =>
+export const conflictBox = () =>
   Frame(
     { name: 'Field conflict', flex: 'col', gap: 8, w: 'fill', h: 'hug', p: 10, rounded: rad('md'), stroke: col('warning-dot') },
     row('Conflict head', { gap: 6, items: 'start' }, Icon('triangle-alert', 16, 'warning'), T('处置意愿已被其他渠道修改，请选择保留哪一个值', { size: 'sm', color: 'warning', w: 'fill' })),
@@ -137,10 +138,10 @@ const conflictBox = () =>
     choice('True', '使用你的修改：暂停', '将基于最新版本重新提交'),
     row('Conflict actions', { gap: 8, justify: 'end' }, btn('Primary', '确认')),
   )
-const fieldRow = (l, ...kids) => row(`Field/${l}`, { gap: 12, items: 'center' }, T(l, { size: 'sm', color: 'foreground-soft', name: 'Label', w: 64 }), Frame({ name: 'Control', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug' }, ...kids))
+export const fieldRow = (l, ...kids) => row(`Field/${l}`, { gap: 12, items: 'center' }, T(l, { size: 'sm', color: 'foreground-soft', name: 'Label', w: 64 }), Frame({ name: 'Control', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug' }, ...kids))
 
 // ---------- 保存失败与结果待核实（07 Q8.3、Q8.5）----------
-const retryRow = (tone, text) => row(`Result/${tone}`, { gap: 8, items: 'start' }, alert(tone, text), btn('Secondary', '重试'))
+export const retryRow = (tone, text) => row(`Result/${tone}`, { gap: 8, items: 'start' }, alert(tone, text), btn('Secondary', '重试'))
 
 // ---------- 快捷反馈互斥（04 Q23.2）----------
 const exclusiveNotice = () =>
@@ -151,10 +152,10 @@ const exclusiveNotice = () =>
   )
 
 // ---------- 加载中：只替换正在加载的区域（日期来自路由，工具栏与外壳照常显示）----------
-const loadingTimeline = () => Frame({ name: 'Timeline', flex: 'col', gap: 10, w: 128, h: 666, p: 10, bg: col('card'), stroke: col('page-day-border'), rounded: rad('lg') }, sk('fill'), sk('fill', 'Block', 600))
-const loadingList = () => listCard(...[0, 1, 2, 3, 4].map(() => sk('fill', 'Block', 56)))
-const loadingUnplanned = () => card('Unplanned activities', { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') }, row('Unplanned header', { gap: 8, pl: 4, h: 32 }, T('计划外活动', { size: 'lg', weight: 600 })), sk('fill', 'Block', 56))
-const loadingAside = () => card('Plan item detail', { gap: 12, stroke: col('page-day-border') }, sk(200, 'Line', 20), sk(140), sk('fill', 'Block', 72), sk('fill', 'Block', 72), sk('fill', 'Block', 160))
+export const loadingTimeline = () => Frame({ name: 'Timeline', flex: 'col', gap: 10, w: 128, h: 666, p: 10, bg: col('card'), stroke: col('page-day-border'), rounded: rad('lg') }, sk('fill'), sk('fill', 'Block', 600))
+export const loadingList = () => listCard(...[0, 1, 2, 3, 4].map(() => sk('fill', 'Block', 56)))
+export const loadingUnplanned = () => card('Unplanned activities', { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') }, row('Unplanned header', { gap: 8, pl: 4, h: 32 }, T('计划外活动', { size: 'lg', weight: 600 })), sk('fill', 'Block', 56))
+export const loadingAside = () => card('Plan item detail', { gap: 12, stroke: col('page-day-border') }, sk(200, 'Line', 20), sk(140), sk('fill', 'Block', 72), sk('fill', 'Block', 72), sk('fill', 'Block', 160))
 
 // ---------- 弹窗 ----------
 // 停止并开始（04 Q16.2）：开始第 5 项的计时时，第 4 项仍在计时
@@ -203,8 +204,8 @@ const deleteItem = () =>
   })
 
 // 表单弹窗（不套用 Dialog/Confirm）：有未保存的修改时点击外部与 Esc 不关闭，页脚提示「有未保存的修改」
-const formFooter = (primary, dirty = true) => [dirty ? T('有未保存的修改', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }) : null, btn('Secondary', '取消'), btn('Primary', primary)]
-const pair = (a, b) => row('Pair', { gap: 12, items: 'start' }, a, b)
+export const formFooter = (primary, dirty = true) => [dirty ? T('有未保存的修改', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }) : null, btn('Secondary', '取消'), btn('Primary', primary)]
+export const pair = (a, b) => row('Pair', { gap: 12, items: 'start' }, a, b)
 
 // 补录时段：与已有有效执行时段重叠时拒绝保存并返回冲突时段（04 Q16.3、Q16.4）
 const backfill = () =>

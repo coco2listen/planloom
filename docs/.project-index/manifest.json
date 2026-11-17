@@ -38,10 +38,11 @@
       "title": "设计"
     },
     "docs/design/frontend": {
-      "description": "前端页面的效果图提示词与跨页布局、滚动规范。",
+      "description": "前端页面的效果图提示词，以及跨页布局滚动与执行时段冲突反馈规范。",
       "index": "docs/design/frontend/INDEX.md",
       "items": [
         "docs/design/frontend/prompts/INDEX.md",
+        "docs/design/frontend/execution-segment-conflict.md",
         "docs/design/frontend/page-layout.md"
       ],
       "title": "前端设计"
@@ -197,7 +198,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b31f74317615a6c6b40a43ad49350c3dc3c1968e3903d7cd1e500b514d629873",
+      "sha256": "9d9a0696dd2e638fc17357587e56349d4b56821ea801c588dd06e99d7ba57484",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -226,10 +227,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/19-full-replica.md": {
-      "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航与各页两种宽度画板并全量运行导出检查。",
+      "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9d77c6f37c7a7671bc4ba5bcca9faa52e6d47cf12b35818a28ec911f549847ba",
+      "sha256": "8cd464ff8233cf1b36a13126765e851c299307e575f0a23037e34aedd2f4b345",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -410,10 +411,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/42-day-review-state-variants.md": {
-      "description": "搭建 day-review 的 13 项状态变体：复盘已确认与确认后有更新、过去日期、无正式计划、确认弹窗、修正结束时刻、计划外活动详情与复习达标（含 day-plan 增补「标记为复习」）、冲突、连接与保存状态、加载中。",
+      "description": "day-review 的 18 张状态变体与 day-plan 计划外活动增补的定稿记录：复盘确认状态、过去日期、无正式计划、确认弹窗、修正结束时刻与运行中计时重叠、计划外活动详情与复习达标、冲突、连接与保存状态、加载中。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "005f708538d607d600e382f8f3df67977ca7764a1170c0d6db8173eb05dee7d6",
+      "sha256": "ed1546bc8150a54bdea120ad7d3fa7d2efeeff9922efddc54daae7efb8234e98",
       "title": "42: day-review 状态变体",
       "type": "md"
     },
@@ -421,7 +422,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3dabef17a0b308b0f8199c00b51e6f4582c477d70afc718fa9352f279f2bb3c5",
+      "sha256": "c1644159e4b36551e9a65eae5d77a571c0637f18b3411b1e8a2aeae5a728cef3",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -551,6 +552,14 @@
       "parsed": true,
       "sha256": "f184ad16de9adee510679d4797326f17e62a92fcbfc375a22867a2917b740b7c",
       "title": "Planloom 数据库结构",
+      "type": "md"
+    },
+    "docs/design/frontend/execution-segment-conflict.md": {
+      "description": "日计划与复盘中写入执行时段被重叠拒绝时的跨页反馈规则：区分与已结束时段、与运行中计时重叠的文案与「修正结束时刻」操作，以及接口要求和 Playwright 验收条件。",
+      "index": "docs/design/frontend/INDEX.md",
+      "parsed": true,
+      "sha256": "d91018bc5e8534b2ebed9da26a8c625559eb2cb2d1d7268646649e59db419c99",
+      "title": "执行时段冲突反馈规范",
       "type": "md"
     },
     "docs/design/frontend/page-layout.md": {

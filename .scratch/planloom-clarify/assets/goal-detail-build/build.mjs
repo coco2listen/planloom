@@ -14,13 +14,14 @@ import { DAY_DRAFT_ARTBOARDS } from './day-draft.mjs'
 import { DAY_PLAN_VARIANTS } from './day-plan-variants.mjs'
 import { DAY_DRAFT_VARIANTS } from './day-draft-variants.mjs'
 import { DAY_REVIEW_ARTBOARDS } from './day-review.mjs'
+import { DAY_REVIEW_VARIANTS, DAY_PLAN_REVIEW_VARIANTS } from './day-review-variants.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
   ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
-  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS]],
+  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS]],
   ['day-draft', [...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS]],
-  ['day-review', DAY_REVIEW_ARTBOARDS],
+  ['day-review', [...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -178,7 +179,7 @@ const nav = evalJs(work, `figma.root.children.flatMap(p => p.children.filter(n =
   return [ab.name, o.width, r.x - o.x + r.width / 2, r.width];
 }))`)
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -200,18 +201,19 @@ for (const [name, w, tl, list, detail] of cols) {
   if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)
   if (w === 1440 && JSON.stringify([tl, list, detail].map(([x, , cw]) => [x, cw])) !== JSON.stringify([[32, 128], [176, 782], [978, 430]])) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
 }
-// 状态变体（ticket 28、29）：标题提示条可把工作区整体下移，只要求各栏顶端互相对齐；没有选中对象的 day-plan 变体不显示右栏，计划工作区随之加宽到 1232
-const VARIANT_BOARDS = [...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS]
-const vcols = measure(VARIANT_BOARDS.map((a) => a.name))
-if (vcols.length !== VARIANT_BOARDS.length) throw new Error(`变体实测只找到 ${vcols.length} 张画板`)
+// 状态变体（ticket 28、29、42）：标题提示条可把工作区整体下移，只要求各栏顶端互相对齐；没有选中对象的变体不显示右栏，计划工作区随之加宽到 1232。
+// day-review 变体与默认画板一样测量整个中栏（Lists）
+const VARIANT_BOARDS = [...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS]
+const vcols = [...measure(VARIANT_BOARDS.map((a) => a.name)), ...measure(DAY_REVIEW_VARIANTS.map((a) => a.name), 'Lists')]
+if (vcols.length !== VARIANT_BOARDS.length + DAY_REVIEW_VARIANTS.length) throw new Error(`变体实测只找到 ${vcols.length} 张画板`)
 for (const [name, , tl, list, detail] of vcols) {
-  if (!tl || !list) throw new Error(`${name}：缺少 Timeline 或 Plan items`)
+  if (!tl || !list) throw new Error(`${name}：缺少 Timeline 或中栏`)
   const tops = [tl, list, detail].filter(Boolean).map((b) => b[1])
   const want = detail ? [[32, 128], [176, 782], [978, 430]] : [[32, 128], [176, 1232]]
   if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`${name}：各栏顶端 ${tops.join('/')}`)
   if (JSON.stringify([tl, list, detail].filter(Boolean).map(([x, , cw]) => [x, cw])) !== JSON.stringify(want)) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
 }
-log('变体各栏对齐：' + vcols.map(([n, , tl, , d]) => `${n.replace(/^day-(plan|draft) \/ 变体 \/ /, '$1：')} 顶端 ${tl[1]}${d ? '' : '（无右栏）'}`).join('；'))
+log('变体各栏对齐：' + vcols.map(([n, , tl, , d]) => `${n.replace(/^day-(plan|draft|review) \/ 变体 \/ /, '$1：')} 顶端 ${tl[1]}${d ? '' : '（无右栏）'}`).join('；'))
 log('三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
 
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致

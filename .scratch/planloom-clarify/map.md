@@ -21,6 +21,7 @@ Labels: wayfinder:map
 - 版本核对：本机 npm 默认 registry 是镜像 `registry.npmmirror.com`，与官方数据不一致。凡 `npm view` 结论都必须加 `--registry https://registry.npmjs.org`；技术选型确认 ticket 需按官方 registry 复核各检索 ticket 中的 npm 版本。
 - Skill 与 MCP 的评估、回归与验收只用真实 Codex 客户端（`codex exec --json`），不用 Claude Code 或 Anthropic API 作为执行器；Claude Code 只保留安装支持，兼容性标记 Unverified（[技术选型确认](issues/13-tech-selection.md) 第四轮 Q29、第五轮 Q30）。
 - 设计顺序：数据库设计与页面设计并行（前者依据业务规则，后者不依赖表结构）；API 草案在数据库设计与三个核心页面设计（`goal-detail` 复现、`day-plan` 与 `day-draft` 在 OpenPencil 中设计）之后，读取接口按核心页面的数据需求设计；其余页面的数据需求在契约冻结时对账（见 [API 草案与 MCP 工具映射](issues/15-api-draft.md) Comments）。
+- 执行时段冲突反馈：[执行时段冲突反馈规范](../../docs/design/frontend/execution-segment-conflict.md) 是跨页规则（[day-review 状态变体](issues/42-day-review-state-variants.md) 用户决定）——写入执行时段的各入口区分「与已结束执行时段重叠」与「与运行中计时重叠」，后者点名计时并提供「修正结束时刻」，处理后重新校验；后续页面涉及执行时段时沿用。
 - 页面布局与滚动：[页面布局与滚动规范](../../docs/design/frontend/page-layout.md) 是跨页规则（[day-review 设计](issues/31-day-review-design.md) 用户决定）——整页自然滚动，顶部导航与日期工具栏不固定；多栏页面的非主栏吸附（短侧栏吸顶，长侧栏双向吸附，距视口上下各 16px），单栏页面与 HTML 快照除外；侧栏比主栏长时接受主栏留白。各页面设计 ticket 须注明主栏；已确认画板不重画，验收见该规范的 Playwright 条件。
 - 澄清阶段承担全部 HITL：测试 seam 在 `/to-spec` 确认，tickets 在 `/to-tickets` 审批，`code-review` 基准为集成分支起点，`skill-creator` 的人工评审前移到 Skill 草稿与评估用例 ticket。实现阶段不设 HITL。
 
@@ -52,6 +53,7 @@ Labels: wayfinder:map
 - [Components 组件集布局溢出修复](issues/30-components-layout-overflow.md)：组件集在渲染后固定坐标与尺寸，避开 0.16.0 打开文件时重排变体却不重算尺寸的问题；Dialog/Confirm 与 Popover/Panel 页脚整体靠右，不依赖说明占位；构建实测 Components 容器包含与不重叠；已确认画板中只有「计时中改为已完成」的按钮改为靠右，已获确认。
 - [其他页面效果图](issues/18-other-page-visuals.md)：其余 11 个画板各建一个页面设计 ticket，按组件复用顺序串行（day-review → day-versions → task-detail → task-list → goal-list → schedule → rules → stats → settings → setup → snapshot），状态变体由各页按需拆出；[全部页面复现与验收](issues/19-full-replica.md) 收窄为跨页一致性收口。
 - [day-review 设计](issues/31-day-review-design.md)：沿用 day-plan 三栏，中栏为待核对提醒、复盘概况（四口径）、计划与实际对比的计划项、计划外活动，右栏复用计划项详情但不提供计划层修改；时间轴为「计划」「实际」双轨；计划外活动复习达标入口两页共用；未来日期重定向到 day-plan；另定跨页侧栏吸附规则（[页面布局与滚动规范](../../docs/design/frontend/page-layout.md)）；状态变体拆至 [day-review 状态变体](issues/42-day-review-state-variants.md)，完成前 day-review 未达页面确认标准。
+- [day-review 状态变体](issues/42-day-review-state-variants.md)：18 张变体与 2 张 day-plan 增补定稿，day-review 达到页面确认标准；复盘已确认用 Success、确认后有更新用 Neutral；无正式计划时计划口径显示「—」；计划外活动可选中，两页共用详情（作废、确认任务完成、复习达标与撤销）；运行中计时之后的记录被拒绝时点名计时并提供「修正结束时刻」，另立执行时段冲突反馈规范。
 
 ## Not yet specified
 

@@ -23,9 +23,9 @@ const patch = {
 }
 export const ITEMS_REVIEW = ITEMS.map((it) => ({ ...it, ...patch[it.id] }))
 
-const NOW = 22.5
+export const NOW = 22.5
 // 计划外活动：第二条关联原任务并标记为复习（06 Q24），复习达标尚未确认
-const UNPLANNED = [
+export const UNPLANNED = [
   { time: '12:40–13:10', dur: '30 分钟', cat: '实践', title: '排查本地 MySQL 连接问题', meta: '关联任务：实现订单接口', actual: '30 分钟', segs: [[12 + 40 / 60, 13 + 10 / 60]] },
   { time: '17:20–17:50', dur: '30 分钟', cat: '复习', title: '回看 JVM 内存模型笔记', review: '复习 · 第 1 轮', meta: '关联任务：JVM 内存模型', actual: '30 分钟', segs: [[17 + 20 / 60, 17 + 50 / 60]], action: btn('Link', '确认复习达标') },
 ]
@@ -58,7 +58,7 @@ const bgc = (cat) => col(`label-${CATEGORY[cat]}`)
 const acc = (cat) => col(`label-${CATEGORY[cat]}-accent`)
 const accHex = (cat) => hex(`label-${CATEGORY[cat]}-accent`)
 
-function reviewTimeline({ items, unplanned, now, selected }) {
+export function reviewTimeline({ items, unplanned, now, selected, selectedUnplanned }) {
   const H = y(DAY_START + 24) + 10 + 8
   const sel = (it) => (it.id === selected ? [{ color: hex('primary'), weight: 2, align: 'outside' }] : undefined)
   const block = (name, x, w, s, e, p) => abs(name, x, y(s) + 1, w, Math.max(4, y(e) - y(s) - 2), { rounded: rad('xs'), ...p })
@@ -77,15 +77,18 @@ function reviewTimeline({ items, unplanned, now, selected }) {
       ...it.segs.map(([s, e], i) => block(`Actual/${it.id}.${i + 1}`, RX, RW, s, e, { bg: acc(it.cat), strokes: sel(it) })),
       it.runFrom ? block(`Actual/${it.id} running`, RX, RW, it.runFrom, now, { bg: acc(it.cat), strokes: sel(it) }) : null,
     ]),
-    unplanned.flatMap((u, k) => u.segs.map(([s, e]) => block(`Actual/unplanned ${k + 1}`, RX, RW, s, e, { bg: bgc(u.cat), strokes: [{ color: accHex(u.cat), weight: 1, align: 'inside' }] }))),
-    abs('Now label', TX, y(now) - 9, TW, 18, { bg: col('card') }, tick(fmt(now), 'destructive', 500)),
-    abs('Now line', PX, y(now), RX + RW - PX, 1.5, { bg: col('destructive') }),
+    // 选中的计划外活动同样为主色 2px 描边（ticket 42）
+    unplanned.flatMap((u, k) => u.segs.map(([s, e]) => block(`Actual/unplanned ${k + 1}`, RX, RW, s, e, { bg: bgc(u.cat), strokes: [u.title === selectedUnplanned ? { color: hex('primary'), weight: 2, align: 'outside' } : { color: accHex(u.cat), weight: 1, align: 'inside' }] }))),
+    // now 为 null 时不画当前时刻（过去业务日）
+    now == null ? null : abs('Now label', TX, y(now) - 9, TW, 18, { bg: col('card') }, tick(fmt(now), 'destructive', 500)),
+    now == null ? null : abs('Now line', PX, y(now), RX + RW - PX, 1.5, { bg: col('destructive') }),
   )
 }
 
 // ---------- 待核对提醒（04 Q14.2）----------
 // 该日仍在运行的计时与仍为进行中的计划项；不阻止复盘确认（确认只代表当时的记录情况，04 Q11.3）
-function attention({ timers, inProgress }) {
+// off：断连时禁用提交操作（修正结束时刻、现在停止），页内定位不受影响
+export function attention({ timers, inProgress, off }) {
   const line = (text, ...acts) => row('Line', { gap: 8 }, T(text, { size: 'sm', color: 'foreground', w: 'fill', name: 'Text' }), ...acts)
   return Frame(
     { name: 'Attention', flex: 'row', items: 'start', gap: 10, w: 'fill', h: 'hug', px: 14, py: 12, rounded: rad('md'), bg: col('warning-soft') },
@@ -93,16 +96,18 @@ function attention({ timers, inProgress }) {
     Frame(
       { name: 'Body', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
       T(`${timers.length + inProgress.length} 项待核对`, { size: 'base', weight: 500, color: 'warning', name: 'Title' }),
-      timers.map(([title, from]) => line(`「${title}」的计时仍在运行，开始于 ${from}`, btn('Link', '修正结束时刻'), btn('Secondary', '现在停止'))),
+      timers.map(([title, from]) => line(`「${title}」的计时仍在运行，开始于 ${from}`, btn('Link', '修正结束时刻', off ? 'Disabled' : 'Default'), btn('Secondary', '现在停止', off ? 'Disabled' : 'Default'))),
       inProgress.map(([title, last]) => line(`「${title}」仍为进行中，最近执行时段 ${last}`, btn('Link', '定位到计划项'))),
       T('计时不会自动停止，执行状态也不会自动改变。确认复盘不要求先处理这些项。', { size: 'xs', color: 'foreground-soft', w: 'fill', name: 'Note' }),
     ),
   )
 }
 
+export const ATTENTION = { timers: [['算法练习：二叉树遍历', '19:05']], inProgress: [['Docker 入门：镜像与容器', '13:30–14:15']] }
+
 // ---------- 复盘概况（04 Q13 四口径）----------
 // 计划预计时长取业务日结束时最后有效正式版本（04 Q12）；业务日结束前按当前版本，注明尚未结束
-function overview(o) {
+export function overview(o) {
   return card(
     'Review overview',
     { gap: 10, stroke: col('page-day-border') },
@@ -122,7 +127,7 @@ function overview(o) {
   )
 }
 
-const OVERVIEW = {
+export const OVERVIEW = {
   caption: '业务日至次日 04:00 结束，数字随记录更新',
   stats: [
     ['计划预计时长', '6 小时 50 分', '当前正式计划第 3 版'],
@@ -135,6 +140,7 @@ const OVERVIEW = {
 
 // ---------- 画板 ----------
 // st 覆盖 dayPlan 的状态参数；默认值即本 ticket 的默认页面（今天、复盘未确认）
+// 状态变体（ticket 42）另用：now（null 为过去业务日，不画当前时刻）、selectedUnplanned（时间轴同步描边）
 export function dayReview({ width, height, name, st = {} }) {
   const items = st.items ?? ITEMS_REVIEW
   const unplanned = st.unplanned ?? UNPLANNED
@@ -149,8 +155,8 @@ export function dayReview({ width, height, name, st = {} }) {
       actual: compare,
       date: ['16日', '星期一', badge('Neutral', '复盘 · 未确认', 'Soft', 'Md')],
       actions: [btn('Ghost', '返回日计划'), btn('Primary', '确认今日复盘')],
-      timelineNode: reviewTimeline({ items, unplanned, now: NOW, selected: st.selected ?? 3 }),
-      beforeList: [attention({ timers: [['算法练习：二叉树遍历', '19:05']], inProgress: [['Docker 入门：镜像与容器', '13:30–14:15']] }), overview(OVERVIEW)],
+      timelineNode: reviewTimeline({ items, unplanned, now: 'now' in st ? st.now : NOW, selected: st.selected === undefined ? 3 : st.selected, selectedUnplanned: st.selectedUnplanned }),
+      beforeList: [attention(ATTENTION), overview(OVERVIEW)],
       ...st,
     },
   })
