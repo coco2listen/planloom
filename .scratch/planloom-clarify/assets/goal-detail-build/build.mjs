@@ -1,11 +1,15 @@
 // 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft、day-review）。
-// 用法：node build.mjs --out <file.fig>
+// 用法：node build.mjs --out <file.fig> [--pages <页面...>] [--snapshot <file.json>]
+//   --pages：只构建 Components 页与所列页面（含其状态变体），实测只针对所构建的画板；用于迭代，不能写入 docs/design/frontend/planloom.fig。
+//   --snapshot：把全部画板与 Components 分区的生成 JSX 及令牌、图标输入的摘要写入 JSON（不启动 OpenPencil，与 --pages 无关），
+//     供 docs/design/frontend/tools/jsx-diff.mjs 与 check-text.mjs --changed 找出变化的画板；只给 --snapshot 时不构建。
 // 警告：从零重建，输出文件中构建脚本之外的内容（例如之后直接在 .fig 中设计的页面）会被覆盖。
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { HERE, ROOT, tool, evalJs, pageId, nodeId, Frame, col } from './lib.mjs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { HERE, ROOT, tool, evalJs, pageId, nodeId, Frame, col, writeJson } from './lib.mjs'
 import { SECTIONS, NAV_WIDTH } from './components.mjs'
 import { ARTBOARDS } from './page.mjs'
 import { VARIANTS } from './variants.mjs'
@@ -25,10 +29,46 @@ const PAGES = [
 ]
 
 const args = process.argv.slice(2)
-const outIdx = args.indexOf('--out')
+const opt = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined)
+const optList = (flag) => {
+  if (!args.includes(flag)) return undefined
+  const rest = args.slice(args.indexOf(flag) + 1)
+  const end = rest.findIndex((a) => a.startsWith('--'))
+  return end < 0 ? rest : rest.slice(0, end)
+}
+
+const SNAPSHOT = opt('--snapshot')
+if (SNAPSHOT) {
+  const boards = PAGES.flatMap(([page, abs]) => abs.map((ab) => [ab.name, { page, x: ab.x, y: ab.y, jsx: ab.jsx() }]))
+  const dup = boards.map(([n]) => n).filter((n, i, all) => all.indexOf(n) !== i)
+  if (dup.length) throw new Error(`画板重名：${dup.join('、')}`)
+  const sha = (f) => createHash('sha256').update(readFileSync(join(HERE, f))).digest('hex')
+  writeJson(SNAPSHOT, {
+    inputs: { 'tokens.tokens.json': sha('tokens.tokens.json'), 'icons.lucide.json': sha('icons.lucide.json') },
+    sections: Object.fromEntries(SECTIONS.map(([, fn]) => [fn.sectionName, fn()])),
+    boards: Object.fromEntries(boards),
+  })
+  console.log(`JSX 快照：${SECTIONS.length} 个分区、${boards.length} 张画板 → ${SNAPSHOT}`)
+}
+
 // 从零重建会覆盖整个 .fig（包括之后直接在 .fig 中新增的页面），所以必须显式给出 --out
-if (outIdx < 0) throw new Error('必须用 --out 指定输出文件；写入 docs/design/frontend/planloom.fig 前确认其中没有构建脚本之外的修改')
-const OUT = args[outIdx + 1]
+if (!args.includes('--out')) {
+  if (SNAPSHOT) process.exit(0)
+  throw new Error('必须用 --out 指定输出文件；写入 docs/design/frontend/planloom.fig 前确认其中没有构建脚本之外的修改')
+}
+const OUT = opt('--out')
+const ONLY = optList('--pages')
+if (ONLY) {
+  const unknown = ONLY.filter((p) => !PAGES.some(([n]) => n === p))
+  if (!ONLY.length || unknown.length) throw new Error(`--pages 需要页面名（${PAGES.map(([n]) => n).join('、')}），未知：${unknown.join('、')}`)
+  // 部分构建不能覆盖产物；按真实路径比较，相对路径、绝对路径与符号链接都会被识别
+  const real = (f) => (existsSync(f) ? realpathSync(f) : join(realpathSync(dirname(resolve(f))), basename(f)))
+  if (real(OUT) === real(join(ROOT, 'docs/design/frontend/planloom.fig'))) throw new Error('带 --pages 时不能写入 docs/design/frontend/planloom.fig')
+}
+// 本次构建的页面；不带 --pages 时为全部页面
+const BUILT = PAGES.filter(([n]) => !ONLY || ONLY.includes(n))
+const built = new Set(BUILT.flatMap(([, boards]) => boards.map((ab) => ab.name)))
+const only = (boards) => boards.filter((ab) => built.has(ab.name))
 const work = join(mkdtempSync(join(tmpdir(), 'pl-fig-')), 'planloom.fig')
 const t0 = Date.now()
 const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`)
@@ -38,7 +78,7 @@ const seed = join(tmpdir(), 'pl-seed.html')
 writeFileSync(seed, '<html><body><div>seed</div></body></html>')
 execFileSync('openpencil', ['import', seed, '-o', work], { stdio: 'ignore' })
 tool(work, 'create_page', { name: 'Components' })
-for (const [name] of PAGES) tool(work, 'create_page', { name })
+for (const [name] of BUILT) tool(work, 'create_page', { name })
 tool(work, 'delete_node', { id: pageId(work, 'DOM/CSS') })
 log('种子文档完成')
 
@@ -54,11 +94,14 @@ tool(work, 'render', { parent_id: comps, x: 0, y: 0, jsx: Frame({ name: 'Compone
 // 0.16.0 重新打开文件时，被实例首次引用的组件变体会挪到组件集最前，子项按新顺序重排，组件集「按内容收缩」的尺寸却仍按文件内顺序计算，
 // 换行组件集因此溢出（如 Field/Input）。所以每个分区渲染后、还没有实例引用其中的组件时，组件集一律改为不用自动布局，按渲染时的坐标与尺寸固定。
 // 颜色令牌的网格（Swatches）渲染后宽度只有 100，同样固定为子项实际范围
+// 根框 ID 由上一分区的固定脚本返回（少一次按名称查找的整文件加载）；脚本先核对分区确实渲染在该根框内
+let root = nodeId(work, 'Components', 'Components')
 for (const [i, [key, fn]] of SECTIONS.entries()) {
-  tool(work, 'render', { parent_id: nodeId(work, 'Components', 'Components'), insert_index: i, jsx: fn() })
-  const pinned = evalJs(work, `(() => {
+  tool(work, 'render', { parent_id: root, insert_index: i, jsx: fn() })
+  const pin = evalJs(work, `(() => {
     const sec = figma.root.findAll(n => n.type === "FRAME" && n.name === ${JSON.stringify(fn.sectionName)})[0];
-    return sec.findAll(n => n.type === "COMPONENT_SET" || n.name === "Swatches").map(s => {
+    if (sec.parent.id !== ${JSON.stringify(root)} || sec.parent.name !== "Components") throw new Error(sec.name + " 不在 Components 根框内：" + sec.parent.name);
+    return { root: sec.parent.id, pinned: sec.findAll(n => n.type === "COMPONENT_SET" || n.name === "Swatches").map(s => {
       const kids = s.children.map(c => [c, c.x, c.y]);
       // 子项必须仍是渲染顺序（逐行从左到右），否则说明已被重排，固定下来的就不是目录顺序
       kids.forEach(([c, x, y], j) => { if (j && !(y > kids[j - 1][2] || (y === kids[j - 1][2] && x > kids[j - 1][1]))) throw new Error(s.name + " 的子项已被重排：" + c.name) });
@@ -68,8 +111,10 @@ for (const [i, [key, fn]] of SECTIONS.entries()) {
       kids.forEach(([c, x, y]) => { c.x = x; c.y = y });
       s.resize(w, h);
       return s.name + " " + w + "×" + h;
-    });
+    }) };
   })()`, { write: true })
+  root = pin.root
+  const { pinned } = pin
   log(`Components：${key}${pinned.length ? `（固定 ${pinned.join('、')}）` : ''}`)
 }
 
@@ -78,13 +123,27 @@ const slotIds = evalJs(work, `figma.root.findAll(n => n.type === "FRAME" && n.na
 for (const id of slotIds) tool(work, 'create_slot', { id })
 log(`插槽：${slotIds.length} 个`)
 
-// 4. 页面画板
-for (const [name, boards] of PAGES) {
+// 4. 页面画板：每次 tool 调用都要启动 OpenPencil 并加载整个文件，所以每个页面只渲染一次——各画板先渲染进一个不用自动布局的临时容器，
+// 再一次移到页面上并按登记的坐标放置，顺序与逐张渲染相同
+for (const [name, boards] of BUILT) {
   const page = pageId(work, name)
-  for (const ab of boards) {
-    tool(work, 'render', { parent_id: page, x: ab.x, y: ab.y, jsx: ab.jsx() })
-    log(`画板：${ab.name}`)
-  }
+  // 节点 ID 在重新打开文件后会变，临时容器按名称查找
+  tool(work, 'render', { parent_id: page, x: 0, y: 0, jsx: Frame({ name: 'Batch', w: 1, h: 1 }, boards.map((ab) => ab.jsx())) })
+  const moved = evalJs(work, `(() => {
+    const page = figma.root.children.find(p => p.name === ${JSON.stringify(name)});
+    const batch = page.children.find(n => n.name === "Batch");
+    const out = ${JSON.stringify(boards.map((ab) => [ab.name, ab.x, ab.y]))}.map(([name, x, y], i) => {
+      const ab = batch.children[0];
+      if (!ab || ab.name !== name) throw new Error("第 " + i + " 张画板应为 " + name + "，实际为 " + (ab && ab.name));
+      page.appendChild(ab);
+      ab.x = x; ab.y = y;
+      return name;
+    });
+    if (batch.children.length) throw new Error("临时容器中还剩 " + batch.children.length + " 个节点");
+    batch.remove();
+    return out;
+  })()`, { write: true })
+  log(`画板：${name} ${moved.length} 张`)
 }
 
 // 把 SlotFill 中渲染好的内容移入同一挂载框里实例的插槽（JSX 实例的子节点不会进入插槽，只能事后移动）
@@ -123,10 +182,11 @@ const filled = evalJs(work, `(() => {
 log(`插槽内容：${filled.length} 处`)
 
 // 5. 安全修复：把与令牌同值的硬编码颜色（内联 SVG 描边等）绑定到变量
-for (const name of ['Components', ...PAGES.map(([n]) => n)]) {
-  const fix = tool(work, 'lint_fix', { ids: [pageId(work, name)], rules: ['no-hardcoded-colors'] })
-  log(`lint_fix ${name}：${JSON.stringify(fix).slice(0, 200)}`)
-}
+// 全部页面一次调用（每次调用都要重新加载整个文件）
+const { pages } = tool(work, 'list_pages', {}, { write: false })
+const fixIds = ['Components', ...BUILT.map(([n]) => n)].map((name) => pages.find((p) => p.name === name).id)
+const fix = tool(work, 'lint_fix', { ids: fixIds, rules: ['no-hardcoded-colors'] })
+log(`lint_fix：${JSON.stringify(fix).slice(0, 200)}`)
 
 // 创建组件集、插槽及向插槽移入内容都会把相关祖先节点挪到父级最前，所以在构建最后按 SECTIONS 顺序重排分区，分区内保持「标题 → 说明 → 内容」
 const order = SECTIONS.map(([, fn]) => fn.sectionName)
@@ -163,7 +223,7 @@ evalJs(work, `(() => {
 log('Components 分区已重排')
 
 // 局部状态汇总板含插槽实例，重新打开时「按内容收缩」的高度同样不可靠，固定为实测尺寸
-evalJs(work, `(() => {
+if (built.has('goal-detail / 局部状态')) evalJs(work, `(() => {
   const sheet = figma.root.findAll(n => n.type === "FRAME" && n.name === "goal-detail / 局部状态")[0];
   // 横向换行布局：宽度保持固定，只让高度（交叉轴）按内容计算后再固定
   const w = sheet.width;
@@ -173,65 +233,36 @@ evalJs(work, `(() => {
   return [w, h];
 })()`, { write: true })
 
-// 6. 实测：导航必须以画板中心为中心（±1px）
-const nav = evalJs(work, `figma.root.children.flatMap(p => p.children.filter(n => n.type === "FRAME")).flatMap(ab => ab.findAll(n => n.name === "Nav" && n.parent && n.parent.name !== "Nav").slice(0, 1).map(nav => {
+// 6–8. 实测：以下检查都只读，脚本合并为一次 eval（每次调用都要重新加载整个文件），断言按原顺序逐项执行
+// 导航必须以画板中心为中心（±1px）
+const navCode = `figma.root.children.flatMap(p => p.children.filter(n => n.type === "FRAME")).flatMap(ab => ab.findAll(n => n.name === "Nav" && n.parent && n.parent.name !== "Nav").slice(0, 1).map(nav => {
   const o = ab.absoluteBoundingBox, r = nav.absoluteBoundingBox;
   return [ab.name, o.width, r.x - o.x + r.width / 2, r.width];
-}))`)
-// 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
-if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
-for (const [name, w, center, navW] of nav) {
-  if (name === 'Components') continue
-  if (Math.abs(center - w / 2) > 1 || ![NAV_WIDTH, NAV_WIDTH - 24].includes(navW)) throw new Error(`${name}：导航中心 ${center}，画板中心 ${w / 2}，导航宽 ${navW}（NAV_WIDTH=${NAV_WIDTH}）`)
-}
-log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
-
-// 7. 实测：day-plan、day-draft 与 day-review 的默认画板三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
+}))`
+// 7. day-plan、day-draft 与 day-review 的默认画板三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
 // middle：中栏的测量节点；day-review 的中栏以待核对提醒与复盘概况开头，测量整个中栏（Lists）
-const measure = (names, middle = 'Plan items') => evalJs(work, `figma.root.children.filter(p => ["day-plan", "day-draft", "day-review"].includes(p.name)).flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(names)}.includes(ab.name)).map(ab => {
+const measureCode = (names, middle = 'Plan items') => `figma.root.children.filter(p => ["day-plan", "day-draft", "day-review"].includes(p.name)).flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(names)}.includes(ab.name)).map(ab => {
   const o = ab.absoluteBoundingBox;
   const box = (name) => { const n = ab.findOne(k => k.name === name); if (!n) return null; const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
   return [ab.name, o.width, box("Timeline"), box(${JSON.stringify(middle)}), box("Aside")];
-})`)
-const cols = [...measure([...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name)), ...measure(DAY_REVIEW_ARTBOARDS.map((a) => a.name), 'Lists')]
-if (cols.length !== DAY_PLAN_ARTBOARDS.length + DAY_DRAFT_ARTBOARDS.length + DAY_REVIEW_ARTBOARDS.length) throw new Error(`三栏实测只找到 ${cols.length} 张画板`)
-for (const [name, w, tl, list, detail] of cols) {
-  const tops = [tl[1], list[1], detail[1]]
-  if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)
-  if (w === 1440 && JSON.stringify([tl, list, detail].map(([x, , cw]) => [x, cw])) !== JSON.stringify([[32, 128], [176, 782], [978, 430]])) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
-}
+})`
+const COL_BOARDS = only([...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS])
+const COL_REVIEW_BOARDS = only(DAY_REVIEW_ARTBOARDS)
 // 状态变体（ticket 28、29、42）：标题提示条可把工作区整体下移，只要求各栏顶端互相对齐；没有选中对象的变体不显示右栏，计划工作区随之加宽到 1232。
 // day-review 变体与默认画板一样测量整个中栏（Lists）
-const VARIANT_BOARDS = [...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS]
-const vcols = [...measure(VARIANT_BOARDS.map((a) => a.name)), ...measure(DAY_REVIEW_VARIANTS.map((a) => a.name), 'Lists')]
-if (vcols.length !== VARIANT_BOARDS.length + DAY_REVIEW_VARIANTS.length) throw new Error(`变体实测只找到 ${vcols.length} 张画板`)
-for (const [name, , tl, list, detail] of vcols) {
-  if (!tl || !list) throw new Error(`${name}：缺少 Timeline 或中栏`)
-  const tops = [tl, list, detail].filter(Boolean).map((b) => b[1])
-  const want = detail ? [[32, 128], [176, 782], [978, 430]] : [[32, 128], [176, 1232]]
-  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`${name}：各栏顶端 ${tops.join('/')}`)
-  if (JSON.stringify([tl, list, detail].filter(Boolean).map(([x, , cw]) => [x, cw])) !== JSON.stringify(want)) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
-}
-log('变体各栏对齐：' + vcols.map(([n, , tl, , d]) => `${n.replace(/^day-(plan|draft|review) \/ 变体 \/ /, '$1：')} 顶端 ${tl[1]}${d ? '' : '（无右栏）'}`).join('；'))
-log('三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
-
+const VARIANT_BOARDS = only([...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS])
+const REVIEW_VARIANT_BOARDS = only(DAY_REVIEW_VARIANTS)
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致
-const tips = evalJs(work, `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").flatMap(ab => {
+const tipsCode = `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME").flatMap(ab => {
   const tip = ab.findOne(n => n.type === "INSTANCE" && n.name === "Tooltip");
   if (!tip) return [];
   const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
   const t = tip.absoluteBoundingBox;
   const row = ab.findAll(n => n.name.startsWith("Plan item/") && n.strokes && n.strokes.length && !n.findOne(k => k.name === "Selection" && k.fills && k.fills.length))[0];
   return [[ab.name, Math.round(t.height), hit(t, ab.findOne(n => n.name === "Timeline").absoluteBoundingBox), row ? row.name : null, row ? hit(t, row.absoluteBoundingBox) : null]];
-})`)
-for (const [name, h, onTimeline, rowName, onRow] of tips) {
-  if (h !== TOOLTIP_H || onTimeline || !rowName || onRow) throw new Error(`${name}：悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），压时间轴 ${onTimeline}，悬停行 ${rowName} 被遮挡 ${onRow}`)
-}
-log('悬停说明定位：' + tips.map(([n, h, , r]) => `${n} 高 ${h}，不压时间轴与 ${r}`).join('；'))
-
-// 8. 实测（ticket 30）：Components 页根框、分区、Body 与其中的组件集等容器包住全部可见子项，组件集内变体互不重叠，分区之间不重叠
-const compBad = evalJs(work, `(() => {
+})`
+// 8. （ticket 30）Components 页根框、分区、Body 与其中的组件集等容器包住全部可见子项，组件集内变体互不重叠，分区之间不重叠
+const compCode = `(() => {
   const root = figma.root.findAll(n => n.type === "FRAME" && n.name === "Components")[0];
   const bad = [];
   const shown = p => p.children.filter(c => c.visible !== false);
@@ -253,7 +284,46 @@ const compBad = evalJs(work, `(() => {
     }
   }
   return bad;
-})()`)
+})()`
+const { nav, cols, vcols, tips, compBad } = evalJs(work, `({
+  nav: ${navCode},
+  cols: [...${measureCode(COL_BOARDS.map((a) => a.name))}, ...${measureCode(COL_REVIEW_BOARDS.map((a) => a.name), 'Lists')}],
+  vcols: [...${measureCode(VARIANT_BOARDS.map((a) => a.name))}, ...${measureCode(REVIEW_VARIANT_BOARDS.map((a) => a.name), 'Lists')}],
+  tips: ${tipsCode},
+  compBad: ${compCode},
+})`)
+
+// 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
+for (const [name, w, center, navW] of nav) {
+  if (name === 'Components') continue
+  if (Math.abs(center - w / 2) > 1 || ![NAV_WIDTH, NAV_WIDTH - 24].includes(navW)) throw new Error(`${name}：导航中心 ${center}，画板中心 ${w / 2}，导航宽 ${navW}（NAV_WIDTH=${NAV_WIDTH}）`)
+}
+log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
+
+if (cols.length !== COL_BOARDS.length + COL_REVIEW_BOARDS.length) throw new Error(`三栏实测只找到 ${cols.length} 张画板`)
+for (const [name, w, tl, list, detail] of cols) {
+  const tops = [tl[1], list[1], detail[1]]
+  if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)
+  if (w === 1440 && JSON.stringify([tl, list, detail].map(([x, , cw]) => [x, cw])) !== JSON.stringify([[32, 128], [176, 782], [978, 430]])) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
+}
+if (vcols.length !== VARIANT_BOARDS.length + REVIEW_VARIANT_BOARDS.length) throw new Error(`变体实测只找到 ${vcols.length} 张画板`)
+for (const [name, , tl, list, detail] of vcols) {
+  if (!tl || !list) throw new Error(`${name}：缺少 Timeline 或中栏`)
+  const tops = [tl, list, detail].filter(Boolean).map((b) => b[1])
+  const want = detail ? [[32, 128], [176, 782], [978, 430]] : [[32, 128], [176, 1232]]
+  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`${name}：各栏顶端 ${tops.join('/')}`)
+  if (JSON.stringify([tl, list, detail].filter(Boolean).map(([x, , cw]) => [x, cw])) !== JSON.stringify(want)) throw new Error(`${name}：列坐标与宽度 ${JSON.stringify([tl, list, detail])}`)
+}
+log('变体各栏对齐：' + vcols.map(([n, , tl, , d]) => `${n.replace(/^day-(plan|draft|review) \/ 变体 \/ /, '$1：')} 顶端 ${tl[1]}${d ? '' : '（无右栏）'}`).join('；'))
+log('三栏对齐：' + cols.map(([n, , tl, list, d]) => `${n} 顶端 ${tl[1]}/${list[1]}/${d[1]}，x ${tl[0]}/${list[0]}/${d[0]}，宽 ${tl[2]}/${list[2]}/${d[2]}`).join('；'))
+
+for (const [name, h, onTimeline, rowName, onRow] of tips) {
+  if (h !== TOOLTIP_H || onTimeline || !rowName || onRow) throw new Error(`${name}：悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），压时间轴 ${onTimeline}，悬停行 ${rowName} 被遮挡 ${onRow}`)
+}
+log('悬停说明定位：' + tips.map(([n, h, , r]) => `${n} 高 ${h}，不压时间轴与 ${r}`).join('；'))
+
 if (compBad.length) throw new Error(`Components 页布局：\n${compBad.join('\n')}`)
 log('Components 页：容器包住全部子项，分区与组件集变体互不重叠')
 

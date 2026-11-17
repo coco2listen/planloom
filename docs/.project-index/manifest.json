@@ -422,7 +422,7 @@
       "description": "改造设计构建脚本与检查工具：按页构建临时文件、批量渲染、只检查改动过的画板，并以逐像素回查与耗时对比验收，供后续页面设计 ticket 使用。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9cbf51fd722456673e33a29fb0e731d5310a1d46f284e058c9a09fc163bd8893",
+      "sha256": "ec79d52b35a793762817ae51def4ee4bf30e064409c7da8361de2435834c1020",
       "title": "43: 构建与检查提速",
       "type": "md"
     },
@@ -430,7 +430,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "e3f61be4fb88164962a34e04cfd4afd38bf26ab0e8d506ed154c4f1483b10345",
+      "sha256": "3b17a5f4f5b346bd646b21afceea7785a128067949b6bbe5f8efba4c7acc6cc6",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
