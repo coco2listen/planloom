@@ -29,13 +29,22 @@
       "title": "Agent 技能配置"
     },
     "docs/design": {
-      "description": "数据库结构设计与前端页面视觉设计资料。",
+      "description": "数据库结构设计、前端页面视觉设计资料与页面布局规范。",
       "index": "docs/design/INDEX.md",
       "items": [
         "docs/design/database/schema.md",
-        "docs/design/frontend/prompts/INDEX.md"
+        "docs/design/frontend/INDEX.md"
       ],
       "title": "设计"
+    },
+    "docs/design/frontend": {
+      "description": "前端页面的效果图提示词与跨页布局、滚动规范。",
+      "index": "docs/design/frontend/INDEX.md",
+      "items": [
+        "docs/design/frontend/prompts/INDEX.md",
+        "docs/design/frontend/page-layout.md"
+      ],
+      "title": "前端设计"
     },
     "docs/design/frontend/prompts": {
       "description": "页面效果图的 ChatGPT 出图提示词与 OpenPencil 复现规格。",
@@ -220,7 +229,7 @@
       "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航与各页两种宽度画板并全量运行导出检查。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "98855b7baffe72de25d5f123a99e137135610f13efcdc6a97f59363b4b6e2d6e",
+      "sha256": "9d77c6f37c7a7671bc4ba5bcca9faa52e6d47cf12b35818a28ec911f549847ba",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -244,7 +253,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "ecfbb0b04ed2514b06cfac96ee06fc789f012109a380678e955940ba90f99650",
+      "sha256": "03eddecb215714afb4751752bafc84dccc1664ac8c936d73d3e945bdd0a1b929",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -316,7 +325,7 @@
       "description": "在 OpenPencil 中设计复盘页：复盘确认两态、未结束计时提醒、执行事实核对与修正，并决定计划外活动复习达标的入口。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "fd4f136c9799549118d1e8e251c9ee0a52ce484e499650929f5d8e80c5c937c6",
+      "sha256": "eabda73af71e12cc4e101e73c171b77954f1ebba2c53f580a398f102caf9fc5a",
       "title": "31: day-review 设计",
       "type": "md"
     },
@@ -324,7 +333,7 @@
       "description": "设计日计划的版本历史与比较覆盖层，决定它与 Popover/Panel 侧边面板规范的统一方式和版本比较对象。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "58b7b528386516627856133f9734c271e24ce311900a7cc432c4c7b7c3179a27",
+      "sha256": "492ac55e43616e5883fdc599029d8ba690358e909dac0ac388d4aa4d743d2ea6",
       "title": "32: day-versions 设计",
       "type": "md"
     },
@@ -400,11 +409,19 @@
       "title": "41: snapshot 设计",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/42-day-review-state-variants.md": {
+      "description": "搭建 day-review 的 13 项状态变体：复盘已确认与确认后有更新、过去日期、无正式计划、确认弹窗、修正结束时刻、计划外活动详情与复习达标（含 day-plan 增补「标记为复习」）、冲突、连接与保存状态、加载中。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "005f708538d607d600e382f8f3df67977ca7764a1170c0d6db8173eb05dee7d6",
+      "title": "42: day-review 状态变体",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "21a28425a3f942415c4c0977a7b59ba4b95b6001f5c444b61791ca895205d6d7",
+      "sha256": "3dabef17a0b308b0f8199c00b51e6f4582c477d70afc718fa9352f279f2bb3c5",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -534,6 +551,14 @@
       "parsed": true,
       "sha256": "f184ad16de9adee510679d4797326f17e62a92fcbfc375a22867a2917b740b7c",
       "title": "Planloom 数据库结构",
+      "type": "md"
+    },
+    "docs/design/frontend/page-layout.md": {
+      "description": "全部 Web 页面的跨页滚动规则：整页自然滚动、顶部导航不固定，多栏页面非主栏吸附（短侧栏吸顶、长侧栏双向吸附），以及对应的 Playwright 验收条件。",
+      "index": "docs/design/frontend/INDEX.md",
+      "parsed": true,
+      "sha256": "87d15a6b1b74b8e41789c80e1549f0095eaa40c7c17b60c6441230c4d64e3bfc",
+      "title": "页面布局与滚动规范",
       "type": "md"
     },
     "docs/design/frontend/prompts/goal-detail-replica.md": {

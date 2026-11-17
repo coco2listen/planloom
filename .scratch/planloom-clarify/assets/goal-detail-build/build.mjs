@@ -1,4 +1,4 @@
-// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft）。
+// 从零重建 docs/design/frontend/planloom.fig：种子文档 → 令牌 → Components 页 → 各页面画板（goal-detail、day-plan、day-draft、day-review）。
 // 用法：node build.mjs --out <file.fig>
 // 警告：从零重建，输出文件中构建脚本之外的内容（例如之后直接在 .fig 中设计的页面）会被覆盖。
 import { execFileSync } from 'node:child_process'
@@ -13,12 +13,14 @@ import { DAY_PLAN_ARTBOARDS, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { DAY_DRAFT_ARTBOARDS } from './day-draft.mjs'
 import { DAY_PLAN_VARIANTS } from './day-plan-variants.mjs'
 import { DAY_DRAFT_VARIANTS } from './day-draft-variants.mjs'
+import { DAY_REVIEW_ARTBOARDS } from './day-review.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
   ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
   ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS]],
   ['day-draft', [...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS]],
+  ['day-review', DAY_REVIEW_ARTBOARDS],
 ]
 
 const args = process.argv.slice(2)
@@ -176,7 +178,7 @@ const nav = evalJs(work, `figma.root.children.flatMap(p => p.children.filter(n =
   return [ab.name, o.width, r.x - o.x + r.width / 2, r.width];
 }))`)
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = [...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS].map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -184,14 +186,15 @@ for (const [name, w, center, navW] of nav) {
 }
 log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
 
-// 7. 实测：day-plan 与 day-draft 已确认画板三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
-const measure = (names) => evalJs(work, `figma.root.children.filter(p => p.name === "day-plan" || p.name === "day-draft").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(names)}.includes(ab.name)).map(ab => {
+// 7. 实测：day-plan、day-draft 与 day-review 的默认画板三栏（时间轴、计划项、右栏）顶端对齐（±1px），且与悬停说明定位所用的 WORKSPACE_TOP 一致；1440 下列坐标与宽度符合规范
+// middle：中栏的测量节点；day-review 的中栏以待核对提醒与复盘概况开头，测量整个中栏（Lists）
+const measure = (names, middle = 'Plan items') => evalJs(work, `figma.root.children.filter(p => ["day-plan", "day-draft", "day-review"].includes(p.name)).flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(names)}.includes(ab.name)).map(ab => {
   const o = ab.absoluteBoundingBox;
   const box = (name) => { const n = ab.findOne(k => k.name === name); if (!n) return null; const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
-  return [ab.name, o.width, box("Timeline"), box("Plan items"), box("Aside")];
+  return [ab.name, o.width, box("Timeline"), box(${JSON.stringify(middle)}), box("Aside")];
 })`)
-const cols = measure([...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name))
-if (cols.length !== DAY_PLAN_ARTBOARDS.length + DAY_DRAFT_ARTBOARDS.length) throw new Error(`三栏实测只找到 ${cols.length} 张画板`)
+const cols = [...measure([...DAY_PLAN_ARTBOARDS, ...DAY_DRAFT_ARTBOARDS].map((a) => a.name)), ...measure(DAY_REVIEW_ARTBOARDS.map((a) => a.name), 'Lists')]
+if (cols.length !== DAY_PLAN_ARTBOARDS.length + DAY_DRAFT_ARTBOARDS.length + DAY_REVIEW_ARTBOARDS.length) throw new Error(`三栏实测只找到 ${cols.length} 张画板`)
 for (const [name, w, tl, list, detail] of cols) {
   const tops = [tl[1], list[1], detail[1]]
   if (Math.max(...tops) - Math.min(...tops) > 1 || Math.abs(tops[0] - WORKSPACE_TOP) > 1) throw new Error(`${name}：三栏顶端 ${tops.join('/')}，WORKSPACE_TOP=${WORKSPACE_TOP}`)

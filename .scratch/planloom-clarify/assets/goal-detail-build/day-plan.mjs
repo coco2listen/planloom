@@ -126,6 +126,8 @@ const AW = 45
 const KX = AX + AW + 5
 const KW = 24
 const tick = (text, color = 'muted-foreground', weight = 400) => T(text, { size: 'xs', weight, color, name: 'Label' })
+// 供 day-review 的「计划 / 实际」双轨时间轴复用同一时间坐标与刻度
+export const TL = { y, fmt, abs, tick, TX, TW, TRACK_H, DAY_START, PAD }
 
 // 固定占用：斜线纹理（方形画布裁剪到时段大小）
 function hatch(w, h) {
@@ -183,9 +185,12 @@ export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, select
 // ---------- 计划项列表 ----------
 // 行结构固定：时段 | 名称与归属、提示 | 执行状态与实际耗时 | 当前状态下可执行的操作。点击行主体（操作控件以外）选中并显示右侧详情
 const ACTUAL_W = 108
+const REVIEW_PLAN_NOTE = '计划层修改请在日计划中进行'
 const ACTION_W = 92
 
 function actual(it) {
+  // day-review 以计划与实际对比替换本列
+  if (S.actual) return S.actual(it)
   if (it.life && !it.actual)
     return Frame({ name: 'Actual', flex: 'col', gap: 0, w: ACTUAL_W, h: 'hug' }, T('未记录', { size: 'sm', color: 'muted-foreground', name: 'Value' }), T('可选记录', { size: 'xs', color: 'muted-foreground', name: 'Caption' }))
   if (it.running)
@@ -201,6 +206,7 @@ function actual(it) {
   )
 }
 
+// 复盘页（review）只保留停止运行中的计时，不从复盘页开始新的计时
 // 已完成：不显示计时（再次计时须先明确恢复执行，04 Q21.5）；已完成的复习计划项提供「确认复习达标」
 function action(it) {
   const off = S.offline
@@ -208,7 +214,7 @@ function action(it) {
     it.reviewed ? T(it.reviewed, { size: 'xs', color: 'success-foreground', name: 'Reviewed' })
     : it.status === 'Done'
       ? it.reviewConfirm ? btn('Link', '确认复习达标', off ? 'Disabled' : 'Default') : null
-      : S.mode === 'past' || S.mode === 'future' ? null
+      : S.mode === 'past' || S.mode === 'future' || (S.mode === 'review' && !it.running) ? null
       : Inst('Timer/Button', { State: off || it.timerDisabled ? 'Disabled' : it.running ? 'Running' : 'Idle' })
   return Frame({ name: 'Action', flex: 'row', items: 'center', justify: 'end', w: ACTION_W, h: 36 }, kid)
 }
@@ -256,7 +262,10 @@ function planList() {
   return card(
     'Plan items',
     { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') },
-    row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 }), spacer(), S.mode === 'past' ? T('业务日已结束，计划已冻结', { size: 'xs', color: 'muted-foreground', name: 'Frozen' }) : btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default')),
+    row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 }), spacer(),
+      S.mode === 'past' ? T('业务日已结束，计划已冻结', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
+      : S.mode === 'review' ? T(REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
+      : btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default')),
     S.listNotice ?? null,
     Frame({ name: 'Items', flex: 'col', gap: 6, w: 'fill', h: 'hug' }, (S.items ?? ITEMS).map(planItem)),
   )
@@ -284,9 +293,14 @@ function unplanned() {
           'Content',
           { gap: 12, items: 'center', pl: 9, pr: 8, py: 8 },
           Frame({ name: 'Time', flex: 'col', gap: 0, w: 92, h: 'hug' }, T(u.time, { size: 'base', weight: 500, name: 'Range' }), T(u.dur, { size: 'xs', color: 'muted-foreground', name: 'Duration' })),
-          Frame({ name: 'Body', flex: 'col', gap: 2, w: 'fill', h: 'hug' }, T(u.title, { size: 'base', weight: 500, name: 'Title' }), T(`${u.cat} · ${u.meta}`, { size: 'xs', color: 'muted-foreground', name: 'Meta' })),
+          Frame(
+            { name: 'Body', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
+            // 关联原任务并标记为复习的计划外活动（06 Q24）：标题前显示复习轮次
+            u.review ? row('Title line', { gap: 6, wrap: true, rowGap: 4 }, badge('Neutral', u.review), T(u.title, { size: 'base', weight: 500, name: 'Title' })) : T(u.title, { size: 'base', weight: 500, name: 'Title' }),
+            T(`${u.cat} · ${u.meta}`, { size: 'xs', color: 'muted-foreground', name: 'Meta' }),
+          ),
           Frame({ name: 'Actual', flex: 'col', gap: 0, w: ACTUAL_W, h: 'hug' }, T(u.actual, { size: 'sm', color: 'foreground-soft', name: 'Value' }), T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' })),
-          Frame({ name: 'Action', w: ACTION_W, h: 36 }),
+          u.action ? Frame({ name: 'Action', flex: 'row', items: 'center', justify: 'end', w: ACTION_W, h: 36 }, u.action) : Frame({ name: 'Action', w: ACTION_W, h: 36 }),
         ),
       ),
     ),
@@ -320,6 +334,8 @@ function detail() {
   const slot = (k) => d.slot[k] ?? null
   const fut = S.mode === 'future'
   const past = S.mode === 'past'
+  // 复盘页只核对执行事实，不提供计划层修改（新增、改时段、删除），计划层修改在日计划中进行（ticket 31 用户决定）
+  const review = S.mode === 'review'
   // 未来日期只开放备注（04 Q25）；断连时全部禁用
   const inp = (Kind, Value, p = {}, onlyNote) => Inst('Field/Input', { Kind, State: S.offline || (fut && !onlyNote) ? 'Disabled' : 'Default', Value, w: 'fill', ...p })
   const blank = (v) => (v ? v : '未填写')
@@ -336,11 +352,13 @@ function detail() {
     group(
       'Plan group',
       '计划安排',
-      // 过去业务日计划层已冻结（03 Q10）：不提供时段编辑与删除
-      fieldLine('时段', T(`${it.time} · ${it.dur}`, { size: 'base', name: 'Value' }), spacer(), past ? null : Inst('IconButton', { Icon: 'Pencil', Variant: 'Plain', State: S.offline ? 'Disabled' : 'Default' })),
+      // 过去业务日计划层已冻结（03 Q10）、复盘页不修改计划层：不提供时段编辑与删除
+      fieldLine('时段', T(`${it.time} · ${it.dur}`, { size: 'base', name: 'Value' }), spacer(), past || review ? null : Inst('IconButton', { Icon: 'Pencil', Variant: 'Plain', State: S.offline ? 'Disabled' : 'Default' })),
       past
         ? T('业务日已结束，计划层已冻结；执行记录仍可补录与修正。', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
-        : row('Delete', { gap: 8 }, btn('Link', '删除计划项', d.deleteNote || S.offline ? 'Disabled' : 'Default'), d.deleteNote ? T(d.deleteNote, { size: 'xs', color: 'muted-foreground' }) : null),
+        : review
+          ? T(REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
+          : row('Delete', { gap: 8 }, btn('Link', '删除计划项', d.deleteNote || S.offline ? 'Disabled' : 'Default'), d.deleteNote ? T(d.deleteNote, { size: 'xs', color: 'muted-foreground' }) : null),
     ),
     slot('review'),
     divider(),
@@ -414,7 +432,9 @@ function detail() {
 // 三栏在同一个水平自动布局容器内顶端对齐；各栏高度随内容，整页自然纵向滚动，不设栏内滚动条。
 // st：selected（选中计划项 id）、hover（悬停同步的计划项 id）、tooltip（时间轴悬停说明的位置与文字）、offline、connection；
 // 状态变体（ticket 28）另用：mode（today / past / future）、date、today、actions、version、summary、items、schedule（null 为作息未配置）、now、
-// unplanned（null 为不显示分区）、planList、listNotice、banner、timelineNode、aside（null 为不显示右栏）、detail、overlay、toast
+// unplanned（null 为不显示分区）、planList、listNotice、banner、timelineNode、aside（null 为不显示右栏）、detail、overlay、toast；
+// day-review（ticket 31）另用：mode review（只保留停止计时，不提供计划层修改）、actual（计划与实际对比列）、beforeList（计划项之前的复盘概况）
+// 以及计划外活动的 review（复习轮次）与 action（行操作）
 export function dayPlan({ width, height, name, st = {} }) {
   S = { selected: 3, ...st }
   const items = S.items ?? ITEMS
@@ -428,7 +448,7 @@ export function dayPlan({ width, height, name, st = {} }) {
       S.banner ?? null,
       Frame(
         { name: 'Workspace', flex: 'row', items: 'start', gap: 20, w: 'fill', h: 'hug' },
-        Frame({ name: 'Plan area', flex: 'row', items: 'start', gap: 16, w: 'fill', h: 'hug' }, tl, Frame({ name: 'Lists', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, planList(), unplanned(), S.afterList ?? null)),
+        Frame({ name: 'Plan area', flex: 'row', items: 'start', gap: 16, w: 'fill', h: 'hug' }, tl, Frame({ name: 'Lists', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, S.beforeList ?? null, planList(), unplanned(), S.afterList ?? null)),
         S.aside === null ? null : Frame({ name: 'Aside', flex: 'col', gap: 16, w: 430, h: 'hug' }, S.aside ?? detail()),
       ),
     ),

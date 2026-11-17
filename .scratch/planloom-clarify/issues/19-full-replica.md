@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
+Blocked by: 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
 
 ## Question
 
@@ -13,5 +13,6 @@ HITL：全部页面逐页定稿后（[其他页面效果图](18-other-page-visua
 3. 全局元素一致：主导航（当前项、「目标」「规则与决策」待确认数量徽标、连接状态、设置）在各页一致；`/setup` 与 `snapshot` 不显示主导航。
 4. 永久删除结果：goal-detail 与 task-detail 的永久删除结果都显示快照残留警告（[HTML 快照与本地服务](07-snapshot-and-service.md)）。
 5. 覆盖核对：sitemap 中每个画板都有 1440×900 与 1366×768 默认画板与导出图，以及已确认的状态变体；全量运行 `check-text`、`check-overlaps`、`lint`、`analyze` 并汇总。
+6. 布局与滚动：各多栏页面都按 [页面布局与滚动规范](../../../docs/design/frontend/page-layout.md) 在设计 ticket 中注明了主栏与吸附的侧栏；该规范的 Playwright 验收条件覆盖全部适用页面（[day-review 设计](31-day-review-design.md) 用户决定）。
 
 原题「全部页面复现与验收」（补齐交互状态与 1366×768 布局）已由逐页的页面设计 ticket 承担，本 ticket 只做跨页收口。

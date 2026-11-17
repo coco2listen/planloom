@@ -61,3 +61,4 @@ Blocked by: 20, 21
   - 浮层与弹窗的交互行为以 Components 页 Dialog/Confirm、Popover/Panel 的组件说明为规格，由 `web/tests/` 的 Playwright 测试验收，例如 Esc 关闭后焦点回到触发元素、编辑型有未保存修改时点击外部不关闭、提交中主按钮禁用并防重复提交；动效时长按 CSS 数值核对，不做像素比对。
   - 数值与日期用 PingFang SC 默认比例数字，不加 `tabular-nums`（ADR 0003）。
   - 每次从 `.fig` 导出设计 PNG 后运行 `docs/design/frontend/tools/check-text.mjs`。
+- 来自 [day-review 设计](31-day-review-design.md) 2026-11-16 用户决定：[页面布局与滚动规范](../../../docs/design/frontend/page-layout.md) 的侧栏吸附（短侧栏吸顶、长侧栏双向吸附、距视口上下各 16px、顶部导航不固定）列入前端切片的验收，规范中的 Playwright 条件在 1440×900 与 1366×768 两个视口、每个适用页面上运行；实现手段由开发阶段决定，不得以栏内滚动条代替吸附。

@@ -62,4 +62,5 @@
 - [39: settings 设计](../../.scratch/planloom-clarify/issues/39-settings-design.md)：设计设置页：业务日界与时区修改预览、快照区、运行配置与启动方式状态、AI 集成安装状态与入口。
 - [40: setup 设计](../../.scratch/planloom-clarify/issues/40-setup-design.md)：设计全屏初始化引导页：三种目录状态的处理、默认路径、接续与中断恢复，以及初始化进度与失败状态。
 - [41: snapshot 设计](../../.scratch/planloom-clarify/issues/41-snapshot-design.md)：设计离线 HTML 只读快照：按闭合清单的页头与日期分区内容、隐私提示和自包含约束。
+- [42: day-review 状态变体](../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md)：搭建 day-review 的 13 项状态变体：复盘已确认与确认后有更新、过去日期、无正式计划、确认弹窗、修正结束时刻、计划外活动详情与复习达标（含 day-plan 增补「标记为复习」）、冲突、连接与保存状态、加载中。
 <!-- project-index:end -->
