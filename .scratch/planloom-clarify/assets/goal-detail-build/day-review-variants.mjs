@@ -5,7 +5,7 @@
 import { Frame, T, Icon, col, rad, Inst } from './lib.mjs'
 import { card, row, spacer, btn, badge, alert, dialog } from './page.mjs'
 import { confirmDialog, fact, formField } from './variants.mjs'
-import { unplannedDetail, ITEMS } from './day-plan.mjs'
+import { unplannedDetail, ITEMS, TL, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { dayReview, ITEMS_REVIEW, UNPLANNED, OVERVIEW, ATTENTION, attention, overview } from './day-review.mjs'
 import { dayPlan } from './day-plan.mjs'
 import {
@@ -212,6 +212,14 @@ const offline = (connection, banner) => ({ connection, offline: true, banner, ac
 const loadingOverview = () => card('Review overview', { gap: 10, stroke: col('page-day-border') }, row('Header', { gap: 8, pl: 4 }, T('复盘概况', { size: 'lg', weight: 600 })), sk('fill', 'Block', 72), sk(360))
 
 // ---------- 画板 ----------
+// 实际轨悬停计划外活动（2026-11-17 审查优化批次 3 用户决定）：悬停实际轨的空心细边框块，块加 ring 描边，悬停说明解释「计划外活动」语义。
+// 说明放在块下缘之下 4px（上方会压选中行），横向同悬停同步合法区；不压时间轴与选中行，构建末尾按活动悬停类别实测
+export const REVIEW_TIP_BOARD = 'day-review / 变体 / 实际轨悬停 计划外'
+const REVIEW_TIP = {
+  hoverUnplanned: UNPLANNED[0].title,
+  tooltip: { x: 32 + 128 + 4, y: WORKSPACE_TOP + TL.y(13 + 10 / 60) + 4, title: `${UNPLANNED[0].time} ${UNPLANNED[0].title}`, meta: '计划外活动 · 不改变正式计划' },
+}
+
 const VARIANT_LIST = [
   // 确认时间放在页面操作区，日期行只放状态徽标，避免把日期切换挤开
   ['复盘已确认', { date: confirmedDate(), actions: [statusText('首次确认于 11月16日 22:25'), btn('Ghost', '返回日计划')] }],
@@ -272,6 +280,7 @@ const VARIANT_LIST = [
       aside: loadingAside(),
     },
   ],
+  ['实际轨悬停 计划外', REVIEW_TIP],
 ]
 
 // 状态落在详情栏下半部或中栏下方的变体用全高画板（整页自然滚动）

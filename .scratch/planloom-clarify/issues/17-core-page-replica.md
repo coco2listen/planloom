@@ -107,3 +107,4 @@ AFK 复现：用 openpencil CLI 在 docs/design/frontend/planloom.fig 中复现�
 - **未保存内容保护**：编辑型浮层与表单弹窗有未保存修改时，点击外部与 Esc 不关闭，页脚提示「有未保存的修改」；点「取消」或关闭直接放弃，不二次确认。
 - **交互验收**：动效、Esc、点击外部、焦点恢复、提交防重以组件说明为规格，在实现阶段由 Playwright 验收；OpenPencil Behaviours/Preview 未验证。
 - **未实现**：HTML 导入时的字体名去引号规则未实现、未验证（本次未用 HTML 导入）。
+- 2026-11-17 [设计审查优化](46-design-review-optimization.md) 批次 1 经用户复议推翻检查点 1 的白字实心徽标决定：Solid Info/Success 底色改用 `info-foreground`/`success-foreground`（白字 ≈6.0/6.2:1），4 个对比度错误消除；Soft、状态点与进度分段配色不变。导航待确认数量徽标同批统一 Warning Solid，`count` 令牌删除。

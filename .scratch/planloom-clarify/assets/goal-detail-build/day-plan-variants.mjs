@@ -6,7 +6,7 @@
 import { Frame, T, Icon, col, rad, Inst } from './lib.mjs'
 import { card, row, spacer, btn, badge, alert, dialog } from './page.mjs'
 import { confirmDialog, fact, formField } from './variants.mjs'
-import { dayPlan, ITEMS } from './day-plan.mjs'
+import { dayPlan, ITEMS, TL, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { SCHEDULE as SCHEDULE_1117 } from './day-draft.mjs'
 
 const W = 1440
@@ -263,6 +263,14 @@ const addUnplanned = () =>
 // 过去业务日的宿主参数；day-versions 的过去业务日变体复用（ticket 32）
 export const PAST_DAY = { mode: 'past', date: ['15日', '星期日'], today: 'Default', now: null, items: PAST_ITEMS, version: '正式计划 · 第 2 版', actions: [btn('Ghost', '版本历史'), btn('Secondary', '开始复盘')], selected: 5, detail: { ...BLANK, reason: '订单服务里程碑临近，优先安排测试。' } }
 
+// 固定占用悬停（2026-11-17 审查优化批次 3 用户决定）：悬停作息「工作」固定占用块，块以 ring 色描边，悬停说明解释斜线纹理语义。
+// 说明落在与悬停同步相同的合法区（时间轴右缘外 4px、块上缘之上 4px），不压时间轴与选中行（第 3 项）；构建末尾按活动悬停类别实测
+export const FIXED_TIP_BOARD = 'day-plan / 变体 / 固定占用悬停'
+const FIXED_TIP = {
+  hoverActivity: '16:00 工作',
+  tooltip: { x: 32 + 128 + 4, y: WORKSPACE_TOP + TL.y(16) - TOOLTIP_H - 4, title: '16:00–17:00 工作', meta: '固定占用 · 来自作息，计划项不可占用' },
+}
+
 const VARIANT_LIST = [
   ['补充A 今天没有正式计划', NO_PLAN],
   [
@@ -298,6 +306,7 @@ const VARIANT_LIST = [
   ['保存失败', { detail: { save: 'Failed', position: '讲到 MVCC 与间隙锁', slot: { position: retryRow('Danger', '保存失败：服务返回错误，执行位置没有保存，你的输入已保留。') } } }],
   ['结果待核实', { detail: { save: 'Unverified', note: '明天先做两道锁相关的题，再看间隙锁', slot: { note: retryRow('Warning', '结果待核实：请求可能已保存，但没有收到结果。重新读取后会核对。') } } }],
   ['快捷反馈互斥提示', { detail: { chipHover: '时间太长', slot: { chips: exclusiveNotice() } } }],
+  ['固定占用悬停', FIXED_TIP],
 ]
 
 // 状态落在详情栏下半部的变体用全高画板（整页自然滚动），否则关键内容在 900 高首屏之下被截去

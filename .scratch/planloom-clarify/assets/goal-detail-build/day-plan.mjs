@@ -148,7 +148,8 @@ function block(it, selected, hover) {
 }
 
 // items、schedule、now 默认为 day-plan 的示例；now 为 null 时不画当前时刻（如查看未来日期的草稿）
-export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, selected, hover, unconfigured } = {}) {
+// hoverActivity：悬停的作息块（「时刻 标签」），块以 ring 色描边并配合悬停说明解释语义（固定占用等，批次 3）
+export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, selected, hover, hoverActivity, unconfigured } = {}) {
   const H = y(DAY_START + 24) + PAD + 8
   return Frame(
     { name: 'Timeline', w: 128, h: H, bg: col('card'), stroke: col('page-day-border'), rounded: rad('lg') },
@@ -167,7 +168,7 @@ export function timeline({ items = ITEMS, schedule = SCHEDULE, now = NOW, select
         y(s) + 1,
         AW,
         h,
-        { bg: bg(label), rounded: rad('xs'), overflow: 'hidden' },
+        { bg: bg(label), rounded: rad('xs'), overflow: 'hidden', strokes: hoverActivity === `${fmt(s)} ${label}` ? [{ color: hex('ring'), weight: 2, align: 'outside' }] : undefined },
         fixed ? abs('Fixed', 0, 0, AW, h, {}, hatch(AW, h)) : null,
         // 放不下文字的短时段只留色块，名称在悬停说明中显示；不旋转、不缩小文字
         h >= 18 ? abs('Label wrap', 0, 0, AW, h, { flex: 'row', items: 'center', justify: 'center' }, T(label, { size: 'xs', color: 'neutral-foreground', name: 'Label' })) : null,
@@ -521,7 +522,7 @@ export function unplannedDetail(u, o = {}) {
 export function dayPlan({ width, height, name, st = {} }) {
   S = { selected: 3, ...st }
   const items = S.items ?? ITEMS
-  const tl = S.timelineNode ?? timeline({ items, schedule: S.schedule === null ? [] : S.schedule ?? SCHEDULE, now: 'now' in S ? S.now : NOW, selected: S.selected, hover: S.hover, unconfigured: S.schedule === null })
+  const tl = S.timelineNode ?? timeline({ items, schedule: S.schedule === null ? [] : S.schedule ?? SCHEDULE, now: 'now' in S ? S.now : NOW, selected: S.selected, hover: S.hover, hoverActivity: S.hoverActivity, unconfigured: S.schedule === null })
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('page-day-background'), overflow: height ? 'hidden' : undefined },
     Inst('Shell/TopBar', { Page: 'day', Connection: S.connection ?? 'Connected', GoalCount: 'Shown', w: 'fill' }),

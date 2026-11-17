@@ -5,7 +5,7 @@ const NAMES = [
   'arrow-left-right', 'arrow-right', 'ban', 'calendar', 'calendar-clock', 'calendar-days', 'chart-spline', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up',
   'circle-alert', 'circle-check', 'circle-x', 'clock', 'cloud-off', 'ellipsis', 'file-text', 'flag-triangle-right', 'folder',
   'git-fork', 'history', 'info', 'link', 'list', 'loader-circle', 'lock', 'minus', 'moon-star', 'pause', 'pencil', 'play', 'plus',
-  'refresh-cw', 'rotate-ccw', 'sliders-horizontal', 'square', 'trash-2', 'triangle-alert', 'undo-2', 'wifi-off', 'x',
+  'refresh-cw', 'rotate-ccw', 'search', 'sliders-horizontal', 'square', 'trash-2', 'triangle-alert', 'undo-2', 'wifi-off', 'x',
 ]
 const file = new URL('./icons.lucide.json', import.meta.url)
 const out = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).icons : {}

@@ -15,10 +15,10 @@ import { ARTBOARDS } from './page.mjs'
 import { VARIANTS } from './variants.mjs'
 import { DAY_PLAN_ARTBOARDS, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { DAY_DRAFT_ARTBOARDS } from './day-draft.mjs'
-import { DAY_PLAN_VARIANTS } from './day-plan-variants.mjs'
+import { DAY_PLAN_VARIANTS, FIXED_TIP_BOARD } from './day-plan-variants.mjs'
 import { DAY_DRAFT_VARIANTS } from './day-draft-variants.mjs'
 import { DAY_REVIEW_ARTBOARDS } from './day-review.mjs'
-import { DAY_REVIEW_VARIANTS, DAY_PLAN_REVIEW_VARIANTS } from './day-review-variants.mjs'
+import { DAY_REVIEW_VARIANTS, DAY_PLAN_REVIEW_VARIANTS, REVIEW_TIP_BOARD } from './day-review-variants.mjs'
 import { DAY_VERSIONS_ARTBOARDS, DAY_VERSIONS_VARIANTS } from './day-versions.mjs'
 import { TASK_DETAIL_ARTBOARDS, TASK_DETAIL_VARIANTS, TASK_DETAIL_DAY_PLAN_VARIANTS, TITLE_TIP_GAP } from './task-detail.mjs'
 import { TASK_LIST_ARTBOARDS, TASK_LIST_VARIANTS, TASK_COLUMNS, FILTER_TOP, POPOVER_GAP } from './task-list.mjs'
@@ -264,8 +264,10 @@ const VARIANT_BOARDS = only([...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY
 const REVIEW_VARIANT_BOARDS = only(DAY_REVIEW_VARIANTS)
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致
 // 右栏计划项名称的悬停说明（ticket 33）另行检查（titleTips）
+// 作息块 / 实际轨计划外块的悬停说明（批次 3）没有对应的悬停列表行，按活动悬停类别另行检查（activityTips）：不压时间轴与选中行
 const TITLE_TIP_BOARDS = only(TASK_DETAIL_DAY_PLAN_VARIANTS).map((a) => a.name)
-const tipsCode = `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && !${JSON.stringify(TITLE_TIP_BOARDS)}.includes(ab.name)).flatMap(ab => {
+const ACTIVITY_TIP_BOARDS = [FIXED_TIP_BOARD, REVIEW_TIP_BOARD]
+const tipsCode = `figma.root.children.filter(p => p.name === "day-plan").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && !${JSON.stringify(TITLE_TIP_BOARDS)}.includes(ab.name) && !${JSON.stringify(ACTIVITY_TIP_BOARDS)}.includes(ab.name)).flatMap(ab => {
   const tip = ab.findOne(n => n.type === "INSTANCE" && n.name === "Tooltip");
   if (!tip) return [];
   const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -283,6 +285,15 @@ const titleTipsCode = `figma.root.children.filter(p => p.name === "day-plan").fl
   if (!tip || !title) return [ab.name, null];
   const t = tip.absoluteBoundingBox, n = title.absoluteBoundingBox;
   return [ab.name, Math.round(t.height), Math.round(n.y - (t.y + t.height)), Math.round(t.x - n.x), hit(t, n) || hit(t, meta.absoluteBoundingBox), title.textDecoration];
+})`
+// （批次 3）活动悬停说明：高度为 TOOLTIP_H，不压时间轴卡片，也不压选中计划项行（保持详情上下文可见）
+const activityTipsCode = `figma.root.children.filter(p => p.name === "day-plan" || p.name === "day-review").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ${JSON.stringify(ACTIVITY_TIP_BOARDS)}.includes(ab.name)).map(ab => {
+  const tip = ab.findOne(n => n.type === "INSTANCE" && n.name === "Tooltip");
+  const sel = ab.findAll(n => n.name.startsWith("Plan item/") && n.findOne(k => k.name === "Selection" && k.fills && k.fills.length))[0];
+  const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  if (!tip) return [ab.name, null, null, null];
+  const t = tip.absoluteBoundingBox;
+  return [ab.name, Math.round(t.height), hit(t, ab.findOne(n => n.name === "Timeline").absoluteBoundingBox), sel ? hit(t, sel.absoluteBoundingBox) : null];
 })`
 // 10. （ticket 33）task-detail 两栏：主栏与右栏顶端对齐；1440 下主栏 x 32 宽 912、右栏 x 968 宽 440（goal-detail 版面），1366 下右栏仍为 440。
 //     状态变体同样实测（局部状态汇总板没有页面版面，不测）
@@ -348,9 +359,10 @@ const listCode = `figma.root.children.filter(p => p.name === "task-list").flatMa
   const bad = list.children.filter(r => r.name.startsWith("Row/")).flatMap(r => r.children.map((c, i) => [r.name, i, Math.round(c.absoluteBoundingBox.x - o.x), Math.round(c.width)]).filter(([, i, x, w]) => !head[i] || Math.abs(head[i][0] - x) > 1 || Math.abs(head[i][1] - w) > 1));
   return [ab.name, o.width, Math.round(l.x - o.x), Math.round(l.width), head, list.children.filter(r => r.name.startsWith("Row/")).length, bad.slice(0, 5), popover];
 })`
-const { nav, cols, vcols, tips, titleTips, tasks, compBad, versions, lists } = evalJs(work, `({
+const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists } = evalJs(work, `({
   lists: ${listCode},
   titleTips: ${titleTipsCode},
+  activityTips: ${activityTipsCode},
   tasks: ${taskCode},
   versions: ${versionsCode},
   nav: ${navCode},
@@ -396,6 +408,13 @@ for (const [name, h, gap, dx, onText, deco] of titleTips) {
   if (h !== TOOLTIP_H || gap !== TITLE_TIP_GAP || dx !== 0 || onText || deco !== 'UNDERLINE') throw new Error(`${name}：名称悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），距名称 ${gap}，左缘差 ${dx}，压名称或元信息 ${onText}，名称装饰 ${deco}`)
 }
 if (titleTips.length) log('名称悬停说明：' + titleTips.map(([n, h, gap]) => `${n} 高 ${h}，距名称 ${gap}`).join('；'))
+
+const builtActivityTips = ACTIVITY_TIP_BOARDS.filter((n) => built.has(n))
+if (activityTips.length !== builtActivityTips.length) throw new Error(`活动悬停说明实测只找到 ${activityTips.length} 张画板`)
+for (const [name, h, onTimeline, onSelected] of activityTips) {
+  if (h !== TOOLTIP_H || onTimeline || onSelected !== false) throw new Error(`${name}：活动悬停说明高 ${h}（TOOLTIP_H=${TOOLTIP_H}），压时间轴 ${onTimeline}，压选中行 ${onSelected}`)
+}
+if (activityTips.length) log('活动悬停说明：' + activityTips.map(([n, h]) => `${n} 高 ${h}，不压时间轴与选中行`).join('；'))
 
 if (tasks.length !== TASK_BOARDS.length + GOAL_BOARDS.length) throw new Error(`task-detail 与 goal-detail 两栏实测只找到 ${tasks.length} 张画板`)
 // 页头横跨两栏（x 32，宽 = 画板宽 − 64），两栏在页头下方

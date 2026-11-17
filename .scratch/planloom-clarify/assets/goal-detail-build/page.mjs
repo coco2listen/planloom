@@ -165,9 +165,10 @@ function milestones(cols) {
 }
 
 // ---------- 右栏 ----------
+// 次级表面统一灰底无边框（2026-11-17 审查优化批次 3 用户决定）：与执行概况、AI 说明、容量等同层级信息块一致，不再盒中盒描边
 function progressBox(name, label, value, bar) {
   return Frame(
-    { name, flex: 'col', gap: 0, w: 'fill', h: 'hug', p: 10, stroke: col('border'), rounded: rad('md') },
+    { name, flex: 'col', gap: 0, w: 'fill', h: 'hug', p: 10, bg: col('muted'), rounded: rad('md') },
     T(label, { size: 'sm', weight: 600 }),
     T(value, { size: 'sm', color: 'foreground-soft', name: 'Value' }),
     Frame({ name: 'Spacer', w: 'fill', h: 6 }),

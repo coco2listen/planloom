@@ -78,7 +78,7 @@ function shapeTokens() {
   const spaces = Object.entries(TOKENS.spacing).filter(([k]) => !k.startsWith('$'))
   return section(
     'Tokens/Radius & Spacing',
-    '圆角：卡片 radius/lg，按钮与内层区域 radius/md，胶囊与徽标 radius/full。间距按 4 的倍数；页面左右外边距 32、卡片内边距 16、卡片间距 16、主栏与信息栏间距 24、信息栏宽 spacing/aside。只有细边框，不用阴影。',
+    '圆角：卡片 radius/lg，按钮与内层区域 radius/md，胶囊与徽标 radius/full。间距按 4 的倍数；页面左右外边距 32、卡片内边距 16、卡片间距 16、主栏与信息栏间距 24、信息栏宽 spacing/aside。只有细边框，不用阴影。控制层半档为既成控制间距，随令牌导出：control-gap 6（控制内图标与文字）、control-x 14（文字控制左右）、control-pad 10（输入框与紧凑控制左右）、micro 2（行隙）。派生与光学例外保留原值：9px 为列表行内容左内边距 12 减 3px 选中条（两行行上下内边距同），58px 为悬停说明高 50 加 8，7px（待确认变更卡模块间距）与 18px（阶段路线左右内边距）为光学例外。',
     Frame(
       { name: 'Radius', flex: 'row', gap: 16, w: 'hug', h: 'hug' },
       radii.map(([k, t]) =>
@@ -141,7 +141,7 @@ function button() {
       kids.push(
         Comp(
           `Variant=${v}, State=${s}`,
-          { flex: 'row', items: 'center', justify: 'center', gap: 6, h: link ? 24 : 32, w: 'hug', px: link ? 2 : 14, rounded: rad('md'), bg: l.bg, stroke: l.stroke, strokes: l.strokes },
+          { flex: 'row', items: 'center', justify: 'center', gap: dv('spacing/control-gap'), h: link ? 24 : 32, w: 'hug', px: link ? 2 : dv('spacing/control-x'), rounded: rad('md'), bg: l.bg, stroke: l.stroke, strokes: l.strokes },
           s === 'Loading' ? loader(l.fg) : null,
           T(s === 'Loading' && v === 'Primary' ? '执行中…' : '按钮', { size: link ? 'sm' : 'base', weight: l.weight, color: l.fg, prop: 'label', name: 'Label', textDecoration: l.underline ? 'underline' : undefined }),
         ),
@@ -179,8 +179,8 @@ function iconButton() {
 
 function badge() {
   const tones = {
-    Info: { soft: ['info-soft', 'info-foreground'], solid: ['info', 'primary-foreground'] },
-    Success: { soft: ['success-soft', 'success-foreground'], solid: ['success', 'primary-foreground'] },
+    Info: { soft: ['info-soft', 'info-foreground'], solid: ['info-foreground', 'primary-foreground'] },
+    Success: { soft: ['success-soft', 'success-foreground'], solid: ['success-foreground', 'primary-foreground'] },
     Neutral: { soft: ['neutral-soft', 'neutral-foreground'], solid: ['neutral-foreground', 'primary-foreground'] },
     Warning: { soft: ['warning-soft', 'warning'], solid: ['warning', 'primary-foreground'] },
     Danger: { soft: ['destructive-soft', 'destructive-hover'], solid: ['destructive', 'primary-foreground'] },
@@ -193,12 +193,12 @@ function badge() {
         kids.push(
           Comp(
             `Tone=${t}, Style=${st}, Size=${sz}`,
-            { flex: 'row', items: 'center', h: sz === 'Sm' ? 20 : 24, w: 'hug', px: sz === 'Sm' ? 8 : 10, rounded: rad('full'), bg: col(bg) },
+            { flex: 'row', items: 'center', h: sz === 'Sm' ? 20 : 24, w: 'hug', px: sz === 'Sm' ? dv('spacing/2') : dv('spacing/control-pad'), rounded: rad('full'), bg: col(bg) },
             T('状态', { size: sz === 'Sm' ? 'xs' : 'sm', weight: 400, color: fg, prop: 'label', name: 'Label' }),
           ),
         )
       }
-  return section('Badge', '状态徽标与提示标签。Sm 用于列表与卡片内，Md 用于页头。语义：Info 进行中，Success 已完成/已达成，Neutral 未开始/未达成/已取消，Warning 待确认与提醒，Danger 失效与错误。', Set('Badge', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '状态' }], w: 1180 }, kids))
+  return section('Badge', '状态徽标与提示标签。Sm 用于列表与卡片内，Md 用于页头；列表类页面用 Soft、对象详情页页头用 Solid（状态徽标规范）。语义：Info 进行中，Success 已完成/已达成，Neutral 未开始/未达成/已取消，Warning 待确认与提醒，Danger 失效与错误。Solid 的 Info 与 Success 底色用同族 foreground 令牌，保证白字对比度不低于 4.5:1；其余 Solid 底色本身已够深。', Set('Badge', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '状态' }], w: 1180 }, kids))
 }
 
 
@@ -212,7 +212,7 @@ function input() {
   const field = (kind, st, l) =>
     Comp(
       `Kind=${kind}, State=${st}`,
-      { flex: 'row', items: kind === 'Textarea' ? 'start' : 'center', gap: 8, w: 320, h: kind === 'Textarea' ? 80 : 32, px: 10, py: kind === 'Textarea' ? 6 : 0, rounded: rad('md'), bg: l.bg ?? col('card'), stroke: l.stroke, strokes: l.strokes },
+      { flex: 'row', items: kind === 'Textarea' ? 'start' : 'center', gap: 8, w: 320, h: kind === 'Textarea' ? 80 : 32, px: dv('spacing/control-pad'), py: kind === 'Textarea' ? 6 : 0, rounded: rad('md'), bg: l.bg ?? col('card'), stroke: l.stroke, strokes: l.strokes },
       T('值', { size: 'base', color: st === 'Disabled' ? 'subtle-foreground' : 'foreground', prop: 'value', name: 'Value', w: 'fill' }),
       kind === 'Select' ? Icon('chevron-down', 16, 'muted-foreground') : kind === 'Date' ? Icon('calendar', 16, 'muted-foreground') : null,
     )
@@ -254,7 +254,7 @@ function menu() {
       kids.push(
         Comp(
           `Tone=${tone}, State=${st}`,
-          { flex: 'row', items: 'center', w: 150, h: 32, px: 10, rounded: rad('sm'), bg: st === 'Hover' ? col(tone === 'Danger' ? 'destructive-soft' : 'secondary') : undefined },
+          { flex: 'row', items: 'center', w: 150, h: 32, px: dv('spacing/control-pad'), rounded: rad('sm'), bg: st === 'Hover' ? col(tone === 'Danger' ? 'destructive-soft' : 'secondary') : undefined },
           T('菜单项', { size: 'base', color: st === 'Disabled' ? 'subtle-foreground' : tone === 'Danger' ? (st === 'Hover' ? 'destructive-hover' : 'destructive') : 'foreground', prop: 'label', name: 'Label', w: 'fill' }),
         ),
       )
@@ -341,7 +341,7 @@ function dialogConfirm() {
           Frame(
             { name: 'Header', flex: 'row', items: 'start', gap: 12, w: 'fill', h: 'hug' },
             Frame(
-              { name: 'Heading', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
+              { name: 'Heading', flex: 'col', gap: dv('spacing/micro'), w: 'fill', h: 'hug' },
               T('标题', { size: 'lg', weight: 600, prop: 'title', name: 'Title', w: 'fill' }),
               T('说明', { size: 'sm', color: 'foreground-soft', name: 'Description', w: 'fill', propertyRefs: raw('[{propertyId:"desc",field:"TEXT"},{propertyId:"showDesc",field:"VISIBLE"}]') }),
             ),
@@ -448,10 +448,10 @@ function popover() {
 export const NAV_WIDTH = 694
 export const NAV = [
   { key: 'day', label: '日计划', icon: 'calendar-clock' },
-  { key: 'goals', label: '目标', icon: 'flag-triangle-right', count: 'count' },
+  { key: 'goals', label: '目标', icon: 'flag-triangle-right', count: 'warning' },
   { key: 'tasks', label: '任务', icon: 'list' },
   { key: 'schedule', label: '作息', icon: 'moon-star' },
-  { key: 'rules', label: '规则与决策', icon: 'git-fork', count: 'destructive' },
+  { key: 'rules', label: '规则与决策', icon: 'git-fork', count: 'warning' },
   { key: 'stats', label: '统计', icon: 'chart-spline' },
 ]
 
@@ -463,7 +463,7 @@ function navItem() {
       kids.push(
         Comp(
           `Item=${it.key}, State=${s}`,
-          { flex: 'row', items: 'center', gap: 6, h: 36, w: 'hug', px: 14, rounded: rad('full'), bg: sel ? col('accent') : s === 'Hover' ? col('nav-hover') : undefined },
+          { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), h: 36, w: 'hug', px: dv('spacing/control-x'), rounded: rad('full'), bg: sel ? col('accent') : s === 'Hover' ? col('nav-hover') : undefined },
           Icon(it.icon, 18, sel ? 'accent-foreground' : 'foreground-soft'),
           T(it.label, { size: 'md', weight: sel ? 500 : 400, color: sel ? 'accent-foreground' : 'foreground', name: 'Label' }),
           it.count
@@ -477,7 +477,7 @@ function navItem() {
     }
   return section(
     'Nav/Item',
-    '主导航项（顶部居中胶囊）。只有「目标」「规则与决策」带待确认数量徽标，数量为 0 时隐藏（ShowCount）。',
+    '主导航项（顶部居中胶囊）。只有「目标」「规则与决策」带待确认数量徽标，数量为 0 时隐藏（ShowCount）。两枚徽标同为待处理语义，统一 Warning Solid 底 + 白字（与页内待确认提醒同族，对比度约 5.6:1），不用成功绿或危险红。',
     Set('Nav/Item', { properties: [{ id: 'count', name: 'Count', type: 'TEXT', defaultValue: '1' }, { id: 'showCount', name: 'ShowCount', type: 'BOOLEAN', defaultValue: 'true' }], w: 1180 }, kids),
   )
 }
@@ -671,7 +671,7 @@ function historyItem() {
             { flex: 'row', items: 'start', gap: size === 'Compact' ? 12 : 14, w: size === 'Compact' ? 380 : 408, h: 'hug', py: size === 'Compact' ? 0 : 6 },
             Frame({ name: 'Dot wrap', flex: 'row', items: 'center', justify: 'center', w: 8, h: 18 }, Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(c) })),
             Frame(
-              { name: 'Body', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
+              { name: 'Body', flex: 'col', gap: dv('spacing/micro'), w: 'fill', h: 'hug' },
               T('11月15日 21:40 · Web', { size: size === 'Compact' ? 'xs' : 'sm', color: 'muted-foreground', prop: 'meta', name: 'Meta', w: 'fill' }),
               T('内容', { size: size === 'Compact' ? 'sm' : 'base', prop: 'body', name: 'Body', w: 'fill' }),
             ),
@@ -708,7 +708,7 @@ function stat() {
     Set(
       'Stat',
       { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '累计投入' }, { id: 'value', name: 'Value', type: 'TEXT', defaultValue: '0 小时' }] },
-      Comp('State=Default', { flex: 'col', gap: 2, w: 180, h: 'hug' }, T('累计投入', { size: 'sm', color: 'foreground-soft', prop: 'label', name: 'Label' }), T('46 小时 30 分', { size: 'xl', weight: 600, prop: 'value', name: 'Value' })),
+      Comp('State=Default', { flex: 'col', gap: dv('spacing/micro'), w: 180, h: 'hug' }, T('累计投入', { size: 'sm', color: 'foreground-soft', prop: 'label', name: 'Label' }), T('46 小时 30 分', { size: 'xl', weight: 600, prop: 'value', name: 'Value' })),
     ),
   )
 }
@@ -728,7 +728,7 @@ function execStatus() {
       kids.push(
         Comp(
           `Status=${k}, State=${s}`,
-          { flex: 'row', items: 'center', gap: 6, w: 96, h: 32, px: 10, rounded: rad('md'), bg: s === 'Disabled' ? col('disabled') : s === 'Hover' ? col('secondary') : col('card'), stroke: s === 'Disabled' ? undefined : col('border-strong') },
+          { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 96, h: 32, px: dv('spacing/control-pad'), rounded: rad('md'), bg: s === 'Disabled' ? col('disabled') : s === 'Hover' ? col('secondary') : col('card'), stroke: s === 'Disabled' ? undefined : col('border-strong') },
           Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(s === 'Disabled' ? 'subtle-foreground' : dot) }),
           T(label, { size: 'sm', color: s === 'Disabled' ? 'subtle-foreground' : 'foreground', name: 'Label', w: 'fill' }),
           Icon('chevron-down', 14, s === 'Disabled' ? 'subtle-foreground' : 'muted-foreground'),
@@ -826,7 +826,7 @@ function alertInline() {
       'Alert/Inline',
       { properties: [{ id: 'text', name: 'Text', type: 'TEXT', defaultValue: '提示' }] },
       Object.entries(INLINE).map(([k, [bg, fg, icon]]) =>
-        Comp(`Tone=${k}`, { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 24, px: 8, rounded: rad('sm'), bg: col(bg) }, Icon(icon, 14, fg), T('提示', { size: 'sm', color: fg, prop: 'text', name: 'Text' })),
+        Comp(`Tone=${k}`, { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 24, px: 8, rounded: rad('sm'), bg: col(bg) }, Icon(icon, 14, fg), T('提示', { size: 'sm', color: fg, prop: 'text', name: 'Text' })),
       ),
     ),
   )
@@ -839,7 +839,7 @@ function tooltip() {
     Set(
       'Tooltip',
       { properties: [{ id: 'title', name: 'Title', type: 'TEXT', defaultValue: '标题' }, { id: 'meta', name: 'Meta', type: 'TEXT', defaultValue: '说明' }] },
-      Comp('State=Default', { flex: 'col', gap: 0, w: 'hug', h: 'hug', px: 10, py: 6, rounded: rad('md'), bg: col('card'), stroke: col('border-strong') }, T('标题', { size: 'sm', weight: 500, prop: 'title', name: 'Title' }), T('说明', { size: 'xs', color: 'muted-foreground', prop: 'meta', name: 'Meta' })),
+      Comp('State=Default', { flex: 'col', gap: 0, w: 'hug', h: 'hug', px: dv('spacing/control-pad'), py: 6, rounded: rad('md'), bg: col('card'), stroke: col('border-strong') }, T('标题', { size: 'sm', weight: 500, prop: 'title', name: 'Title' }), T('说明', { size: 'xs', color: 'muted-foreground', prop: 'meta', name: 'Meta' })),
     ),
   )
 }
@@ -848,9 +848,9 @@ function tooltip() {
 export const CATEGORY = { 学习: 'study', 复习: 'review', 实践: 'practice', 工作: 'work', 规划: 'planning', 用餐: 'meal', 运动: 'exercise', 睡眠: 'sleep', 休息: 'rest', 自由: 'free' }
 function categoryTag() {
   const kids = Object.entries(CATEGORY).map(([name, key]) =>
-    Comp(`Category=${key}`, { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col(`label-${key}`) }, Frame({ name: 'Dot', w: 6, h: 6, rounded: rad('full'), bg: col(`label-${key}-accent`) }), T(name, { size: 'xs', color: 'foreground-soft', name: 'Label' })),
+    Comp(`Category=${key}`, { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col(`label-${key}`) }, Frame({ name: 'Dot', w: 6, h: 6, rounded: rad('full'), bg: col(`label-${key}-accent`) }), T(name, { size: 'xs', color: 'foreground-soft', name: 'Label' })),
   )
-  kids.push(Comp('Category=custom', { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col('neutral-soft') }, Frame({ name: 'Dot', w: 6, h: 6, rounded: rad('full'), bg: col('subtle-foreground') }), T('自定义', { size: 'xs', color: 'foreground-soft', prop: 'label', name: 'Label' })))
+  kids.push(Comp('Category=custom', { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 22, px: 8, rounded: rad('full'), bg: col('neutral-soft') }, Frame({ name: 'Dot', w: 6, h: 6, rounded: rad('full'), bg: col('subtle-foreground') }), T('自定义', { size: 'xs', color: 'foreground-soft', prop: 'label', name: 'Label' })))
   return section(
     'Tag/Category',
     '活动标签的类别标识。类别色（color/label-*）只表示活动标签：计划项整行与作息色带用底色，缩略时间轴计划项块与本标识圆点用强调色（-accent）；执行状态、选中、警示各用自己的颜色，互不覆盖。任务类：学习、复习、实践、工作、规划；生活类：用餐、运动、睡眠、休息、自由。custom 为未映射的自定义标签的中性兜底（标签名为属性）。',
@@ -872,7 +872,7 @@ function todayPill() {
     Set(
       'Pill/Today',
       {},
-      Object.entries(look).map(([k, l]) => Comp(`State=${k}`, { flex: 'row', items: 'center', h: 32, w: 'hug', px: 14, rounded: rad('full'), bg: l.bg, stroke: l.stroke }, T('今天', { size: 'sm', weight: k === 'Current' ? 500 : 400, color: l.fg, name: 'Label' }))),
+      Object.entries(look).map(([k, l]) => Comp(`State=${k}`, { flex: 'row', items: 'center', h: 32, w: 'hug', px: dv('spacing/control-x'), rounded: rad('full'), bg: l.bg, stroke: l.stroke }, T('今天', { size: 'sm', weight: k === 'Current' ? 500 : 400, color: l.fg, name: 'Label' }))),
     ),
   )
 }
@@ -935,7 +935,7 @@ function filterButton() {
       kids.push(
         Comp(
           `Kind=${kind}, Active=${on}, State=${s}`,
-          { flex: 'row', items: 'center', gap: 6, w: 'hug', h: 32, pl: kind === 'Sort' ? 10 : 12, pr: on === 'True' ? 4 : 10, rounded: rad('md'), bg: l.bg, stroke: l.stroke, strokes: l.strokes },
+          { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 32, pl: kind === 'Sort' ? 10 : 12, pr: on === 'True' ? 4 : 10, rounded: rad('md'), bg: l.bg, stroke: l.stroke, strokes: l.strokes },
           T(kind === 'Sort' ? '排序：期限' : on === 'True' ? '状态：待办' : '筛选', { size: 'sm', weight: on === 'True' ? 500 : 400, color: l.fg, prop: 'label', name: 'Label' }),
           Icon('chevron-down', 14, s === 'Disabled' ? 'subtle-foreground' : on === 'True' ? 'accent-foreground' : 'muted-foreground'),
           on === 'True' ? Frame({ name: 'Separator', w: 1, h: 16, bg: col(s === 'Disabled' ? 'border-strong' : 'primary') }) : null,

@@ -79,7 +79,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b5aee418683d37eef9aec7ff0bc1308908bb00ac4163c4337cd1a59cce9e1826",
+      "sha256": "3fced680a2bcf85efd6de4310bccd134b2a5903ae42d6934be2dda0d97ccebd6",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -215,7 +215,7 @@
       "description": "用 OpenPencil CLI 复现 goal-detail 并搭建其状态画板，提取 Components 页与第一版设计变量交用户确认，含复现依据优先级与 PingFang SC 字体验收条件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "dd833a48b7f67d87d55678ad68f46a0b0326b61ff2539cfc00278d6cb1a96c91",
+      "sha256": "b78cbee99d5653ee9cb4c9713348ba23392b8c3969c00ceb8447131a343d53b9",
       "title": "17: OpenPencil 复现核心页面并提取设计规范",
       "type": "md"
     },
@@ -231,7 +231,7 @@
       "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "4471673984d9415debca2bdd92f5c180462043c13ac4373bb3a498797ff9aec2",
+      "sha256": "03d7a0514f6733a83e589e83768b728538f20f71dccbd8a39720f43d4df1f253",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -443,11 +443,19 @@
       "title": "45: 过高画板分段导出",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/46-design-review-optimization.md": {
+      "description": "2026-11-17 全文件设计审查后用户确认的三批优化：导航待确认徽标与 Solid 徽标语义色、task-list 名称搜索与状态列头、次级表面统一与时间轴悬停语义及控制层间距令牌，含定稿回查结果与待重新确认清单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "a72ac7d059757ba677e09b6ffa1f03870af601c4d65561f0275a7b8f244315b7",
+      "title": "46: 设计审查优化（三批）",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "aa64cf3d182a593eaaf61f9c57566fb166c8b7f7a4b563a9956b7640d4069d36",
+      "sha256": "99694405bdc94cd625cefd3270f6cda1a3aa55f52f85358250dd9722f2b4dbbd",
       "title": "Planloom 需求澄清",
       "type": "md"
     },

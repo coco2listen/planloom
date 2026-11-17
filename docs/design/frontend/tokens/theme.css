@@ -24,7 +24,6 @@
   --color-nav-hover: #E5E9E6;
   --color-accent: #D8EDE3;
   --color-accent-foreground: #1D6B57;
-  --color-count: #2B7D5B;
   --color-destructive: #B64A52;
   --color-destructive-hover: #9E3A42;
   --color-destructive-soft: #F8E6E6;
@@ -107,4 +106,8 @@
   --spacing-8: 32px;
   --spacing-topbar: 56px;
   --spacing-aside: 440px;
+  --spacing-control-gap: 6px;
+  --spacing-control-x: 14px;
+  --spacing-control-pad: 10px;
+  --spacing-micro: 2px;
 }

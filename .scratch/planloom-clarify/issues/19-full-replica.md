@@ -26,3 +26,4 @@ HITL：全部页面逐页定稿后（[其他页面效果图](18-other-page-visua
 - 来自 [task-list 设计](34-task-list-design.md)：`Switch` 的组件说明仍写「用于草稿页「显示差异」」，task-list 筛选栏的「包含已归档」也用它；改说明会改变已确认的 Components 像素，所以留到 Components 审查时统一更新组件说明。
 - 来自 [task-list 设计](34-task-list-design.md)：新增跨页规则 [状态徽标规范](../../../docs/design/frontend/status-badge.md)（列表类页面的状态徽标用 Soft，详情页保留 Solid，色调语义一致）。`Badge` 组件说明仍写「Sm 用于列表与卡片内，Md 用于页头」，没有写 Soft / Solid 的分工；改说明会改变已确认的 Components 像素，留到 Components 审查时与 `Switch` 说明一并更新。一致性收口时核对各列表类页面是否遵循该规范。
 - 来自 [task-list 设计](34-task-list-design.md)：`Tooltip` 组件说明仍只写缩略时间轴的用法；task-detail 的任务名称悬停与 task-list 的「不可排程」说明（悬停或键盘聚焦徽标时显示）也用它，Components 审查时与 `Switch`、`Badge` 说明一并更新。
+- 来自 [设计审查优化](46-design-review-optimization.md)（2026-11-17）：`Badge` 说明已在批次 1 补 Soft/Solid 分工与 Solid 对比度规则，收口时不再改；`Switch`、`Tooltip` 说明仍留待收口（Tooltip 另含批次 3 的固定占用/计划外悬停用法）。 Tokens/Radius & Spacing 说明已记录控制层间距令牌与派生/光学例外；goal-detail 进度内盒灰底无边框为批次 3 决定的次级表面语言，收口时核对其他页面内盒是否遵循。

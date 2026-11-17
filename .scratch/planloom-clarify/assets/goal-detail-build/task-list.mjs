@@ -3,7 +3,7 @@
 // 类型标签复用类别配色，整行不填类别底色。默认筛选「状态：待办、已暂停」以可移除的筛选标签显示；默认排序为期限从近到远、无期限在后，
 // 期限相同按优先级从高到低，最后按任务 ID 保证稳定（只作稳定依据，不代表创建先后）；其他排序方式中缺少该字段的任务排在最后。「不可排程」只标在后端判定为不可排程的待办任务上（05 Q15）。
 // 列表与筛选栏的写法供 goal-list（ticket 35）复用。示例数据见 ticket 34 Comments：与 day-plan、task-detail 已有的任务一致，其余为示例（不是需求事实）。
-import { Frame, T, Inst, col, rad, hex } from './lib.mjs'
+import { Frame, T, Inst, Icon, col, rad, hex, dv } from './lib.mjs'
 import { row, divider, btn, badge, alert, overlay, dialog } from './page.mjs'
 import { CATEGORY } from './components.mjs'
 import { TOOLTIP_H } from './day-plan.mjs'
@@ -15,19 +15,39 @@ import { formField } from './variants.mjs'
 export const filter = (Label, active = false, State = 'Default', name) => Inst('Filter/Button', { Kind: 'Filter', Active: active ? 'True' : 'False', State, Label, name })
 export const sortButton = (Label, State = 'Default', name) => Inst('Filter/Button', { Kind: 'Sort', Active: 'False', State, Label, name })
 
-// 筛选栏：左侧为各维度与清除，右侧为结果数量与排序；空间不足时左侧自然换行，不缩小字号
-export function filterBar({ filters, extra = [], clear = true, count, sort }) {
+// 名称搜索（2026-11-17 审查优化批次 2 用户决定）：按名称子串匹配（拉丁字母不区分大小写），与结构化筛选叠加取交集；
+// 搜索词即输入框内容，不另显示为筛选标签；输入框的 × 只清搜索词，「清除筛选」连搜索词一起清（排序保留）；断连时与筛选一同禁用。
+// 占位文字用 muted-foreground（辅助文字语义）；subtle-foreground 按令牌语义只用于禁用文字。
+export const SEARCH_W = 220
+function searchBox(st = {}) {
+  const value = st.search ?? ''
+  const off = st.offline
+  const focus = st.searchFocus && !off
+  return Frame(
+    {
+      name: 'Search', flex: 'row', items: 'center', gap: 8, w: SEARCH_W, h: 32, px: 10, rounded: rad('md'),
+      bg: off ? col('disabled') : col('card'), stroke: focus ? col('primary') : col('border-strong'),
+      strokes: focus ? [{ color: hex('ring'), weight: 2, align: 'outside' }] : undefined,
+    },
+    Icon('search', 16, off ? 'subtle-foreground' : 'muted-foreground'),
+    T(value || '搜索名称', { size: 'base', color: off || !value ? (off ? 'subtle-foreground' : 'muted-foreground') : 'foreground', name: 'Value', w: 'fill' }),
+    value && !off ? Icon('x', 16, 'muted-foreground') : null,
+  )
+}
+
+// 筛选栏：左侧为搜索、各维度与清除，右侧为结果数量与排序；空间不足时左侧自然换行，不缩小字号
+export function filterBar({ filters, extra = [], clear = true, count, sort, search }) {
   return row(
     'Filter bar',
     { gap: 16, items: 'start' },
-    Frame({ name: 'Filters', flex: 'row', wrap: true, gap: 8, rowGap: 8, items: 'center', w: 'fill', h: 'hug' }, filters, extra, clear ? btn('Link', '清除筛选', clear === 'Disabled' ? 'Disabled' : 'Default') : null),
+    Frame({ name: 'Filters', flex: 'row', wrap: true, gap: 8, rowGap: 8, items: 'center', w: 'fill', h: 'hug' }, search, filters, extra, clear ? btn('Link', '清除筛选', clear === 'Disabled' ? 'Disabled' : 'Default') : null),
     row('Result', { gap: 12, w: 'hug', h: 32 }, T(count, { size: 'sm', color: 'muted-foreground', name: 'Count' }), sort),
   )
 }
 
 // 表格式列表：columns 为 [列名, 宽度]，宽度 'fill' 为名称列；行内单元格与表头按同一宽度排列，行间用分隔线
 export const LIST_GAP = 16
-const cell = (name, w, ...kids) => Frame({ name: `Cell/${name}`, flex: 'col', gap: 2, w, h: 'hug', justify: 'center' }, ...kids)
+const cell = (name, w, ...kids) => Frame({ name: `Cell/${name}`, flex: 'col', gap: dv('spacing/micro'), w, h: 'hug', justify: 'center' }, ...kids)
 export function listTable(name, columns, rows) {
   const head = row('List head', { gap: LIST_GAP, h: 36, px: 16 }, columns.map(([label, w]) => Frame({ name: `Head/${label}`, flex: 'row', items: 'center', w, h: 'hug' }, T(label, { size: 'xs', weight: 500, color: 'muted-foreground', name: 'Label' }))))
   return Frame(
@@ -67,7 +87,7 @@ const STATUS = { todo: ['Info', '待办'], paused: ['Warning', '已暂停'], com
 const PRIORITY = { 高: ['foreground', 600], 中: ['foreground', 400], 低: ['muted-foreground', 400] }
 
 // 列宽：名称列占剩余宽度（1440 下 572，1366 下 498）
-export const TASK_COLUMNS = [['任务', 'fill'], ['状态', 88], ['目标归属', 220], ['类型', 72], ['优先级', 56], ['期限', 112], ['本身累计 / 预计', 128]]
+export const TASK_COLUMNS = [['任务', 'fill'], ['状态 / 开始', 88], ['目标归属', 220], ['类型', 72], ['优先级', 56], ['期限', 112], ['本身累计 / 预计', 128]]
 
 // x：变体用的附加状态（archived 已归档徽标；tip 为「不可排程」说明的 hover / focus；p 为行的状态外观）
 function taskRow([name, parent, status, started, goals, cat, priority, due, dueNote, spent, estimate, unschedulable, x = {}]) {
@@ -138,6 +158,7 @@ export function taskList({ width, height, name, st = {} }) {
         { name: 'Main column', flex: 'col', gap: 12, w: 'fill', h: 'hug' },
         st.banner,
         filterBar({
+          search: searchBox(st),
           filters: st.filters ? filters(st.filters) : FILTERS(),
           clear: st.clear ?? (st.offline ? 'Disabled' : true),
           count: st.count ?? `共 ${tasks.length} 项`,
@@ -246,7 +267,7 @@ function createDialog(state = 'Default') {
 const ARCHIVED = [DONE.基础语法, DONE.JVM, DONE.评审纪要, DONE.索引原理, DONE.隔离级别, DONE.第一部分]
 const MULTI = { 目标: 'Java 后端、数据库专项', 类型: '学习、复习', 期限: '7 天内到期', 状态: '待办、已暂停', 开始情况: '未开始' }
 const VARIANT_LIST = [
-  ['筛选浮层 目标', { filters: { f: { ...DEFAULT_F, 目标: 'Java 后端、数据库专项' }, open: '目标' }, tasks: pick(inGoals(['Java 后端', '数据库专项'])), popover: { x: 32, content: goalBox() } }],
+  ['筛选浮层 目标', { filters: { f: { ...DEFAULT_F, 目标: 'Java 后端、数据库专项' }, open: '目标' }, tasks: pick(inGoals(['Java 后端', '数据库专项'])), popover: { x: 32 + SEARCH_W + 8, content: goalBox() } }],
   ['排序菜单', { sortOpen: true, popover: { x: 1440 - 32 - OPTION_W, content: sortBox() } }],
   ['多条件筛选 换行', { width: 1366, height: 768, filters: { f: MULTI }, tasks: [T_['整理面试笔记'], T_['算法练习：二叉树遍历'], T_['复习 Java 集合框架']] }],
   ['不可排程说明 悬停', { tasks: TASKS.map((t) => (t[11] ? [...t, { tip: 'hover', p: { bg: col('secondary') } }] : t)) }],
@@ -262,6 +283,8 @@ const VARIANT_LIST = [
   ['新建 保存失败', { overlay: { kind: 'dialog', content: createDialog('Failed') } }],
   ['新建成功 行高亮', { tasks: withNew({ bg: col('accent') }), toast: Inst('Toast', { Tone: 'Success', Text: '已新建「备份笔记库」' }) }],
   ['新建成功 不在当前筛选', { filters: { f: { ...DEFAULT_F, 目标: 'Java 后端' } }, tasks: pick(inGoals(['Java 后端'])), toast: Inst('Toast/Action', { Tone: 'Success', Text: '已新建「备份笔记库」，不在当前筛选结果中', Action: '查看' }) }],
+  ['搜索命中', { search: 'MySQL', searchFocus: true, tasks: pick((t) => t[0].includes('MySQL')), count: '共 2 项' }],
+  ['搜索无结果', { search: '区块链', searchFocus: true, count: '共 0 项', table: emptyTable('没有符合搜索与筛选条件的任务', '可以换个关键词，或调整、清除筛选条件。', btn('Secondary', '清除筛选')) }],
 ]
 
 // ---------- 局部状态汇总板 ----------
@@ -278,7 +301,7 @@ function localSheet() {
     tile(
       '筛选栏 · 「包含已归档」打开但不起作用（状态筛选不含已完成、已取消；不自动修改状态筛选）',
       1376,
-      filterBar({ filters: filters({ archived: true, archivedIdle: true }), count: '共 14 项', sort: sortButton('排序：期限（近到远）') }),
+      filterBar({ search: searchBox(), filters: filters({ archived: true, archivedIdle: true }), count: '共 14 项', sort: sortButton('排序：期限（近到远）') }),
     ),
     tile(
       '列表行：默认、悬停、键盘焦点、新建高亮（整行进入 task-detail）',

@@ -12,7 +12,7 @@
 | 草稿 | `/day/:date/draft` | `day-draft` | 审阅草稿、局部调整并自动暂存、查看冲突报告、发布或拒绝；与正式计划隔离 | [日计划生命周期](../issues/03-daily-plan-lifecycle.md) |
 | 目标列表 | `/goals` | `goal-list` | 浏览和筛选目标及其状态 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
 | 目标详情 | `/goals/:id` | `goal-detail` | 目标属性、阶段路线、里程碑与完成条件、进度、变更历史；阶段与里程碑不另建页面 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
-| 任务列表 | `/tasks` | `task-list` | 按目标、类型、优先级、期限、状态与开始情况筛选与排序，筛选不改任务状态；默认「待办、已暂停」、归档默认隐藏，筛选与排序写入 URL；整行进入 `task-detail`；可新建独立任务（[task-list 设计](../issues/34-task-list-design.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
+| 任务列表 | `/tasks` | `task-list` | 按名称搜索与目标、类型、优先级、期限、状态、开始情况筛选与排序，搜索与筛选叠加、筛选不改任务状态；默认「待办、已暂停」、归档默认隐藏，筛选与排序写入 URL；整行进入 `task-detail`；可新建独立任务（[task-list 设计](../issues/34-task-list-design.md)、[设计审查优化](../issues/46-design-review-optimization.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
 | 任务详情 | `/tasks/:id` | `task-detail` | F21/F78：资料、步骤、完成标准、子任务、多日执行历史、复习序列；日计划、复盘、草稿详情中的任务名称可点击，整页进入，面包屑显示来源日期，返回时恢复选中项（[task-detail 设计](../issues/33-task-detail-design.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md)、复习序列：[作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 作息 | `/schedule` | `schedule` | 周模板、作息例外、活动标签、专注与休息、复习默认间隔、研究建议开关；跨午夜作息归属 F04 | [作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 规则与决策 | `/rules` | `rules` | 规则分区与只读决策分区（已确认、跳过、待处理）；数据来自已有业务数据，不维护另一套事实 | Web 可改范围与确认机制：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md)、[作息、规则与复习](../issues/06-schedule-rules-review.md) |

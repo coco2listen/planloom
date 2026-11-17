@@ -90,10 +90,6 @@
       "$value": "#1D6B57",
       "$description": "导航选中项文字与图标"
     },
-    "count": {
-      "$value": "#2B7D5B",
-      "$description": "导航数字徽标（目标）"
-    },
     "destructive": {
       "$value": "#B64A52"
     },
@@ -104,7 +100,8 @@
       "$value": "#F8E6E6"
     },
     "success": {
-      "$value": "#74AD7C"
+      "$value": "#74AD7C",
+      "$description": "完成/达成态强调色（状态点、进度分段）；实心徽标用 success-foreground 保证白字对比度"
     },
     "success-soft": {
       "$value": "#DDEFE0"
@@ -118,7 +115,7 @@
     },
     "info": {
       "$value": "#6D9ED7",
-      "$description": "进行中（实心徽标）"
+      "$description": "进行中态强调色（状态点、Soft 徽标圆点）；实心徽标用 info-foreground 保证白字对比度"
     },
     "info-soft": {
       "$value": "#D9E8F7"
@@ -128,7 +125,7 @@
     },
     "warning": {
       "$value": "#8F5D17",
-      "$description": "琥珀色提示文字"
+      "$description": "琥珀色提示文字与待处理徽标底色（含导航待确认数量）"
     },
     "warning-soft": {
       "$value": "#FDECD5"
@@ -483,6 +480,34 @@
         "unit": "px"
       },
       "$description": "右侧信息栏宽度"
+    },
+    "control-gap": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      },
+      "$description": "控制内图标与文字间距（Button、Nav/Item、Filter/Button、类别标签、Alert/Inline）"
+    },
+    "control-x": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$description": "文字控制左右内边距（Button、Nav/Item、Pill/Today）"
+    },
+    "control-pad": {
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      },
+      "$description": "输入框与紧凑控制左右内边距（Field/Input、Menu/Item、Timer/Button、Tooltip、Badge Md）"
+    },
+    "micro": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "行隙（两行单元格、统计标签与数值、分组标题与内容）"
     }
   }
 }
