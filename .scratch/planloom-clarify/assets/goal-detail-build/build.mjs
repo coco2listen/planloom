@@ -286,10 +286,12 @@ const titleTipsCode = `figma.root.children.filter(p => p.name === "day-plan").fl
 //     状态变体同样实测（局部状态汇总板没有页面版面，不测）
 const TASK_SHEET = 'task-detail / 局部状态'
 const TASK_BOARDS = only([...TASK_DETAIL_ARTBOARDS, ...TASK_DETAIL_VARIANTS]).filter((a) => a.name !== TASK_SHEET)
-const taskCode = `figma.root.children.filter(p => p.name === "task-detail").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ab.name !== ${JSON.stringify(TASK_SHEET)}).map(ab => {
+//     goal-detail 采用同一版面（页头横跨两栏），一并实测（局部状态汇总板除外）
+const GOAL_BOARDS = only([...ARTBOARDS, ...VARIANTS]).filter((a) => a.name !== 'goal-detail / 局部状态')
+const taskCode = `figma.root.children.filter(p => p.name === "task-detail" || p.name === "goal-detail").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && !ab.name.endsWith(" / 局部状态")).map(ab => {
   const o = ab.absoluteBoundingBox;
   const box = (name) => { const n = ab.findOne(k => k.name === name); if (!n) return null; const b = n.absoluteBoundingBox; return [Math.round(b.x - o.x), Math.round(b.y - o.y), Math.round(b.width)] };
-  return [ab.name, o.width, box("Main column"), box("Aside"), box("Task header")];
+  return [ab.name, o.width, box("Main column"), box("Aside"), box("Task header") ?? box("Goal header")];
 })`
 // 8. （ticket 30）Components 页根框、分区、Body 与其中的组件集等容器包住全部可见子项，组件集内变体互不重叠，分区之间不重叠
 const compCode = `(() => {
@@ -371,13 +373,13 @@ for (const [name, h, gap, dx, onText, deco] of titleTips) {
 }
 if (titleTips.length) log('名称悬停说明：' + titleTips.map(([n, h, gap]) => `${n} 高 ${h}，距名称 ${gap}`).join('；'))
 
-if (tasks.length !== TASK_BOARDS.length) throw new Error(`task-detail 两栏实测只找到 ${tasks.length} 张画板`)
+if (tasks.length !== TASK_BOARDS.length + GOAL_BOARDS.length) throw new Error(`task-detail 与 goal-detail 两栏实测只找到 ${tasks.length} 张画板`)
 // 页头横跨两栏（x 32，宽 = 画板宽 − 64），两栏在页头下方
 for (const [name, w, main, aside, head] of tasks) {
   if (!head || head[0] !== 32 || head[2] !== w - 64 || head[1] >= main[1]) throw new Error(`${name}：页头 ${head}，主栏 ${main}`)
   if (!main || !aside || main[1] !== aside[1] || main[0] !== 32 || aside[2] !== 440 || aside[0] + 440 !== w - 32 || main[0] + main[2] + 24 !== aside[0] || (w === 1440 && main[2] !== 912)) throw new Error(`${name}：主栏 ${main}，右栏 ${aside}，画板宽 ${w}`)
 }
-if (tasks.length) log('task-detail 两栏：' + tasks.map(([n, , m, a]) => `${n} 顶端 ${m[1]}/${a[1]}，x ${m[0]}/${a[0]}，宽 ${m[2]}/${a[2]}`).join('；'))
+if (tasks.length) log('task-detail 与 goal-detail 两栏：' + tasks.map(([n, , m, a]) => `${n} 顶端 ${m[1]}/${a[1]}，x ${m[0]}/${a[0]}，宽 ${m[2]}/${a[2]}`).join('；'))
 
 if (versions.length !== only([...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS]).length) throw new Error(`版本历史浮层实测只找到 ${versions.length} 张画板`)
 for (const [name, w, h, panel, lists, aside] of versions) {

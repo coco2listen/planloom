@@ -197,8 +197,9 @@ const attributesExpanded = () =>
 
 // ---------- 加载与空状态 ----------
 const sk = (w, shape = 'Line', h) => Inst('Skeleton', { Shape: shape, w, ...(h ? { h } : {}) })
+const loadingHeader = () =>
+  Frame({ name: 'Goal header', flex: 'col', gap: 12, w: 'fill', h: 'hug', pl: 4, pt: 4 }, sk(120), sk(260, 'Line', 24), sk(200))
 const loadingMain = () => [
-  Frame({ name: 'Goal header', flex: 'col', gap: 12, w: 'fill', h: 'hug', pl: 4, pt: 4 }, sk(120), sk(260, 'Line', 24), sk(200)),
   card('Pending change', { gap: 12 }, sk(160), sk('fill', 'Block', 58), sk(360)),
   card('Phase route', { gap: 12 }, sk(100), sk('fill', 'Block', 112)),
   card('Milestones', { gap: 12 }, sk(100), sk('fill', 'Block', 32), sk('fill', 'Block', 32), sk('fill', 'Block', 32)),
@@ -211,13 +212,14 @@ const loadingAside = () => [
 
 const emptyCard = (name, title, text) =>
   card(name, { gap: 8 }, T(title, { size: 'lg', weight: 600 }), Frame({ name: 'Empty', flex: 'col', items: 'center', justify: 'center', gap: 4, w: 'fill', h: 112, bg: col('background'), rounded: rad('md') }, T(text, { size: 'base', color: 'muted-foreground' })))
-const emptyMain = () => [
+const emptyHeader = () =>
   Frame(
-    { name: 'Goal header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4, pr: 14 },
+    { name: 'Goal header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4 },
     row('Breadcrumb', { gap: 6 }, T('目标', { size: 'sm', color: 'muted-foreground' }), T('/', { size: 'sm', color: 'subtle-foreground' }), T('测试', { size: 'sm', color: 'foreground-soft' })),
     row('Title row', { gap: 12 }, T('测试', { size: '3xl', weight: 600, name: 'Goal name' }), badge('Info', '进行中', 'Solid', 'Md'), spacer(), row('Management actions', { gap: 8, w: 'hug' }, btn('Ghost', '暂停目标'), btn('Danger', '取消目标'), btn('Secondary', '确认目标完成'), more('Outline', 'Focus'))),
     row('Meta row', { gap: 16 }, badge('Neutral', '优先级 中', 'Soft', 'Md'), row('Deadline', { gap: 6, w: 'hug' }, Icon('calendar', 16, 'foreground-soft'), T('截止 未设置', { size: 'base', color: 'foreground-soft' }))),
-  ),
+  )
+const emptyMain = () => [
   emptyCard('Phase route', '阶段路线', '还没有阶段路线'),
   emptyCard('Milestones', '里程碑', '还没有里程碑'),
 ]
@@ -266,15 +268,16 @@ const VARIANT_LIST = [
   ],
   ['取消目标确认', { overlay: { kind: 'dialog', content: cancelDialog() } }],
   ['永久删除被拒绝', { overlay: { kind: 'dialog', content: deleteRejectedDialog() } }],
-  ['空目标', { main: emptyMain(), aside: emptyAside() }],
-  ['空目标 永久删除预览', { main: emptyMain(), aside: emptyAside(), overlay: { kind: 'dialog', content: deletePreviewDialog() } }],
-  ['变更历史浮层', { overlay: { kind: 'popover', bottom: 812, content: historyPopover() } }],
+  ['空目标', { header: emptyHeader(), main: emptyMain(), aside: emptyAside() }],
+  ['空目标 永久删除预览', { header: emptyHeader(), main: emptyMain(), aside: emptyAside(), overlay: { kind: 'dialog', content: deletePreviewDialog() } }],
+  // 底边停在「查看全部」上方：页头横跨两栏后右栏下移 108，「查看全部」在 914（视口外），浮层按规则夹在视口内（底边 884）
+  ['变更历史浮层', { overlay: { kind: 'popover', bottom: 920, content: historyPopover() } }],
   ['阶段详情浮层', { phaseHover: true, overlay: { kind: 'popover', top: 495, content: phasePopover() } }],
   ['阶段详情浮层 编辑名称与说明', { phaseHover: true, overlay: { kind: 'popover', top: 495, content: phaseEditPopover() } }],
   ['阶段详情浮层 编辑 有未保存修改', { phaseHover: true, overlay: { kind: 'popover', top: 495, content: phaseEditPopover(true) } }],
   ['补充A 待办任务展开', { overlay: { kind: 'dialog', content: completeDialog('Expanded') } }],
   ['目标属性展开与影响提示', { attributes: attributesExpanded() }],
-  ['加载中', { main: loadingMain(), aside: loadingAside() }],
+  ['加载中', { header: loadingHeader(), main: loadingMain(), aside: loadingAside() }],
   [
     '服务不可用',
     { connection: 'Unavailable', offline: true, banner: alert('Danger', '无法连接本地服务。以下数据可能已过期，提交已暂停；连接恢复后会重新读取。') },

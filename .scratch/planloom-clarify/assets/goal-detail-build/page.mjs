@@ -29,7 +29,7 @@ function pageHeader() {
   const h = HEADER[S.status ?? 'active']()
   const goal = S.goal ?? 'Java 后端'
   return Frame(
-    { name: 'Goal header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4, pr: 14 },
+    { name: 'Goal header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4 },
     row('Breadcrumb', { gap: 6 }, T('目标', { size: 'sm', color: 'muted-foreground' }), T('/', { size: 'sm', color: 'subtle-foreground' }), T(goal, { size: 'sm', color: 'foreground-soft' })),
     row('Title row', { gap: 12 }, T(goal, { size: '3xl', weight: 600, name: 'Goal name' }), h.badge, spacer(), row('Management actions', { gap: 8, w: 'hug' }, h.actions)),
     row(
@@ -247,18 +247,24 @@ const COLS = {
 export const cols1440 = COLS[1440]
 
 // st：status（active/paused/completed/cancelled）、pending（null 表示无待确认变更）、banner、offline、
-// connection、goalCount（0 时隐藏「目标」待确认数量）、history、attributes、main/aside（整栏替换）、overlay（遮罩层内容）、toast
+// connection、goalCount（0 时隐藏「目标」待确认数量）、history、attributes、header/main/aside（页头与整栏替换）、overlay（遮罩层内容）、toast
 export function goalDetail({ width, height, name, st = {} }) {
   S = st
-  const main = st.main ?? [pageHeader(), st.banner, st.pending === null ? null : st.pending ?? pendingChange(), phaseRoute(), milestones(COLS[width])]
+  const head = st.header ?? pageHeader()
+  const main = st.main ?? [st.banner, st.pending === null ? null : st.pending ?? pendingChange(), phaseRoute(), milestones(COLS[width])]
   const aside = st.aside ?? [progress(), attributes(), history()]
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
     Inst('Shell/TopBar', { Page: 'goals', Connection: st.connection ?? 'Connected', GoalCount: st.goalCount === 0 ? 'Hidden' : 'Shown', w: 'fill' }),
+    // 页头横跨主栏与右栏，两栏在页头下方顶端对齐（2026-11-17 用户决定，与 task-detail 一致）
     Frame(
-      { name: 'Body', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
-      Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, main),
-      Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, aside),
+      { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
+      head,
+      Frame(
+        { name: 'Workspace', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug' },
+        Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, main),
+        Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, aside),
+      ),
     ),
     st.toast ? Frame({ name: 'Toast layer', position: 'absolute', x: 0, y: 64, w: width, h: 40, flex: 'row', justify: 'center' }, st.toast) : null,
     st.overlay ? overlay(width, height, st.overlay) : null,
