@@ -2,11 +2,17 @@
 
 Type: task
 Status: open
-Blocked by: 31, 42
+Blocked by: 31, 42, 43
 
 ## Question
 
 HITL：设计日计划页的版本历史与比较覆盖层 `day-versions`（宿主 day-plan，入口为日期工具栏的「版本历史」），按 map Notes「页面设计 ticket」执行。
+
+构建与检查（用户决定，适用于本 ticket 全程；工具见 [构建与检查提速](43-build-speedup.md)）：
+
+1. 迭代时不从零重建 `planloom.fig`：用 `build.mjs --pages <本页>`（覆盖层加宿主页）把 Components 与本页构建到草稿目录的临时文件，评审图从临时文件导出；`check-text`、`check-overlaps` 只跑改动过的画板。
+2. 改动波及共享模块（`components.mjs`、`page.mjs`、`day-plan.mjs` 等）时，迭代构建加入受影响的页面，一并回查这些页面的已确认画板。
+3. 定稿前只做一次完整重建并写入 `docs/design/frontend/planloom.fig`：已确认画板的生成 JSX 与 RGBA 逐像素回查、`exports/` 默认导出图回查，全量 `check-text`、`lint`（与基线逐项比对）、`analyze`，以及本页 `check-overlaps`。
 
 设计依据：
 

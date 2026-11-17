@@ -230,7 +230,7 @@
       "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8cd464ff8233cf1b36a13126765e851c299307e575f0a23037e34aedd2f4b345",
+      "sha256": "a1b32546070e40dc41f88f33dc2539d296eede24a19e186021d081c2ddad8ce5",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -334,7 +334,7 @@
       "description": "设计日计划的版本历史与比较覆盖层，决定它与 Popover/Panel 侧边面板规范的统一方式和版本比较对象。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "492ac55e43616e5883fdc599029d8ba690358e909dac0ac388d4aa4d743d2ea6",
+      "sha256": "218cd9e76f887bf183ab915e9dcf151cb47af71a765fb022ca307f0454880633",
       "title": "32: day-versions 设计",
       "type": "md"
     },
@@ -342,7 +342,7 @@
       "description": "设计任务详情页：可改字段与生命周期操作、历史归属更正、子任务与依赖、执行投入、复习序列，以及从日计划跳转与返回的方式。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "786301dbeccfba78771689f7abd6e5ece8e855df17f89e802db852dfbf728a2c",
+      "sha256": "a80df96647612dc6f9f26dc11d1886df3f2c268ab2335d61fb5d2c3d4bc303aa",
       "title": "33: task-detail 设计",
       "type": "md"
     },
@@ -350,7 +350,7 @@
       "description": "设计任务列表页的筛选、排序、归档隐藏与新建独立任务，首次引入列表与筛选组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "dfcee1e11d0f1d621f9b08e65dfb6e31131061409f4ae4700a202d5d2d2da820",
+      "sha256": "b19f7cb23ddea7a9676be06d0d8ec8c56e7be1c119f0749ac46c08fa546f0c11",
       "title": "34: task-list 设计",
       "type": "md"
     },
@@ -358,7 +358,7 @@
       "description": "设计目标列表页的状态与归档筛选、进度表达和待确认提议标记，复用任务列表组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5361078d83a282bbbd8e5a3ca18426a6682b4aeeda86a6ebcccdb84ead4c3bfd",
+      "sha256": "9da4d1948c3484471b1e5db540a028295ae55d7545b0e562aa93ba55bbb9a5de",
       "title": "35: goal-list 设计",
       "type": "md"
     },
@@ -366,7 +366,7 @@
       "description": "设计作息页：周模板与作息例外、未配置状态、活动标签及其颜色分配、专注休息与复习间隔、修改生效预览。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7adae6492ba1b2836757c151008ed3c6c517ceb033b103316d4536be8c5af450",
+      "sha256": "af88be666266f515f687ab5d114c0540b366e68436b64f979fce506845f6f59b",
       "title": "36: schedule 设计",
       "type": "md"
     },
@@ -374,7 +374,7 @@
       "description": "设计规则与决策页：规则正文与适用范围编辑、停用恢复、待确认提议与只读决策区。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "17338b99c8e95de37fcac494a4b161e03763441e07181945e6292a30aad7be69",
+      "sha256": "2edb117c446917eba7f1826f9d725eeceb6a0fd217ee824dd68751ade4a36b79",
       "title": "37: rules 设计",
       "type": "md"
     },
@@ -382,7 +382,7 @@
       "description": "设计统计页：按日周月与目标或类别统计四种投入口径、不完整周期与未计入时段提示，首次引入图表组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "12d99336f45ea3e19c53736077b518b4671d8fe6fc3d47aea934d9286f1a9a9e",
+      "sha256": "61a6007f415a769ce7ef7857447a0168d8d735c26f24276e4f18bff153cb0467",
       "title": "38: stats 设计",
       "type": "md"
     },
@@ -390,7 +390,7 @@
       "description": "设计设置页：业务日界与时区修改预览、快照区、运行配置与启动方式状态、AI 集成安装状态与入口。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "29aebdd7c92c402aeee6ef4cbac75869ccc920fa519fffdc77003c408d68186b",
+      "sha256": "d04cc3943d175a055ebc354b6ed1a5254824d5e6650b1e23460a754ded0df71e",
       "title": "39: settings 设计",
       "type": "md"
     },
@@ -398,7 +398,7 @@
       "description": "设计全屏初始化引导页：三种目录状态的处理、默认路径、接续与中断恢复，以及初始化进度与失败状态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8628e016833d1119068f2dfa5417c9821175b248bd2e4947f572b5821c149d89",
+      "sha256": "795834dc0bd279e4892967099df52f9c67b2ba2c23646f57e022b31b6c82006e",
       "title": "40: setup 设计",
       "type": "md"
     },
@@ -406,7 +406,7 @@
       "description": "设计离线 HTML 只读快照：按闭合清单的页头与日期分区内容、隐私提示和自包含约束。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "6201c88dc7fb2edfc061bb9acb2ef5d4e2e6912f44aaaae8247adba030b66729",
+      "sha256": "7d5b3520553b0b841c1cf60cdcf648d65a629bef36312adfc04dd569ba47351b",
       "title": "41: snapshot 设计",
       "type": "md"
     },
@@ -418,11 +418,19 @@
       "title": "42: day-review 状态变体",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/43-build-speedup.md": {
+      "description": "改造设计构建脚本与检查工具：按页构建临时文件、批量渲染、只检查改动过的画板，并以逐像素回查与耗时对比验收，供后续页面设计 ticket 使用。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "9cbf51fd722456673e33a29fb0e731d5310a1d46f284e058c9a09fc163bd8893",
+      "title": "43: 构建与检查提速",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c1644159e4b36551e9a65eae5d77a571c0637f18b3411b1e8a2aeae5a728cef3",
+      "sha256": "e3f61be4fb88164962a34e04cfd4afd38bf26ab0e8d506ed154c4f1483b10345",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
