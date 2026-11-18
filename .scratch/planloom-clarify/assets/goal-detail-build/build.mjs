@@ -25,6 +25,8 @@ import { TASK_LIST_ARTBOARDS, TASK_LIST_VARIANTS, TASK_COLUMNS, FILTER_TOP, POPO
 import { GOAL_LIST_ARTBOARDS, GOAL_LIST_VARIANTS, GOAL_COLUMNS } from './goal-list.mjs'
 import { SCHEDULE_ARTBOARDS, SCHEDULE_SLOT_COUNT, SCHEDULE_BAND_SEGMENT_COUNT } from './schedule.mjs'
 import { SCHEDULE_VARIANTS } from './schedule-variants.mjs'
+import { RULES_ARTBOARDS } from './rules.mjs'
+import { RULES_VARIANTS } from './rules-variants.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
@@ -37,6 +39,7 @@ const PAGES = [
   ['task-list', [...TASK_LIST_ARTBOARDS, ...TASK_LIST_VARIANTS]],
   ['goal-list', [...GOAL_LIST_ARTBOARDS, ...GOAL_LIST_VARIANTS]],
   ['schedule', [...SCHEDULE_ARTBOARDS, ...SCHEDULE_VARIANTS]],
+  ['rules', [...RULES_ARTBOARDS, ...RULES_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -418,10 +421,24 @@ const scheduleCode = `figma.root.children.filter(p => p.name === "schedule").fla
   const tabW = tabs.map(t => Math.round(t.absoluteBoundingBox.width));
   return [ab.name, o.width, b(main), b(aside), b(header), b(strip), band ? b(band) : null, headCells, rows.length, tabs.length, tabW, badRows.slice(0, 5), bandBad, !!(hatchSeg && hatchSeg.children.some(c => c.name === "Hatch"))];
 })`
-const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules } = evalJs(work, `({
+// 14. （ticket 37）rules 单栏：页头与 Content x 32、宽为画板宽 − 64；每条规则卡与决策分组卡同宽；
+//     「显示已停用」开关在规则区标题行右缘（画板宽 − 32）
+const RULES_BOARDS = only([...RULES_ARTBOARDS, ...RULES_VARIANTS])
+const RULES_SHEET = 'rules / 局部状态'
+const RULES_PAGE_BOARDS = RULES_BOARDS.filter((b) => b.name !== RULES_SHEET)
+const rulesCode = `figma.root.children.filter(p => p.name === "rules").flatMap(p => p.children).filter(ab => ab.type === "FRAME" && ab.name !== ${JSON.stringify(RULES_SHEET)}).map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width)] };
+  const content = ab.findOne(n => n.name === "Content");
+  const cards = ab.findAll(n => n.name.startsWith("Rule/") || n.name.startsWith("Decision group/")).map(b);
+  const toggle = ab.findOne(n => n.name === "Show disabled");
+  return [ab.name, o.width, b(content), cards, b(toggle)];
+})`
+const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules, rules: rulePages } = evalJs(work, `({
   lists: ${listCode},
   goalLists: ${goalListCode},
   schedules: ${scheduleCode},
+  rules: ${rulesCode},
   titleTips: ${titleTipsCode},
   activityTips: ${activityTipsCode},
   tasks: ${taskCode},
@@ -434,7 +451,7 @@ const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, version
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET)]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET)]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -544,6 +561,15 @@ for (const [name, w, main, aside, header, strip, band, headCells, nRows, nTabs, 
   if (!workHatch) throw new Error(`${name}：工作固定占用段缺少斜线纹理`)
 }
 if (schedules.length) log('schedule 两栏与时段表：' + schedules.map(([n, , m, a, , , bd, , r, t]) => `${n} 主栏 ${m ? m[2] : '-'} 右栏 ${a ? a[2] : '-'}，${t} 个标签，${r} 个时段，色带 ${bd ? bd[2] : '-'}`).join('；'))
+if (rulePages.length !== RULES_PAGE_BOARDS.length) throw new Error(`rules 单栏实测只找到 ${rulePages.length} 张画板`)
+for (const [name, w, content, cards, toggle] of rulePages) {
+  if (!content || content[0] !== 32 || content[2] !== w - 64) throw new Error(`${name}：Content ${JSON.stringify(content)}`)
+  const bad = cards.filter(([x, , cw]) => x !== 32 || cw !== w - 64)
+  if (bad.length) throw new Error(`${name}：规则/决策卡未与 Content 同宽 ${JSON.stringify(bad)}`)
+  if (!name.includes('加载中') && (!toggle || toggle[0] + toggle[2] !== w - 32)) throw new Error(`${name}：显示已停用开关 ${JSON.stringify(toggle)}`)
+}
+if (rulePages.length) log('rules 单栏：' + rulePages.map(([n, , c, cards, t]) => `${n} Content x ${c[0]} 宽 ${c[2]}，${cards.length} 张卡同宽，开关右缘 ${t ? t[0] + t[2] : '—'}`).join('；'))
+
 
 if (compBad.length) throw new Error(`Components 页布局：\n${compBad.join('\n')}`)
 log('Components 页：容器包住全部子项，分区与组件集变体互不重叠')
