@@ -79,7 +79,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d33e1fa168dcf7a1389b7e07281fd92509378dd05507031dde921409593ca98c",
+      "sha256": "8a97cee93fe10a443e2a3ec61d41956114dd1500709ba0ab1b75865bd9b651e7",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -191,7 +191,7 @@
       "description": "已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3f6d4475dc1c5c383478d50a620d128687271c09a9bd693ced746d0c55770c21",
+      "sha256": "615484e876347fa080b914251af0375229c7548942954359ee5148d7ddfef508",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -231,7 +231,7 @@
       "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "03d7a0514f6733a83e589e83768b728538f20f71dccbd8a39720f43d4df1f253",
+      "sha256": "11c6fdf29e0905c7770662c262209d9c9e538bc21aaebb46019f3c12d7f80916",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -367,7 +367,7 @@
       "description": "设计作息页：周模板与作息例外、未配置状态、活动标签及其颜色分配、专注休息与复习间隔、修改生效预览。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "af88be666266f515f687ab5d114c0540b366e68436b64f979fce506845f6f59b",
+      "sha256": "65ac28775f6293f1ce532a8b453bc75e1d0e1378ee4fc5a7a50fc71801955f1b",
       "title": "36: schedule 设计",
       "type": "md"
     },
@@ -375,7 +375,7 @@
       "description": "设计规则与决策页：规则正文与适用范围编辑、停用恢复、待确认提议与只读决策区。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2edb117c446917eba7f1826f9d725eeceb6a0fd217ee824dd68751ade4a36b79",
+      "sha256": "75631b9dfc7bbe23c65d50f1c71659464b2da4b5fb6ea5d067011389c34ec69f",
       "title": "37: rules 设计",
       "type": "md"
     },
@@ -383,7 +383,7 @@
       "description": "设计统计页：按日周月与目标或类别统计四种投入口径、不完整周期与未计入时段提示，首次引入图表组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "61a6007f415a769ce7ef7857447a0168d8d735c26f24276e4f18bff153cb0467",
+      "sha256": "273833dadeb9611424ee186dd0aa528af8e99c8a8dfb99a522f1a0935fde7652",
       "title": "38: stats 设计",
       "type": "md"
     },
@@ -455,15 +455,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "74b44ac53290978d06040020f91722a9d11d6f9d4eeee9c0f96c378dc80bc7eb",
+      "sha256": "a53b00013492b52eff4a4812e841d183923e0e121f54cd8db6ac7526137967e0",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，重大操作、重大路线变更、历史归属更正、待确认变更，统计周期、不完整周期、计划预计时长、计划内 / 计划外实际投入、总实际投入，以及 HTML 只读快照、快照窗口、启动方式、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "f72edf8afd865a4dbc862d2866db44aa04a8177f46de380452bb2f140cac2f98",
+      "sha256": "10c61c5d62c8fc00b988f7f9f98c9c69227572bb9c25fcb9ee14521fd5f485b0",
       "title": "Planloom 术语表",
       "type": "md"
     },
@@ -583,7 +583,7 @@
       "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
       "index": "docs/design/INDEX.md",
       "parsed": true,
-      "sha256": "f184ad16de9adee510679d4797326f17e62a92fcbfc375a22867a2917b740b7c",
+      "sha256": "94587f47bbb04d1291171c8a34c0ef3e560ec37fac6f45c36cb8d00348d5a8ec",
       "title": "Planloom 数据库结构",
       "type": "md"
     },
@@ -599,7 +599,7 @@
       "description": "全部 Web 页面的跨页滚动规则：整页自然滚动、顶部导航不固定，多栏页面非主栏吸附（短侧栏吸顶、长侧栏双向吸附），以及对应的 Playwright 验收条件。",
       "index": "docs/design/frontend/INDEX.md",
       "parsed": true,
-      "sha256": "87d15a6b1b74b8e41789c80e1549f0095eaa40c7c17b60c6441230c4d64e3bfc",
+      "sha256": "52211c05ee900d284fc46ab5c8c1e8b1c8e0d04427200be354d408a82a15f26d",
       "title": "页面布局与滚动规范",
       "type": "md"
     },

@@ -27,6 +27,8 @@ import { SCHEDULE_ARTBOARDS, SCHEDULE_SLOT_COUNT, SCHEDULE_BAND_SEGMENT_COUNT } 
 import { SCHEDULE_VARIANTS } from './schedule-variants.mjs'
 import { RULES_ARTBOARDS } from './rules.mjs'
 import { RULES_VARIANTS } from './rules-variants.mjs'
+import { STATS_ARTBOARDS } from './stats.mjs'
+import { STATS_VARIANTS } from './stats-variants.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
@@ -40,6 +42,7 @@ const PAGES = [
   ['goal-list', [...GOAL_LIST_ARTBOARDS, ...GOAL_LIST_VARIANTS]],
   ['schedule', [...SCHEDULE_ARTBOARDS, ...SCHEDULE_VARIANTS]],
   ['rules', [...RULES_ARTBOARDS, ...RULES_VARIANTS]],
+  ['stats', [...STATS_ARTBOARDS, ...STATS_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -434,11 +437,20 @@ const rulesCode = `figma.root.children.filter(p => p.name === "rules").flatMap(p
   const toggle = ab.findOne(n => n.name === "Show disabled");
   return [ab.name, o.width, b(content), cards, b(toggle)];
 })`
-const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules, rules: rulePages } = evalJs(work, `({
+// 15. （ticket 38）stats 单栏：Body、筛选条、KPI、主图、分类行 x 32、宽为画板宽 − 64；
+//     分类卡 440，趋势卡为主栏剩余宽度；两卡等高；主图绘图区宽 = 画板宽 − 152，趋势绘图区宽 = 趋势卡内容宽 − 48 − 8
+const STATS_BOARDS = only([...STATS_ARTBOARDS, ...STATS_VARIANTS])
+const statsCode = `figma.root.children.filter(p => p.name === "stats").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
+  return [ab.name, o.width, b(ab.findOne(n => n.name === "Body")), b(ab.findOne(n => n.name === "Filter bar")), b(ab.findOne(n => n.name === "KPI")), b(ab.findOne(n => n.name === "Main chart")), b(ab.findOne(n => n.name === "Breakdown row")), b(ab.findOne(n => n.name === "Breakdown")), b(ab.findOne(n => n.name === "Trend")), b(ab.findOne(n => n.name === "Plot/Main")), b(ab.findOne(n => n.name === "Plot/Trend"))];
+})`
+const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules, rules: rulePages, stats: statsPages } = evalJs(work, `({
   lists: ${listCode},
   goalLists: ${goalListCode},
   schedules: ${scheduleCode},
   rules: ${rulesCode},
+  stats: ${statsCode},
   titleTips: ${titleTipsCode},
   activityTips: ${activityTipsCode},
   tasks: ${taskCode},
@@ -451,7 +463,7 @@ const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, version
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET)]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET), ...STATS_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -568,6 +580,22 @@ for (const [name, w, content, cards, toggle] of rulePages) {
   if (bad.length) throw new Error(`${name}：规则/决策卡未与 Content 同宽 ${JSON.stringify(bad)}`)
   if (!name.includes('加载中') && (!toggle || toggle[0] + toggle[2] !== w - 32)) throw new Error(`${name}：显示已停用开关 ${JSON.stringify(toggle)}`)
 }
+if (statsPages.length !== STATS_BOARDS.length) throw new Error(`stats 单栏实测只找到 ${statsPages.length} 张画板`)
+for (const [name, w, body, filter, kpi, main, rowBox, donut, trend, plotMain, plotTrend] of statsPages) {
+  if (name.includes('加载中') || name.includes('空状态')) continue
+  const full = w - 64
+  const bad = [['Filter bar', filter], ['KPI', kpi], ['Main chart', main], ['Breakdown row', rowBox]].filter(([, b]) => !b || b[0] !== 32 || b[2] !== full)
+  if (bad.length) throw new Error(`${name}：${bad.map(([n]) => n).join('、')} 未与内容同宽 ${JSON.stringify(bad)}`)
+  if (!donut || donut[0] !== 32 || donut[2] !== 440) throw new Error(`${name}：分类卡 ${JSON.stringify(donut)}`)
+  if (!trend || trend[0] !== 32 + 440 + 24 || trend[2] !== full - 440 - 24) throw new Error(`${name}：趋势卡 ${JSON.stringify(trend)}`)
+  if (donut[3] !== trend[3]) throw new Error(`${name}：分类卡高 ${donut[3]}，趋势卡高 ${trend[3]}`)
+  if (!plotMain || plotMain[2] !== w - 152) throw new Error(`${name}：主图绘图区 ${JSON.stringify(plotMain)}，应为 ${w - 152}`)
+  const trendPlotW = full - 440 - 24 - 32 - 48 - 8
+  if (!plotTrend || plotTrend[2] !== trendPlotW) throw new Error(`${name}：趋势绘图区 ${JSON.stringify(plotTrend)}，应为 ${trendPlotW}`)
+}
+const statsMeasured = statsPages.filter(([n]) => !n.includes('加载中') && !n.includes('空状态'))
+if (statsMeasured.length) log('stats 单栏：' + statsMeasured.map(([n, w, , , , , , d, t, pm, pt]) => `${n} 分类卡 ${d[2]}×${d[3]}、趋势卡 ${t[2]}×${t[3]}；绘图区 ${pm[2]}/${pt[2]}`).join('；'))
+
 if (rulePages.length) log('rules 单栏：' + rulePages.map(([n, , c, cards, t]) => `${n} Content x ${c[0]} 宽 ${c[2]}，${cards.length} 张卡同宽，开关右缘 ${t ? t[0] + t[2] : '—'}`).join('；'))
 
 

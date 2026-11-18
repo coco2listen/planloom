@@ -16,7 +16,7 @@
 | 任务详情 | `/tasks/:id` | `task-detail` | F21/F78：资料、步骤、完成标准、子任务、多日执行历史、复习序列；日计划、复盘、草稿详情中的任务名称可点击，整页进入，面包屑显示来源日期，返回时恢复选中项（[task-detail 设计](../issues/33-task-detail-design.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md)、复习序列：[作息、规则与复习](../issues/06-schedule-rules-review.md) |
 | 作息 | `/schedule` | `schedule` | 周模板、作息例外、活动标签、专注与休息、复习默认间隔、研究建议开关；跨午夜作息归属 F04；两栏 912/440，七日标签 + 有效作息带 + 时段表，显式保存与生效预览，自定义标签颜色持久化（[schedule 设计](../issues/36-schedule-design.md)） | [作息、规则与复习](../issues/06-schedule-rules-review.md)、[schedule 设计](../issues/36-schedule-design.md) |
 | 规则与决策 | `/rules` | `rules` | 单栏，规则分区与只读决策分区；规则卡片显示正文、目标集合 × 日期区间、派生的「已过期」与启停状态，默认隐藏已停用，待确认的适用范围提议就地审核；决策按待处理、已确认、跳过分组；数据来自已有业务数据，不维护另一套事实（[rules 设计](../issues/37-rules-design.md)） | Web 可改范围与确认机制：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md)、[作息、规则与复习](../issues/06-schedule-rules-review.md)、[rules 设计](../issues/37-rules-design.md) |
-| 统计 | `/stats` | `stats` | 按日、周、月及目标或活动类别统计投入与预计对比 | — |
+| 统计 | `/stats` | `stats` | 单栏分析页：日/周/月与目标或活动类别、四项口径、实际与预计、环形分类、跨周期趋势；不完整周期与未结束计时提示（[stats 设计](../issues/38-stats-design.md)） | [stats 设计](../issues/38-stats-design.md) |
 | 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、业务日界与业务时区（修改前预览影响与生效日期）、快照相关入口、AI 集成（Claude Code 与 Codex 的 MCP、Skill 安装状态与安装入口） | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md)、AI 集成：[技术选型确认](../issues/13-tech-selection.md) |
 
 ## 覆盖层

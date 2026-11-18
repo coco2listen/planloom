@@ -994,6 +994,79 @@ function toastAction() {
   )
 }
 
+// ---------- stats 新增：图表组件（ticket 38）----------
+// 图表主体（坐标轴、网格、柱、折线、环形）由 Recharts 3 渲染，不用组件集表达；这里只固定图例与悬停说明。
+// 系列色全部取自 Components 已有令牌，并以半透明（约 55–70%）呈现浅色：计划内 color/label-practice-accent、
+// 计划外 color/label-study-accent、预计 color/label-free-accent、日均 color/label-exercise-accent；活动类别维度的环形同理。不新增图表色。
+function chartLegend() {
+  const items = [
+    ['InPlan', col('label-practice-accent'), '计划内'],
+    ['OutPlan', col('label-study-accent'), '计划外'],
+    ['Planned', col('label-free-accent'), '预计'],
+    ['Average', col('label-exercise-accent'), '日均'],
+  ]
+  const kids = items.map(([k, color, label]) =>
+    Comp(
+      `Kind=${k}`,
+      { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 20 },
+      k === 'Planned'
+        ? Frame({ name: 'Dash', flex: 'row', gap: 2, w: 'hug', h: 2, opacity: 0.7 }, [6, 6].map((w) => Frame({ name: 'Segment', w, h: 2, bg: color })))
+        : k === 'Average'
+          ? Frame({ name: 'Line', w: 14, h: 2, bg: color, opacity: 0.7 })
+          : Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: color, stroke: col('border-strong'), strokeWidth: 1, opacity: 0.75 }),
+      T(label, { size: 'sm', color: 'foreground-soft', prop: 'label', name: 'Label' }),
+    ),
+  )
+  return section(
+    'Chart/Legend',
+    '图表图例：圆点为半透明系列色（约 75% 不透明度）+ border-strong 细描边；预计为虚线短划、日均为实线短划。图表只用 Components 已有令牌并以约 55–70% 不透明度呈现浅色：计划内 label-practice-accent、计划外 label-study-accent、预计 label-free-accent、日均 label-exercise-accent；按目标环形与活动类别同理。不新增图表色；图例只标示系列，不承载筛选。',
+    Set('Chart/Legend', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '系列' }] }, kids),
+  )
+}
+
+function chartTooltip() {
+  const dot = (name, color) => Frame({ name, w: 8, h: 8, rounded: rad('full'), bg: color, opacity: 0.75 })
+  const line = (name, label, valueProp, color, text) =>
+    Frame(
+      { name: `Row/${name}`, flex: 'row', items: 'center', gap: 6, w: 'fill', h: 'hug' },
+      dot('Dot', color),
+      T(label, { size: 'xs', color: 'muted-foreground', name: 'Label' }),
+      Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+      T(text, { size: 'xs', weight: 500, prop: valueProp, name: 'Value' }),
+    )
+  return section(
+    'Chart/Tooltip',
+    '图表悬停说明：白底、radius/md、1px border-strong，无阴影；标题 13 Medium，系列行 12，合计行 12 Medium。显示被悬停时间桶的预计、计划内与计划外投入；空桶显示「无记录」而不是 0。定位在柱或数据点上方，不遮住坐标轴；移开即消失。OpenPencil 0.16.0 的悬停行为未做成可运行交互，静态画板只表达内容与样式。',
+    Set(
+      'Chart/Tooltip',
+      {
+        properties: [
+          { id: 'title', name: 'Title', type: 'TEXT', defaultValue: '11月16日 周一' },
+          { id: 'planned', name: 'Planned', type: 'TEXT', defaultValue: '1 小时 30 分' },
+          { id: 'inplan', name: 'InPlan', type: 'TEXT', defaultValue: '1 小时 0 分' },
+          { id: 'outplan', name: 'OutPlan', type: 'TEXT', defaultValue: '20 分钟' },
+          { id: 'total', name: 'Total', type: 'TEXT', defaultValue: '1 小时 20 分' },
+        ],
+      },
+      Comp(
+        'State=Default',
+        { flex: 'col', gap: 6, w: 208, h: 'hug', p: 12, bg: col('card'), stroke: col('border-strong'), rounded: rad('md') },
+        T('11月16日 周一', { size: 'sm', weight: 600, prop: 'title', name: 'Title' }),
+        line('预计', '预计', 'planned', col('label-free-accent'), '1 小时 30 分'),
+        line('计划内', '计划内', 'inplan', col('label-practice-accent'), '1 小时 0 分'),
+        line('计划外', '计划外', 'outplan', col('label-study-accent'), '20 分钟'),
+        Frame({ name: 'Divider', w: 'fill', h: 1, bg: col('divider') }),
+        Frame(
+          { name: 'Row/合计', flex: 'row', items: 'center', gap: 6, w: 'fill', h: 'hug' },
+          T('合计', { size: 'xs', color: 'foreground-soft', name: 'Label' }),
+          Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+          T('1 小时 20 分', { size: 'xs', weight: 600, prop: 'total', name: 'Value' }),
+        ),
+      ),
+    ),
+  )
+}
+
 const SECTION_TITLES = {
   colorTokens: 'Tokens/Color', typeTokens: 'Tokens/Typography', shapeTokens: 'Tokens/Radius & Spacing', button: 'Button', iconButton: 'IconButton',
   badge: 'Badge', navItem: 'Nav/Item', connection: 'Status/Connection', topBar: 'Shell/TopBar', phaseNode: 'Phase/Node', segment: 'Progress/Segment',
@@ -1001,7 +1074,7 @@ const SECTION_TITLES = {
   input: 'Field/Input', choice: 'Choice', menu: 'Menu/Item', alert: 'Alert', toast: 'Toast', skeleton: 'Skeleton',
   dialogConfirm: 'Dialog/Confirm', dialogParts: 'Dialog/Parts', popover: 'Popover/Panel',
   execStatus: 'Exec/Status', timerButton: 'Timer/Button', chipToggle: 'Chip/Toggle', saveStatus: 'Status/Save',
-  alertInline: 'Alert/Inline', tooltip: 'Tooltip', categoryTag: 'Tag/Category',
+  alertInline: 'Alert/Inline', tooltip: 'Tooltip', categoryTag: 'Tag/Category', chartLegend: 'Chart/Legend', chartTooltip: 'Chart/Tooltip',
   todayPill: 'Pill/Today', toggleSwitch: 'Switch', diffMarker: 'Diff/Marker', filterButton: 'Filter/Button', menuOption: 'Menu/Option', toastAction: 'Toast/Action',
 }
 export const SECTIONS = [
@@ -1044,5 +1117,7 @@ export const SECTIONS = [
   ['filter-button', filterButton],
   ['menu-option', menuOption],
   ['toast-action', toastAction],
+  ['chart-legend', chartLegend],
+  ['chart-tooltip', chartTooltip],
 ]
 for (const [, fn] of SECTIONS) fn.sectionName = `Section/${SECTION_TITLES[fn.name]}`
