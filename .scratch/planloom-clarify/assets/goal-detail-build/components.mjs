@@ -502,7 +502,8 @@ function connection() {
   )
 }
 
-function brandMark(size = 28) {
+// setup 页（没有主导航）复用同一品牌标志几何，见 setup.mjs
+export function brandMark(size = 28) {
   // 几何化的圆角字母 P：主笔画为品牌色，内侧交织路径为浅色
   return Svg('Mark', size, size, [
     { d: 'M7 25V9a4 4 0 0 1 4-4h4.5a7 7 0 0 1 0 14H12', stroke: hex('brand'), width: 5 },
@@ -512,9 +513,11 @@ function brandMark(size = 28) {
 
 function topBar() {
   const kids = []
-  for (const it of NAV)
+  // 设置页不在主导航里，但右侧「设置」入口在 settings 页面为选中态；其他页面保持原样（不加内边距，像素不变）
+  for (const it of [...NAV, { key: 'settings' }])
     for (const [ck, [c, label]] of Object.entries(CONN))
       for (const gc of ['Shown', 'Hidden']) {
+      const onSettings = it.key === 'settings'
       // 「目标」待确认数量为 0 时徽标隐藏，导航变窄（徽标 18 + 间距 6）
       const navW = NAV_WIDTH - (gc === 'Hidden' ? 24 : 0)
       kids.push(
@@ -541,12 +544,16 @@ function topBar() {
             { name: 'Right', flex: 'row', items: 'center', justify: 'end', gap: 20, w: 'hug', h: 'hug' },
             el('Instance', { of: 'Status/Connection', State: ck }),
             Frame({ name: 'Divider', w: 1, h: 18, bg: col('border') }),
-            Frame({ name: 'Settings', flex: 'row', items: 'center', gap: 8, h: 32, w: 'hug' }, Icon('sliders-horizontal', 18, 'foreground-soft'), T('设置', { size: 'md' })),
+            Frame(
+              { name: 'Settings', flex: 'row', items: 'center', gap: 8, h: 32, w: 'hug', ...(onSettings ? { px: 10, rounded: rad('full'), bg: col('accent'), stroke: col('primary') } : {}) },
+              Icon('sliders-horizontal', 18, onSettings ? 'accent-foreground' : 'foreground-soft'),
+              T('设置', { size: 'md', weight: onSettings ? 500 : 400, color: onSettings ? 'accent-foreground' : 'foreground' }),
+            ),
           ),
         ),
       )
       }
-  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。', Set('Shell/TopBar', { flex: 'col' }, kids))
+  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
 }
 
 const PHASE_STATUS = {

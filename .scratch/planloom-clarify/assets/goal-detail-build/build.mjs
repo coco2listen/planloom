@@ -29,6 +29,9 @@ import { RULES_ARTBOARDS } from './rules.mjs'
 import { RULES_VARIANTS } from './rules-variants.mjs'
 import { STATS_ARTBOARDS } from './stats.mjs'
 import { STATS_VARIANTS } from './stats-variants.mjs'
+import { SETTINGS_ARTBOARDS, SETTINGS_VARIANTS } from './settings.mjs'
+import { SETUP_ARTBOARDS, SETUP_VARIANTS } from './setup.mjs'
+import { SNAPSHOT_ARTBOARDS, SNAPSHOT_VARIANTS } from './snapshot.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
@@ -43,6 +46,9 @@ const PAGES = [
   ['schedule', [...SCHEDULE_ARTBOARDS, ...SCHEDULE_VARIANTS]],
   ['rules', [...RULES_ARTBOARDS, ...RULES_VARIANTS]],
   ['stats', [...STATS_ARTBOARDS, ...STATS_VARIANTS]],
+  ['settings', [...SETTINGS_ARTBOARDS, ...SETTINGS_VARIANTS]],
+  ['setup', [...SETUP_ARTBOARDS, ...SETUP_VARIANTS]],
+  ['snapshot', [...SNAPSHOT_ARTBOARDS, ...SNAPSHOT_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -440,12 +446,36 @@ const rulesCode = `figma.root.children.filter(p => p.name === "rules").flatMap(p
 // 15. （ticket 38）stats 单栏：Body、筛选条、KPI、主图、分类行 x 32、宽为画板宽 − 64；
 //     分类卡 440，趋势卡为主栏剩余宽度；两卡等高；主图绘图区宽 = 画板宽 − 152，趋势绘图区宽 = 趋势卡内容宽 − 48 − 8
 const STATS_BOARDS = only([...STATS_ARTBOARDS, ...STATS_VARIANTS])
+// 16.（ticket 39）settings 两栏：页头横跨内容宽；主栏 x 32、宽 = 画板宽 − 528（1366 下 838），右栏宽 440、x = 主栏右缘 + 24，两栏顶端对齐；
+//     主栏三张卡与右栏两张卡分别与所在栏同宽
+const SETTINGS_BOARDS = only([...SETTINGS_ARTBOARDS, ...SETTINGS_VARIANTS])
+const settingsCode = `figma.root.children.filter(p => p.name === "settings").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
+  return [ab.name, o.width, b(ab.findOne(n => n.name === "Page header")), b(ab.findOne(n => n.name === "Main column")), b(ab.findOne(n => n.name === "Aside")), b(ab.findOne(n => n.name === "Card/Business day")), b(ab.findOne(n => n.name === "Card/Runtime")), b(ab.findOne(n => n.name === "Card/Snapshot")), b(ab.findOne(n => n.name === "Card/Planning space")), b(ab.findOne(n => n.name === "Card/AI integrations"))];
+})`
 const statsCode = `figma.root.children.filter(p => p.name === "stats").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
   const o = ab.absoluteBoundingBox;
   const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
   return [ab.name, o.width, b(ab.findOne(n => n.name === "Body")), b(ab.findOne(n => n.name === "Filter bar")), b(ab.findOne(n => n.name === "KPI")), b(ab.findOne(n => n.name === "Main chart")), b(ab.findOne(n => n.name === "Breakdown row")), b(ab.findOne(n => n.name === "Breakdown")), b(ab.findOne(n => n.name === "Trend")), b(ab.findOne(n => n.name === "Plot/Main")), b(ab.findOne(n => n.name === "Plot/Trend"))];
 })`
-const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules, rules: rulePages, stats: statsPages } = evalJs(work, `({
+// 17.（ticket 40）setup 无主导航：内容列宽 720 且在画板内水平居中；两张卡与内容列同宽；内容在 1440×900 与 1366×768 内垂直居中且不被裁切
+const SETUP_BOARDS = only([...SETUP_ARTBOARDS, ...SETUP_VARIANTS])
+const setupCode = `figma.root.children.filter(p => p.name === "setup").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
+  return [ab.name, o.width, o.height, b(ab.findOne(n => n.name === "Content")), b(ab.findOne(n => n.name === "Card/Planning space")), b(ab.findOne(n => n.name === "Card/Preferences")), b(ab.findOne(n => n.name === "Actions"))];
+})`
+// 18.（ticket 41）snapshot 是离线静态文件，没有主导航与连接状态：纸张宽 960 且在画板内水平居中，顶端 32；
+// 日期索引 8 格等宽；每个日期分区与纸张内容同宽；全高画板的画板高等于纸张高加 64
+const SNAPSHOT_BOARDS = only([...SNAPSHOT_ARTBOARDS, ...SNAPSHOT_VARIANTS])
+const snapshotCode = `figma.root.children.filter(p => p.name === "snapshot").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
+  const days = ab.findAll(n => n.name.startsWith("Day/"));
+  return [ab.name, o.width, o.height, b(ab.findOne(n => n.name === "Paper")), ab.findAll(n => n.name.startsWith("Index/")).map(n => Math.round(n.width)), days.length, days.length ? b(days[0]) : null];
+})`
+const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules, rules: rulePages, stats: statsPages, settings: settingsPages, setup: setupPages, snapshot: snapshotPages } = evalJs(work, `({
   lists: ${listCode},
   goalLists: ${goalListCode},
   schedules: ${scheduleCode},
@@ -460,10 +490,13 @@ const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, version
   vcols: [...${measureCode(VARIANT_BOARDS.map((a) => a.name))}, ...${measureCode(REVIEW_VARIANT_BOARDS.map((a) => a.name), 'Lists')}],
   tips: ${tipsCode},
   compBad: ${compCode},
+  settings: ${settingsCode},
+  setup: ${setupCode},
+  snapshot: ${snapshotCode},
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET), ...STATS_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET), ...STATS_BOARDS, ...SETTINGS_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -598,6 +631,38 @@ if (statsMeasured.length) log('stats 单栏：' + statsMeasured.map(([n, w, , , 
 
 if (rulePages.length) log('rules 单栏：' + rulePages.map(([n, , c, cards, t]) => `${n} Content x ${c[0]} 宽 ${c[2]}，${cards.length} 张卡同宽，开关右缘 ${t ? t[0] + t[2] : '—'}`).join('；'))
 
+if (settingsPages.length !== SETTINGS_BOARDS.length) throw new Error(`settings 两栏实测只找到 ${settingsPages.length} 张画板`)
+for (const [name, w, header, main, aside, bd, rt, sn, ps, ai] of settingsPages) {
+  const mainW = w - 528
+  if (!header || header[0] !== 32 || header[2] !== w - 64) throw new Error(`${name}：页头 ${JSON.stringify(header)}`)
+  if (!main || main[0] !== 32 || main[2] !== mainW || !aside || aside[0] !== 32 + mainW + 24 || aside[2] !== 440 || main[1] !== aside[1]) throw new Error(`${name}：主栏 ${JSON.stringify(main)}，右栏 ${JSON.stringify(aside)}，画板宽 ${w}`)
+  if (header[1] >= main[1]) throw new Error(`${name}：页头 ${header[1]} 未在主栏 ${main[1]} 之上`)
+  for (const [label, c] of [['业务日界与时区', bd], ['运行配置', rt], ['快照', sn]]) if (!c || c[0] !== 32 || c[2] !== mainW) throw new Error(`${name}：${label}卡 ${JSON.stringify(c)}，主栏宽 ${mainW}`)
+  for (const [label, c] of [['规划空间', ps], ['AI 集成', ai]]) if (!c || c[0] !== aside[0] || c[2] !== 440) throw new Error(`${name}：${label}卡 ${JSON.stringify(c)}，右栏 x ${aside[0]}`)
+}
+if (settingsPages.length) log('settings 两栏：' + settingsPages.map(([n, , , m, a]) => `${n} 主栏 ${m[2]}、右栏 ${a[2]}`).join('；'))
+
+if (setupPages.length !== SETUP_BOARDS.length) throw new Error(`setup 版面实测只找到 ${setupPages.length} 张画板`)
+const SETUP_DEFAULTS = only(SETUP_ARTBOARDS).map((a) => a.name)
+for (const [name, w, h, content, space, pref, actions] of setupPages) {
+  const x = Math.round((w - 720) / 2)
+  if (!content || content[0] !== x || content[2] !== 720) throw new Error(`${name}：内容列 ${JSON.stringify(content)}，应为 x ${x}、宽 720`)
+  if (SETUP_DEFAULTS.includes(name)) for (const [label, c] of [['规划空间卡', space], ['基本偏好卡', pref], ['操作行', actions]]) if (!c || c[0] !== x || c[2] !== 720) throw new Error(`${name}：${label} ${JSON.stringify(c)} 未与内容列同宽`)
+  if (content[1] + content[3] > h - 32) throw new Error(`${name}：内容高 ${content[3]}，在画板 ${h} 内被裁切`)
+  const wantY = Math.round(32 + (h - 64 - content[3]) / 2)
+  if (Math.abs(content[1] - wantY) > 1) throw new Error(`${name}：内容顶端 ${content[1]}，垂直居中应为 ${wantY}（内容高 ${content[3]}，画板高 ${h}）`)
+}
+if (setupPages.length) log('setup 单栏：' + setupPages.map(([n, w, h, c]) => `${n} 内容 ${c[2]}×${c[3]}，x ${c[0]}，y ${c[1]}/${h}`).join('；'))
+
+if (snapshotPages.length !== SNAPSHOT_BOARDS.length) throw new Error(`snapshot 版面实测只找到 ${snapshotPages.length} 张画板`)
+for (const [name, w, h, paper, tiles, nDays, first] of snapshotPages) {
+  const x = Math.round((w - 960) / 2)
+  if (!paper || paper[0] !== x || paper[2] !== 960 || paper[1] !== 32) throw new Error(`${name}：纸张 ${JSON.stringify(paper)}，应为 x ${x}、宽 960、y 32`)
+  if (tiles.length !== 8 || tiles.some((t) => Math.abs(t - tiles[0]) > 1)) throw new Error(`${name}：日期索引 ${JSON.stringify(tiles)}，应为 8 格等宽`)
+  if (nDays !== 8 || !first || first[0] !== x + 32 || first[2] !== 960 - 64) throw new Error(`${name}：日期分区 ${JSON.stringify({ nDays, first })}，应为 8 个且与纸张内容同宽`)
+  if (name.includes('全高') && Math.abs(h - (paper[3] + 64)) > 1) throw new Error(`${name}：画板高 ${h}，应为纸张高 ${paper[3]} 加 64`)
+}
+if (snapshotPages.length) log('snapshot 文档：' + snapshotPages.map(([n, w, h, p, t]) => `${n} 纸张 ${p[2]}×${p[3]}，x ${p[0]}，索引 ${t[0]}×${t.length}`).join('；'))
 
 if (compBad.length) throw new Error(`Components 页布局：\n${compBad.join('\n')}`)
 log('Components 页：容器包住全部子项，分区与组件集变体互不重叠')

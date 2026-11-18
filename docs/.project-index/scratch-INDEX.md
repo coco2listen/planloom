@@ -60,7 +60,7 @@
 - [37: rules 设计](../../.scratch/planloom-clarify/issues/37-rules-design.md)：设计规则与决策页：规则正文与适用范围编辑、停用恢复、待确认提议与只读决策区。
 - [38: stats 设计](../../.scratch/planloom-clarify/issues/38-stats-design.md)：设计统计页：按日周月与目标或类别统计四种投入口径、不完整周期与未计入时段提示，首次引入图表组件。
 - [39: settings 设计](../../.scratch/planloom-clarify/issues/39-settings-design.md)：设计设置页：业务日界与时区修改预览、快照区、运行配置与启动方式状态、AI 集成安装状态与入口。
-- [40: setup 设计](../../.scratch/planloom-clarify/issues/40-setup-design.md)：设计全屏初始化引导页：三种目录状态的处理、默认路径、接续与中断恢复，以及初始化进度与失败状态。
+- [40: setup 设计](../../.scratch/planloom-clarify/issues/40-setup-design.md)：设计全屏初始化引导页：单栏 720 版面、位置与基本偏好、三种目录状态与中断接续、四步初始化进度与失败重试，以及 7 张状态变体。
 - [41: snapshot 设计](../../.scratch/planloom-clarify/issues/41-snapshot-design.md)：设计离线 HTML 只读快照：按闭合清单的页头与日期分区内容、隐私提示和自包含约束。
 - [42: day-review 状态变体](../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md)：day-review 的 18 张状态变体与 day-plan 计划外活动增补的定稿记录：复盘确认状态、过去日期、无正式计划、确认弹窗、修正结束时刻与运行中计时重叠、计划外活动详情与复习达标、冲突、连接与保存状态、加载中。
 - [43: 构建与检查提速](../../.scratch/planloom-clarify/issues/43-build-speedup.md)：改造设计构建脚本与检查工具：按页构建临时文件、批量渲染、只检查改动过的画板，并以逐像素回查与耗时对比验收，供后续页面设计 ticket 使用。

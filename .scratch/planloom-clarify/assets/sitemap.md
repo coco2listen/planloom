@@ -6,7 +6,7 @@
 
 | 页面 | 路由 | 画板 | 一句话职责 | 交由 |
 |---|---|---|---|---|
-| 初始化引导 | `/setup` | `setup` | 全屏引导，不进主导航：首次初始化、识别并接续既有数据、初始化中断后继续；提供默认数据路径并允许修改。未初始化时只开放初始化所需资源和接口 | 初始化的数据安全、授权与确认依据：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md) |
+| 初始化引导 | `/setup` | `setup` | 全屏引导，不进主导航：首次初始化、识别并接续既有数据、初始化中断后继续；提供默认数据路径并允许修改。未初始化时只开放初始化所需资源和接口。单栏居中 720：名称、位置（可编辑文本，默认 `~/Planloom`）、业务时区与日界可改，确认创建后整页显示四步初始化进度，失败可重试（[setup 设计](../issues/40-setup-design.md)） | 初始化的数据安全、授权与确认依据：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md) |
 | 日计划 | `/day/:date` | `day-plan` | 按日期查看正式计划及执行记录；当天执行、过去日期查询共用此页，不另建历史页；存在草稿时只显示入口；合法微调按自动保存规则直接保存 | 生命周期：[日计划生命周期](../issues/03-daily-plan-lifecycle.md)；执行口径：[执行记录与复盘口径](../issues/04-execution-and-review.md) |
 | 复盘 | `/day/:date/review` | `day-review` | 对该日期执行事实核对、修正并「确认今日复盘」 | [执行记录与复盘口径](../issues/04-execution-and-review.md) |
 | 草稿 | `/day/:date/draft` | `day-draft` | 审阅草稿、局部调整并自动暂存、查看冲突报告、发布或拒绝；与正式计划隔离 | [日计划生命周期](../issues/03-daily-plan-lifecycle.md) |
@@ -17,7 +17,7 @@
 | 作息 | `/schedule` | `schedule` | 周模板、作息例外、活动标签、专注与休息、复习默认间隔、研究建议开关；跨午夜作息归属 F04；两栏 912/440，七日标签 + 有效作息带 + 时段表，显式保存与生效预览，自定义标签颜色持久化（[schedule 设计](../issues/36-schedule-design.md)） | [作息、规则与复习](../issues/06-schedule-rules-review.md)、[schedule 设计](../issues/36-schedule-design.md) |
 | 规则与决策 | `/rules` | `rules` | 单栏，规则分区与只读决策分区；规则卡片显示正文、目标集合 × 日期区间、派生的「已过期」与启停状态，默认隐藏已停用，待确认的适用范围提议就地审核；决策按待处理、已确认、跳过分组；数据来自已有业务数据，不维护另一套事实（[rules 设计](../issues/37-rules-design.md)） | Web 可改范围与确认机制：[用户确认渠道与 MCP 确认依据](../issues/02-confirmation-channels.md)、[作息、规则与复习](../issues/06-schedule-rules-review.md)、[rules 设计](../issues/37-rules-design.md) |
 | 统计 | `/stats` | `stats` | 单栏分析页：日/周/月与目标或活动类别、四项口径、实际与预计、环形分类、跨周期趋势；不完整周期与未结束计时提示（[stats 设计](../issues/38-stats-design.md)） | [stats 设计](../issues/38-stats-design.md) |
-| 设置 | `/settings` | `settings` | 规划空间信息、运行配置（启动方式）、业务日界与业务时区（修改前预览影响与生效日期）、快照相关入口、AI 集成（Claude Code 与 Codex 的 MCP、Skill 安装状态与安装入口） | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md)、AI 集成：[技术选型确认](../issues/13-tech-selection.md) |
+| 设置 | `/settings` | `settings` | 两栏 912/440：主栏业务日界与时区、运行配置（启动方式）、HTML 只读快照；右栏规划空间、AI 集成；业务日界与时区在 Dialog 640 预览后确认，规划空间只读可复制，快照显示最近成功/失败并可手动生成，AI 安装冲突不覆盖、Claude Code 未验证（[settings 设计](../issues/39-settings-design.md)） | [HTML 快照与本地服务](../issues/07-snapshot-and-service.md)、AI 集成：[技术选型确认](../issues/13-tech-selection.md)、[settings 设计](../issues/39-settings-design.md) |
 
 ## 覆盖层
 
@@ -29,7 +29,7 @@
 
 | 产物 | 画板 | 职责 | 交由 |
 |---|---|---|---|
-| HTML 只读快照 | `snapshot` | 服务停止时查看已持久化数据；沿用 F87 的只读、安全转义、生成时间、不含草稿边界；不作为 Spring Boot 路由 | 生成机制与粒度：[HTML 快照与本地服务](../issues/07-snapshot-and-service.md) |
+| HTML 只读快照 | `snapshot` | 服务停止时查看已持久化数据；单个只读 HTML 文档，960 宽纸张居中，无主导航、连接状态与操作入口；页头含生成时间、业务日期、过期提示与隐私提示；日期索引 8 个等宽锚点；日期分区含计划项、计划外记录、发布与复盘状态；只用系统 PingFang SC、自包含（[snapshot 设计](../issues/41-snapshot-design.md)） | 生成机制与粒度：[HTML 快照与本地服务](../issues/07-snapshot-and-service.md) |
 
 ## 全局元素
 
