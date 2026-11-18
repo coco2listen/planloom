@@ -1,0 +1,936 @@
+openapi: 3.1.0
+info:
+  title: Planloom API
+  version: 0.1.0
+  summary: Planloom 本机服务的唯一权威契约（草案）
+  description: |
+    Planloom 本机服务的 HTTP 契约，供 Web、Spring Boot 与 MCP 共同生成代码与校验（ADR 0006）。
+    冻结前为草案，冻结标准见 ADR 0006；全局约定见 `.scratch/planloom-clarify/issues/15-api-draft.md` 第一轮。
+
+    全局约定：
+    - 路径前缀 `/api/`，不带版本段；资源名复数 kebab-case。
+    - 成功响应一律为 `Result<T>` 包装（ADR 0012）：每种 `data` 定义一个 `<Data>Result` schema，
+      只描述 HTTP 响应，Java 侧映射为 `com.planloom.common.result.Result<T>`。无业务数据时用 `VoidResult`。
+    - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
+    - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
+      写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
+    - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
+    - ID 为十进制字符串；字段 camelCase；枚举 UPPER_SNAKE；时刻为 RFC 3339 UTC；业务日期 `YYYY-MM-DD`；
+      本地时刻 `HH:mm`；实际耗时为整数秒，预计耗时与配置时长为整数分钟；未记录耗时为 `null`，不填 0。
+    - 列表 `data` 为 `{items, total}`，不分页；历史记录用游标分页，另带 `nextCursor`。
+    - 请求 DTO 写 `additionalProperties: false`，不属于该 DTO 的字段返回 400 VALIDATION_FAILED，不静默忽略。
+    - 同一对象两个渠道可写字段不同时按渠道拆分 operation（不同 Method 或 Path、独立 DTO），共用 Service 与版本号。
+    - 模型命名：请求模型 `*DTO`，响应视图模型 `*VO`；共用值对象、枚举、`Problem` 及细节、`*Result` 不加后缀。
+
+    渠道与 `security`：
+    - 有 `x-mcp-tool` 的 operation 允许 MCP 令牌，其余业务 operation 只限 Web；`x-mcp-tool` 的值是工具名
+      （`operationId` 转 snake_case），工具与 operation 一一对应。
+    - Web 写入：`[{csrfHeader: []}]`；Web 与 MCP 共用的写入：`[{csrfHeader: []}, {mcpBearer: []}]`。
+    - Web 读取：`[{}]`；Web 与 MCP 共用的读取：`[{}, {mcpBearer: []}]`。
+    - 健康检查：`[{}, {mcpBearer: []}]`（无需令牌，MCP 带令牌也可）。CSRF 只是 Web 请求防护，不是身份凭据；Host、Origin、`Sec-Fetch-Site` 校验不在契约中表达（ADR 0008）。
+servers:
+  - url: /
+tags:
+  - name: setup
+    description: 初始化与规划空间
+  - name: dayplan
+    description: 日计划、草稿、正式计划、计划版本
+  - name: execution
+    description: 执行记录、执行时段、计划外活动、处置意愿
+  - name: dayreview
+    description: 复盘
+  - name: goal
+    description: 目标、阶段、里程碑、成果条件与成果证明
+  - name: task
+    description: 任务、子任务、任务依赖、任务归属
+  - name: schedule
+    description: 作息、周模板、作息例外、活动标签
+  - name: rule
+    description: 规则
+  - name: decision
+    description: 决策、决策关联与决策依赖
+  - name: repetition
+    description: 复习序列与复习达标
+  - name: pendingchange
+    description: 待确认变更
+  - name: audit
+    description: 操作记录、字段修订、删除记录、幂等记录及修订历史读取
+  - name: stats
+    description: 统计
+  - name: snapshot
+    description: HTML 快照
+  - name: settings
+    description: 日界、业务时区、启动方式与服务健康检查
+  - name: integration
+    description: AI 集成（MCP 与 Skill 安装）
+paths:
+  /api/health:
+    get:
+      tags: [settings]
+      operationId: getHealth
+      summary: 健康检查
+      description: Minimal liveness check returning the Planloom service identity and its own pid. Contains no business data and requires no token. Fields are finalized in the settings contract ticket.
+      x-mcp-tool: get_health
+      security:
+        - {}
+        - mcpBearer: []
+      responses:
+        '200':
+          description: Service is running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthVOResult'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/app-shell:
+    get:
+      tags: [settings]
+      operationId: getAppShell
+      summary: 读取顶栏状态
+      description: Shared shell state for every Web page header. Works before initialization without touching business tables.
+      security:
+        - {}
+      responses:
+        '200':
+          description: Shell state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppShellVOResult'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/days/{businessDate}:
+    get:
+      tags: [dayplan]
+      operationId: getDayPlan
+      summary: 读取日计划页聚合数据
+      description: Day plan page aggregate for one business date, read in one read-only transaction with a single "now". Reading a future date never persists that business day. Field-level schema is completed by the dayplan contract ticket.
+      x-mcp-tool: get_day_plan
+      security:
+        - {}
+        - mcpBearer: []
+      parameters:
+        - $ref: '#/components/parameters/BusinessDate'
+      responses:
+        '200':
+          description: Day plan aggregate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/days/{businessDate}/draft:
+    get:
+      tags: [dayplan]
+      operationId: getDraft
+      summary: 读取日计划草稿聚合数据
+      description: Draft review aggregate for one business date, including per-field diff against the revision before the latest AI replacement. Field-level schema is completed by the dayplan contract ticket.
+      x-mcp-tool: get_draft
+      security:
+        - {}
+        - mcpBearer: []
+      parameters:
+        - $ref: '#/components/parameters/BusinessDate'
+      responses:
+        '200':
+          description: Draft aggregate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/goals/{goalId}:
+    get:
+      tags: [goal]
+      operationId: getGoalDetail
+      summary: 读取目标详情页聚合数据
+      description: Goal detail page aggregate. Full change history is read separately through the audit module. Field-level schema is completed by the goal contract ticket.
+      x-mcp-tool: get_goal_detail
+      security:
+        - {}
+        - mcpBearer: []
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Goal detail aggregate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalDetailVOResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  # ---- 探针样例 operation（只在探针内，不写回正式契约）----
+  /api/goals:
+    get:
+      tags: [goal]
+      operationId: listGoals
+      summary: 列出目标（探针：列表 data）
+      description: Probe list operation.
+      x-mcp-tool: list_goals
+      security:
+        - {}
+        - mcpBearer: []
+      responses:
+        '200':
+          description: Goal list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalListVOResult'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/goals/{goalId}/info:
+    patch:
+      tags: [goal]
+      operationId: updateGoal
+      summary: 修改目标（探针：PATCH 三态与 200/202）
+      description: Probe PATCH. Returns 200 when applied, 202 when a pending change is created.
+      x-mcp-tool: update_goal
+      security:
+        - csrfHeader: []
+        - mcpBearer: []
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGoalDTO'
+      responses:
+        '200':
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalVOResult'
+        '202':
+          description: Pending change created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingChangeVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/goals/{goalId}/outcome:
+    post:
+      tags: [goal]
+      operationId: pauseGoal
+      summary: 暂停目标（探针：WriteOutcomeVO 备选）
+      description: Probe of the typed WriteOutcomeVO fallback.
+      x-mcp-tool: pause_goal
+      security:
+        - csrfHeader: []
+        - mcpBearer: []
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PauseGoalDTO'
+      responses:
+        '200':
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteOutcomeVOResult'
+        '202':
+          description: Pending change created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteOutcomeVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/goals/{goalId}/archive:
+    post:
+      tags: [goal]
+      operationId: archiveGoal
+      summary: 归档目标（探针：Web 专属、Result<Void>）
+      description: Probe Web-only write returning VoidResult.
+      security:
+        - csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/probe/nullables:
+    get:
+      tags: [goal]
+      operationId: getNullableProbe
+      summary: 可空表达探针
+      description: Probe of nullable scalar and nullable object expressions.
+      security:
+        - {}
+      responses:
+        '200':
+          description: Nullable probe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NullableProbeVOResult'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: Web CSRF token for unsafe methods. Request protection only, not an identity credential.
+    mcpBearer:
+      type: http
+      scheme: bearer
+      description: Local MCP access token, rotated on every service start and read from a 0600 file. An invalid token never falls back to the Web channel.
+  parameters:
+    BusinessDate:
+      name: businessDate
+      in: path
+      required: true
+      description: Business date (YYYY-MM-DD) as defined by the business day boundary and business timezone (ADR 0001).
+      schema:
+        type: string
+        format: date
+    GoalId:
+      name: goalId
+      in: path
+      required: true
+      description: Snowflake id as a decimal string.
+      schema:
+        type: string
+        pattern: '^[0-9]{1,19}$'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated key for a write. Replaying the same key with the same body returns the original result; the same key with a different body returns 422 IDEMPOTENCY_KEY_REUSED; if the resource has since been permanently deleted, returns 410 RESOURCE_DELETED.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    HistoryBefore:
+      name: before
+      in: query
+      required: false
+      description: Opaque cursor from a previous page's nextCursor. Omit for the first page.
+      schema:
+        type: string
+    HistoryLimit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of history items to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+  responses:
+    BadRequest:
+      description: Malformed JSON or request validation failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The channel is not allowed to call this operation, or request protection rejected it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Version conflict, state conflict, or the planning space is not initialized.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Gone:
+      description: The resource referenced by this idempotency key has been permanently deleted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnprocessableEntity:
+      description: The request is well-formed but violates a business rule, or an idempotency key was reused with a different body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: Unexpected server error. Never exposes stack traces, tokens or file paths.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    ResultCode:
+      type: string
+      description: Success code of the Result wrapper. Clients decide outcome by HTTP status and typed data, never by message.
+      enum:
+        - SUCCESS
+        - PENDING_CHANGE_CREATED
+    VoidResult:
+      type: object
+      description: Result wrapper for a successful operation without business data (Java Result<Void>).
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+          description: Chinese display text. Not used for any logic.
+        data:
+          type: 'null'
+    HealthVO:
+      type: object
+      required: [service, pid]
+      properties:
+        service:
+          type: string
+          enum: [planloom]
+          description: Fixed service identity used by the CLI and Web to recognize a Planloom process.
+        pid:
+          type: integer
+          format: int64
+          description: Process id of the responding service, compared with launchctl to detect unmanaged processes.
+    HealthVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/HealthVO'
+    AppShellVO:
+      type: object
+      required: [initialized, pendingGoalChangeCount, pendingRuleChangeCount]
+      properties:
+        initialized:
+          type: boolean
+          description: Whether the planning space has been initialized.
+        currentBusinessDate:
+          type: string
+          format: date
+          description: Current business date. Absent before initialization.
+        pendingGoalChangeCount:
+          type: integer
+          minimum: 0
+          description: Pending changes whose main target is a goal or its stages and milestones; 0 before initialization.
+        pendingRuleChangeCount:
+          type: integer
+          minimum: 0
+          description: Pending changes whose main target is a rule; 0 before initialization.
+    AppShellVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AppShellVO'
+    DayPlanVO:
+      type: object
+      description: Day plan page aggregate (ticket 15 round 2 Q20). Object fields that may be missing are optional rather than nullable until the codegen probe settles nullable objects.
+      required: [day, items, unplannedActivities, scheduleTrack, statusCounts]
+      properties:
+        day:
+          $ref: '#/components/schemas/BusinessDayVO'
+        formalPlan:
+          $ref: '#/components/schemas/FormalPlanSummaryVO'
+        draftSummary:
+          $ref: '#/components/schemas/DraftSummaryVO'
+        scheduleTrack:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTrackSegmentVO'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayPlanItemVO'
+        unplannedActivities:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityVO'
+        statusCounts:
+          $ref: '#/components/schemas/ExecutionStatusCountsVO'
+        runningTimer:
+          $ref: '#/components/schemas/RunningTimerVO'
+    DayPlanVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayPlanVO'
+    BusinessDayVO:
+      type: object
+      description: Business date, start and end instants, relation to today, frozen flag, whether the schedule is configured, and day-level allowedActions. Completed by ticket 48.
+    FormalPlanSummaryVO:
+      type: object
+      description: Published formal plan version number, published time and plan-layer version. Completed by ticket 48.
+    DraftSummaryVO:
+      type: object
+      description: Draft entry summary for the day. Completed by ticket 48.
+    ScheduleTrackSegmentVO:
+      type: object
+      description: Effective schedule segment with activity tag and fixed-occupation flag. Completed by ticket 48.
+    DayPlanItemVO:
+      type: object
+      description: Plan item with plan layer, execution layer, its scheduling conflicts, AI reason and allowedActions; plan and execution layers carry separate versions. Completed by ticket 48.
+    UnplannedActivityVO:
+      type: object
+      description: Unplanned activity needed by day plan and day review. Completed by ticket 48.
+    ExecutionStatusCountsVO:
+      type: object
+      description: Counts per execution status. Completed by ticket 48.
+    RunningTimerVO:
+      type: object
+      description: The running timer, which may belong to another business date. Completed by ticket 48.
+    DraftVO:
+      type: object
+      description: Draft review aggregate (ticket 15 round 2 Q20, Q24). Diff-related fields are absent when the draft has never been updated by AI.
+      required: [businessDate, items, schedulingConflicts]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftItemVO'
+        removedItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftItemVO'
+        latestAiRevision:
+          $ref: '#/components/schemas/AiRevisionSummaryVO'
+        schedulingConflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SchedulingConflictVO'
+        aiRationale:
+          $ref: '#/components/schemas/AiRationaleVO'
+    DraftVOResult:
+      type: object
+      description: data is null when the draft for this business date has not been created (ticket 15 Q29). The anyOf-null idiom must carry no sibling keywords (Orval drops the null branch otherwise).
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          anyOf:
+            - $ref: '#/components/schemas/DraftVO'
+            - type: 'null'
+    DraftItemVO:
+      type: object
+      description: Draft plan item with per-field diff entries (sources ordered by first occurrence, e.g. [AI, WEB]), adjudication markers and allowedActions. Completed by ticket 48.
+    AiRevisionSummaryVO:
+      type: object
+      description: Kind (GENERATED or UPDATED) and time of the latest AI revision, and whether Web modified the draft afterwards. Completed by ticket 48.
+    SchedulingConflictVO:
+      type: object
+      description: Scheduling conflict with the plan items and time segments it involves. Shared by Web save reports and MCP rejections. Completed by ticket 48.
+    AiRationaleVO:
+      type: object
+      description: AI trade-off rationale with capacity snapshot, unscheduled tasks and reasons, per-item reasons, and the source revision time and kind. Completed by ticket 48.
+    GoalDetailVO:
+      type: object
+      description: Goal detail page aggregate (ticket 15 round 2 Q20).
+      required: [goal, pendingChanges, stages, milestones, progress, recentHistory]
+      properties:
+        goal:
+          $ref: '#/components/schemas/GoalHeaderVO'
+        pendingChanges:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingChangeVO'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageVO'
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/MilestoneVO'
+        progress:
+          $ref: '#/components/schemas/GoalProgressVO'
+        recentHistory:
+          type: array
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/HistoryEntryVO'
+    GoalDetailVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GoalDetailVO'
+    GoalHeaderVO:
+      type: object
+      description: Goal header, all seven properties, version and allowedActions. Completed by ticket 49.
+    PendingChangeVO:
+      type: object
+      description: Pending change (probe fields).
+      required: [id, webPath]
+      properties:
+        id:
+          type: string
+        webPath:
+          type: string
+    PendingChangeVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PendingChangeVO'
+    StageVO:
+      type: object
+      description: Stage in the route with exit conditions and evidence. Completed by ticket 49.
+    MilestoneVO:
+      type: object
+      description: Milestone with conditions, evidence and expected date. Completed by ticket 49.
+    GoalProgressVO:
+      type: object
+      description: Segment counts for stages, milestones and tasks, total and this-month investment in seconds; no overall percentage. Completed by ticket 49.
+    HistoryEntryVO:
+      type: object
+      description: One change history entry. Completed by ticket 51.
+    OperationChannel:
+      type: string
+      description: Channel that performed a write, determined by the server from the MCP token or Web same-origin checks.
+      enum:
+        - WEB
+        - MCP
+        - SYSTEM
+    ProblemCode:
+      type: string
+      description: Stable business error code. Module contract tickets append codes here.
+      enum:
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        - NOT_FOUND
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - PENDING_CHANGE_EXISTS
+        - PLAN_ALREADY_PUBLISHED
+        - IDEMPOTENCY_KEY_REUSED
+        - RESOURCE_DELETED
+        - SEGMENT_OVERLAP
+        - DRAFT_CHANGED
+        - SERVICE_UNAVAILABLE
+        - RESULT_UNVERIFIED
+        - INTERNAL_ERROR
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details. `type` is `urn:planloom:problem:<code in kebab-case>`.
+        Detail blocks are optional typed fields; each is present only for its codes. Module contract tickets add new blocks here.
+        SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced only by the MCP process (service unreachable; outcome unknown after one internal retry with the same Idempotency-Key), never by the backend.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Stable problem type URI, e.g. urn:planloom:problem:version-conflict.
+        title:
+          type: string
+          description: Short Chinese summary of the problem type.
+        status:
+          type: integer
+          description: HTTP status code, identical to the response status.
+        detail:
+          type: string
+          description: Chinese explanation of this occurrence. Never contains stack traces, tokens or file paths.
+        code:
+          $ref: '#/components/schemas/ProblemCode'
+        fieldErrors:
+          type: array
+          description: Present for VALIDATION_FAILED.
+          items:
+            $ref: '#/components/schemas/FieldError'
+        versionConflict:
+          $ref: '#/components/schemas/VersionConflict'
+        segmentConflicts:
+          type: array
+          description: Present for SEGMENT_OVERLAP. Every existing execution segment the submitted segment overlaps.
+          items:
+            $ref: '#/components/schemas/SegmentConflict'
+        draftChanged:
+          $ref: '#/components/schemas/DraftChanged'
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: JSON path of the invalid field, e.g. items[2].startAt.
+        message:
+          type: string
+          description: Chinese explanation.
+    VersionConflict:
+      type: object
+      description: Present for VERSION_CONFLICT. Lists only the fields both changed since baseVersion and submitted in this request.
+      required: [currentVersion, source, changedAt, fields]
+      properties:
+        currentVersion:
+          type: integer
+          format: int64
+        source:
+          $ref: '#/components/schemas/OperationChannel'
+        changedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the conflicting change was written, taken from the revision record. Null only if the record cannot provide it; never filled with the request time. Provisional, verified by the dayplan contract ticket.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersionConflictField'
+    VersionConflictField:
+      type: object
+      required: [field, currentValue, proposedValue]
+      properties:
+        field:
+          type: string
+        currentValue:
+          description: Current stored value of the field; any JSON value, null when cleared.
+        proposedValue:
+          description: Value submitted by this request; any JSON value, null for a clear.
+    SegmentConflict:
+      type: object
+      description: One overlapping execution segment (ticket 15 Comments, day-review state variants decision 1).
+      required: [state, ownerType, ownerName, businessDate, startedAt]
+      properties:
+        state:
+          type: string
+          enum: [ENDED, RUNNING]
+        ownerType:
+          type: string
+          enum: [PLAN_ITEM, UNPLANNED_ACTIVITY]
+        ownerName:
+          type: string
+        businessDate:
+          type: string
+          format: date
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          description: Present only when state is ENDED.
+    DraftChanged:
+      type: object
+      description: Present for DRAFT_CHANGED. An action conditioned on the reviewed draft version (publish, confirm) was refused because the draft changed after review; the user must re-read, re-review and confirm again. Unlike VERSION_CONFLICT (same-field conflict on a modification, resolved field by field), it is not field-based. Final shape is confirmed by the dayplan contract ticket.
+      required: [currentDraftVersion]
+      properties:
+        currentDraftVersion:
+          type: integer
+          format: int64
+        latestAiRevisionAt:
+          type: string
+          format: date-time
+          description: Time of the latest AI revision, shown as "AI 更新于 …".
+    GoalRefVO:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    NullableGoalRefVO:
+      type: [object, 'null']
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    GoalVO:
+      type: object
+      required: [id, name, description, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, 'null']
+        version:
+          type: integer
+          format: int64
+    GoalVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GoalVO'
+    GoalListVO:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoalVO'
+        total:
+          type: integer
+    GoalListVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GoalListVO'
+    UpdateGoalDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          description: Not clearable; null is rejected.
+        description:
+          type: [string, 'null']
+          description: Clearable; null clears.
+    PauseGoalDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+    WriteOutcome:
+      type: string
+      enum: [APPLIED, PENDING_CHANGE]
+    WriteOutcomeVO:
+      type: object
+      description: Typed fallback for operations whose 200 and 202 carry different data. Exactly one block matches outcome.
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: '#/components/schemas/WriteOutcome'
+        goal:
+          $ref: '#/components/schemas/GoalVO'
+        pendingChange:
+          $ref: '#/components/schemas/PendingChangeVO'
+    WriteOutcomeVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WriteOutcomeVO'
+    NullableProbeVO:
+      type: object
+      required: [nullableText, nullableLong, refSibling, refNullableSchema, refAnyOfNull, anyValue]
+      properties:
+        nullableText:
+          type: [string, 'null']
+        nullableLong:
+          type: [integer, 'null']
+          format: int64
+        refSibling:
+          $ref: '#/components/schemas/GoalRefVO'
+          type: [object, 'null']
+        refNullableSchema:
+          $ref: '#/components/schemas/NullableGoalRefVO'
+        refAnyOfNull:
+          anyOf:
+            - $ref: '#/components/schemas/GoalRefVO'
+            - type: 'null'
+        refOptional:
+          $ref: '#/components/schemas/GoalRefVO'
+        anyValue:
+          description: Any JSON value.
+    NullableProbeVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/NullableProbeVO'

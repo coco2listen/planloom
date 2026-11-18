@@ -68,6 +68,14 @@
       "title": "前端设计与 API 初步覆盖对照",
       "type": "md"
     },
+    ".scratch/planloom-clarify/assets/contract-probe/README.md": {
+      "description": "契约生成探针一次性工程的目录结构、证据文件与 Maven、Orval、Redocly、Codex 复现命令。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b35d8261d2d55e2fe1652b7e2a56a6d41531c7c03af9a593ae94187ba8aed1ac",
+      "title": "契约生成探针工程",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/assets/font-probe/README.md": {
       "description": "OpenPencil 0.16.0 headless 导出中文的字体探针：PingFang SC 预加载注册脚本、TTC 拆分脚本、渲染截图与已知字体问题。",
       "index": "docs/.project-index/scratch-INDEX.md",
@@ -208,7 +216,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "49baec35a80294efd20ba853361f51568b27788affc613cdf2d6daf589120f60",
+      "sha256": "2529198d46b246d436cb7c20032265fa3fbf4505c27ae2cbd908c9c79f165e7b",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -256,7 +264,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "59f252ac6410256cab59f751b95ea0b1bf3616fed68f5076a00ed2d7f03a97e3",
+      "sha256": "86706146104be413408bd5d73bd5fcb6c569ca9de2387ebbd66a3cf60c2ba30c",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -264,7 +272,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "ccfd32c8274f01d673d20f1e47fa40444b9d7a49f910761223a73fae4173299a",
+      "sha256": "c29af5b135f906a6c7ab65ebbc04ef1eddacf9f4cb285adcfb4e9dd9a292e3d8",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -464,7 +472,7 @@
       "description": "用锁定版本的真实工具链实测 Result<T> 泛型映射、200/202 双 schema、Problem 校验、PATCH 三态、Orval/Zod 包装类型与 DTO/VO 命名等契约生成假设。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f52841457402e092d468f7d9cc180c1d8f5d4d4316ab8171e580d60b18bbc13a",
+      "sha256": "a158650ee6c78d5c7e4d62bd7af10ebf4d9c20a89c968b6de74e04b16985fd67",
       "title": "47: 契约生成探针",
       "type": "md"
     },
@@ -472,7 +480,7 @@
       "description": "在 openapi.yaml 中写出日计划、执行记录与复盘模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "61018d71972404c6d188a12d76ad80a8f310f289805dd34e0b0993287604bb34",
+      "sha256": "61542174b9ea917298dcde401b07e314a73b2688f649de9f2f253e14b33d7fee",
       "title": "48: 契约草案：dayplan、execution 与 dayreview",
       "type": "md"
     },
@@ -504,7 +512,7 @@
       "description": "在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "eb1698f92732f0c3398c3922cce399a64cdbd0e27c3cad5531e36a92e2a18c95",
+      "sha256": "74053b514ae1c54c9e1e71e6e4199ddbcb898204bcca835f6ecc40cfa8c7742b",
       "title": "52: 契约草案：setup、settings、snapshot 与 integration",
       "type": "md"
     },
@@ -512,7 +520,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "80fcdd48657299ea55bb7d2df3137c1527c1a5bf9c8c811af9e666dc5a167589",
+      "sha256": "97cb826e0efc97f26d6497e0c98482b1aa87882830859795d1c46674ce854a38",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -568,7 +576,7 @@
       "description": "决定 OpenAPI 3.1 受限子集、openapi-generator + orval + Redocly + oasdiff 工具链与冻结标准。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "73d7424ef8a29c06a4e0376b51ebb8ab47a35730374b4088e7bbb13bf1c027bb",
+      "sha256": "8e72fd84f922008044a94c84944b7e4383d53657d108b2665a47c2ca45a2d65d",
       "title": "`docs/contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担",
       "type": "md"
     },
@@ -616,7 +624,7 @@
       "description": "决定业务 API 成功响应统一用 Result<T> 包装、错误用 Problem，以及生成与手写模型的 DTO/VO 后缀命名，均为不可降级约束。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "d42a2c1e2041ccc192e39c3b9b58b6ce74c83adf13207254c24721ef49eed141",
+      "sha256": "a1305426e73312e2671e58d41db813cb7c778a7ce05fcded4031c6174e9e7403",
       "title": "成功响应统一用 `Result<T>` 包装，API 模型按 DTO/VO 后缀命名",
       "type": "md"
     },

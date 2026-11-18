@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: bad fixture
+  version: 0.0.0
+servers:
+  - url: /
+paths:
+  /api/a:
+    get:
+      operationId: getA
+      summary: x-mcp-tool 但没有 mcpBearer
+      x-mcp-tool: get_a
+      security:
+        - {}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AVOResult'
+        '400':
+          description: bad
+  /api/b:
+    post:
+      operationId: postB
+      summary: 没有 x-mcp-tool 却接受 mcpBearer；2xx 不是 Result
+      security:
+        - mcpBearer: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AVO'
+        '400':
+          description: bad
+  /api/c:
+    get:
+      operationId: getCThing
+      summary: 工具名与 operationId 不对应；anyOf 带同级 description；oneOf
+      x-mcp-tool: get_c
+      security:
+        - mcpBearer: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVOResult'
+        '400':
+          description: bad
+components:
+  securitySchemes:
+    mcpBearer:
+      type: http
+      scheme: bearer
+  schemas:
+    AVO:
+      type: object
+      properties:
+        x:
+          type: string
+    AVOResult:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AVO'
+    CVOResult:
+      type: object
+      properties:
+        data:
+          description: sibling keyword
+          anyOf:
+            - $ref: '#/components/schemas/AVO'
+            - type: 'null'
+        other:
+          oneOf:
+            - type: string
+            - type: integer

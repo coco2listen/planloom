@@ -14,7 +14,8 @@ Planloom 的业务 API 成功响应一律包装为 `Result<T>`（`code`、`messa
 - 前端 `lib/http.ts` 统一处理 CSRF 请求头与 `Problem` 错误，成功响应保留完整包装，业务代码经生成类型访问 `data`；mutator 不隐式解包，避免 TS 类型与运行时不一致。
 - MCP 进程是协议适配层：读取工具返回 `data`，写入工具以结构化 `outcome`（`APPLIED`/`PENDING_CHANGE`）区分结果，错误保留 `Problem.code` 与细节并以 `isError: true` 返回。
 - `message` 是中文展示文本，不参与任何逻辑判断；执行状态按 HTTP 状态码与类型化结果判断，错误按 `Problem.code` 处理。
-- **Unverified**：`Result<T>` 的 Java 映射、`200`/`202` 双 schema、Orval/Zod 对包装类型的生成、mutator 类型一致性与命名落地，由 [契约生成探针](../../.scratch/planloom-clarify/issues/47-contract-codegen-probe.md) 用锁定版本的真实工具链实测；失败时标为技术阻塞并继续找方案，不改变本决定。
+- 已由 [契约生成探针](../../.scratch/planloom-clarify/issues/47-contract-codegen-probe.md) 用锁定版本的真实工具链实测（Verified）：`Result<T>` 的 Java 映射用原生 `schemaMappings` 写全限定泛型（如 `GoalDetailVOResult=com.planloom.common.result.Result<com.planloom.generated.model.GoalDetailVO>`），不需要定制模板，不生成任何 `*Result` 类；`ResultCode` 映射到手写枚举；Orval hook 与 mutator 返回完整 `{data, status, headers}`，`Problem` 转为 `ProblemError`；DTO/VO 名称在 Java、TS、Zod 中保持不变；MCP 三类响应转换经真实 Codex 验证。2xx 响应 `data` 类型不同的 operation 在 Java 无法直接生成（只取第一个 2xx 的类型），一律用 `WriteOutcomeVO`。`Result.data` 须标 `@JsonInclude(ALWAYS)`，以便与全局 `non_null` 共存。
+- **Unverified**：浏览器中 CSRF Cookie 到请求头的路径（实现阶段 Playwright 验证）。
 
 ## Considered Options
 

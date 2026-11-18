@@ -117,6 +117,8 @@ Blocked by: 14, 27, 28, 29
 
 **Unverified**（由 [契约生成探针](47-contract-codegen-probe.md) 实测）：`Result<T>` 的 Java 映射方式；`200`/`202` 双 schema 的生成结果；`problem+json` 与 `openapi-request-validator-mockmvc`；任意 JSON 值字段；Jackson 3 + `JsonNullable` 的 PATCH 三态；OAS 3.1 可空类型；Orval、TanStack Query、Zod 对包装类型的生成；mutator 返回类型与运行时一致；DTO/VO 命名落到生成结果；MCP 三类响应转换。
 
+> 2026-11-18 更新：以上各项已由 [契约生成探针](47-contract-codegen-probe.md) 实测，除 `200`/`202` 不同 `data` 在 Java 须改用 `WriteOutcomeVO`（Q2 已批准的备选）外均 Verified，结果与必需配置见该 ticket 的 Answer；浏览器 CSRF 路径仍 Unverified。
+
 ### 第二轮（Q19–Q25，2026-11-18 用户确认）
 
 全部选择方案 1，并附用户补充约束。
@@ -217,6 +219,8 @@ Blocked by: 14, 27, 28, 29
 
 **Unverified**（第二轮新增）：聚合读取在只读事务内经读池路由（ADR 0005 的自定义事务管理器）的一致性快照；可空对象字段在受限子集中的表达方式（由 [契约生成探针](47-contract-codegen-probe.md) 第 6 项一并实测）。
 
+> 2026-11-18 更新：可空对象字段已由 [契约生成探针](47-contract-codegen-probe.md) 实测，用户决定必须出现且可为 null 的对象用 `anyOf: [{$ref}, {type: 'null'}]`（不带同级关键字），没有时缺省的对象用可选字段。这修订了 Q28「不用 `anyOf`」的范围（见 ADR 0006）。
+
 ### 第三轮（Q26–Q29，2026-11-18 用户确认）
 
 全部选择方案 1，并附用户补充约束。
@@ -231,9 +235,9 @@ Blocked by: 14, 27, 28, 29
 
 **Q27 `202` 的数据。** `202` 返回 `Result<PendingChangeVO>`；若探针最终要求 `WriteOutcomeVO`，则由其对应字段承载 `PendingChangeVO`。`PendingChangeVO` 含 ID、类型与状态，主目标对象的类型、标识与名称，类型化影响预览，以及 Web 确认位置 `webPath`。`webPath` 必须是受控的站内相对路径（如 `/goals/123`），不允许任意外部 URL；MCP 按本机实际配置拼成完整地址告知用户。保留 `PENDING_CHANGE` 结构化结果，不把 `202` 描述为业务变更已生效。
 
-**Q28 多形态数据。** 用「`kind` 枚举 + 各类型的可选类型化字段块」表达（待确认变更的载荷与预览、差异条目、排程冲突、变更历史条目等）。每种 `kind` 必须且只能包含对应的字段块，不得缺失、不得与 `kind` 不一致、不得同时出现多个互斥字段块；由后端业务校验与契约验收测试保证，不凭生成类型认定。不用 `oneOf`/`anyOf`/`not`、无约束 Map 或 `any`，不把结构化数据序列化成 JSON 字符串交前端解析。
+**Q28 多形态数据。** 用「`kind` 枚举 + 各类型的可选类型化字段块」表达（待确认变更的载荷与预览、差异条目、排程冲突、变更历史条目等）。每种 `kind` 必须且只能包含对应的字段块，不得缺失、不得与 `kind` 不一致、不得同时出现多个互斥字段块；由后端业务校验与契约验收测试保证，不凭生成类型认定。不用 `oneOf`/`anyOf`/`not`、无约束 Map 或 `any`，不把结构化数据序列化成 JSON 字符串交前端解析。 （2026-11-18 修订：唯一例外是可空引用写法 `anyOf: [{$ref}, {type: 'null'}]`，见 [契约生成探针](47-contract-codegen-probe.md) 的用户决定。）
 
-**Q29 不存在与空状态。** 按 ID 查询不存在的资源返回 `404` 与 `Problem`；按业务日期查询尚未创建的单例子资源（某日草稿、正式计划）返回 `200`，`Result.data` 为 `null`；空列表返回 `items: []`、`total: 0`。可空 `data` 的生成、序列化与前端空状态处理纳入 [契约生成探针](47-contract-codegen-probe.md)。
+**Q29 不存在与空状态。** 按 ID 查询不存在的资源返回 `404` 与 `Problem`；按业务日期查询尚未创建的单例子资源（某日草稿、正式计划）返回 `200`，`Result.data` 为 `null`；空列表返回 `items: []`、`total: 0`。可空 `data` 的生成、序列化与前端空状态处理纳入 [契约生成探针](47-contract-codegen-probe.md)。 （2026-11-18：`data` 为 `null` 的写法与生成结果已由 [契约生成探针](47-contract-codegen-probe.md) 验证，`DraftVOResult.data` 用 `anyOf` 可空引用。）
 
 **健康检查例外。** `get_health` 用允许匿名访问的 `security`（`[{}, {mcpBearer: []}]`），作为「`x-mcp-tool` 与 `mcpBearer` 对应」规则的明确例外，不扩大其他 operation 的匿名访问范围。
 

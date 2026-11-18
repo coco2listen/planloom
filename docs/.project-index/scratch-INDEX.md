@@ -19,6 +19,10 @@
 
 - [前端设计与 API 初步覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/initial-coverage.md)：按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。
 
+## `.scratch/planloom-clarify/assets/contract-probe/`
+
+- [契约生成探针工程](../../.scratch/planloom-clarify/assets/contract-probe/README.md)：契约生成探针一次性工程的目录结构、证据文件与 Maven、Orval、Redocly、Codex 复现命令。
+
 ## `.scratch/planloom-clarify/assets/font-probe/`
 
 - [OpenPencil 字体探针（ticket 24 Q12）](../../.scratch/planloom-clarify/assets/font-probe/README.md)：OpenPencil 0.16.0 headless 导出中文的字体探针：PingFang SC 预加载注册脚本、TTC 拆分脚本、渲染截图与已知字体问题。
