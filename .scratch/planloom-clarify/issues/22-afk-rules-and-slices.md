@@ -62,3 +62,16 @@ Blocked by: 20, 21
   - 数值与日期用 PingFang SC 默认比例数字，不加 `tabular-nums`（ADR 0003）。
   - 每次从 `.fig` 导出设计 PNG 后运行 `docs/design/frontend/tools/check-text.mjs`。
 - 来自 [day-review 设计](31-day-review-design.md) 2026-11-16 用户决定：[页面布局与滚动规范](../../../docs/design/frontend/page-layout.md) 的侧栏吸附（短侧栏吸顶、长侧栏双向吸附、距视口上下各 16px、顶部导航不固定）列入前端切片的验收，规范中的 Playwright 条件在 1440×900 与 1366×768 两个视口、每个适用页面上运行；实现手段由开发阶段决定，不得以栏内滚动条代替吸附。
+- 来自 [API 草案与 MCP 工具映射](15-api-draft.md) 第一轮 Q3、Q11–Q17（2026-11-18 用户确认，不可降级，见 [ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md)）：
+  1. AFK 规则写入强制约束：所有业务 API 成功响应用 `com.planloom.common.result.Result<T>`，不另建包装类、不用 `Result<Object>`/原始类型/Map 绕过；错误用契约生成的 `Problem`（`application/problem+json`），全局异常处理覆盖业务异常、参数校验、JSON 解析与 Spring Security 拒绝，保留真实状态码；类命名 DTO/VO 后缀、Entity 无后缀，生成模型只在 `com.planloom.generated.model`，不手写重复模型（[代码结构与复用规范](../../../docs/engineering/code-structure.md) 第 3 节第 4、7、8 条）。
+  2. 契约生成验收（后端第一个切片与前端第一个切片）：生成的 Java `*Api` 接口返回 `ResponseEntity<Result<XxxVO>>`、不存在独立 Java 包装类；`Result<T>` 映射所用的生成器配置或定制模板纳入版本管理并有回归验证；`openapi-request-validator-mockmvc` 覆盖成功、各类错误与 `202` 路径；Orval hook 返回完整包装类型且 mutator 不隐式解包；DTO/VO 名称落到 Java、TS 与 Zod 生成结果；Redocly 规则校验 `security` 与 `x-mcp-tool` 一致、2xx 响应引用 `*Result` schema。
+  3. MCP 切片验收：读取工具返回 `data`，写入工具以 `outcome` 区分 `APPLIED`/`PENDING_CHANGE`，错误保留 `Problem.code` 与细节并以 `isError: true` 返回，`202` 不被视为变更已生效；只用真实 Codex 验收。
+  4. code-review 的 Standards 轴把以上约束与 ADR 0012 作为检查依据：出现独立响应包装类、绕过泛型、手写与生成模型同形的 DTO/VO、命名不合后缀规范、mutator 隐式解包或统一返回 `200` 均判为违规。
+  5. 权限验收：未声明 `x-mcp-tool` 的业务 operation 以真实 HTTP 测试证明拒绝 MCP 令牌，无效 MCP 令牌不回退为 Web 渠道。
+- 来自 [API 草案与 MCP 工具映射](15-api-draft.md) 第二轮 Q19–Q25（2026-11-18 用户确认），列入对应切片的验收：
+  1. 聚合读取一致性：一次页面聚合读取在同一只读事务内完成（经 ADR 0005 的读池路由）、用统一的当前时刻；读取未来日期不固化业务日；无 N+1 查询。
+  2. 预览确认一致性：执行时在同一写事务中重新检查相关对象版本、影响范围与业务条件，预览之后新增或删除关联对象、业务影响与预览有实质差异时拒绝并要求重新预览；预览不写业务数据与修订记录。
+  3. 字段级差异来源：按字段计算 `sources`、去重并按首次发生排序，恢复到基准值的字段不显示差异，来源只依据修订记录。
+  4. `allowedActions`：枚举值、结合渠道权限（MCP 读取不暴露 Web 专属动作）、写入时仍完整校验；跨业务日、计时变化、写入成功或版本冲突后刷新读取模型。
+  5. 状态转换只经动作 operation，`PATCH` 带 `status` 或借字段组合绕过重大操作确认的请求被拒绝。
+- 来自 [API 草案与 MCP 工具映射](15-api-draft.md) 第四轮 Q30：按渠道拆分的 operation 以真实 HTTP 测试验收——Web 专属与 MCP 专属 operation 互相拒绝对方凭据；请求含不属于该 DTO 的字段时返回 `400 VALIDATION_FAILED`，不静默忽略；两个渠道写同一对象共享版本号与同字段冲突检测。

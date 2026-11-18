@@ -15,4 +15,5 @@
 - [MCP 用 TypeScript + stdio，Skill 与 MCP 通过独立安装器快捷安装](0009-skill-and-mcp-distribution.md)：决定 MCP 传输、Skill 源目录与安装方式、安装器约束及只用 Codex 验收。
 - [测试基线：真实 SQLite、仅 Chromium、契约验证](0010-test-baseline.md)：决定后端、前端、浏览器与 MCP 的测试工具与不做的测试。
 - [修订历史用「操作记录 + 字段修订」两张通用表，日计划用整份快照](0011-operation-record-and-field-revision.md)：决定以 operation_record 与 field_revision 两张通用表保存操作来源与字段级修订历史、日计划用整份快照，以及永久删除时的内容清理边界。
+- [成功响应统一用 `Result<T>` 包装，API 模型按 DTO/VO 后缀命名](0012-result-wrapper-and-api-model-naming.md)：决定业务 API 成功响应统一用 Result<T> 包装、错误用 Problem，以及生成与手写模型的 DTO/VO 后缀命名，均为不可降级约束。
 <!-- project-index:end -->

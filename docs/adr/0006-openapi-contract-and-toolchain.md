@@ -10,6 +10,7 @@ Web、Spring Boot 与 MCP 三方要同时演进而不漂移，因此用一份机
 
 ## Consequences
 
+- 成功响应统一用 `Result<T>` 包装、错误用 `application/problem+json` 的 `Problem`，生成的 Java 接口映射为 `ResponseEntity<Result<T>>`；契约与生成模型按 `*DTO`/`*VO` 后缀命名。见 [ADR 0012](0012-result-wrapper-and-api-model-naming.md)。
 - 冻结标准：`info.version: 1.0.0`、lint 通过、每个 MCP 工具都有映射、git tag `contract-v1.0.0`。冻结后任何契约变更仍须 HITL，`oasdiff breaking` 只是辅助门禁。
 - `oasdiff` 固定为 `v1.38.0`；门禁脚本检查实际执行版本，不允许静默使用本机旧版 `1.34.1`。
 - 生成代码输出到 `target/generated-sources/openapi/`（包名 `com.planloom.generated.api` 与 `com.planloom.generated.model`）与 `web/src/api/generated/`，不进手写目录、不手改；需要改变生成结果时改契约或生成配置。

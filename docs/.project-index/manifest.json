@@ -1,7 +1,7 @@
 {
   "dirs": {
     "docs/adr": {
-      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链、本地服务、测试基线与修订历史存储。",
+      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链与响应包装、本地服务、测试基线与修订历史存储。",
       "index": "docs/adr/INDEX.md",
       "items": [
         "docs/adr/0001-business-day-boundary.md",
@@ -14,7 +14,8 @@
         "docs/adr/0008-local-service-launchd-and-request-protection.md",
         "docs/adr/0009-skill-and-mcp-distribution.md",
         "docs/adr/0010-test-baseline.md",
-        "docs/adr/0011-operation-record-and-field-revision.md"
+        "docs/adr/0011-operation-record-and-field-revision.md",
+        "docs/adr/0012-result-wrapper-and-api-model-naming.md"
       ],
       "title": "架构决策记录"
     },
@@ -59,6 +60,14 @@
     }
   },
   "docs": {
+    ".scratch/planloom-clarify/assets/api-coverage/initial-coverage.md": {
+      "description": "按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "f7a091bfd6df7f266245a6d35d60156a74e405b1a48d62d1e72d195a1c72e10f",
+      "title": "前端设计与 API 初步覆盖对照",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/assets/font-probe/README.md": {
       "description": "OpenPencil 0.16.0 headless 导出中文的字体探针：PingFang SC 预加载注册脚本、TTC 拆分脚本、渲染截图与已知字体问题。",
       "index": "docs/.project-index/scratch-INDEX.md",
@@ -199,7 +208,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9d9a0696dd2e638fc17357587e56349d4b56821ea801c588dd06e99d7ba57484",
+      "sha256": "3fbe52811354cbdf40eb2c6690d8adb7e1f83f46d9977c03fd4d031bc218acda",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -239,7 +248,7 @@
       "description": "逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "644f57e9d9a21b3ac9b5dfb0ee91c35d9e1a6072c1d3214e27ae38d0134f0525",
+      "sha256": "a4393f7dde0c7a3c0cf8ea21c89c12c67421db9f18b28e09302ba3b9e362a156",
       "title": "20: 契约对账与冻结",
       "type": "md"
     },
@@ -255,7 +264,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "03eddecb215714afb4751752bafc84dccc1664ac8c936d73d3e945bdd0a1b929",
+      "sha256": "ccfd32c8274f01d673d20f1e47fa40444b9d7a49f910761223a73fae4173299a",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -451,11 +460,59 @@
       "title": "46: 设计审查优化（三批）",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/47-contract-codegen-probe.md": {
+      "description": "用锁定版本的真实工具链实测 Result<T> 泛型映射、200/202 双 schema、Problem 校验、PATCH 三态、Orval/Zod 包装类型与 DTO/VO 命名等契约生成假设。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3c69ebc50b6162dfab5ad9aa95efe74cc41384de3d8c1e90b8f448ace2dbdfdb",
+      "title": "47: 契约生成探针",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/48-contract-dayplan-execution.md": {
+      "description": "在 openapi.yaml 中写出日计划、执行记录与复盘模块的 operation、schema、错误码与 MCP 工具映射。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "92173664e6f4a5a1db1e50285985960b2293e403eb33f4c8711a6b33fc012c80",
+      "title": "48: 契约草案：dayplan、execution 与 dayreview",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/49-contract-goal-task.md": {
+      "description": "在 openapi.yaml 中写出目标、任务、待确认变更与决策模块的 operation、schema、错误码与 MCP 工具映射。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b5fe6414b87ebb33259e47595eab859dc7d10f0fc11794281ec526af0124c8dc",
+      "title": "49: 契约草案：goal、task、pendingchange 与 decision",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/50-contract-schedule-rule.md": {
+      "description": "在 openapi.yaml 中写出作息、规则与复习模块的 operation、schema、错误码与 MCP 工具映射。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "2951c1a917d2b456d39ab39a93f6b25cfe43de938010ee0176d4e6fdfc3d4f6c",
+      "title": "50: 契约草案：schedule、rule 与 repetition",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/51-contract-stats-audit.md": {
+      "description": "在 openapi.yaml 中写出统计与修订历史模块的 operation、schema、错误码与 MCP 工具映射。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "f412f7b3e298847f537e5482c80b930de8cfaa0a64045c565e85f06e0c272bd5",
+      "title": "51: 契约草案：stats 与 audit",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/52-contract-setup-settings.md": {
+      "description": "在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "36735968169751e41449e25a398ff5dbe9920e75d5a9f7f4c0f82aca68994d75",
+      "title": "52: 契约草案：setup、settings、snapshot 与 integration",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "0674bae20415b6867bc4ec10a06245927fd5a3fa0087c729868fc5c682ab20a4",
+      "sha256": "b3d502413c2d30a32d6da2da9ca77501624410c5d1318031c81cdf7055bf5bf5",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -511,7 +568,7 @@
       "description": "决定 OpenAPI 3.1 受限子集、openapi-generator + orval + Redocly + oasdiff 工具链与冻结标准。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "e209d7c130ddb9b8e4a81e0cd9f2abaf7605abeb673013d4d95911905584b2b7",
+      "sha256": "85c58d77ba9d08a980a02bbea0be03f37a8f6b3a424f0676267c942353c7fb25",
       "title": "`contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担",
       "type": "md"
     },
@@ -553,6 +610,14 @@
       "parsed": true,
       "sha256": "8e8486b7a4d78a85e19638e0e8d8a8d19204c665cbf7d23d40286b38299b4f33",
       "title": "修订历史用「操作记录 + 字段修订」两张通用表，日计划用整份快照",
+      "type": "md"
+    },
+    "docs/adr/0012-result-wrapper-and-api-model-naming.md": {
+      "description": "决定业务 API 成功响应统一用 Result<T> 包装、错误用 Problem，以及生成与手写模型的 DTO/VO 后缀命名，均为不可降级约束。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "d42a2c1e2041ccc192e39c3b9b58b6ce74c83adf13207254c24721ef49eed141",
+      "title": "成功响应统一用 `Result<T>` 包装，API 模型按 DTO/VO 后缀命名",
       "type": "md"
     },
     "docs/agents/domain.md": {
@@ -628,10 +693,10 @@
       "type": "md"
     },
     "docs/engineering/code-structure.md": {
-      "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
+      "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "d420894484c0007ed1a4586d9279caa04772810b37a90332503bac8f94dca76c",
+      "sha256": "d2187baf50013b61386fe436a76f0fe5e77639cd9f489558480da763cd6181e9",
       "title": "代码结构与复用规范",
       "type": "md"
     },

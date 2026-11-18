@@ -1,6 +1,6 @@
 # 代码结构与复用规范
 
-AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必须先读本文。决策来源与取舍见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q20、Q23，第三轮 Q24–Q26 与第四轮 Q27、Q28 与第五轮 Q31；`audit`、`decision` 两个模块见 [数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md) 第三轮 Q15。本文只规定结构与复用规则，不改变任何已定稿的功能、页面、接口契约、数据归属、权限或状态规则。
+AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必须先读本文。决策来源与取舍见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q20、Q23，第三轮 Q24–Q26 与第四轮 Q27、Q28 与第五轮 Q31；`audit`、`decision` 两个模块见 [数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md) 第三轮 Q15；统一响应包装与模型命名见 [API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md) 第一轮 Q3、Q11–Q16 与 [ADR 0012](../adr/0012-result-wrapper-and-api-model-naming.md)（不可降级的强制约束）。本文只规定结构与复用规则，不改变任何已定稿的功能、页面、接口契约、数据归属、权限或状态规则。
 
 ## 1. 全局约束
 
@@ -50,6 +50,8 @@ server/
     │   ├── PlanloomApplication.java
     │   ├── common/
     │   │   ├── result/
+    │   │   │   ├── Result.java
+    │   │   │   └── ResultCode.java
     │   │   ├── exception/
     │   │   └── enums/
     │   ├── config/
@@ -75,21 +77,43 @@ server/
 2. **Service**：业务规则、事务与模块协调；接口放 `service/`，实现放 `service/impl/`。
 3. **Mapper**：继承 MyBatis-Plus `BaseMapper`，普通 CRUD、分页、条件构造不自行实现；只有多表统计、复杂关联等框架无法准确表达的查询才写 `resources/mapper/<模块>/*.xml`（MyBatis-Plus 默认 `mapper-locations` 为 `classpath*:/mapper/**/*.xml`）。
 4. **模型**：
-   1. `entity/`：数据库持久化对象。
-   2. HTTP 请求与响应直接使用生成的 API 模型，不在 `dto/`、`vo/` 中再写一套相同形状的契约类型。
-   3. `dto/`：只在 Service 之间或 Service 入参确实需要、且生成模型不适用时创建。
-   4. `vo/`：只在需要生成模型以外的输出视图时创建（例如快照渲染所用的视图数据）；API 响应不建 VO。
+   1. `entity/`：数据库持久化对象，类名用业务对象名，不加 `Entity` 后缀（`Goal`、`Task`）。
+   2. HTTP 请求与响应直接使用生成的 API 模型（`com.planloom.generated.model` 中的 `CreateGoalDTO`、`GoalDetailVO` 等），不在 `dto/`、`vo/` 中再写一套相同形状的契约类型。
+   3. `dto/`：只放确有必要的非生成数据传输模型（Service 之间或 Service 入参确实需要、且生成模型不适用时），类名以 `DTO` 结尾。
+   4. `vo/`：只放确有必要的非生成输出视图（例如快照渲染所用的视图数据），类名以 `VO` 结尾；API 响应用生成的 VO，不另建。
    5. 三者都按实际需要创建，不为形式增加重复模型。
+   6. 以 goal 模块为例：`goal/controller/GoalController.java`、`goal/service/GoalService.java`、`goal/service/impl/GoalServiceImpl.java`、`goal/mapper/GoalMapper.java`、`goal/model/entity/Goal.java`、`goal/converter/GoalConverter.java`；`CreateGoalDTO`、`UpdateGoalDTO`、`GoalDetailVO` 来自生成代码（逻辑包 `com.planloom.generated.model`，实际输出 `target/generated-sources/openapi/`），不出现在 `goal/model/` 下。
 5. **Converter**：只做必要的对象转换（如 entity 与生成模型之间），不开发通用映射框架。
-6. **`common/`**：只放真正跨模块复用的异常、公共错误码与枚举。`common/result/` 只承载契约规定的公共响应结构，不在契约之外自建统一包装；错误响应若采用 Spring 的 `ProblemDetail`，则不建 `result/`（由 API 草案决定）。禁止把业务逻辑堆在 `common/`。
-7. **`config/`**：跨模块的框架配置，例如路由数据源、MyBatis-Plus 插件、Spring Security。
-8. **生成代码**：`openapi-generator` 输出到 `target/generated-sources/openapi/`，包名 `com.planloom.generated.api` 与 `com.planloom.generated.model`，不进 `src/`、不手改。
-9. **资源**：
+6. **`common/`**：只放真正跨模块复用的异常、公共错误码与枚举。禁止把业务逻辑堆在 `common/`。
+7. **统一响应（强制，不可降级）**：
+   1. `common/result/` 定义 `public record Result<T>(ResultCode code, String message, T data)` 与 `ResultCode`（`SUCCESS`、`PENDING_CHANGE_CREATED`）。`Result<T>` 是后端唯一的成功响应包装类：所有业务 API 的成功响应（单对象、列表、分页、页面聚合模型、待确认变更）都用它；不用 `ApiResponse<T>`、`GoalVOResult` 等独立包装类，不用 `Result<Object>`、原始类型、无约束 Map 或不安全转换。
+   2. 不返回业务数据的成功操作用 `Result<Void>`（`data: null`），不用 `204` 绕过包装（HTTP 协议本身禁止响应体的情况除外）。
+   3. 生成的 `*Api` 接口返回 `ResponseEntity<Result<XxxVO>>`；契约中的具体响应 schema（如 `GoalDetailVOResult`）只描述 HTTP 响应，Java 侧不生成对应包装类。映射优先用 OpenAPI Generator 原生配置，不行时允许最小化定制模板，纳入版本管理与回归验证。
+   4. 错误统一由全局异常处理返回契约生成的 `Problem`（`application/problem+json`），覆盖业务异常、参数校验、JSON 解析与 Spring Security 拒绝；保留真实 HTTP 状态码，不暴露堆栈、令牌、数据库路径等敏感信息。不用 Spring `ProblemDetail`。
+   5. `message` 是中文展示文本，不参与逻辑判断。
+   6. 不通过隐式包装或解包让实际 HTTP 响应与契约不一致。
+8. **类命名（强制）**：
+
+   | 类型 | 命名 | 示例 |
+   |---|---|---|
+   | DTO | `DTO` 后缀 | `CreateGoalDTO` |
+   | VO | `VO` 后缀 | `GoalDetailVO` |
+   | Entity | 业务对象名，不加 `Entity` 后缀 | `Goal` |
+   | Controller | `Controller` 后缀 | `GoalController` |
+   | Service | `Service` 后缀 | `GoalService` |
+   | Service 实现 | `ServiceImpl` 后缀 | `GoalServiceImpl` |
+   | Mapper | `Mapper` 后缀 | `GoalMapper` |
+   | Converter | `Converter` 后缀 | `GoalConverter` |
+
+   生成模型同样遵守：请求顶层与请求专属嵌套模型用 `DTO`，响应顶层与响应专属嵌套模型用 `VO`；请求与响应共用的值对象、枚举、`Problem` 及其细节模型、响应 schema 不强制后缀。后缀直接写在契约 schema 名中，不用全局 `modelNameSuffix`；不为命名形式重复定义同形模型。
+9. **`config/`**：跨模块的框架配置，例如路由数据源、MyBatis-Plus 插件、Spring Security。
+10. **生成代码**：`openapi-generator` 输出到 `target/generated-sources/openapi/`，包名 `com.planloom.generated.api` 与 `com.planloom.generated.model`，不进 `src/`、不手改；`Result<T>` 映射所需的生成器配置或定制模板纳入版本管理，并由契约生成验收覆盖（见第 7 条）。
+11. **资源**：
    1. Flyway 迁移放 `db/migration/`（编程式执行时显式使用同一位置）。
    2. `application-local.yml` 用于开发运行，`application-prod.yml` 用于安装版；端口、规划空间路径等运行参数来自应用目录的本地配置文件，不写进 yml；任何 yml 都不存放 MCP 令牌或其他凭据。
    3. 应用目录默认为 `~/Library/Application Support/Planloom/`，可由环境变量 `PLANLOOM_HOME` 改写；Spring Boot、`planloom` CLI、`planloom-mcp` 与 `planloom-integrations` 都须支持。设置后只使用指定目录，目录不存在、无权限或配置无效时明确失败，不回退到默认目录。正式安装版与正式 LaunchAgent 不设置它，它只用于测试隔离；读取应用目录的逻辑直接用 Spring 与 Node 的现成配置能力，不新增通用配置框架（决策见技术选型确认第五轮 Q31）。
    4. 未实际使用的配置文件、XML 与迁移文件不提前创建。
-10. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
+12. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
 
 ## 4. 前端（`web/`）
 
@@ -145,7 +169,7 @@ web/
 4. **`app/`**：应用初始化、Router 实例与全局 Providers（TanStack Query 的 `QueryClient` 等）；`layouts/` 放公共布局（顶部居中主导航，见 [sitemap.md](../../.scratch/planloom-clarify/assets/sitemap.md)）。
 5. **组件**：`components/ui/` 只放经 shadcn CLI 添加的基础组件；`components/common/` 只放真正跨业务复用的组件。shadcn CLI 生成的 `lib/utils.ts`（`cn`）保留原样。
 6. **契约客户端**：Orval 产物统一放 `src/api/generated/`（`client: 'react-query'`，`httpClient: 'fetch'`），不手改。业务模块可以封装调用，但不重复手写相同的接口与类型。
-7. **HTTP 层**：不引入 Axios，不写重复的请求层。`lib/http.ts` 只作为 Orval 的 fetch `mutator`，承载确有需要的统一处理，例如 CSRF Token 请求头与错误转换。
+7. **HTTP 层**：不引入 Axios，不写重复的请求层。`lib/http.ts` 只作为 Orval 的 fetch `mutator`，统一处理 CSRF Token 请求头与 `Problem` 错误转换；成功响应保留契约声明的完整 `Result` 包装，业务代码经生成类型访问 `data`，mutator 不隐式解包，各 feature 不重复编写响应解析逻辑。
 8. **全局目录**：`hooks/`、`types/`、`utils/` 只放真正跨模块复用的内容。`store/` 不预先创建：服务端状态用 TanStack Query，页面状态用路由 search params；需要全局客户端状态库时须先另行决定，不擅自引入。
 9. **样式**：`styles/` 引入 Tailwind 与 OpenPencil 导出的 `docs/design/frontend/tokens/theme.css`，设计值只以 OpenPencil token 为来源，不手写第二套主题值（[ADR 0003](../adr/0003-ui-component-layer-and-token-chain.md)）。
 10. **命名**：页面、组件与文件名遵循 [GLOSSARY.md](../../GLOSSARY.md) 中已确认的业务术语，不引入新的产品概念。

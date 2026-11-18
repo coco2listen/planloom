@@ -15,6 +15,10 @@
 - [Planloom 需求事实清单](../../.scratch/planloom-clarify/assets/requirements-inventory.md)：从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。
 - [Planloom 页面清单与 sitemap](../../.scratch/planloom-clarify/assets/sitemap.md)：Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。
 
+## `.scratch/planloom-clarify/assets/api-coverage/`
+
+- [前端设计与 API 初步覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/initial-coverage.md)：按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。
+
 ## `.scratch/planloom-clarify/assets/font-probe/`
 
 - [OpenPencil 字体探针（ticket 24 Q12）](../../.scratch/planloom-clarify/assets/font-probe/README.md)：OpenPencil 0.16.0 headless 导出中文的字体探针：PingFang SC 预加载注册脚本、TTC 拆分脚本、渲染截图与已知字体问题。
@@ -67,4 +71,10 @@
 - [44: check-overlaps 按画板范围](../../.scratch/planloom-clarify/issues/44-check-overlaps-board-scope.md)：给 check-overlaps 增加按画板范围输出（--boards、--changed）并按画板归组汇总，供页面设计 ticket 只检查改动过的画板。
 - [45: 过高画板分段导出](../../.scratch/planloom-clarify/issues/45-tall-board-export.md)：让设计检查工具导出超过 headless 内存上限的高画板（如 Components）：整张 2 倍表面按条缩小、与 CLI 导出逐字节相同，并给 compare-boards 增加基线范围比对的工具 ticket。
 - [46: 设计审查优化（三批）](../../.scratch/planloom-clarify/issues/46-design-review-optimization.md)：2026-11-17 全文件设计审查后用户确认的三批优化：导航待确认徽标与 Solid 徽标语义色、task-list 名称搜索与状态列头、次级表面统一与时间轴悬停语义及控制层间距令牌，含定稿回查结果与待重新确认清单。
+- [47: 契约生成探针](../../.scratch/planloom-clarify/issues/47-contract-codegen-probe.md)：用锁定版本的真实工具链实测 Result<T> 泛型映射、200/202 双 schema、Problem 校验、PATCH 三态、Orval/Zod 包装类型与 DTO/VO 命名等契约生成假设。
+- [48: 契约草案：dayplan、execution 与 dayreview](../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md)：在 openapi.yaml 中写出日计划、执行记录与复盘模块的 operation、schema、错误码与 MCP 工具映射。
+- [49: 契约草案：goal、task、pendingchange 与 decision](../../.scratch/planloom-clarify/issues/49-contract-goal-task.md)：在 openapi.yaml 中写出目标、任务、待确认变更与决策模块的 operation、schema、错误码与 MCP 工具映射。
+- [50: 契约草案：schedule、rule 与 repetition](../../.scratch/planloom-clarify/issues/50-contract-schedule-rule.md)：在 openapi.yaml 中写出作息、规则与复习模块的 operation、schema、错误码与 MCP 工具映射。
+- [51: 契约草案：stats 与 audit](../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md)：在 openapi.yaml 中写出统计与修订历史模块的 operation、schema、错误码与 MCP 工具映射。
+- [52: 契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md)：在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。
 <!-- project-index:end -->

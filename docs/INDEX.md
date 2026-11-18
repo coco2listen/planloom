@@ -6,10 +6,10 @@
 
 ## docs/ 目录
 
-- [架构决策记录](adr/INDEX.md)：记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链、本地服务、测试基线与修订历史存储。
+- [架构决策记录](adr/INDEX.md)：记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链与响应包装、本地服务、测试基线与修订历史存储。
 - [Agent 技能配置](agents/INDEX.md)：工程类技能启动时读取的配置：议题存放位置、triage 标签词表，以及领域文档的阅读规则。
 - [设计](design/INDEX.md)：数据库结构设计、前端页面视觉设计资料与页面布局规范。
-- [代码结构与复用规范](engineering/code-structure.md)：AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。
+- [代码结构与复用规范](engineering/code-structure.md)：AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。
 - [Planloom 完整功能详解（最终定稿）](ideas/ideas.md)：单人本地优先的目标规划、明日计划、执行记录、每日复盘、学习复习、历史统计、MCP 与 Skill 等 13 个模块的完整业务功能说明与规则边界。
 
 ## 仓库其他位置
