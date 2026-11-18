@@ -79,7 +79,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3fced680a2bcf85efd6de4310bccd134b2a5903ae42d6934be2dda0d97ccebd6",
+      "sha256": "d33e1fa168dcf7a1389b7e07281fd92509378dd05507031dde921409593ca98c",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -359,7 +359,7 @@
       "description": "设计目标列表页的状态与归档筛选、进度表达和待确认提议标记，复用任务列表组件。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "79765e14a48673e544ff89ed103b8965b0dd9c3cc46617c65d7e7bbf03fa0ec9",
+      "sha256": "9dbc4ed856d2d37f70c4d19b980e5ef490bc0c8fef21b551cf93f53f9f3c6c05",
       "title": "35: goal-list 设计",
       "type": "md"
     },
@@ -455,7 +455,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "99694405bdc94cd625cefd3270f6cda1a3aa55f52f85358250dd9722f2b4dbbd",
+      "sha256": "74b44ac53290978d06040020f91722a9d11d6f9d4eeee9c0f96c378dc80bc7eb",
       "title": "Planloom 需求澄清",
       "type": "md"
     },

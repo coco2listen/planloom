@@ -10,7 +10,7 @@
 | 日计划 | `/day/:date` | `day-plan` | 按日期查看正式计划及执行记录；当天执行、过去日期查询共用此页，不另建历史页；存在草稿时只显示入口；合法微调按自动保存规则直接保存 | 生命周期：[日计划生命周期](../issues/03-daily-plan-lifecycle.md)；执行口径：[执行记录与复盘口径](../issues/04-execution-and-review.md) |
 | 复盘 | `/day/:date/review` | `day-review` | 对该日期执行事实核对、修正并「确认今日复盘」 | [执行记录与复盘口径](../issues/04-execution-and-review.md) |
 | 草稿 | `/day/:date/draft` | `day-draft` | 审阅草稿、局部调整并自动暂存、查看冲突报告、发布或拒绝；与正式计划隔离 | [日计划生命周期](../issues/03-daily-plan-lifecycle.md) |
-| 目标列表 | `/goals` | `goal-list` | 浏览和筛选目标及其状态 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
+| 目标列表 | `/goals` | `goal-list` | 按名称搜索与状态、优先级、截止筛选与排序，搜索与筛选叠加、筛选不改目标状态；默认「进行中、已暂停」、归档默认隐藏，筛选与排序写入 URL；整行进入 `goal-detail`；进度用里程碑分段加计数、不显示整体百分比；存在待确认提议的目标加 Warning Soft 标记（[goal-list 设计](../issues/35-goal-list-design.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md)、[goal-list 设计](../issues/35-goal-list-design.md) |
 | 目标详情 | `/goals/:id` | `goal-detail` | 目标属性、阶段路线、里程碑与完成条件、进度、变更历史；阶段与里程碑不另建页面 | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
 | 任务列表 | `/tasks` | `task-list` | 按名称搜索与目标、类型、优先级、期限、状态、开始情况筛选与排序，搜索与筛选叠加、筛选不改任务状态；默认「待办、已暂停」、归档默认隐藏，筛选与排序写入 URL；整行进入 `task-detail`；可新建独立任务（[task-list 设计](../issues/34-task-list-design.md)、[设计审查优化](../issues/46-design-review-optimization.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md) |
 | 任务详情 | `/tasks/:id` | `task-detail` | F21/F78：资料、步骤、完成标准、子任务、多日执行历史、复习序列；日计划、复盘、草稿详情中的任务名称可点击，整页进入，面包屑显示来源日期，返回时恢复选中项（[task-detail 设计](../issues/33-task-detail-design.md)） | [目标与任务模型及可改字段](../issues/05-goal-task-model.md)、复习序列：[作息、规则与复习](../issues/06-schedule-rules-review.md) |

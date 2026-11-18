@@ -19,7 +19,7 @@ export const sortButton = (Label, State = 'Default', name) => Inst('Filter/Butto
 // 搜索词即输入框内容，不另显示为筛选标签；输入框的 × 只清搜索词，「清除筛选」连搜索词一起清（排序保留）；断连时与筛选一同禁用。
 // 占位文字用 muted-foreground（辅助文字语义）；subtle-foreground 按令牌语义只用于禁用文字。
 export const SEARCH_W = 220
-function searchBox(st = {}) {
+export function searchBox(st = {}) {
   const value = st.search ?? ''
   const off = st.offline
   const focus = st.searchFocus && !off

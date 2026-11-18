@@ -67,6 +67,7 @@ Labels: wayfinder:map
 - [过高画板分段导出](issues/45-tall-board-export.md)：Components 高于 headless 导出上限后，`exportPng` 对高于 12000 的画板改用整张 2 倍表面按条缩小，与 CLI 整张导出逐字节相同（平移分段渲染因 float32 舍入最多相差 42/255，不采用），面积上限 3424×26000；`compare-boards` 新增 `--base-area`；task-list 临时构建上 `check-text` 与基线范围比对通过。
 - [task-list 设计](issues/34-task-list-design.md)：单栏，横向筛选栏（`Filter/Button`、`Menu/Option`）+ 轻量表格式平铺列表，整行进入 task-detail；默认「状态：待办、已暂停」以可移除标签显示，`/tasks?status=all` 为已清除；期限按业务日期、优先级只用文字、本身累计只计已结束时段；不可排程徽标只标后端判定的待办任务；新建独立任务弹窗与 `Toast/Action`；另定 [状态徽标规范](../../docs/design/frontend/status-badge.md)；16 张变体，task-list 达到页面确认标准。
 - [设计审查优化](issues/46-design-review-optimization.md)：2026-11-17 全文件审查后用户确认三批顺序执行。批次 1：导航待确认数量徽标统一 Warning Solid（待处理语义），Solid Info/Success 底色加深至同族 foreground（复议 ticket 17 检查点 1，消 4 个对比度错误），删 `count` 令牌，Badge 说明补 Soft/Solid 分工；批次 2：task-list 名称搜索入口（与筛选叠加、清除筛选连搜索词一起清）与列头「状态 / 开始」，2 张新变体；批次 3：goal-detail 进度内盒改灰底无边框，时间轴固定占用/计划外悬停说明变体（构建新增活动悬停实测类别），控制层间距令牌 control-gap/control-x/control-pad/micro（派生 9/58 与光学 7/18 保留并记录）。审查结论：不需要布局重构。14 张默认导出图与 4 张新变体经用户重新确认（2026-11-17），三批定稿。
+- [goal-list 设计](issues/35-goal-list-design.md)：单栏复用 task-list 的筛选栏与表格式列表，整行进入 goal-detail、无新建按钮；进度用里程碑分段加计数、不显示整体百分比（本 ticket 决定）；默认「进行中、已暂停」、筛选排序写入 URL；有待确认提议的目标加 Warning Soft 标记、与导航徽标对应；18 张画板定稿，既有画板像素与 JSX 零变化。
 
 ## Not yet specified
 
