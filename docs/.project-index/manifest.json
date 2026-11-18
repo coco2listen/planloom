@@ -79,7 +79,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b9ced3e83834a73b175cacac5575191c3618de30abdadf215e6ad88498c589a1",
+      "sha256": "5989f257f63e555577d76ad75ee16e540db356d089a3bf84bc8ce88fc2b14636",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -228,10 +228,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/19-full-replica.md": {
-      "description": "全部页面定稿后的跨页检查：统一 day-plan 页面级令牌与共享令牌、审查 Components 页、核对主导航、各页两种宽度画板、布局滚动与执行时段冲突反馈，并全量运行导出检查。",
+      "description": "跨页一致性收口（已确认关闭）：page-day 令牌保持共存的决定、Components 审查与 Switch/Tooltip/Chart-Legend 对齐、TopBar 规则徽标隐藏变体、goal-detail 快照残留画板、覆盖与全量检查结论。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "11c6fdf29e0905c7770662c262209d9c9e538bc21aaebb46019f3c12d7f80916",
+      "sha256": "9fe94c92545c099f19502439bb434dc5991ede664f131a1ad733153981cabbdd",
       "title": "19: 跨页一致性收口",
       "type": "md"
     },
@@ -407,7 +407,7 @@
       "description": "设计离线 HTML 只读快照：按闭合清单的页头与日期分区内容、隐私提示和自包含约束。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "7d5b3520553b0b841c1cf60cdcf648d65a629bef36312adfc04dd569ba47351b",
+      "sha256": "5da2c6aadd02d264bb86953f58ccbeaee4f8faba46f4d80a439f46403ba13e81",
       "title": "41: snapshot 设计",
       "type": "md"
     },
@@ -455,15 +455,15 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2ed879a094dd4fabea444cac41db60a80c519856b7cb7899d9a6e6d710e5a63f",
+      "sha256": "0674bae20415b6867bc4ec10a06245927fd5a3fa0087c729868fc5c682ab20a4",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，规划空间、初始化、初始化接续，重大操作、重大路线变更、历史归属更正、待确认变更，统计周期、不完整周期、计划预计时长、计划内 / 计划外实际投入、总实际投入，以及 HTML 只读快照、快照窗口、启动方式、启动配置、非受管进程、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，规划空间、初始化、初始化接续，重大操作、重大路线变更、历史归属更正、待确认变更，统计周期、不完整周期、计划预计时长、计划内 / 计划外实际投入、总实际投入，以及 HTML 只读快照、日期索引、快照窗口、启动方式、启动配置、非受管进程、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "55fb7e5d9985f22d954a91cbaf159a346fd224913e4ffa7388491400d6c76ae5",
+      "sha256": "e0c996eebb03692bad514e9009a401369a4ac43c021016ec0843726951651cec",
       "title": "Planloom 术语表",
       "type": "md"
     },
@@ -599,7 +599,7 @@
       "description": "全部 Web 页面的跨页滚动规则：整页自然滚动、顶部导航不固定，多栏页面非主栏吸附（短侧栏吸顶、长侧栏双向吸附），以及对应的 Playwright 验收条件。",
       "index": "docs/design/frontend/INDEX.md",
       "parsed": true,
-      "sha256": "0bc34bf0e6c64452c28c8090479b9a5f9f35c54996af53c115df5ed9e63593b3",
+      "sha256": "15ac3baf766cd96db186a1730f0c2fefc30d7affab36d9e984c4ff6e3c438be8",
       "title": "页面布局与滚动规范",
       "type": "md"
     },

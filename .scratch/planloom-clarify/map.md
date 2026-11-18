@@ -74,6 +74,7 @@ Labels: wayfinder:map
 - [settings 设计](issues/39-settings-design.md)：两栏 912/440（主栏业务日界与时区、运行配置、HTML 只读快照；右栏规划空间、AI 集成）；业务日界/时区在 Dialog 640 预览后确认，无法衔接则阻止；启动方式与运行状态分开，覆盖启动配置无法识别、非受管进程与切换失败；快照路径、最近成功/失败、手动生成、备注开关、云同步与残留警告；AI 集成显示 Codex/Claude Code 的 MCP 与 Skill 状态，安装冲突不覆盖，Claude Code 未验证；12 张状态变体，settings 达页面确认标准。
 - [setup 设计](issues/40-setup-design.md)：全屏无主导航，单栏 720（内容列居中，1440/1366 首屏不滚动）；名称、可编辑位置（默认 `~/Planloom`）、业务时区与日界可改，作息显示「未配置」；空/已有空间/非空非规划空间三种目录状态与中断接续；确认创建后整页四步初始化进度，失败显示步骤与原因并可重试；7 张状态变体，setup 达页面确认标准。
 - [snapshot 设计](issues/41-snapshot-design.md)：离线 HTML 只读快照定稿为 960 宽居中纸张文档，无主导航、连接状态与操作入口；页头含生成时间/业务日期/过期与隐私提示、8 个等宽日期锚点、日期分区含计划项与计划外记录及发布/复盘状态；只用系统 PingFang SC、自包含；含 1 张关闭备注与反馈的 1440×900 变体，snapshot 达页面确认标准。
+- [跨页一致性收口](issues/19-full-replica.md)：2026-11-18 用户确认，「全部页面设计已确认」达成。page-day 令牌保持共存；执行时段冲突以规范规则覆盖；TopBar 加 rules 页 6 个 RulesCount 隐藏变体与 rules「无待确认提议」画板；goal-detail 补「永久删除结果 快照残留」画板；Chart/Legend 对齐 stats 并改实例化（stats 像素不变）；Switch/Tooltip 说明补全；settings「需处理」改 Soft；page-layout.md 表补全。全量回查：247/247 文字缺失 0、243/245 基线画板逐像素一致、14 页 check-overlaps 无新类别、theme.css 与 28 张默认导出图逐字节不变。
 
 ## Not yet specified
 
