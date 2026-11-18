@@ -280,3 +280,4 @@ Blocked by: 02, 03, 04, 05, 06, 07, 13
 5. 该操作在界面与契约中称为「删除对象及其关联数据」；领域术语仍为「永久删除」。
 
 已同步：[schema.md](../../../docs/design/database/schema.md) 第 4.8、5、7、8 节；[ADR 0011](../../../docs/adr/0011-operation-record-and-field-revision.md)；[API 草案与 MCP 工具映射](15-api-draft.md) Comments。验证：`instr` 对中文名称的子串匹配在 `sqlite3` 上可用，区分大小写（`Java 后端` 匹配不到 `java 后端`），这是「可能遗漏」的又一个例子；Service 与 Mapper 的匹配与预览为 **Unverified**。
+- 2026-11-17 根据 [schedule 设计](36-schedule-design.md) 的用户决定，`activity_tag` 增加 `color_key`：自定义活动标签复用十种 `color/label-*` 令牌，默认十类由 `builtin_code` 决定、`color_key` 为 NULL；表级 CHECK 保证两者互斥且自定义标签必须有合法颜色键。[schema.md](../../docs/design/database/schema.md)、`schema-draft.sql` 与 `schema-checks/constraints.sh` 已同步（新增 4 个颜色键场景，共 82 个场景；DB Verified，Service Unverified）。

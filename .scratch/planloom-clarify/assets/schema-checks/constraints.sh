@@ -9,7 +9,7 @@ q "INSERT INTO operation_record VALUES (1,'WEB',NULL,'SETUP',0);
 INSERT INTO day_boundary_setting VALUES (10,'2026-11-14','04:00','Asia/Shanghai',1,0);
 INSERT INTO business_day VALUES ('2026-11-14',1763064000000,1763150400000,'Asia/Shanghai','04:00',10,NULL);
 INSERT INTO business_day VALUES ('2026-11-15',1763150400000,1763236800000,'Asia/Shanghai','04:00',10,NULL);
-INSERT INTO activity_tag(id,name,category,builtin_code,created_at,updated_at) VALUES (600,'学习','TASK','STUDY',0,0),(601,'睡眠','LIFE','SLEEP',0,0),(602,'读书会','LIFE',NULL,0,0);
+INSERT INTO activity_tag(id,name,category,builtin_code,color_key,created_at,updated_at) VALUES (600,'学习','TASK','STUDY',NULL,0,0),(601,'睡眠','LIFE','SLEEP',NULL,0,0),(602,'读书会','LIFE',NULL,'planning',0,0);
 INSERT INTO goal(id,name,created_at,updated_at) VALUES (100,'Java',0,0),(101,'DB',0,0);
 INSERT INTO phase(id,goal_id,name,created_at,updated_at) VALUES (200,100,'基础',0,0),(201,101,'X',0,0),(202,100,'实践',0,0);
 INSERT INTO milestone(id,goal_id,phase_id,name,created_at,updated_at) VALUES (210,100,202,'订单服务',0,0);
@@ -35,7 +35,11 @@ t "builtin disable allowed" "UPDATE activity_tag SET disabled_at=1 WHERE id=600;
 t "category change rejected" "UPDATE activity_tag SET category='TASK' WHERE id=602;"
 t "custom rename allowed" "UPDATE activity_tag SET name='读书' WHERE id=602; SELECT 'ok';"
 t "builtin delete rejected" "DELETE FROM activity_tag WHERE id=601;"
-t "custom tag referenced by task rejected" "INSERT INTO activity_tag(id,name,category,created_at,updated_at) VALUES (603,'刷题','TASK',0,0); UPDATE task SET activity_tag_id=603 WHERE id=301; DELETE FROM activity_tag WHERE id=603;"
+t "custom tag referenced by task rejected" "INSERT INTO activity_tag(id,name,category,color_key,created_at,updated_at) VALUES (603,'刷题','TASK','study',0,0); UPDATE task SET activity_tag_id=603 WHERE id=301; DELETE FROM activity_tag WHERE id=603;"
+t "custom tag without color key rejected" "INSERT INTO activity_tag(id,name,category,created_at,updated_at) VALUES (604,'夜读','LIFE',0,0);"
+t "builtin tag with color key rejected" "UPDATE activity_tag SET color_key='study' WHERE id=600;"
+t "invalid custom color key rejected" "INSERT INTO activity_tag(id,name,category,color_key,created_at,updated_at) VALUES (605,'通勤','LIFE','red',0,0);"
+t "custom color change allowed" "UPDATE activity_tag SET color_key='rest' WHERE id=602; SELECT color_key FROM activity_tag WHERE id=602;"
 t "task tag FK enforced" "UPDATE task SET activity_tag_id=9999 WHERE id=301;"
 echo "== 目标与任务"
 t "precedence across goals rejected" "INSERT INTO phase_precedence VALUES (100,200,201);"

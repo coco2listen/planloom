@@ -23,6 +23,8 @@ import { DAY_VERSIONS_ARTBOARDS, DAY_VERSIONS_VARIANTS } from './day-versions.mj
 import { TASK_DETAIL_ARTBOARDS, TASK_DETAIL_VARIANTS, TASK_DETAIL_DAY_PLAN_VARIANTS, TITLE_TIP_GAP } from './task-detail.mjs'
 import { TASK_LIST_ARTBOARDS, TASK_LIST_VARIANTS, TASK_COLUMNS, FILTER_TOP, POPOVER_GAP } from './task-list.mjs'
 import { GOAL_LIST_ARTBOARDS, GOAL_LIST_VARIANTS, GOAL_COLUMNS } from './goal-list.mjs'
+import { SCHEDULE_ARTBOARDS, SCHEDULE_SLOT_COUNT, SCHEDULE_BAND_SEGMENT_COUNT } from './schedule.mjs'
+import { SCHEDULE_VARIANTS } from './schedule-variants.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
@@ -34,6 +36,7 @@ const PAGES = [
   ['task-detail', [...TASK_DETAIL_ARTBOARDS, ...TASK_DETAIL_VARIANTS]],
   ['task-list', [...TASK_LIST_ARTBOARDS, ...TASK_LIST_VARIANTS]],
   ['goal-list', [...GOAL_LIST_ARTBOARDS, ...GOAL_LIST_VARIANTS]],
+  ['schedule', [...SCHEDULE_ARTBOARDS, ...SCHEDULE_VARIANTS]],
 ]
 
 const args = process.argv.slice(2)
@@ -381,9 +384,44 @@ const goalListCode = `figma.root.children.filter(p => p.name === "goal-list").fl
   const bad = list.children.filter(r => r.name.startsWith("Row/")).flatMap(r => r.children.map((c, i) => [r.name, i, Math.round(c.absoluteBoundingBox.x - o.x), Math.round(c.width)]).filter(([, i, x, w]) => !head[i] || Math.abs(head[i][0] - x) > 1 || Math.abs(head[i][1] - w) > 1));
   return [ab.name, o.width, Math.round(l.x - o.x), Math.round(l.width), head, list.children.filter(r => r.name.startsWith("Row/")).length, bad.slice(0, 5), popover];
 })`
-const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists } = evalJs(work, `({
+// 13. （ticket 36）schedule 两栏：主栏 x 32、1440 下 912（1366 下 838），右栏 x 为主栏右缘 + 24、宽 440，两栏顶端对齐；
+//     页头与生效条横跨画板宽 − 64；七日标签等宽；时段表表头与行逐列对齐；有效作息带铺满卡片内容宽、段间无缝隙；固定占用段有斜线纹理
+const SCHEDULE_BOARDS = only([...SCHEDULE_ARTBOARDS, ...SCHEDULE_VARIANTS])
+const SCHEDULE_SHEET = 'schedule / 局部状态'
+const scheduleCode = `figma.root.children.filter(p => p.name === "schedule").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
+  const o = ab.absoluteBoundingBox;
+  const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
+  const main = ab.findOne(n => n.name === "Main column");
+  const aside = ab.findOne(n => n.name === "Aside");
+  const header = ab.findOne(n => n.name === "Page header");
+  const strip = ab.findOne(n => n.name === "Effective strip");
+  const band = ab.findOne(n => n.name === "Band");
+  const head = ab.findOne(n => n.name === "Slot head");
+  const rows = ab.findAll(n => /^Slot\\/\\d{2}:\\d{2}$/.test(n.name));
+  const tabs = ab.findAll(n => n.name.startsWith("Day tab/"));
+  const headCells = head ? head.children.map(c => b(c)) : [];
+  const badRows = head ? rows.flatMap(r => r.children.map((c, i) => [r.name, i, b(c)]).filter(([, i, x]) => !headCells[i] || Math.abs(headCells[i][0] - x[0]) > 1 || Math.abs(headCells[i][2] - x[2]) > 1)) : [];
+  const segs = band ? band.children.filter(c => c.name.startsWith("Activity/")) : [];
+  const segAbs = segs.map(c => c.absoluteBoundingBox);
+  const bandBad = [];
+  if (!band) bandBad.push("缺少 Band");
+  else {
+    if (segAbs.length !== ${SCHEDULE_BAND_SEGMENT_COUNT}) bandBad.push("段数 " + segAbs.length);
+    if (segAbs.length) {
+      if (Math.abs(segAbs[0].x - band.absoluteBoundingBox.x) > 1) bandBad.push("首段未贴左缘");
+      for (let i = 1; i < segAbs.length; i++) if (Math.abs(segAbs[i].x - (segAbs[i - 1].x + segAbs[i - 1].width)) > 1) bandBad.push("段间缝隙 " + i);
+      const lastSeg = segAbs[segAbs.length - 1];
+      if (Math.abs(lastSeg.x + lastSeg.width - (band.absoluteBoundingBox.x + band.absoluteBoundingBox.width)) > 1) bandBad.push("末段未贴右缘");
+    }
+  }
+  const hatchSeg = band && band.children.find(c => c.name === "Activity/16:00 工作");
+  const tabW = tabs.map(t => Math.round(t.absoluteBoundingBox.width));
+  return [ab.name, o.width, b(main), b(aside), b(header), b(strip), band ? b(band) : null, headCells, rows.length, tabs.length, tabW, badRows.slice(0, 5), bandBad, !!(hatchSeg && hatchSeg.children.some(c => c.name === "Hatch"))];
+})`
+const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, versions, lists, goalLists, schedules } = evalJs(work, `({
   lists: ${listCode},
   goalLists: ${goalListCode},
+  schedules: ${scheduleCode},
   titleTips: ${titleTipsCode},
   activityTips: ${activityTipsCode},
   tasks: ${taskCode},
@@ -396,7 +434,7 @@ const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, version
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET)]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
@@ -482,6 +520,30 @@ for (const [name, w, x, lw, head, n, bad, popover] of goalLists) {
   }
 }
 if (goalLists.length) log('goal-list 列表：' + goalLists.map(([n, , x, lw, head, rows, , pop]) => `${n} x ${x} 宽 ${lw}${head ? `，名称列 ${head[0][1]}，${rows} 行各列与表头对齐` : '，无行'}${pop ? `，${pop[0]} 位于触发按钮下方 ${POPOVER_GAP}` : ''}`).join('；'))
+
+if (schedules.length !== SCHEDULE_BOARDS.length) throw new Error(`schedule 版面实测只找到 ${schedules.length} 张画板`)
+for (const [name, w, main, aside, header, strip, band, headCells, nRows, nTabs, tabW, badRows, bandBad, workHatch] of schedules) {
+  if (name === SCHEDULE_SHEET) continue
+  const mainW = w === 1440 ? 912 : 838
+  if (!main || main[0] !== 32 || main[2] !== mainW || !aside || aside[0] !== main[0] + main[2] + 24 || aside[2] !== 440 || main[1] !== aside[1]) throw new Error(`${name}：主栏 ${JSON.stringify(main)}，右栏 ${JSON.stringify(aside)}`)
+  if (!header || header[0] !== 32 || header[2] !== w - 64 || header[1] >= main[1]) throw new Error(`${name}：页头 ${JSON.stringify(header)}，主栏 ${JSON.stringify(main)}`)
+  if (!strip || strip[0] !== 32 || strip[2] !== w - 64 || strip[1] <= header[1] || strip[1] >= main[1]) throw new Error(`${name}：生效条 ${JSON.stringify(strip)}`)
+  const loading = name.includes('加载中')
+  const exception = name.includes('编辑作息例外')
+  const gap = name.includes('周模板缺口')
+  if (loading) continue
+  if (!band || band[0] !== 32 + 16 || band[2] !== mainW - 32) throw new Error(`${name}：有效作息带 ${JSON.stringify(band)}，主栏宽 ${mainW}`)
+  if (exception) {
+    if (nTabs !== 0 || nRows !== SCHEDULE_SLOT_COUNT || headCells.length !== 5 || badRows.length) throw new Error(`${name}：例外编辑 ${JSON.stringify({ nTabs, nRows, headCells, badRows })}`)
+  } else if (gap) {
+    if (nTabs !== 7 || tabW.some((x) => Math.abs(x - tabW[0]) > 1) || nRows !== SCHEDULE_SLOT_COUNT - 1 || headCells.length !== 5 || badRows.length) throw new Error(`${name}：缺口态 ${JSON.stringify({ nTabs, tabW, nRows, headCells, badRows })}`)
+  } else {
+    if (nTabs !== 7 || tabW.some((x) => Math.abs(x - tabW[0]) > 1) || nRows !== SCHEDULE_SLOT_COUNT || headCells.length !== 5 || badRows.length) throw new Error(`${name}：时段表 ${JSON.stringify({ nTabs, tabW, nRows, headCells, badRows })}`)
+  }
+  if (!gap && bandBad.length) throw new Error(`${name}：有效作息带 ${bandBad.join('；')}`)
+  if (!workHatch) throw new Error(`${name}：工作固定占用段缺少斜线纹理`)
+}
+if (schedules.length) log('schedule 两栏与时段表：' + schedules.map(([n, , m, a, , , bd, , r, t]) => `${n} 主栏 ${m ? m[2] : '-'} 右栏 ${a ? a[2] : '-'}，${t} 个标签，${r} 个时段，色带 ${bd ? bd[2] : '-'}`).join('；'))
 
 if (compBad.length) throw new Error(`Components 页布局：\n${compBad.join('\n')}`)
 log('Components 页：容器包住全部子项，分区与组件集变体互不重叠')

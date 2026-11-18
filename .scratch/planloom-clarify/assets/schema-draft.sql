@@ -134,12 +134,14 @@ CREATE TABLE activity_tag (
   name             TEXT    NOT NULL,
   category         TEXT    NOT NULL CHECK (category IN ('TASK', 'LIFE')),
   builtin_code     TEXT    UNIQUE,              -- 默认十类的稳定代码；自定义标签为 NULL
+  color_key        TEXT    CHECK (color_key IN ('study','review','practice','work','planning','meal','exercise','sleep','rest','free')),  -- 自定义标签的颜色令牌键；默认十类为 NULL
   include_in_plan  INTEGER NOT NULL DEFAULT 0 CHECK (include_in_plan IN (0, 1)),
   disabled_at      INTEGER,
   version          INTEGER NOT NULL DEFAULT 0,
   created_at       INTEGER NOT NULL,
   updated_at       INTEGER NOT NULL,
-  CHECK (include_in_plan = 0 OR category = 'LIFE')
+  CHECK (include_in_plan = 0 OR category = 'LIFE'),
+  CHECK ((builtin_code IS NOT NULL AND color_key IS NULL) OR (builtin_code IS NULL AND color_key IS NOT NULL AND color_key IN ('study','review','practice','work','planning','meal','exercise','sleep','rest','free')))
 );
 CREATE UNIQUE INDEX uq_activity_tag_name_active ON activity_tag (name) WHERE disabled_at IS NULL;
 -- 默认十类不可改名、不可删除（06 Q26.5）；任何标签的分类与内置代码不随改名变化（06 Q26.4）。停用不在此限制

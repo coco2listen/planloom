@@ -130,7 +130,7 @@ const tick = (text, color = 'muted-foreground', weight = 400) => T(text, { size:
 export const TL = { y, fmt, abs, tick, TX, TW, TRACK_H, DAY_START, PAD }
 
 // 固定占用：斜线纹理（方形画布裁剪到时段大小）
-function hatch(w, h) {
+export function hatch(w, h) {
   const side = Math.max(w, h)
   const paths = []
   for (let k = -side; k < side; k += 6) paths.push({ d: `M${k} ${side}L${k + side} 0`, stroke: hex('connector'), width: 1 })

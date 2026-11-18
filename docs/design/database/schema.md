@@ -758,7 +758,7 @@ GROUP BY p.business_date;
 
 #### `activity_tag`
 
-作息时段与计划项的活动标签；任务类型即任务类标签。默认十类带 `builtin_code`，不可改名、不可删除，可停用。
+作息时段与计划项的活动标签；任务类型即任务类标签。默认十类带 `builtin_code`，不可改名、不可删除，可停用；自定义标签持久化 `color_key`，复用十种 `color/label-*` 令牌，默认十类的颜色由 `builtin_code` 决定。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -766,6 +766,7 @@ GROUP BY p.business_date;
 | `name` | TEXT | 是 |  |  |  |
 | `category` | TEXT | 是 |  | `CHECK category IN ('TASK', 'LIFE')` |  |
 | `builtin_code` | TEXT |  |  | UNIQUE | 默认十类的稳定代码；自定义标签为 NULL |
+| `color_key` | TEXT |  |  | `CHECK color_key IN ('study', 'review', 'practice', 'work', 'planning', 'meal', 'exercise', 'sleep', 'rest', 'free')` | 自定义标签的颜色令牌键；默认十类由 `builtin_code` 决定，为 NULL |
 | `include_in_plan` | INTEGER | 是 | `0` | `CHECK include_in_plan IN (0, 1)` | 生活类标签是否纳入计划与记录 |
 | `disabled_at` | INTEGER |  |  |  |  |
 | `version` | INTEGER | 是 | `0` |  |  |
@@ -775,6 +776,7 @@ GROUP BY p.business_date;
 表级约束、索引与触发器：
 
 - `CHECK (include_in_plan = 0 OR category = 'LIFE')`
+- `CHECK ((builtin_code IS NOT NULL AND color_key IS NULL) OR (builtin_code IS NULL AND color_key IS NOT NULL AND color_key IN ('study', 'review', 'practice', 'work', 'planning', 'meal', 'exercise', 'sleep', 'rest', 'free')))`：默认十类不存颜色键，自定义标签必须选择一个颜色键
 - 索引 `UNIQUE INDEX uq_activity_tag_name_active ON activity_tag (name) WHERE disabled_at IS NULL`
 - 触发器 `trg_activity_tag_builtin_delete`：默认标签不可删除
 - 触发器 `trg_activity_tag_builtin_name`：默认标签不可改名
@@ -1774,6 +1776,7 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 | 06 Q3、Q18：时段按本地时刻定义，按业务日切分后连续无重叠无缺口 | 同上 | 本地时刻格式 | 切分与覆盖校验 | Service Unverified |
 | 第三轮 Q24：作息例外锚定与日界、时区变更 | `schedule_exception_slot` | 锚定部分唯一索引；锚定端无偏移；非锚定开始唯一 | 解析、覆盖校验与变更预览 | DB Verified；解析算法示意 Verified；Service Unverified |
 | 06 Q26：活动标签稳定标识、分类不变、已使用只能停用 | `activity_tag` | 改名、删除、分类触发器；外键阻断 | 新增安排不得用停用标签 | DB Verified；Service Unverified |
+| 06 Q26 / ticket 36：自定义标签颜色持久化 | `activity_tag` | `builtin_code`/`color_key` 互斥；十种颜色键 CHECK | 色板、色带与快照按 `color_key` 渲染 | DB Verified；Service Unverified |
 | 06 Q16：生活类标签「纳入计划与记录」与生活计划项 | `activity_tag`、快照表 | `include_in_plan` 仅生活类；`LIFE` 不带任务 | 生活计划项落在同标签作息时段内 | DB Verified；Service Unverified |
 | 06 Q5、Q26：规则范围（目标集合 × 日期区间），目标删除时移除并在集合变空时停用 | `rule`、`rule_goal` | 日期两端同空 `CHECK`；停用原因一致 | 同事务移除并停用 | DB Verified；Service Unverified |
 | 06 Q8、Q30：「需要复习」标记，完成后锁定 | `task` | `needs_review` 0/1 | 完成后锁定 | Service Unverified |
@@ -1805,7 +1808,7 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 **Verified（数据库级）**：
 
 - Flyway `12.4.0` + `sqlite-jdbc` `3.53.4.0` 经探针副本 `/setup` 加载完整 DDL：49 张表、73 个索引、33 个触发器，触发器体完整，`PRAGMA foreign_key_check` 为空，重叠触发器生效。
-- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 78 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）。
+- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 82 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）。
 - `java.time` 执行的作息例外锚定解析示意 [exception-anchor.jsh](../../../.scratch/planloom-clarify/assets/schema-checks/exception-anchor.jsh)：只改时区、日界提前与推后通过；首段、末段无效与越界被检出；内部缺口、重叠、锚定位置错误、无效显式偏移被检出；单时段全天在改日界与时区后通过；夏令时开始日（23 小时，内部时刻落在 Gap）与结束日（25 小时，重复时刻用显式偏移区分）通过。这是算法示意，不是 Service 实现。
 - 第一轮：雪花 ID 存取、`Instant`/`LocalDate`/`LocalTime` 往返、空 `@Transactional` 即持有写锁、各数据源外键开启、约束违例经 Spring + MyBatis 后的异常形态。
 
