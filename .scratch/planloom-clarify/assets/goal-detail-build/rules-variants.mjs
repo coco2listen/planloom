@@ -202,6 +202,8 @@ const VARIANT_LIST = [
   ['变更历史', { panel: historyPanel() }],
   ['加载中', { loading: true }],
   ['服务不可用', { offline: true, banner: alert('Danger', '无法连接本地服务。以下规则与决策可能已过期，编辑、调整范围、停用与恢复已暂停；连接恢复后会重新读取。') }],
+  // ticket 19 收口：没有待确认提议时规则卡不显示提议区与「有待确认提议」徽标，顶栏「规则与决策」数量徽标隐藏（RulesCount=Hidden）
+  ['无待确认提议', { noProposal: true }],
 ]
 
 // ---------- 局部状态汇总板 ----------

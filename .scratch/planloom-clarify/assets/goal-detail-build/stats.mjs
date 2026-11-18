@@ -224,19 +224,13 @@ const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周�
 const tooltipTitle = (slot, i) => (S.period === 'day' ? `${slot.label} 时段` : `11月${slot.label.split('/')[1]}日 ${(S.period ?? 'month') === 'month' ? WEEK[i % 7] : WEEK[(i + 1) % 7]}`)
 
 // ---------- 通用小组件 ----------
+// 图例实例化 Chart/Legend（ticket 19 收口决定）：组件已对齐这里的实际规格（文字 12、高度随内容、pill 形状），像素不变
 const legend = (label, color, kind = 'dot') =>
-  row(
-    `Legend/${label}`,
-    { gap: 6, w: 'hug', items: 'center' },
-    kind === 'dash'
-      ? Frame({ name: 'Dash', flex: 'row', gap: 2, w: 'hug', h: 2, opacity: 0.7 }, [6, 6].map((w) => Frame({ name: 'Segment', w, h: 2, bg: col(color) })))
-      : kind === 'line'
-        ? Frame({ name: 'Line', w: 14, h: 2, bg: col(color), opacity: 0.7 })
-        : kind === 'pill'
-          ? Frame({ name: 'Pill', w: 14, h: 8, rounded: rad('sm'), bg: col(color), stroke: col('border-strong'), strokeWidth: 1, opacity: 0.75 })
-          : Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(color), stroke: col('border-strong'), strokeWidth: 1, opacity: 0.75 }),
-    T(label, { size: 'xs', color: 'foreground-soft', name: 'Label' }),
-  )
+  Inst('Chart/Legend', {
+    Kind: kind === 'dash' ? 'Planned' : kind === 'line' ? 'Average' : kind === 'pill' ? 'Actual' : color === C.outPlan ? 'OutPlan' : 'InPlan',
+    Label: label,
+    name: `Legend/${label}`,
+  })
 
 const segmented = (name, options, selected, w = 56) => {
   const off = isOff()

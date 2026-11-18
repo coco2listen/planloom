@@ -154,7 +154,7 @@ function runStatus() {
         { gap: 8, items: 'center', w: 'fill' },
         Icon('triangle-alert', 16, 'warning'),
         T('启动配置无法识别', { size: 'base', weight: 500, color: 'warning', name: 'Run state' }),
-        badge('Warning', '需处理', 'Solid'),
+        badge('Warning', '需处理'),
         spacer(),
         T('http://127.0.0.1:7810', { size: 'sm', color: 'warning', name: 'Service address' }),
       ),

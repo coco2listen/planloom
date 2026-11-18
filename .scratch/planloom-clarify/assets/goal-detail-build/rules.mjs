@@ -118,7 +118,7 @@ export function ruleCard(r, i) {
       'Rule header',
       { gap: 8, items: 'center' },
       badge(tone, label),
-      r[7]?.proposal ? badge('Warning', '有待确认提议') : null,
+      r[7]?.proposal && !S.noProposal ? badge('Warning', '有待确认提议') : null,
       spacer(),
       meta(`更新于 ${r[5]} · ${r[6]}`, 'Updated'),
     ),
@@ -195,7 +195,7 @@ function rulesSection() {
     Frame(
       { name: 'Rule list', flex: 'col', gap: 16, w: 'fill', h: 'hug' },
       shown.map((r, i) =>
-        Frame({ name: `Rule item/${i + 1}`, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, ruleCard(r, i), r[7]?.proposal ? proposal(r) : null),
+        Frame({ name: `Rule item/${i + 1}`, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, ruleCard(r, i), r[7]?.proposal && !S.noProposal ? proposal(r) : null),
       ),
     ),
   )
@@ -291,12 +291,13 @@ function decisionsSection() {
 }
 
 // ---------- 画板 ----------
-// st：showDisabled、offline、connection、toast、overlay（后续状态变体用）
+// st：showDisabled、offline、connection、toast、overlay（后续状态变体用）；noProposal：没有待确认提议（ticket 19），
+// 规则卡不再显示提议与「有待确认提议」徽标，顶栏用 RulesCount=Hidden 变体隐藏「规则与决策」数量徽标
 export function rules({ width, height, name, st = {} }) {
   S = st
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
-    Inst('Shell/TopBar', { Page: 'rules', Connection: st.connection ?? (isOff() ? 'Unavailable' : 'Connected'), GoalCount: 'Shown', w: 'fill' }),
+    Inst('Shell/TopBar', { Page: 'rules', Connection: st.connection ?? (isOff() ? 'Unavailable' : 'Connected'), GoalCount: 'Shown', ...(st.noProposal ? { RulesCount: 'Hidden' } : {}), w: 'fill' }),
     Frame(
       { name: 'Body', flex: 'col', gap: 20, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
       pageHeader(),

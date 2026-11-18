@@ -514,46 +514,49 @@ export function brandMark(size = 28) {
 function topBar() {
   const kids = []
   // 设置页不在主导航里，但右侧「设置」入口在 settings 页面为选中态；其他页面保持原样（不加内边距，像素不变）
-  for (const it of [...NAV, { key: 'settings' }])
-    for (const [ck, [c, label]] of Object.entries(CONN))
-      for (const gc of ['Shown', 'Hidden']) {
-      const onSettings = it.key === 'settings'
-      // 「目标」待确认数量为 0 时徽标隐藏，导航变窄（徽标 18 + 间距 6）
-      const navW = NAV_WIDTH - (gc === 'Hidden' ? 24 : 0)
-      kids.push(
-        Comp(
-          `Page=${it.key}, Connection=${ck}, GoalCount=${gc}`,
-          { flex: 'row', items: 'center', w: 1440, h: dv('spacing/topbar'), px: 40 },
-          Frame(
-            { name: 'Brand', flex: 'row', items: 'center', gap: 10, w: 'hug', h: 'hug' },
-            brandMark(),
-            T('Planloom', { size: '2xl', weight: 600, name: 'Brand name' }),
-          ),
-          Frame({ name: 'Spacer', w: 'fill', h: 1 }),
-          // 导航绝对定位并水平居中约束：实例缩放到 1366 等宽度时仍以页面中心为中心（NAV_WIDTH 由构建末尾实测校验）
-          Frame(
-            { name: 'Nav', position: 'absolute', x: (1440 - navW) / 2, y: 6, constraints: { horizontal: 'center', vertical: 'center' }, flex: 'row', items: 'center', gap: 16, h: 44, w: 'hug', px: 4, rounded: rad('full'), bg: col('nav'), stroke: col('border') },
-            NAV.map((n) =>
-              el('Instance', {
-                of: 'Nav/Item', Item: n.key, State: n.key === it.key ? 'Selected' : 'Default',
-                ...(n.count ? { ShowCount: !(n.key === 'goals' && gc === 'Hidden'), Count: '1' } : {}),
-              }),
-            ),
-          ),
-          Frame(
-            { name: 'Right', flex: 'row', items: 'center', justify: 'end', gap: 20, w: 'hug', h: 'hug' },
-            el('Instance', { of: 'Status/Connection', State: ck }),
-            Frame({ name: 'Divider', w: 1, h: 18, bg: col('border') }),
-            Frame(
-              { name: 'Settings', flex: 'row', items: 'center', gap: 8, h: 32, w: 'hug', ...(onSettings ? { px: 10, rounded: rad('full'), bg: col('accent'), stroke: col('primary') } : {}) },
-              Icon('sliders-horizontal', 18, onSettings ? 'accent-foreground' : 'foreground-soft'),
-              T('设置', { size: 'md', weight: onSettings ? 500 : 400, color: onSettings ? 'accent-foreground' : 'foreground' }),
-            ),
-          ),
+  // rc（RulesCount）只给 rules 页做 Hidden 变体（ticket 19 收口决定）：其余页面与全部既有变体保持 RulesCount 显示，名称与像素不变
+  const variant = (it, ck, gc, rc) => {
+    const onSettings = it.key === 'settings'
+    // 待确认数量为 0 时徽标隐藏，导航变窄（每枚徽标 18 + 间距 6）
+    const navW = NAV_WIDTH - (gc === 'Hidden' ? 24 : 0) - (rc === 'Hidden' ? 24 : 0)
+    return Comp(
+      `Page=${it.key}, Connection=${ck}, GoalCount=${gc}${rc === 'Hidden' ? ', RulesCount=Hidden' : ''}`,
+      { flex: 'row', items: 'center', w: 1440, h: dv('spacing/topbar'), px: 40 },
+      Frame(
+        { name: 'Brand', flex: 'row', items: 'center', gap: 10, w: 'hug', h: 'hug' },
+        brandMark(),
+        T('Planloom', { size: '2xl', weight: 600, name: 'Brand name' }),
+      ),
+      Frame({ name: 'Spacer', w: 'fill', h: 1 }),
+      // 导航绝对定位并水平居中约束：实例缩放到 1366 等宽度时仍以页面中心为中心（NAV_WIDTH 由构建末尾实测校验）
+      Frame(
+        { name: 'Nav', position: 'absolute', x: (1440 - navW) / 2, y: 6, constraints: { horizontal: 'center', vertical: 'center' }, flex: 'row', items: 'center', gap: 16, h: 44, w: 'hug', px: 4, rounded: rad('full'), bg: col('nav'), stroke: col('border') },
+        NAV.map((n) =>
+          el('Instance', {
+            of: 'Nav/Item', Item: n.key, State: n.key === it.key ? 'Selected' : 'Default',
+            ...(n.count ? { ShowCount: n.key === 'goals' ? gc !== 'Hidden' : rc !== 'Hidden', Count: '1' } : {}),
+          }),
         ),
-      )
-      }
-  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
+      ),
+      Frame(
+        { name: 'Right', flex: 'row', items: 'center', justify: 'end', gap: 20, w: 'hug', h: 'hug' },
+        el('Instance', { of: 'Status/Connection', State: ck }),
+        Frame({ name: 'Divider', w: 1, h: 18, bg: col('border') }),
+        Frame(
+          { name: 'Settings', flex: 'row', items: 'center', gap: 8, h: 32, w: 'hug', ...(onSettings ? { px: 10, rounded: rad('full'), bg: col('accent'), stroke: col('primary') } : {}) },
+          Icon('sliders-horizontal', 18, onSettings ? 'accent-foreground' : 'foreground-soft'),
+          T('设置', { size: 'md', weight: onSettings ? 500 : 400, color: onSettings ? 'accent-foreground' : 'foreground' }),
+        ),
+      ),
+    )
+  }
+  for (const it of [...NAV, { key: 'settings' }])
+    for (const ck of Object.keys(CONN))
+      for (const gc of ['Shown', 'Hidden']) kids.push(variant(it, ck, gc, 'Shown'))
+  // 规则为 0 条或没有待确认提议时「规则与决策」徽标隐藏；只在 rules 页表达（其他页面沿用显示态，实现阶段按数量动态隐藏）
+  for (const ck of Object.keys(CONN))
+    for (const gc of ['Shown', 'Hidden']) kids.push(variant({ key: 'rules' }, ck, gc, 'Hidden'))
+  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。「规则与决策」徽标在规则为 0 条或没有待确认提议时隐藏（RulesCount=Hidden，只给 rules 页做变体；其余页面的既有变体均为显示态，实现阶段按数量动态隐藏，规则同 Nav/Item 的 ShowCount）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
 }
 
 const PHASE_STATUS = {
@@ -842,7 +845,7 @@ function alertInline() {
 function tooltip() {
   return section(
     'Tooltip',
-    '悬停说明：白底、radius/md、1px border-strong，无阴影；标题 13 Medium，说明 12。用于缩略时间轴的计划项块与作息时段，内容为名称、时间区间与类型；悬停 300ms 后出现，120–160ms 淡入，移开即消失，不承载可点击内容。时间轴上过窄的块用透明命中区域扩大到至少 8px 高，命中区域不与相邻块重叠。定位：放在时间轴卡片右侧（不压时间刻度、当前时刻线与被悬停的块），纵向停在被悬停块的上方，不遮住对应的列表行。OpenPencil 0.16.0 的 Behaviours/Preview 未验证：悬停出现、同步高亮与命中区域只是设计说明，未做成可运行的原型交互。',
+    '悬停说明：白底、radius/md、1px border-strong，无阴影；标题 13 Medium，说明 12。悬停 300ms 后出现，120–160ms 淡入，移开即消失，不承载可点击内容。用法：① 缩略时间轴的计划项块与作息时段，内容为名称、时间区间与类型；过窄的块用透明命中区域扩大到至少 8px 高，命中区域不与相邻块重叠；定位放在时间轴卡片右侧（不压时间刻度、当前时刻线与被悬停的块），纵向停在被悬停块的上方，不遮住对应的列表行。② 时间轴固定占用块悬停，说明斜线纹理语义（「固定占用 · 来自作息，计划项不可占用」）；day-review 实际轨的计划外活动块悬停，说明「计划外活动 · 不改变正式计划」，放在块下缘之下 4px。③ task-list「不可排程」徽标悬停或键盘聚焦时显示后端给出的原因。④ 日计划右栏任务名称悬停显示「打开任务详情 / 整页打开，返回后恢复本日的选中项」，名称加下划线，点击整页进入任务详情；同一规则适用于 day-review 详情标题与计划外活动详情的「关联任务」名称（ticket 33，只以规则表达）。OpenPencil 0.16.0 的 Behaviours/Preview 未验证：悬停出现、同步高亮与命中区域只是设计说明，未做成可运行的原型交互。',
     Set(
       'Tooltip',
       { properties: [{ id: 'title', name: 'Title', type: 'TEXT', defaultValue: '标题' }, { id: 'meta', name: 'Meta', type: 'TEXT', defaultValue: '说明' }] },
@@ -885,7 +888,7 @@ function todayPill() {
 }
 
 // ---------- day-draft 新增 ----------
-// 开关：shadcn Switch 加右侧标签；用于草稿页「显示差异」
+// 开关：shadcn Switch 加右侧标签；草稿页「显示差异」、列表「包含已归档」、rules「显示已停用」等多处用法见组件说明
 function toggleSwitch() {
   const kids = []
   for (const on of ['True', 'False'])
@@ -905,7 +908,7 @@ function toggleSwitch() {
     }
   return section(
     'Switch',
-    '开关（shadcn Switch）：轨道 32×18，开为主色、关为 muted-foreground，滑块 14；右侧标签 13。对比度（WCAG 1.4.11 非文字 ≥ 3:1）：开轨道对页面背景 4.59:1、滑块对开轨道 4.84:1，关轨道对页面背景 5.47:1、滑块对关轨道 5.76:1；color/track（1.34:1）不满足，不用于可交互状态。Disabled 为非活动组件，按 WCAG 豁免。用于草稿页「显示差异」：默认打开，关闭时只隐藏差异标记、原值与删除项，不修改草稿数据。滑块 150ms 平移。',
+    '开关（shadcn Switch）：轨道 32×18，开为主色、关为 muted-foreground，滑块 14；右侧标签 13。对比度（WCAG 1.4.11 非文字 ≥ 3:1）：开轨道对页面背景 4.59:1、滑块对开轨道 4.84:1，关轨道对页面背景 5.47:1、滑块对关轨道 5.76:1；color/track（1.34:1）不满足，不用于可交互状态。Disabled 为非活动组件，按 WCAG 豁免。滑块 150ms 平移。用法：草稿页「显示差异」（默认打开，关闭时只隐藏差异标记、原值与删除项，不修改草稿数据）；task-list 与 goal-list 筛选栏「包含已归档」；rules「显示已停用」；settings 快照「包含备注与反馈」；schedule 时段「固定」、活动标签「纳入计划」与「允许 AI 参考研究建议」；记录计划外活动「标记为复习」（未关联任务时 Disabled）。开关只改变视图或单个布尔字段，不批量修改业务数据。',
     Set('Switch', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '开关' }] }, kids),
   )
 }
@@ -1006,27 +1009,31 @@ function toastAction() {
 // 系列色全部取自 Components 已有令牌，并以半透明（约 55–70%）呈现浅色：计划内 color/label-practice-accent、
 // 计划外 color/label-study-accent、预计 color/label-free-accent、日均 color/label-exercise-accent；活动类别维度的环形同理。不新增图表色。
 function chartLegend() {
+  // 与 stats 实际用法一致（ticket 19 收口决定）：文字 12、高度随内容；Actual 为环形图构成条的 pill 形状
   const items = [
     ['InPlan', col('label-practice-accent'), '计划内'],
     ['OutPlan', col('label-study-accent'), '计划外'],
     ['Planned', col('label-free-accent'), '预计'],
     ['Average', col('label-exercise-accent'), '日均'],
+    ['Actual', col('label-practice-accent'), '实际'],
   ]
   const kids = items.map(([k, color, label]) =>
     Comp(
       `Kind=${k}`,
-      { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 20 },
+      { flex: 'row', items: 'center', gap: dv('spacing/control-gap'), w: 'hug', h: 'hug' },
       k === 'Planned'
         ? Frame({ name: 'Dash', flex: 'row', gap: 2, w: 'hug', h: 2, opacity: 0.7 }, [6, 6].map((w) => Frame({ name: 'Segment', w, h: 2, bg: color })))
         : k === 'Average'
           ? Frame({ name: 'Line', w: 14, h: 2, bg: color, opacity: 0.7 })
-          : Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: color, stroke: col('border-strong'), strokeWidth: 1, opacity: 0.75 }),
-      T(label, { size: 'sm', color: 'foreground-soft', prop: 'label', name: 'Label' }),
+          : k === 'Actual'
+            ? Frame({ name: 'Pill', w: 14, h: 8, rounded: rad('sm'), bg: color, stroke: col('border-strong'), strokeWidth: 1, opacity: 0.75 })
+            : Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: color, stroke: col('border-strong'), strokeWidth: 1, opacity: 0.75 }),
+      T(label, { size: 'xs', color: 'foreground-soft', prop: 'label', name: 'Label' }),
     ),
   )
   return section(
     'Chart/Legend',
-    '图表图例：圆点为半透明系列色（约 75% 不透明度）+ border-strong 细描边；预计为虚线短划、日均为实线短划。图表只用 Components 已有令牌并以约 55–70% 不透明度呈现浅色：计划内 label-practice-accent、计划外 label-study-accent、预计 label-free-accent、日均 label-exercise-accent；按目标环形与活动类别同理。不新增图表色；图例只标示系列，不承载筛选。',
+    '图表图例：文字 12，高度随内容；圆点为半透明系列色（约 75% 不透明度）+ border-strong 细描边；预计为虚线短划、日均为实线短划；Actual 为环形图构成条的 pill（14×8、radius/sm）。图表只用 Components 已有令牌并以约 55–70% 不透明度呈现浅色：计划内 label-practice-accent、计划外 label-study-accent、预计 label-free-accent、日均 label-exercise-accent；按目标环形与活动类别同理。不新增图表色；图例只标示系列，不承载筛选。stats 页的图例实例化本组件（标签为属性）。',
     Set('Chart/Legend', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '系列' }] }, kids),
   )
 }

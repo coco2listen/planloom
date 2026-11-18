@@ -1,7 +1,7 @@
 # 19: 跨页一致性收口
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
 
 ## Question

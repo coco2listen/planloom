@@ -257,11 +257,11 @@
     },
     "page-day-background": {
       "$value": "#FAF9F6",
-      "$description": "day-plan 页面背景（页面级令牌）。已定稿的 day-plan 规范值；goal-detail 仍用 background（#F8F7F6），其像素基线已确认，两组暂时共存，统一须另行决定"
+      "$description": "day-plan、day-draft、day-review 页面背景（页面级令牌）。已定稿的 day-plan 规范值；其余页面用 background（#F8F7F6），其像素基线按效果图采样确认。两组每通道只差 1–2，2026-11-18 跨页一致性收口决定保持共存、不统一，以保住已确认画板的像素基线；实现阶段可在主题中别名"
     },
     "page-day-border": {
       "$value": "#E5E8E7",
-      "$description": "day-plan 卡片与时间轴边框（页面级令牌）。原因同 page-day-background；goal-detail 仍用 border（#E6E8E8）"
+      "$description": "day-plan、day-draft、day-review 卡片与时间轴边框（页面级令牌）。原因同 page-day-background；其余页面用 border（#E6E8E8），收口决定保持共存"
     }
   },
   "font": {

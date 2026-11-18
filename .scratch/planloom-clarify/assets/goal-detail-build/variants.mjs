@@ -114,6 +114,20 @@ const deletePreviewDialog = () =>
     actions: [btn('Secondary', '取消', 'Focus'), btn('DangerSolid', '永久删除')],
   })
 
+// 永久删除结果（ticket 19 收口，07 Q3.5–Q3.7）：旧快照无法清理、新快照也无法生成时，删除仍然有效，
+// 但须警告残留并给出准确路径与手动处理方式；与 task-detail 的「永久删除结果 快照残留」同一文案结构
+const deleteResidueDialog = () =>
+  confirmDialog({
+    title: '已永久删除「测试」',
+    note: '关闭后回到目标列表',
+    body: [
+      alert('Warning', '旧快照可能仍包含被删除的内容：新快照生成失败（磁盘空间不足），旧快照也无法移除。'),
+      row('Path', { gap: 8 }, fact('快照文件', '~/Planloom/snapshot/planloom-snapshot.html'), btn('Link', '复制路径')),
+      note('请在设置的 HTML 快照中重新生成；仍然失败时，可以在访达中手动删除该文件。你自行复制或备份的快照不会被清理。'),
+    ],
+    actions: [btn('Secondary', '前往设置'), btn('Primary', '知道了', 'Focus')],
+  })
+
 // 侧边浮层（Popover/Panel）：内容先渲染在 SlotFill 里，构建末尾移入实例插槽；anchor 给出定位依据
 export const sidePanel = ({ title, kind = 'View', state = 'Default', note, meta, body, actions, w }) =>
   Frame(
@@ -289,6 +303,8 @@ const VARIANT_LIST = [
       history: [['Success', '11月20日 19:32 · Web 确认', '里程碑延期「完成订单服务」11月30日 → 12月15日 · 已执行'], HISTORY[1]],
     },
   ],
+  // ticket 19 收口：永久删除结果与 task-detail 一致，显示快照残留警告（07 Q3.5–Q3.7）；沿用空目标「测试」
+  ['永久删除结果 快照残留', { header: emptyHeader(), main: emptyMain(), aside: emptyAside(), overlay: { kind: 'dialog', content: deleteResidueDialog() } }],
 ]
 
 // ---------- 局部状态汇总板 ----------
