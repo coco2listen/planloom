@@ -1,6 +1,6 @@
-# `contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担
+# `docs/contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担
 
-Web、Spring Boot 与 MCP 三方要同时演进而不漂移，因此用一份机器可检查的契约作为唯一权威：`contracts/openapi.yaml`（OpenAPI 3.1 受限子集：不用 `oneOf`/`anyOf`/`not`，可空写 `type: [T, 'null']`，每个 operation 必须有 `operationId`）。MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注。决策细节与精确版本见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) Q5、Q15 与 [契约工具链检索](../../.scratch/planloom-clarify/issues/09-research-contract-toolchain.md)。
+Web、Spring Boot 与 MCP 三方要同时演进而不漂移，因此用一份机器可检查的契约作为唯一权威：`docs/contracts/openapi.yaml`（OpenAPI 3.1 受限子集：不用 `oneOf`/`anyOf`/`not`，可空写 `type: [T, 'null']`，每个 operation 必须有 `operationId`）。MCP 工具一一映射到 operation，用 `x-mcp-tool` 标注。决策细节与精确版本见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) Q5、Q15 与 [契约工具链检索](../../.scratch/planloom-clarify/issues/09-research-contract-toolchain.md)。
 
 工具链：
 

@@ -7,7 +7,7 @@
 **范围**：本表为初步对账，粒度是「UI 元素或交互 → operation」，不核对字段。字段级与交互级对账由五个模块契约 ticket 完成，完整覆盖验收在 [契约对账与冻结](../../issues/20-contract-freeze.md)。
 
 **状态**：
-- **骨架已有**：已在 `contracts/openapi.yaml` 中定义 operation，字段待补。
+- **骨架已有**：已在 `docs/contracts/openapi.yaml` 中定义 operation，字段待补。
 - **已规划**：operation 或 MCP 工具已在 ticket 15 第二轮定名，或者这里只给出拟定名称，由所列模块 ticket 落地。
 - **待定**：交互可以由契约表达，但接口形态有未决点，由所列模块 ticket 提出并经用户确认。
 

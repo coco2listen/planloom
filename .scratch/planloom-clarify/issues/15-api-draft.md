@@ -6,7 +6,7 @@ Blocked by: 14, 27, 28, 29
 
 ## Question
 
-用 api-design 与 contract-first 设计接口、DTO、响应结构与错误码，写出 contracts/openapi.yaml 草案；按 F65/F66 的允许范围列出 MCP 工具，并用 x-mcp-tool 标注映射到 operation（不得包含发布、永久删除、确认完成等禁止操作）。
+用 api-design 与 contract-first 设计接口、DTO、响应结构与错误码，写出 docs/contracts/openapi.yaml 草案；按 F65/F66 的允许范围列出 MCP 工具，并用 x-mcp-tool 标注映射到 operation（不得包含发布、永久删除、确认完成等禁止操作）。
 
 ## Comments
 
@@ -54,7 +54,7 @@ Blocked by: 14, 27, 28, 29
 
 ### 第一轮（Q1–Q18，2026-11-18 用户确认）
 
-用户以最终决定文本确认，与此前回复冲突处以该文本为准。统一响应包装与模型命名是不可降级的架构约束，见 [ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md)；契约骨架为 [contracts/openapi.yaml](../../../contracts/openapi.yaml)。
+用户以最终决定文本确认，与此前回复冲突处以该文本为准。统一响应包装与模型命名是不可降级的架构约束，见 [ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md)；契约骨架为 [docs/contracts/openapi.yaml](../../../docs/contracts/openapi.yaml)。
 
 **Q1 本 ticket 范围。** 本 ticket 负责全局约定、MCP 工具清单与映射规则、`day-plan`、`day-draft`、`goal-detail` 的读取模型，以及契约骨架。其余 operation 按业务模块拆成后续 ticket（[契约草案：dayplan、execution 与 dayreview](48-contract-dayplan-execution.md) 至 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md)，串行），前置为 [契约生成探针](47-contract-codegen-probe.md)；全部模块完成并在 [契约对账与冻结](20-contract-freeze.md) 对账通过后才能冻结。
 
@@ -90,7 +90,7 @@ Blocked by: 14, 27, 28, 29
 
 **Q9 MCP 工具命名。** 工具与 operation 一一对应；工具名由 `operationId` 转为 snake_case、动词开头、不加 server 前缀（`getDayPlan` → `get_day_plan`）。工具描述与参数 `description` 用英文，面向人的 `summary` 用中文；工具描述须准确说明直接执行、待确认变更与 Web 专属的适用条件。
 
-**Q10 契约文件。** 单文件 `contracts/openapi.yaml`，按业务模块分段；不维护多份契约，不开发合并工具。后续模块 ticket 串行修改，协调公共 schema，避免并发会话互相覆盖。
+**Q10 契约文件。** 单文件 `docs/contracts/openapi.yaml`，按业务模块分段；不维护多份契约，不开发合并工具。后续模块 ticket 串行修改，协调公共 schema，避免并发会话互相覆盖。
 
 **Q11 Java 侧统一映射到 `Result<T>`（不可降级）。** 契约可为每种 `data` 定义具体响应 schema（如 `GoalDetailVOResult`），只用于准确描述 HTTP 契约；生成的 Java 接口必须是 `ResponseEntity<Result<GoalDetailVO>> getGoalDetail(String goalId)`。
 
@@ -288,6 +288,6 @@ Blocked by: 14, 27, 28, 29
 
 ### 结案（2026-11-18 用户确认）
 
-本 ticket 产出：全局约定（第一轮）、页面聚合读取、动作 operation、Web 专属预览、MCP 工具清单、差异来源与 `allowedActions`（第二轮）、MCP 幂等、`202` 数据、多形态表达、空状态与设计对账要求（第三轮）、按渠道拆分 operation（第四轮）、[ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md)、[contracts/openapi.yaml](../../../contracts/openapi.yaml) 骨架与 [初步覆盖对照](../assets/api-coverage/initial-coverage.md)。按第一轮 Q1，其余 operation 由 [契约生成探针](47-contract-codegen-probe.md) 之后的五个模块契约 ticket 写入。
+本 ticket 产出：全局约定（第一轮）、页面聚合读取、动作 operation、Web 专属预览、MCP 工具清单、差异来源与 `allowedActions`（第二轮）、MCP 幂等、`202` 数据、多形态表达、空状态与设计对账要求（第三轮）、按渠道拆分 operation（第四轮）、[ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md)、[docs/contracts/openapi.yaml](../../../docs/contracts/openapi.yaml) 骨架与 [初步覆盖对照](../assets/api-coverage/initial-coverage.md)。按第一轮 Q1，其余 operation 由 [契约生成探针](47-contract-codegen-probe.md) 之后的五个模块契约 ticket 写入。
 
 **Unverified**（不因本 ticket 关闭而视为已验证）：全部生成器行为（由契约生成探针实测）；渠道权限与越权字段拒绝的实际效果；页面聚合读取的一致性快照；全部 Service 业务实现；字段级、交互级、状态级与权限覆盖。

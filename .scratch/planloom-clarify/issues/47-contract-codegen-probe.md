@@ -6,7 +6,7 @@ Blocked by: None
 
 ## Question
 
-AFK：在一次性的最小工程（`assets/contract-probe/`，`target/`、`node_modules/` 与生成产物不入库）中，用项目锁定版本的真实工具链，验证 [API 草案与 MCP 工具映射](15-api-draft.md) 第一轮与 [ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md) 的生成假设。最小契约以 [contracts/openapi.yaml](../../../contracts/openapi.yaml) 骨架为基础，另加覆盖各场景的样例 operation（只放探针工程内，不写回正式契约）。
+AFK：在一次性的最小工程（`assets/contract-probe/`，`target/`、`node_modules/` 与生成产物不入库）中，用项目锁定版本的真实工具链，验证 [API 草案与 MCP 工具映射](15-api-draft.md) 第一轮与 [ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md) 的生成假设。最小契约以 [docs/contracts/openapi.yaml](../../../docs/contracts/openapi.yaml) 骨架为基础，另加覆盖各场景的样例 operation（只放探针工程内，不写回正式契约）。
 
 版本基线：Java 25、Spring Boot `4.1.2`、`openapi-generator-maven-plugin` `7.27.0`（`spring`，`interfaceOnly`、`useSpringBoot4`、`useJackson3`、`documentationProvider=none`、`annotationLibrary=none`）、`jackson-databind-nullable` `0.2.13`、`openapi-request-validator-mockmvc` `3.0.0`；`orval` `8.48.0`（`override.query.version: 5`）、`@tanstack/react-query` `5.107.1`、`zod` `4.6.7`、`@redocly/cli` `2.78.0`、`@modelcontextprotocol/server` `2.4.0`。npm 版本按官方 registry 核对（`--registry https://registry.npmjs.org`）。
 

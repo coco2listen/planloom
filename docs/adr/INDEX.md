@@ -9,7 +9,7 @@
 - [组件层采用 shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 是唯一主题来源](0003-ui-component-layer-and-token-chain.md)：决定前端组件层采用 shadcn/ui（Radix）+ Tailwind v4，以 OpenPencil 导出的 token 为唯一主题来源，只做浅色主题并以 PingFang SC 为唯一字体族。
 - [日计划缩略时间轴自研，不引入日历库](0004-self-built-mini-timeline.md)：决定 day-plan 的比例缩略时间轴自研、按业务日实际时长定位且不引入 FullCalendar 等日历库。
 - [后端采用 Spring Boot 4.1 + Java 25 + SQLite + MyBatis-Plus，数据库在运行期初始化](0005-backend-runtime-and-persistence.md)：决定后端技术栈、业务数据访问统一用 MyBatis-Plus，以及路由数据源实现 `/setup` 后免重启的读写分池与 BUSY 处理。
-- [`contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担](0006-openapi-contract-and-toolchain.md)：决定 OpenAPI 3.1 受限子集、openapi-generator + orval + Redocly + oasdiff 工具链与冻结标准。
+- [`docs/contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担](0006-openapi-contract-and-toolchain.md)：决定 OpenAPI 3.1 受限子集、openapi-generator + orval + Redocly + oasdiff 工具链与冻结标准。
 - [前端配套采用 TanStack Router/Query、React Hook Form + Zod、date-fns 与 Recharts](0007-frontend-supporting-libraries.md)：决定前端路由、服务端状态、表单、日期与图表库及其使用边界。
 - [本地服务由 launchd 管理，只监听 127.0.0.1，快照原子替换](0008-local-service-launchd-and-request-protection.md)：决定服务进程管理、本机文件布局、Java 路径、Spring Security 请求防护与快照写入方式。
 - [MCP 用 TypeScript + stdio，Skill 与 MCP 通过独立安装器快捷安装](0009-skill-and-mcp-distribution.md)：决定 MCP 传输、Skill 源目录与安装方式、安装器约束及只用 Codex 验收。

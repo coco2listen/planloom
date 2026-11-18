@@ -6,7 +6,7 @@ Blocked by: 49
 
 ## Question
 
-按 [API 草案与 MCP 工具映射](15-api-draft.md) 的全局约定、MCP 工具清单与读取模型，以及 [契约生成探针](47-contract-codegen-probe.md) 的结论，在 [contracts/openapi.yaml](../../../contracts/openapi.yaml) 中写出 `schedule`、`rule`、`repetition` 模块的全部 operation、请求与响应 schema、错误码与 `x-mcp-tool` 映射。写入接口与错误码依据 [数据库设计](14-database-design.md) 与业务规则 ticket；读取接口按已定稿页面设计的数据需求设计（页面 ticket 的 Answer 中「本页的数据需求」）。涉及页面：`schedule`、`rules`，以及各页的复习序列与达标入口。各模块 ticket 串行修改同一契约文件，公共 schema 的改动在 ticket 中记录。
+按 [API 草案与 MCP 工具映射](15-api-draft.md) 的全局约定、MCP 工具清单与读取模型，以及 [契约生成探针](47-contract-codegen-probe.md) 的结论，在 [docs/contracts/openapi.yaml](../../../docs/contracts/openapi.yaml) 中写出 `schedule`、`rule`、`repetition` 模块的全部 operation、请求与响应 schema、错误码与 `x-mcp-tool` 映射。写入接口与错误码依据 [数据库设计](14-database-design.md) 与业务规则 ticket；读取接口按已定稿页面设计的数据需求设计（页面 ticket 的 Answer 中「本页的数据需求」）。涉及页面：`schedule`、`rules`，以及各页的复习序列与达标入口。各模块 ticket 串行修改同一契约文件，公共 schema 的改动在 ticket 中记录。
 
 ## Comments
 
