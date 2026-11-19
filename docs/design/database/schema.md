@@ -501,6 +501,7 @@ erDiagram
 ### 4.7 待确认变更
 
 - `pending_change` 单表；`change_type` 对应 Java `record`，反序列化后按类型做完整字段与业务校验；Service 校验 `target_type`/`target_id` 指向真实对象。
+- 新建长期规则（[契约草案：schedule、rule 与 repetition](../../../.scratch/planloom-clarify/issues/50-contract-schedule-rule.md) 第一轮 Q5）：`RULE_CREATE` 提议在确认前没有目标对象，`target_id` 为 NULL，载荷含完整的规则正文与范围；确认时在同一事务内重新校验并创建规则，写入 `target_id`；拒绝、失效或被取代时不留下规则。SQLite 唯一索引中 NULL 互不相等，多条新规则提议不会被当作同一主目标对象。
 - 每个主目标对象最多一条 `PENDING`（部分唯一索引）；取代时旧提议转 `SUPERSEDED` 与新提议创建同一事务。
 - 确认时在同一事务中重新检查 `bound_versions`、目标与相关对象状态及业务约束；实际影响与 `preview` 有实质差异时转 `INVALIDATED` 并记录原因，须重新提议并生成新预览。业务写入与状态更新同一事务。
 - 取消目标或里程碑（同上 ticket 结案后修正，按已定稿画板）：在取消的同一写事务内，以该目标及其里程碑（取消里程碑时为该里程碑）为主目标对象的 `PENDING` 变更逐条校验并转为 `INVALIDATED`，失效原因为目标或里程碑已取消；Web 直接取消与确认 `GOAL_CANCEL` 变更都适用。
@@ -1689,7 +1690,7 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `target_type` | TEXT | 是 |  | `CHECK target_type IN ('GOAL', 'MILESTONE', 'TASK', 'RULE')` |  |
-| `target_id` | INTEGER | 是 |  |  | 多态引用，服务层校验 |
+| `target_id` | INTEGER |  |  |  | 多态引用，服务层校验；只有尚未确认的 `RULE_CREATE` 为 NULL，确认时写入新规则 ID |
 | `change_type` | TEXT | 是 |  |  | 每种对应一个 Java `record`，反序列化后做完整校验 |
 | `payload` | TEXT | 是 |  |  | 拟执行的结构化变更（JSON） |
 | `preview` | TEXT | 是 |  |  | 服务端生成的前后值与关联影响（JSON） |
@@ -1711,6 +1712,7 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 - `CHECK (invalid_reason IS NULL OR status = 'INVALIDATED')`
 - `CHECK (reject_reason IS NULL OR status = 'REJECTED')`
 - `CHECK (status <> 'INVALIDATED' OR invalid_reason IS NOT NULL)`
+- `CHECK (target_id IS NOT NULL OR (change_type = 'RULE_CREATE' AND target_type = 'RULE' AND status <> 'APPLIED'))`
 - 索引 `INDEX ix_pending_change_target ON pending_change (target_type, target_id, created_at)`
 - 索引 `UNIQUE INDEX uq_pending_change_pending ON pending_change (target_type, target_id) WHERE status = 'PENDING'`
 
@@ -1827,8 +1829,9 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 
 - Flyway `12.4.0` + `sqlite-jdbc` `3.53.4.0` 经探针副本 `/setup` 加载完整 DDL：49 张表、73 个索引、33 个触发器，触发器体完整，`PRAGMA foreign_key_check` 为空，重叠触发器生效。
   2026-11-18 新增的 `draft_revision.capacity_*` 列与 CHECK 已用同一锁定版本重新经 Flyway 加载：49 张表、73 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空，三态 CHECK 拒绝非法组合。
-  2026-11-18 [契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第一轮新增的 `task_dependency.unmet_reason*` 与 `uq_outcome_evidence_current`（74 个索引）只经 `sqlite3` 验证，尚未重新经 Flyway 加载（Unverified，随该 ticket 第二轮执行）。
-- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 97 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录。
+  2026-11-18 [契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第一轮新增的 `task_dependency.unmet_reason*` 与 `uq_outcome_evidence_current`（74 个索引）已在该 ticket 第二轮经 Flyway 重新加载验证。
+  [契约草案：schedule、rule 与 repetition](../../../.scratch/planloom-clarify/issues/50-contract-schedule-rule.md) 第一轮把 `pending_change.target_id` 改为可空（只限未确认的 `RULE_CREATE`），已在该 ticket 第二轮经 Flyway 重新加载验证。
+- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 101 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；`RULE_CREATE` 未确认时可无目标、确认后必须有目标；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录。
 - `java.time` 执行的作息例外锚定解析示意 [exception-anchor.jsh](../../../.scratch/planloom-clarify/assets/schema-checks/exception-anchor.jsh)：只改时区、日界提前与推后通过；首段、末段无效与越界被检出；内部缺口、重叠、锚定位置错误、无效显式偏移被检出；单时段全天在改日界与时区后通过；夏令时开始日（23 小时，内部时刻落在 Gap）与结束日（25 小时，重复时刻用显式偏移区分）通过。这是算法示意，不是 Service 实现。
 - 第一轮：雪花 ID 存取、`Instant`/`LocalDate`/`LocalTime` 往返、空 `@Transactional` 即持有写锁、各数据源外键开启、约束违例经 Spring + MyBatis 后的异常形态。
 

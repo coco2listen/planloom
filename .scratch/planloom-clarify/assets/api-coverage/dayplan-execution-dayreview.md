@@ -52,9 +52,9 @@
 | day-plan | 快捷反馈勾选与取消勾选 | 新增；取消勾选即作废 | `createQuickFeedback`、`voidQuickFeedback` | `CreateQuickFeedbackDTO`、`QuickFeedbackVO` | 已覆盖 |
 | day-plan | 「快捷反馈互斥提示」：「保留『时间不够』」「改为『时间太长』」 | 原子替换，绑定被替换项与版本 | `createQuickFeedback`（`replaces`） | `QuickFeedbackReplacementDTO`；`QUICK_FEEDBACK_EXCLUSIVE` + `conflictingQuickFeedback` | 已覆盖 |
 | day-plan | 「同字段冲突 处置意愿」：「保留当前值：延期 · 11月16日 14:12 · AI 经 MCP」「使用你的修改」 | 字段级冲突，每个字段带最后一次变更 | `updatePlanItemExecution` | `VersionConflict` / `VersionConflictField`（`FieldValue.disposition`、`lastChange`） | 已覆盖 |
-| day-plan | 「复习计划项 范围与按轮确认」「本轮已确认达标」「撤销达标」 | 锁定范围、完成标准、轮次、同轮计划项、达标状态；确认与撤销 | 读取：`getDayPlan`；动作：`confirmRepetitionRound`、`undoRepetitionRound`（ticket 50） | `ReviewRoundVO`；`allowedActions` 含 `CONFIRM_REVIEW_PASS`、`UNDO_REVIEW_PASS` | 读取已覆盖；动作为他模块 |
+| day-plan | 「复习计划项 范围与按轮确认」「本轮已确认达标」「撤销达标」 | 锁定范围、完成标准、轮次、同轮计划项、达标状态；确认与撤销 | 读取：`getDayPlan`；动作：`confirmReviewPass`、`undoReviewPass`（ticket 50） | `ReviewRoundVO`；`allowedActions` 含 `CONFIRM_REVIEW_PASS`、`UNDO_REVIEW_PASS` | 读取已覆盖；动作为他模块 |
 | day-plan | 「生活计划项」：「可选记录」，详情只有状态、时段、备注；「共 8 项（含生活计划项 1）」 | 类型与可编辑字段 | `getDayPlan` | `kind: LIFE`、`title`（作息活动名）、`statusCounts.lifeItemCount`；其他字段返回 `FIELD_NOT_APPLICABLE` | 已覆盖（`title` 的派生方式见「待对账事项」1） |
-| day-plan | 「记录计划外活动」「记录计划外活动 标记为复习」（复习序列与轮次） | 新建计划外活动；可选的复习序列 | `createUnplannedActivity`；序列选项来自 `listDueRepetitions`（ticket 50） | `CreateUnplannedActivityDTO` → `UnplannedActivityVO` | 已覆盖；序列选项为他模块 |
+| day-plan | 「记录计划外活动」「记录计划外活动 标记为复习」（复习序列与轮次） | 新建计划外活动；可选的复习序列 | `createUnplannedActivity`；序列选项来自 `listDueReviewRounds`（ticket 50） | `CreateUnplannedActivityDTO` → `UnplannedActivityVO` | 已覆盖；序列选项为他模块 |
 | day-plan | 「计划外活动详情 未关联任务」：「关联任务后才能记录处置意愿」、编辑名称/标签/关联任务、「作废计划外活动」 | 活动 PATCH、作废、禁用原因 | `updateUnplannedActivity`、`voidUnplannedActivity` | `UnplannedActivityVO.blockedActions`（`NOT_LINKED_TO_TASK`） | 已覆盖 |
 | day-plan | 「保存失败」「结果待核实」：保留输入、重试沿用原请求标识 | 幂等重放 | 全部写入 | `Idempotency-Key`；MCP 侧 `RESULT_UNVERIFIED` | 已覆盖 |
 | day-plan | 「服务不可用」「服务异常」「加载中」 | 连接失败、5xx、加载 | — | `Problem`（500） | 不需要接口：前端网络与加载状态 |
@@ -99,8 +99,8 @@
 | day-review | 「修正结束时刻」：「未保存：结束时刻须晚于开始时刻」 | 修正并停止 | `stopTimer` | `StopTimerDTO`（`endedAt`）；`INVALID_TIME_RANGE` | 已覆盖 |
 | day-review | 「记录计划外活动 与运行中计时重叠被拒绝」 | 重叠细节（运行中） | `createUnplannedActivity` | `SEGMENT_OVERLAP` + `SegmentConflict.state: RUNNING` | 已覆盖 |
 | day-review | 「计划外活动详情 复习待确认」「确认任务完成」 | 活动详情；任务完成 | `getDayReview`；`completeTask`、`previewTaskCompletion`（ticket 49） | `UnplannedActivityVO.allowedActions` 含 `COMPLETE_TASK` | 读取已覆盖；动作为他模块；弹窗缺口同设计缺口 1 |
-| day-review | 「计划外活动 复习已达标」「撤销达标」「承载有效复习达标，须先撤销达标才能作废」 | 达标状态；作废禁用 | `getDayReview`；`undoRepetitionRound`（ticket 50） | `ReviewRoundVO.passedAt`；`blockedActions`（`VOID` + `CARRIES_REVIEW_PASS`） | 已覆盖；动作为他模块 |
-| day-review | 「复习补确认被拒绝」早于到期日、颠倒轮次顺序、已达标 | 复习达标的错误码 | `confirmRepetitionRound`（ticket 50） | — | 他模块 |
+| day-review | 「计划外活动 复习已达标」「撤销达标」「承载有效复习达标，须先撤销达标才能作废」 | 达标状态；作废禁用 | `getDayReview`；`undoReviewPass`（ticket 50） | `ReviewRoundVO.passedAt`；`blockedActions`（`VOID` + `CARRIES_REVIEW_PASS`） | 已覆盖；动作为他模块 |
+| day-review | 「复习补确认被拒绝」早于到期日、颠倒轮次顺序、已达标 | 复习达标的错误码 | `confirmReviewPass`（ticket 50） | — | 他模块 |
 | day-review | 「同字段冲突 处置意愿」 | 同 day-plan | `updatePlanItemExecution`、`updateUnplannedActivity` | `VersionConflict` | 已覆盖 |
 | day-review | 计划项与计划外活动的执行反馈编辑 | 同 day-plan | `updatePlanItemExecution`、`updateUnplannedActivity` | 同 day-plan | 已覆盖 |
 | day-review | 「实际轨悬停 计划外」 | 执行时段 | `getDayReview` | `ExecutionSegmentVO` | 已覆盖 |

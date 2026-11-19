@@ -36,3 +36,9 @@ Blocked by: 15, 19, 47, 48, 49, 50, 51, 52
 - 来自 [契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第二轮（2026-11-18 用户决定）：覆盖对照 [goal-task-pendingchange-decision.md](../assets/api-coverage/goal-task-pendingchange-decision.md)。须在本 ticket 核对：
   1. 设计缺口：在第一轮所列缺口之外，goal-detail 还缺阶段与里程碑的永久删除入口；前端须按 `PendingChangeVO.status` 显示确认结果（200 也可能是 `INVALIDATED`）。
   2. 已确认（2026-11-18，ticket 49 结案后修正）：预览依据只计入直接写入对象的 ID 与版本，以及受影响对象中与本次操作相关的业务事实（含内部事实），间接关联对象的无关修改不使预览失效；`bound_versions` 规则暂不变。冻结验收须含：列出对象的无关修改不触发 `PREVIEW_OUTDATED`，直接写入对象的版本变化触发。
+- 来自 [契约草案：schedule、rule 与 repetition](50-contract-schedule-rule.md) 第一轮（2026-11-18 用户决定）：设计缺口：
+  1. rules 页缺少「新规则提议」（`RULE_CREATE`）的审核区与确认交互；
+  2. schedule 页缺少已停用活动标签的「恢复启用」入口（新增功能 `enableActivityTag`）。
+
+  另须核对：作息页的保存拆成周模板、作息设置、复习默认间隔三个 operation，前端按对象分别记录结果并允许部分成功。
+- 来自 [契约草案：schedule、rule 与 repetition](50-contract-schedule-rule.md) 第二轮（2026-11-18 用户决定）：覆盖对照 [schedule-rule-repetition.md](../assets/api-coverage/schedule-rule-repetition.md)。设计缺口沿用第一轮两项（新规则提议审核区、恢复启用活动标签入口）；Web 不新建规则，只审核 `RULE_CREATE` 提议。

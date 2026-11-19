@@ -891,7 +891,7 @@ CREATE INDEX ix_decision_dependency_depends_on ON decision_dependency (depends_o
 CREATE TABLE pending_change (
   id                    INTEGER PRIMARY KEY,
   target_type           TEXT    NOT NULL CHECK (target_type IN ('GOAL', 'MILESTONE', 'TASK', 'RULE')),
-  target_id             INTEGER NOT NULL,       -- 多态引用，服务层校验
+  target_id             INTEGER,                -- 多态引用，服务层校验；只有尚未确认的 RULE_CREATE 为 NULL，确认时写入新规则 ID
   change_type           TEXT    NOT NULL,       -- 每种对应一个 Java record
   payload               TEXT    NOT NULL,       -- 拟执行的结构化变更（JSON）
   preview               TEXT    NOT NULL,       -- 服务端生成的前后值与关联影响（JSON）
@@ -909,7 +909,8 @@ CREATE TABLE pending_change (
   CHECK ((status = 'PENDING') = (resolved_operation_id IS NULL)),
   CHECK (invalid_reason IS NULL OR status = 'INVALIDATED'),
   CHECK (reject_reason IS NULL OR status = 'REJECTED'),
-  CHECK (status <> 'INVALIDATED' OR invalid_reason IS NOT NULL)
+  CHECK (status <> 'INVALIDATED' OR invalid_reason IS NOT NULL),
+  CHECK (target_id IS NOT NULL OR (change_type = 'RULE_CREATE' AND target_type = 'RULE' AND status <> 'APPLIED'))
 );
 CREATE UNIQUE INDEX uq_pending_change_pending ON pending_change (target_type, target_id) WHERE status = 'PENDING';
 CREATE INDEX ix_pending_change_target ON pending_change (target_type, target_id, created_at);

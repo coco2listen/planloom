@@ -56,8 +56,8 @@
 | 标为已完成，并「同时确认任务完成」；计时运行时先停止 | 改执行状态，可以同时完成任务 | `updateExecutionStatus`、`completeTask` | — | **待定**（ticket 48、49）：一个事务，还是两次调用 |
 | 补录执行时段；与计划外活动重叠时提示 | 写入时段；重叠细节 | `createExecutionSegment` | `Problem.segmentConflicts` | 已规划（ticket 48） |
 | 执行反馈：快捷反馈（互斥）、估计进度、执行位置、问题、处置意愿、备注；普通清除 | 执行层 PATCH | `updatePlanItemExecution`（Web；MCP 用 `updatePlanItemDisposition`，第四轮 Q30） | — | 已规划（ticket 48） |
-| 记录、编辑、作废计划外活动；关联任务；标记为复习（序列与轮次） | 计划外活动写入；复习序列选项 | `createUnplannedActivity`、`updateUnplannedActivity`、`voidUnplannedActivity`、`listDueRepetitions` | — | 已规划（ticket 48、50） |
-| 确认复习达标、撤销达标；同一轮多个计划项 | 达标动作 | `confirmRepetitionRound`、`undoRepetitionRound` | — | 已规划（ticket 50） |
+| 记录、编辑、作废计划外活动；关联任务；标记为复习（序列与轮次） | 计划外活动写入；复习序列选项 | `createUnplannedActivity`、`updateUnplannedActivity`、`voidUnplannedActivity`、`listDueReviewRounds` | — | 已规划（ticket 48、50） |
+| 确认复习达标、撤销达标；同一轮多个计划项 | 达标动作 | `confirmReviewPass`、`undoReviewPass` | — | 已规划（ticket 50） |
 | 生活计划项可选记录、固定占用悬停说明 | 聚合中的标记 | `getDayPlan` | `DayPlanItemVO`、`ScheduleTrackSegmentVO` | 骨架已有（ticket 48） |
 | 打开任务详情、编辑当日作息例外、前往作息配置、开始复盘 | 导航 | — | — | 不需要接口 |
 
@@ -83,7 +83,7 @@
 | 复盘状态（未确认、已确认、确认后有更新）、待核对提醒、四口径概况、计划与实际对比、计划外活动、过去业务日、没有正式计划 | 复盘聚合 | `getDayReview` | `DayReviewVO` | 已规划（ticket 48） |
 | 确认复盘弹窗（当前记录与待核对数） | 动作 | `confirmDayReview` | — | 已规划（ticket 48） |
 | 修正结束时刻；与运行中计时重叠时被拒绝 | 修正与冲突细节（已结束或运行中） | `correctTimerEnd`、`createUnplannedActivity` | `Problem.segmentConflicts` | 已规划（ticket 48） |
-| 计划外活动详情：确认任务完成、复习达标及其校验错误（早于到期、轮次颠倒、同轮重复）、承载达标时不能作废 | 动作与错误码 | `completeTask`、`confirmRepetitionRound`、`voidUnplannedActivity` | `Problem` | 已规划（ticket 49、50、48） |
+| 计划外活动详情：确认任务完成、复习达标及其校验错误（早于到期、轮次颠倒、同轮重复）、承载达标时不能作废 | 动作与错误码 | `completeTask`、`confirmReviewPass`、`voidUnplannedActivity` | `Problem` | 已规划（ticket 49、50、48） |
 
 ## day-versions（8 张）
 
@@ -105,7 +105,7 @@
 | 永久删除预览、被拒绝、成功 | 删除预览与删除 | `previewTaskDeletion`、`deleteTask` | `DeletionResultVO` | 已规划（ticket 49） |
 | 更正历史归属（区间、原目标、新目标、影响预览） | Web 直接执行时先预览；MCP 生成待确认变更 | `previewTaskAttributionCorrection`、`correctTaskAttributionHistory` | — | 已规划（ticket 49） |
 | 修改属性、完成标准与执行详情、「需要复习」 | PATCH | `updateTaskDetails`（Web；MCP 用 `updateTask`，第四轮 Q30） | — | 已规划（ticket 49） |
-| 复习序列：调整剩余间隔、暂停复习、恢复复习，以及已结束、已作废的序列 | 动作 | `updateRepetitionIntervals`、`pauseRepetitionSeries`、`resumeRepetitionSeries` | — | 已规划（ticket 50，Web 专属） |
+| 复习序列：调整剩余间隔、暂停复习、恢复复习，以及已结束、已作废的序列 | 动作 | `updateReviewSequenceIntervals`、`pauseReviewSequence`、`resumeReviewSequence` | — | 已规划（ticket 50，Web 专属） |
 | 「查看当日」、从日计划进入的面包屑 | 导航 | — | — | 不需要接口 |
 
 ## task-list（22 张）

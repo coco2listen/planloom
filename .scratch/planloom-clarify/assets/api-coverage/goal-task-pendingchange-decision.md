@@ -53,7 +53,7 @@
 | task-detail | 目标归属与可排程（路径有效性、复习可排程、不参与排程、两条路径都无效） | 归属与可排程 | `getTaskDetail` | `attributions`、`schedulability` | 已覆盖 |
 | task-detail | 子任务（已完成 1/3）、前置与后续任务、依赖已取消、已记录的未满足原因 | 关系 | `getTaskDetail` | `subtasks`、`predecessors`、`successors` | 已覆盖 |
 | task-detail | 执行历史（按日期、计划项与计划外活动、时段、反馈、查看当日） | 近期历史；完整历史分页 | `getTaskDetail`、`listTaskExecutionHistory` | `TaskExecutionDayVO` | 已覆盖（设计缺入口：加载更多） |
-| task-detail | 复习：需要复习、复习序列五轮、暂停、恢复、调整剩余间隔、已结束、已作废 | 序列读取；序列动作 | `getTaskDetail`；`pauseRepetitionSeries` 等 | `ReviewSequenceVO` | 读取已覆盖；动作为他模块（ticket 50） |
+| task-detail | 复习：需要复习、复习序列五轮、暂停、恢复、调整剩余间隔、已结束、已作废 | 序列读取；序列动作 | `getTaskDetail`；`pauseReviewSequence` 等 | `ReviewSequenceVO` | 读取已覆盖；动作为他模块（ticket 50） |
 | task-detail | 确认任务完成弹窗：完成标准、待办子任务、锁定与复习开启、确认中与失败 | 预览与执行 | `previewTaskCompletion`、`completeTask` | `TaskCompletionPreviewVO` | 已覆盖 |
 | task-detail | 撤销完成确认：复习序列作废、后续任务依赖重新变为不满足 | 预览与执行 | `previewTaskCompletionUndo`、`undoTaskCompletion` | `TaskCompletionUndoPreviewVO` | 已覆盖 |
 | task-detail | 永久删除被拒绝、删除预览 | 删除预览与删除 | `previewTaskDeletion`、`deleteTask` | `TaskDeletionPreviewVO` | 已覆盖 |

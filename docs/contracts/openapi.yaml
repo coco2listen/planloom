@@ -7125,6 +7125,1858 @@ paths:
         - GRAPH_INVALID
         '500':
         - INTERNAL_ERROR
+  /api/schedule:
+    get:
+      tags:
+      - schedule
+      operationId: getSchedulePage
+      summary: 读取作息页聚合数据
+      description: Schedule page aggregate for one selected business date (default today). Never writes or pins business days.
+      security:
+      - {}
+      parameters:
+      - name: date
+        in: query
+        required: false
+        description: Selected business date for the effective schedule and budget; default today.
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchedulePageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/effective:
+    get:
+      tags:
+      - schedule
+      operationId: getEffectiveSchedule
+      summary: 读取有效作息与可分配预算
+      description: Effective schedule and allocatable budget per business date, inclusive from..to, at most 31 business dates (e.g. 11-01..12-01). Missing bound, bad format, from after to or a longer range is 400. Unpinned dates use the configuration history without writing (ADR 0001).
+      x-mcp-tool: get_effective_schedule
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: from
+        in: query
+        required: true
+        description: First business date, inclusive.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        description: Last business date, inclusive; at most 30 days after from.
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveScheduleVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/versions:
+    get:
+      tags:
+      - schedule
+      operationId: listScheduleVersions
+      summary: 读取作息配置历史
+      description: Week template versions, pending first, then newest effective first.
+      security:
+      - {}
+      parameters:
+      - $ref: '#/components/parameters/HistoryBefore'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekTemplateVersionPageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/versions/{versionId}:
+    get:
+      tags:
+      - schedule
+      operationId: getScheduleVersion
+      summary: 读取一个周模板版本
+      description: Read-only snapshot of one version.
+      security:
+      - {}
+      parameters:
+      - $ref: '#/components/parameters/VersionId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekTemplateVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/week-template/preview:
+    post:
+      tags:
+      - schedule
+      operationId: previewWeekTemplate
+      summary: 预览周模板修改
+      description: 'Web-only effect preview: changes per weekday, first effective dates and budget deltas; returns previewBasis.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeekTemplateDraftDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekTemplatePreviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - WEEK_TEMPLATE_CHANGED
+        '422':
+        - SCHEDULE_COVERAGE_INVALID
+        - DATE_NOT_OPEN
+        - ACTIVITY_TAG_UNAVAILABLE
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/week-template:
+    put:
+      tags:
+      - schedule
+      operationId: saveWeekTemplate
+      summary: 保存周模板
+      description: Creates the pending version (201) or modifies the existing pending one (200); at most one pending version, effective versions are never modified. Checks the editing base, the pending count, the effective state and the coverage in the same write transaction (ticket 50 Q2, Q3).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveWeekTemplateDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekTemplateVersionVOResult'
+        '201':
+          description: A new pending version was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekTemplateVersionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - WEEK_TEMPLATE_CHANGED
+        - PREVIEW_OUTDATED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - SCHEDULE_COVERAGE_INVALID
+        - DATE_NOT_OPEN
+        - ACTIVITY_TAG_UNAVAILABLE
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/exceptions:
+    post:
+      tags:
+      - schedule
+      operationId: createScheduleException
+      summary: 新建作息例外
+      description: Whole-day replacement for today or a future date, effective immediately; does not pin the business day. Prefill from getEffectiveSchedule.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleExceptionDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleExceptionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - SCHEDULE_EXCEPTION_EXISTS
+        - SCHEDULE_NOT_CONFIGURED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - SCHEDULE_COVERAGE_INVALID
+        - DATE_NOT_OPEN
+        - INVALID_LOCAL_TIME
+        - ACTIVITY_TAG_UNAVAILABLE
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/exceptions/{exceptionId}:
+    put:
+      tags:
+      - schedule
+      operationId: updateScheduleException
+      summary: 修改作息例外
+      description: Replaces all slots; today and future dates only.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/ExceptionId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScheduleExceptionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleExceptionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - SCHEDULE_COVERAGE_INVALID
+        - DATE_NOT_OPEN
+        - INVALID_LOCAL_TIME
+        - ACTIVITY_TAG_UNAVAILABLE
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+    delete:
+      tags:
+      - schedule
+      operationId: deleteScheduleException
+      summary: 删除作息例外
+      description: The date returns to the week template; today and future dates only. Not a permanent deletion of business history (schema.md 4.8).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/ExceptionId'
+      - $ref: '#/components/parameters/BaseVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        '500':
+        - INTERNAL_ERROR
+  /api/activity-tags:
+    get:
+      tags:
+      - schedule
+      operationId: listActivityTags
+      summary: 读取活动标签
+      description: Built-in tags first. includeDisabled defaults to false.
+      x-mcp-tool: list_activity_tags
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ActivityTagCategory'
+      - name: includeDisabled
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTagListVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+    post:
+      tags:
+      - schedule
+      operationId: createActivityTag
+      summary: 新建活动标签
+      description: Custom tags only; the category is fixed after creation.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateActivityTagDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTagVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - ACTIVITY_TAG_NAME_TAKEN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/activity-tags/{tagId}:
+    patch:
+      tags:
+      - schedule
+      operationId: updateActivityTag
+      summary: 修改活动标签
+      description: Name and color of custom tags; includeInPlan of LIFE tags.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/ActivityTagId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateActivityTagDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTagVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - ACTIVITY_TAG_NAME_TAKEN
+        - FIELD_LOCKED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/activity-tags/{tagId}/disable:
+    post:
+      tags:
+      - schedule
+      operationId: disableActivityTag
+      summary: 停用活动标签
+      description: 'Checks references in the same write transaction: the current week template, the pending version and today-or-future exceptions block it (409 ACTIVITY_TAG_IN_USE with the typed list). History, past configuration and plans never block.'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/ActivityTagId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTagVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - ACTIVITY_TAG_IN_USE
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/activity-tags/{tagId}/enable:
+    post:
+      tags:
+      - schedule
+      operationId: enableActivityTag
+      summary: 恢复启用活动标签
+      description: Restores the same id, name and category (ticket 50 Q7); an enabled tag with the same name is 409, never merged or renamed.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/ActivityTagId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTagVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - ACTIVITY_TAG_NAME_TAKEN
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/schedule/settings:
+    patch:
+      tags:
+      - schedule
+      operationId: updateScheduleSettings
+      summary: 修改作息设置
+      description: Focus and rest minutes and the research advice switch; effective immediately, conflicts re-judged when read (06 Q15.5).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScheduleSettingsDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSettingsVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/rules:
+    get:
+      tags:
+      - rule
+      operationId: listRules
+      summary: 读取规则
+      description: 'Page use (no date): active and expired rules, plus disabled ones when includeDisabled. Planning use (date given): only rules in effect on that business date: not disabled, date range absent or containing the date (inclusive), and goal set empty on purpose (GLOBAL) or intersecting goalIds; GOAL_SCOPE_EMPTIED rules never match. Without goalIds every rule in effect on the date is returned. goalIds without date, or includeDisabled with date, is 400. Each rule once; no priority, conflict analysis or arbitration (06 Q6). statusCounts ignores filters.'
+      x-mcp-tool: list_rules
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: includeDisabled
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: date
+        in: query
+        required: false
+        description: Business date for planning use.
+        schema:
+          type: string
+          format: date
+      - name: goalIds
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: Planning use only, with date.
+        schema:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          minItems: 1
+          uniqueItems: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleListVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+    post:
+      tags:
+      - rule
+      operationId: createRule
+      summary: 新建规则
+      description: 'MCP only (ticket 50 Q9). With a date range: a temporary rule is created (201 APPLIED). Without one: a long-term rule needs confirmation, so a RULE_CREATE pending change is created (202) and no rule exists until it is applied.'
+      x-mcp-tool: create_rule
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRuleDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '202':
+          description: Pending change created; must be confirmed on Web (code PENDING_CHANGE_CREATED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - PENDING_CHANGE_RESOLVED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - RULE_SCOPE_INVALID
+        - REFERENCE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}:
+    patch:
+      tags:
+      - rule
+      operationId: updateRuleText
+      summary: 修改规则正文
+      description: Ordinary write for both channels; a new version and a body field revision.
+      x-mcp-tool: update_rule_text
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRuleTextDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}/scope/preview:
+    post:
+      tags:
+      - rule
+      operationId: previewRuleScopeChange
+      summary: 预览调整规则适用范围
+      description: Web-only preview.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleScopeDraftDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleScopePreviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '422':
+        - RULE_SCOPE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}/scope:
+    put:
+      tags:
+      - rule
+      operationId: changeRuleScope
+      summary: 调整规则适用范围
+      description: 'Major operation: Web executes after preview (200), MCP creates a RULE_SCOPE_CHANGE pending change (202). Replaces the goal set and date range.'
+      x-mcp-tool: change_rule_scope
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeRuleScopeDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '202':
+          description: Pending change created; must be confirmed on Web (code PENDING_CHANGE_CREATED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        - PENDING_CHANGE_EXISTS
+        - PREVIEW_OUTDATED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - RULE_SCOPE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}/disable/preview:
+    post:
+      tags:
+      - rule
+      operationId: previewRuleDisable
+      summary: 预览停用规则
+      description: Web-only preview.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleStatusPreviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}/disable:
+    post:
+      tags:
+      - rule
+      operationId: disableRule
+      summary: 停用规则
+      description: Major operation; disabled_reason USER. Web 200, MCP 202 (RULE_DISABLE).
+      x-mcp-tool: disable_rule
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MajorActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '202':
+          description: Pending change created; must be confirmed on Web (code PENDING_CHANGE_CREATED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        - PENDING_CHANGE_EXISTS
+        - PREVIEW_OUTDATED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}/enable/preview:
+    post:
+      tags:
+      - rule
+      operationId: previewRuleEnable
+      summary: 预览恢复规则
+      description: Web-only preview.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnableRuleDraftDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleStatusPreviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '422':
+        - RULE_SCOPE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/rules/{ruleId}/enable:
+    post:
+      tags:
+      - rule
+      operationId: enableRule
+      summary: 恢复规则
+      description: Major operation; restores with current content and scope. A GOAL_SCOPE_EMPTIED rule must get at least one goal in the same transaction and never becomes global (06 Q26.4). Web 200, MCP 202 (RULE_ENABLE).
+      x-mcp-tool: enable_rule
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/RuleId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnableRuleDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '202':
+          description: Pending change created; must be confirmed on Web (code PENDING_CHANGE_CREATED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWriteOutcomeVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        - PENDING_CHANGE_EXISTS
+        - PREVIEW_OUTDATED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - RULE_SCOPE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/review-rounds/due:
+    get:
+      tags:
+      - repetition
+      operationId: listDueReviewRounds
+      summary: 读取到期的复习轮次
+      description: Current rounds of ACTIVE sequences whose due date is not after date, with review schedulability and reasons (06 Q19).
+      x-mcp-tool: list_due_review_rounds
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: date
+        in: query
+        required: true
+        description: Business date.
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueReviewRoundListVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/review-sequences/{sequenceId}/rounds/{round}/pass:
+    post:
+      tags:
+      - repetition
+      operationId: confirmReviewPass
+      summary: 确认复习达标
+      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/Round'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmReviewPassDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - REVIEW_SEQUENCE_NOT_ACTIVE
+        - REVIEW_ROUND_NOT_CURRENT
+        - REVIEW_ROUND_ALREADY_PASSED
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - REVIEW_NOT_DUE
+        - REVIEW_ROUND_ORDER
+        - REFERENCE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/review-sequences/{sequenceId}/rounds/{round}/pass/undo:
+    post:
+      tags:
+      - repetition
+      operationId: undoReviewPass
+      summary: 撤销复习达标
+      description: Web only. Only the latest valid pass; allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. PAUSED stays PAUSED; ENDED becomes ACTIVE. Keeps the pass row (revoked_at) and recomputes later due dates in the same transaction.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/Round'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - REVIEW_SEQUENCE_NOT_ACTIVE
+        - LATER_ROUND_PASSED
+        - REVIEW_ROUND_NOT_PASSED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/review-sequences/{sequenceId}/pause:
+    post:
+      tags:
+      - repetition
+      operationId: pauseReviewSequence
+      summary: 暂停复习
+      description: Web only; from ACTIVE.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/review-sequences/{sequenceId}/resume:
+    post:
+      tags:
+      - repetition
+      operationId: resumeReviewSequence
+      summary: 恢复复习
+      description: Web only; from PAUSED. Continues the current round without catching up overdue rounds (06 Q25).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/review-sequences/{sequenceId}/intervals:
+    patch:
+      tags:
+      - repetition
+      operationId: updateReviewSequenceIntervals
+      summary: 调整剩余复习间隔
+      description: Web only; rounds without a valid pass of ACTIVE or PAUSED sequences. Later due dates are recomputed.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReviewIntervalsDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - FIELD_LOCKED
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/repetition/settings:
+    patch:
+      tags:
+      - repetition
+      operationId: updateRepetitionSettings
+      summary: 修改复习默认间隔
+      description: Web only; applies to sequences started later.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRepetitionSettingsDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepetitionSettingsVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
 components:
   securitySchemes:
     csrfHeader:
@@ -7308,6 +9160,49 @@ components:
       schema:
         type: string
         pattern: ^[0-9]{1,19}$
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    ExceptionId:
+      name: exceptionId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    ActivityTagId:
+      name: tagId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    RuleId:
+      name: ruleId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    SequenceId:
+      name: sequenceId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    Round:
+      name: round
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 5
   responses:
     Unauthorized:
       description: An MCP bearer token was sent but is invalid (MCP_TOKEN_INVALID). Never falls back to the Web channel.
@@ -10073,7 +11968,11 @@ components:
       - ROUTE_CHANGE
       - PHASE_SWITCH
       - TASK_ATTRIBUTION_CORRECTION
-      description: Rule change types are appended by ticket 50.
+      - RULE_CREATE
+      - RULE_SCOPE_CHANGE
+      - RULE_DISABLE
+      - RULE_ENABLE
+      description: RULE_CREATE has no target before it is applied (ticket 50 Q5).
     PendingChangeAction:
       type: string
       enum:
@@ -11562,6 +13461,7 @@ components:
           format: date-time
     PendingChangeTargetVO:
       type: object
+      description: Main target object. A RULE_CREATE proposal has no target before it is applied; id is then null and is never invented (ticket 50 Q5).
       required:
       - type
       - id
@@ -11571,13 +13471,16 @@ components:
         type:
           $ref: '#/components/schemas/PendingChangeTargetType'
         id:
-          type: string
+          type:
+          - string
+          - 'null'
           pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
+          description: Snowflake id as a decimal string; null only for a RULE_CREATE proposal not yet applied, set to the new rule id when applied.
         name:
           type:
           - string
           - 'null'
+          description: Resolved when read; for a not yet applied RULE_CREATE, the proposed rule body.
         deleted:
           type: boolean
     PendingChangeBlockedActionVO:
@@ -11696,6 +13599,14 @@ components:
           $ref: '#/components/schemas/PhaseSwitchPreviewVO'
         taskAttributionCorrection:
           $ref: '#/components/schemas/AttributionCorrectionPreviewVO'
+        ruleCreate:
+          $ref: '#/components/schemas/RuleCreatePreviewVO'
+        ruleScopeChange:
+          $ref: '#/components/schemas/RuleScopePreviewVO'
+        ruleDisable:
+          $ref: '#/components/schemas/RuleStatusPreviewVO'
+        ruleEnable:
+          $ref: '#/components/schemas/RuleStatusPreviewVO'
     PendingChangePageVO:
       type: object
       required:
@@ -14028,6 +15939,1712 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DecisionVO'
+    WeekTemplateVersionState:
+      type: string
+      enum:
+      - CURRENT
+      - PENDING
+      - PAST
+    EffectiveScheduleSource:
+      type: string
+      enum:
+      - WEEK_TEMPLATE
+      - EXCEPTION
+      - NOT_CONFIGURED
+    CoverageIssueKind:
+      type: string
+      enum:
+      - GAP
+      - OVERLAP
+    ColorKey:
+      type: string
+      enum:
+      - study
+      - review
+      - practice
+      - work
+      - planning
+      - meal
+      - exercise
+      - sleep
+      - rest
+      - free
+      description: One of the ten color/label-* tokens; custom tags reuse them (ticket 36).
+    ActivityTagAction:
+      type: string
+      enum:
+      - UPDATE
+      - DISABLE
+      - ENABLE
+    ScheduleAction:
+      type: string
+      enum:
+      - SAVE_WEEK_TEMPLATE
+      - CREATE_EXCEPTION
+    ScheduleBlockReason:
+      type: string
+      enum:
+      - SCHEDULE_NOT_CONFIGURED
+    RuleStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - DISABLED
+    RuleDisplayStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - EXPIRED
+      - DISABLED
+      description: EXPIRED is derived from the date range and the current business date; the rule stays ACTIVE (06 Q5.3).
+    RuleDisabledReason:
+      type: string
+      enum:
+      - USER
+      - GOAL_SCOPE_EMPTIED
+    RuleScopeKind:
+      type: string
+      enum:
+      - GLOBAL
+      - LONG_TERM
+      - TEMPORARY
+      - GOAL_SCOPE_EMPTIED
+      description: 'GLOBAL: no goals and no dates on purpose. GOAL_SCOPE_EMPTIED: the goal set was emptied by permanent goal deletion; never shown or matched as global (06 Q26, ticket 50 Q10).'
+    RuleAction:
+      type: string
+      enum:
+      - UPDATE_TEXT
+      - CHANGE_SCOPE
+      - DISABLE
+      - ENABLE
+    RuleBlockReason:
+      type: string
+      enum:
+      - RULE_DISABLED
+    WeekTemplateSlotDTO:
+      type: object
+      required:
+      - weekday
+      - start
+      - end
+      - activityTagId
+      - fixedOccupied
+      additionalProperties: false
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday the slot starts on (1 = Monday).
+        start:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Local time HH:mm.
+        end:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: end <= start means the slot ends on the next local day.
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        activityName:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        fixedOccupied:
+          type: boolean
+    WeekTemplateDraftDTO:
+      type: object
+      description: The whole week template snapshot. Any change of the editing base returns 409 WEEK_TEMPLATE_CHANGED (ticket 50 Q3).
+      required:
+      - baseCurrentVersionId
+      - basePendingVersionId
+      - basePendingVersion
+      - effectiveFromDate
+      - slots
+      additionalProperties: false
+      properties:
+        baseCurrentVersionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+          description: Effective version the editor started from; null when the schedule is not configured.
+        basePendingVersionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+          description: Pending version the editor started from; null when there was none.
+        basePendingVersion:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        effectiveFromDate:
+          type: string
+          format: date
+          description: Not earlier than the next business date.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekTemplateSlotDTO'
+          minItems: 1
+    SaveWeekTemplateDTO:
+      type: object
+      description: Same as WeekTemplateDraftDTO plus the previewBasis from previewWeekTemplate.
+      required:
+      - baseCurrentVersionId
+      - basePendingVersionId
+      - basePendingVersion
+      - effectiveFromDate
+      - slots
+      - previewBasis
+      additionalProperties: false
+      properties:
+        baseCurrentVersionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+          description: Effective version the editor started from; null when the schedule is not configured.
+        basePendingVersionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+          description: Pending version the editor started from; null when there was none.
+        basePendingVersion:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        effectiveFromDate:
+          type: string
+          format: date
+          description: Not earlier than the next business date.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekTemplateSlotDTO'
+          minItems: 1
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+    ExceptionSlotDTO:
+      type: object
+      description: start null anchors to the business day start (first slot only); end null anchors to its end (last slot only).
+      required:
+      - start
+      - end
+      - activityTagId
+      - fixedOccupied
+      additionalProperties: false
+      properties:
+        start:
+          anyOf:
+          - $ref: '#/components/schemas/LocalDateTimeDTO'
+          - type: 'null'
+        end:
+          anyOf:
+          - $ref: '#/components/schemas/LocalDateTimeDTO'
+          - type: 'null'
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        activityName:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        fixedOccupied:
+          type: boolean
+    CreateScheduleExceptionDTO:
+      type: object
+      required:
+      - businessDate
+      - slots
+      additionalProperties: false
+      properties:
+        businessDate:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExceptionSlotDTO'
+          minItems: 1
+    UpdateScheduleExceptionDTO:
+      type: object
+      description: Replaces all slots (logical field slots).
+      required:
+      - baseVersion
+      - slots
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExceptionSlotDTO'
+          minItems: 1
+    CreateActivityTagDTO:
+      type: object
+      required:
+      - name
+      - category
+      - colorKey
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          $ref: '#/components/schemas/ActivityTagCategory'
+        colorKey:
+          $ref: '#/components/schemas/ColorKey'
+        includeInPlan:
+          type: boolean
+          description: LIFE tags only; default false.
+    UpdateActivityTagDTO:
+      type: object
+      description: Built-in tags cannot be renamed or recolored; the category never changes.
+      required:
+      - baseVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        colorKey:
+          $ref: '#/components/schemas/ColorKey'
+        includeInPlan:
+          type: boolean
+    UpdateScheduleSettingsDTO:
+      type: object
+      required:
+      - baseVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        focusMinutes:
+          type: integer
+          minimum: 1
+        restMinutes:
+          type: integer
+          minimum: 0
+        researchAdviceEnabled:
+          type: boolean
+    UpdateRepetitionSettingsDTO:
+      type: object
+      description: Default intervals for new review sequences; existing sequences keep their snapshot (06 Q11).
+      required:
+      - baseVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        round1Days:
+          type: integer
+          minimum: 1
+        round2Days:
+          type: integer
+          minimum: 1
+        round3Days:
+          type: integer
+          minimum: 1
+        round4Days:
+          type: integer
+          minimum: 1
+        round5Days:
+          type: integer
+          minimum: 1
+    CoverageIssueVO:
+      type: object
+      description: weekday for a week template issue, businessDate for an exception issue.
+      required:
+      - kind
+      - start
+      - end
+      properties:
+        kind:
+          $ref: '#/components/schemas/CoverageIssueKind'
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+        businessDate:
+          type: string
+          format: date
+        start:
+          type: string
+          description: Local time HH:mm (week template) or local date-time (exception).
+        end:
+          type: string
+    CoverageVO:
+      type: object
+      required:
+      - complete
+      - issues
+      properties:
+        complete:
+          type: boolean
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoverageIssueVO'
+    WeekTemplateSlotVO:
+      type: object
+      required:
+      - weekday
+      - start
+      - end
+      - crossesMidnight
+      - activityTag
+      - activityName
+      - fixedOccupied
+      - allocatable
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+        start:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Local time HH:mm.
+        end:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Local time HH:mm.
+        crossesMidnight:
+          type: boolean
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        activityName:
+          type:
+          - string
+          - 'null'
+        fixedOccupied:
+          type: boolean
+        allocatable:
+          type: boolean
+          description: Task tag and not fixed occupied.
+    WeekTemplateVO:
+      type: object
+      description: versionId is null for the generated example template.
+      required:
+      - versionId
+      - slots
+      - coverage
+      properties:
+        versionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekTemplateSlotVO'
+        coverage:
+          $ref: '#/components/schemas/CoverageVO'
+    WeekTemplateVersionVO:
+      type: object
+      description: state is derived from the current business date.
+      required:
+      - versionId
+      - version
+      - effectiveFromDate
+      - state
+      - updatedAt
+      properties:
+        versionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        effectiveFromDate:
+          type: string
+          format: date
+        state:
+          $ref: '#/components/schemas/WeekTemplateVersionState'
+        updatedAt:
+          type: string
+          format: date-time
+    WeekTemplateVersionSummaryVO:
+      type: object
+      required:
+      - versionId
+      - effectiveFromDate
+      - state
+      - slotCountsByWeekday
+      - sameAcrossWeek
+      - exceptionCount
+      properties:
+        versionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        effectiveFromDate:
+          type: string
+          format: date
+        state:
+          $ref: '#/components/schemas/WeekTemplateVersionState'
+        slotCountsByWeekday:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          minItems: 7
+          maxItems: 7
+        sameAcrossWeek:
+          type: boolean
+        exceptionCount:
+          type: integer
+          minimum: 0
+          description: Exceptions dated within this version's effective period.
+    WeekTemplateVersionPageVO:
+      type: object
+      required:
+      - items
+      - total
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekTemplateVersionSummaryVO'
+        total:
+          type: integer
+          minimum: 0
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    EffectiveSlotVO:
+      type: object
+      required:
+      - timeRange
+      - startLocal
+      - endLocal
+      - anchoredStart
+      - anchoredEnd
+      - activityTag
+      - activityName
+      - fixedOccupied
+      - allocatable
+      properties:
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+        startLocal:
+          type: string
+          description: Local date-time.
+        endLocal:
+          type: string
+        anchoredStart:
+          type: boolean
+        anchoredEnd:
+          type: boolean
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        activityName:
+          type:
+          - string
+          - 'null'
+        fixedOccupied:
+          type: boolean
+        allocatable:
+          type: boolean
+    TagMinutesVO:
+      type: object
+      required:
+      - activityTag
+      - minutes
+      properties:
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        minutes:
+          type: integer
+          minimum: 0
+    BudgetVO:
+      type: object
+      required:
+      - allocatableMinutes
+      - byTag
+      - fixedOccupiedMinutes
+      properties:
+        allocatableMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: null when the schedule is not configured; 0 is a real configured budget (06 Q14.1).
+        byTag:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagMinutesVO'
+        fixedOccupiedMinutes:
+          type: integer
+          minimum: 0
+    EffectiveScheduleDayVO:
+      type: object
+      description: The business day is resolved per ADR 0001 (not assumed to be 24 hours); unpinned dates use the configuration history and are never written.
+      required:
+      - businessDate
+      - startAt
+      - endAt
+      - configured
+      - source
+      - templateVersionId
+      - exceptionId
+      - slots
+      - budget
+      properties:
+        businessDate:
+          type: string
+          format: date
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        configured:
+          type: boolean
+        source:
+          $ref: '#/components/schemas/EffectiveScheduleSource'
+        templateVersionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+        exceptionId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveSlotVO'
+        budget:
+          $ref: '#/components/schemas/BudgetVO'
+    EffectiveScheduleVO:
+      type: object
+      required:
+      - days
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveScheduleDayVO'
+    ScheduleExceptionVO:
+      type: object
+      required:
+      - exceptionId
+      - version
+      - businessDate
+      - slots
+      - changedSlotSummary
+      - editable
+      properties:
+        exceptionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        businessDate:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveSlotVO'
+        changedSlotSummary:
+          type: array
+          items:
+            type: string
+          description: e.g. "19:30–20:30 用餐改为自由"; derived from the week template of that date.
+        editable:
+          type: boolean
+          description: Only today and future dates.
+    ScheduleExceptionSummaryVO:
+      type: object
+      required:
+      - exceptionId
+      - businessDate
+      - changedSlotSummary
+      properties:
+        exceptionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        businessDate:
+          type: string
+          format: date
+        changedSlotSummary:
+          type: array
+          items:
+            type: string
+    ScheduleExceptionsVO:
+      type: object
+      required:
+      - upcoming
+      - expired
+      properties:
+        upcoming:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleExceptionVO'
+        expired:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleExceptionSummaryVO'
+    ActivityTagVO:
+      type: object
+      required:
+      - activityTagId
+      - version
+      - name
+      - category
+      - builtinCode
+      - colorKey
+      - includeInPlan
+      - disabledAt
+      - allowedActions
+      properties:
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/ActivityTagCategory'
+        builtinCode:
+          type:
+          - string
+          - 'null'
+        colorKey:
+          anyOf:
+          - $ref: '#/components/schemas/ColorKey'
+          - type: 'null'
+        includeInPlan:
+          type: boolean
+        disabledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityTagAction'
+    ActivityTagListVO:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityTagVO'
+        total:
+          type: integer
+          minimum: 0
+    ScheduleSettingsVO:
+      type: object
+      required:
+      - version
+      - focusMinutes
+      - restMinutes
+      - researchAdviceEnabled
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        focusMinutes:
+          type: integer
+          minimum: 1
+        restMinutes:
+          type: integer
+          minimum: 0
+        researchAdviceEnabled:
+          type: boolean
+    RepetitionSettingsVO:
+      type: object
+      required:
+      - version
+      - round1Days
+      - round2Days
+      - round3Days
+      - round4Days
+      - round5Days
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        round1Days:
+          type: integer
+          minimum: 1
+        round2Days:
+          type: integer
+          minimum: 1
+        round3Days:
+          type: integer
+          minimum: 1
+        round4Days:
+          type: integer
+          minimum: 1
+        round5Days:
+          type: integer
+          minimum: 1
+    DayBoundaryVO:
+      type: object
+      required:
+      - localTime
+      - timezone
+      properties:
+        localTime:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Local time HH:mm.
+        timezone:
+          type: string
+          description: IANA time zone.
+    ScheduleBlockedActionVO:
+      type: object
+      required:
+      - action
+      - reason
+      properties:
+        action:
+          $ref: '#/components/schemas/ScheduleAction'
+        reason:
+          $ref: '#/components/schemas/ScheduleBlockReason'
+    SchedulePageVO:
+      type: object
+      description: 'Schedule page aggregate. template is the editing base: the pending version when present, otherwise the current one. exampleTemplate is generated only while not configured, never stored.'
+      required:
+      - configured
+      - dayBoundary
+      - currentVersion
+      - pendingVersion
+      - template
+      - exampleTemplate
+      - exampleUnavailableReason
+      - selectedDay
+      - exceptions
+      - activityTags
+      - settings
+      - repetitionSettings
+      - allowedActions
+      - blockedActions
+      properties:
+        configured:
+          type: boolean
+        dayBoundary:
+          $ref: '#/components/schemas/DayBoundaryVO'
+        currentVersion:
+          anyOf:
+          - $ref: '#/components/schemas/WeekTemplateVersionVO'
+          - type: 'null'
+        pendingVersion:
+          anyOf:
+          - $ref: '#/components/schemas/WeekTemplateVersionVO'
+          - type: 'null'
+        template:
+          anyOf:
+          - $ref: '#/components/schemas/WeekTemplateVO'
+          - type: 'null'
+        exampleTemplate:
+          anyOf:
+          - $ref: '#/components/schemas/WeekTemplateVO'
+          - type: 'null'
+        exampleUnavailableReason:
+          type:
+          - string
+          - 'null'
+          description: Why no legal example can be generated, e.g. a required built-in tag is disabled; the example never uses disabled tags (ticket 50 Q4).
+        selectedDay:
+          $ref: '#/components/schemas/EffectiveScheduleDayVO'
+        exceptions:
+          $ref: '#/components/schemas/ScheduleExceptionsVO'
+        activityTags:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityTagVO'
+        settings:
+          $ref: '#/components/schemas/ScheduleSettingsVO'
+        repetitionSettings:
+          $ref: '#/components/schemas/RepetitionSettingsVO'
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleBlockedActionVO'
+    WeekdayDateVO:
+      type: object
+      required:
+      - weekday
+      - date
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+        date:
+          type: string
+          format: date
+    WeekdayChangeVO:
+      type: object
+      required:
+      - weekday
+      - before
+      - after
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+        before:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekTemplateSlotVO'
+        after:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekTemplateSlotVO'
+    BudgetDeltaVO:
+      type: object
+      required:
+      - weekday
+      - activityTag
+      - deltaMinutes
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        deltaMinutes:
+          type: integer
+    WeekTemplatePreviewVO:
+      type: object
+      description: Drafts, formal plans and execution records are never rewritten; scheduling conflicts are re-judged after the version takes effect (06 Q17.4).
+      required:
+      - previewBasis
+      - effectiveFromDate
+      - changes
+      - firstEffectiveDates
+      - budgetDeltas
+      - totalDeltaMinutesByWeekday
+      - coverage
+      properties:
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+        effectiveFromDate:
+          type: string
+          format: date
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekdayChangeVO'
+        firstEffectiveDates:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekdayDateVO'
+        budgetDeltas:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetDeltaVO'
+        totalDeltaMinutesByWeekday:
+          type: array
+          items:
+            type: integer
+          minItems: 7
+          maxItems: 7
+        coverage:
+          $ref: '#/components/schemas/CoverageVO'
+    RuleGoalVO:
+      type: object
+      required:
+      - goal
+      - status
+      properties:
+        goal:
+          $ref: '#/components/schemas/PreviewRefVO'
+        status:
+          $ref: '#/components/schemas/GoalStatus'
+    RuleScopeVO:
+      type: object
+      description: The date range is inclusive business dates.
+      required:
+      - goals
+      - dateFrom
+      - dateTo
+      - kind
+      properties:
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleGoalVO'
+        dateFrom:
+          type:
+          - string
+          - 'null'
+          format: date
+        dateTo:
+          type:
+          - string
+          - 'null'
+          format: date
+        kind:
+          $ref: '#/components/schemas/RuleScopeKind'
+    RuleBlockedActionVO:
+      type: object
+      required:
+      - action
+      - reason
+      properties:
+        action:
+          $ref: '#/components/schemas/RuleAction'
+        reason:
+          $ref: '#/components/schemas/RuleBlockReason'
+    RuleVO:
+      type: object
+      required:
+      - ruleId
+      - version
+      - body
+      - status
+      - displayStatus
+      - disabledReason
+      - disabledAt
+      - scope
+      - lastChange
+      - lastChangeViaProposal
+      - pendingChanges
+      - allowedActions
+      - blockedActions
+      properties:
+        ruleId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        body:
+          type: string
+        status:
+          $ref: '#/components/schemas/RuleStatus'
+        displayStatus:
+          $ref: '#/components/schemas/RuleDisplayStatus'
+        disabledReason:
+          anyOf:
+          - $ref: '#/components/schemas/RuleDisabledReason'
+          - type: 'null'
+        disabledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        scope:
+          $ref: '#/components/schemas/RuleScopeVO'
+        lastChange:
+          $ref: '#/components/schemas/LastChange'
+        lastChangeViaProposal:
+          type: boolean
+          description: The last change was proposed by AI and confirmed on Web ("AI 提议，Web 确认").
+        pendingChanges:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingChangeVO'
+          description: PENDING changes targeting this rule.
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleBlockedActionVO'
+    RuleStatusCountsVO:
+      type: object
+      required:
+      - active
+      - expired
+      - disabled
+      properties:
+        active:
+          type: integer
+          minimum: 0
+        expired:
+          type: integer
+          minimum: 0
+        disabled:
+          type: integer
+          minimum: 0
+    RuleListVO:
+      type: object
+      description: statusCounts always counts all rules, independent of filters (ticket 50 Q10.5).
+      required:
+      - items
+      - total
+      - statusCounts
+      - newRuleProposals
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleVO'
+        total:
+          type: integer
+          minimum: 0
+        statusCounts:
+          $ref: '#/components/schemas/RuleStatusCountsVO'
+        newRuleProposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingChangeVO'
+          description: PENDING RULE_CREATE proposals, reviewed on the rules page.
+    RuleScopePreviewVO:
+      type: object
+      description: Formal plans, execution records and decisions are unchanged.
+      required:
+      - previewBasis
+      - rule
+      - before
+      - after
+      - addedGoals
+      - removedGoals
+      properties:
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+        rule:
+          $ref: '#/components/schemas/PreviewRefVO'
+        before:
+          $ref: '#/components/schemas/RuleScopeVO'
+        after:
+          $ref: '#/components/schemas/RuleScopeVO'
+        addedGoals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        removedGoals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+    RuleStatusPreviewVO:
+      type: object
+      required:
+      - previewBasis
+      - rule
+      - fromStatus
+      - toStatus
+      - scopeAfter
+      properties:
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+        rule:
+          $ref: '#/components/schemas/PreviewRefVO'
+        fromStatus:
+          $ref: '#/components/schemas/RuleStatus'
+        toStatus:
+          $ref: '#/components/schemas/RuleStatus'
+        scopeAfter:
+          $ref: '#/components/schemas/RuleScopeVO'
+    RuleCreatePreviewVO:
+      type: object
+      description: Proposal content of RULE_CREATE; there is no Web creation preview (ticket 50 Q9).
+      required:
+      - previewBasis
+      - body
+      - scope
+      properties:
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+        body:
+          type: string
+        scope:
+          $ref: '#/components/schemas/RuleScopeVO'
+    RuleWriteOutcomeVO:
+      type: object
+      description: APPLIED carries only rule (HTTP 200, or 201 for createRule); PENDING_CHANGE carries only pendingChange (HTTP 202).
+      required:
+      - outcome
+      properties:
+        outcome:
+          $ref: '#/components/schemas/WriteOutcome'
+        rule:
+          $ref: '#/components/schemas/RuleVO'
+        pendingChange:
+          $ref: '#/components/schemas/PendingChangeVO'
+    CreateRuleDTO:
+      type: object
+      description: MCP only (ticket 50 Q9). With a date range the rule is created (201); without one it is a long-term rule and becomes a RULE_CREATE pending change (202).
+      required:
+      - body
+      - goalIds
+      - dateFrom
+      - dateTo
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        goalIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          uniqueItems: true
+        dateFrom:
+          type:
+          - string
+          - 'null'
+          format: date
+        dateTo:
+          type:
+          - string
+          - 'null'
+          format: date
+        aiNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        supersedesPendingChangeId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+    RuleScopeDraftDTO:
+      type: object
+      required:
+      - baseVersion
+      - goalIds
+      - dateFrom
+      - dateTo
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        goalIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          uniqueItems: true
+        dateFrom:
+          type:
+          - string
+          - 'null'
+          format: date
+        dateTo:
+          type:
+          - string
+          - 'null'
+          format: date
+    ChangeRuleScopeDTO:
+      type: object
+      description: Channel fields as MajorActionDTO.
+      required:
+      - baseVersion
+      - goalIds
+      - dateFrom
+      - dateTo
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        goalIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          uniqueItems: true
+        dateFrom:
+          type:
+          - string
+          - 'null'
+          format: date
+        dateTo:
+          type:
+          - string
+          - 'null'
+          format: date
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+        aiNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        supersedesPendingChangeId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+    UpdateRuleTextDTO:
+      type: object
+      required:
+      - baseVersion
+      - body
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    EnableRuleDraftDTO:
+      type: object
+      required:
+      - baseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        goalIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          minItems: 1
+          uniqueItems: true
+          description: Required only for a GOAL_SCOPE_EMPTIED rule, forbidden otherwise.
+    EnableRuleDTO:
+      type: object
+      description: Channel fields as MajorActionDTO.
+      required:
+      - baseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        goalIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          minItems: 1
+          uniqueItems: true
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+        aiNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        supersedesPendingChangeId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+    DueReviewRoundVO:
+      type: object
+      required:
+      - reviewSequenceId
+      - task
+      - round
+      - dueDate
+      - overdueDays
+      - intervalDays
+      - reviewSchedulable
+      - lockedScope
+      - completionCriteria
+      properties:
+        reviewSequenceId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        round:
+          type: integer
+          minimum: 1
+          maximum: 5
+        dueDate:
+          type: string
+          format: date
+        overdueDays:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        intervalDays:
+          type: integer
+          minimum: 1
+        reviewSchedulable:
+          $ref: '#/components/schemas/SchedulabilityVO'
+        lockedScope:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        completionCriteria:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    DueReviewRoundListVO:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueReviewRoundVO'
+        total:
+          type: integer
+          minimum: 0
+    ReviewPassCarrierDTO:
+      type: object
+      description: 'Exactly one: the review plan item or the review-marked unplanned activity of this sequence and round.'
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        unplannedActivityId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+    ConfirmReviewPassDTO:
+      type: object
+      required:
+      - baseVersion
+      - carrier
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        carrier:
+          $ref: '#/components/schemas/ReviewPassCarrierDTO'
+    ReviewIntervalDTO:
+      type: object
+      required:
+      - round
+      - days
+      additionalProperties: false
+      properties:
+        round:
+          type: integer
+          minimum: 1
+          maximum: 5
+        days:
+          type: integer
+          minimum: 1
+    UpdateReviewIntervalsDTO:
+      type: object
+      description: Only rounds without a valid pass.
+      required:
+      - baseVersion
+      - intervals
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        intervals:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewIntervalDTO'
+          minItems: 1
+    SchedulePageVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SchedulePageVO'
+    EffectiveScheduleVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/EffectiveScheduleVO'
+    WeekTemplateVersionPageVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WeekTemplateVersionPageVO'
+    WeekTemplateVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WeekTemplateVO'
+    WeekTemplatePreviewVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WeekTemplatePreviewVO'
+    WeekTemplateVersionVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WeekTemplateVersionVO'
+    ScheduleExceptionVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ScheduleExceptionVO'
+    ActivityTagListVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ActivityTagListVO'
+    ActivityTagVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ActivityTagVO'
+    ScheduleSettingsVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ScheduleSettingsVO'
+    RuleListVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RuleListVO'
+    RuleVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RuleVO'
+    RuleWriteOutcomeVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RuleWriteOutcomeVO'
+    RuleScopePreviewVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RuleScopePreviewVO'
+    RuleStatusPreviewVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RuleStatusPreviewVO'
+    DueReviewRoundListVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DueReviewRoundListVO'
+    ReviewSequenceVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReviewSequenceVO'
+    RepetitionSettingsVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RepetitionSettingsVO'
     HistoryEntryVO:
       type: object
       description: One change history entry. Completed by ticket 51.
@@ -14101,6 +17718,19 @@ components:
       - ATTRIBUTION_INVALID
       - EVIDENCE_TASK_NOT_COMPLETED
       - POSTPONE_NOT_COMBINABLE
+      - WEEK_TEMPLATE_CHANGED
+      - SCHEDULE_EXCEPTION_EXISTS
+      - ACTIVITY_TAG_IN_USE
+      - ACTIVITY_TAG_NAME_TAKEN
+      - REVIEW_SEQUENCE_NOT_ACTIVE
+      - REVIEW_ROUND_NOT_CURRENT
+      - REVIEW_ROUND_ALREADY_PASSED
+      - REVIEW_ROUND_NOT_PASSED
+      - LATER_ROUND_PASSED
+      - SCHEDULE_COVERAGE_INVALID
+      - RULE_SCOPE_INVALID
+      - REVIEW_NOT_DUE
+      - REVIEW_ROUND_ORDER
       x-status:
         MALFORMED_REQUEST: 400
         VALIDATION_FAILED: 400
@@ -14159,6 +17789,19 @@ components:
         ATTRIBUTION_INVALID: 422
         EVIDENCE_TASK_NOT_COMPLETED: 422
         POSTPONE_NOT_COMBINABLE: 422
+        WEEK_TEMPLATE_CHANGED: 409
+        SCHEDULE_EXCEPTION_EXISTS: 409
+        ACTIVITY_TAG_IN_USE: 409
+        ACTIVITY_TAG_NAME_TAKEN: 409
+        REVIEW_SEQUENCE_NOT_ACTIVE: 409
+        REVIEW_ROUND_NOT_CURRENT: 409
+        REVIEW_ROUND_ALREADY_PASSED: 409
+        REVIEW_ROUND_NOT_PASSED: 409
+        LATER_ROUND_PASSED: 409
+        SCHEDULE_COVERAGE_INVALID: 422
+        RULE_SCOPE_INVALID: 422
+        REVIEW_NOT_DUE: 422
+        REVIEW_ROUND_ORDER: 422
     Problem:
       type: object
       description: 'RFC 9457 problem details. `type` is `urn:planloom:problem:<code in kebab-case>`.
@@ -14250,6 +17893,62 @@ components:
           description: Present for PENDING_CHANGE_EXISTS (02 Q13.2).
         graphViolation:
           $ref: '#/components/schemas/GraphViolation'
+        weekTemplateChanged:
+          type: object
+          description: 'Present for WEEK_TEMPLATE_CHANGED: the editing base now.'
+          required:
+          - currentVersionId
+          - pendingVersionId
+          - pendingVersion
+          properties:
+            currentVersionId:
+              type:
+              - string
+              - 'null'
+              pattern: ^[0-9]{1,19}$
+            pendingVersionId:
+              type:
+              - string
+              - 'null'
+              pattern: ^[0-9]{1,19}$
+            pendingVersion:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+        coverageIssues:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoverageIssueVO'
+          description: Present for SCHEDULE_COVERAGE_INVALID.
+        existingScheduleExceptionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Present for SCHEDULE_EXCEPTION_EXISTS.
+        activityTagReferences:
+          type: object
+          description: 'Present for ACTIVITY_TAG_IN_USE: current and pending week template slots and today-or-future exceptions.'
+          required:
+          - weekTemplateSlotCount
+          - pendingTemplateSlotCount
+          - exceptionDates
+          properties:
+            weekTemplateSlotCount:
+              type: integer
+              minimum: 0
+            pendingTemplateSlotCount:
+              type: integer
+              minimum: 0
+            exceptionDates:
+              type: array
+              items:
+                type: string
+                format: date
+        reviewPassConfirmedAt:
+          type: string
+          format: date-time
+          description: Present for REVIEW_ROUND_ALREADY_PASSED.
     FieldError:
       type: object
       required: [field, message]
