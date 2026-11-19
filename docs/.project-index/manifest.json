@@ -29,6 +29,16 @@
       ],
       "title": "Agent 技能配置"
     },
+    "docs/contracts": {
+      "description": "唯一权威的 OpenAPI 契约及其 Redocly lint 配置、自定义规则、契约检查脚本、反向夹具与输出快照。",
+      "index": "docs/contracts/INDEX.md",
+      "items": [
+        "docs/contracts/contract-checks-mutations.expected.txt",
+        "docs/contracts/redocly-bad-fixture.expected.txt",
+        "docs/contracts/requirements.txt"
+      ],
+      "title": "API 契约"
+    },
     "docs/design": {
       "description": "数据库结构设计、前端页面视觉设计资料与页面布局规范。",
       "index": "docs/design/INDEX.md",
@@ -64,23 +74,31 @@
       "description": "day-plan、day-draft、day-review、day-versions 四页 88 张画板与 dayplan、execution、dayreview 契约 operation、DTO/VO 的逐项覆盖对照，含设计缺口、待对账事项与 ticket 15 Comments 的去向。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "73465162068095751089a2508d0323745961fbfcc7955c57cf19ff42b44a026b",
+      "sha256": "1186d5cfc73ea9b94e1f01f293b3a0cbe340c14fe827f7c196ed21e8cec36109",
       "title": "dayplan、execution、dayreview 契约覆盖对照",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/assets/api-coverage/freeze-acceptance.md": {
+      "description": "汇总 openapi.yaml 1.0.0 冻结时各页画板数、五张模块覆盖表的状态计数、167 个 operation 的覆盖归属、权限、幂等与静态门禁结果。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "29287af0e36d2217ff914c70585be856e97972101ae2a265b595f3f3eea146cc",
+      "title": "契约冻结覆盖验收总表",
       "type": "md"
     },
     ".scratch/planloom-clarify/assets/api-coverage/goal-task-pendingchange-decision.md": {
       "description": "goal-detail、task-detail、task-list、goal-list 与 rules 决策区画板对 goal、task、pendingchange、decision 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "50630b240101f5120852793cc908d07c698c3c9adc5c1bdb801316213ada296e",
+      "sha256": "a90f43f22a2d54b763ac14308d7ad0ff6d6253d1683505a60257103ad3653a6a",
       "title": "goal、task、pendingchange、decision 契约覆盖对照",
       "type": "md"
     },
     ".scratch/planloom-clarify/assets/api-coverage/initial-coverage.md": {
-      "description": "按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。",
+      "description": "ticket 15 按 planloom.fig 全部页面画板做的 UI 元素到 operation 的初步覆盖对照，已被五张模块覆盖表与冻结总表取代。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f10cf604bd9a397ef9a016d5fb860cdd2c0c0c62d477c87d43a27dc69f982593",
+      "sha256": "20edb8ce5c44e94ea8d742dbb93ed380c51f3b44c2037617d730efebe7fe1516",
       "title": "前端设计与 API 初步覆盖对照",
       "type": "md"
     },
@@ -88,7 +106,7 @@
       "description": "schedule、rules 规则区与复习达标入口画板对 schedule、rule、repetition 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b2e851f87fe2282b476a48b5d5bbfd4d3f08008a927fa3232bb6132f0848f4bd",
+      "sha256": "a134c51f8b7c53893a579cb9bfaaf729c5e6feb16e43c5a8f0c4b883f2fb3bd4",
       "title": "schedule、rule、repetition 契约覆盖对照",
       "type": "md"
     },
@@ -96,7 +114,7 @@
       "description": "初始化、设置页、HTML 快照、AI 集成与永久删除残留弹窗的画板元素到 operation 与 DTO/VO 的覆盖对照及设计缺口。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "ef813e65ae71c797f3e722755a34ba95e0b20b1a8dc4e7ec74a1ee9fac657228",
+      "sha256": "a3dbef8f9b484f55ec666850856a01515b1dc5ad9798a56249837023740d6ecb",
       "title": "setup、settings、snapshot、integration 契约覆盖对照",
       "type": "md"
     },
@@ -104,7 +122,7 @@
       "description": "stats 页面与 goal-detail、task-detail、rules 变更历史画板到 getStats、listEntityHistory 的字段级覆盖对照，以及交契约冻结的设计缺口。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d17a93784d6f164d58c9e0660e406bfd499dff531de2a4a82a662156e0ac3805",
+      "sha256": "cedb472aa932c5baecc82ca035c3f41a4d27d957fbd49f3b9335fbe14482a9c6",
       "title": "stats、audit 契约覆盖对照",
       "type": "md"
     },
@@ -122,6 +140,14 @@
       "parsed": true,
       "sha256": "be2e11bddb8085493f28a78d88deb01c0766763edf214ca54355ad8b57e9f2c2",
       "title": "OpenPencil 字体探针（ticket 24 Q12）",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/assets/implementation-acceptance.md": {
+      "description": "澄清阶段各 ticket 交给实现切片验证的场景，按渠道、幂等、预览依据、跨模块事务、统计历史与初始化快照分组，列来源、前置条件、预期结果与验证状态。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d3a6109b76e6ef5fdb28422f554819480410035268e874f28719750ba153dbca",
+      "title": "实现阶段验收清单",
       "type": "md"
     },
     ".scratch/planloom-clarify/assets/requirements-inventory.md": {
@@ -248,7 +274,7 @@
       "description": "已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "447408571a77e4284336dc1787295b57be922ba7d1d93295f44a0e5a9b83ad72",
+      "sha256": "df21cfdf547d12464f9d0e013670fbf103a7a7dda39f8e3fdf36e2e1c88ecedd",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -296,7 +322,7 @@
       "description": "逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "57ab11660ff1c60c5ceaf6ed628a0d42a19aed9f873c1c295b63dc31c7180ed7",
+      "sha256": "64434dc569093d1e33274fa10ff54d6a3df50462c370e3bd8cd17b6e33b91a0d",
       "title": "20: 契约对账与冻结",
       "type": "md"
     },
@@ -312,7 +338,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "3420320c2945411f4d2a623882a63d6b51fba886812821c6d8a5a30eef0c4e8d",
+      "sha256": "b5d07893040d460201fc64d2eeb634fb04d88870cae2a106454165606ffb0645",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -536,7 +562,7 @@
       "description": "在 openapi.yaml 中写出作息、规则与复习模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b3ca38ea83609e4f65d404e2d02a254a2fbe57ab192720142d44b8d83273d238",
+      "sha256": "98257f897dfdcb872d5450138f9ed061b208bf39928ebddcedc295598ea56e92",
       "title": "50: 契约草案：schedule、rule 与 repetition",
       "type": "md"
     },
@@ -544,7 +570,7 @@
       "description": "在 openapi.yaml 中写出统计与变更历史模块的 operation、schema、错误码与 MCP 工具映射，并记录相关数据库调整。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2ec58f5a8f81725a5414c021f368998b1e0550804358804baee90c837f043bb1",
+      "sha256": "761e1bcc7ab4596dbd875980986259cde00a63c945fcb0081c69b223012a5705",
       "title": "51: 契约草案：stats 与 audit",
       "type": "md"
     },
@@ -564,11 +590,19 @@
       "title": "53: MCP 与 Skill 评估种子数据",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/54-design-gap-fill.md": {
+      "description": "契约冻结后修正与补画 planloom.fig 的 36 项设计缺口，逐项列出页面、契约 operation、原始业务依据、来源与验收条件。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "f489243a44a5410c4f5d45f8f88267204a78c3140fc74bca60e37b4f42ebf908",
+      "title": "54: 设计缺口补画",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "34c59dc1887fa7850124d1772efb63de4ba569db147316aecb6bd80cd851cb57",
+      "sha256": "a449930adb6302992f60729498e94fc2de15f66b513c7431280ac14fe8b6a1d7",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -700,11 +734,35 @@
       "title": "Triage Labels",
       "type": "md"
     },
+    "docs/contracts/contract-checks-mutations.expected.txt": {
+      "description": "contract-checks.py 对 8 类注入缺陷逐项检出的 ERROR 输出快照，供 npm run check:mutations 比对。",
+      "index": "docs/contracts/INDEX.md",
+      "parsed": true,
+      "sha256": "36f1664a273b28eeb8158e7cc5b8c8c75fbf65754280c6246943209c2435f043",
+      "title": "契约检查注入测试快照",
+      "type": "txt"
+    },
+    "docs/contracts/redocly-bad-fixture.expected.txt": {
+      "description": "四条 Planloom 自定义 lint 规则对反向夹具报出的 13 个错误的输出快照，供 npm run lint:fixture 比对。",
+      "index": "docs/contracts/INDEX.md",
+      "parsed": true,
+      "sha256": "c147e2763434aeaae9658a65828b9793db55c590d8b3a46309795f8079c687c3",
+      "title": "Redocly 反向夹具输出快照",
+      "type": "txt"
+    },
+    "docs/contracts/requirements.txt": {
+      "description": "契约检查脚本锁定的 PyYAML 版本与安装命令。",
+      "index": "docs/contracts/INDEX.md",
+      "parsed": true,
+      "sha256": "53a29d8640591164047e26b560962912fd35c9f64e66f4932ae8257db110a872",
+      "title": "契约检查 Python 依赖",
+      "type": "txt"
+    },
     "docs/design/database/schema.md": {
       "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
       "index": "docs/design/INDEX.md",
       "parsed": true,
-      "sha256": "367e43dcffff58565b9f893ca7aa264334e832ff437cc054e96d990bb4456cca",
+      "sha256": "4d5d9d59b81e8def761ee368320b08433e7218a4be68a8997ad4f2914c950fe7",
       "title": "Planloom 数据库结构",
       "type": "md"
     },

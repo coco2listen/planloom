@@ -202,3 +202,7 @@ Q17 选方案 2，Q18、Q19 附补充约束，其余采用推荐方案；另有�
 - **Verified**：`constraints.sh` 112 个场景，输出除索引数（77→78）外与第二轮一致；`query-plans.sh` 中复习序列流改为 `SEARCH review_pass USING INDEX ix_review_pass_sequence`，其余计划不变；Flyway 12.4.0 + sqlite-jdbc 3.53.4.0 重新加载为 49 张表、78 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空。
 - **Verified**：Redocly 0 个 error（1 个原有警告）；`contract-checks.py` 通过（150 个 operation、459 个 schema、50 个 MCP 工具，PENDING 为 0）；openapi-generator 编译、Orval 生成与 `tsc` 通过，MCP 端点与 zod 描述已含新的参数默认值说明。
 - **Unverified**：同第二轮；真实数据量下的性能交实现阶段验收。
+
+### 引用更正（2026-11-19，[契约对账与冻结](20-contract-freeze.md) Q13 用户决定，ticket 保持 resolved）
+
+补充四中的「第二轮清单 I」在本 ticket 及 git 历史中都没有原文，无法追溯，停止使用。本 ticket 的验收基线以可定位的第二轮 Q15–Q23、补充一至补充四与第三轮为准，不表示那份未知清单已被逐项核对覆盖。

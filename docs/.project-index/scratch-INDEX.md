@@ -12,14 +12,16 @@
 
 ## `.scratch/planloom-clarify/assets/`
 
+- [实现阶段验收清单](../../.scratch/planloom-clarify/assets/implementation-acceptance.md)：澄清阶段各 ticket 交给实现切片验证的场景，按渠道、幂等、预览依据、跨模块事务、统计历史与初始化快照分组，列来源、前置条件、预期结果与验证状态。
 - [Planloom 需求事实清单](../../.scratch/planloom-clarify/assets/requirements-inventory.md)：从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。
 - [Planloom 页面清单与 sitemap](../../.scratch/planloom-clarify/assets/sitemap.md)：Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。
 
 ## `.scratch/planloom-clarify/assets/api-coverage/`
 
 - [dayplan、execution、dayreview 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/dayplan-execution-dayreview.md)：day-plan、day-draft、day-review、day-versions 四页 88 张画板与 dayplan、execution、dayreview 契约 operation、DTO/VO 的逐项覆盖对照，含设计缺口、待对账事项与 ticket 15 Comments 的去向。
+- [契约冻结覆盖验收总表](../../.scratch/planloom-clarify/assets/api-coverage/freeze-acceptance.md)：汇总 openapi.yaml 1.0.0 冻结时各页画板数、五张模块覆盖表的状态计数、167 个 operation 的覆盖归属、权限、幂等与静态门禁结果。
 - [goal、task、pendingchange、decision 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/goal-task-pendingchange-decision.md)：goal-detail、task-detail、task-list、goal-list 与 rules 决策区画板对 goal、task、pendingchange、decision 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。
-- [前端设计与 API 初步覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/initial-coverage.md)：按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。
+- [前端设计与 API 初步覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/initial-coverage.md)：ticket 15 按 planloom.fig 全部页面画板做的 UI 元素到 operation 的初步覆盖对照，已被五张模块覆盖表与冻结总表取代。
 - [schedule、rule、repetition 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/schedule-rule-repetition.md)：schedule、rules 规则区与复习达标入口画板对 schedule、rule、repetition 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。
 - [setup、settings、snapshot、integration 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/setup-settings-snapshot-integration.md)：初始化、设置页、HTML 快照、AI 集成与永久删除残留弹窗的画板元素到 operation 与 DTO/VO 的覆盖对照及设计缺口。
 - [stats、audit 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/stats-audit.md)：stats 页面与 goal-detail、task-detail、rules 变更历史画板到 getStats、listEntityHistory 的字段级覆盖对照，以及交契约冻结的设计缺口。
@@ -87,4 +89,5 @@
 - [51: 契约草案：stats 与 audit](../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md)：在 openapi.yaml 中写出统计与变更历史模块的 operation、schema、错误码与 MCP 工具映射，并记录相关数据库调整。
 - [52: 契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md)：在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。
 - [53: MCP 与 Skill 评估种子数据](../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)：为 MCP 与 Skill 的 Codex 评估设计稳定、可重复加载并与真实数据隔离的种子数据。
+- [54: 设计缺口补画](../../.scratch/planloom-clarify/issues/54-design-gap-fill.md)：契约冻结后修正与补画 planloom.fig 的 36 项设计缺口，逐项列出页面、契约 operation、原始业务依据、来源与验收条件。
 <!-- project-index:end -->

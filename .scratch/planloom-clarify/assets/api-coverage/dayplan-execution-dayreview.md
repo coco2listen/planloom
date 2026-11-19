@@ -16,11 +16,13 @@
 
 ## 覆盖状态
 
+> 冻结说明（[契约对账与冻结](../../issues/20-contract-freeze.md) 第二轮 Q11）：本节与五张模块表的覆盖状态只表示 **API 契约覆盖**。「已覆盖；设计缺口 Gn」表示契约已提供，画板的修正、补画与用户验收由 [设计缺口补画](../../issues/54-design-gap-fill.md) 跟踪，不表示画板已验收。冻结总表见 [freeze-acceptance.md](freeze-acceptance.md)。
+
 | 状态 | 含义 |
 |---|---|
 | 已覆盖 | 有对应 operation 与 DTO/VO。 |
-| 已覆盖（设计缺入口） | 业务规则要求、契约已提供，但画板没有入口，见「设计缺口」。 |
-| 他模块 | 由其他模块契约 ticket 提供，本表只列依赖。 |
+| 已覆盖（设计缺入口） | 业务规则要求、契约已提供，但画板没有入口，见「设计缺口」。冻结时改写为「已覆盖；设计缺口 Gn」。 |
+| 他模块 | 由其他模块契约 ticket 提供，本表只列依赖。冻结时改写为「已覆盖，见 <表>」。 |
 | 不需要接口 | 纯导航或纯前端状态，附理由。 |
 
 页面读取统一在一个只读事务内完成，使用同一个 `now`。写入成功后，页面重新读取所在页面的聚合模型（ticket 48 Q13）。
@@ -43,7 +45,7 @@
 | day-plan | 开始计时 | 开始计时；未开始改为进行中 | `startPlanItemTimer` | `StartPlanItemTimerDTO` → `ExecutionSegmentVO` | 已覆盖 |
 | day-plan | 「停止并开始」弹窗 | 原子切换，绑定看到的运行中时段 | `startPlanItemTimer`（`stopRunningSegmentId`） | `Problem.segmentConflicts`（无绑定时 `SEGMENT_OVERLAP`）、`RUNNING_TIMER_CHANGED` | 已覆盖 |
 | day-plan | 「计时中改为已完成」：「保留计时」「停止并标为已完成」 | 改状态并同事务停止计时 | `updatePlanItemExecutionStatus` | `UpdateExecutionStatusDTO`（`stopRunningSegmentId`）；未绑定时 `TIMER_RUNNING` | 已覆盖 |
-| day-plan | 「标为已完成 任务完成确认」：「只完成本次计划项」与「同时确认任务完成」，显示任务完成标准 | 两种业务操作 | `updatePlanItemExecutionStatus`、`completePlanItemWithTask`；完成标准与预览来自 `previewTaskCompletion`（ticket 49） | `CompletePlanItemWithTaskDTO` → `PlanItemTaskCompletionVO` | 已覆盖；弹窗缺未完成子任务与复习序列（设计缺口 1） |
+| day-plan | 「标为已完成 任务完成确认」：「只完成本次计划项」与「同时确认任务完成」，显示任务完成标准 | 两种业务操作 | `updatePlanItemExecutionStatus`、`completePlanItemWithTask`；完成标准与预览来自 `previewTaskCompletion`（ticket 49） | `CompletePlanItemWithTaskDTO` → `PlanItemTaskCompletionVO` | 已覆盖；设计缺口 G1，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | day-plan | 「删除计划项确认」「删除后生成正式计划第 4 版」；「已有执行事实，不能删除」 | 计划层删除，有执行事实时禁止 | `deletePlanItem` | `FormalPlanSummaryVO`；`PLAN_ITEM_HAS_EXECUTION_FACTS` + `Problem.executionFacts` | 已覆盖 |
 | day-plan | 「修改计划时段」 | 计划层时段修改，生成新版本 | `updatePlanItem` | `UpdatePlanItemDTO`（`timeRange`）→ `DayPlanItemVO` | 已覆盖 |
 | day-plan | 「新增计划项」：已有任务或只用活动标签、起止时刻、「有排程冲突时仍可保存」 | 新增正式计划项；选择任务与标签 | `createPlanItem`；`listTasks`（ticket 49）、`listActivityTags`（ticket 50） | `CreatePlanItemDTO` → `DayPlanItemVO` | 已覆盖；任务与标签列表为他模块 |
@@ -51,9 +53,10 @@
 | day-plan | 执行反馈：估计进度、执行位置、问题、处置意愿、备注；普通清除 | 执行层 PATCH | `updatePlanItemExecution` | `UpdatePlanItemExecutionDTO` → `DayPlanItemVO` | 已覆盖 |
 | day-plan | 快捷反馈勾选与取消勾选 | 新增；取消勾选即作废 | `createQuickFeedback`、`voidQuickFeedback` | `CreateQuickFeedbackDTO`、`QuickFeedbackVO` | 已覆盖 |
 | day-plan | 「快捷反馈互斥提示」：「保留『时间不够』」「改为『时间太长』」 | 原子替换，绑定被替换项与版本 | `createQuickFeedback`（`replaces`） | `QuickFeedbackReplacementDTO`；`QUICK_FEEDBACK_EXCLUSIVE` + `conflictingQuickFeedback` | 已覆盖 |
+| day-plan、day-review | 快捷反馈附加信息：「时间太长」的合理分钟数、「暂时不想做」的可选重新考虑日期（创建与修改） | 写入附加信息 | `createQuickFeedback`、`updateQuickFeedback` | `CreateQuickFeedbackDTO`、`UpdateQuickFeedbackDTO` | 已覆盖；设计缺口 G34，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | day-plan | 「同字段冲突 处置意愿」：「保留当前值：延期 · 11月16日 14:12 · AI 经 MCP」「使用你的修改」 | 字段级冲突，每个字段带最后一次变更 | `updatePlanItemExecution` | `VersionConflict` / `VersionConflictField`（`FieldValue.disposition`、`lastChange`） | 已覆盖 |
-| day-plan | 「复习计划项 范围与按轮确认」「本轮已确认达标」「撤销达标」 | 锁定范围、完成标准、轮次、同轮计划项、达标状态；确认与撤销 | 读取：`getDayPlan`；动作：`confirmReviewPass`、`undoReviewPass`（ticket 50） | `ReviewRoundVO`；`allowedActions` 含 `CONFIRM_REVIEW_PASS`、`UNDO_REVIEW_PASS` | 读取已覆盖；动作为他模块 |
-| day-plan | 「生活计划项」：「可选记录」，详情只有状态、时段、备注；「共 8 项（含生活计划项 1）」 | 类型与可编辑字段 | `getDayPlan` | `kind: LIFE`、`title`（作息活动名）、`statusCounts.lifeItemCount`；其他字段返回 `FIELD_NOT_APPLICABLE` | 已覆盖（`title` 的派生方式见「待对账事项」1） |
+| day-plan | 「复习计划项 范围与按轮确认」「本轮已确认达标」「撤销达标」 | 锁定范围、完成标准、轮次、同轮计划项、达标状态；确认与撤销 | 读取：`getDayPlan`；动作：`confirmReviewPass`、`undoReviewPass`（ticket 50） | `ReviewRoundVO`；`allowedActions` 含 `CONFIRM_REVIEW_PASS`、`UNDO_REVIEW_PASS` | 已覆盖；达标动作见 [schedule-rule-repetition.md](schedule-rule-repetition.md)「复习达标与复习序列」 |
+| day-plan | 「生活计划项」：「可选记录」，详情只有状态、时段、备注；「共 8 项（含生活计划项 1）」 | 类型与可编辑字段 | `getDayPlan` | `kind: LIFE`、`title`（作息活动名）、`statusCounts.lifeItemCount`；其他字段返回 `FIELD_NOT_APPLICABLE` | 已覆盖（`title` 读取固化的 `life_title`，见「待对账事项」1） |
 | day-plan | 「记录计划外活动」「记录计划外活动 标记为复习」（复习序列与轮次） | 新建计划外活动；可选的复习序列 | `createUnplannedActivity`；序列选项来自 `listDueReviewRounds`（ticket 50） | `CreateUnplannedActivityDTO` → `UnplannedActivityVO` | 已覆盖；序列选项为他模块 |
 | day-plan | 「计划外活动详情 未关联任务」：「关联任务后才能记录处置意愿」、编辑名称/标签/关联任务、「作废计划外活动」 | 活动 PATCH、作废、禁用原因 | `updateUnplannedActivity`、`voidUnplannedActivity` | `UnplannedActivityVO.blockedActions`（`NOT_LINKED_TO_TASK`） | 已覆盖 |
 | day-plan | 「保存失败」「结果待核实」：保留输入、重试沿用原请求标识 | 幂等重放 | 全部写入 | `Idempotency-Key`；MCP 侧 `RESULT_UNVERIFIED` | 已覆盖 |
@@ -77,7 +80,7 @@
 | day-draft | 「同字段冲突 时段」：「保留当前值：10:00–11:30 · 11月16日 22:52 · AI 经 MCP」「使用你的修改：09:40–11:10」 | 时段作为一个字段冲突 | `updateDraftItem` | `VersionConflictField`（`field: timeRange`、`FieldValue.timeRange`、`lastChange`） | 已覆盖 |
 | day-draft | 「发布确认」「冲突已解决 可以发布」 | 发布，绑定草稿 ID 与版本 | `publishDraft` | `PublishDraftDTO` → `FormalPlanSummaryVO`；`SCHEDULING_CONFLICTS_UNRESOLVED`、`SCHEDULE_NOT_CONFIGURED` | 已覆盖 |
 | day-draft | 「发布时草稿版本已变化」：「AI 更新于 11月16日 22:52」「重新审核」 | 草稿整体变化细节 | `publishDraft` | `DRAFT_CHANGED` + `DraftChanged`（`latestAiRevisionAt`、`lastChange`、当前草稿身份） | 已覆盖 |
-| day-draft | 「拒绝确认」（理由选填）；「拒绝后可以重新生成，AI 生成时可以读取拒绝理由」 | 拒绝；AI 读取被拒草稿 | `rejectDraft`；`listDraftRevisions`（MCP） | `RejectDraftDTO` → `DraftRecordVO`；`DraftHistoryVO` | 已覆盖 |
+| day-draft | 「拒绝确认」（理由选填）；「拒绝后可以重新生成，AI 生成时可以读取拒绝理由」 | 拒绝；AI 读取被拒草稿 | `rejectDraft`；`listDraftRevisions`（Web 与 MCP 共用；Web 没有画板入口，不需要） | `RejectDraftDTO` → `DraftRecordVO`；`DraftHistoryVO` | 已覆盖 |
 | day-draft | 「过期草稿只读」：「过期时未解决 1 项」 | 过期标记与禁用 | `getDraft` | `expired`；`blockedActions`（`EXPIRED`）；写入返回 `DRAFT_EXPIRED` | 已覆盖 |
 | day-draft | 「从未被 AI 更新」（「AI 生成于 … · 容量（AI 生成时）」） | 修订类型 | `getDraft` | `AiRevisionSummaryVO.kind: GENERATED`，差异字段缺省 | 已覆盖 |
 | day-draft | 「作息未配置」：「草稿可以保存，但不能发布」「前往作息配置」 | 作息状态与发布禁用 | `getDraft` | `scheduleConfigured`；`blockedActions`（`SCHEDULE_NOT_CONFIGURED`） | 已覆盖 |
@@ -98,9 +101,9 @@
 | day-review | 「确认复盘弹窗」：当前记录、待核对数、「确认后不可撤销」 | 确认 | `confirmDayReview` | `DayReviewConfirmationVO`；`DAY_REVIEW_ALREADY_CONFIRMED` + `dayReviewConfirmedAt` | 已覆盖 |
 | day-review | 「修正结束时刻」：「未保存：结束时刻须晚于开始时刻」 | 修正并停止 | `stopTimer` | `StopTimerDTO`（`endedAt`）；`INVALID_TIME_RANGE` | 已覆盖 |
 | day-review | 「记录计划外活动 与运行中计时重叠被拒绝」 | 重叠细节（运行中） | `createUnplannedActivity` | `SEGMENT_OVERLAP` + `SegmentConflict.state: RUNNING` | 已覆盖 |
-| day-review | 「计划外活动详情 复习待确认」「确认任务完成」 | 活动详情；任务完成 | `getDayReview`；`completeTask`、`previewTaskCompletion`（ticket 49） | `UnplannedActivityVO.allowedActions` 含 `COMPLETE_TASK` | 读取已覆盖；动作为他模块；弹窗缺口同设计缺口 1 |
+| day-review | 「计划外活动详情 复习待确认」「确认任务完成」 | 活动详情；任务完成 | `getDayReview`；`completeTask`、`previewTaskCompletion`（ticket 49） | `UnplannedActivityVO.allowedActions` 含 `COMPLETE_TASK` | 已覆盖（`completeTask`、`previewTaskCompletion` 属 task 模块）；设计缺口 G1，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | day-review | 「计划外活动 复习已达标」「撤销达标」「承载有效复习达标，须先撤销达标才能作废」 | 达标状态；作废禁用 | `getDayReview`；`undoReviewPass`（ticket 50） | `ReviewRoundVO.passedAt`；`blockedActions`（`VOID` + `CARRIES_REVIEW_PASS`） | 已覆盖；动作为他模块 |
-| day-review | 「复习补确认被拒绝」早于到期日、颠倒轮次顺序、已达标 | 复习达标的错误码 | `confirmReviewPass`（ticket 50） | — | 他模块 |
+| day-review | 「复习补确认被拒绝」早于到期日、颠倒轮次顺序、已达标 | 复习达标的错误码 | `confirmReviewPass`（ticket 50） | `Problem`（复习达标错误码） | 已覆盖，见 [schedule-rule-repetition.md](schedule-rule-repetition.md)「复习达标与复习序列」 |
 | day-review | 「同字段冲突 处置意愿」 | 同 day-plan | `updatePlanItemExecution`、`updateUnplannedActivity` | `VersionConflict` | 已覆盖 |
 | day-review | 计划项与计划外活动的执行反馈编辑 | 同 day-plan | `updatePlanItemExecution`、`updateUnplannedActivity` | 同 day-plan | 已覆盖 |
 | day-review | 「实际轨悬停 计划外」 | 执行时段 | `getDayReview` | `ExecutionSegmentVO` | 已覆盖 |
@@ -133,8 +136,8 @@
 
 ## 待对账事项（交 ticket 20）
 
-1. **生活计划项的名称**：画板显示「午餐」（标签「用餐」），但 `draft_revision_item` 与 `plan_version_item` 都没有名称列。契约 `title` 暂按读取时派生：取包含该项的有效作息时段的 `activity_name`，没有时用标签名。作息修改后，历史版本的显示名可能随之变化。若要求固化名称，需要给两张快照表加列。**Unconfirmed**。
-2. **永久删除与快照残留警告**：ticket 15 Comments（07 Q3.6）要求永久删除的响应能报告快照残留警告，但第一轮 Q13 规定永久删除返回 `Result<Void>`。计划外活动的预览已含自由文本残留；HTML 快照残留如何报告，交 [契约草案：setup、settings、snapshot 与 integration](../../issues/52-contract-setup-settings.md) 与 ticket 20 一并决定。
+1. **生活计划项的名称**：已由 [契约对账与冻结](../../issues/20-contract-freeze.md) 第一轮 Q2 决定固化。`draft_revision_item`、`plan_version_item` 新增 `life_title`，`LIFE` 时非空且非空白，其他类型为 NULL。生成时优先复制作息活动名，没有时复制标签名；之后的修订与版本原样继承，只有更换活动标签或重新生成计划项时才重新确定。契约 `title` 读取固化名称，不依赖当前作息。
+2. **永久删除与快照残留警告**（已由 ticket 52 决定：返回 `Result<Void>`，之后读取快照状态）：ticket 15 Comments（07 Q3.6）要求永久删除的响应能报告快照残留警告，但第一轮 Q13 规定永久删除返回 `Result<Void>`。计划外活动的预览已含自由文本残留；HTML 快照残留如何报告，交 [契约草案：setup、settings、snapshot 与 integration](../../issues/52-contract-setup-settings.md) 与 ticket 20 一并决定。
 3. **`listDraftRevisions` 的响应大小**：按草稿分页且不截断修订（第二轮 Q21），自动保存会产生大量 Web 修订。实现切片须实测响应大小与 MCP 上下文消耗，不静默截断。
 
 ## ticket 15 Comments 的去向

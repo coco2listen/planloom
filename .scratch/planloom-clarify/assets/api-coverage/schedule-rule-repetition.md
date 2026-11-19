@@ -27,10 +27,10 @@
 | schedule | 「该日期已有例外时打开原例外」 | 冲突细节 | `createScheduleException` | `Problem.existingScheduleExceptionId` | 已覆盖 |
 | schedule | 活动标签表、新建（类别、颜色、纳入计划）、改名换色、纳入计划开关 | 标签读写 | `getSchedulePage`、`createActivityTag`、`updateActivityTag` | `ActivityTagVO` | 已覆盖 |
 | schedule | 停用标签被引用时的弹窗与「去调整周模板」 | 停用与引用清单 | `disableActivityTag` | `Problem.activityTagReferences` | 已覆盖 |
-| schedule | 恢复启用已停用标签 | 恢复 | `enableActivityTag` | `ActivityTagVO` | 已覆盖（设计缺入口） |
+| schedule | 恢复启用已停用标签 | 恢复 | `enableActivityTag` | `ActivityTagVO` | 已覆盖；设计缺口 G15，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | schedule | 专注与休息、研究建议开关 | 设置 | `updateScheduleSettings` | `ScheduleSettingsVO` | 已覆盖 |
 | schedule | 复习默认间隔 | 设置 | `updateRepetitionSettings` | `RepetitionSettingsVO` | 已覆盖 |
-| schedule | 同字段冲突「其他修改已保存 · 默认专注时长待解决」 | 按对象分别保存 | `updateScheduleSettings` 等三个写入 | `VersionConflict` | 已覆盖 |
+| schedule | 同字段冲突「其他修改已保存 · 默认专注时长待解决」 | 按对象分别保存 | `saveWeekTemplate`、`updateScheduleSettings`、`updateRepetitionSettings` | `VersionConflict` | 已覆盖 |
 | schedule | 配置历史（生效版本、例外数量、查看） | 历史与版本快照 | `listScheduleVersions`、`getScheduleVersion` | `WeekTemplateVersionSummaryVO`、`WeekTemplateVO` | 已覆盖 |
 | schedule | 加载中、服务不可用 | 前端状态 | — | — | 不需要接口 |
 
@@ -42,10 +42,11 @@
 | rules | 计数「6 条生效中 · 1 条已过期 · 2 条已停用」、显示已停用开关 | 计数与筛选 | `listRules?includeDisabled=` | `RuleListVO.statusCounts` | 已覆盖 |
 | rules | 编辑正文、校验错误、保存失败、同字段冲突 | 正文修改 | `updateRuleText` | `UpdateRuleTextDTO`、`VersionConflict` | 已覆盖 |
 | rules | 调整适用范围（目标多选、日期、影响预览、校验错误） | 预览与执行 | `previewRuleScopeChange`、`changeRuleScope`、`listGoals` | `RuleScopePreviewVO` | 已覆盖 |
+| rules | 「变体 / 无待确认提议」：规则卡不显示提议区与「有待确认提议」徽标，导航「规则与决策」徽标隐藏 | 无提议状态 | `listRules`、`getAppShell` | `RuleVO.pendingChanges` 与 `RuleListVO.newRuleProposals` 为空，`AppShellVO.pendingRuleChangeCount = 0` | 已覆盖 |
 | rules | 停用规则、恢复规则、恢复目标范围已清空的规则（须选目标） | 预览与执行 | `previewRuleDisable`、`disableRule`、`previewRuleEnable`、`enableRule` | `RuleStatusPreviewVO`、`EnableRuleDTO` | 已覆盖 |
 | rules | 规则下的待确认变更（适用范围变更、AI 说明、重新校验、拒绝、确认执行） | 提议与动作 | `listRules`；ticket 49 的确认、拒绝、重新校验 | `RuleVO.pendingChanges`、`PendingChangeVO.ruleScopeChange` | 已覆盖 |
-| rules | 新规则提议（`RULE_CREATE`）的审核 | 提议与动作 | `listRules`；ticket 49 的确认、拒绝、重新校验 | `RuleListVO.newRuleProposals` | 已覆盖（设计缺入口） |
-| rules | 变更历史浮层 | 历史 | `listEntityHistory` | `HistoryEntryVO` | 他模块（ticket 51） |
+| rules | 新规则提议（`RULE_CREATE`）的审核 | 提议与动作 | `listRules`；ticket 49 的确认、拒绝、重新校验 | `RuleListVO.newRuleProposals` | 已覆盖；设计缺口 G14，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
+| rules | 变更历史浮层 | 历史 | `listEntityHistory` | `HistoryEntryVO` | 已覆盖，见 [stats-audit.md](stats-audit.md)「变更历史」rules 行 |
 | 全局 | 导航「规则与决策」待确认数量 | 计数 | `getAppShell` | `AppShellVO.pendingRuleChangeCount` | 已覆盖 |
 
 ## 复习达标与复习序列（day-plan、day-review、task-detail）

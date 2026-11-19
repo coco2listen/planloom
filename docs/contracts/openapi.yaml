@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Planloom API
-  version: 0.1.0
-  summary: Planloom 本机服务的唯一权威契约（草案）
+  version: 1.0.0
+  summary: Planloom 本机服务的唯一权威契约（已冻结）
   description: |
     Planloom 本机服务的 HTTP 契约，供 Web、Spring Boot 与 MCP 共同生成代码与校验（ADR 0006）。
-    冻结前为草案，冻结标准见 ADR 0006；全局约定见 `.scratch/planloom-clarify/issues/15-api-draft.md` 第一轮。
+    1.0.0 已于 2026-11-19 按 ADR 0006 的冻结标准冻结（tag `contract-v1.0.0`，对账见 `.scratch/planloom-clarify/issues/20-contract-freeze.md`）；
+    此后任何契约变更都须经 HITL 确认，`oasdiff breaking` 只是辅助门禁。静态门禁：在 `docs/contracts/` 下运行 `npm run verify`。
+    全局约定见 `.scratch/planloom-clarify/issues/15-api-draft.md` 第一轮。
 
     全局约定：
     - 路径前缀 `/api/`，不带版本段；资源名复数 kebab-case。
@@ -188,7 +190,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -230,7 +231,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -343,7 +343,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -2798,7 +2797,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -2885,7 +2883,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -2942,7 +2939,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -3112,7 +3108,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -3282,7 +3277,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -3407,7 +3401,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -3532,7 +3525,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -4690,7 +4682,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -4817,7 +4808,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -4944,7 +4934,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -5299,7 +5288,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -5574,7 +5562,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -5920,7 +5907,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -5984,7 +5970,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -6048,7 +6033,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -6112,7 +6096,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -6640,7 +6623,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -6734,7 +6716,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -6779,7 +6760,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -7021,7 +7001,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -7241,7 +7220,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -7688,7 +7666,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -8055,7 +8032,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -8171,7 +8147,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -8298,7 +8273,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -8424,7 +8398,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -8553,7 +8526,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -8613,7 +8585,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -9061,7 +9032,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -9123,7 +9093,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
@@ -9193,7 +9162,6 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
         - NOT_INITIALIZED
@@ -10068,7 +10036,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Forbidden:
-      description: A valid MCP token called a Web-only operation (CHANNEL_FORBIDDEN), or request protection such as Host, Origin, Sec-Fetch-Site or CSRF checks rejected the request (REQUEST_REJECTED).
+      description: Request protection such as Host, Origin, Sec-Fetch-Site or CSRF checks rejected the request (REQUEST_REJECTED); on single-channel operations also a call from the other channel (CHANNEL_FORBIDDEN), which operations open to both Web and MCP never return (ticket 20 Q9).
       content:
         application/problem+json:
           schema:
@@ -10175,7 +10143,7 @@ components:
         pendingRuleChangeCount:
           type: integer
           minimum: 0
-          description: Pending changes whose main target is a rule; 0 before initialization.
+          description: PENDING changes whose target type is RULE, including RULE_CREATE proposals whose target rule does not exist yet; the nav badge is hidden only when this is 0; 0 before initialization (ticket 20 Q8).
     AppShellVOResult:
       type: object
       required: [code, message, data]
@@ -12587,7 +12555,7 @@ components:
           $ref: '#/components/schemas/PlanItemKind'
         title:
           type: string
-          description: Task name for TASK and REVIEW; for LIFE the activity name of the effective schedule segment containing the item, else the tag name.
+          description: Task name for TASK and REVIEW; for LIFE the stored name fixed when the item was created or regenerated (schedule activity name, else tag name), independent of the current schedule (ticket 20 Q2).
         task:
           $ref: '#/components/schemas/TaskRefVO'
         activityTag:
@@ -12806,6 +12774,7 @@ components:
           $ref: '#/components/schemas/PlanItemKind'
         title:
           type: string
+          description: Same rule as DayPlanItemVO.title; for LIFE the stored name of this snapshot.
         task:
           $ref: '#/components/schemas/TaskRefVO'
         activityTag:
@@ -13136,6 +13105,7 @@ components:
           $ref: '#/components/schemas/PlanItemKind'
         title:
           type: string
+          description: Same rule as DayPlanItemVO.title; for LIFE the stored name of this snapshot.
         task:
           $ref: '#/components/schemas/TaskRefVO'
         activityTag:
@@ -19769,7 +19739,7 @@ components:
       enum: [GOAL, PHASE, MILESTONE, OUTCOME_CONDITION, OUTCOME_EVIDENCE, TASK, RULE, DECISION, ACTIVITY_TAG, REVIEW_SEQUENCE, SCHEDULE_EXCEPTION, SCHEDULE_SETTING, REPETITION_SETTING, PLAN_ITEM, UNPLANNED_ACTIVITY]
     HistoryOperationType:
       type: string
-      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Module contract tickets append types.'
+      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Writes that produce no change-history entry (closed list, ticket 20 Q10 and ticket 52): saveWeekTemplate (business decision on the change-history scope, not implied by week template versions), updateBusinessDaySettings, updateSnapshotSettings, useExistingPlanningSpace; dayplan, execution and dayreview writes have their own history operations.'
       enum:
       - CREATE_GOAL
       - UPDATE_GOAL

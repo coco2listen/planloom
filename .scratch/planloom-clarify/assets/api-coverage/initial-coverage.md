@@ -1,5 +1,7 @@
 # 前端设计与 API 初步覆盖对照
 
+> 已被取代：本表是 ticket 15 的初步对账，「骨架已有」「已规划」「待定」等状态均已由五张模块覆盖表落实，冻结验收以 [freeze-acceptance.md](freeze-acceptance.md) 与模块表为准（[契约对账与冻结](../../issues/20-contract-freeze.md) 第二轮 Q11）。
+
 [API 草案与 MCP 工具映射](../../issues/15-api-draft.md) 第三轮「前端设计与 API 契约对账」要求的初步对账，2026-11-18。
 
 **依据**：用 OpenPencil CLI（`docs/design/frontend/tools/openpencil.sh --script`，经 `headless.mjs` 打开 `docs/design/frontend/planloom.fig`）提取 14 个页面、247 张画板中每张画板的全部可见文字与组件实例。对照的文字资料是实际打开过的这些：[核心页面效果图](../../issues/16-core-page-visuals.md)、[OpenPencil 复现核心页面](../../issues/17-core-page-replica.md)、[day-plan 设计](../../issues/26-day-plan-design.md)，[day-draft 设计](../../issues/27-day-draft-design.md) 与 [day-draft 状态变体](../../issues/29-day-draft-state-variants.md) 的相关段落，以及 ticket 34–41「本页的数据需求」各条；ticket 15 Comments 中继承的业务规则；[schema.md](../../../../docs/design/database/schema.md) 中的状态与时间约定。day-versions（32）与 task-detail（33）没有「本页的数据需求」段落，只按画板核对；其余页面 ticket 的完整 Answer 留给模块 ticket 在字段级对账时阅读。

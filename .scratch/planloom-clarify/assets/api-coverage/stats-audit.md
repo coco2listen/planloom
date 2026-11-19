@@ -22,10 +22,10 @@
 | stats | 四项 KPI 与辅助文字（计划内 · 计划外拆分、比预计少 9 小时 50 分） | 四项口径、计划内与预计差值 | `getStats` | `StatsMeasuresVO` | 已覆盖 |
 | stats | 未结束计时提示 | 当前周期内的运行中计时 | `getStats` | `StatsVO.runningSegment` | 已覆盖 |
 | stats | 主图：按天（日视图 4 小时分桶）堆叠柱、预计虚线、未来日期空白、周末底色 | 分桶序列 | `getStats` | `StatsBucketVO[]` | 已覆盖（周末由前端按日期判断） |
-| stats | 主图摘要：有记录 N 天、最高、计划内占比、记录日均 | 派生指标 | `getStats` | `StatsMeasuresVO.recordedDateCount`、`recordedDailyAverageSeconds`、`plannedActualShareBasisPoints`，`StatsVO.peakBucket` | 已覆盖；日视图「有记录 3 天」「记录日均」文案为设计缺口 |
+| stats | 主图摘要：有记录 N 天、最高、计划内占比、记录日均 | 派生指标 | `getStats` | `StatsMeasuresVO.recordedDateCount`、`recordedDailyAverageSeconds`、`plannedActualShareBasisPoints`，`StatsVO.peakBucket` | 已覆盖；设计缺口 G18，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | stats | 图表悬停（预计 / 计划内 / 计划外 / 合计） | 单个分桶 | `getStats` | `StatsBucketVO` | 已覆盖 |
-| stats | 分类投入：环形、中心总量、图例（数值与占比）、计划内 / 计划外构成条 | 整维度分类与构成 | `getStats` | `StatsBreakdownVO` | 已覆盖；共享投入说明与环形口径说明为设计缺口 |
-| stats | 按活动类别的「未归类」扇区 | — | — | — | 设计错误（第一轮 Q4），交 ticket 20 |
+| stats | 分类投入：环形、中心总量、图例（数值与占比）、计划内 / 计划外构成条 | 整维度分类与构成 | `getStats` | `StatsBreakdownVO` | 已覆盖；设计缺口 G19，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
+| stats | 按活动类别的「未归类」扇区 | — | — | — | 不需要接口：设计错误，每条执行时段都有活动标签，扇区由设计缺口 G17 删除，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | stats | 跨周期趋势（近 6 月 / 8 周 / 14 天）、不完整周期浅底、完整月均 / 周均 / 完整日均、最高 | 趋势序列与派生值 | `getStats` | `StatsTrendVO` | 已覆盖 |
 | stats | 页脚口径说明 | 静态文案 | — | — | 不需要接口 |
 | stats | 加载中、服务不可用（保留上次数据）、空状态 | 前端状态；空状态由 `recordedSegmentCount = 0` 驱动 | `getStats` | `StatsMeasuresVO.recordedSegmentCount` | 已覆盖 |
@@ -37,11 +37,11 @@
 | goal-detail | 最近两条变更历史（时间 · 渠道、内容） | 同一条流的前 2 条 | `getGoalDetail` | `GoalDetailVO.recentHistory` | 已覆盖 |
 | goal-detail | 「查看全部」与变更历史浮层：字段前后值、阶段切换、里程碑达成、提议 · 待确认、「AI 提议，Web 确认」 | 目标复合流 | `listEntityHistory`（`GOAL`） | `HistoryPageVO`、`HistoryEntryVO` | 已覆盖 |
 | task-detail | 变更历史（预计耗时前后值、AI 经 MCP 新增子任务）与「查看全部」 | 任务复合流 | `getTaskDetail`、`listEntityHistory`（`TASK`） | `TaskDetailVO.recentHistory`、`HistoryEntryVO` | 已覆盖 |
-| rules | 变更历史浮层：创建、修改正文、调整适用范围的前后值，渠道，「当前」版本强调 | 规则流与内容版本标识 | `listEntityHistory`（`RULE`） | `HistoryEntryVO.contentVersion`、`HistoryChangeVO`（`BODY`、`SCOPE`） | 已覆盖；浮层未画提议条目，为设计缺口 |
+| rules | 变更历史浮层：创建、修改正文、调整适用范围的前后值，渠道，「当前」版本强调 | 规则流与内容版本标识 | `listEntityHistory`（`RULE`） | `HistoryEntryVO.contentVersion`、`HistoryChangeVO`（`BODY`、`SCOPE`） | 已覆盖；设计缺口 G20，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | rules | 规则卡「更新于 … · 来源」 | 最后一次变更 | `listRules` | `RuleVO.lastChange`、`lastChangeViaProposal` | 已覆盖（ticket 50） |
 | rules、goal-detail、task-detail | 服务不可用时变更历史仍可查看 | 前端保留已读数据 | — | — | 不需要接口 |
 | schedule、repetition、decision | 无可见变更历史入口 | MCP 与后续页面读取 | `listEntityHistory` | `HistoryEntryVO` | 已覆盖（无画板） |
-| goal-detail、task-detail、rules | 永久删除条目（名称为占位）、作息例外普通删除 | 删除元数据 | `listEntityHistory` | `HistoryEntryVO.deletion`、`PreviewRefVO.deleted` | 已覆盖（设计未画，为设计缺口） |
+| goal-detail、task-detail、rules | 永久删除条目（名称为占位）、作息例外普通删除 | 删除元数据 | `listEntityHistory` | `HistoryEntryVO.deletion`、`PreviewRefVO.deleted` | 已覆盖；设计缺口 G21，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
 | task-detail、goal-detail | 历史归属更正、复习达标确认与撤销的历史 | 业务事实行 | `listEntityHistory`（`TASK`、`GOAL`、`REVIEW_SEQUENCE`） | `FieldValue.attributionCorrection`、`reviewPass` | 已覆盖（无独立画板） |
 
 ## 设计缺口（交 [契约对账与冻结](../../issues/20-contract-freeze.md)）

@@ -165,3 +165,7 @@ Q1–Q5 选方案 1，Q6 采用修正后的方案 1，Q7 选方案 2，并附补
 ### 结案（2026-11-18）
 
 本 ticket 产出 schedule、rule、repetition 三个模块的全部 operation、schema、错误码与 `x-mcp-tool` 映射，规则类待确认变更（含无目标的 `RULE_CREATE`），以及恢复启用活动标签这一新增功能。设计缺口与待对账事项见覆盖对照，交 [契约对账与冻结](20-contract-freeze.md)。
+
+### 结案后修正：规则徽标计数（2026-11-19，[契约对账与冻结](20-contract-freeze.md) 第二轮 Q8 用户决定，ticket 保持 resolved）
+
+`AppShellVO.pendingRuleChangeCount` 改为统计 `target_type = RULE` 的全部 `PENDING` 提议，包括 `target_id` 仍为 NULL 的 `RULE_CREATE`；导航「规则与决策」徽标只在计数为 0 时隐藏。修正第一轮 Q3 第 3 条「只统计主目标类型为 RULE 的提议」的字面读法：还没有任何规则时，新规则提议也须在导航中可见。Components 说明的修改见 [设计缺口补画](54-design-gap-fill.md) G36。

@@ -545,6 +545,7 @@ CREATE TABLE draft_revision_item (
   start_at           INTEGER NOT NULL,
   end_at             INTEGER NOT NULL,
   ai_reason          TEXT,
+  life_title         TEXT,
   PRIMARY KEY (draft_revision_id, plan_item_id),
   FOREIGN KEY (draft_revision_id, business_date) REFERENCES draft_revision (id, business_date) ON DELETE RESTRICT,
   FOREIGN KEY (plan_item_id, business_date) REFERENCES plan_item (id, business_date) ON DELETE RESTRICT,
@@ -554,7 +555,8 @@ CREATE TABLE draft_revision_item (
     (kind = 'TASK'   AND task_id IS NOT NULL AND review_sequence_id IS NULL AND review_round IS NULL) OR
     (kind = 'REVIEW' AND task_id IS NOT NULL AND review_sequence_id IS NOT NULL AND review_round IS NOT NULL) OR
     (kind = 'LIFE'   AND task_id IS NULL     AND review_sequence_id IS NULL AND review_round IS NULL)
-  )
+  ),
+  CHECK ((kind = 'LIFE' AND life_title IS NOT NULL AND trim(life_title, char(32, 9, 10, 11, 12, 13, 160, 12288)) <> '') OR (kind <> 'LIFE' AND life_title IS NULL))
 );
 CREATE INDEX ix_draft_revision_item_plan_item ON draft_revision_item (plan_item_id);
 CREATE INDEX ix_draft_revision_item_task ON draft_revision_item (task_id);
@@ -608,6 +610,7 @@ CREATE TABLE plan_version_item (
   activity_tag_id    INTEGER NOT NULL REFERENCES activity_tag (id) ON DELETE RESTRICT,
   start_at           INTEGER NOT NULL,
   end_at             INTEGER NOT NULL,
+  life_title         TEXT,
   PRIMARY KEY (plan_version_id, plan_item_id),
   FOREIGN KEY (plan_version_id, business_date) REFERENCES plan_version (id, business_date) ON DELETE RESTRICT,
   FOREIGN KEY (plan_item_id, business_date) REFERENCES plan_item (id, business_date) ON DELETE RESTRICT,
@@ -617,7 +620,8 @@ CREATE TABLE plan_version_item (
     (kind = 'TASK'   AND task_id IS NOT NULL AND review_sequence_id IS NULL AND review_round IS NULL) OR
     (kind = 'REVIEW' AND task_id IS NOT NULL AND review_sequence_id IS NOT NULL AND review_round IS NOT NULL) OR
     (kind = 'LIFE'   AND task_id IS NULL     AND review_sequence_id IS NULL AND review_round IS NULL)
-  )
+  ),
+  CHECK ((kind = 'LIFE' AND life_title IS NOT NULL AND trim(life_title, char(32, 9, 10, 11, 12, 13, 160, 12288)) <> '') OR (kind <> 'LIFE' AND life_title IS NULL))
 );
 CREATE INDEX ix_plan_version_item_plan_item ON plan_version_item (plan_item_id);
 CREATE INDEX ix_plan_version_item_task ON plan_version_item (task_id);

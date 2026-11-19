@@ -1,0 +1,14 @@
+{
+  "name": "planloom-contract-lint",
+  "private": true,
+  "scripts": {
+    "lint": "REDOCLY_TELEMETRY=off redocly lint openapi.yaml --config redocly.yaml",
+    "lint:fixture": "REDOCLY_TELEMETRY=off redocly lint redocly-bad-fixture.yaml --config redocly.yaml --format stylish 2>&1 | sed -E 's/validated in [0-9]+ms/validated/' > redocly-bad-fixture.actual.txt; diff redocly-bad-fixture.expected.txt redocly-bad-fixture.actual.txt && rm redocly-bad-fixture.actual.txt",
+    "check": "python3 contract-checks.py openapi.yaml",
+    "check:mutations": "python3 contract-checks-mutations.py openapi.yaml > contract-checks-mutations.actual.txt; diff contract-checks-mutations.expected.txt contract-checks-mutations.actual.txt && rm contract-checks-mutations.actual.txt",
+    "verify": "npm run lint && npm run lint:fixture && npm run check && npm run check:mutations"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.78.0"
+  }
+}

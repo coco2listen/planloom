@@ -58,9 +58,15 @@ t "re-record after withdrawal ok" "UPDATE outcome_evidence SET withdrawn_at=1 WH
 t "  (evidence fixtures removed)" "DELETE FROM outcome_evidence WHERE outcome_condition_id=230; DELETE FROM outcome_condition WHERE id=230; SELECT 'ok';"
 echo "== 日计划"
 t "second active draft rejected" "INSERT INTO draft(id,business_date,created_at,updated_at) VALUES (801,'2026-11-15',0,0);"
-t "review item with mismatched task rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',301,500,1,600,1763200000000,1763203600000,NULL);"
-t "LIFE item with task rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',300,NULL,NULL,601,1763200000000,1763203600000,NULL);"
-t "review item ok; snapshot delete rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',300,500,1,600,1763200000000,1763203600000,'到期'); DELETE FROM draft_revision_item;"
+t "review item with mismatched task rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',301,500,1,600,1763200000000,1763203600000,NULL,NULL);"
+t "LIFE item with task rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',300,NULL,NULL,601,1763200000000,1763203600000,NULL,'用餐');"
+t "review item ok; snapshot delete rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',300,500,1,600,1763200000000,1763203600000,'到期',NULL); DELETE FROM draft_revision_item;"
+t "LIFE item without life_title rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,NULL,NULL);"
+t "LIFE item with blank life_title rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,NULL,'  ');"
+t "LIFE item with tab/newline-only life_title rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,NULL,char(9,10,13));"
+t "LIFE item with full-width-space-only life_title rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,NULL,char(12288,160));"
+t "TASK item with life_title rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','TASK',301,NULL,NULL,600,1763210000000,1763211800000,NULL,'用餐');"
+t "LIFE item with life_title ok (inner spaces kept)" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,NULL,' 午餐 '); SELECT life_title FROM draft_revision_item WHERE plan_item_id=701;"
 t "capacity snapshot CONFIGURED ok; remaining derived, may be negative" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (903,800,'2026-11-15',2,'CONFIGURED',120,180,1,0); SELECT capacity_allocatable_minutes - capacity_scheduled_minutes FROM draft_revision WHERE id=903;"
 t "capacity snapshot SCHEDULE_NOT_CONFIGURED with null allocatable ok" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (904,800,'2026-11-15',3,'SCHEDULE_NOT_CONFIGURED',NULL,0,1,0); SELECT 'ok';"
 t "SCHEDULE_NOT_CONFIGURED with allocatable rejected" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (905,800,'2026-11-15',4,'SCHEDULE_NOT_CONFIGURED',0,0,1,0);"
@@ -97,9 +103,10 @@ t "stats: total vs per goal" "SELECT 'total', SUM((ended_at-started_at)/60000) F
 q "UPDATE draft SET status='PUBLISHED', resolved_at=1 WHERE id=800;
 INSERT INTO day_plan VALUES (950,'2026-11-15',900,2,1,1,1);
 INSERT INTO plan_version VALUES (960,950,'2026-11-15',1,1,0),(961,950,'2026-11-15',2,1,0);
-INSERT INTO plan_version_item VALUES (960,700,'2026-11-15','TASK',301,NULL,NULL,600,1763200000000,1763203600000);
-INSERT INTO plan_version_item VALUES (961,700,'2026-11-15','TASK',301,NULL,NULL,600,1763200000000,1763203600000),(961,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000);"
+INSERT INTO plan_version_item VALUES (960,700,'2026-11-15','TASK',301,NULL,NULL,600,1763200000000,1763203600000,NULL);
+INSERT INTO plan_version_item VALUES (961,700,'2026-11-15','TASK',301,NULL,NULL,600,1763200000000,1763203600000,NULL),(961,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,'用餐');"
 t "planned minutes current version (90) vs all versions (150)" "SELECT SUM((i.end_at-i.start_at)/60000) FROM day_plan p JOIN plan_version v ON v.day_plan_id=p.id AND v.version_no=p.current_version_no JOIN plan_version_item i ON i.plan_version_id=v.id; SELECT SUM((i.end_at-i.start_at)/60000) FROM day_plan p JOIN plan_version v ON v.day_plan_id=p.id JOIN plan_version_item i ON i.plan_version_id=v.id;"
+t "plan version LIFE item without life_title rejected" "INSERT INTO plan_version_item VALUES (960,701,'2026-11-15','LIFE',NULL,NULL,NULL,601,1763210000000,1763211800000,NULL);"
 t "task referenced by plan version: delete rejected" "DELETE FROM task WHERE id=301;"
 t "foreign_key_check" "PRAGMA foreign_key_check; SELECT 'clean';"
 echo "== 第三轮补充兜底"
@@ -111,8 +118,8 @@ t "field_revision delete (purge) allowed" "DELETE FROM field_revision WHERE id=1
 t "operation_record update rejected" "UPDATE operation_record SET channel='MCP' WHERE id=1;"
 t "plan_version header update rejected" "UPDATE plan_version SET operation_id=1 WHERE id=960;"
 t "draft_revision header update rejected" "UPDATE draft_revision SET ai_summary='x' WHERE id=900;"
-t "draft item starting outside its business day rejected" "INSERT INTO plan_item VALUES (702,'2026-11-15',0); INSERT INTO draft(id,business_date,status,resolved_at,created_at,updated_at) VALUES (802,'2026-11-15','REJECTED',1,0,0); INSERT INTO draft_revision VALUES (902,802,'2026-11-15',1,NULL,NULL,NULL,NULL,1,0); INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763236800000,1763240400000,NULL);"
-t "cross-midnight item starting inside day, ending after day end ok" "INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763233200000,1763240400000,NULL); SELECT 'ok';"
+t "draft item starting outside its business day rejected" "INSERT INTO plan_item VALUES (702,'2026-11-15',0); INSERT INTO draft(id,business_date,status,resolved_at,created_at,updated_at) VALUES (802,'2026-11-15','REJECTED',1,0,0); INSERT INTO draft_revision VALUES (902,802,'2026-11-15',1,NULL,NULL,NULL,NULL,1,0); INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763236800000,1763240400000,NULL,NULL);"
+t "cross-midnight item starting inside day, ending after day end ok" "INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763233200000,1763240400000,NULL,NULL); SELECT 'ok';"
 t "attribution_correction update rejected" "INSERT INTO attribution_correction VALUES (1,301,'2026-11-01','2026-11-14',100,NULL,1,1); UPDATE attribution_correction SET to_goal_id=101 WHERE id=1;"
 t "day_boundary_setting update rejected" "UPDATE day_boundary_setting SET boundary_time='02:00' WHERE id=10;"
 t "foreign_key_check (final)" "PRAGMA foreign_key_check; SELECT 'clean';"

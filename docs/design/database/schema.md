@@ -475,6 +475,7 @@ erDiagram
 - `plan_item` 是稳定身份，永不删除；草稿修订（`draft_revision` + `draft_revision_item`）与正式计划版本（`plan_version` + `plan_version_item`）都是整份快照，表头与快照行不可改、不可删。
 - 计划项类型 `TASK`、`REVIEW`、`LIFE` 与任务、复习序列、轮次的组合由 `CHECK` 约束，复习序列属于该任务由复合外键 `(review_sequence_id, task_id)` 保证；活动标签分类与类型是否匹配、标签是否已停用、任务是否可排程由 Service 校验。
 - 快照行的开始时刻须落在所属业务日内，结束时刻可跨日界（跨午夜计划项按开始日期归属）。
+- 生活计划项的名称固化在快照行的 `life_title`（[契约对账与冻结](../../../.scratch/planloom-clarify/issues/20-contract-freeze.md) 第一轮 Q2）：新建或重新生成计划项时，优先复制包含该项的有效作息时段的 `activity_name`，没有时复制活动标签名称；之后的修订与计划版本原样继承，只调整时间不重新确定名称；只有更换活动标签或重新生成该计划项时才重新确定。读取 `LIFE` 的名称只读 `life_title`，不依赖当前作息。
 - 草稿：每个日期最多一份 `ACTIVE`、最多一份 `PUBLISHED`；`REJECTED` 可有多份；过期由业务日期派生。Plan Tomorrow 整份替换生成新修订，严格版本冲突。不同草稿的 `version` 可能相同，草稿写入同时绑定 `draft.id` 与 `version`，草稿 ID 不是当前活动草稿时拒绝（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 补充约束）；整份替换回传的计划项 ID 必须属于该草稿的修订，同一请求内不得重复。
 - 发布：同一事务中校验草稿版本、以最新业务状态重新校验排程冲突与作息、写 `business_day.published_at`（只能写一次）、创建 `day_plan` 与第 1 版、草稿转 `PUBLISHED`。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。AI 理由经 `day_plan.published_draft_revision_id` 从原草稿修订读取；发布后由 Web 新增的计划项没有 AI 理由。
@@ -1274,6 +1275,7 @@ GROUP BY p.business_date;
 | `start_at` | INTEGER | 是 |  |  |  |
 | `end_at` | INTEGER | 是 |  |  |  |
 | `ai_reason` | TEXT |  |  |  |  |
+| `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 
 表级约束、索引与触发器：
 
@@ -1283,6 +1285,7 @@ GROUP BY p.business_date;
 - `FOREIGN KEY (review_sequence_id, task_id) REFERENCES review_sequence (id, task_id) ON DELETE RESTRICT`
 - `CHECK (end_at > start_at)`
 - `CHECK ( (kind = 'TASK' AND task_id IS NOT NULL AND review_sequence_id IS NULL AND review_round IS NULL) OR (kind = 'REVIEW' AND task_id IS NOT NULL AND review_sequence_id IS NOT NULL AND review_round IS NOT NULL) OR (kind = 'LIFE' AND task_id IS NULL AND review_sequence_id IS NULL AND review_round IS NULL) )`
+- `CHECK ((kind = 'LIFE' AND life_title IS NOT NULL AND trim(life_title, char(32, 9, 10, 11, 12, 13, 160, 12288)) <> '') OR (kind <> 'LIFE' AND life_title IS NULL))`：生活计划项必须有非空白的固化名称（空白含空格、制表符、换行、回车、垂直制表、换页、不换行空格与全角空格；`trim` 默认只去空格，故显式列出），其他类型为 NULL
 - 索引 `INDEX ix_draft_revision_item_plan_item ON draft_revision_item (plan_item_id)`
 - 索引 `INDEX ix_draft_revision_item_review ON draft_revision_item (review_sequence_id)`
 - 索引 `INDEX ix_draft_revision_item_task ON draft_revision_item (task_id)`
@@ -1361,6 +1364,7 @@ GROUP BY p.business_date;
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
 | `start_at` | INTEGER | 是 |  |  |  |
 | `end_at` | INTEGER | 是 |  |  |  |
+| `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 
 表级约束、索引与触发器：
 
@@ -1370,6 +1374,7 @@ GROUP BY p.business_date;
 - `FOREIGN KEY (review_sequence_id, task_id) REFERENCES review_sequence (id, task_id) ON DELETE RESTRICT`
 - `CHECK (end_at > start_at)`
 - `CHECK ( (kind = 'TASK' AND task_id IS NOT NULL AND review_sequence_id IS NULL AND review_round IS NULL) OR (kind = 'REVIEW' AND task_id IS NOT NULL AND review_sequence_id IS NOT NULL AND review_round IS NOT NULL) OR (kind = 'LIFE' AND task_id IS NULL AND review_sequence_id IS NULL AND review_round IS NULL) )`
+- `CHECK ((kind = 'LIFE' AND life_title IS NOT NULL AND trim(life_title, char(32, 9, 10, 11, 12, 13, 160, 12288)) <> '') OR (kind <> 'LIFE' AND life_title IS NULL))`：生活计划项必须有非空白的固化名称（空白含空格、制表符、换行、回车、垂直制表、换页、不换行空格与全角空格；`trim` 默认只去空格，故显式列出），其他类型为 NULL
 - 索引 `INDEX ix_plan_version_item_plan_item ON plan_version_item (plan_item_id)`
 - 索引 `INDEX ix_plan_version_item_review ON plan_version_item (review_sequence_id)`
 - 索引 `INDEX ix_plan_version_item_task ON plan_version_item (task_id)`
@@ -1862,6 +1867,7 @@ HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，
 | ticket 48 Q4：处置意愿的版本域 | `disposition`、`plan_item_execution`、`unplanned_activity`、`field_revision` | 无新增约束 | 写入、清除、重设时承载对象版本加 1 并写 `field_revision(field_name = 'disposition')` | Service Unverified |
 | 06 Q26 / ticket 36：自定义标签颜色持久化 | `activity_tag` | `builtin_code`/`color_key` 互斥；十种颜色键 CHECK | 色板、色带与快照按 `color_key` 渲染 | DB Verified；Service Unverified |
 | 06 Q16：生活类标签「纳入计划与记录」与生活计划项 | `activity_tag`、快照表 | `include_in_plan` 仅生活类；`LIFE` 不带任务 | 生活计划项落在同标签作息时段内 | DB Verified；Service Unverified |
+| ticket 20 Q2：生活计划项名称固化 | `draft_revision_item`、`plan_version_item` | `life_title` 只在 `LIFE` 时非空且非空白 | 生成时复制作息活动名或标签名；继承；只在更换标签或重新生成时重新确定 | DB Verified；Service Unverified |
 | 06 Q5、Q26：规则范围（目标集合 × 日期区间），目标删除时移除并在集合变空时停用 | `rule`、`rule_goal` | 日期两端同空 `CHECK`；停用原因一致 | 同事务移除并停用 | DB Verified；Service Unverified |
 | 06 Q8、Q30：「需要复习」标记，完成后锁定 | `task` | `needs_review` 0/1 | 完成后锁定 | Service Unverified |
 | 06 Q22、Q29：每次完成确认最多一个复习序列，四种状态 | `review_sequence` | 状态 `CHECK`；进行中或暂停部分唯一 | 撤销完成使序列作废 | DB Verified；Service Unverified |
@@ -1897,7 +1903,7 @@ HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，
   [契约草案：schedule、rule 与 repetition](../../../.scratch/planloom-clarify/issues/50-contract-schedule-rule.md) 第一轮把 `pending_change.target_id` 改为可空（只限未确认的 `RULE_CREATE`），已在该 ticket 第二轮经 Flyway 重新加载验证。
   [契约草案：stats 与 audit](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 第二轮新增的 `deletion_record.owner_entity_*`、`review_pass.revoked_operation_id`、三个索引与第三轮的 `ix_review_pass_sequence` 已用同一锁定版本重新经 Flyway 加载：49 张表、78 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空。
   [契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 改写的 `snapshot_state`（失效原因、`invalidation_seq`、已移除与残留时刻、失败原因枚举）已用同一锁定版本重新经 Flyway 加载：49 张表、78 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空，失效原因与时刻成对、残留与已移除互斥的 CHECK 生效。
-- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 119 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；`RULE_CREATE` 未确认时可无目标、确认后必须有目标；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录；复习达标撤销必须带撤销操作；删除记录的所属对象成对出现；父任务按 `parent` 前后值查找子任务移入、移出，子任务永久删除后只剩最后父任务的删除记录；快照失效原因可并存、失败原因成对且取值受限、残留须有失效原因且与已移除互斥。
+- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 126 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束（含生活计划项 `life_title` 的非空白约束）；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；`RULE_CREATE` 未确认时可无目标、确认后必须有目标；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录；复习达标撤销必须带撤销操作；删除记录的所属对象成对出现；父任务按 `parent` 前后值查找子任务移入、移出，子任务永久删除后只剩最后父任务的删除记录；快照失效原因可并存、失败原因成对且取值受限、残留须有失效原因且与已移除互斥。
 - `sqlite3` CLI 运行 [query-plans.sh](../../../.scratch/planloom-clarify/assets/schema-checks/query-plans.sh)：统计（四项口径、目标分类与筛选、四小时分桶、当前版本计划预计时长、按归属区间的计划预计时长、计划项标签回退、运行中计时）与变更历史（目标复合流分页与总数、当前页修订、归属更正、删除记录所属对象、规则内容版本）的主查询均走索引（`review_pass` 按序列走 `ix_review_pass_sequence`）；`pending_change` 按 `resolved_operation_id` 为全表扫描，按真实数据量再决定是否加索引。空库上的计划不代表数据量下的实际性能。
 - `java.time` 执行的作息例外锚定解析示意 [exception-anchor.jsh](../../../.scratch/planloom-clarify/assets/schema-checks/exception-anchor.jsh)：只改时区、日界提前与推后通过；首段、末段无效与越界被检出；内部缺口、重叠、锚定位置错误、无效显式偏移被检出；单时段全天在改日界与时区后通过；夏令时开始日（23 小时，内部时刻落在 Gap）与结束日（25 小时，重复时刻用显式偏移区分）通过。这是算法示意，不是 Service 实现。
 - 第一轮：雪花 ID 存取、`Instant`/`LocalDate`/`LocalTime` 往返、空 `@Transactional` 即持有写锁、各数据源外键开启、约束违例经 Spring + MyBatis 后的异常形态。
