@@ -49,6 +49,13 @@ t "attribution periods: closed then open ok" "INSERT INTO task_goal_period VALUE
 t "attribution period overlapping closed one rejected" "INSERT INTO task_goal_period VALUES (3,301,100,500,1500);"
 t "attribution period overlap via update rejected" "UPDATE task_goal_period SET valid_from_at=1500 WHERE id=2;"
 t "same task other goal not affected" "INSERT INTO task_goal_period VALUES (4,301,101,500,1500); SELECT 'ok';"
+t "dependency unmet reason with time ok" "INSERT INTO task_dependency(task_id,depends_on_task_id,unmet_reason,unmet_reason_at,created_at) VALUES (301,300,'已并入另一任务',5,0); SELECT 'ok';"
+t "dependency unmet reason without time rejected" "UPDATE task_dependency SET unmet_reason_at=NULL WHERE task_id=301 AND depends_on_task_id=300;"
+t "dependency time without reason rejected" "UPDATE task_dependency SET unmet_reason=NULL WHERE task_id=301 AND depends_on_task_id=300;"
+t "dependency reason cleared together ok" "UPDATE task_dependency SET unmet_reason=NULL, unmet_reason_at=NULL WHERE task_id=301; DELETE FROM task_dependency WHERE task_id=301; SELECT 'ok';"
+t "second current evidence on one condition rejected" "INSERT INTO outcome_condition(id,milestone_id,content,created_at,updated_at) VALUES (230,210,'c',0,0); INSERT INTO outcome_evidence(id,outcome_condition_id,content,created_at,updated_at) VALUES (240,230,'e1',0,0); INSERT INTO outcome_evidence(id,outcome_condition_id,content,created_at,updated_at) VALUES (241,230,'e2',0,0);"
+t "re-record after withdrawal ok" "UPDATE outcome_evidence SET withdrawn_at=1 WHERE id=240; INSERT INTO outcome_evidence(id,outcome_condition_id,content,created_at,updated_at) VALUES (241,230,'e2',0,0); SELECT count(*) FROM outcome_evidence WHERE outcome_condition_id=230 AND withdrawn_at IS NULL;"
+t "  (evidence fixtures removed)" "DELETE FROM outcome_evidence WHERE outcome_condition_id=230; DELETE FROM outcome_condition WHERE id=230; SELECT 'ok';"
 echo "== 日计划"
 t "second active draft rejected" "INSERT INTO draft(id,business_date,created_at,updated_at) VALUES (801,'2026-11-15',0,0);"
 t "review item with mismatched task rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',301,500,1,600,1763200000000,1763203600000,NULL);"
@@ -116,12 +123,12 @@ t "anchors do not consume business_day" "SELECT count(*) FROM business_day WHERE
 echo "== 递归 CTE（SQL 语义）"
 q "INSERT INTO task(id,name,created_at,updated_at) VALUES (3001,'A',0,0),(3002,'B',0,0),(3003,'C',0,0),(3004,'D',0,0);
 INSERT INTO task(id,parent_id,name,created_at,updated_at) VALUES (3011,3001,'A1',0,0),(3012,3011,'A1a',0,0);
-INSERT INTO task_dependency VALUES (3001,3002,0),(3002,3003,0);"
+INSERT INTO task_dependency(task_id,depends_on_task_id,created_at) VALUES (3001,3002,0),(3002,3003,0);"
 # 单条新边 X 依赖 Y：Y 能否沿依赖到达 X
 dep_cycle(){ q "WITH RECURSIVE r(id) AS (SELECT $2 UNION SELECT d.depends_on_task_id FROM task_dependency d JOIN r ON d.task_id = r.id) SELECT CASE WHEN EXISTS (SELECT 1 FROM r WHERE id = $1) THEN 'CYCLE' ELSE 'NO_CYCLE' END;"; }
 echo "-- C 依赖 A（A→B→C 已存在）:   $(dep_cycle 3003 3001)"
 echo "-- D 依赖 A:                   $(dep_cycle 3004 3001)"
-echo "-- A 依赖 A（自环由 CHECK 拒绝）: $(sqlite3 $D 'PRAGMA foreign_keys=ON; INSERT INTO task_dependency VALUES (3001,3001,0);' 2>&1 | cut -c1-80)"
+echo "-- A 依赖 A（自环由 CHECK 拒绝）: $(sqlite3 $D 'PRAGMA foreign_keys=ON; INSERT INTO task_dependency(task_id,depends_on_task_id,created_at) VALUES (3001,3001,0);' 2>&1 | cut -c1-80)"
 # 依赖不得指向祖先或后代
 rel(){ q "WITH RECURSIVE anc(id) AS (SELECT parent_id FROM task WHERE id = $1 AND parent_id IS NOT NULL UNION SELECT t.parent_id FROM task t JOIN anc ON t.id = anc.id WHERE t.parent_id IS NOT NULL),
  des(id) AS (SELECT id FROM task WHERE parent_id = $1 UNION SELECT t.id FROM task t JOIN des ON t.parent_id = des.id)
@@ -136,7 +143,7 @@ echo "-- D.parent = A1a: $(par 3004 3012)"
 # 批量：D→A、C→D 逐条对旧图检查都无环，但合起来 A→B→C→D→A 成环；写入后对完整关系检查
 whole_dep='WITH RECURSIVE reach(src, dst) AS (SELECT task_id, depends_on_task_id FROM task_dependency UNION SELECT r.src, d.depends_on_task_id FROM reach r JOIN task_dependency d ON d.task_id = r.dst) SELECT CASE WHEN EXISTS (SELECT 1 FROM reach WHERE src = dst) THEN '"'"'CYCLE'"'"' ELSE '"'"'NO_CYCLE'"'"' END;'
 echo "-- 批量前逐条（旧图）: D 依赖 A -> $(dep_cycle 3004 3001)；C 依赖 D -> $(dep_cycle 3003 3004)"
-echo "-- 批量写入后整图:     $(sqlite3 $D "PRAGMA foreign_keys=ON; BEGIN IMMEDIATE; INSERT INTO task_dependency VALUES (3004,3001,0),(3003,3004,0); $whole_dep ROLLBACK;")"
+echo "-- 批量写入后整图:     $(sqlite3 $D "PRAGMA foreign_keys=ON; BEGIN IMMEDIATE; INSERT INTO task_dependency(task_id,depends_on_task_id,created_at) VALUES (3004,3001,0),(3003,3004,0); $whole_dep ROLLBACK;")"
 echo "-- 回滚后边数:         $(q 'SELECT count(*) FROM task_dependency;')"
 # 跨目标依赖允许，但仍检测环
 q "INSERT INTO task_goal_link(id,task_id,goal_id,created_at,updated_at) VALUES (4001,3001,100,0,0),(4003,3003,101,0,0);"

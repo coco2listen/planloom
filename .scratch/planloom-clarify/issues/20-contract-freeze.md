@@ -24,3 +24,15 @@ Blocked by: 15, 19, 47, 48, 49, 50, 51, 52
      - 永久删除的快照残留报告（与 ticket 52 一并决定）；
      - `listDraftRevisions` 的响应大小实测。
   3. 实现切片的必测用例，见 ticket 48 Answer「必测用例」，其中包括「拒绝草稿 A 后创建同版本的草稿 B，再提交针对 A 的请求」。
+- 来自 [契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第一轮（2026-11-18 用户决定）：
+  1. 设计缺口，契约照业务规则提供，不据画板收窄：
+     - goal-detail：暂停目标、恢复目标，以及里程碑暂停、恢复、取消，缺少「预览 → 确认」弹窗（02 Q11）；
+     - goal-detail：成果证明缺少撤回入口（Q13）；
+     - task-detail：缺少以任务为主目标对象的待确认变更审核卡片（Q9）；
+     - Shell/TopBar：缺少导航「任务」的待确认数量徽标（Q9）；
+     - task-list：行内缺少「有待确认变更」标记（Q9）；
+     - task-detail：执行历史缺少「加载更多」（Q14）。
+  2. 权限核对：重大操作两个渠道共用 operation，`previewBasis` 只限 Web 且必填，`aiNote`、`supersedesPendingChangeId` 只限 MCP，由后端按渠道校验（Q4）；MCP 工具输入 schema 不暴露 `previewBasis`。
+- 来自 [契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第二轮（2026-11-18 用户决定）：覆盖对照 [goal-task-pendingchange-decision.md](../assets/api-coverage/goal-task-pendingchange-decision.md)。须在本 ticket 核对：
+  1. 设计缺口：在第一轮所列缺口之外，goal-detail 还缺阶段与里程碑的永久删除入口；前端须按 `PendingChangeVO.status` 显示确认结果（200 也可能是 `INVALIDATED`）。
+  2. 已确认（2026-11-18，ticket 49 结案后修正）：预览依据只计入直接写入对象的 ID 与版本，以及受影响对象中与本次操作相关的业务事实（含内部事实），间接关联对象的无关修改不使预览失效；`bound_versions` 规则暂不变。冻结验收须含：列出对象的无关修改不触发 `PREVIEW_OUTDATED`，直接写入对象的版本变化触发。

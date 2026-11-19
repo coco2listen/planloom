@@ -188,6 +188,8 @@ Blocked by: 14, 27, 28, 29
 | decision | `create_decision`、`update_decision` |
 | rule | `create_rule`、`update_rule_text`、`change_rule_scope`、`disable_rule`、`enable_rule`（均 `202`） |
 
+> 2026-11-18 更新（[契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第一轮 Q1、Q2，用户确认）：`update_stage` 改名为 `update_phase`，`switch_stage` 改名为 `switch_phase`（阶段统一用 `phase`，不保留别名）；goal 模块新增 `create_phase`（新增未开始阶段且不改变既有阶段关系，普通写入）。各工具的 200/202 归属以 05 Q11 为准。
+
 没有 MCP 工具：发布与拒绝草稿、确认与拒绝待确认变更、复盘确认、完成与达成及其撤销、成果证明、复习达标、归档、永久删除、计时与执行时段、作息、设置、初始化、快照、AI 集成。不设 `get_planning_context`。
 
 1. 工具与 operation 一一对应，名称与数量的调整须经用户确认；模块契约 ticket 逐项核对工具与既有功能、权限规则的覆盖关系，发现真实遗漏时提出确认，不擅自增加。

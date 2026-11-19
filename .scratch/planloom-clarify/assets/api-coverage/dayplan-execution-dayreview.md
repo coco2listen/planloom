@@ -149,7 +149,7 @@
 | 07：Web 专属操作拒绝 MCP 令牌；CSRF；「结果待核实」依赖幂等标识；永久删除报告快照残留 | 渠道与 401/403；`Idempotency-Key` 重放规则（第二轮 Q31） | 已落实；快照残留见「待对账事项」2 |
 | 13：tag 即模块 | operation 分属 `dayplan`、`execution`、`dayreview` | 已落实；AI 集成归 ticket 52 |
 | 14：ID 为十进制字符串；`baseVersion` 与 `Idempotency-Key`；幂等资源已删除；普通清除与永久删除分开；计划外活动作废与恢复返回冲突时段；实际耗时为空即未记录 | 全部 ID 为 `pattern` 字符串；版本域见 Answer；`restoreUnplannedActivity` 返回全部冲突时段；`actualSeconds` 可空 | 已落实。永久删除操作本身的重放改为返回原来的 200（第二轮 Q31，用户决定，细化该 Comment） |
-| 14 补记：删除预览含自由文本残留与固定说明 | `UnplannedActivityDeletionPreviewVO.residualTextMatches`，说明写在 schema 描述中 | 已落实；通用预览依据归 ticket 49 |
+| 14 补记：删除预览含自由文本残留与固定说明 | `UnplannedActivityDeletionPreviewVO.residualTextMatches`，说明写在 schema 描述中 | 已落实；通用预览依据已由 ticket 49 第一轮 Q3 落实（`previewBasis`，回填 `deleteUnplannedActivity` 与 `CompletePlanItemWithTaskDTO.taskPreviewBasis`） |
 | ticket 27：差异基准、按字段差异与原值、删除项、AI 理由来源修订、最近 AI 更新与之后的 Web 修改、冲突带计划项与时段 | `DraftVO`、`DraftItemChangeVO`、`removedItems`、`AiRationaleVO`、`AiRevisionSummaryVO`、`SchedulingConflictVO` | 已落实；「Unconfirmed 差异来源」已由 ticket 15 Q24 决定为按字段的 `sources` |
 | ticket 29：单项修改按 `plan_item_id` 比较修订求交集；发布以草稿版本为前置；拒绝理由选填 | `updateDraftItem`、`deleteDraftItem`、`publishDraft`、`rejectDraft`，并加绑草稿 ID | 已落实 |
 | ticket 42：重叠拒绝时逐条返回冲突时段；修正运行中计时只校验晚于开始 | `SegmentConflict`（新增 `segmentId`、`ownerId`） | 已落实。修正结束时刻改为同时校验不晚于当前时刻并重新检查重叠（第二轮 Q24，用户决定，取代该 Comment 的「只校验」） |

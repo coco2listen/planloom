@@ -19,3 +19,12 @@ Blocked by: 49
   2. day-review 的三种补确认拒绝（早于到期日、颠倒轮次顺序、同轮已达标）由本 ticket 定错误码。
   3. day-plan 新增计划项与记录计划外活动依赖 `listActivityTags` 与 `listDueRepetitions`。
   4. 遵守 ticket 48 的先例：`allowedActions`/`blockedActions`、401/403、`x-problem-codes` 与 `ProblemCode.x-status`，以及 `contract-checks.py`。
+- 来自 [契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第一轮（2026-11-18 用户决定）：
+  1. 预览依据：规则适用范围、停用与恢复的预览及作息变更预览，统一用 `previewBasis`（`PreviewBasis`，执行时同一写事务重新计算，不一致返回 409 `PREVIEW_OUTDATED`）。
+  2. 重大操作：共用 operation，Web 必填 `previewBasis`，MCP 可带 `aiNote`、`supersedesPendingChangeId`，由后端按渠道校验。200 与 202 的 `data` 不同时用 `RuleWriteOutcomeVO`（`APPLIED` 只带规则块，`PENDING_CHANGE` 只带 `pendingChange`）。
+  3. 待确认变更：规则类 `changeType` 与对应字段块由本 ticket 追加到 ticket 49 的 `PendingChangeVO`，字段块与 Web 预览响应共用同一个 VO。确认、拒绝、重新校验、列表与详情由 ticket 49 提供，对所有 `targetType` 通用；`AppShellVO.pendingRuleChangeCount` 只统计主目标类型为 RULE 的提议。
+- 来自 [契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第二轮（2026-11-18 用户决定）：
+  1. repetition 实现 task 定义的 `TaskCompletionParticipant`（完成时开启序列、撤销完成时作废序列），在 task 的写事务内以 `REQUIRED` 传播执行（Q24，`code-structure.md` 第 3 节第 13 条）。
+  2. 复用 `ReviewSequenceVO` 与 `ReviewRoundStateVO`，可按复习操作的需要追加字段，不重复定义（Q26）。
+  3. 规则类 `changeType` 追加到 `PendingChangeType`，在 `PendingChangeVO` 上增加对应字段块；引用用 `PreviewRefVO`（Q25）。rule 实现 goal 定义的 `GoalDeletionParticipant`：移除 `rule_goal`，失去全部目标的规则以 `GOAL_SCOPE_EMPTIED` 停用，并提供目标删除预览里的「将停用的规则」。
+  4. `createTask` 与 `createIndependentTask` 校验活动标签时沿用 `ACTIVITY_TAG_UNAVAILABLE`；task-list 的类型筛选选项由 `listActivityTags` 提供。

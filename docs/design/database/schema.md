@@ -2,7 +2,7 @@
 
 本文是 Planloom 业务数据库（`<规划空间>/planloom.db`，SQLite）的正式结构说明，供 API 草案、后端实现切片与 Flyway 迁移使用。决策过程见 [数据库设计](../../../.scratch/planloom-clarify/issues/14-database-design.md) 第一至三轮；完整 DDL 草案见 [schema-draft.sql](../../../.scratch/planloom-clarify/assets/schema-draft.sql)，数据库级验证脚本见 [schema-checks](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh)。本文是权威结构说明；第 6 节的字段、约束、索引与触发器由已验证的 DDL 草案生成，以后任何结构变更须同时修改本文与 DDL，保持一致。
 
-规模：49 张表、73 个索引、33 个触发器、86 个外键约束。DDL 是评审草案，不是迁移文件；Flyway `V1` 由后端第一个切片按本文编写。
+规模：49 张表、74 个索引、33 个触发器、86 个外键约束。DDL 是评审草案，不是迁移文件；Flyway `V1` 由后端第一个切片按本文编写。
 
 相关决策：[ADR 0001](../../adr/0001-business-day-boundary.md)（业务日期）、[ADR 0002](../../adr/0002-task-goal-attribution.md)（任务归属与历史投入）、[ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)（运行时与持久化）、[ADR 0011](../../adr/0011-operation-record-and-field-revision.md)（修订历史）。本文只描述结构与正确性约束，不重复这些 ADR 的取舍理由。
 
@@ -494,6 +494,7 @@ erDiagram
 
 - 每次逻辑写入一行 `operation_record`（渠道由服务端依据 MCP 令牌或 Web 同源校验判定；`client_label` 为 MCP 自报名称，只作标签）。与待确认变更的关联由 `pending_change.proposed_operation_id`、`resolved_operation_id` 表达。
 - 实体创建时为需要审计的非空初始业务字段各写一行 `field_revision`（`entity_version = 0`、`old_value = NULL`），之后每次业务字段变化各写一行；不记录 `version`、`created_at` 等内部字段，不写入凭据。系统生成的 JSON 引用其他实体时只存标识。
+- 逻辑字段（[契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q18）：阶段的新增、删除与先后关系变化记为目标的 `field_revision(field_name = 'route')` 并计入 `goal.version`；新建里程碑不计入目标版本；任务的当前归属与依赖整组记为 `attributions`、`dependencies`，父任务记为 `parent`，计入 `task.version`；成果证明的记录、重新记录与撤回计入所属 `outcome_condition.version`（`field_name = 'evidence'`）；决策的关联与依赖记为 `links`、`dependsOn`。
 - 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。草稿整份替换、发布与拒绝以整份草稿版本为前置条件，任何版本变化都返回 `DRAFT_CHANGED`，不按字段比较。Web 对草稿单个计划项的修改不写 `field_revision`，改为按 `plan_item_id` 比较提交所基于的草稿修订与最新修订得出变化字段（与 `day-draft` 差异计算相同），再与本次提交字段取交集，交集为空则合并为新修订，非空则返回 `VERSION_CONFLICT`（[day-draft 状态变体](../../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md) 用户决定 3）。
 - 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验；重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示；永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第二轮 Q31）；永久删除后保留的幂等元数据不含被删内容；保留 30 天，服务启动时清理。
 
@@ -502,6 +503,8 @@ erDiagram
 - `pending_change` 单表；`change_type` 对应 Java `record`，反序列化后按类型做完整字段与业务校验；Service 校验 `target_type`/`target_id` 指向真实对象。
 - 每个主目标对象最多一条 `PENDING`（部分唯一索引）；取代时旧提议转 `SUPERSEDED` 与新提议创建同一事务。
 - 确认时在同一事务中重新检查 `bound_versions`、目标与相关对象状态及业务约束；实际影响与 `preview` 有实质差异时转 `INVALIDATED` 并记录原因，须重新提议并生成新预览。业务写入与状态更新同一事务。
+- 取消目标或里程碑（同上 ticket 结案后修正，按已定稿画板）：在取消的同一写事务内，以该目标及其里程碑（取消里程碑时为该里程碑）为主目标对象的 `PENDING` 变更逐条校验并转为 `INVALIDATED`，失效原因为目标或里程碑已取消；Web 直接取消与确认 `GOAL_CANCEL` 变更都适用。
+- 确认结果（[契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q16）：由 `preview` 与 `bound_versions` 得出提议时的预览依据，确认时重新计算；不一致时 `INVALIDATED`、失效原因、审计与幂等记录在同一事务中提交，接口仍返回 200 并以状态表达结果，不用 `REQUIRES_NEW`；目标非进行中、证明缺失等暂时不满足的条件返回 409、保持 `PENDING`，不残留部分写入；`preview` 只存标识，名称读取时解析，引用对象已被永久删除（以 `deletion_record` 为准）时名称为空并标记已删除，不保存名称快照。
 - 状态与 `resolved_at`、`resolved_operation_id`、失效原因、拒绝原因的一致性由 `CHECK` 约束。
 
 ### 4.8 永久删除
@@ -609,7 +612,7 @@ GROUP BY p.business_date;
 | 类别 | 数据库保证（兜底） | 必须由 Service 或 Mapper 实现 |
 |---|---|---|
 | 取值 | 枚举、格式、非负与范围 `CHECK`；状态与时间戳一致性 | 日历合法性；状态转换合法性 |
-| 唯一性 | 主键、`UNIQUE`、部分唯一索引（活动草稿、`PENDING`、有效复习达标、进行中序列、有效处置意愿、有效快捷反馈、开放归属区间、锚定时段、运行中计时） | 冲突时返回具体业务错误 |
+| 唯一性 | 主键、`UNIQUE`、部分唯一索引（活动草稿、`PENDING`、未撤回成果证明、有效复习达标、进行中序列、有效处置意愿、有效快捷反馈、开放归属区间、锚定时段、运行中计时） | 冲突时返回具体业务错误 |
 | 引用 | 外键 `RESTRICT`；复合外键保证同目标、同阶段、同业务日期、复习序列属于任务 | 多态引用（`field_revision`、`decision_link`、`pending_change`）的存在性与类型；只有根任务可有归属；里程碑与归属阶段一致；退出条件引用状态 |
 | 时间 | 业务日连续且不可改；执行时段与快照开始时刻落在业务日内；时段不重叠；归属区间不重叠 | 业务日期计算、日界与时区变更生效日期；作息时段覆盖完整业务日；作息例外解析；七类排程冲突 |
 | 历史 | 操作记录、删除记录、字段修订、快照、复盘确认、归属更正、日界配置不可改写；发布标记只写一次 | 每次写入同步写 `operation_record` 与 `field_revision`；同字段冲突检测；幂等重放 |
@@ -998,7 +1001,7 @@ GROUP BY p.business_date;
 
 #### `outcome_evidence`
 
-用户为一条成果条件记录的成果证明；撤回设置 `withdrawn_at`；引用任务时，有效性按任务当前是否已完成派生。
+用户为一条成果条件记录的成果证明；撤回设置 `withdrawn_at`，不物理删除；每条成果条件最多一条未撤回的证明，重新记录在同一事务内先撤回旧证明再写入新证明。「是否已撤回」与「当前是否有效」分开：引用任务时，有效性按任务当前是否已完成派生（[契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第一轮 Q13）。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1017,6 +1020,7 @@ GROUP BY p.business_date;
 
 - 索引 `INDEX ix_outcome_evidence_condition ON outcome_evidence (outcome_condition_id)`
 - 索引 `INDEX ix_outcome_evidence_task ON outcome_evidence (task_id)`
+- 索引 `UNIQUE INDEX uq_outcome_evidence_current ON outcome_evidence (outcome_condition_id) WHERE withdrawn_at IS NULL`
 
 
 ### `task`：任务、依赖、任务归属与历史归属
@@ -1061,18 +1065,21 @@ GROUP BY p.business_date;
 
 #### `task_dependency`
 
-任务的直接依赖（`task_id` 依赖 `depends_on_task_id`）；无环、不指向祖先或后代由递归 CTE 校验。
+任务的直接依赖（`task_id` 依赖 `depends_on_task_id`）；无环、不指向祖先或后代由递归 CTE 校验。`unmet_reason` 是 Goal Planning 经 MCP `update_task` 在该依赖上记录的未满足原因，时刻由服务端生成；依赖条目的变化计入任务版本与任务的 `field_revision(field_name = 'dependencies')`。它只是记录，依赖是否满足始终按前置任务当前状态实时判定，依赖已满足时不作为当前原因展示（[契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第一轮 Q10）。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
 | `depends_on_task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
+| `unmet_reason` | TEXT |  |  |  | Goal Planning 记录的未满足原因（只由 MCP 写入） |
+| `unmet_reason_at` | INTEGER |  |  |  | 记录时刻，由服务端生成 |
 | `created_at` | INTEGER | 是 |  |  |  |
 
 表级约束、索引与触发器：
 
 - `PRIMARY KEY (task_id, depends_on_task_id)`
 - `CHECK (task_id <> depends_on_task_id)`
+- `CHECK ((unmet_reason IS NULL) = (unmet_reason_at IS NULL))`
 - 索引 `INDEX ix_task_dependency_depends_on ON task_dependency (depends_on_task_id)`
 
 #### `task_goal_link`
@@ -1773,7 +1780,8 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 | 05 Q2：任务归属多对多，每个目标一条，阶段与里程碑一致 | `task_goal_link` | `UNIQUE (task_id, goal_id)`；阶段、里程碑同目标复合外键 | 里程碑已归入阶段时阶段须一致；只有根任务 | DB Verified；Service Unverified |
 | 05 Q2：子任务继承根任务归属 | `task_goal_period` | — | 区间按已解析继承关系维护 | Service Unverified |
 | 05 Q9、ADR 0002：投入按发生时归属，更正保留审计 | `task_goal_period`、`execution_segment_goal`、`attribution_correction` | 区间不重叠；开放区间唯一；更正不可改 | 物化、按顺序应用更正、持续生效 | DB Verified；Service Unverified |
-| 05 Q5、Q13：成果条件与逐条成果证明 | `outcome_condition`、`outcome_evidence` | 条件归属二选一；引用里程碑须属本阶段（复合外键） | 证明有效性与「达成后有修改」派生；只在 Web 写入 | DB Verified；Service Unverified |
+| 05 Q5、Q13：成果条件与逐条成果证明 | `outcome_condition`、`outcome_evidence` | 条件归属二选一；引用里程碑须属本阶段（复合外键）；每条条件最多一条未撤回证明（部分唯一索引） | 证明有效性与「达成后有修改」派生；只在 Web 写入；重新记录同事务先撤回旧证明 | DB Verified；Service Unverified |
+| 02 Q6：依赖的已记录未满足原因 | `task_dependency` | `unmet_reason` 与 `unmet_reason_at` 同为空或同不为空 | 只由 MCP `update_task` 写入，时刻由服务端生成；计入任务版本与 `dependencies` 字段修订；依赖已满足时不作为当前原因展示 | DB Verified；Service Unverified |
 | 05 Q12：目标、阶段、里程碑、任务字段修订历史 | `field_revision` | 只追加 | 每次修改写修订 | Service Unverified |
 | 05 Q14、Q20：永久删除关联检查与删除同事务 | 第 4.8 节各表 | 外键 `RESTRICT` | 阻断检查、清理与 `deletion_record` | 阻断 DB Verified；Service Unverified |
 | 05 Q16：更正按日期区间与原、新目标，不改执行时段 | `attribution_correction` | 日期区间 `CHECK`；原、新目标不同 | 新目标须为当前归属或无 | DB Verified；Service Unverified |
@@ -1819,7 +1827,8 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 
 - Flyway `12.4.0` + `sqlite-jdbc` `3.53.4.0` 经探针副本 `/setup` 加载完整 DDL：49 张表、73 个索引、33 个触发器，触发器体完整，`PRAGMA foreign_key_check` 为空，重叠触发器生效。
   2026-11-18 新增的 `draft_revision.capacity_*` 列与 CHECK 已用同一锁定版本重新经 Flyway 加载：49 张表、73 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空，三态 CHECK 拒绝非法组合。
-- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 90 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）。
+  2026-11-18 [契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第一轮新增的 `task_dependency.unmet_reason*` 与 `uq_outcome_evidence_current`（74 个索引）只经 `sqlite3` 验证，尚未重新经 Flyway 加载（Unverified，随该 ticket 第二轮执行）。
+- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 97 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录。
 - `java.time` 执行的作息例外锚定解析示意 [exception-anchor.jsh](../../../.scratch/planloom-clarify/assets/schema-checks/exception-anchor.jsh)：只改时区、日界提前与推后通过；首段、末段无效与越界被检出；内部缺口、重叠、锚定位置错误、无效显式偏移被检出；单时段全天在改日界与时区后通过；夏令时开始日（23 小时，内部时刻落在 Gap）与结束日（25 小时，重复时刻用显式偏移区分）通过。这是算法示意，不是 Service 实现。
 - 第一轮：雪花 ID 存取、`Instant`/`LocalDate`/`LocalTime` 往返、空 `@Transactional` 即持有写锁、各数据源外键开启、约束违例经 Spring + MyBatis 后的异常形态。
 

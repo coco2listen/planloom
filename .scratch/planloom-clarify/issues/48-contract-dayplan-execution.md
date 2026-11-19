@@ -252,3 +252,4 @@ Blocked by: 15, 47
   - 全部 Spring 与 MyBatis-Plus 事务、Service、Mapper 行为，包括渠道校验、幂等重放顺序、原子切换与组合完成的回滚、按字段冲突检测与草稿身份校验。
   - 生成代码在运行时的序列化与校验（本轮只做了编译和类型检查）。
   - MCP 适配与 Codex 实际调用。
+- 来自 [契约草案：goal、task、pendingchange 与 decision](49-contract-goal-task.md) 第二轮（2026-11-18 用户决定）：已回填 `deleteUnplannedActivity` 的 `previewBasis` 查询参数、`CompletePlanItemWithTaskDTO.taskPreviewBasis` 与两处 409 `PREVIEW_OUTDATED`；`TaskCompletionResultVO` 增加必填的 `task: TaskVO`；`TASK_NOT_COMPLETABLE` 改为 409（Q22），取代本 ticket 第二轮「写入时细化」第 3 条中的 422。

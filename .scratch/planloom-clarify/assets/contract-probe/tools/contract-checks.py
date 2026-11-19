@@ -16,7 +16,7 @@ pc = schemas['ProblemCode']
 codes, status_of = set(pc['enum']), pc.get('x-status', {})
 errors = []
 pending = []
-PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}
+PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}  # 以及所有 preview* operation（ticket 49）
 
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None
@@ -51,7 +51,7 @@ for path, methods in spec['paths'].items():
                         errors.append(f'{oid}: unknown code {c}')
                     elif status_of.get(c) != int(st):
                         errors.append(f'{oid}: {c} used with {st}, ProblemCode.x-status says {status_of.get(c)}')
-        if method != 'get' and oid not in PREVIEW_NO_IDEMPOTENCY:
+        if method != 'get' and oid not in PREVIEW_NO_IDEMPOTENCY and not oid.startswith('preview'):
             if not any(ref_name(p) == 'IdempotencyKey' for p in op.get('parameters', [])):
                 errors.append(f'{oid}: write without Idempotency-Key')
         sec = op.get('security', [])

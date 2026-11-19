@@ -326,6 +326,8 @@ CREATE TABLE outcome_evidence (
 );
 CREATE INDEX ix_outcome_evidence_condition ON outcome_evidence (outcome_condition_id);
 CREATE INDEX ix_outcome_evidence_task ON outcome_evidence (task_id);
+-- 每条成果条件最多一条未撤回的成果证明；重新记录在同一事务内先撤回旧证明（ticket 49 Q13）
+CREATE UNIQUE INDEX uq_outcome_evidence_current ON outcome_evidence (outcome_condition_id) WHERE withdrawn_at IS NULL;
 
 ------------------------------------------------------------------------
 -- task：任务、依赖、当前归属、归属历史、时段归属物化、历史归属更正（ADR 0002）
@@ -364,9 +366,12 @@ CREATE INDEX ix_task_tag ON task (activity_tag_id);
 CREATE TABLE task_dependency (
   task_id            INTEGER NOT NULL REFERENCES task (id) ON DELETE RESTRICT,
   depends_on_task_id INTEGER NOT NULL REFERENCES task (id) ON DELETE RESTRICT,
+  unmet_reason       TEXT,                           -- Goal Planning 记录的未满足原因（只由 MCP 写入）
+  unmet_reason_at    INTEGER,                        -- 记录时刻，由服务端生成
   created_at         INTEGER NOT NULL,
   PRIMARY KEY (task_id, depends_on_task_id),
-  CHECK (task_id <> depends_on_task_id)
+  CHECK (task_id <> depends_on_task_id),
+  CHECK ((unmet_reason IS NULL) = (unmet_reason_at IS NULL))
 );
 CREATE INDEX ix_task_dependency_depends_on ON task_dependency (depends_on_task_id);
 

@@ -114,6 +114,13 @@ server/
    3. 应用目录默认为 `~/Library/Application Support/Planloom/`，可由环境变量 `PLANLOOM_HOME` 改写；Spring Boot、`planloom` CLI、`planloom-mcp` 与 `planloom-integrations` 都须支持。设置后只使用指定目录，目录不存在、无权限或配置无效时明确失败，不回退到默认目录。正式安装版与正式 LaunchAgent 不设置它，它只用于测试隔离；读取应用目录的逻辑直接用 Spring 与 Node 的现成配置能力，不新增通用配置框架（决策见技术选型确认第五轮 Q31）。
    4. 未实际使用的配置文件、XML 与迁移文件不提前创建。
 12. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
+13. **跨模块业务协作**（[契约草案：goal、task、pendingchange 与 decision](../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q24）：
+   1. 跨模块写入只经对应业务模块提供的 Service 能力，不直接访问其他模块的 Mapper，不走内部 HTTP 请求或异步事件。
+   2. 需要原子完成的跨模块操作共用既有的 SQLite `IMMEDIATE` 写事务、同一事务管理器与事务上下文，使用默认 `REQUIRED` 传播，不用 `REQUIRES_NEW` 等独立事务提交其中一部分。
+   3. 依赖可能成环时，由触发方定义业务专属接口、由业务归属模块实现，例如 pendingchange 定义 `PendingChangeExecutor`（按变更类型做影响计算、校验与执行），goal 定义 `GoalDeletionParticipant`，task 定义 `TaskCompletionParticipant`。必要时把 Service 拆成职责明确的编排 Bean 与核心业务 Bean，例如创建待确认变更的入口不依赖执行器、确认入口调用执行器、领域核心写入不反向调用确认入口；类名只是示例，不机械创建。
+   4. 实际 Spring Bean 依赖图必须无环，不能只看接口声明或包依赖；禁止用 `@Lazy`、`allow-circular-references`、从 `ApplicationContext` 动态取 Bean 等方式掩盖循环依赖。
+   5. 不新增业务编排模块、通用工作流框架或事件总线；只在确有职责划分与依赖问题时拆分，不为每个 Service 机械增加接口层或执行器。
+   6. 实现切片必须用真实 Spring 容器启动测试与跨模块事务回滚测试验证，重点覆盖目标永久删除、待确认变更确认、任务完成自动开启复习序列、撤销任务完成与 execution 的组合完成。
 
 ## 4. 前端（`web/`）
 

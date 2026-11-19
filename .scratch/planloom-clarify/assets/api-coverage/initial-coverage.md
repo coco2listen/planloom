@@ -25,6 +25,8 @@
 
 ## goal-detail（22 张）
 
+> 2026-11-18 已由 [契约草案：goal、task、pendingchange 与 decision](../../issues/49-contract-goal-task.md) 落实，operation 与 VO 名称以 [goal-task-pendingchange-decision.md](goal-task-pendingchange-decision.md) 为准（例如取消预览为 `GoalStatusImpactVO`，永久删除成功返回 `Result<Void>`，不设 `DeletionResultVO`）。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 页头、七项属性、阶段路线、里程碑、进度、最近两条历史、待确认变更卡片（含 AI 说明、关联影响、「可能已失效」） | 页面聚合 | `getGoalDetail` | `GoalDetailVO` | 骨架已有（ticket 49） |
@@ -34,7 +36,7 @@
 | 归档 | 动作 | `archiveGoal` | — | 已规划（ticket 49） |
 | 永久删除预览、被拒绝（阻断项）、成功与快照残留 | 删除预览与删除，残留警告 | `previewGoalDeletion`、`deleteGoal` | `GoalDeletionPreviewVO`、`DeletionResultVO` | 已规划（ticket 49、52 共用快照残留结构） |
 | 属性编辑与影响提示（「可能影响未达成的里程碑 2 个、待办任务 7 个」） | PATCH 响应带影响提示 | `updateGoal` | `GoalVO` | 已规划（ticket 49） |
-| 阶段详情浮层与编辑名称、说明 | 阶段详情在聚合中；修改阶段 | `updateStage` | `StageVO` | 已规划（ticket 49） |
+| 阶段详情浮层与编辑名称、说明 | 阶段详情在聚合中；修改阶段 | `updatePhase`（2026-11-18 ticket 49 Q1 由 `updateStage` 改名） | `PhaseVO` | 已规划（ticket 49） |
 | 记录或重新记录成果证明（链接、本地路径、引用已完成任务）、证明失效提示 | 写入证明；选择已完成任务 | `recordOutcomeEvidence`、`listTasks` | — | 已规划（ticket 49） |
 | 里程碑编辑名称与说明、暂停、恢复、取消、确认达成、纠正达成 | 动作 | `updateMilestoneInfo`（Web；MCP 用 `updateMilestone`，第四轮 Q30）、`pauseMilestone`、`resumeMilestone`、`cancelMilestone`、`achieveMilestone`、`undoMilestoneAchievement` | — | 已规划（ticket 49） |
 | 待确认变更：重新校验、确认执行、拒绝（理由选填）、执行中、已失效 | 动作 | `revalidatePendingChange`、`confirmPendingChange`、`rejectPendingChange` | `PendingChangeVO` | 已规划（ticket 49） |
@@ -93,6 +95,8 @@
 
 ## task-detail（21 张）
 
+> 2026-11-18 已由 [契约草案：goal、task、pendingchange 与 decision](../../issues/49-contract-goal-task.md) 落实，operation 与 VO 名称以 [goal-task-pendingchange-decision.md](goal-task-pendingchange-decision.md) 为准（例如取消预览为 `GoalStatusImpactVO`，永久删除成功返回 `Result<Void>`，不设 `DeletionResultVO`）。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 页头、完成标准与执行详情、子任务与依赖（只读，含「依赖已取消」与已记录原因）、执行历史、投入、目标归属与可排程、复习序列、属性、变更历史 | 任务详情聚合 | `getTaskDetail` | `TaskDetailVO` | 已规划（ticket 49） |
@@ -106,6 +110,8 @@
 
 ## task-list（22 张）
 
+> 2026-11-18 已由 [契约草案：goal、task、pendingchange 与 decision](../../issues/49-contract-goal-task.md) 落实，operation 与 VO 名称以 [goal-task-pendingchange-decision.md](goal-task-pendingchange-decision.md) 为准（例如取消预览为 `GoalStatusImpactVO`，永久删除成功返回 `Result<Void>`，不设 `DeletionResultVO`）。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 名称搜索、多条件筛选（目标含无目标、类型、优先级、四态、开始情况、期限预设与区间、包含已归档）、排序（期限、优先级、最近执行、最近更新、名称，以任务 ID 稳定）、`status` 缺省与 `all` 的区分、去重总数、不可排程说明、空状态 | 列表查询（ticket 34 第 11 条） | `listTasks` | `TaskListItemVO` | 已规划（ticket 49） |
@@ -113,6 +119,8 @@
 | 新建独立任务（校验错误、新建中、失败重试不重复、新建后不在筛选结果中的提示） | 创建 | `createTask` | — | 已规划（ticket 49） |
 
 ## goal-list（18 张）
+
+> 2026-11-18 已由 [契约草案：goal、task、pendingchange 与 decision](../../issues/49-contract-goal-task.md) 落实，operation 与 VO 名称以 [goal-task-pendingchange-decision.md](goal-task-pendingchange-decision.md) 为准（例如取消预览为 `GoalStatusImpactVO`，永久删除成功返回 `Result<Void>`，不设 `DeletionResultVO`）。
 
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
@@ -132,6 +140,8 @@
 | 按日期读取有效作息与预算（MCP） | 有效作息 | `getEffectiveSchedule` | — | 已规划（ticket 50） |
 
 ## rules（16 张）
+
+> 2026-11-18 已由 [契约草案：goal、task、pendingchange 与 decision](../../issues/49-contract-goal-task.md) 落实：决策区与待确认变更框架（规则部分属 ticket 50），operation 与 VO 名称以 [goal-task-pendingchange-decision.md](goal-task-pendingchange-decision.md) 为准（例如取消预览为 `GoalStatusImpactVO`，永久删除成功返回 `Result<Void>`，不设 `DeletionResultVO`）。
 
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|

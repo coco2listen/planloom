@@ -64,15 +64,23 @@
       "description": "day-plan、day-draft、day-review、day-versions 四页 88 张画板与 dayplan、execution、dayreview 契约 operation、DTO/VO 的逐项覆盖对照，含设计缺口、待对账事项与 ticket 15 Comments 的去向。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9814a9a82974968978a4676491297d27a3a6dc2bf9f26957dee36e99cce6512e",
+      "sha256": "c73f402ae1f19c388dc2274adab332cb56575e8d82bffd6c3e97d00d8f884e02",
       "title": "dayplan、execution、dayreview 契约覆盖对照",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/assets/api-coverage/goal-task-pendingchange-decision.md": {
+      "description": "goal-detail、task-detail、task-list、goal-list 与 rules 决策区画板对 goal、task、pendingchange、decision 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "0af94b910d4466b53ba0d71a15e91b6f176bca4e65a96ec9f791d58837e9c59b",
+      "title": "goal、task、pendingchange、decision 契约覆盖对照",
       "type": "md"
     },
     ".scratch/planloom-clarify/assets/api-coverage/initial-coverage.md": {
       "description": "按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "e50397d5fc04339055d108dff4f104f790a392d330b4f6c3751ba5c4345fe4bf",
+      "sha256": "c7fc825a06d63e2ad60400fca1dfc680b1f22e6ae5496e739bf9eb8181e520d3",
       "title": "前端设计与 API 初步覆盖对照",
       "type": "md"
     },
@@ -216,7 +224,7 @@
       "description": "已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a9997974da7ca89701275cf351f1adade9d4bce807752cc0e5212d48f0598c9a",
+      "sha256": "fc5df7e9e9da136641bdecc21d22379b66500aabd938f70f8fd871600f3490b0",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -224,7 +232,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2529198d46b246d436cb7c20032265fa3fbf4505c27ae2cbd908c9c79f165e7b",
+      "sha256": "47170c41f28bf8da219a24f5095bd2852cb6fbe6baf8907c5794ff09482a422b",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -264,7 +272,7 @@
       "description": "逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "4bfa77cb4bb21e482eb30e38fc142b18c86b424af4ed15d57a6ad51ad0701aa9",
+      "sha256": "a6771c659ec96f546a499f88604401ef3e6e6de942cc8909df46706ae1f15710",
       "title": "20: 契约对账与冻结",
       "type": "md"
     },
@@ -272,7 +280,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "86706146104be413408bd5d73bd5fcb6c569ca9de2387ebbd66a3cf60c2ba30c",
+      "sha256": "9af9381c8a7287e4ab06f55e02fce8de62d3f6999246885d5838cbc3511b62bc",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -488,7 +496,7 @@
       "description": "在 openapi.yaml 中写出日计划、执行记录与复盘模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8b88ec0278079e4c09dfff2fc194e5fb231243a83babc049fab1340fe9c4ae57",
+      "sha256": "00559ab4d257f13c750ab842914e390edb8277b9bde2f3843fe4b8e5b5c6f205",
       "title": "48: 契约草案：dayplan、execution 与 dayreview",
       "type": "md"
     },
@@ -496,7 +504,7 @@
       "description": "在 openapi.yaml 中写出目标、任务、待确认变更与决策模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f3f36708f44b9bef1ef78729a225d31a7c7a33bb83ca204948b649172a21213b",
+      "sha256": "ba885035c830e01a81135d785ca91ea82bd05cc8cd058dd90f075fa47472f56d",
       "title": "49: 契约草案：goal、task、pendingchange 与 decision",
       "type": "md"
     },
@@ -504,7 +512,7 @@
       "description": "在 openapi.yaml 中写出作息、规则与复习模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "8250f6e2808cf8426f037bf5daf7c79dddf4e2cdeab4592f40f5da5bfd0b9d55",
+      "sha256": "c6ae5ddfa0feecd1bf2f0840e7129930570e0c8aa4b3ee2fc2d76603f150581a",
       "title": "50: 契约草案：schedule、rule 与 repetition",
       "type": "md"
     },
@@ -512,7 +520,7 @@
       "description": "在 openapi.yaml 中写出统计与修订历史模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c76c804104050b97dd7c429ac23d8d9a7c268688e2a58b9c36cdbe43c440f283",
+      "sha256": "764f504147a3707cb4e312aba1448633a01a81106e4fecd68e233dbfe4127bdd",
       "title": "51: 契约草案：stats 与 audit",
       "type": "md"
     },
@@ -520,7 +528,7 @@
       "description": "在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "6398cc8e97bbbdad58e75c2c35f67f5df002871e3bbf6bbe9849dceca12b43e0",
+      "sha256": "0cb380396283a65b4ca94322417c5451d0ef07368a532e06edc25f8197cb5865",
       "title": "52: 契约草案：setup、settings、snapshot 与 integration",
       "type": "md"
     },
@@ -528,7 +536,7 @@
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "399600491366d144d672cf295d1b4e401dc8697d52c42d61a92a132868ceb7a5",
+      "sha256": "b9158cc9cc543b67971ba686a968497df4e3354c70a4d5a58fffc913d6d4795a",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -664,7 +672,7 @@
       "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
       "index": "docs/design/INDEX.md",
       "parsed": true,
-      "sha256": "a467b26468f6b00c3c110b6033e33c5e35cc7816be52d68a312496c0164cbbcc",
+      "sha256": "a98513a32b26d2181e27ee22f574ae97d51e02ef5694c0c34c721e5c1ec55703",
       "title": "Planloom 数据库结构",
       "type": "md"
     },
@@ -709,10 +717,10 @@
       "type": "md"
     },
     "docs/engineering/code-structure.md": {
-      "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
+      "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名、跨模块 Service 协作与无环 Bean 依赖，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "d2187baf50013b61386fe436a76f0fe5e77639cd9f489558480da763cd6181e9",
+      "sha256": "06fef09d3437a05f5a14c5def05d22fe84438914e31354ac1b137f6c2fdd4db5",
       "title": "代码结构与复用规范",
       "type": "md"
     },
