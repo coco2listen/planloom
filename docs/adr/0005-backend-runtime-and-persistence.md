@@ -15,6 +15,7 @@
 - 若以后引入 `spring-boot-starter-flyway`，须排除 `FlywayAutoConfiguration`；该排除写法 **Unverified**。
 - 通用能力的优先顺序：JDK 标准库、Spring、Hutool（至少 `hutool-core`，不用 `hutool-all`）、必要的业务代码；样板成员用 Lombok 或 `record`。细则见 [代码结构与复用规范](../engineering/code-structure.md)。
 - **Unverified**：进程被杀或断电时迁移中途的恢复、SQL 迁移中途失败后的重试；更高并发与更长事务下 `SQLITE_BUSY` 的频率；启动时已存在 `planloom.db` 的自动激活流程（交给后端第一个切片设计）。
+- 接入或启动时数据库版本落后于程序：须经用户确认后升级，迁移前用 `VACUUM INTO` 生成临时备份并做完整性检查，Flyway 只 `validate` 与 `migrate`，不自动 `clean`、`repair` 或改写迁移历史，迁移后做完整性、外键与结构检查，成功后移除临时备份；版本高于程序或无法读取时拒绝（[契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q16，启动时的落地见 [自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)）。**Unverified**。
 
 ## Considered Options
 

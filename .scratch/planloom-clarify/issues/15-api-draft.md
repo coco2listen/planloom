@@ -130,6 +130,8 @@ Blocked by: 14, 27, 28, 29
 3. 批量查询与必要的 Mapper XML，避免逐个计划项查询的 N+1。
 4. 不为聚合读取新增持久化表、CQRS 框架或复杂缓存。
 
+> 2026-11-19 更新（[契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第一轮 Q1，用户确认）：设置页是本条的明确例外，按卡片拆成五个读取（`getBusinessDaySettings`、`getRuntimeStatus`、`getSnapshotStatus`、`getPlanningSpace`、`getIntegrationStatus`），因为运行配置与 AI 集成依赖 launchctl 与外部安装器，不能放进数据库读事务；数据库读取仍保证事务内一致。
+
 **Q20 核心页面与顶栏的读取 operation。**
 
 | operation | 路径 | 响应 | 顶层组成 |
@@ -259,6 +261,8 @@ Blocked by: 14, 27, 28, 29
    3. 作息「示例周模板」由后端提供，还是前端常量（ticket 50）。
    4. 设置「查看日志」的实现方式（ticket 52）。
    5. AI 集成「处理冲突」只展示详情，还是另有动作（ticket 52）。
+
+   > 2026-11-19 更新：第 4、5 项已由 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第一轮 Q10、Q11 确认：不新增日志读取接口，按钮复制日志目录；「处理冲突」只展示冲突详情与解决方法，不提供覆盖动作。
 4. 设计与已定稿业务规则的冲突：初步对账未发现；字段级对账中发现时，列出画板、组件与冲突内容交用户确认。
 
 ### 第四轮（Q30 与暂定项，2026-11-18 用户确认）

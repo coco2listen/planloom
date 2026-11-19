@@ -80,10 +80,12 @@ Labels: wayfinder:map
 - [契约草案：dayplan、execution 与 dayreview](issues/48-contract-dayplan-execution.md)：dayplan、execution、dayreview 共 46 个 operation 写入契约（含骨架已有的 `getDayPlan`、`getDraft`）（MCP 工具 7 个，其中 3 个写入只接受 MCP 令牌），覆盖四页 88 张画板；停止并开始为原子动作，「标为已完成并确认任务完成」为一个事务的组合动作；处置意愿并入承载对象版本域，`draft_revision` 加容量快照三态；草稿写入绑定草稿 ID 与版本；无效令牌 401、全部 operation 声明 401/403；`VersionConflict` 逐字段 `lastChange` 与类型化 `FieldValue`；7 项设计缺口交契约冻结。
 - [契约草案：goal、task、pendingchange 与 decision](issues/49-contract-goal-task.md)：四模块 68 个新 operation（MCP 工具 31 个，阶段统一为 `phase`，新增 `create_phase`）写入契约；通用预览依据 `previewBasis`（执行时同事务重算，不一致返回 409 `PREVIEW_OUTDATED`）并回填 ticket 48；重大操作两渠道共用 operation，渠道专属字段由后端校验，200/202 用按对象定义的 `*WriteOutcomeVO`；统一 `PendingChangeVO`（确认失效返回 200 `INVALIDATED`，暂时不满足返回 409 保持 `PENDING`，引用用 `PreviewRefVO`）；`change_goal_route` 为类型化编辑列表，普通修改越界返回 `ROUTE_CHANGE_REQUIRED`；`task_dependency` 增加未满足原因、成果证明每条件最多一条未撤回；执行历史按业务日期游标分页；跨模块协作要求 Bean 依赖图无环（`code-structure.md`）；预览依据只计入直接写入对象的版本与受影响对象的相关事实（结案后修正）；设计缺口交契约冻结。
 - [契约草案：schedule、rule 与 repetition](issues/50-contract-schedule-rule.md)：三模块 31 个 operation（MCP 工具 9 个，`list_due_repetitions` 改名 `list_due_review_rounds`）写入契约；作息页保存拆为周模板、作息设置、复习默认间隔三个写入，周模板最多一份待生效版本并按整份快照检测冲突（`WEEK_TEMPLATE_CHANGED`），覆盖不完整返回 `SCHEDULE_COVERAGE_INVALID`，示例周模板由后端生成；新建长期规则生成 `RULE_CREATE` 提议（`pending_change.target_id` 可空），`createRule` 只限 MCP；`listRules` 页面与规划共用，目标范围清空的规则不参与匹配；达标只限进行中的序列、撤销按序列状态区分；新增恢复启用活动标签；有效作息查询最多 31 个业务日期。
+- [契约草案：stats 与 audit](issues/51-contract-stats-audit.md)：`getStats`（Web 与 MCP 共用，四项口径、主图分桶、整维度分类、固定窗口趋势，`null` 表示未记录或无正式计划、目标占比合计可超 100%）与 `listEntityHistory`（白名单对象的变更历史，每个操作一条，类型化 `FieldValue`，`viaPendingChange`、提议状态与规则 `contentVersion`）写入契约，`HistoryEntryVO` 补全；`PreviewRefVO` 改用 `RefTargetType`、删除 `EntityRef`；`deletion_record` 加所属对象、`review_pass` 加撤销操作、`parent` 修订加部分索引；新增术语「变更历史」等；5 项设计缺口交契约冻结。
+- [契约草案：setup、settings、snapshot 与 integration](issues/52-contract-setup-settings.md)：四模块 19 个 operation（新增 17 个，MCP 只有 `get_health`、`get_business_day_settings`）写入契约；设置页按卡片拆成五个读取（ticket 15 Q19 的例外）；健康检查为 `service`/`pid`/`status`（`UP`/`DEGRADED`）/`initialized`；初始化后台执行、返回 200 并轮询，以应用配置与 `planloom-setup.json` 恢复，第 4 步单事务；已有空间按数据库版本兼容，升级须确认并以临时备份保护；初始化、启动方式、AI 安装与手动生成快照为幂等键的封闭例外；`snapshot_state` 增加可并存的失效原因、`invalidation_seq`、已移除与残留，永久删除仍返回 `Result<Void>`，提交后返回前刷新，前端再读快照状态；快照文件名 `planloom-snapshot.html`；同一时间最多一项待生效的日界变更；新日界只允许整点；路径为 `path`/`displayPath`；云同步按路径层级启发式检测；设计缺口交契约冻结。
 
 ## Not yet specified
 
-- MCP 评估（`mcp-builder` Phase 4）需要的稳定种子数据：数据库结构已定稿（[schema.md](../../docs/design/database/schema.md)），形状还要等 API 草案完成后才能确定。
+（暂无。MCP 评估种子数据已毕业为 [MCP 与 Skill 评估种子数据](issues/53-mcp-eval-seed-data.md)。）
 
 ## Out of scope
 

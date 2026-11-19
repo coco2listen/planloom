@@ -159,6 +159,8 @@
 
 ## settings（15 张）
 
+> 2026-11-19 已由 [契约草案：setup、settings、snapshot 与 integration](../../issues/52-contract-setup-settings.md) 落实，operation 与 VO 名称以 [setup-settings-snapshot-integration.md](setup-settings-snapshot-integration.md) 为准（不设 `retrySnapshotCleanup`、`getSetupProgress`；「查看日志」不新增接口，按钮复制日志目录；「处理冲突」只展开详情，不提供覆盖动作）。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 业务日界与时区（IANA 与显示名、当前业务日起止、生效历史）、修改预览（过渡日、生效日期延后、受影响的计划与作息例外、无法衔接及原因） | 读取、预览、保存 | `getBusinessDaySettings`、`previewBusinessDayChange`、`updateBusinessDaySettings` | — | 已规划（ticket 52） |
@@ -170,6 +172,8 @@
 
 ## setup（9 张）
 
+> 2026-11-19 已由 [契约草案：setup、settings、snapshot 与 integration](../../issues/52-contract-setup-settings.md) 落实，operation 与 VO 名称以 [setup-settings-snapshot-integration.md](setup-settings-snapshot-integration.md) 为准（不设 `retrySnapshotCleanup`、`getSetupProgress`；「查看日志」不新增接口，按钮复制日志目录；「处理冲突」只展开详情，不提供覆盖动作）。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 名称、位置（默认 `~/Planloom`）、时区与日界；检查位置（空、已有规划空间、非空、无法访问、检查中）；新建子目录建议 | 位置检查 | `checkSetupLocation` | — | 已规划（ticket 52） |
@@ -177,6 +181,8 @@
 | 确认创建、四步进度、失败与重试、中断接续、继续使用已有空间 | 初始化动作与进度读取 | `startSetup`、`getSetupProgress`、`resumeSetup`、`useExistingPlanningSpace` | — | 已规划（ticket 52） |
 
 ## snapshot（4 张）
+
+> 2026-11-19 已由 [契约草案：setup、settings、snapshot 与 integration](../../issues/52-contract-setup-settings.md) 落实，operation 与 VO 名称以 [setup-settings-snapshot-integration.md](setup-settings-snapshot-integration.md) 为准（不设 `retrySnapshotCleanup`、`getSetupProgress`；「查看日志」不新增接口，按钮复制日志目录；「处理冲突」只展开详情，不提供覆盖动作）。
 
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
@@ -192,6 +198,6 @@
   4. `DayPlanVO` 缺少「作息未配置」标记。
 
   其余字段都在 `*VO` 外壳内，由模块 ticket 补全。
-- **待定的接口形态**：共 5 项，分别列在上表各模块中，由对应模块 ticket 提出并经用户确认。
+- **待定的接口形态**：共 5 项，分别列在上表各模块中，由对应模块 ticket 提出并经用户确认。（2026-11-19：5 项均已由 ticket 48、49、50、52 确认。）
 - **设计与已定稿业务规则的冲突**：初步文字扫描没有发现，但不能据此证明不存在（未验证）。字段级对账时如有发现，按规则列出画板、组件与冲突内容，交用户确认。
 - **MCP 工具清单**：页面中出现的 AI 能力（创建与修改目标、任务、规则、决策，替换草稿，写处置意愿，各类提议）都有对应工具，不需要增删。

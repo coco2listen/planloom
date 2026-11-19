@@ -21,6 +21,8 @@
 - [goal、task、pendingchange、decision 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/goal-task-pendingchange-decision.md)：goal-detail、task-detail、task-list、goal-list 与 rules 决策区画板对 goal、task、pendingchange、decision 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。
 - [前端设计与 API 初步覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/initial-coverage.md)：按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。
 - [schedule、rule、repetition 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/schedule-rule-repetition.md)：schedule、rules 规则区与复习达标入口画板对 schedule、rule、repetition 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。
+- [setup、settings、snapshot、integration 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/setup-settings-snapshot-integration.md)：初始化、设置页、HTML 快照、AI 集成与永久删除残留弹窗的画板元素到 operation 与 DTO/VO 的覆盖对照及设计缺口。
+- [stats、audit 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/stats-audit.md)：stats 页面与 goal-detail、task-detail、rules 变更历史画板到 getStats、listEntityHistory 的字段级覆盖对照，以及交契约冻结的设计缺口。
 
 ## `.scratch/planloom-clarify/assets/contract-probe/`
 
@@ -82,6 +84,7 @@
 - [48: 契约草案：dayplan、execution 与 dayreview](../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md)：在 openapi.yaml 中写出日计划、执行记录与复盘模块的 operation、schema、错误码与 MCP 工具映射。
 - [49: 契约草案：goal、task、pendingchange 与 decision](../../.scratch/planloom-clarify/issues/49-contract-goal-task.md)：在 openapi.yaml 中写出目标、任务、待确认变更与决策模块的 operation、schema、错误码与 MCP 工具映射。
 - [50: 契约草案：schedule、rule 与 repetition](../../.scratch/planloom-clarify/issues/50-contract-schedule-rule.md)：在 openapi.yaml 中写出作息、规则与复习模块的 operation、schema、错误码与 MCP 工具映射。
-- [51: 契约草案：stats 与 audit](../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md)：在 openapi.yaml 中写出统计与修订历史模块的 operation、schema、错误码与 MCP 工具映射。
+- [51: 契约草案：stats 与 audit](../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md)：在 openapi.yaml 中写出统计与变更历史模块的 operation、schema、错误码与 MCP 工具映射，并记录相关数据库调整。
 - [52: 契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md)：在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。
+- [53: MCP 与 Skill 评估种子数据](../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)：为 MCP 与 Skill 的 Codex 评估设计稳定、可重复加载并与真实数据隔离的种子数据。
 <!-- project-index:end -->

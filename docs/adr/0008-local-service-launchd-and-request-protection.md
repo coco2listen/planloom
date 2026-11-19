@@ -6,7 +6,7 @@ Planloom 是仅 macOS、单用户的本地服务。服务形态、启动方式�
 - **本机文件**：应用目录 `~/Library/Application Support/Planloom/` 放配置（端口、规划空间路径）、MCP 令牌（`0600`）、plist 与安装后的程序，日志在 `~/Library/Logs/Planloom/`；服务运行安装目录中的程序，不直接运行仓库构建产物。`PLANLOOM_HOME` 只用于测试隔离，设置后绝不回退到真实目录。
 - **Java**：安装时用 `/usr/libexec/java_home -v 25` 定位 JDK，把解析后的真实 `java` 路径写入 plist；启动时检查，失效时明确提示，不静默切换到 21 或 27。JVM 参数含 `--enable-native-access=ALL-UNNAMED`（[ADR 0005](0005-backend-runtime-and-persistence.md)）。
 - **请求防护**：用 Spring Security 实现 Host 校验、按请求类别区分的 Origin/`Sec-Fetch-Site`/CSRF 过滤、MCP Bearer Token 与最小化健康检查端点的分流，不手写 Filter 实现 CSRF；未初始化阶段的初始化接口同样受保护。MCP 令牌每次服务启动轮换、写入 `0600` 文件，MCP 进程每次请求重读，不经 Web、日志或安装配置泄露。服务只监听 `127.0.0.1`，端口被占用时报错。
-- **快照写入**：同目录临时文件 + `Files.move(ATOMIC_MOVE, REPLACE_EXISTING)`，抛 `AtomicMoveNotSupportedException` 时报失败、不退化为直接覆写；单线程执行器生成，排队请求合并，并记录所依据的数据版本，旧版本结果不覆盖新版本。
+- **快照写入**：同目录临时文件 + `Files.move(ATOMIC_MOVE, REPLACE_EXISTING)`，抛 `AtomicMoveNotSupportedException` 时报失败、不退化为直接覆写；单线程执行器生成，排队请求合并，并记录所依据的数据版本，旧版本结果不覆盖新版本。所依据的数据版本即 `snapshot_state.invalidation_seq`：发布在一个短的 SQLite 写事务中复核它并替换文件，永久删除与关闭备注会标记快照失效，生成失败时移除旧快照、移除也失败时记为快照残留（[契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第一轮 Q5–Q7、第二轮 Q20；快照文件为 `snapshot/planloom-snapshot.html`）。
 
 ## Consequences
 

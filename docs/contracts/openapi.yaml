@@ -14,6 +14,10 @@ info:
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
+      幂等键例外（ticket 52 Q4，封闭清单，不得扩大）：初始化（`startSetup`、`resumeSetup`、`useExistingPlanningSpace`）、
+      启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）与手动生成快照（`generateSnapshot`）不与数据库
+      事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全；外部操作失败或结果无法确认时
+      重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*`、`checkSetupLocation`）同样不带。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
     - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `baseDraftVersion`、`basePlanVersion`）。
     - 草稿写入同时绑定 `draftId` 与 `baseDraftVersion`；草稿 ID 与当前活动草稿不符时返回 409 `DRAFT_CHANGED`（ticket 48 补充约束）。
@@ -79,7 +83,7 @@ tags:
   - name: pendingchange
     description: 待确认变更
   - name: audit
-    description: 操作记录、字段修订、删除记录、幂等记录及修订历史读取
+    description: 操作记录、字段修订、删除记录、幂等记录及变更历史读取
   - name: stats
     description: 统计
   - name: snapshot
@@ -94,7 +98,7 @@ paths:
       tags: [settings]
       operationId: getHealth
       summary: 健康检查
-      description: Minimal liveness check returning the Planloom service identity and its own pid. Contains no business data and requires no token. Fields are finalized in the settings contract ticket.
+      description: Minimal health check returning the Planloom service identity, its own pid, whether the planning space is initialized and whether the initialized database is reachable. Requires no token; an invalid MCP token still returns 401 and never falls back to anonymous access. Only the Host check applies (no Origin, Sec-Fetch-Site or CSRF check). It never triggers initialization, migration, snapshot generation or any other write, and never returns paths, tokens, configuration or stack traces. Not initialized is not DEGRADED (ticket 52 Q2).
       x-mcp-tool: get_health
       security:
         - {}
@@ -112,6 +116,13 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
   /api/app-shell:
     get:
       tags: [settings]
@@ -133,6 +144,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
   /api/days/{businessDate}:
     get:
       tags: [dayplan]
@@ -1494,7 +1513,7 @@ paths:
       - execution
       operationId: deleteExecutionSegment
       summary: 永久删除执行时段
-      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31).
+      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31). Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
       security:
       - csrfHeader: []
       parameters:
@@ -1804,7 +1823,7 @@ paths:
       - execution
       operationId: deleteUnplannedActivity
       summary: 永久删除计划外活动
-      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200.
+      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
       security:
       - csrfHeader: []
       parameters:
@@ -2226,7 +2245,7 @@ paths:
       - execution
       operationId: deleteQuickFeedback
       summary: 永久删除快捷反馈
-      description: Content-free deletion record; replay returns the original 200.
+      description: Content-free deletion record; replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
       security:
       - csrfHeader: []
       parameters:
@@ -2520,7 +2539,7 @@ paths:
       - execution
       operationId: deletePlanItemNote
       summary: 永久删除执行备注
-      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).'
       security:
       - csrfHeader: []
       parameters:
@@ -2696,7 +2715,7 @@ paths:
       - execution
       operationId: deleteUnplannedActivityNote
       summary: 永久删除执行备注
-      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).'
       security:
       - csrfHeader: []
       parameters:
@@ -2942,7 +2961,7 @@ paths:
       - goal
       operationId: deleteGoal
       summary: 永久删除目标及其关联数据
-      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records; recomputes the preview basis. A replay returns the original 200.
+      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records; recomputes the preview basis. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
       security:
       - csrfHeader: []
       parameters:
@@ -5359,7 +5378,7 @@ paths:
       - task
       operationId: deleteTask
       summary: 永久删除任务及其关联数据
-      description: Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200.
+      description: Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
       security:
       - csrfHeader: []
       parameters:
@@ -8977,6 +8996,833 @@ paths:
         - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
+  /api/stats:
+    get:
+      tags:
+      - stats
+      operationId: getStats
+      summary: 读取统计页面聚合数据
+      description: 'Stats page aggregate shared by Web and MCP (ticket 51 Q1). Computed in one read-only transaction with one server "now"; no write side effects, no cache or stored statistics. The period containing anchor is used as a whole; the current period counts valid facts up to the current business date only. filter narrows measures, buckets and trend; breakdown always covers the whole dimension (Q2). Unfinished segments are never counted (Q8). Every parameter may be omitted: period MONTH, anchor the current business date, dimension GOAL, filter ALL; dynamic defaults use the same server now as the rest of the read. A present but invalid parameter is an error, never silently replaced by its default (ticket 51 round 3).'
+      x-mcp-tool: get_stats
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: period
+        in: query
+        required: false
+        description: Defaults to MONTH.
+        schema:
+          $ref: '#/components/schemas/StatsPeriod'
+      - name: anchor
+        in: query
+        required: false
+        description: Business date that locates the period; defaults to the current business date. A date after the current business date is 400 VALIDATION_FAILED.
+        schema:
+          type: string
+          format: date
+      - name: dimension
+        in: query
+        required: false
+        description: Defaults to GOAL.
+        schema:
+          $ref: '#/components/schemas/StatsDimension'
+      - name: filter
+        in: query
+        required: false
+        description: ALL (default), UNASSIGNED (GOAL dimension only; with ACTIVITY_TAG it is 400 VALIDATION_FAILED) or the id of a goal or activity tag matching dimension. An unknown id, an id of another type or a permanently deleted object is 422 REFERENCE_INVALID. Archived goals and disabled tags are allowed (Q23).
+        schema:
+          type: string
+          pattern: '^(ALL|UNASSIGNED|[0-9]{1,19})$'
+          default: ALL
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '422':
+        - REFERENCE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/history/{entityType}/{entityId}:
+    get:
+      tags:
+      - audit
+      operationId: listEntityHistory
+      summary: 分页读取对象的变更历史
+      description: 'Change history of one business object (ticket 51 Q10–Q14), newest first by occurredAt then operationId, opaque cursor. One entry per operation record; sources are the existing audit and business facts (field revisions in scope, proposals targeting the object, attribution corrections, review passes, owned deletion records), merged by operation id. GOAL covers its phases, milestones, outcome conditions and evidence; TASK covers moves of child tasks into and out of it, decided by the parent revisions at the time. getGoalDetail and getTaskDetail recentHistory are the first two entries of the same stream. 404 when neither the object nor any history exists (a schedule exception deleted as configuration keeps its history); 410 RESOURCE_DELETED when a whole-row permanent deletion record exists. Never restores permanently deleted content.'
+      x-mcp-tool: list_entity_history
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: entityType
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/HistoryEntityType'
+      - name: entityId
+        in: path
+        required: true
+        description: Snowflake id as a decimal string; the literal current for SCHEDULE_SETTING and REPETITION_SETTING and only for them (otherwise 400). current is a locator, never the stored id.
+        schema:
+          type: string
+          pattern: '^([0-9]{1,19}|current)$'
+      - $ref: '#/components/parameters/HistoryBefore'
+      - $ref: '#/components/parameters/HistoryLimit'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryPageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        '410':
+        - RESOURCE_DELETED
+        '500':
+        - INTERNAL_ERROR
+  /api/time-zones:
+    get:
+      tags:
+      - settings
+      operationId: listTimeZones
+      summary: 列出业务时区候选
+      description: 'Time zone candidates for setup and the business day settings dialog, from java.time ZoneId.getAvailableZoneIds(). offsetMinutes is the offset at the server current time for display only and is not a fixed yearly offset; displayName is the Chinese display name. Clients submit and the backend computes with zoneId only, never with a display name or offset (ticket 52 Q9). Available before initialization.'
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeZoneListVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+  /api/settings/business-day:
+    get:
+      tags:
+      - settings
+      operationId: getBusinessDaySettings
+      summary: 读取业务日界与业务时区
+      description: 'Current, scheduled (at most one not yet effective change, ticket 52 Q8) and historical day boundary and business time zone configurations, plus the current and next business date with their actual intervals. Shared with MCP (get_business_day_settings); contains no local paths. The change action is Web only, so MCP callers see it in neither allowedActions nor blockedActions.'
+      x-mcp-tool: get_business_day_settings
+      security:
+      - {}
+      - mcpBearer: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessDaySettingsVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+    put:
+      tags:
+      - settings
+      operationId: updateBusinessDaySettings
+      summary: 修改业务日界与业务时区
+      description: 'Web only. Writes a new immutable day_boundary_setting row effective from the date the preview computed (ADR 0001, schema 4.1); existing plans, execution records and fixed business days are unchanged. In one write transaction the backend re-checks that no other change is scheduled (409 BUSINESS_DAY_CHANGE_SCHEDULED), recomputes the preview with the same impact calculation and compares previewBasis (409 PREVIEW_OUTDATED), and rejects a change that cannot be applied (422 BUSINESS_DAY_CHANGE_INVALID with the blocking reasons). Schedule exceptions are re-resolved when read and are not rewritten. The snapshot window follows the new configuration only when it takes effect (07 Q11.10). New configurations accept whole hours only; stored historical configurations keep any valid HH:mm (ticket 52 Q17).'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBusinessDaySettingsDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessDaySettingsVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - PREVIEW_OUTDATED
+        - BUSINESS_DAY_CHANGE_SCHEDULED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - BUSINESS_DAY_CHANGE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/settings/business-day/preview:
+    post:
+      tags:
+      - settings
+      operationId: previewBusinessDayChange
+      summary: 预览业务日界与业务时区修改
+      description: 'Web only and side-effect free: no write, no revision, no Idempotency-Key. Returns the current and proposed configuration, the effective date or null when the change cannot be applied, why the date was delayed, the transition day interval and duration, every schedule exception on or after the effective date with its re-resolved result, the blocking reasons and previewBasis. A change that cannot be applied is still a 200 with applicable false.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewBusinessDayChangeDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessDayChangePreviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/settings/runtime:
+    get:
+      tags:
+      - settings
+      operationId: getRuntimeStatus
+      summary: 读取运行配置
+      description: 'Web only. Runtime status of the responding process and the launch mode read from the real launchd configuration (07 Q5, Q6, Q13), kept separate. Calls launchctl outside any database transaction with a timeout; a value that cannot be confirmed is UNKNOWN and is never shown as success. Available before initialization.'
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeStatusVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+  /api/settings/runtime/launch-mode:
+    put:
+      tags:
+      - settings
+      operationId: updateLaunchMode
+      summary: 切换启动方式
+      description: 'Web only; no Idempotency-Key (ticket 52 Q4): setting the same target state again is harmless. Only the Planloom LaunchAgent (its own label and plist) is written; other programs and user configuration are never touched, and UNRECOGNIZED as expectedMode only allows rewriting that Planloom plist after the user chose a mode. The current process is never restarted or stopped. After writing, the real state is read back and returned; a plist write alone is never reported as success. 409 LAUNCH_MODE_CHANGED when the actual mode is neither expectedMode nor the target; 500 LAUNCH_MODE_UPDATE_FAILED with the reason, path and the re-read actual mode (UNKNOWN when it cannot be confirmed). Raw exception output is never returned.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLaunchModeDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeStatusVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - LAUNCH_MODE_CHANGED
+        '500':
+        - INTERNAL_ERROR
+        - LAUNCH_MODE_UPDATE_FAILED
+  /api/setup:
+    get:
+      tags:
+      - setup
+      operationId: getSetupState
+      summary: 读取初始化状态
+      description: 'Web only. Initialization state for /setup, polled while IN_PROGRESS. Re-derived from the application configuration, planloom-setup.json in the planning space, the database, the Flyway history and planning_space.setup_completed_at, not only from progress markers; an attempt whose process exited is INTERRUPTED; a committed step 4 whose data source switch did not happen is recognized as COMPLETED on restart without repeating step 4 (ticket 52 Q15). COMPLETED after initialization. Available before initialization.'
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStateVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+    post:
+      tags:
+      - setup
+      operationId: startSetup
+      summary: 确认创建规划空间
+      description: 'Web only; no Idempotency-Key (ticket 52 Q4). Re-checks the location on the server; it must be EMPTY (otherwise 409 SETUP_LOCATION_CHANGED with the new check). Durably records the parameters and the attempt before returning 200 IN_PROGRESS, then runs CHECK_LOCATION, CREATE_SPACE, MIGRATE_SCHEMA and WRITE_INITIAL_CONFIG in the background independent of this request and the page. Step 4 commits planning_space with setup_completed_at, the operation record (START_SETUP or RESUME_SETUP with the real channel), the first day boundary setting, the ten built-in activity tags with creation revisions, schedule and repetition settings and snapshot_state in one write transaction and is guarded against repetition. Business APIs open only after the data source is switched and the database is usable. No snapshot is generated and no goal, task or AI planning is started. A second call with the same parameters while running returns the current state; different parameters or location return 409 SETUP_IN_PROGRESS.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartSetupDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStateVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - ALREADY_INITIALIZED
+        - SETUP_IN_PROGRESS
+        - SETUP_LOCATION_CHANGED
+        '500':
+        - INTERNAL_ERROR
+  /api/setup/location-check:
+    post:
+      tags:
+      - setup
+      operationId: checkSetupLocation
+      summary: 检查规划空间位置
+      description: 'Web only and side-effect free: creates no directory, database, configuration, migration history or any other file (an existing SQLite database is opened in a verified read-only mode that creates no WAL or SHM file and still reads committed WAL content). POST because the path is in the body; no Idempotency-Key. The location may start with ~ for the user home; it is normalized by the backend without a shell, environment variables or command substitution; a normalized path grants no file access by itself (ticket 52 Q18).'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupLocationDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupLocationCheckVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - ALREADY_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/setup/resume:
+    post:
+      tags:
+      - setup
+      operationId: resumeSetup
+      summary: 继续初始化或重试
+      description: 'Web only; no Idempotency-Key. Continues an INTERRUPTED or FAILED attempt at this location (or an interrupted attempt found there by checkSetupLocation) with the parameters recorded when it started. Completed steps are re-verified against the real directory, database, Flyway history and initial data and are never repeated. An interrupted schema upgrade resumes only with the confirmation bound to this planning space and the same source and target versions (ticket 52 Q16.14). For an upgrade that failed only at REMOVE_BACKUP it re-verifies the database version, integrity and the backup and continues only the cleanup; a backup the user already removed is verified and the adoption completes; nothing is backed up or migrated again.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupLocationDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStateVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - ALREADY_INITIALIZED
+        - SETUP_IN_PROGRESS
+        - SETUP_NOT_RESUMABLE
+        - SETUP_LOCATION_CHANGED
+        - PLANNING_SPACE_INCOMPATIBLE
+        '500':
+        - INTERNAL_ERROR
+  /api/setup/existing:
+    post:
+      tags:
+      - setup
+      operationId: useExistingPlanningSpace
+      summary: 继续使用已有规划空间
+      description: 'Web only; no Idempotency-Key. CURRENT: verified and adopted, returns COMPLETED. UPGRADE_REQUIRED: requires confirmedUpgrade matching the current and target schema versions (otherwise 409 PLANNING_SPACE_INCOMPATIBLE; a location or version that changed since the check returns 409 SETUP_LOCATION_CHANGED and must be confirmed again), then returns IN_PROGRESS and runs CHECK_LOCATION, BACKUP_DATABASE (VACUUM INTO a unique temporary file, integrity checked), MIGRATE_SCHEMA (Flyway validate and migrate; never clean or repair), VERIFY_DATABASE (integrity, foreign keys, structure) and REMOVE_BACKUP in the background with other writes blocked. The space becomes usable only after the backup is removed. A failed upgrade is FAILED with the recovery file path. When upgrade and verification succeeded but the backup cannot be removed, the completed steps are persisted and the state is FAILED at REMOVE_BACKUP with BACKUP_REMOVAL_FAILED and the backup path (the page says the database was upgraded and the temporary backup is not cleaned yet); business APIs stay closed while getHealth, getSetupState and resumeSetup work, and resumeSetup only finishes the cleanup. There is no way to skip the cleanup, and only the controlled backup recorded for this upgrade is ever removed. NEWER_THAN_APP and UNREADABLE are refused with 409 PLANNING_SPACE_INCOMPATIBLE.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UseExistingPlanningSpaceDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStateVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - ALREADY_INITIALIZED
+        - SETUP_IN_PROGRESS
+        - SETUP_LOCATION_CHANGED
+        - PLANNING_SPACE_INCOMPATIBLE
+        '500':
+        - INTERNAL_ERROR
+  /api/planning-space:
+    get:
+      tags:
+      - setup
+      operationId: getPlanningSpace
+      summary: 读取规划空间信息
+      description: 'Web only. Name and the planning space, database, application and log directory paths (each with path for copying and displayPath for display) and the cloud sync risk hint of the planning space. Read only; no relocation. Paths are returned only by Web-only operations.'
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningSpaceVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/snapshot:
+    get:
+      tags:
+      - snapshot
+      operationId: getSnapshotStatus
+      summary: 读取 HTML 快照状态
+      description: 'Web only. Snapshot file, notes switch and version, last success and failure, file state, unresolved staleness causes, residue and whether a generation is running (fileState and generationInProgress are independent). Read after a permanent deletion to show residue; when this read fails after a successful deletion the Web says the deletion succeeded and the snapshot cleanup result is not yet confirmed (ticket 52 Q6).'
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotStatusVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/snapshot/generate:
+    post:
+      tags:
+      - snapshot
+      operationId: generateSnapshot
+      summary: 生成 HTML 快照
+      description: 'Web only; used by both 手动生成 and 重试清理; no Idempotency-Key (ticket 52 Q4). Joins the single serialized generation flow shared with every automatic trigger and waits for a running generation up to a bounded time; when the limit is reached it returns 409 SNAPSHOT_GENERATION_IN_PROGRESS; the running generation is not cancelled, nothing is claimed to have stopped or failed, and the wait timeout is not recorded as a generation failure. A generation reads data and the invalidation basis in one consistent read, writes a temporary file outside any write transaction, then publishes in one short IMMEDIATE write transaction (the SQLite write lock is the mutual exclusion with business transactions that mark staleness): if the invalidation sequence changed it discards the file and regenerates; otherwise it atomically renames the file into place and clears the staleness conditioned on the same sequence before committing. The generator lock is always taken before any SQLite write transaction. On failure with staleness it tries to remove the old file; 500 SNAPSHOT_GENERATION_FAILED reports the real resulting file state and residue.'
+      security:
+      - csrfHeader: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotStatusVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - SNAPSHOT_GENERATION_IN_PROGRESS
+        '500':
+        - INTERNAL_ERROR
+        - SNAPSHOT_GENERATION_FAILED
+  /api/snapshot/settings:
+    patch:
+      tags:
+      - snapshot
+      operationId: updateSnapshotSettings
+      summary: 修改 HTML 快照设置
+      description: 'Web only. Turning includeNotes off saves the setting and marks the snapshot stale (NOTES_EXCLUDED) in one write transaction, then after commit refreshes the snapshot and removes the old file when needed (07 Q11.9); a refresh failure does not roll back the setting and is reported through the returned status. Turning it on saves only; the next trigger regenerates (07 Q11).'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSnapshotSettingsDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotStatusVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/integrations:
+    get:
+      tags:
+      - integration
+      operationId: getIntegrationStatus
+      summary: 读取 AI 集成状态
+      description: 'Web only. Live check through the installer status command with a timeout on every read, no cache (ticket 52 Q11). A check that fails is UNKNOWN with its reason and is never inferred as not installed. Never returns tokens, credentials or whole client configurations. Available before initialization.'
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationStatusVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+  /api/integrations/install:
+    post:
+      tags:
+      - integration
+      operationId: installIntegrations
+      summary: 安装 AI 集成
+      description: 'Web only; no Idempotency-Key (ticket 52 Q4). Accepts only enumerated clients and kinds, never paths or commands (13 Q18); runs the installer with recorded absolute paths and argument arrays, with a timeout, serialized (a concurrent call returns 409 INTEGRATION_INSTALL_IN_PROGRESS). Existing configuration is re-checked before writing; a same-name MCP server or Skill pointing elsewhere is a CONFLICT and is never overwritten. Each item reports its own outcome (200 even when some items fail); status is re-read after installing. 500 INTEGRATION_INSTALLER_UNAVAILABLE only when no item could get a result. Claude Code stays installable but UNVERIFIED; evaluation and acceptance use Codex only.'
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallIntegrationsDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationInstallResultVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - INTEGRATION_INSTALL_IN_PROGRESS
+        '500':
+        - INTERNAL_ERROR
+        - INTEGRATION_INSTALLER_UNAVAILABLE
 components:
   securitySchemes:
     csrfHeader:
@@ -9240,7 +10086,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Gone:
-      description: The resource referenced by this idempotency key has been permanently deleted.
+      description: The resource referenced by this idempotency key has been permanently deleted, or (listEntityHistory) the object itself has a whole-row permanent deletion record.
       content:
         application/problem+json:
           schema:
@@ -9278,7 +10124,7 @@ components:
           type: 'null'
     HealthVO:
       type: object
-      required: [service, pid]
+      required: [service, pid, status, initialized]
       properties:
         service:
           type: string
@@ -9288,6 +10134,15 @@ components:
           type: integer
           format: int64
           description: Process id of the responding service, compared with launchctl to detect unmanaged processes.
+        status:
+          $ref: '#/components/schemas/HealthStatus'
+        initialized:
+          type: boolean
+          description: Whether the planning space is initialized. False is a normal state shown as "not initialized", not as a service error; a Skill uses it to send the user to /setup.
+    HealthStatus:
+      type: string
+      enum: [UP, DEGRADED]
+      description: DEGRADED only when the planning space is initialized but a lightweight database check with a timeout fails; the Web shows it as "服务异常". Never DEGRADED before initialization.
     HealthVOResult:
       type: object
       required: [code, message, data]
@@ -9331,6 +10186,946 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/AppShellVO'
+    LocalPath:
+      type: object
+      description: 'A local path returned only by Web-only operations and their error details (ticket 52 Q18). path is the backend-normalized absolute path used for copying (spaces, CJK and other Unicode kept, symbolic links resolved, a missing last directory allowed); displayPath replaces the real user home with ~ for display. Never returned by the health check or MCP tools; a path grants no file access by itself.'
+      required: [path, displayPath]
+      properties:
+        path:
+          type: string
+          minLength: 1
+        displayPath:
+          type: string
+          minLength: 1
+    CloudSyncState:
+      type: string
+      enum: [NONE, SYNCED, POSSIBLY_SYNCED]
+      description: 'Heuristic risk hint from the normalized real path (ticket 52 Q19). SYNCED: inside a known sync root by path components (not plain string prefix): ~/Library/Mobile Documents or ~/Library/CloudStorage/<provider>-…. POSSIBLY_SYNCED: inside ~/Desktop or ~/Documents, which iCloud Desktop & Documents may sync; not claimed as enabled. NONE only means no known sync directory was detected. A directory that does not exist yet is judged by its nearest existing parent. Never blocks a valid directory, never reads provider credentials or scans unrelated files.'
+    CloudSyncProvider:
+      type: string
+      enum: [ICLOUD_DRIVE, DROPBOX, ONEDRIVE, GOOGLE_DRIVE, BOX, OTHER]
+      description: OTHER when the provider cannot be identified reliably; never guessed.
+    CloudSyncVO:
+      type: object
+      description: provider is present for SYNCED, and ICLOUD_DRIVE for POSSIBLY_SYNCED; absent for NONE.
+      required: [state]
+      properties:
+        state:
+          $ref: '#/components/schemas/CloudSyncState'
+        provider:
+          $ref: '#/components/schemas/CloudSyncProvider'
+    TimeZoneVO:
+      type: object
+      required: [zoneId, offsetMinutes, displayName]
+      properties:
+        zoneId:
+          type: string
+          description: IANA zone id accepted by java.time ZoneId, e.g. Asia/Shanghai.
+        offsetMinutes:
+          type: integer
+          description: UTC offset at the server current time, for display only.
+        displayName:
+          type: string
+          description: Chinese display name, e.g. 中国标准时间.
+    TimeZoneListVO:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeZoneVO'
+        total:
+          type: integer
+          minimum: 0
+    BusinessDayConfigVO:
+      type: object
+      description: One immutable day boundary and business time zone configuration (day_boundary_setting). boundaryTime accepts any stored HH:mm, including historical configurations that are not whole hours (ticket 52 Q17).
+      required: [boundaryTime, zoneId, zoneDisplayName, effectiveFromDate]
+      properties:
+        boundaryTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        zoneId:
+          type: string
+        zoneDisplayName:
+          type: string
+          description: Chinese display name with the offset at the server current time, e.g. UTC+08:00 · 中国标准时间.
+        effectiveFromDate:
+          type: string
+          format: date
+    BusinessDayIntervalVO:
+      type: object
+      description: A business date with its actual interval, start inclusive and end exclusive (ADR 0001); durationMinutes may differ from 1440 on transition and DST days.
+      required: [businessDate, startAt, endAt, durationMinutes]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+          minimum: 1
+    BusinessDaySettingsAction:
+      type: string
+      enum: [CHANGE]
+    BusinessDaySettingsBlockReason:
+      type: string
+      enum: [SCHEDULED_CHANGE_EXISTS]
+    BusinessDaySettingsBlockedActionVO:
+      type: object
+      required: [action, reason]
+      properties:
+        action:
+          $ref: '#/components/schemas/BusinessDaySettingsAction'
+        reason:
+          $ref: '#/components/schemas/BusinessDaySettingsBlockReason'
+    BusinessDaySettingsVO:
+      type: object
+      description: scheduled is the single configuration that is saved but not yet effective, or null (ticket 52 Q8).
+      required: [current, scheduled, history, currentBusinessDay, nextBusinessDay, allowedActions, blockedActions]
+      properties:
+        current:
+          $ref: '#/components/schemas/BusinessDayConfigVO'
+        scheduled:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessDayConfigVO'
+          - type: 'null'
+        history:
+          type: array
+          description: All configurations by effectiveFromDate ascending, including current and scheduled, so past business dates can be explained by the configuration of their time.
+          items:
+            $ref: '#/components/schemas/BusinessDayConfigVO'
+        currentBusinessDay:
+          $ref: '#/components/schemas/BusinessDayIntervalVO'
+        nextBusinessDay:
+          $ref: '#/components/schemas/BusinessDayIntervalVO'
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDaySettingsAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDaySettingsBlockedActionVO'
+    PreviewBusinessDayChangeDTO:
+      type: object
+      additionalProperties: false
+      required: [boundaryTime, zoneId]
+      properties:
+        boundaryTime:
+          type: string
+          description: New configurations accept whole hours 00:00–23:00 only (ticket 52 Q9).
+          pattern: '^([01][0-9]|2[0-3]):00$'
+        zoneId:
+          type: string
+          minLength: 1
+          description: Must be a java.time ZoneId listed by listTimeZones; otherwise 400 VALIDATION_FAILED.
+    UpdateBusinessDaySettingsDTO:
+      type: object
+      additionalProperties: false
+      required: [boundaryTime, zoneId, previewBasis]
+      properties:
+        boundaryTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):00$'
+        zoneId:
+          type: string
+          minLength: 1
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+    ProposedBusinessDayConfigVO:
+      type: object
+      required: [boundaryTime, zoneId, zoneDisplayName]
+      properties:
+        boundaryTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):00$'
+        zoneId:
+          type: string
+        zoneDisplayName:
+          type: string
+    BusinessDayChangeDelayReason:
+      type: string
+      enum: [CURRENT_DAY_STARTED, BUSINESS_DAY_FIXED]
+      description: 'CURRENT_DAY_STARTED: the earliest candidate is the next business date because the current one has started. BUSINESS_DAY_FIXED: dates up to lastFixedDate are fixed by drafts, formal plans, execution segments, unplanned activities or review passes (ADR 0001).'
+    BusinessDayFixingKind:
+      type: string
+      enum: [DRAFT, FORMAL_PLAN, EXECUTION_SEGMENT, UNPLANNED_ACTIVITY, REVIEW_PASS]
+    BusinessDayChangeDelayVO:
+      type: object
+      description: lastFixedDate and fixedBy are present for BUSINESS_DAY_FIXED; fixedBy lists what references lastFixedDate, e.g. FORMAL_PLAN for 「11月17日已有正式计划」.
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/BusinessDayChangeDelayReason'
+        lastFixedDate:
+          type: string
+          format: date
+        fixedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDayFixingKind'
+    BusinessDayExceptionIssueKind:
+      type: string
+      enum: [ZERO_LENGTH, OVERLAP, GAP, NOT_COVERED, INVALID_OFFSET]
+      description: Why a re-resolved schedule exception is invalid under the new configuration (schema 4.2); slots are never trimmed or dropped.
+    BusinessDayExceptionIssueVO:
+      type: object
+      description: start and end are local date-times (YYYY-MM-DDTHH:mm) of the affected range when it can be named.
+      required: [kind]
+      properties:
+        kind:
+          $ref: '#/components/schemas/BusinessDayExceptionIssueKind'
+        start:
+          type: string
+        end:
+          type: string
+    AffectedScheduleExceptionVO:
+      type: object
+      description: A schedule exception on or after the effective date (or after the current business date when no effective date exists), re-resolved under the new configuration; valid ones are listed too because their anchored slots stretch or shrink.
+      required: [scheduleExceptionId, businessDate, valid, issues]
+      properties:
+        scheduleExceptionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate:
+          type: string
+          format: date
+        valid:
+          type: boolean
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDayExceptionIssueVO'
+    BusinessDayChangeBlockReason:
+      type: string
+      enum: [SCHEDULED_CHANGE_EXISTS, NO_CHANGE, SCHEDULE_EXCEPTION_INVALID, INVALID_INTERVAL]
+      description: 'SCHEDULED_CHANGE_EXISTS: another change is not yet effective (ticket 52 Q8). NO_CHANGE: same as the configuration that would apply. SCHEDULE_EXCEPTION_INVALID: see affectedExceptions. INVALID_INTERVAL: the new configuration yields an empty or reversed business day interval.'
+    BusinessDayChangePreviewVO:
+      type: object
+      description: transitionDay is the effective date with its actual interval under the new configuration. When applicable is false, effectiveFromDate and transitionDay are null and blockingReasons is not empty; previewBasis is present either way and confirming is disabled.
+      required: [current, proposed, applicable, effectiveFromDate, transitionDay, affectedExceptions, blockingReasons, previewBasis]
+      properties:
+        current:
+          $ref: '#/components/schemas/BusinessDayConfigVO'
+        proposed:
+          $ref: '#/components/schemas/ProposedBusinessDayConfigVO'
+        applicable:
+          type: boolean
+        effectiveFromDate:
+          type: [string, 'null']
+          format: date
+        delay:
+          $ref: '#/components/schemas/BusinessDayChangeDelayVO'
+        transitionDay:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessDayIntervalVO'
+          - type: 'null'
+        affectedExceptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AffectedScheduleExceptionVO'
+        blockingReasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDayChangeBlockReason'
+        previewBasis:
+          $ref: '#/components/schemas/PreviewBasis'
+    ProcessKind:
+      type: string
+      enum: [MANAGED, UNMANAGED, UNKNOWN]
+      description: 'MANAGED: the launchd job of the Planloom label reports this pid. UNMANAGED: started directly (java -jar etc.); planloom stop will not stop it and the exit reason is unknown (07 Q13.4). UNKNOWN: launchctl could not be read in time.'
+    LaunchMode:
+      type: string
+      enum: [MANUAL, LOGIN, UNRECOGNIZED, UNKNOWN]
+      description: 'Read from the real launchd configuration, never from the database (07 Q5). UNRECOGNIZED: the Planloom launch configuration exists but cannot be parsed or disagrees with the loaded job; not repaired automatically. UNKNOWN: could not be confirmed, e.g. after a failed switch; never shown as success.'
+    LaunchModeTarget:
+      type: string
+      enum: [MANUAL, LOGIN]
+    ExpectedLaunchMode:
+      type: string
+      enum: [MANUAL, LOGIN, UNRECOGNIZED]
+    LaunchModeIssueKind:
+      type: string
+      enum: [UNPARSEABLE, INCONSISTENT_WITH_LOADED]
+    LaunchModeIssueVO:
+      type: object
+      required: [kind, configFile]
+      properties:
+        kind:
+          $ref: '#/components/schemas/LaunchModeIssueKind'
+        configFile:
+          $ref: '#/components/schemas/LocalPath'
+    ExitKind:
+      type: string
+      enum: [NORMAL, ABNORMAL, UNKNOWN]
+    LastExitVO:
+      type: object
+      description: Last exit reported by launchctl for the Planloom job; UNKNOWN when it cannot be determined reliably (07 Q6.2). Not fabricated.
+      required: [kind]
+      properties:
+        kind:
+          $ref: '#/components/schemas/ExitKind'
+        exitCode:
+          type: integer
+        terminatingSignal:
+          type: string
+          description: Signal name, e.g. SIGKILL.
+    RuntimeStatusVO:
+      type: object
+      description: The responding process is running by definition; "运行状态无法确认" is a client state when the service cannot be reached. lastExit is null for an unmanaged process or when launchd has no previous exit; launchModeIssue is non-null only when launchMode is UNRECOGNIZED.
+      required: [processKind, pid, serviceUrl, startedAt, lastNormalStopAt, lastExit, launchMode, launchModeIssue, checkedAt]
+      properties:
+        processKind:
+          $ref: '#/components/schemas/ProcessKind'
+        pid:
+          type: integer
+          format: int64
+        serviceUrl:
+          type: string
+          description: Local service address from the local configuration, e.g. http://127.0.0.1:7810.
+        startedAt:
+          type: string
+          format: date-time
+        lastNormalStopAt:
+          type: [string, 'null']
+          format: date-time
+          description: Last graceful stop recorded by the service itself; null when none.
+        lastExit:
+          anyOf:
+          - $ref: '#/components/schemas/LastExitVO'
+          - type: 'null'
+        launchMode:
+          $ref: '#/components/schemas/LaunchMode'
+        launchModeIssue:
+          anyOf:
+          - $ref: '#/components/schemas/LaunchModeIssueVO'
+          - type: 'null'
+        checkedAt:
+          type: string
+          format: date-time
+    UpdateLaunchModeDTO:
+      type: object
+      additionalProperties: false
+      required: [mode, expectedMode]
+      properties:
+        mode:
+          $ref: '#/components/schemas/LaunchModeTarget'
+        expectedMode:
+          $ref: '#/components/schemas/ExpectedLaunchMode'
+    LaunchModeFailureReason:
+      type: string
+      enum: [PERMISSION_DENIED, WRITE_FAILED, LAUNCHCTL_FAILED, TIMEOUT]
+    LaunchModeFailure:
+      type: object
+      description: Present for LAUNCH_MODE_UPDATE_FAILED. actualMode is re-read after the failure (UNKNOWN when it cannot be confirmed); path is the Planloom plist involved when known.
+      required: [reason, actualMode]
+      properties:
+        reason:
+          $ref: '#/components/schemas/LaunchModeFailureReason'
+        path:
+          $ref: '#/components/schemas/LocalPath'
+        actualMode:
+          $ref: '#/components/schemas/LaunchMode'
+    SetupStatus:
+      type: string
+      enum: [NOT_STARTED, IN_PROGRESS, FAILED, INTERRUPTED, COMPLETED]
+      description: 'NOT_STARTED -> IN_PROGRESS (startSetup, or useExistingPlanningSpace with an upgrade); NOT_STARTED -> COMPLETED (useExistingPlanningSpace on a CURRENT space); IN_PROGRESS -> COMPLETED | FAILED; IN_PROGRESS -> INTERRUPTED when the process exited; FAILED | INTERRUPTED -> IN_PROGRESS (resumeSetup); FAILED | INTERRUPTED -> IN_PROGRESS at another location (startSetup after 更换位置; files at the old location are kept). Only one attempt runs at a time.'
+    SetupKind:
+      type: string
+      enum: [CREATE, UPGRADE_EXISTING]
+    SetupStep:
+      type: string
+      enum: [CHECK_LOCATION, CREATE_SPACE, MIGRATE_SCHEMA, WRITE_INITIAL_CONFIG, BACKUP_DATABASE, VERIFY_DATABASE, REMOVE_BACKUP]
+      description: 'CREATE uses CHECK_LOCATION, CREATE_SPACE, MIGRATE_SCHEMA, WRITE_INITIAL_CONFIG; UPGRADE_EXISTING uses CHECK_LOCATION, BACKUP_DATABASE, MIGRATE_SCHEMA, VERIFY_DATABASE, REMOVE_BACKUP.'
+    SetupStepState:
+      type: string
+      enum: [PENDING, RUNNING, DONE, FAILED, INTERRUPTED]
+    SetupStepVO:
+      type: object
+      required: [step, state]
+      properties:
+        step:
+          $ref: '#/components/schemas/SetupStep'
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+    SetupFailureCode:
+      type: string
+      enum: [DISK_FULL, PERMISSION_DENIED, LOCATION_CHANGED, MIGRATION_FAILED, INTEGRITY_CHECK_FAILED, BACKUP_FAILED, BACKUP_REMOVAL_FAILED, IO_ERROR, TIMEOUT]
+      description: BACKUP_REMOVAL_FAILED means the upgrade and verification succeeded but the controlled temporary backup could not be removed; the space stays unusable until resumeSetup removes it or verifies it was removed by the user, so old content does not stay readable unnoticed (ticket 52 Q16.11, third round).
+    SetupFailureVO:
+      type: object
+      description: detail is sanitized system text without credentials, business content or stack traces. recoveryFile is the temporary backup kept after a failed upgrade or a failed backup removal.
+      required: [step, code]
+      properties:
+        step:
+          $ref: '#/components/schemas/SetupStep'
+        code:
+          $ref: '#/components/schemas/SetupFailureCode'
+        detail:
+          type: string
+        recoveryFile:
+          $ref: '#/components/schemas/LocalPath'
+    SetupDefaultsVO:
+      type: object
+      required: [location, localZoneId, boundaryTime]
+      properties:
+        location:
+          $ref: '#/components/schemas/LocalPath'
+        localZoneId:
+          type: string
+          description: Time zone of this machine.
+        boundaryTime:
+          type: string
+          enum: ['04:00']
+    SetupStateVO:
+      type: object
+      description: kind, name, location, startedAt and steps describe the current or last attempt and are absent for NOT_STARTED; failure is present for FAILED. Elapsed time is computed by the client from startedAt.
+      required: [status, steps, defaults]
+      properties:
+        status:
+          $ref: '#/components/schemas/SetupStatus'
+        kind:
+          $ref: '#/components/schemas/SetupKind'
+        name:
+          type: string
+        location:
+          $ref: '#/components/schemas/LocalPath'
+        startedAt:
+          type: string
+          format: date-time
+        lastAttemptAt:
+          type: string
+          format: date-time
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetupStepVO'
+        failure:
+          $ref: '#/components/schemas/SetupFailureVO'
+        defaults:
+          $ref: '#/components/schemas/SetupDefaultsVO'
+    SetupLocationDTO:
+      type: object
+      additionalProperties: false
+      required: [location]
+      properties:
+        location:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Absolute path or one starting with ~/ for the user home; nothing else is expanded.
+    StartSetupDTO:
+      type: object
+      additionalProperties: false
+      required: [name, location, zoneId, boundaryTime]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        location:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        zoneId:
+          type: string
+          minLength: 1
+        boundaryTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):00$'
+    SchemaUpgradeConfirmationDTO:
+      type: object
+      additionalProperties: false
+      description: The versions the user saw and confirmed; bound to this location and these versions only (ticket 52 Q16).
+      required: [fromSchemaVersion, toSchemaVersion]
+      properties:
+        fromSchemaVersion:
+          type: string
+          minLength: 1
+        toSchemaVersion:
+          type: string
+          minLength: 1
+    UseExistingPlanningSpaceDTO:
+      type: object
+      additionalProperties: false
+      required: [location]
+      properties:
+        location:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        confirmedUpgrade:
+          $ref: '#/components/schemas/SchemaUpgradeConfirmationDTO'
+    SetupLocationStatus:
+      type: string
+      enum: [EMPTY, EXISTING_SPACE, INTERRUPTED_SETUP, NOT_PLANNING_SPACE, INACCESSIBLE]
+      description: 'EMPTY: empty or missing (created by startSetup). EXISTING_SPACE: a completed planning space. INTERRUPTED_SETUP: planloom-setup.json present and setup not completed. NOT_PLANNING_SPACE: other files present, including leftovers that cannot be identified as resumable (refused, never overwritten). INACCESSIBLE: see inaccessibleReason.'
+    SetupLocationInaccessibleReason:
+      type: string
+      enum: [PERMISSION_DENIED, NOT_A_DIRECTORY, IO_ERROR]
+    SchemaCompatibility:
+      type: string
+      enum: [CURRENT, UPGRADE_REQUIRED, NEWER_THAN_APP, UNREADABLE]
+      description: 'From the Flyway history and checksums against the migrations of this program (ticket 52 Q16). UNREADABLE: checksum mismatch, damaged file or unknown history; never repaired automatically.'
+    ExistingPlanningSpaceVO:
+      type: object
+      description: Read through a verified read-only open. lastUsedAt is the latest operation record time, null when none.
+      required: [name, database, setupCompletedAt, lastUsedAt, schemaCompatibility, schemaVersion, appSchemaVersion]
+      properties:
+        name:
+          type: string
+        database:
+          $ref: '#/components/schemas/LocalPath'
+        setupCompletedAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+        schemaCompatibility:
+          $ref: '#/components/schemas/SchemaCompatibility'
+        schemaVersion:
+          type: [string, 'null']
+          description: Latest applied migration version; null when UNREADABLE.
+        appSchemaVersion:
+          type: string
+          description: Latest migration version of this program.
+    InterruptedSetupVO:
+      type: object
+      required: [name, kind, steps, lastAttemptAt]
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/SetupKind'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetupStepVO'
+        lastAttemptAt:
+          type: string
+          format: date-time
+    SetupLocationCheckVO:
+      type: object
+      description: existingSpace is present for EXISTING_SPACE, interruptedSetup for INTERRUPTED_SETUP, suggestedSubdirectory for NOT_PLANNING_SPACE (the location plus /Planloom), inaccessibleReason for INACCESSIBLE.
+      required: [location, status, cloudSync]
+      properties:
+        location:
+          $ref: '#/components/schemas/LocalPath'
+        status:
+          $ref: '#/components/schemas/SetupLocationStatus'
+        existingSpace:
+          $ref: '#/components/schemas/ExistingPlanningSpaceVO'
+        interruptedSetup:
+          $ref: '#/components/schemas/InterruptedSetupVO'
+        suggestedSubdirectory:
+          $ref: '#/components/schemas/LocalPath'
+        inaccessibleReason:
+          $ref: '#/components/schemas/SetupLocationInaccessibleReason'
+        cloudSync:
+          $ref: '#/components/schemas/CloudSyncVO'
+    PlanningSpaceVO:
+      type: object
+      required: [name, location, database, appDirectory, logDirectory, cloudSync]
+      properties:
+        name:
+          type: string
+        location:
+          $ref: '#/components/schemas/LocalPath'
+        database:
+          $ref: '#/components/schemas/LocalPath'
+        appDirectory:
+          $ref: '#/components/schemas/LocalPath'
+        logDirectory:
+          $ref: '#/components/schemas/LocalPath'
+          description: Copied by 「复制日志目录」; logs are never read through the API (ticket 52 Q10).
+        cloudSync:
+          $ref: '#/components/schemas/CloudSyncVO'
+    SnapshotFileState:
+      type: string
+      enum: [NONE, CURRENT, STALE, REMOVED, RESIDUE]
+      description: 'NONE: never generated and not stale. CURRENT: the file reflects every resolved staleness. STALE: staleness not resolved yet (pending, running, or interrupted by a process exit; not claimed safe). REMOVED: generation failed and the stale file was removed, no snapshot exists. RESIDUE: generation and removal both failed. Independent of generationInProgress.'
+    SnapshotStaleCause:
+      type: string
+      enum: [PERMANENT_DELETION, NOTES_EXCLUDED]
+    SnapshotFailureCode:
+      type: string
+      enum: [DISK_FULL, PERMISSION_DENIED, ATOMIC_REPLACE_UNSUPPORTED, TIMEOUT, IO_ERROR, DATA_READ_FAILED]
+    SnapshotFailureVO:
+      type: object
+      description: detail is sanitized system text without credentials, business content or stack traces.
+      required: [at, code]
+      properties:
+        at:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/SnapshotFailureCode'
+        detail:
+          type: string
+    SnapshotResidueVO:
+      type: object
+      description: The managed snapshot may still contain removed content; never names deleted objects (ticket 52 Q5). User copies are out of scope.
+      required: [detectedAt, causes, file]
+      properties:
+        detectedAt:
+          type: string
+          format: date-time
+        causes:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SnapshotStaleCause'
+        file:
+          $ref: '#/components/schemas/LocalPath'
+    SnapshotStatusVO:
+      type: object
+      description: staleSinceAt is present when staleCauses is not empty; residue is present only for RESIDUE.
+      required: [file, includeNotes, version, fileState, staleCauses, generationInProgress, cloudSync]
+      properties:
+        file:
+          $ref: '#/components/schemas/LocalPath'
+          description: <planning space>/snapshot/planloom-snapshot.html.
+        includeNotes:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        lastSuccessAt:
+          type: string
+          format: date-time
+        lastFailure:
+          $ref: '#/components/schemas/SnapshotFailureVO'
+        fileState:
+          $ref: '#/components/schemas/SnapshotFileState'
+        staleSinceAt:
+          type: string
+          format: date-time
+        staleCauses:
+          type: array
+          items:
+            $ref: '#/components/schemas/SnapshotStaleCause'
+        residue:
+          $ref: '#/components/schemas/SnapshotResidueVO'
+        generationInProgress:
+          type: boolean
+        cloudSync:
+          $ref: '#/components/schemas/CloudSyncVO'
+    UpdateSnapshotSettingsDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion, includeNotes]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        includeNotes:
+          type: boolean
+    SnapshotGenerationFailure:
+      type: object
+      description: Present for SNAPSHOT_GENERATION_FAILED. fileState is the real state after the attempt (CURRENT when the previous file was kept because nothing was stale, REMOVED or RESIDUE otherwise, STALE when the outcome of removal could not be determined).
+      required: [code, fileState]
+      properties:
+        code:
+          $ref: '#/components/schemas/SnapshotFailureCode'
+        detail:
+          type: string
+        fileState:
+          $ref: '#/components/schemas/SnapshotFileState'
+        residue:
+          $ref: '#/components/schemas/SnapshotResidueVO'
+    IntegrationClient:
+      type: string
+      enum: [CODEX, CLAUDE_CODE]
+    IntegrationKind:
+      type: string
+      enum: [MCP, SKILL]
+    ProgramState:
+      type: string
+      enum: [AVAILABLE, NOT_INSTALLED, PATH_INVALID, UNKNOWN]
+      description: State of the recorded client program path (13 Q22.11). PATH_INVALID asks the user to re-run 安装 AI 集成.command.
+    IntegrationCompatibility:
+      type: string
+      enum: [VERIFIED, UNVERIFIED]
+      description: Fixed per client; CLAUDE_CODE is always UNVERIFIED and never shown as accepted (13 Q29).
+    IntegrationState:
+      type: string
+      enum: [INSTALLED, PARTIAL, NOT_INSTALLED, CONFLICT, UNKNOWN]
+      description: PARTIAL is used for Skills only. UNKNOWN means the check failed (see checkFailure) and is never treated as not installed.
+    IntegrationCheckFailureReason:
+      type: string
+      enum: [INSTALLER_UNAVAILABLE, PROGRAM_UNAVAILABLE, TIMEOUT, EXECUTION_FAILED, UNPARSEABLE_OUTPUT]
+    IntegrationConflictVO:
+      type: object
+      description: A same-name registration owned by another program. existingTarget is the sanitized command or path it points to, e.g. /opt/homebrew/bin/other-mcp; no other configuration content is returned.
+      required: [name, existingTarget]
+      properties:
+        name:
+          type: string
+        existingTarget:
+          type: string
+    McpIntegrationStatusVO:
+      type: object
+      description: conflict is present for CONFLICT, checkFailure for UNKNOWN. Installed at user scope.
+      required: [state]
+      properties:
+        state:
+          $ref: '#/components/schemas/IntegrationState'
+        conflict:
+          $ref: '#/components/schemas/IntegrationConflictVO'
+        checkFailure:
+          $ref: '#/components/schemas/IntegrationCheckFailureReason'
+    SkillIntegrationStatusVO:
+      type: object
+      description: conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
+      required: [state, installedCount, expectedCount, directory, conflicts]
+      properties:
+        state:
+          $ref: '#/components/schemas/IntegrationState'
+        installedCount:
+          type: [integer, 'null']
+          minimum: 0
+        expectedCount:
+          type: integer
+          minimum: 1
+        directory:
+          $ref: '#/components/schemas/LocalPath'
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationConflictVO'
+        checkFailure:
+          $ref: '#/components/schemas/IntegrationCheckFailureReason'
+    IntegrationClientStatusVO:
+      type: object
+      required: [client, program, compatibility, mcp, skills]
+      properties:
+        client:
+          $ref: '#/components/schemas/IntegrationClient'
+        program:
+          $ref: '#/components/schemas/ProgramState'
+        programPath:
+          $ref: '#/components/schemas/LocalPath'
+        compatibility:
+          $ref: '#/components/schemas/IntegrationCompatibility'
+        mcp:
+          $ref: '#/components/schemas/McpIntegrationStatusVO'
+        skills:
+          $ref: '#/components/schemas/SkillIntegrationStatusVO'
+    IntegrationStatusVO:
+      type: object
+      required: [clients, checkedAt]
+      properties:
+        clients:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationClientStatusVO'
+        checkedAt:
+          type: string
+          format: date-time
+          description: Time of this live check.
+    IntegrationItemDTO:
+      type: object
+      additionalProperties: false
+      required: [client, kind]
+      properties:
+        client:
+          $ref: '#/components/schemas/IntegrationClient'
+        kind:
+          $ref: '#/components/schemas/IntegrationKind'
+    InstallIntegrationsDTO:
+      type: object
+      additionalProperties: false
+      description: 一键安装全部 sends all four items; a client button sends that client's two items. Duplicate items return 400.
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/IntegrationItemDTO'
+    IntegrationInstallOutcome:
+      type: string
+      enum: [INSTALLED, ALREADY_INSTALLED, CONFLICT, FAILED, UNCONFIRMED]
+      description: UNCONFIRMED means the installer ran but the result could not be verified by re-reading; never shown as success or failure.
+    IntegrationFailureCode:
+      type: string
+      enum: [PROGRAM_NOT_INSTALLED, PATH_INVALID, EXECUTION_FAILED, TIMEOUT, VERIFICATION_FAILED]
+    IntegrationInstallFailureVO:
+      type: object
+      description: detail is sanitized text, e.g. 无法执行 ~/bin/codex（路径已失效）; never tokens or configuration content.
+      required: [code]
+      properties:
+        code:
+          $ref: '#/components/schemas/IntegrationFailureCode'
+        detail:
+          type: string
+    IntegrationInstallItemVO:
+      type: object
+      description: failure is present for FAILED, conflict for CONFLICT.
+      required: [client, kind, outcome]
+      properties:
+        client:
+          $ref: '#/components/schemas/IntegrationClient'
+        kind:
+          $ref: '#/components/schemas/IntegrationKind'
+        outcome:
+          $ref: '#/components/schemas/IntegrationInstallOutcome'
+        failure:
+          $ref: '#/components/schemas/IntegrationInstallFailureVO'
+        conflict:
+          $ref: '#/components/schemas/IntegrationConflictVO'
+    IntegrationInstallResultVO:
+      type: object
+      required: [items, status]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationInstallItemVO'
+        status:
+          $ref: '#/components/schemas/IntegrationStatusVO'
+    TimeZoneListVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TimeZoneListVO'
+    BusinessDaySettingsVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/BusinessDaySettingsVO'
+    BusinessDayChangePreviewVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/BusinessDayChangePreviewVO'
+    RuntimeStatusVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RuntimeStatusVO'
+    SetupStateVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SetupStateVO'
+    SetupLocationCheckVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SetupLocationCheckVO'
+    PlanningSpaceVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlanningSpaceVO'
+    SnapshotStatusVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SnapshotStatusVO'
+    IntegrationStatusVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/IntegrationStatusVO'
+    IntegrationInstallResultVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/IntegrationInstallResultVO'
     PlanItemKind:
       type: string
       enum:
@@ -12150,7 +13945,7 @@ components:
       - UNPLANNED_ACTIVITY
     PreviewRefVO:
       type: object
-      description: Reference inside impact previews, including stored pending change previews that may outlive the object (ticket 49 Q25). In a fresh Web preview name is always present.
+      description: Reference inside impact previews, including stored pending change previews that may outlive the object (ticket 49 Q25), and inside change history and field values (ticket 51 Q19). In a fresh Web preview name is always present. For SCHEDULE_SETTING and REPETITION_SETTING id is the stored singleton id, not the path locator current.
       required:
       - type
       - id
@@ -12158,7 +13953,7 @@ components:
       - deleted
       properties:
         type:
-          $ref: '#/components/schemas/LinkTargetType'
+          $ref: '#/components/schemas/RefTargetType'
         id:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -17645,9 +19440,690 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/RepetitionSettingsVO'
+    StatsPeriod:
+      type: string
+      description: Statistics period by business dates; a week starts on Monday, a month is a calendar month.
+      enum: [DAY, WEEK, MONTH]
+    StatsDimension:
+      type: string
+      description: Breakdown dimension.
+      enum: [GOAL, ACTIVITY_TAG]
+    StatsFilterKind:
+      type: string
+      enum: [ALL, UNASSIGNED, OBJECT]
+    StatsCategoryKind:
+      type: string
+      description: UNASSIGNED exists only in the GOAL dimension (未归属); every execution segment has an activity tag, so the ACTIVITY_TAG dimension has no unclassified group (ticket 51 Q4).
+      enum: [GOAL, ACTIVITY_TAG, UNASSIGNED]
+    StatsRangeVO:
+      type: object
+      description: Inclusive business dates of the selected period.
+      required: [startDate, endDate, asOfDate, complete]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        asOfDate:
+          type: string
+          format: date
+          description: min(endDate, current business date); facts after it are not counted.
+        complete:
+          type: boolean
+          description: endDate is before the current business date. Independent of whether the period has records or formal plans (Q7).
+    StatsFilterVO:
+      type: object
+      description: The applied filter echoed back; ref is present only for OBJECT.
+      required: [kind, ref]
+      properties:
+        kind:
+          $ref: '#/components/schemas/StatsFilterKind'
+        ref:
+          anyOf:
+          - $ref: '#/components/schemas/PreviewRefVO'
+          - type: 'null'
+    StatsMeasuresVO:
+      type: object
+      description: 'Four measures within the filter (ticket 38 Answer 4, ticket 51 Q6, Q7 and supplement 1). Actual time in integer seconds, each valid ended segment counted once; plannedMinutes from the current (after freezing, final) formal version of each business date up to asOfDate. In an incomplete period actual time and plannedMinutes cover the same business dates (startDate..asOfDate); later plans are excluded, and the current business date counts its whole formal plan, so plannedDeltaSeconds is not progress up to now (ticket 51 round 3). Averages and ratios use raw seconds and are rounded half up only at the end; a zero denominator gives null.'
+      required: [totalActualSeconds, plannedActualSeconds, unplannedActualSeconds, plannedMinutes, plannedDeltaSeconds, plannedActualShareBasisPoints, recordedSegmentCount, recordedDateCount, recordedDailyAverageSeconds]
+      properties:
+        totalActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Planned plus unplanned actual time. 0 with recordedSegmentCount 0 means no records, not a recorded zero.
+        plannedActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        unplannedActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        plannedMinutes:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Null when no business date in range has a formal plan; 0 when formal plans exist but none of their items falls in the filter.
+        plannedDeltaSeconds:
+          type: [integer, 'null']
+          format: int64
+          description: plannedActualSeconds − plannedMinutes × 60 over the same business dates, also computed for an incomplete period; null when plannedMinutes is null (no formal plan).
+        plannedActualShareBasisPoints:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000
+          description: plannedActualSeconds ÷ totalActualSeconds in basis points, rounded half up; null when totalActualSeconds is 0.
+        recordedSegmentCount:
+          type: integer
+          minimum: 0
+          description: Valid ended segments counted; unfinished segments are excluded.
+        recordedDateCount:
+          type: integer
+          minimum: 0
+          description: Business dates with at least one valid ended segment.
+        recordedDailyAverageSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: totalActualSeconds ÷ recordedDateCount, rounded half up to whole seconds; always per business date, never per bucket (Q7); null when recordedDateCount is 0.
+    StatsBucketVO:
+      type: object
+      description: 'One main chart bucket. WEEK and MONTH: one business date. DAY: one four-hour bucket of local clock time starting at the day boundary, resolved per ADR 0001; on DST, time zone or boundary change days buckets still tile the real business day without gaps or overlaps and need not be four hours long. A segment or plan item counts wholly in the bucket of its start; a bucket total may exceed its length and is not a utilisation rate (Q5).'
+      required: [businessDate, startAt, endAt, beyondAsOf, actualSeconds, plannedActualSeconds, unplannedActualSeconds, plannedMinutes]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        beyondAsOf:
+          type: boolean
+          description: The bucket lies after asOfDate (future part of the current period); all values are null, and no planned line is drawn.
+        actualSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Null when no valid ended segment falls in the bucket; never replaced by 0.
+        plannedActualSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Null together with actualSeconds.
+        unplannedActualSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Null together with actualSeconds.
+        plannedMinutes:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Null when the business date has no formal plan; 0 when it has one but no item falls in the filter or bucket.
+    StatsPeakVO:
+      type: object
+      description: The highest non-null actual value; ties go to the earliest. Missing data is never treated as 0.
+      required: [startDate, startAt, actualSeconds]
+      properties:
+        startDate:
+          type: string
+          format: date
+          description: Business date of the bucket, or first date of the trend period.
+        startAt:
+          type: string
+          format: date-time
+        actualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+    StatsTrendPointVO:
+      type: object
+      required: [startDate, endDate, complete, actualSeconds, plannedMinutes]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        complete:
+          type: boolean
+        actualSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Up to the current business date for the incomplete period; null without valid ended segments.
+        plannedMinutes:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Null when no business date of the period up to the current business date has a formal plan.
+    StatsTrendVO:
+      type: object
+      description: Fixed window ending with the selected period (6 months, 8 weeks or 14 business days, Q7), within the filter. An incomplete period may appear as a point with complete false; it never enters completeAverageSeconds or comparisons between complete periods.
+      required: [points, completeAverageSeconds, completeRecordedCount, peak]
+      properties:
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatsTrendPointVO'
+        completeAverageSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Average actual time of complete periods with records, rounded half up; null when there is none.
+        completeRecordedCount:
+          type: integer
+          minimum: 0
+          description: Complete periods with records, the denominator of completeAverageSeconds.
+        peak:
+          anyOf:
+          - $ref: '#/components/schemas/StatsPeakVO'
+          - type: 'null'
+    StatsCategoryVO:
+      type: object
+      description: ref is the goal or activity tag (still resolved when archived or disabled); null for UNASSIGNED. colorKey is the tag's color token key (built-in tags resolved from their code); null for goals and UNASSIGNED.
+      required: [kind, ref, colorKey]
+      properties:
+        kind:
+          $ref: '#/components/schemas/StatsCategoryKind'
+        ref:
+          anyOf:
+          - $ref: '#/components/schemas/PreviewRefVO'
+          - type: 'null'
+        colorKey:
+          anyOf:
+          - $ref: '#/components/schemas/ColorKey'
+          - type: 'null'
+    StatsBreakdownItemVO:
+      type: object
+      required: [category, actualSeconds, plannedActualSeconds, unplannedActualSeconds, shareBasisPoints, distributionBasisPoints]
+      properties:
+        category:
+          $ref: '#/components/schemas/StatsCategoryVO'
+        actualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        plannedActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        unplannedActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        shareBasisPoints:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000
+          description: actualSeconds ÷ breakdown totalActualSeconds (deduplicated), half up. In the GOAL dimension shares may sum above 10000; never normalized to 100% (Q3). Null when the total is 0.
+        distributionBasisPoints:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000
+          description: actualSeconds ÷ sum of all items' actualSeconds, half up; the chart composition. Charts should draw from actualSeconds, not from rounded basis points. Null when the sum is 0.
+    StatsBreakdownVO:
+      type: object
+      description: 'The whole dimension for the period up to asOfDate, independent of filter. Items have actualSeconds > 0, ordered by actualSeconds descending, then goals or tags before UNASSIGNED, then id ascending. Goal attribution follows execution_segment_goal (corrections applied); a segment shared by several goals counts in each.'
+      required: [totalActualSeconds, plannedActualSeconds, unplannedActualSeconds, overlapSeconds, items]
+      properties:
+        totalActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Deduplicated total of the whole dimension; the denominator of shareBasisPoints.
+        plannedActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        unplannedActualSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        overlapSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sum of items' actualSeconds minus totalActualSeconds, i.e. time counted more than once; always 0 in the ACTIVITY_TAG dimension. It is the extra counted time, not the deduplicated time of shared tasks.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatsBreakdownItemVO'
+    StatsRunningSegmentVO:
+      type: object
+      description: The valid unfinished segment whose business date lies in the period; shown regardless of filter. Not counted anywhere, and no live elapsed time is computed (Q8).
+      required: [startedAt, businessDate]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        businessDate:
+          type: string
+          format: date
+    StatsVO:
+      type: object
+      description: Stats page aggregate (ticket 38 Answer 10, ticket 51).
+      required: [period, dimension, currentBusinessDate, range, filter, measures, buckets, recordedBucketCount, peakBucket, trend, breakdown, runningSegment]
+      properties:
+        period:
+          $ref: '#/components/schemas/StatsPeriod'
+        dimension:
+          $ref: '#/components/schemas/StatsDimension'
+        currentBusinessDate:
+          type: string
+          format: date
+        range:
+          $ref: '#/components/schemas/StatsRangeVO'
+        filter:
+          $ref: '#/components/schemas/StatsFilterVO'
+        measures:
+          $ref: '#/components/schemas/StatsMeasuresVO'
+        buckets:
+          type: array
+          description: All buckets of the period in time order, including those beyond asOfDate.
+          items:
+            $ref: '#/components/schemas/StatsBucketVO'
+        recordedBucketCount:
+          type: integer
+          minimum: 0
+          description: Buckets with a non-null actualSeconds; distinct from recordedDateCount.
+        peakBucket:
+          anyOf:
+          - $ref: '#/components/schemas/StatsPeakVO'
+          - type: 'null'
+        trend:
+          $ref: '#/components/schemas/StatsTrendVO'
+        breakdown:
+          $ref: '#/components/schemas/StatsBreakdownVO'
+        runningSegment:
+          anyOf:
+          - $ref: '#/components/schemas/StatsRunningSegmentVO'
+          - type: 'null'
+    StatsVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/StatsVO'
+    HistoryEntityType:
+      type: string
+      description: Whitelist of objects with a change history (ticket 51 Q10). Plan versions, drafts and execution history have their own operations.
+      enum: [GOAL, TASK, RULE, ACTIVITY_TAG, SCHEDULE_EXCEPTION, REVIEW_SEQUENCE, DECISION, SCHEDULE_SETTING, REPETITION_SETTING]
+    RefTargetType:
+      type: string
+      description: Type of an object referenced by PreviewRefVO in previews and change history. Decision links keep LinkTargetType (ticket 51 Q19).
+      enum: [GOAL, PHASE, MILESTONE, OUTCOME_CONDITION, OUTCOME_EVIDENCE, TASK, RULE, DECISION, ACTIVITY_TAG, REVIEW_SEQUENCE, SCHEDULE_EXCEPTION, SCHEDULE_SETTING, REPETITION_SETTING, PLAN_ITEM, UNPLANNED_ACTIVITY]
+    HistoryOperationType:
+      type: string
+      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Module contract tickets append types.'
+      enum:
+      - CREATE_GOAL
+      - UPDATE_GOAL
+      - PAUSE_GOAL
+      - RESUME_GOAL
+      - CANCEL_GOAL
+      - COMPLETE_GOAL
+      - UNDO_GOAL_COMPLETION
+      - ARCHIVE_GOAL
+      - UNARCHIVE_GOAL
+      - DELETE_GOAL
+      - CREATE_PHASE
+      - UPDATE_PHASE
+      - UPDATE_PHASE_INFO
+      - DELETE_PHASE
+      - SWITCH_PHASE
+      - CHANGE_GOAL_ROUTE
+      - CREATE_MILESTONE
+      - UPDATE_MILESTONE
+      - UPDATE_MILESTONE_INFO
+      - DELETE_MILESTONE
+      - PAUSE_MILESTONE
+      - RESUME_MILESTONE
+      - CANCEL_MILESTONE
+      - ACHIEVE_MILESTONE
+      - UNDO_MILESTONE_ACHIEVEMENT
+      - RECORD_OUTCOME_EVIDENCE
+      - WITHDRAW_OUTCOME_EVIDENCE
+      - CREATE_TASK
+      - CREATE_INDEPENDENT_TASK
+      - UPDATE_TASK
+      - UPDATE_TASK_DETAILS
+      - UPDATE_TASK_ATTRIBUTIONS
+      - PAUSE_TASK
+      - RESUME_TASK
+      - CANCEL_TASK
+      - RESTORE_TASK
+      - COMPLETE_TASK
+      - UNDO_TASK_COMPLETION
+      - COMPLETE_PLAN_ITEM_WITH_TASK
+      - ARCHIVE_TASK
+      - UNARCHIVE_TASK
+      - DELETE_TASK
+      - CORRECT_TASK_ATTRIBUTION_HISTORY
+      - CREATE_DECISION
+      - UPDATE_DECISION
+      - CREATE_SCHEDULE_EXCEPTION
+      - UPDATE_SCHEDULE_EXCEPTION
+      - DELETE_SCHEDULE_EXCEPTION
+      - CREATE_ACTIVITY_TAG
+      - UPDATE_ACTIVITY_TAG
+      - DISABLE_ACTIVITY_TAG
+      - ENABLE_ACTIVITY_TAG
+      - UPDATE_SCHEDULE_SETTINGS
+      - CREATE_RULE
+      - UPDATE_RULE_TEXT
+      - CHANGE_RULE_SCOPE
+      - DISABLE_RULE
+      - ENABLE_RULE
+      - CONFIRM_REVIEW_PASS
+      - UNDO_REVIEW_PASS
+      - PAUSE_REVIEW_SEQUENCE
+      - RESUME_REVIEW_SEQUENCE
+      - UPDATE_REVIEW_SEQUENCE_INTERVALS
+      - UPDATE_REPETITION_SETTINGS
+      - START_SETUP
+      - RESUME_SETUP
+    HistoryField:
+      type: string
+      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED BOOLEAN; STATUS, PRIORITY, COLOR_KEY ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
+      enum:
+      - NAME
+      - DESCRIPTION
+      - CURRENT_LEVEL
+      - EXPECTED_OUTCOME
+      - COMPLETION_CRITERIA
+      - DEADLINE_DATE
+      - RESOURCE_LIMITS
+      - PRIORITY
+      - STATUS
+      - ARCHIVED
+      - ROUTE
+      - PHASE
+      - EXPECTED_DATE
+      - CONTENT
+      - REFERENCED_MILESTONE
+      - RETIRED
+      - EVIDENCE
+      - ACTIVITY_TAG
+      - DUE_DATE
+      - ESTIMATED_MINUTES
+      - EXECUTION_SCOPE
+      - MATERIALS
+      - STEPS
+      - NEEDS_REVIEW
+      - PARENT
+      - ATTRIBUTIONS
+      - DEPENDENCIES
+      - ATTRIBUTION_CORRECTION
+      - BODY
+      - SCOPE
+      - QUESTION
+      - CONCLUSION
+      - LINKS
+      - DEPENDS_ON
+      - COLOR_KEY
+      - INCLUDE_IN_PLAN
+      - DISABLED
+      - BUSINESS_DATE
+      - SLOTS
+      - BASE_BUSINESS_DATE
+      - ROUND_1_DAYS
+      - ROUND_2_DAYS
+      - ROUND_3_DAYS
+      - ROUND_4_DAYS
+      - ROUND_5_DAYS
+      - REVIEW_PASS
+      - FOCUS_MINUTES
+      - REST_MINUTES
+      - RESEARCH_ADVICE_ENABLED
+    HistoryContentVersion:
+      type: string
+      description: 'Content version state of a RULE entry (ticket 51 Q18). Non-null only for applied entries that changed BODY or SCOPE (creation, text, scope, a system scope change, enabling with a new scope); the latest is CURRENT, computed over the whole stream regardless of paging. Null for proposals, plain disabling and enabling, and other object types.'
+      enum: [CURRENT, SUPERSEDED]
+    HistoryChangeVO:
+      type: object
+      description: 'One field change inside an entry. Values are typed FieldValue; null is an ordinary empty value. contentDeleted is true only when a field-level permanent deletion record exists for subject and field: then both values are null and the original content is never rebuilt. A permanently deleted referenced object appears as PreviewRefVO with name null and deleted true.'
+      required: [subject, field, oldValue, newValue, contentDeleted]
+      properties:
+        subject:
+          $ref: '#/components/schemas/PreviewRefVO'
+        field:
+          $ref: '#/components/schemas/HistoryField'
+        oldValue:
+          anyOf:
+          - $ref: '#/components/schemas/FieldValue'
+          - type: 'null'
+        newValue:
+          anyOf:
+          - $ref: '#/components/schemas/FieldValue'
+          - type: 'null'
+        contentDeleted:
+          type: boolean
+    HistoryViaPendingChangeVO:
+      type: object
+      description: The entry executed a confirmed pending change ("AI 提议，Web 确认").
+      required: [pendingChangeId, changeType, proposedAt, proposedChannel, proposedClientLabel]
+      properties:
+        pendingChangeId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        changeType:
+          $ref: '#/components/schemas/PendingChangeType'
+        proposedAt:
+          type: string
+          format: date-time
+        proposedChannel:
+          $ref: '#/components/schemas/OperationChannel'
+        proposedClientLabel:
+          type: [string, 'null']
+          description: Self-reported MCP client name of the proposal; null when none was recorded.
+    HistoryProposalVO:
+      type: object
+      description: The entry is the proposal itself, at its original proposal time, with its current status. A RULE_CREATE proposal appears in a rule's history only after it created the rule; before that it is read through the rules page proposals, never with an invented rule id.
+      required: [pendingChangeId, changeType, status, resolvedAt]
+      properties:
+        pendingChangeId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        changeType:
+          $ref: '#/components/schemas/PendingChangeType'
+        status:
+          $ref: '#/components/schemas/PendingChangeStatus'
+        resolvedAt:
+          type: [string, 'null']
+          format: date-time
     HistoryEntryVO:
       type: object
-      description: One change history entry. Completed by ticket 51.
+      description: 'One change history entry: one operation record, merged across sources by operationId (ticket 51 Q11). subject is the main object of the operation within this history, e.g. the milestone of ACHIEVE_MILESTONE in a goal history or the child of CREATE_TASK in its parent''s history. Display text is built by the client from these fields; the server stores no rendered history.'
+      required: [operationId, occurredAt, channel, clientLabel, operationType, subject, changes, viaPendingChange, proposal, deletion, contentVersion]
+      properties:
+        operationId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+          description: Stable id of the operation record; the entry identity and the cursor tiebreaker.
+        occurredAt:
+          type: string
+          format: date-time
+        channel:
+          $ref: '#/components/schemas/OperationChannel'
+        clientLabel:
+          type: [string, 'null']
+          description: Self-reported MCP client name (Claude Code, Codex, …), display only; null for WEB and SYSTEM and when none was recorded (F86).
+        operationType:
+          $ref: '#/components/schemas/HistoryOperationType'
+        subject:
+          $ref: '#/components/schemas/PreviewRefVO'
+        changes:
+          type: array
+          description: Ordered by subject type, subject id, then field enum order. Empty for proposals and permanent deletions.
+          items:
+            $ref: '#/components/schemas/HistoryChangeVO'
+        viaPendingChange:
+          anyOf:
+          - $ref: '#/components/schemas/HistoryViaPendingChangeVO'
+          - type: 'null'
+        proposal:
+          anyOf:
+          - $ref: '#/components/schemas/HistoryProposalVO'
+          - type: 'null'
+        deletion:
+          type: [string, 'null']
+          enum: [PERMANENT, null]
+          description: PERMANENT only when this entry's subject itself was permanently deleted (deletion_record, only metadata kept); it never marks related objects. Side effects on objects that still exist, e.g. a rule whose scope was emptied by DELETE_GOAL, have null. A schedule exception deletion is configuration and has null with a SLOTS change to null (Q21).
+        contentVersion:
+          anyOf:
+          - $ref: '#/components/schemas/HistoryContentVersion'
+          - type: 'null'
+    HistoryPageVO:
+      type: object
+      required: [items, total, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEntryVO'
+        total:
+          type: integer
+          minimum: 0
+          description: Entries in this object's whole history scope.
+        nextCursor:
+          type: [string, 'null']
+    HistoryPageVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/HistoryPageVO'
+    RouteValue:
+      type: object
+      description: 'Value of the goal ROUTE logical field: phases in display order and precedence edges, by reference only.'
+      required: [phases, precedences]
+      properties:
+        phases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        precedences:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutePrecedenceValue'
+    RoutePrecedenceValue:
+      type: object
+      required: [predecessor, successor]
+      properties:
+        predecessor:
+          $ref: '#/components/schemas/PreviewRefVO'
+        successor:
+          $ref: '#/components/schemas/PreviewRefVO'
+    RuleScopeValue:
+      type: object
+      description: Value of the rule SCOPE logical field; both dates null means unlimited dates, empty goals with dates null and the rule status decide global versus emptied scope as in RuleScopeVO.
+      required: [goals, dateFrom, dateTo]
+      properties:
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        dateFrom:
+          type: [string, 'null']
+          format: date
+        dateTo:
+          type: [string, 'null']
+          format: date
+    EvidenceValue:
+      type: object
+      description: Value of the outcome condition EVIDENCE logical field (the current, unwithdrawn evidence).
+      required: [evidence, content, linkUrl, localPath, task]
+      properties:
+        evidence:
+          $ref: '#/components/schemas/PreviewRefVO'
+        content:
+          type: string
+        linkUrl:
+          type: [string, 'null']
+        localPath:
+          type: [string, 'null']
+        task:
+          anyOf:
+          - $ref: '#/components/schemas/PreviewRefVO'
+          - type: 'null'
+    DependencyValue:
+      type: object
+      required: [task, unmetReason]
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        unmetReason:
+          type: [string, 'null']
+    SlotValue:
+      type: object
+      description: One schedule exception slot as saved, local date-times with optional anchoring to the business day start or end.
+      required: [startLocal, endLocal, anchoredStart, anchoredEnd, activityTag]
+      properties:
+        startLocal:
+          type: string
+        endLocal:
+          type: string
+        anchoredStart:
+          type: boolean
+        anchoredEnd:
+          type: boolean
+        activityTag:
+          $ref: '#/components/schemas/PreviewRefVO'
+    AttributionCorrectionValue:
+      type: object
+      description: One confirmed historical attribution correction, from attribution_correction (immutable); appears in the task, the source goal and the target goal histories.
+      required: [task, dateFrom, dateTo, fromGoal, toGoal]
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        dateFrom:
+          type: string
+          format: date
+        dateTo:
+          type: string
+          format: date
+        fromGoal:
+          $ref: '#/components/schemas/PreviewRefVO'
+        toGoal:
+          anyOf:
+          - $ref: '#/components/schemas/PreviewRefVO'
+          - type: 'null'
+    ReviewPassValue:
+      type: object
+      description: One review pass from review_pass; confirmation has it as newValue, undo as oldValue.
+      required: [roundNo, completionBusinessDate, carrier]
+      properties:
+        roundNo:
+          type: integer
+          minimum: 1
+          maximum: 5
+        completionBusinessDate:
+          type: string
+          format: date
+        carrier:
+          $ref: '#/components/schemas/PreviewRefVO'
     OperationChannel:
       type: string
       description: Channel that performed a write, determined by the server from the MCP token or Web same-origin checks.
@@ -17731,6 +20207,19 @@ components:
       - RULE_SCOPE_INVALID
       - REVIEW_NOT_DUE
       - REVIEW_ROUND_ORDER
+      - ALREADY_INITIALIZED
+      - SETUP_IN_PROGRESS
+      - SETUP_LOCATION_CHANGED
+      - SETUP_NOT_RESUMABLE
+      - PLANNING_SPACE_INCOMPATIBLE
+      - BUSINESS_DAY_CHANGE_SCHEDULED
+      - BUSINESS_DAY_CHANGE_INVALID
+      - LAUNCH_MODE_CHANGED
+      - LAUNCH_MODE_UPDATE_FAILED
+      - SNAPSHOT_GENERATION_FAILED
+      - SNAPSHOT_GENERATION_IN_PROGRESS
+      - INTEGRATION_INSTALL_IN_PROGRESS
+      - INTEGRATION_INSTALLER_UNAVAILABLE
       x-status:
         MALFORMED_REQUEST: 400
         VALIDATION_FAILED: 400
@@ -17802,6 +20291,19 @@ components:
         RULE_SCOPE_INVALID: 422
         REVIEW_NOT_DUE: 422
         REVIEW_ROUND_ORDER: 422
+        ALREADY_INITIALIZED: 409
+        SETUP_IN_PROGRESS: 409
+        SETUP_LOCATION_CHANGED: 409
+        SETUP_NOT_RESUMABLE: 409
+        PLANNING_SPACE_INCOMPATIBLE: 409
+        BUSINESS_DAY_CHANGE_SCHEDULED: 409
+        BUSINESS_DAY_CHANGE_INVALID: 422
+        LAUNCH_MODE_CHANGED: 409
+        LAUNCH_MODE_UPDATE_FAILED: 500
+        SNAPSHOT_GENERATION_FAILED: 500
+        SNAPSHOT_GENERATION_IN_PROGRESS: 409
+        INTEGRATION_INSTALL_IN_PROGRESS: 409
+        INTEGRATION_INSTALLER_UNAVAILABLE: 500
     Problem:
       type: object
       description: 'RFC 9457 problem details. `type` is `urn:planloom:problem:<code in kebab-case>`.
@@ -17949,6 +20451,24 @@ components:
           type: string
           format: date-time
           description: Present for REVIEW_ROUND_ALREADY_PASSED.
+        locationCheck:
+          $ref: '#/components/schemas/SetupLocationCheckVO'
+          description: Present for SETUP_LOCATION_CHANGED (the location re-checked now) and PLANNING_SPACE_INCOMPATIBLE.
+        scheduledBusinessDayConfig:
+          $ref: '#/components/schemas/BusinessDayConfigVO'
+          description: Present for BUSINESS_DAY_CHANGE_SCHEDULED.
+        businessDayChangeBlockingReasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDayChangeBlockReason'
+          description: Present for BUSINESS_DAY_CHANGE_INVALID.
+        actualLaunchMode:
+          $ref: '#/components/schemas/LaunchMode'
+          description: Present for LAUNCH_MODE_CHANGED.
+        launchModeFailure:
+          $ref: '#/components/schemas/LaunchModeFailure'
+        snapshotFailure:
+          $ref: '#/components/schemas/SnapshotGenerationFailure'
     FieldError:
       type: object
       required: [field, message]
@@ -18000,10 +20520,10 @@ components:
     FieldValueType:
       type: string
       description: Kind of a typed field value. Module contract tickets append kinds.
-      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE]
+      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE, REFERENCE_LIST, DEPENDENCY_LIST, ROUTE, RULE_SCOPE, EVIDENCE, SCHEDULE_SLOTS, ATTRIBUTION_CORRECTION, REVIEW_PASS]
     FieldValue:
       type: object
-      description: A typed field value for conflict reports; exactly the block of its type is present (ticket 15 Q28). Never an untyped JSON value.
+      description: 'A typed field value for conflict reports and change history; exactly the block of its type is present and no other (ticket 15 Q28), enforced by the backend and contract acceptance tests. Never an untyped JSON value. References are PreviewRefVO, so a permanently deleted object shows name null and deleted true; no permanently deleted structured content is returned (ticket 51 Q19).'
       required: [type]
       properties:
         type:
@@ -18029,17 +20549,29 @@ components:
         disposition:
           $ref: '#/components/schemas/DispositionVO'
         reference:
-          $ref: '#/components/schemas/EntityRef'
-    EntityRef:
-      type: object
-      description: A referenced object by id with its current display name, e.g. a linked task or activity tag.
-      required: [id, name]
-      properties:
-        id:
-          type: string
-          pattern: '^[0-9]{1,19}$'
-        name:
-          type: string
+          $ref: '#/components/schemas/PreviewRefVO'
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependencyValue'
+        route:
+          $ref: '#/components/schemas/RouteValue'
+        ruleScope:
+          $ref: '#/components/schemas/RuleScopeValue'
+        evidence:
+          $ref: '#/components/schemas/EvidenceValue'
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotValue'
+        attributionCorrection:
+          $ref: '#/components/schemas/AttributionCorrectionValue'
+        reviewPass:
+          $ref: '#/components/schemas/ReviewPassValue'
     LastChange:
       type: object
       description: The last real change of a field or draft, taken from its operation record (field revision, draft revision or deletion record). Never filled with the request time (ticket 48 Q2).

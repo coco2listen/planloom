@@ -12,7 +12,7 @@ CREATE TABLE operation_record (
   id             INTEGER PRIMARY KEY,
   channel        TEXT    NOT NULL CHECK (channel IN ('WEB', 'MCP', 'SYSTEM')),
   client_label   TEXT    CHECK (client_label IS NULL OR channel = 'MCP'),  -- MCP 自报名称，仅作标签
-  operation_type TEXT    NOT NULL,                                         -- 如 TASK_UPDATE、PLAN_PUBLISH
+  operation_type TEXT    NOT NULL,                                         -- 封闭枚举，写入 operationId 的 UPPER_SNAKE，如 UPDATE_TASK、PUBLISH_DRAFT
   occurred_at    INTEGER NOT NULL
 );
 CREATE INDEX ix_operation_record_occurred ON operation_record (occurred_at);
@@ -29,6 +29,9 @@ CREATE TABLE field_revision (
 );
 CREATE INDEX ix_field_revision_entity ON field_revision (entity_type, entity_id, entity_version);
 CREATE INDEX ix_field_revision_operation ON field_revision (operation_id);
+-- 父任务变更历史按 parent 修订的前后值查找子任务移入、移出（ticket 51 Q22）；值为带引号的十进制 ID 字符串
+CREATE INDEX ix_field_revision_parent_old ON field_revision (old_value) WHERE entity_type = 'TASK' AND field_name = 'parent';
+CREATE INDEX ix_field_revision_parent_new ON field_revision (new_value) WHERE entity_type = 'TASK' AND field_name = 'parent';
 -- 历史不可追溯覆盖：操作记录、字段修订、删除记录只追加；字段修订允许在永久删除时整行删除
 CREATE TRIGGER trg_operation_record_append_only BEFORE UPDATE ON operation_record
 BEGIN SELECT RAISE(ABORT, 'HISTORY_IMMUTABLE'); END;
@@ -43,8 +46,12 @@ CREATE TABLE deletion_record (
   entity_id    INTEGER NOT NULL,
   field_name   TEXT,                            -- NULL：整行永久删除；非 NULL：只清除该字段内容
   operation_id INTEGER NOT NULL REFERENCES operation_record (id) ON DELETE RESTRICT,
-  deleted_at   INTEGER NOT NULL
+  deleted_at   INTEGER NOT NULL,
+  owner_entity_type TEXT CHECK (owner_entity_type IN ('GOAL', 'TASK')),  -- 删除时的所属对象（ticket 51 Q15），多态引用、无外键
+  owner_entity_id   INTEGER,
+  CHECK ((owner_entity_type IS NULL) = (owner_entity_id IS NULL))
 );
+CREATE INDEX ix_deletion_record_owner ON deletion_record (owner_entity_type, owner_entity_id);
 CREATE UNIQUE INDEX uq_deletion_record_entity ON deletion_record (entity_type, entity_id) WHERE field_name IS NULL;
 CREATE INDEX ix_deletion_record_entity ON deletion_record (entity_type, entity_id);
 CREATE TRIGGER trg_deletion_record_append_only BEFORE UPDATE ON deletion_record
@@ -805,13 +812,16 @@ CREATE TABLE review_pass (
   completion_business_date TEXT    NOT NULL REFERENCES business_day (business_date) ON DELETE RESTRICT,  -- 等于承载记录的业务日期
   confirmed_at             INTEGER NOT NULL,
   revoked_at               INTEGER,
-  operation_id             INTEGER NOT NULL REFERENCES operation_record (id) ON DELETE RESTRICT,
+  operation_id             INTEGER NOT NULL REFERENCES operation_record (id) ON DELETE RESTRICT,  -- 确认达标的操作
+  revoked_operation_id     INTEGER REFERENCES operation_record (id) ON DELETE RESTRICT,           -- 撤销达标的操作（ticket 51 Q17）
   FOREIGN KEY (plan_item_id, completion_business_date) REFERENCES plan_item (id, business_date) ON DELETE RESTRICT,
   FOREIGN KEY (unplanned_activity_id, completion_business_date) REFERENCES unplanned_activity (id, business_date) ON DELETE RESTRICT,
   CHECK ((plan_item_id IS NULL) <> (unplanned_activity_id IS NULL)),
-  CHECK (revoked_at IS NULL OR revoked_at >= confirmed_at)
+  CHECK (revoked_at IS NULL OR revoked_at >= confirmed_at),
+  CHECK ((revoked_at IS NULL) = (revoked_operation_id IS NULL))
 );
 CREATE UNIQUE INDEX uq_review_pass_active ON review_pass (review_sequence_id, round_no) WHERE revoked_at IS NULL;
+CREATE INDEX ix_review_pass_sequence ON review_pass (review_sequence_id);  -- 复习序列变更历史按序列读取全部达标（ticket 51 第三轮）
 CREATE INDEX ix_review_pass_plan_item ON review_pass (plan_item_id);
 CREATE INDEX ix_review_pass_unplanned ON review_pass (unplanned_activity_id);
 
@@ -919,12 +929,24 @@ CREATE INDEX ix_pending_change_target ON pending_change (target_type, target_id,
 -- snapshot：快照设置与最近结果（单行）
 ------------------------------------------------------------------------
 CREATE TABLE snapshot_state (
-  id                  INTEGER PRIMARY KEY CHECK (id = 1),
-  include_notes       INTEGER NOT NULL DEFAULT 1 CHECK (include_notes IN (0, 1)),
-  last_success_at     INTEGER,
-  last_failure_at     INTEGER,
-  last_failure_reason TEXT,
-  version             INTEGER NOT NULL DEFAULT 0,
-  updated_at          INTEGER NOT NULL,
-  CHECK ((last_failure_at IS NULL) = (last_failure_reason IS NULL))
+  id                      INTEGER PRIMARY KEY CHECK (id = 1),
+  include_notes           INTEGER NOT NULL DEFAULT 1 CHECK (include_notes IN (0, 1)),
+  last_success_at         INTEGER,
+  last_failure_at         INTEGER,
+  last_failure_code       TEXT CHECK (last_failure_code IN ('DISK_FULL', 'PERMISSION_DENIED', 'ATOMIC_REPLACE_UNSUPPORTED', 'TIMEOUT', 'IO_ERROR', 'DATA_READ_FAILED')),
+  last_failure_detail     TEXT,
+  stale_since_at          INTEGER,
+  stale_by_deletion       INTEGER NOT NULL DEFAULT 0 CHECK (stale_by_deletion IN (0, 1)),
+  stale_by_notes_excluded INTEGER NOT NULL DEFAULT 0 CHECK (stale_by_notes_excluded IN (0, 1)),
+  invalidation_seq        INTEGER NOT NULL DEFAULT 0 CHECK (invalidation_seq >= 0),
+  old_file_removed_at     INTEGER,
+  residue_at              INTEGER,
+  version                 INTEGER NOT NULL DEFAULT 0,
+  updated_at              INTEGER NOT NULL,
+  CHECK ((last_failure_at IS NULL) = (last_failure_code IS NULL)),
+  CHECK (last_failure_detail IS NULL OR last_failure_code IS NOT NULL),
+  CHECK ((stale_since_at IS NULL) = (stale_by_deletion = 0 AND stale_by_notes_excluded = 0)),
+  CHECK (old_file_removed_at IS NULL OR stale_since_at IS NOT NULL),
+  CHECK (residue_at IS NULL OR stale_since_at IS NOT NULL),
+  CHECK (old_file_removed_at IS NULL OR residue_at IS NULL)
 );

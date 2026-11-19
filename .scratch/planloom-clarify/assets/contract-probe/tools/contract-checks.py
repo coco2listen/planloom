@@ -4,7 +4,7 @@
 1. 请求体 schema 以 DTO 结尾；2xx 的 data 引用以 VO 结尾或为 Result<Void>。
 2. 每个 operation 的 x-problem-codes 只用 ProblemCode 中的错误码，且状态码与 ProblemCode.x-status 一致。
 3. x-problem-codes 的状态码都在 responses 中声明，responses 中的 4xx/5xx 都有 x-problem-codes。
-4. 写入 operation 都带 Idempotency-Key（无副作用的预览除外）；只接受 mcpBearer 的 operation 必须有 x-mcp-tool。
+4. 写入 operation 都带 Idempotency-Key（无副作用的预览与 ticket 52 Q4 的封闭例外清单除外）；只接受 mcpBearer 的 operation 必须有 x-mcp-tool。
 5. 组件 schema 中没有既无 type、也无 $ref/anyOf/enum 的 schema，也没有无属性的对象（会生成 Object）；描述中写明「Completed by ticket N」的占位只列为 PENDING。
 """
 import sys
@@ -17,6 +17,8 @@ codes, status_of = set(pc['enum']), pc.get('x-status', {})
 errors = []
 pending = []
 PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}  # 以及所有 preview* operation（ticket 49）
+# ticket 52 Q4：不与数据库事务同时提交的写入与无副作用的 POST 查询，封闭清单，不得扩大
+NON_DB_WRITE_NO_IDEMPOTENCY = {'startSetup', 'resumeSetup', 'useExistingPlanningSpace', 'updateLaunchMode', 'installIntegrations', 'generateSnapshot', 'checkSetupLocation'}
 
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None
@@ -51,7 +53,7 @@ for path, methods in spec['paths'].items():
                         errors.append(f'{oid}: unknown code {c}')
                     elif status_of.get(c) != int(st):
                         errors.append(f'{oid}: {c} used with {st}, ProblemCode.x-status says {status_of.get(c)}')
-        if method != 'get' and oid not in PREVIEW_NO_IDEMPOTENCY and not oid.startswith('preview'):
+        if method != 'get' and oid not in PREVIEW_NO_IDEMPOTENCY and oid not in NON_DB_WRITE_NO_IDEMPOTENCY and not oid.startswith('preview'):
             if not any(ref_name(p) == 'IdempotencyKey' for p in op.get('parameters', [])):
                 errors.append(f'{oid}: write without Idempotency-Key')
         sec = op.get('security', [])

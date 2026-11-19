@@ -2,7 +2,7 @@
 
 本文是 Planloom 业务数据库（`<规划空间>/planloom.db`，SQLite）的正式结构说明，供 API 草案、后端实现切片与 Flyway 迁移使用。决策过程见 [数据库设计](../../../.scratch/planloom-clarify/issues/14-database-design.md) 第一至三轮；完整 DDL 草案见 [schema-draft.sql](../../../.scratch/planloom-clarify/assets/schema-draft.sql)，数据库级验证脚本见 [schema-checks](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh)。本文是权威结构说明；第 6 节的字段、约束、索引与触发器由已验证的 DDL 草案生成，以后任何结构变更须同时修改本文与 DDL，保持一致。
 
-规模：49 张表、74 个索引、33 个触发器、86 个外键约束。DDL 是评审草案，不是迁移文件；Flyway `V1` 由后端第一个切片按本文编写。
+规模：49 张表、78 个索引、33 个触发器、87 个外键约束。DDL 是评审草案，不是迁移文件；Flyway `V1` 由后端第一个切片按本文编写。
 
 相关决策：[ADR 0001](../../adr/0001-business-day-boundary.md)（业务日期）、[ADR 0002](../../adr/0002-task-goal-attribution.md)（任务归属与历史投入）、[ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)（运行时与持久化）、[ADR 0011](../../adr/0011-operation-record-and-field-revision.md)（修订历史）。本文只描述结构与正确性约束，不重复这些 ADR 的取舍理由。
 
@@ -360,12 +360,14 @@ erDiagram
         INTEGER unplanned_activity_id FK
         TEXT completion_business_date FK
         INTEGER operation_id FK
+        INTEGER revoked_operation_id FK
     }
     business_day ||--o{ review_sequence : "base_business_date"
     task ||--o{ review_sequence : "task_id"
     unplanned_activity |o--o{ review_pass : "unplanned_activity_id, completion_business_date"
     plan_item |o--o{ review_pass : "plan_item_id, completion_business_date"
     operation_record ||--o{ review_pass : "operation_id"
+    operation_record |o--o{ review_pass : "revoked_operation_id"
     business_day ||--o{ review_pass : "completion_business_date"
     review_sequence ||--o{ review_pass : "review_sequence_id"
 ```
@@ -496,6 +498,8 @@ erDiagram
 - 实体创建时为需要审计的非空初始业务字段各写一行 `field_revision`（`entity_version = 0`、`old_value = NULL`），之后每次业务字段变化各写一行；不记录 `version`、`created_at` 等内部字段，不写入凭据。系统生成的 JSON 引用其他实体时只存标识。
 - 逻辑字段（[契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q18）：阶段的新增、删除与先后关系变化记为目标的 `field_revision(field_name = 'route')` 并计入 `goal.version`；新建里程碑不计入目标版本；任务的当前归属与依赖整组记为 `attributions`、`dependencies`，父任务记为 `parent`，计入 `task.version`；成果证明的记录、重新记录与撤回计入所属 `outcome_condition.version`（`field_name = 'evidence'`）；决策的关联与依赖记为 `links`、`dependsOn`。
 - 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。草稿整份替换、发布与拒绝以整份草稿版本为前置条件，任何版本变化都返回 `DRAFT_CHANGED`，不按字段比较。Web 对草稿单个计划项的修改不写 `field_revision`，改为按 `plan_item_id` 比较提交所基于的草稿修订与最新修订得出变化字段（与 `day-draft` 差异计算相同），再与本次提交字段取交集，交集为空则合并为新修订，非空则返回 `VERSION_CONFLICT`（[day-draft 状态变体](../../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md) 用户决定 3）。
+- 变更历史（[契约草案：stats 与 audit](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 第二轮）：以 `operation_record` 为条目粒度，直接读取已有业务事实，不另建历史表、不为展示重复保存内容。数据源为范围内实体的 `field_revision`；以对象为主目标的 `pending_change`（提议条目取 `proposed_operation_id`，确认执行的操作经 `resolved_operation_id` 关联原提议）；`attribution_correction.operation_id`（计入该任务、原目标与新目标）；`review_pass.operation_id` 与 `revoked_operation_id`（复习达标的确认与撤销）；`deletion_record` 中所属对象为本对象的记录。同一操作来自多个数据源时按 `operation_id` 合并。`operation_record.operation_type` 为封闭的 Java 枚举；确认待确认变更时记录被执行的业务类型。
+- 任务的 `parent` 修订值为带引号的十进制 ID 字符串（如 `"123"`），无父任务为 JSON `null`；父任务的变更历史按前值或后值等值匹配查找子任务的新增、移入与移出（部分索引 `ix_field_revision_parent_old`、`ix_field_revision_parent_new`）。
 - 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验；重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示；永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第二轮 Q31）；永久删除后保留的幂等元数据不含被删内容；保留 30 天，服务启动时清理。
 
 ### 4.7 待确认变更
@@ -510,7 +514,12 @@ erDiagram
 
 ### 4.8 永久删除
 
-外键全部 `RESTRICT`；删除前检查与删除在同一事务中完成，数据库约束兜底。每个被删除实体都写一行 `deletion_record`（只含类型、标识、可选字段名、操作与时间），并删除自身的 `field_revision` 行。
+外键全部 `RESTRICT`；删除前检查与删除在同一事务中完成，数据库约束兜底。每个被删除实体都写一行 `deletion_record`（只含类型、标识、可选字段名、操作、时间与删除时的所属对象），并删除自身的 `field_revision` 行。
+
+- 所属对象：删除阶段、里程碑时 `owner_entity_*` 记目标，删除子任务时记当时的父任务，其他删除为 NULL；不加外键，不阻碍所属对象之后的永久删除，也不存名称、说明或业务内容。所属对象的变更历史据此显示删除事实；阶段删除同时有目标的 `route` 修订，两者按 `operation_id` 合并为一条。
+- 子任务永久删除后，它的全部 `field_revision`（含 `parent`）一并删除，因此它在每个曾经的父任务历史中的新增、移入与移出条目随之消失；只有最后一个父任务按所属对象保留删除条目。不另存已删任务的历史父子关系（[契约草案：stats 与 audit](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 第二轮 Q16）。
+- 永久删除连带改变其他仍存在对象的业务字段时，在同一操作中为这些对象写 `field_revision`（只存标识）：移除 `rule_goal` 的每条规则写 `scope`（范围清空而自动停用时另写 `status`），解除归属的任务写 `attributions`，移除 `decision_link` 的决策写 `links`；变更历史据此显示这些系统后果（规则内容版本随之变为 `CURRENT`）。
+- 删除作息例外是普通配置删除，不是永久删除：同一事务内写 `slots` 新值为 NULL 的修订，删除例外及其时段，保留全部修订与操作记录，不写 `deletion_record`；同一日期重新创建使用新的 ID（同上 Q21）。
 
 | 对象 | 阻断条件（任一存在即拒绝） | 同一事务内同时删除 |
 |---|---|---|
@@ -532,7 +541,7 @@ erDiagram
   - 预览列出匹配到的记录、字段与必要的文本片段，并明确说明：名称子串匹配可能遗漏简称、旧称、代称或间接引用，未发现匹配不代表不存在残留；部分历史记录只读（草稿快照、决策在 Web 只读），删除后其中的文字仍可能显示。
   - 提示只用于告知，不阻断删除；用户确认后照常删除。预览片段只用于展示，不写入数据库。
   - 界面与契约中，该操作称为「删除对象及其关联数据」，避免让用户以为所有提及该对象的文字都会被清除；领域术语仍为「永久删除」。
-- 受管理 HTML 快照按既定规则刷新并处理残留；快照中包含的备注等自由文本同样可能保留提及。
+- 受管理 HTML 快照按既定规则刷新并处理残留：永久删除在同一事务中把 `snapshot_state` 标记为失效，提交后、请求返回前在事务外重新生成，失败时尝试移除旧快照（`snapshot_state` 状态规则）；快照结果不影响删除的成功响应。快照中包含的备注等自由文本同样可能保留提及。
 - 应用层永久删除不代表 SQLite 文件空闲页、WAL 或外部副本中的历史字节已被物理擦除。
 
 ### 4.9 图结构校验：递归 CTE 与事务约束
@@ -586,6 +595,7 @@ SELECT EXISTS (SELECT 1 FROM reach WHERE src = dst);
 - 全局总投入按执行时段去重；目标投入经 `execution_segment_goal` 按目标汇总，各目标之和可以大于总投入。计划内（`plan_item_id`）与计划外（`unplanned_activity_id`）分开统计，展示总投入时再合并。
 - 原计划预计时长取 `day_plan.current_version_no` 对应的版本（已冻结日期即冻结时的最终版本），不得关联同一计划的全部版本后求和。
 - 周期按业务日期划分，周从周一开始；未结束时段不计入。不建统计缓存表，只为实际查询建必要索引。
+- 不完整周期（[契约草案：stats 与 audit](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 第三轮）：实际投入与计划预计时长取同一业务日期范围（周期起点至当前业务日期），当前业务日期之后的计划不计入；当前业务日期取该日完整的正式计划，因此预计差值不代表截至当前时刻的执行进度。不完整周期照常计算预计差值并可出现在趋势中（标记完整性），但不参与完整周期之间的预计对比与完整周期均值。周期是否完整只看日期，与有无执行记录或正式计划无关；没有正式计划时预计时长与差值为 NULL。
 
 ```sql
 -- 全局总投入（分钟）：按时段去重；无有效已结束时段时为 NULL
@@ -634,7 +644,7 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `channel` | TEXT | 是 |  | `CHECK channel IN ('WEB', 'MCP', 'SYSTEM')` |  |
 | `client_label` | TEXT |  |  | `CHECK client_label IS NULL OR channel = 'MCP'` | MCP 自报名称，仅作标签 |
-| `operation_type` | TEXT | 是 |  |  | 业务操作类型，如 `TASK_UPDATE`、`PLAN_PUBLISH` |
+| `operation_type` | TEXT | 是 |  |  | 业务操作类型，封闭的 Java 枚举，取写入 operationId 的 UPPER_SNAKE 形式，如 `UPDATE_TASK`、`PUBLISH_DRAFT` |
 | `occurred_at` | INTEGER | 是 |  |  |  |
 
 表级约束、索引与触发器：
@@ -662,6 +672,8 @@ GROUP BY p.business_date;
 
 - 索引 `INDEX ix_field_revision_entity ON field_revision (entity_type, entity_id, entity_version)`
 - 索引 `INDEX ix_field_revision_operation ON field_revision (operation_id)`
+- 索引 `INDEX ix_field_revision_parent_old ON field_revision (old_value) WHERE entity_type = 'TASK' AND field_name = 'parent'`
+- 索引 `INDEX ix_field_revision_parent_new ON field_revision (new_value) WHERE entity_type = 'TASK' AND field_name = 'parent'`
 - 触发器 `trg_field_revision_append_only`：字段修订不可改；只允许永久删除时整行删除
 
 #### `deletion_record`
@@ -676,9 +688,13 @@ GROUP BY p.business_date;
 | `field_name` | TEXT |  |  |  | NULL：整行永久删除；非 NULL：只清除该字段内容 |
 | `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
 | `deleted_at` | INTEGER | 是 |  |  |  |
+| `owner_entity_type` | TEXT |  |  | `CHECK owner_entity_type IN ('GOAL', 'TASK')` | 删除时的所属对象（4.8），多态引用、无外键 |
+| `owner_entity_id` | INTEGER |  |  |  |  |
 
 表级约束、索引与触发器：
 
+- `CHECK ((owner_entity_type IS NULL) = (owner_entity_id IS NULL))`
+- 索引 `INDEX ix_deletion_record_owner ON deletion_record (owner_entity_type, owner_entity_id)`
 - 索引 `INDEX ix_deletion_record_entity ON deletion_record (entity_type, entity_id)`
 - 索引 `UNIQUE INDEX uq_deletion_record_entity ON deletion_record (entity_type, entity_id) WHERE field_name IS NULL`
 - 触发器 `trg_deletion_record_append_only`：删除记录只追加
@@ -709,6 +725,14 @@ GROUP BY p.business_date;
 #### `planning_space`
 
 规划空间单行记录；`setup_completed_at` 为空表示初始化未完成、可接续。
+
+初始化与接入（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q15、Q16）：
+
+- 恢复依据：应用目录的本地配置记录本次初始化的位置；规划空间内的 `planloom-setup.json` 记录名称、业务时区、日界、开始时间与已确认的升级版本（不含令牌或其他秘密）。进度标记可靠写入；恢复时以真实目录、数据库、Flyway 迁移历史与初始化数据为准，不只依赖标记。
+- 「写入初始配置」在一个写事务中提交：本行（含 `setup_completed_at`）、一条 `operation_record`（`START_SETUP` 或 `RESUME_SETUP`，记实际渠道）、首条 `day_boundary_setting`（自当前业务日期起生效）、默认十类 `activity_tag` 及其创建修订、`schedule_setting`（50/10）、`repetition_setting`（1/3/7/14/30）、`snapshot_state`。已存在 `setup_completed_at` 时不重复执行；事务已提交而数据源尚未切换时进程退出，重启后识别为已完成。只有数据源切换且数据库可用后才开放业务 API；初始化不生成快照。
+- 位置检查不创建任何文件；读取已有数据库时使用经实测不产生 WAL、SHM 文件且能读到已提交 WAL 内容的只读方式。
+- 接入需要升级的已有规划空间：用户确认绑定位置、当前与目标迁移版本；升级前重新检查，期间阻止其他写入；用 `VACUUM INTO` 在规划空间内生成唯一命名的临时备份并做完整性检查，成功后才运行 Flyway（只 `validate` 与 `migrate`，不 `clean`、`repair` 或改写历史）；迁移后做 `integrity_check`、`foreign_key_check` 与结构检查；成功后移除临时备份，移除失败时不把空间标记为可用并报告路径；升级失败时保留恢复文件并报告位置，不覆盖原数据库。这只是迁移保护，不是备份功能。
+- 临时备份移除失败（ticket 52 第三轮）：持久化已完成的升级与校验步骤，状态为 `FAILED`（`REMOVE_BACKUP`、`BACKUP_REMOVAL_FAILED`），不开放业务 API，健康检查、`getSetupState` 与 `resumeSetup` 仍可用；页面提示「数据库已升级成功，临时备份尚未清理」，显示备份路径、失败原因与手动处理方法。重试复用 `resumeSetup`：核实数据库版本、完整性与临时备份状态，只继续未完成的清理；用户已手动移除备份时核实后完成接入；异常退出后可恢复该状态，不重复备份或迁移。不提供忽略残留强制进入的入口；只清理本次升级生成、记录在 `planloom-setup.json` 且文件名可可靠识别的临时备份，不删除用户自建的备份文件。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1557,7 +1581,8 @@ GROUP BY p.business_date;
 | `completion_business_date` | TEXT | 是 |  | 复合 FK → `unplanned_activity(id, business_date)`；复合 FK → `plan_item(id, business_date)`；FK → `business_day(business_date)` | 等于承载记录的业务日期 |
 | `confirmed_at` | INTEGER | 是 |  |  |  |
 | `revoked_at` | INTEGER |  |  |  | 撤销时刻；只允许撤销最近一次达标（服务层） |
-| `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
+| `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` | 确认达标的操作 |
+| `revoked_operation_id` | INTEGER |  |  | FK → `operation_record(id)` | 撤销达标的操作（[契约草案：stats 与 audit](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 第二轮 Q17） |
 
 表级约束、索引与触发器：
 
@@ -1565,6 +1590,8 @@ GROUP BY p.business_date;
 - `FOREIGN KEY (unplanned_activity_id, completion_business_date) REFERENCES unplanned_activity (id, business_date) ON DELETE RESTRICT`
 - `CHECK ((plan_item_id IS NULL) <> (unplanned_activity_id IS NULL))`
 - `CHECK (revoked_at IS NULL OR revoked_at >= confirmed_at)`
+- `CHECK ((revoked_at IS NULL) = (revoked_operation_id IS NULL))`
+- 索引 `INDEX ix_review_pass_sequence ON review_pass (review_sequence_id)`
 - 索引 `INDEX ix_review_pass_plan_item ON review_pass (plan_item_id)`
 - 索引 `INDEX ix_review_pass_unplanned ON review_pass (unplanned_activity_id)`
 - 索引 `UNIQUE INDEX uq_review_pass_active ON review_pass (review_sequence_id, round_no) WHERE revoked_at IS NULL`
@@ -1721,22 +1748,59 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 
 #### `snapshot_state`
 
-HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单行。
+HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，以及快照失效与残留状态单行（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第一轮 Q5–Q7）。快照文件固定为 `<规划空间>/snapshot/planloom-snapshot.html`。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK；`CHECK id = 1` |  |
 | `include_notes` | INTEGER | 是 | `1` | `CHECK include_notes IN (0, 1)` | 快照是否包含备注与反馈 |
-| `last_success_at` | INTEGER |  |  |  |  |
-| `last_failure_at` | INTEGER |  |  |  |  |
-| `last_failure_reason` | TEXT |  |  |  |  |
+| `last_success_at` | INTEGER |  |  |  | 最近一次新快照成功替换的时刻 |
+| `last_failure_at` | INTEGER |  |  |  | 最近一次生成失败的时刻 |
+| `last_failure_code` | TEXT |  |  | `CHECK last_failure_code IN ('DISK_FULL', 'PERMISSION_DENIED', 'ATOMIC_REPLACE_UNSUPPORTED', 'TIMEOUT', 'IO_ERROR', 'DATA_READ_FAILED')` | 失败原因枚举（取值第二轮确认） |
+| `last_failure_detail` | TEXT |  |  |  | 经过安全处理的系统错误文本，不含业务内容、凭据与堆栈 |
+| `stale_since_at` | INTEGER |  |  |  | 最早一项尚未解除的失效原因出现的时刻；NULL 表示未失效 |
+| `stale_by_deletion` | INTEGER | 是 | `0` | `CHECK stale_by_deletion IN (0, 1)` | 失效原因：永久删除了可能出现在快照中的数据 |
+| `stale_by_notes_excluded` | INTEGER | 是 | `0` | `CHECK stale_by_notes_excluded IN (0, 1)` | 失效原因：关闭了「包含备注与反馈」 |
+| `invalidation_seq` | INTEGER | 是 | `0` | `CHECK invalidation_seq >= 0` | 每次标记失效加 1；生成开始时读取，只有完成时仍等于该值才能解除失效 |
+| `old_file_removed_at` | INTEGER |  |  |  | 失效后生成失败、旧快照已成功移除的时刻（当前没有快照文件） |
+| `residue_at` | INTEGER |  |  |  | 失效后生成与移除都失败的时刻（快照残留） |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
 
 表级约束、索引与触发器：
 
-- `CHECK ((last_failure_at IS NULL) = (last_failure_reason IS NULL))`
+- `CHECK ((last_failure_at IS NULL) = (last_failure_code IS NULL))`
+- `CHECK (last_failure_detail IS NULL OR last_failure_code IS NOT NULL)`
+- `CHECK ((stale_since_at IS NULL) = (stale_by_deletion = 0 AND stale_by_notes_excluded = 0))`
+- `CHECK (old_file_removed_at IS NULL OR stale_since_at IS NOT NULL)`
+- `CHECK (residue_at IS NULL OR stale_since_at IS NOT NULL)`
+- `CHECK (old_file_removed_at IS NULL OR residue_at IS NULL)`
 
+状态规则（Service 保证）：
+
+1. 标记失效与业务写入同一事务：永久删除可能出现在快照中的数据时置 `stale_by_deletion`，关闭「包含备注与反馈」时置 `stale_by_notes_excluded`；已有失效原因时只追加，不覆盖，`stale_since_at` 保留最早时刻；每次标记 `invalidation_seq` 加 1。
+2. 生成在业务事务提交后执行；全部自动与手动入口共用一个串行化的生成流程（第二轮 Q20）：在一致的数据库读快照中取得内容与 `invalidation_seq`，在任何写事务之外生成临时文件。发布在一个短的 `IMMEDIATE` 写事务中完成，以 SQLite 写锁作为与「标记失效」业务事务的互斥，不另设与业务事务交叉持有的锁：读取 `invalidation_seq`，已变化（期间有永久删除、关闭备注等）则放弃并丢弃临时文件、重新读取并生成，不发布旧内容；未变化则在事务内把临时文件原子替换为正式文件（毫秒级重命名，不在写事务中生成 HTML），再以 `WHERE invalidation_seq = :seq` 条件清除失效并写 `last_success_at`，然后提交。替换后、提交前进程退出时失效状态保留，启动时重新处理。串行化生成流程的 JVM 锁只能在进入任何 SQLite 写事务之前获取，避免与业务事务互相等待。手动生成等待正在进行的生成有上限，超时只报告仍在进行，不宣称已停止。
+3. 新快照发布成功：同一事务内写 `last_success_at`，清除全部失效原因、`old_file_removed_at` 与 `residue_at`（条件为 `invalidation_seq` 等于生成时读取的值；不满足时不清除，按第 2 条重新生成）。
+4. 生成失败：写 `last_failure_*`；存在失效原因时尝试移除旧快照，移除成功写 `old_file_removed_at` 并清空 `residue_at`，移除失败写 `residue_at`；不存在失效原因时保留旧快照。
+5. 只依据真实文件操作结果改变状态；进程在生成或移除中途退出时失效原因保留，服务启动时重新处理遗留的失效状态并清理受控的临时文件（临时文件同样可能含敏感内容），不宣称内容安全。文件替换成功而发布事务提交失败时保守保留失效状态，之后重新检查或生成；数据库事务与文件操作不具备跨资源原子性，各中断位置的恢复行为须实测（ticket 52 第三轮）。
+6. 发布事务内的原子文件替换是「外部操作不在数据库事务中执行」（`code-structure.md` 第 13 条第 8 项）的唯一明确例外：事务内只做失效序号复核、同目录重命名与状态更新，不生成 HTML，不调用外部进程。
+
+快照刷新触发清单（07 Q11 到 operation 的唯一对照，各模块不重复定义判断规则；ticket 52 第三轮）：
+
+| 07 Q11 | 触发方式 | 标记失效 |
+|---|---|---|
+| 1 正式计划发布 | `publishDraft` 提交后 | 否 |
+| 2 复盘确认（含补做） | `confirmDayReview` 提交后，业务日期在快照窗口内 | 否 |
+| 3 永久删除可能出现在快照中的数据 | `deleteExecutionSegment`（累计实际耗时）、`deleteUnplannedActivity`、`deleteQuickFeedback`、`deletePlanItemNote`、`deleteUnplannedActivityNote`、`deleteGoal`（计划项的所属目标）、`deleteTask` 提交后；不受窗口限制 | 是，`stale_by_deletion` |
+| 4 用户手动生成 | `generateSnapshot` | 否 |
+| 5 已发布正式计划的计划层修改 | `createPlanItem`、`updatePlanItem`、`deletePlanItem` 提交后，可合并 | 否 |
+| 6 运行中到达业务日界 | 服务内定时 | 否 |
+| 7 服务正常停止前 | 停机钩子 | 否 |
+| 8 服务启动成功后 | 启动后，同时处理遗留失效与临时文件 | 否 |
+| 9 关闭「包含备注与反馈」 | `updateSnapshotSettings` 提交后 | 是，`stale_by_notes_excluded` |
+| 10 日界或业务时区变更实际生效 | 生效日期开始时由服务内定时触发 | 否 |
+
+核对依据：快照内容（07 Q2）只含日期分区、发布与复盘状态、计划项（时段、任务、所属目标、预计时长、执行状态、累计实际耗时、进度自估、备注与反馈）与计划外记录。`deletePhase`、`deleteMilestone` 不改变这些内容或其派生数据（阶段、里程碑不出现在快照中，有任务归属时删除被阻断），不触发；删除作息例外是普通配置删除，作息不在快照中。新增永久删除 operation 时须更新本表。
 
 ## 7. 需求覆盖对照表
 
@@ -1831,7 +1895,10 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
   2026-11-18 新增的 `draft_revision.capacity_*` 列与 CHECK 已用同一锁定版本重新经 Flyway 加载：49 张表、73 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空，三态 CHECK 拒绝非法组合。
   2026-11-18 [契约草案：goal、task、pendingchange 与 decision](../../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第一轮新增的 `task_dependency.unmet_reason*` 与 `uq_outcome_evidence_current`（74 个索引）已在该 ticket 第二轮经 Flyway 重新加载验证。
   [契约草案：schedule、rule 与 repetition](../../../.scratch/planloom-clarify/issues/50-contract-schedule-rule.md) 第一轮把 `pending_change.target_id` 改为可空（只限未确认的 `RULE_CREATE`），已在该 ticket 第二轮经 Flyway 重新加载验证。
-- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 101 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；`RULE_CREATE` 未确认时可无目标、确认后必须有目标；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录。
+  [契约草案：stats 与 audit](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 第二轮新增的 `deletion_record.owner_entity_*`、`review_pass.revoked_operation_id`、三个索引与第三轮的 `ix_review_pass_sequence` 已用同一锁定版本重新经 Flyway 加载：49 张表、78 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空。
+  [契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 改写的 `snapshot_state`（失效原因、`invalidation_seq`、已移除与残留时刻、失败原因枚举）已用同一锁定版本重新经 Flyway 加载：49 张表、78 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空，失效原因与时刻成对、残留与已移除互斥的 CHECK 生效。
+- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 119 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）；`RULE_CREATE` 未确认时可无目标、确认后必须有目标；依赖未满足原因与记录时刻同为空或同不为空；每条成果条件最多一条未撤回证明、撤回后可重新记录；复习达标撤销必须带撤销操作；删除记录的所属对象成对出现；父任务按 `parent` 前后值查找子任务移入、移出，子任务永久删除后只剩最后父任务的删除记录；快照失效原因可并存、失败原因成对且取值受限、残留须有失效原因且与已移除互斥。
+- `sqlite3` CLI 运行 [query-plans.sh](../../../.scratch/planloom-clarify/assets/schema-checks/query-plans.sh)：统计（四项口径、目标分类与筛选、四小时分桶、当前版本计划预计时长、按归属区间的计划预计时长、计划项标签回退、运行中计时）与变更历史（目标复合流分页与总数、当前页修订、归属更正、删除记录所属对象、规则内容版本）的主查询均走索引（`review_pass` 按序列走 `ix_review_pass_sequence`）；`pending_change` 按 `resolved_operation_id` 为全表扫描，按真实数据量再决定是否加索引。空库上的计划不代表数据量下的实际性能。
 - `java.time` 执行的作息例外锚定解析示意 [exception-anchor.jsh](../../../.scratch/planloom-clarify/assets/schema-checks/exception-anchor.jsh)：只改时区、日界提前与推后通过；首段、末段无效与越界被检出；内部缺口、重叠、锚定位置错误、无效显式偏移被检出；单时段全天在改日界与时区后通过；夏令时开始日（23 小时，内部时刻落在 Gap）与结束日（25 小时，重复时刻用显式偏移区分）通过。这是算法示意，不是 Service 实现。
 - 第一轮：雪花 ID 存取、`Instant`/`LocalDate`/`LocalTime` 往返、空 `@Transactional` 即持有写锁、各数据源外键开启、约束违例经 Spring + MyBatis 后的异常形态。
 

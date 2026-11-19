@@ -80,7 +80,7 @@
       "description": "按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "2878e11660772ceccf85a85bd827a1fe6836a394f56577e5802bf876366bd5e3",
+      "sha256": "f10cf604bd9a397ef9a016d5fb860cdd2c0c0c62d477c87d43a27dc69f982593",
       "title": "前端设计与 API 初步覆盖对照",
       "type": "md"
     },
@@ -90,6 +90,22 @@
       "parsed": true,
       "sha256": "b2e851f87fe2282b476a48b5d5bbfd4d3f08008a927fa3232bb6132f0848f4bd",
       "title": "schedule、rule、repetition 契约覆盖对照",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/assets/api-coverage/setup-settings-snapshot-integration.md": {
+      "description": "初始化、设置页、HTML 快照、AI 集成与永久删除残留弹窗的画板元素到 operation 与 DTO/VO 的覆盖对照及设计缺口。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "ef813e65ae71c797f3e722755a34ba95e0b20b1a8dc4e7ec74a1ee9fac657228",
+      "title": "setup、settings、snapshot、integration 契约覆盖对照",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/assets/api-coverage/stats-audit.md": {
+      "description": "stats 页面与 goal-detail、task-detail、rules 变更历史画板到 getStats、listEntityHistory 的字段级覆盖对照，以及交契约冻结的设计缺口。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d17a93784d6f164d58c9e0660e406bfd499dff531de2a4a82a662156e0ac3805",
+      "title": "stats、audit 契约覆盖对照",
       "type": "md"
     },
     ".scratch/planloom-clarify/assets/contract-probe/README.md": {
@@ -232,7 +248,7 @@
       "description": "已决定的数据库设计：雪花 ID、时间与业务日固化、操作记录与字段修订、同字段冲突与幂等、历史目标归属、日计划快照、执行事实、统计口径、待确认变更、决策、作息例外锚定、按模块的表结构与永久删除规则，定稿于 schema.md。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "616008b0dbf36e420836388ed819d4535813764993db26ca4c65e707c6674f7f",
+      "sha256": "447408571a77e4284336dc1787295b57be922ba7d1d93295f44a0e5a9b83ad72",
       "title": "14: 数据库设计",
       "type": "md"
     },
@@ -240,7 +256,7 @@
       "description": "用 api-design 与 contract-first 写出 openapi.yaml 草案，并按允许范围映射 MCP 工具。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9292a8fdf041010a74b0ef3e02c1478896f5d66feaacbf7e9769a94077e9b0dc",
+      "sha256": "177e7d52e407bbba43d9731ff90e601394ccb18b384030989bf273be3f30e843",
       "title": "15: API 草案与 MCP 工具映射",
       "type": "md"
     },
@@ -280,7 +296,7 @@
       "description": "逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "84d5aa7783f32f809ef90053a292a6a886204075c6ac0ae0edb254d79b88e21f",
+      "sha256": "57ab11660ff1c60c5ceaf6ed628a0d42a19aed9f873c1c295b63dc31c7180ed7",
       "title": "20: 契约对账与冻结",
       "type": "md"
     },
@@ -288,7 +304,7 @@
       "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b22c33697f46d0e3e33e024f9a39d11cc2d73ff89dd190823db4a1521f2e0aa2",
+      "sha256": "ff4762712888cb68621247cb9d68e5e2ac0766e2cc74ecb3077136b943b01f86",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -296,7 +312,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c29af5b135f906a6c7ab65ebbc04ef1eddacf9f4cb285adcfb4e9dd9a292e3d8",
+      "sha256": "3420320c2945411f4d2a623882a63d6b51fba886812821c6d8a5a30eef0c4e8d",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -525,10 +541,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/51-contract-stats-audit.md": {
-      "description": "在 openapi.yaml 中写出统计与修订历史模块的 operation、schema、错误码与 MCP 工具映射。",
+      "description": "在 openapi.yaml 中写出统计与变更历史模块的 operation、schema、错误码与 MCP 工具映射，并记录相关数据库调整。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "b0be035458cd648e47f0661e7cc7e6e9546759e5c65b80bd540731db871bb4c1",
+      "sha256": "2ec58f5a8f81725a5414c021f368998b1e0550804358804baee90c837f043bb1",
       "title": "51: 契约草案：stats 与 audit",
       "type": "md"
     },
@@ -536,23 +552,31 @@
       "description": "在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "0cb380396283a65b4ca94322417c5451d0ef07368a532e06edc25f8197cb5865",
+      "sha256": "3a3ea79e54881038288174d49e4d95cb0c40fa6742d74638b2450f6475cfc99d",
       "title": "52: 契约草案：setup、settings、snapshot 与 integration",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md": {
+      "description": "为 MCP 与 Skill 的 Codex 评估设计稳定、可重复加载并与真实数据隔离的种子数据。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "ec714d90de2b2cafd10ad1bbea5656b3b16f0eb5d51e62f981877376b8bccfbc",
+      "title": "53: MCP 与 Skill 评估种子数据",
       "type": "md"
     },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d7b77a1129934095759818a3aea7a526bd1b1acd171e51c57d02cf92aae5496d",
+      "sha256": "34c59dc1887fa7850124d1772efb63de4ba569db147316aecb6bd80cd851cb57",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
     "GLOSSARY.md": {
-      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，规划空间、初始化、初始化接续，重大操作、重大路线变更、历史归属更正、待确认变更，统计周期、不完整周期、计划预计时长、计划内 / 计划外实际投入、总实际投入，以及 HTML 只读快照、日期索引、快照窗口、启动方式、启动配置、非受管进程、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
+      "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，规划空间、初始化、初始化接续，重大操作、重大路线变更、历史归属更正、待确认变更，统计周期、不完整周期、计划预计时长、计划内 / 计划外实际投入、总实际投入、未归属，变更历史、修订历史、版本历史、执行历史、配置历史，以及 HTML 只读快照、日期索引、快照窗口、启动方式、启动配置、非受管进程、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "e0c996eebb03692bad514e9009a401369a4ac43c021016ec0843726951651cec",
+      "sha256": "5a00e50c7cd69dc99db551172fae655d36f35451d5c1f20f22999480cea3f7f3",
       "title": "Planloom 术语表",
       "type": "md"
     },
@@ -592,7 +616,7 @@
       "description": "决定后端技术栈、业务数据访问统一用 MyBatis-Plus，以及路由数据源实现 `/setup` 后免重启的读写分池与 BUSY 处理。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "28ce82120467ce0e273b016aae7f75edef67385b315b7e39c9ae2a7724ac31c5",
+      "sha256": "eebdc9f542cd47ce790d2b88e0f39690106b5b5d7c661bb19dbabc789c9fbd94",
       "title": "后端采用 Spring Boot 4.1 + Java 25 + SQLite + MyBatis-Plus，数据库在运行期初始化",
       "type": "md"
     },
@@ -616,7 +640,7 @@
       "description": "决定服务进程管理、本机文件布局、Java 路径、Spring Security 请求防护与快照写入方式。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "d812cbb31239597425c40642f4b71ceacabe0b90a25c5f64eeeae5727e1cc0c6",
+      "sha256": "2f6417a2cc9fbea9d79eab5bd173bd4be32c96ca26c31ff5331b3d363818ffc7",
       "title": "本地服务由 launchd 管理，只监听 127.0.0.1，快照原子替换",
       "type": "md"
     },
@@ -680,7 +704,7 @@
       "description": "SQLite 业务库 49 张表的正式结构：统一约束、按模块的 ER 图与字段约束、业务日固化、作息例外锚定、历史归属、计划快照、审计与幂等、永久删除矩阵、递归 CTE、数据库与 Service 分工、需求覆盖对照与验证状态。",
       "index": "docs/design/INDEX.md",
       "parsed": true,
-      "sha256": "04ec80ccfb6bd5555ee92d7d325aef44838e78f270debc1415815ad8b9a869ee",
+      "sha256": "367e43dcffff58565b9f893ca7aa264334e832ff437cc054e96d990bb4456cca",
       "title": "Planloom 数据库结构",
       "type": "md"
     },
@@ -728,7 +752,7 @@
       "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名、跨模块 Service 协作与无环 Bean 依赖，以及 JDK/Spring/Hutool、Lombok/record 的复用规则。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "06fef09d3437a05f5a14c5def05d22fe84438914e31354ac1b137f6c2fdd4db5",
+      "sha256": "62e7942edecaddb921bd9f43bfb25b19b31cc798d3d7dc3ce91d08df54946250",
       "title": "代码结构与复用规范",
       "type": "md"
     },

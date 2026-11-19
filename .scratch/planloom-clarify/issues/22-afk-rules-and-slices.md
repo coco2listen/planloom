@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 20, 21
+Blocked by: 20, 21, 53
 
 ## Question
 
@@ -76,3 +76,13 @@ Blocked by: 20, 21
   4. `allowedActions`：枚举值、结合渠道权限（MCP 读取不暴露 Web 专属动作）、写入时仍完整校验；跨业务日、计时变化、写入成功或版本冲突后刷新读取模型。
   5. 状态转换只经动作 operation，`PATCH` 带 `status` 或借字段组合绕过重大操作确认的请求被拒绝。
 - 来自 [API 草案与 MCP 工具映射](15-api-draft.md) 第四轮 Q30：按渠道拆分的 operation 以真实 HTTP 测试验收——Web 专属与 MCP 专属 operation 互相拒绝对方凭据；请求含不属于该 DTO 的字段时返回 `400 VALIDATION_FAILED`，不静默忽略；两个渠道写同一对象共享版本号与同字段冲突检测。
+- 来自 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第二轮（2026-11-19 用户确认）：
+  1. 服务正常启动时的数据库升级沿用 `useExistingPlanningSpace` 的安全边界（第二轮 Q16）：迁移前用 `VACUUM INTO` 生成唯一命名的临时备份并做完整性检查；Flyway 只 `validate` 与 `migrate`，不自动 `clean`、`repair` 或改写迁移历史；迁移后做 `integrity_check`、`foreign_key_check` 与结构检查；成功后移除临时备份，移除失败或迁移失败时不开放业务 API，并报告恢复文件的位置；数据库版本高于程序或无法读取时拒绝启动业务 API，不自动修复。
+  2. 启动时的恢复与清理：识别中断的初始化与升级（以真实目录、数据库与迁移历史为准）；处理 `snapshot_state` 中遗留的失效状态并清理受控的快照临时文件；初始化第 4 步已提交但数据源未切换时识别为已完成。
+  3. 实现切片的验收项：第一轮 Q6 与第二轮 Q20 的必测场景（见 ticket 52 Answer），以及快照生成的最终检查、正式文件替换与标记失效的业务事务之间的互斥；`code-structure.md` 第 13 条第 7、8 项（快照 Bean 拆分与外部操作超时）。
+  4. 只读打开已有 SQLite 数据库的方式须实测不产生 WAL、SHM 文件且能读到已提交的 WAL 内容（Unverified）。
+- 来自 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第三轮（2026-11-19 用户确认），须写入对应实现切片的验收条件，不得遗漏：
+  1. **已知问题**：契约探针的 `ChannelFilter` 对无效 MCP 令牌返回 403，契约要求 401 `MCP_TOKEN_INVALID` 并带 `WWW-Authenticate`、不回退为 Web 渠道（ticket 48 Q10）。请求防护切片须修正，并以真实 HTTP 测试覆盖全部 operation（含健康检查）。
+  2. 快照发布按 `schema.md` `snapshot_state` 状态规则：短写事务内复核失效序号、原子替换、按条件清除；须实测各中断位置的恢复（替换前、替换后提交前、提交后），文件替换成功而提交失败时保留失效状态；异常退出后清理受控的临时 HTML 与临时备份文件。
+  3. 临时迁移备份移除失败的恢复（schema.md `planning_space` 说明）：持久化已完成步骤、不开放业务 API、`resumeSetup` 只继续清理、用户已手动移除时核实后完成、异常退出后不重复备份或迁移、只清理可可靠识别的受控备份。
+  4. 本 ticket 依赖 [MCP 与 Skill 评估种子数据](53-mcp-eval-seed-data.md) 的评估方案设计，不要求业务代码实现前完成真实评估；53 不得反向依赖本 ticket。
