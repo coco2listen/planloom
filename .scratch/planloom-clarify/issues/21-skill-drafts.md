@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 02, 03, 06, 13, 15
+Blocked by: 02, 03, 06, 13, 15, 53
 
 ## Question
 
@@ -31,3 +31,4 @@ Blocked by: 02, 03, 06, 13, 15
 - 来自 [契约草案：stats 与 audit](51-contract-stats-audit.md) 第三轮（2026-11-19 用户决定）：`get_stats` 参数均可省略（本月、当前业务日期、按目标、全部），非法参数返回 400 而不回退默认值；不完整周期照常给出预计差值，但实际与预计只取到当前业务日期，且当前业务日期计入整日计划，Skill 不得把差值说成截至此刻的执行进度，也不得把不完整周期纳入完整周期均值或与完整周期比较。评估用例须覆盖：省略参数、非法参数、不完整周期的差值解读、`null` 与 0 的区别。
 - 来自 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第一轮 Q2（2026-11-19 用户确认）：`get_health` 返回 `service`、`pid`、`status`（`UP` | `DEGRADED`）、`initialized`。Skill 预检时 `initialized: false` 提示用户先在 Web 完成 `/setup`，`DEGRADED` 提示服务异常（数据库不可用），两者都不继续调用业务工具；服务停止时仍按 `SERVICE_UNAVAILABLE` 提示 `planloom start`。
 - 来自 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第二轮（2026-11-19 结案）：`get_business_day_settings` 返回 `current`、`scheduled`（可空，最多一项待生效变更）、`history`、`currentBusinessDay`、`nextBusinessDay`（含实际起止与时长），不含任何本地路径；Plan Tomorrow 用 `nextBusinessDay.businessDate` 确定草稿日期。评估种子数据由 [MCP 与 Skill 评估种子数据](53-mcp-eval-seed-data.md) 设计。
+- 来自 [MCP 与 Skill 评估种子数据](53-mcp-eval-seed-data.md)（2026-11-19 用户确认）：本 ticket 负责 `SKILL.md`、自然语言提示词、正反触发用例与多轮脚本回复；种子世界、场景目录（`PRE-*`、`PT-*`、`GP-*`、`RS-*`、`MCP-*`）、MCP 问题集与期望服务端状态属于 ticket 53。`evals.json` 按场景编号引用 `local/evals/scenarios/`，新增场景须写入场景目录；负向触发用例只属于本 ticket。断言遵守 Expect Test：确定性投影与期望快照比对，保留全部写入尝试（含被拒绝的），问答须核对 JSONL 实际答案；提示词与多轮回复只用对象名称，不用 ID；锚定时刻为 2026-03-18 21:30（`Asia/Shanghai`，日界 04:00）。

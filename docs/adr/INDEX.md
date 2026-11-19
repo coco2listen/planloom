@@ -16,4 +16,5 @@
 - [测试基线：真实 SQLite、仅 Chromium、契约验证](0010-test-baseline.md)：决定后端、前端、浏览器与 MCP 的测试工具与不做的测试。
 - [修订历史用「操作记录 + 字段修订」两张通用表，日计划用整份快照](0011-operation-record-and-field-revision.md)：决定以 operation_record 与 field_revision 两张通用表保存操作来源与字段级修订历史、日计划用整份快照，以及永久删除时的内容清理边界。
 - [成功响应统一用 `Result<T>` 包装，API 模型按 DTO/VO 后缀命名](0012-result-wrapper-and-api-model-naming.md)：决定业务 API 成功响应统一用 Result<T> 包装、错误用 Problem，以及生成与手写模型的 DTO/VO 后缀命名，均为不可降级约束。
+- [业务当前时刻来自注入的 `Clock`，测试时钟由隔离目录中的文件控制](0013-test-business-clock.md)：决定后端业务当前时刻统一取自注入的 java.time.Clock，评估时由 PLANLOOM_HOME 下的 test-clock.json 固定或显式推进，安装版禁用，并说明不用测试端点或重启服务的原因。
 <!-- project-index:end -->

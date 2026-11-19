@@ -123,6 +123,7 @@ server/
    6. 实现切片必须用真实 Spring 容器启动测试与跨模块事务回滚测试验证，重点覆盖目标永久删除、待确认变更确认、任务完成自动开启复习序列、撤销任务完成与 execution 的组合完成。
    7. HTML 快照（[契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第一轮 Q6、第二轮 Q20）：snapshot 模块把「标记失效」与「生成」拆成两个 Bean。标记失效的 Bean 只写 `snapshot_state`，不依赖其他业务模块，由永久删除、关闭备注等写入在同一业务事务中调用；生成的 Bean 经各模块的读取 Service 取内容。提交后、返回响应前的刷新由调用方的 Controller 在 Service 返回后调用生成入口，业务 Service 不反向依赖生成 Bean，Bean 依赖图保持无环；不用异步事件或事件总线。服务启动时由生成入口处理遗留的失效状态与受控临时文件。Controller 只在业务事务提交后调用统一的刷新入口，不实现快照业务逻辑；自动、手动与启动恢复都经同一个生成流程与并发控制，刷新失败不改变已提交的业务结果。触发清单只维护在 `schema.md` `snapshot_state` 一处。
    8. 初始化、启动方式与 AI 集成的外部操作（文件、launchctl、安装器子进程）不在数据库事务中执行，都设超时；复用 JDK 进程与文件 API、Spring 与 Flyway 的现有能力，不新增任务调度、工作流或备份框架。唯一例外：快照发布在一个短的 SQLite 写事务内做同目录原子重命名，事务内不生成 HTML、不调用外部进程（ticket 52 第三轮）。
+14. **业务当前时刻**（[ADR 0013](../adr/0013-test-business-clock.md)）：业务代码只经注入的 `java.time.Clock` bean 取当前时刻，每次请求取一次并复用；`MetaObjectHandler` 填充与依赖当前时间的后台任务同样从它采样，不直接调用 `Instant.now()`、`LocalDateTime.now()` 或依赖数据库时间默认值。测试时钟（`PLANLOOM_HOME` 下的 `test-clock.json`）只在测试 profile 中生效，不新增 HTTP 端点或通用时间框架。
 
 ## 4. 前端（`web/`）
 
@@ -200,3 +201,17 @@ web/
 6. Lombok 的版本、注解处理器配置与禁用功能（`val`/`var`、`@ExtensionMethod`、`@SneakyThrows`、`lombok.experimental`）见技术选型确认 Q23。
 7. 生成的类不强制改为 Lombok 或 `record`。
 8. Lombok 与 `record` 都不能替代必要的业务校验。
+
+## 6. 评估资产（`local/evals/`、`skills/<name>/evals/`）
+
+决策见 [MCP 与 Skill 评估种子数据](../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)。评估只用真实 Codex 执行（技术选型确认第五轮 Q30、Q31）。
+
+1. `local/evals/` 属于 `local/` 的 TypeScript 工程，存放：
+   1. `seeds/full-world.yaml`、`seeds/blank-world.yaml`：声明式种子定义，由构建器经正式 API 按业务日推进测试时钟写入；
+   2. `scenarios/`：场景目录（世界、状态叠加层、时钟设定、运行中干预、所涉规则、期望快照路径）；
+   3. `mcp-questions.xml`：MCP 只读问答集；
+   4. `expected/`：期望快照（确定性投影）；
+   5. 最小运行脚本（读用例、执行 Codex、保存轨迹、生成投影并比对），复用 Orval 生成的 `fetch` 客户端，不另写同形模型或通用 Agent 评估框架；
+   6. `.cache/`：按缓存键生成的规划空间模板，加入 `.gitignore`，不提交。
+2. `skills/<name>/evals/evals.json` 只放该 Skill 的提示词、正反触发用例与多轮脚本回复，按场景编号引用 `local/evals/scenarios/`，不另写种子数据；新增场景须写入场景目录。
+3. `local/evals/` 不引用 `skills/` 的内容；Skill 评估运行时由运行脚本把 `skills/<name>/` 放进测试工作目录的 `.agents/skills/`。

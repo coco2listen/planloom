@@ -83,10 +83,11 @@ Labels: wayfinder:map
 - [契约草案：stats 与 audit](issues/51-contract-stats-audit.md)：`getStats`（Web 与 MCP 共用，四项口径、主图分桶、整维度分类、固定窗口趋势，`null` 表示未记录或无正式计划、目标占比合计可超 100%）与 `listEntityHistory`（白名单对象的变更历史，每个操作一条，类型化 `FieldValue`，`viaPendingChange`、提议状态与规则 `contentVersion`）写入契约，`HistoryEntryVO` 补全；`PreviewRefVO` 改用 `RefTargetType`、删除 `EntityRef`；`deletion_record` 加所属对象、`review_pass` 加撤销操作、`parent` 修订加部分索引；新增术语「变更历史」等；5 项设计缺口交契约冻结。
 - [契约草案：setup、settings、snapshot 与 integration](issues/52-contract-setup-settings.md)：四模块 19 个 operation（新增 17 个，MCP 只有 `get_health`、`get_business_day_settings`）写入契约；设置页按卡片拆成五个读取（ticket 15 Q19 的例外）；健康检查为 `service`/`pid`/`status`（`UP`/`DEGRADED`）/`initialized`；初始化后台执行、返回 200 并轮询，以应用配置与 `planloom-setup.json` 恢复，第 4 步单事务；已有空间按数据库版本兼容，升级须确认并以临时备份保护；初始化、启动方式、AI 安装与手动生成快照为幂等键的封闭例外；`snapshot_state` 增加可并存的失效原因、`invalidation_seq`、已移除与残留，永久删除仍返回 `Result<Void>`，提交后返回前刷新，前端再读快照状态；快照文件名 `planloom-snapshot.html`；同一时间最多一项待生效的日界变更；新日界只允许整点；路径为 `path`/`displayPath`；云同步按路径层级启发式检测；设计缺口交契约冻结。
 - [契约对账与冻结](issues/20-contract-freeze.md)：`openapi.yaml` 1.0.0 冻结（tag `contract-v1.0.0`），覆盖验收见 [freeze-acceptance.md](assets/api-coverage/freeze-acceptance.md)；生活计划项名称固化为 `life_title`；共用 operation 不声明 `CHANNEL_FORBIDDEN`；规则徽标计入 `RULE_CREATE`；四个写入不写变更历史；Redocly 与契约检查迁入 `docs/contracts/`；36 项设计缺口交 [设计缺口补画](issues/54-design-gap-fill.md)（阻塞 ticket 22）；实现阶段验收清单为 [implementation-acceptance.md](assets/implementation-acceptance.md)。
+- [MCP 与 Skill 评估种子数据](issues/53-mcp-eval-seed-data.md)：完整世界与空白世界经正式 API 按业务日推进测试时钟构建（锚定 2026-03-18 21:30 `Asia/Shanghai`），缓存为 SQLite 模板、每用例复制；业务当前时刻来自注入 `Clock`，测试时钟由 `test-clock.json` 显式推进（ADR 0013）；状态、环境叠加层与两轮之间的运行中干预（`codex exec resume`，未实测）；场景目录 `PRE/PT/GP/RS/MCP`，51 个工具各有定向调用、5 类错误、10 个问答；断言为名称规范化的确定性投影快照，经读取 API 核对非预期写入；资产在 `local/evals/`，ticket 21 只写提示词与触发用例并已加 `Blocked by: 53`。
 
 ## Not yet specified
 
-（暂无。MCP 评估种子数据已毕业为 [MCP 与 Skill 评估种子数据](issues/53-mcp-eval-seed-data.md)。）
+（暂无。）
 
 ## Out of scope
 
