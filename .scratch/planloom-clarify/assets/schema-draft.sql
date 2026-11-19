@@ -499,12 +499,20 @@ CREATE TABLE draft_revision (
   draft_id      INTEGER NOT NULL,
   business_date TEXT    NOT NULL,
   revision_no   INTEGER NOT NULL CHECK (revision_no >= 1),
-  ai_summary    TEXT,                           -- AI 说明（容量差额等），无则为 NULL
+  ai_summary    TEXT,                           -- AI 文字说明，无则为 NULL；容量数字见 capacity_* 列
+  -- 容量快照：只在 AI 修订上由后端在写入事务中计算（不接受 AI 自报）；Web 修订为 NULL，读取时沿用来源 AI 修订
+  capacity_status              TEXT    CHECK (capacity_status IN ('CONFIGURED', 'SCHEDULE_NOT_CONFIGURED')),
+  capacity_allocatable_minutes INTEGER CHECK (capacity_allocatable_minutes >= 0),  -- 任务类可分配；作息未配置时为 NULL
+  capacity_scheduled_minutes   INTEGER CHECK (capacity_scheduled_minutes >= 0),    -- 已安排；剩余 = 可分配 - 已安排，读取时派生，可为负
   operation_id  INTEGER NOT NULL REFERENCES operation_record (id) ON DELETE RESTRICT,
   created_at    INTEGER NOT NULL,
   UNIQUE (draft_id, revision_no),
   UNIQUE (id, business_date),
-  FOREIGN KEY (draft_id, business_date) REFERENCES draft (id, business_date) ON DELETE RESTRICT
+  FOREIGN KEY (draft_id, business_date) REFERENCES draft (id, business_date) ON DELETE RESTRICT,
+  -- 快照缺失（三列皆 NULL）、作息未配置（可分配为 NULL）与已配置三种状态互斥；用 IS 比较，避免 NULL 使 CHECK 放行
+  CHECK ((capacity_status IS NULL AND capacity_allocatable_minutes IS NULL AND capacity_scheduled_minutes IS NULL)
+      OR (capacity_status IS 'SCHEDULE_NOT_CONFIGURED' AND capacity_allocatable_minutes IS NULL AND capacity_scheduled_minutes IS NOT NULL)
+      OR (capacity_status IS 'CONFIGURED' AND capacity_allocatable_minutes IS NOT NULL AND capacity_scheduled_minutes IS NOT NULL))
 );
 
 CREATE TRIGGER trg_draft_revision_immutable BEFORE UPDATE ON draft_revision
@@ -765,6 +773,7 @@ CREATE TABLE disposition (
   kind                  TEXT    NOT NULL CHECK (kind IN ('CONTINUE', 'DEFER', 'PAUSE', 'CANCEL')),
   not_before_date       TEXT CHECK (date(not_before_date) IS not_before_date),
   cleared_at            INTEGER,              -- 普通清除：保留行与修订历史，不参与「最近一次有效处置意愿」
+  -- 本行版本只用于历次记录；并发冲突按承载对象（计划项执行层或计划外活动）的版本与其 field_revision(field_name = 'disposition') 检测
   version               INTEGER NOT NULL DEFAULT 0,
   created_at            INTEGER NOT NULL,
   updated_at            INTEGER NOT NULL,

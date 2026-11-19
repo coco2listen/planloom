@@ -15,8 +15,16 @@ info:
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
-    - ID 为十进制字符串；字段 camelCase；枚举 UPPER_SNAKE；时刻为 RFC 3339 UTC；业务日期 `YYYY-MM-DD`；
+    - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `baseDraftVersion`、`basePlanVersion`）。
+    - 草稿写入同时绑定 `draftId` 与 `baseDraftVersion`；草稿 ID 与当前活动草稿不符时返回 409 `DRAFT_CHANGED`（ticket 48 补充约束）。
+    - 每个 operation 的 `x-problem-codes` 列出各状态码下可能的错误码；`ProblemCode` 的 `x-status` 规定每个错误码唯一的状态码。
+    - ID 为十进制字符串；字段 camelCase；枚举 UPPER_SNAKE；响应中的时刻为 RFC 3339 UTC；业务日期 `YYYY-MM-DD`；
       本地时刻 `HH:mm`；实际耗时为整数秒，预计耗时与配置时长为整数分钟；未记录耗时为 `null`，不填 0。
+    - 用户输入的时刻按业务时区的本地日期时刻提交，偏移选填，由服务端解析：落在 DST Gap 拒绝，Overlap 默认取较早偏移，
+      显式偏移须属于该本地时刻的有效偏移；开始与停止计时用服务端当前时刻（ticket 48 Q1）。
+    - 可用操作：`allowedActions` 列允许的操作，`blockedActions` 列需显示为禁用并说明原因的操作，两者都不含的操作不显示，
+      同一操作不得同时出现在两处；操作与原因均为各对象类型自己的枚举（ticket 48 Q9）。
+    - 错误码按客户端要采取的不同处理细分：409 请求与资源当前状态或版本冲突，422 格式合法的请求内容不符合业务要求（ticket 48 Q12）。
     - 列表 `data` 为 `{items, total}`，不分页；历史记录用游标分页，另带 `nextCursor`。
     - 请求 DTO 写 `additionalProperties: false`，不属于该 DTO 的字段返回 400 VALIDATION_FAILED，不静默忽略。
     - 同一对象两个渠道可写字段不同时按渠道拆分 operation（不同 Method 或 Path、独立 DTO），共用 Service 与版本号。
@@ -27,7 +35,11 @@ info:
       （`operationId` 转 snake_case），工具与 operation 一一对应。
     - Web 写入：`[{csrfHeader: []}]`；Web 与 MCP 共用的写入：`[{csrfHeader: []}, {mcpBearer: []}]`。
     - Web 读取：`[{}]`；Web 与 MCP 共用的读取：`[{}, {mcpBearer: []}]`。
-    - 健康检查：`[{}, {mcpBearer: []}]`（无需令牌，MCP 带令牌也可）。CSRF 只是 Web 请求防护，不是身份凭据；Host、Origin、`Sec-Fetch-Site` 校验不在契约中表达（ADR 0008）。
+    - MCP 专属写入：`[{mcpBearer: []}]`，Web 调用返回 403 `CHANNEL_FORBIDDEN`；后端必须实际校验渠道，不只依赖本声明（ticket 48 Q19）。
+    - 健康检查：`[{}, {mcpBearer: []}]`（无需令牌，MCP 带令牌也可）。CSRF 只是 Web 请求防护，不是身份凭据。
+    - 每个 operation（含健康检查）都声明 401 与 403：带了无效 MCP 令牌返回 401 `MCP_TOKEN_INVALID`（带 `WWW-Authenticate`），
+      不回退为 Web 渠道；有效令牌调用 Web 专属 operation 返回 403 `CHANNEL_FORBIDDEN`；Host、Origin、`Sec-Fetch-Site`、
+      CSRF 等请求防护（ADR 0008）拒绝返回 403 `REQUEST_REJECTED`（ticket 48 Q10）。
 servers:
   - url: /
 tags:
@@ -81,6 +93,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/app-shell:
@@ -98,6 +114,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AppShellVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/days/{businessDate}:
@@ -123,8 +143,25 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
   /api/days/{businessDate}/draft:
     get:
       tags: [dayplan]
@@ -148,8 +185,2638 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+    put:
+      tags:
+      - dayplan
+      operationId: replaceDraft
+      summary: 创建或整份替换草稿（Plan Tomorrow）
+      description: MCP only. Creates the draft for the next business date (draftId and baseDraftVersion both null; no active draft may exist) or replaces the active draft (both must match). Only the next business date is open (ticket 48 Q16). One transaction writes the draft if new, a new MCP revision with the server-computed capacity snapshot, its items and unscheduled tasks. The draft may not contain scheduling conflicts. 201 when created, 200 when replaced.
+      x-mcp-tool: replace_draft
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceDraftDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftVOResult'
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - DRAFT_CHANGED
+        - PLAN_ALREADY_PUBLISHED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - SCHEDULING_CONFLICTS
+        - TASK_NOT_SCHEDULABLE
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        - INVALID_LOCAL_TIME
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+  /api/days/{businessDate}/draft-revisions:
+    get:
+      tags:
+      - dayplan
+      operationId: listDraftRevisions
+      summary: 读取草稿与修订历史
+      description: Drafts of the date (active, rejected, published), newest first, each with all of its revisions as full snapshots. Paged by draft, so "the three latest rejected drafts" is status=REJECTED&limit=3 (ticket 48 Q17, Q21).
+      x-mcp-tool: list_draft_revisions
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/DraftStatusFilter'
+      - $ref: '#/components/parameters/HistoryBefore'
+      - $ref: '#/components/parameters/DraftHistoryLimit'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftHistoryPageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/drafts/{draftId}/items:
+    post:
+      tags:
+      - dayplan
+      operationId: createDraftItem
+      summary: 新增草稿计划项
+      description: Web adds an item; a new whole-draft Web revision is written. Saved even with scheduling conflicts (including NOT_SCHEDULABLE), which are reported in the returned draft (03 Q8, 05 Q15.6).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDraftItemDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - DRAFT_CHANGED
+        - DRAFT_EXPIRED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        - INVALID_LOCAL_TIME
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+  /api/drafts/{draftId}/items/{planItemId}:
+    patch:
+      tags:
+      - dayplan
+      operationId: updateDraftItem
+      summary: 修改草稿计划项
+      description: 'Changed fields since baseDraftVersion are computed by comparing revisions by planItemId and intersected with the submitted fields (timeRange is one field). An item removed since the base reports the field "item". Draft not active or replaced: DRAFT_CHANGED.'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDraftItemDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - DRAFT_CHANGED
+        - DRAFT_EXPIRED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        - INVALID_LOCAL_TIME
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+    delete:
+      tags:
+      - dayplan
+      operationId: deleteDraftItem
+      summary: 删除草稿计划项
+      description: Writes a revision without the item. If the item changed after baseDraftVersion, returns VERSION_CONFLICT with operation DELETE and the changed fields. If it was already removed and existed in the base revision, returns the current draft. An item that never existed in the base revision of this draft is 404.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/BaseDraftVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - DRAFT_CHANGED
+        - DRAFT_EXPIRED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/drafts/{draftId}/publish:
+    post:
+      tags:
+      - dayplan
+      operationId: publishDraft
+      summary: 发布草稿为正式计划
+      description: Conditioned on draftId and the whole draft version. In one transaction re-validates scheduling, schedule configuration, date and task schedulability with the latest state, writes business_day.published_at, creates the day plan and version 1, and marks the draft PUBLISHED.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishDraftDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormalPlanSummaryVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - DRAFT_CHANGED
+        - DRAFT_EXPIRED
+        - PLAN_ALREADY_PUBLISHED
+        - SCHEDULING_CONFLICTS_UNRESOLVED
+        - SCHEDULE_NOT_CONFIGURED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/drafts/{draftId}/reject:
+    post:
+      tags:
+      - dayplan
+      operationId: rejectDraft
+      summary: 拒绝草稿
+      description: Conditioned on draftId and the whole draft version; the reason is optional. The rejected draft stays read-only and is read through listDraftRevisions.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectDraftDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftRecordVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - DRAFT_CHANGED
+        - DRAFT_EXPIRED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/days/{businessDate}/plan-items:
+    post:
+      tags:
+      - dayplan
+      operationId: createPlanItem
+      summary: 新增正式计划项
+      description: Creates a new plan version (whole snapshot) with the item and its execution layer. Saved even with scheduling conflicts.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanItemDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - NO_FORMAL_PLAN
+        - PLAN_LAYER_FROZEN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        - INVALID_LOCAL_TIME
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}:
+    patch:
+      tags:
+      - dayplan
+      operationId: updatePlanItem
+      summary: 修改正式计划项时段
+      description: Plan-layer local adjustment; creates a new plan version. Conflicts are computed by comparing versions by planItemId.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanItemDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - PLAN_LAYER_FROZEN
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - INVALID_LOCAL_TIME
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+    delete:
+      tags:
+      - dayplan
+      operationId: deletePlanItem
+      summary: 从正式计划删除计划项
+      description: Creates a new plan version without the item; execution records are untouched. Rejected while valid execution facts exist (04 Q18). Not a permanent deletion.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/BasePlanVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormalPlanSummaryVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - PLAN_ITEM_HAS_EXECUTION_FACTS
+        - PLAN_LAYER_FROZEN
+        - VERSION_CONFLICT
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/days/{businessDate}/plan-versions:
+    get:
+      tags:
+      - dayplan
+      operationId: listPlanVersions
+      summary: 读取计划版本历史
+      description: Web only. Plan-layer versions newest first with changes against the previous version and full content.
+      security:
+      - {}
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/HistoryBefore'
+      - $ref: '#/components/parameters/HistoryLimit'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanVersionPageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution:
+    patch:
+      tags:
+      - execution
+      operationId: updatePlanItemExecution
+      summary: 修改计划项执行反馈（Web）
+      description: Estimated progress, execution position, issue, note and disposition. Future dates accept only the note (04 Q25). LIFE items accept only the note. Disposition writes bump the execution layer version and write field_revision(disposition) (ticket 48 Q4).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanItemExecutionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/disposition:
+    patch:
+      tags:
+      - execution
+      operationId: updatePlanItemDisposition
+      summary: 写入计划项处置意愿（MCP）
+      description: MCP only; the only execution-side write MCP may perform (04 Q8). Shares the execution layer version and field conflict detection with Web.
+      x-mcp-tool: update_plan_item_disposition
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDispositionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution/status:
+    post:
+      tags:
+      - execution
+      operationId: updatePlanItemExecutionStatus
+      summary: 修改计划项执行状态
+      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExecutionStatusDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - TIMER_RUNNING
+        - RUNNING_TIMER_CHANGED
+        - EXECUTION_STATUS_INCONSISTENT
+        - VERSION_CONFLICT
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution/complete-with-task:
+    post:
+      tags:
+      - execution
+      operationId: completePlanItemWithTask
+      summary: 标为已完成并同时确认任务完成
+      description: 'One transaction: stop the bound timer if needed, set COMPLETED, confirm the linked task through the task Service (incomplete subtasks are shown by the preview; a review sequence starts when the task needs review). Never an internal HTTP call or another module Mapper. Uses the task completion preview basis of ticket 49.'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletePlanItemWithTaskDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanItemTaskCompletionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - TIMER_RUNNING
+        - RUNNING_TIMER_CHANGED
+        - VERSION_CONFLICT
+        - TASK_CHANGED
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - NOT_LINKED_TO_TASK
+        - TASK_NOT_COMPLETABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/timer:
+    post:
+      tags:
+      - execution
+      operationId: startPlanItemTimer
+      summary: 开始计划项计时
+      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPlanItemTimerDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        - RUNNING_TIMER_CHANGED
+        - EXECUTION_NOT_RESUMED
+        - VERSION_CONFLICT
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - START_OUTSIDE_BUSINESS_DATE
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/timer:
+    post:
+      tags:
+      - execution
+      operationId: startUnplannedActivityTimer
+      summary: 开始计划外活动计时
+      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartUnplannedActivityTimerDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        - RUNNING_TIMER_CHANGED
+        - RECORD_VOIDED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+  /api/execution-segments/{segmentId}/stop:
+    post:
+      tags:
+      - execution
+      operationId: stopTimer
+      summary: 停止计时或修正结束时刻
+      description: Stops the running segment at the server time, or at endedAt (end correction). endedAt must be after the start and not after now; global overlap is re-checked. The owner execution status never changes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopTimerDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - RUNNING_TIMER_CHANGED
+        - VERSION_CONFLICT
+        - SEGMENT_OVERLAP
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - INVALID_LOCAL_TIME
+        - INVALID_TIME_RANGE
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution-segments:
+    post:
+      tags:
+      - execution
+      operationId: createPlanItemExecutionSegment
+      summary: 为计划项补录执行时段
+      description: The start must belong to the plan item business date. Overlap is checked in the write transaction and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the same transaction (ticket 48 Q34); COMPLETED and INCOMPLETE are unchanged.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanItemSegmentDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        - VERSION_CONFLICT
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - START_OUTSIDE_BUSINESS_DATE
+        - INVALID_LOCAL_TIME
+        - INVALID_TIME_RANGE
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/execution-segments:
+    post:
+      tags:
+      - execution
+      operationId: createUnplannedActivityExecutionSegment
+      summary: 为计划外活动补录执行时段
+      description: Same rules as plan item backfill, without status changes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnplannedActivitySegmentDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - START_OUTSIDE_BUSINESS_DATE
+        - INVALID_LOCAL_TIME
+        - INVALID_TIME_RANGE
+        '500':
+        - INTERNAL_ERROR
+  /api/execution-segments/{segmentId}:
+    patch:
+      tags:
+      - execution
+      operationId: updateExecutionSegment
+      summary: 修改已结束的执行时段
+      description: Only ended, valid segments; a running segment is ended through stopTimer.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExecutionSegmentDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - SEGMENT_OVERLAP
+        - TIMER_RUNNING
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - START_OUTSIDE_BUSINESS_DATE
+        - INVALID_LOCAL_TIME
+        - INVALID_TIME_RANGE
+        '500':
+        - INTERNAL_ERROR
+    delete:
+      tags:
+      - execution
+      operationId: deleteExecutionSegment
+      summary: 永久删除执行时段
+      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/BaseVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - TIMER_RUNNING
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/execution-segments/{segmentId}/void:
+    post:
+      tags:
+      - execution
+      operationId: voidExecutionSegment
+      summary: 作废执行时段
+      description: void_source SELF. Voided segments are excluded from statistics and overlap checks.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - TIMER_RUNNING
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/execution-segments/{segmentId}/restore:
+    post:
+      tags:
+      - execution
+      operationId: restoreExecutionSegment
+      summary: 撤销作废执行时段
+      description: Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan item becomes IN_PROGRESS in the same transaction (ticket 48 Q34).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSegmentVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        - RECORD_VOIDED
+        - RECORD_NOT_VOIDED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/days/{businessDate}/unplanned-activities:
+    post:
+      tags:
+      - execution
+      operationId: createUnplannedActivity
+      summary: 记录计划外活动
+      description: Today or a past business date. Does not change the formal plan. timeRange is optional (ticket 48 Q27). Marking as review requires a linked task.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnplannedActivityDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - START_OUTSIDE_BUSINESS_DATE
+        - INVALID_LOCAL_TIME
+        - INVALID_TIME_RANGE
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        - NOT_LINKED_TO_TASK
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}:
+    patch:
+      tags:
+      - execution
+      operationId: updateUnplannedActivity
+      summary: 修改计划外活动（Web）
+      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUnplannedActivityDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        - ACTIVITY_HAS_REVIEW_PASS
+        - DISPOSITION_REQUIRES_TASK
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - NOT_LINKED_TO_TASK
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        '500':
+        - INTERNAL_ERROR
+    delete:
+      tags:
+      - execution
+      operationId: deleteUnplannedActivity
+      summary: 永久删除计划外活动
+      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and re-validates the scope shown by the preview; the generic preview basis parameter is added by ticket 49. A replay with the same Idempotency-Key returns the original 200.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/BaseVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - RECORD_NOT_VOIDED
+        - ACTIVITY_HAS_REVIEW_PASS
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/deletion-preview:
+    post:
+      tags:
+      - execution
+      operationId: previewUnplannedActivityDeletion
+      summary: 预览永久删除计划外活动
+      description: 'Web-only preview without side effects: deletion scope, blockers, related records and free-text residue matches (schema.md 4.8).'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityDeletionPreviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/disposition:
+    patch:
+      tags:
+      - execution
+      operationId: updateUnplannedActivityDisposition
+      summary: 写入计划外活动处置意愿（MCP）
+      description: MCP only. Requires a linked task. Shares the activity version and field conflict detection with Web.
+      x-mcp-tool: update_unplanned_activity_disposition
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDispositionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - NOT_LINKED_TO_TASK
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/void:
+    post:
+      tags:
+      - execution
+      operationId: voidUnplannedActivity
+      summary: 作废计划外活动
+      description: Voids its valid segments with void_source ACTIVITY in the same transaction. Rejected while it carries a valid review pass or a running timer.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - ACTIVITY_HAS_REVIEW_PASS
+        - TIMER_RUNNING
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/restore:
+    post:
+      tags:
+      - execution
+      operationId: restoreUnplannedActivity
+      summary: 恢复已作废的计划外活动
+      description: Restores only ACTIVITY-sourced segments, each re-checked; any overlap fails the whole restore and lists every conflicting segment.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - SEGMENT_OVERLAP
+        - VERSION_CONFLICT
+        - RECORD_NOT_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/quick-feedback:
+    post:
+      tags:
+      - execution
+      operationId: createQuickFeedback
+      summary: 添加快捷反馈
+      description: Plan items only (not LIFE items). Switching between TIME_SHORT and TIME_LONG names the replaced feedback with its version; it is voided in the same transaction after checking it belongs to this item, is valid, has that version and is the exclusive kind.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuickFeedbackDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickFeedbackVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - QUICK_FEEDBACK_EXCLUSIVE
+        - QUICK_FEEDBACK_EXISTS
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - FIELD_NOT_APPLICABLE
+        - REFERENCE_INVALID
+        '500':
+        - INTERNAL_ERROR
+  /api/quick-feedback/{quickFeedbackId}:
+    patch:
+      tags:
+      - execution
+      operationId: updateQuickFeedback
+      summary: 修改快捷反馈附加信息
+      description: reasonableMinutes (TIME_LONG) or reconsiderDate (NOT_NOW).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateQuickFeedbackDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickFeedbackVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+    delete:
+      tags:
+      - execution
+      operationId: deleteQuickFeedback
+      summary: 永久删除快捷反馈
+      description: Content-free deletion record; replay returns the original 200.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/BaseVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/quick-feedback/{quickFeedbackId}/void:
+    post:
+      tags:
+      - execution
+      operationId: voidQuickFeedback
+      summary: 作废快捷反馈（取消勾选）
+      description: Unchecking a quick feedback voids it; it is never permanently deleted by unchecking (ticket 48 Q26).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickFeedbackVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/quick-feedback/{quickFeedbackId}/restore:
+    post:
+      tags:
+      - execution
+      operationId: restoreQuickFeedback
+      summary: 撤销作废快捷反馈
+      description: Rejected while a valid feedback of the same kind or the exclusive kind exists.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickFeedbackVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - QUICK_FEEDBACK_EXISTS
+        - QUICK_FEEDBACK_EXCLUSIVE
+        - RECORD_NOT_VOIDED
+        - VERSION_CONFLICT
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution/note/void:
+    post:
+      tags:
+      - execution
+      operationId: voidPlanItemNote
+      summary: 作废执行备注
+      description: Version of the owner (execution layer or activity).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution/note/restore:
+    post:
+      tags:
+      - execution
+      operationId: restorePlanItemNote
+      summary: 撤销作废执行备注
+      description: Version of the owner.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_NOT_VOIDED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/plan-items/{planItemId}/execution/note:
+    delete:
+      tags:
+      - execution
+      operationId: deletePlanItemNote
+      summary: 永久删除执行备注
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/BaseVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/note/void:
+    post:
+      tags:
+      - execution
+      operationId: voidUnplannedActivityNote
+      summary: 作废执行备注
+      description: Version of the owner (execution layer or activity).
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/note/restore:
+    post:
+      tags:
+      - execution
+      operationId: restoreUnplannedActivityNote
+      summary: 撤销作废执行备注
+      description: Version of the owner.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        - RECORD_NOT_VOIDED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/unplanned-activities/{unplannedActivityId}/note:
+    delete:
+      tags:
+      - execution
+      operationId: deleteUnplannedActivityNote
+      summary: 永久删除执行备注
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/BaseVersionQuery'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - NOT_INITIALIZED
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+  /api/days/{businessDate}/review:
+    get:
+      tags:
+      - dayreview
+      operationId: getDayReview
+      summary: 读取复盘页聚合数据
+      description: Review aggregate for today or a past business date, read in one read-only transaction with a single "now".
+      x-mcp-tool: get_day_review
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayReviewVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        '500':
+        - INTERNAL_ERROR
+  /api/days/{businessDate}/review/confirmation:
+    post:
+      tags:
+      - dayreview
+      operationId: confirmDayReview
+      summary: 确认复盘
+      description: Records the first confirmation time only; irreversible and never changes execution records. A second confirmation with another Idempotency-Key is 409 with the first confirmation time; a replay with the same key returns the original 201.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayReviewConfirmationVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - NOT_INITIALIZED
+        - DAY_REVIEW_ALREADY_CONFIRMED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        '500':
+        - INTERNAL_ERROR
   /api/goals/{goalId}:
     get:
       tags: [goal]
@@ -173,6 +2840,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
 components:
@@ -207,7 +2878,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: Client-generated key for a write. Replaying the same key with the same body returns the original result; the same key with a different body returns 422 IDEMPOTENCY_KEY_REUSED; if the resource has since been permanently deleted, returns 410 RESOURCE_DELETED.
+      description: Client-generated key for a write. After authentication and channel checks, a legal replay is recognized before any existence check and never repeats writes, audit records or side effects (ticket 48 Q31). Same key and same request returns the original status with the current representation; a successful permanent deletion replays as its original 200 Result<Void>. If a non-delete write's resource has since been permanently deleted, the replay returns 410 RESOURCE_DELETED. The same key with a different request returns 422 IDEMPOTENCY_KEY_REUSED. Idempotency metadata kept after a permanent deletion never contains the deleted content.
       schema:
         type: string
         minLength: 1
@@ -229,7 +2900,97 @@ components:
         minimum: 1
         maximum: 200
         default: 50
+    DraftId:
+      name: draftId
+      in: path
+      required: true
+      description: Draft id; draft writes bind it together with baseDraftVersion.
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    PlanItemId:
+      name: planItemId
+      in: path
+      required: true
+      description: Plan item id (stable across draft revisions and plan versions).
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    UnplannedActivityId:
+      name: unplannedActivityId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    SegmentId:
+      name: segmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    QuickFeedbackId:
+      name: quickFeedbackId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    BaseVersionQuery:
+      name: baseVersion
+      in: query
+      required: true
+      description: Version of the object the path names (simple DELETE, ticket 48 Q14).
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    BaseDraftVersionQuery:
+      name: baseDraftVersion
+      in: query
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    BasePlanVersionQuery:
+      name: basePlanVersion
+      in: query
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    DraftStatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Only drafts in this status; all statuses when omitted.
+      schema:
+        $ref: '#/components/schemas/DraftStatus'
+    DraftHistoryLimit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of drafts (not revisions) per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10
+        default: 3
   responses:
+    Unauthorized:
+      description: An MCP bearer token was sent but is invalid (MCP_TOKEN_INVALID). Never falls back to the Web channel.
+      headers:
+        WWW-Authenticate:
+          description: 'RFC 6750 challenge, e.g. Bearer error="invalid_token".'
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     BadRequest:
       description: Malformed JSON or request validation failed.
       content:
@@ -237,7 +2998,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Forbidden:
-      description: The channel is not allowed to call this operation, or request protection rejected it.
+      description: A valid MCP token called a Web-only operation (CHANNEL_FORBIDDEN), or request protection such as Host, Origin, Sec-Fetch-Site or CSRF checks rejected the request (REQUEST_REJECTED).
       content:
         application/problem+json:
           schema:
@@ -342,10 +3103,1581 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/AppShellVO'
+    PlanItemKind:
+      type: string
+      enum:
+      - TASK
+      - REVIEW
+      - LIFE
+    ExecutionStatus:
+      type: string
+      enum:
+      - NOT_STARTED
+      - IN_PROGRESS
+      - COMPLETED
+      - INCOMPLETE
+      description: Four execution states of a plan item, changed only by the user (04 Q1, Q2). Unplanned activities have no execution status.
+    DispositionKind:
+      type: string
+      enum:
+      - CONTINUE
+      - DEFER
+      - PAUSE
+      - CANCEL
+    QuickFeedbackKind:
+      type: string
+      enum:
+      - TIME_SHORT
+      - TIME_LONG
+      - NOT_NOW
+      description: TIME_SHORT and TIME_LONG are mutually exclusive on one plan item (04 Q23).
+    ActivityTagCategory:
+      type: string
+      enum:
+      - TASK
+      - LIFE
+    DayRelation:
+      type: string
+      enum:
+      - PAST
+      - TODAY
+      - FUTURE
+    SegmentOwnerType:
+      type: string
+      enum:
+      - PLAN_ITEM
+      - UNPLANNED_ACTIVITY
+    SegmentState:
+      type: string
+      enum:
+      - RUNNING
+      - ENDED
+    DraftStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - PUBLISHED
+      - REJECTED
+      description: Persisted draft status; expiry is derived from the business date and reported separately.
+    AiRevisionKind:
+      type: string
+      enum:
+      - GENERATED
+      - UPDATED
+    DraftRevisionKind:
+      type: string
+      enum:
+      - AI_GENERATED
+      - AI_UPDATED
+      - WEB_EDIT
+    DiffSource:
+      type: string
+      enum:
+      - AI
+      - WEB
+      description: Source of a diff entry, computed per field from revision records (ticket 15 Q24).
+    DraftChangeKind:
+      type: string
+      enum:
+      - ADDED
+      - REMOVED
+      - MOVED
+      - FIELD_CHANGED
+    DraftItemField:
+      type: string
+      enum:
+      - TIME_RANGE
+      - KIND
+      - TASK
+      - REVIEW
+      - ACTIVITY_TAG
+    AdjudicationOutcome:
+      type: string
+      enum:
+      - AI_CHANGED_WEB_EDIT
+      - AI_KEPT_WEB_EDIT
+      description: 'Only what revisions prove: the field was edited on Web before the latest AI update, and the AI update changed or kept that value (ticket 29 decision 3).'
+    CapacityStatus:
+      type: string
+      enum:
+      - CONFIGURED
+      - SCHEDULE_NOT_CONFIGURED
+    SchedulingConflictType:
+      type: string
+      enum:
+      - TIME_OVERLAP
+      - CAPACITY_EXCEEDED
+      - DEPENDENCY_UNMET
+      - FIXED_OCCUPATION
+      - SLEEP_OR_FREE_TIME
+      - MISSING_BREAK
+      - NOT_SCHEDULABLE
+    NotSchedulableReason:
+      type: string
+      enum:
+      - TASK_PAUSED
+      - TASK_CANCELLED
+      - TASK_COMPLETED
+      - ANCESTOR_PAUSED_OR_CANCELLED
+      - NO_ACTIVE_ATTRIBUTION_PATH
+      - REVIEW_NOT_SCHEDULABLE
+      description: Why a linked task or review round is not schedulable (05 Q15, 06 Q19, Q22). Shared with the task module, which may append values.
+    PlanVersionOrigin:
+      type: string
+      enum:
+      - PUBLISHED_FROM_DRAFT
+      - PLAN_EDIT
+    PlanVersionChangeKind:
+      type: string
+      enum:
+      - ADDED
+      - REMOVED
+      - MOVED
+    ExecutionFact:
+      type: string
+      enum:
+      - STATUS
+      - SEGMENT
+      - QUICK_FEEDBACK
+      - NOTE
+      - ESTIMATED_PROGRESS
+      - EXECUTION_POSITION
+      - ISSUE
+      - DISPOSITION
+      description: Valid execution facts that block deleting a plan item (04 Q18).
+    PendingCheckKind:
+      type: string
+      enum:
+      - RUNNING_TIMER
+      - IN_PROGRESS_ITEM
+    DayAction:
+      type: string
+      enum:
+      - CREATE_PLAN_ITEM
+      - CREATE_UNPLANNED_ACTIVITY
+      - CONFIRM_REVIEW
+    DayBlockReason:
+      type: string
+      enum:
+      - PLAN_LAYER_FROZEN
+      - NO_FORMAL_PLAN
+      - FUTURE_DATE
+      - REVIEW_ALREADY_CONFIRMED
+    PlanItemAction:
+      type: string
+      enum:
+      - EDIT_TIME_RANGE
+      - DELETE
+      - START_TIMER
+      - STOP_TIMER
+      - CHANGE_STATUS
+      - COMPLETE_WITH_TASK
+      - ADD_SEGMENT
+      - EDIT_EXECUTION
+      - EDIT_NOTE
+      - ADD_QUICK_FEEDBACK
+      - CONFIRM_REVIEW_PASS
+      - UNDO_REVIEW_PASS
+      description: Review pass actions are executed by repetition operations (ticket 50).
+    PlanItemBlockReason:
+      type: string
+      enum:
+      - HAS_EXECUTION_FACTS
+      - PLAN_LAYER_FROZEN
+      - FUTURE_DATE_NOTE_ONLY
+      - EXECUTION_NOT_RESUMED
+      - NOT_LINKED_TO_TASK
+      - LATER_ROUND_PASSED
+    UnplannedActivityAction:
+      type: string
+      enum:
+      - EDIT
+      - EDIT_DISPOSITION
+      - START_TIMER
+      - STOP_TIMER
+      - ADD_SEGMENT
+      - VOID
+      - RESTORE
+      - DELETE
+      - COMPLETE_TASK
+      - CONFIRM_REVIEW_PASS
+      - UNDO_REVIEW_PASS
+      description: COMPLETE_TASK uses the task module completeTask (ticket 49); review pass actions use ticket 50 operations.
+    UnplannedActivityBlockReason:
+      type: string
+      enum:
+      - NOT_LINKED_TO_TASK
+      - CARRIES_REVIEW_PASS
+      - NOT_VOIDED
+      - TIMER_RUNNING
+      - LATER_ROUND_PASSED
+    DraftAction:
+      type: string
+      enum:
+      - CREATE_ITEM
+      - PUBLISH
+      - REJECT
+    DraftBlockReason:
+      type: string
+      enum:
+      - UNRESOLVED_CONFLICTS
+      - SCHEDULE_NOT_CONFIGURED
+      - EXPIRED
+    DraftItemAction:
+      type: string
+      enum:
+      - EDIT
+      - DELETE
+    LocalDateTimeDTO:
+      type: object
+      description: 'User-entered time, resolved by the server with java.time: a DST gap is rejected (INVALID_LOCAL_TIME), never shifted (ticket 48 Q1).'
+      required:
+      - local
+      additionalProperties: false
+      properties:
+        local:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
+          description: Local date-time in the business timezone of the target business day, e.g. 2026-11-17T09:00.
+        offsetMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: -1080
+          maximum: 1080
+          description: 'Optional UTC offset; must be one of the valid offsets of this local time. Omitted or null: a DST overlap resolves to the earlier offset.'
+    TimeRangeDTO:
+      type: object
+      description: A complete time range; start and end are always submitted together and compared as one field (ticket 48 Q3).
+      required:
+      - start
+      - end
+      additionalProperties: false
+      properties:
+        start:
+          $ref: '#/components/schemas/LocalDateTimeDTO'
+        end:
+          $ref: '#/components/schemas/LocalDateTimeDTO'
+    ReviewRefDTO:
+      type: object
+      required:
+      - reviewSequenceId
+      - round
+      additionalProperties: false
+      properties:
+        reviewSequenceId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        round:
+          type: integer
+          minimum: 1
+          maximum: 5
+    DispositionDTO:
+      type: object
+      required:
+      - kind
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/DispositionKind'
+        notBeforeDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Only for DEFER.
+    UnscheduledTaskDTO:
+      type: object
+      required:
+      - taskId
+      - reason
+      additionalProperties: false
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ReplaceDraftItemDTO:
+      type: object
+      required:
+      - kind
+      - activityTagId
+      - timeRange
+      - aiReason
+      additionalProperties: false
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Echo the id of an item kept from this draft; omit for a new item. Must belong to a revision of the targeted draft and appear at most once per request.
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        review:
+          $ref: '#/components/schemas/ReviewRefDTO'
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+        aiReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    ReplaceDraftDTO:
+      type: object
+      description: Whole-draft creation or replacement by Plan Tomorrow. Capacity numbers are computed by the server, never submitted (ticket 48 Q5).
+      required:
+      - draftId
+      - baseDraftVersion
+      - items
+      - unscheduledTasks
+      - aiSummary
+      additionalProperties: false
+      properties:
+        draftId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+          description: Active draft being replaced; null with baseDraftVersion null creates a new draft.
+        baseDraftVersion:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReplaceDraftItemDTO'
+        unscheduledTasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnscheduledTaskDTO'
+        aiSummary:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    CreateDraftItemDTO:
+      type: object
+      required:
+      - baseDraftVersion
+      - kind
+      - activityTagId
+      - timeRange
+      additionalProperties: false
+      properties:
+        baseDraftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        review:
+          $ref: '#/components/schemas/ReviewRefDTO'
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    UpdateDraftItemDTO:
+      type: object
+      required:
+      - baseDraftVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseDraftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    PublishDraftDTO:
+      type: object
+      required:
+      - baseDraftVersion
+      additionalProperties: false
+      properties:
+        baseDraftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+    RejectDraftDTO:
+      type: object
+      required:
+      - baseDraftVersion
+      - reason
+      additionalProperties: false
+      properties:
+        baseDraftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    CreatePlanItemDTO:
+      type: object
+      required:
+      - basePlanVersion
+      - kind
+      - activityTagId
+      - timeRange
+      additionalProperties: false
+      properties:
+        basePlanVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        review:
+          $ref: '#/components/schemas/ReviewRefDTO'
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    UpdatePlanItemDTO:
+      type: object
+      description: F32 allows the time range and the note on a formal plan item; the note belongs to the execution layer.
+      required:
+      - basePlanVersion
+      - timeRange
+      additionalProperties: false
+      properties:
+        basePlanVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    UpdatePlanItemExecutionDTO:
+      type: object
+      description: Web execution-layer PATCH. No status field (ticket 15 Q21).
+      required:
+      - baseVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        estimatedProgress:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+        executionPosition:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+        issue:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+          description: null is an ordinary clear that keeps field revisions; void, restore and permanent deletion are separate operations (ticket 48 Q25).
+        disposition:
+          anyOf:
+          - $ref: '#/components/schemas/DispositionDTO'
+          - type: 'null'
+    UpdateDispositionDTO:
+      type: object
+      description: MCP disposition write; null clears it (sets cleared_at).
+      required:
+      - baseVersion
+      - disposition
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        disposition:
+          anyOf:
+          - $ref: '#/components/schemas/DispositionDTO'
+          - type: 'null'
+    UpdateExecutionStatusDTO:
+      type: object
+      required:
+      - baseVersion
+      - status
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/ExecutionStatus'
+        stopRunningSegmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: The running segment the user saw and agreed to stop; required when this plan item has a running timer.
+    CompletePlanItemWithTaskDTO:
+      type: object
+      description: The task completion preview basis is added when ticket 49 finalizes previewTaskCompletion; the combined action never bypasses it.
+      required:
+      - baseVersion
+      - taskBaseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        stopRunningSegmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        taskBaseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+    StartPlanItemTimerDTO:
+      type: object
+      required:
+      - baseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        stopRunningSegmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        resumeExecution:
+          type: boolean
+          description: Required as true when the plan item is COMPLETED or INCOMPLETE (ticket 48 Q23).
+    StartUnplannedActivityTimerDTO:
+      type: object
+      required:
+      - baseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        stopRunningSegmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+    StopTimerDTO:
+      type: object
+      description: Without endedAt the server time is used; with endedAt this is the end correction, resolved in the business timezone of the segment business day.
+      required:
+      - baseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        endedAt:
+          $ref: '#/components/schemas/LocalDateTimeDTO'
+    CreatePlanItemSegmentDTO:
+      type: object
+      description: baseVersion is the plan item execution layer version, because the backfill may change NOT_STARTED to IN_PROGRESS (ticket 48 Q34).
+      required:
+      - baseVersion
+      - timeRange
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    CreateUnplannedActivitySegmentDTO:
+      type: object
+      required:
+      - timeRange
+      additionalProperties: false
+      properties:
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    UpdateExecutionSegmentDTO:
+      type: object
+      required:
+      - baseVersion
+      - timeRange
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+    VersionedActionDTO:
+      type: object
+      description: Body of a void or restore action; baseVersion is the version of the object the path names.
+      required:
+      - baseVersion
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+    CreateUnplannedActivityDTO:
+      type: object
+      description: timeRange is optional so an activity can be created before a timer is started (ticket 48 Q27).
+      required:
+      - name
+      - activityTagId
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        review:
+          $ref: '#/components/schemas/ReviewRefDTO'
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+        note:
+          type: string
+          maxLength: 4000
+    UpdateUnplannedActivityDTO:
+      type: object
+      required:
+      - baseVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        taskId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/ReviewRefDTO'
+          - type: 'null'
+        estimatedProgress:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+        executionPosition:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+        issue:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+          description: null is an ordinary clear that keeps field revisions; void, restore and permanent deletion are separate operations (ticket 48 Q25).
+        disposition:
+          anyOf:
+          - $ref: '#/components/schemas/DispositionDTO'
+          - type: 'null'
+    QuickFeedbackReplacementDTO:
+      type: object
+      description: The mutually exclusive feedback to void in the same transaction, with the version the user saw.
+      required:
+      - quickFeedbackId
+      - baseVersion
+      additionalProperties: false
+      properties:
+        quickFeedbackId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+    CreateQuickFeedbackDTO:
+      type: object
+      required:
+      - kind
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/QuickFeedbackKind'
+        reasonableMinutes:
+          type: integer
+          minimum: 1
+          description: Only for TIME_LONG.
+        reconsiderDate:
+          type: string
+          format: date
+          description: Only for NOT_NOW.
+        replaces:
+          $ref: '#/components/schemas/QuickFeedbackReplacementDTO'
+    UpdateQuickFeedbackDTO:
+      type: object
+      required:
+      - baseVersion
+      minProperties: 2
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        reasonableMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        reconsiderDate:
+          type:
+          - string
+          - 'null'
+          format: date
+    TimeRange:
+      type: object
+      description: A planned time range (both ends present).
+      required:
+      - startAt
+      - endAt
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+    ActivityTagRefVO:
+      type: object
+      description: Color is decided by builtinCode for the ten default tags, by colorKey otherwise.
+      required:
+      - activityTagId
+      - name
+      - category
+      - builtinCode
+      - colorKey
+      properties:
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/ActivityTagCategory'
+        builtinCode:
+          type:
+          - string
+          - 'null'
+        colorKey:
+          type:
+          - string
+          - 'null'
+    TaskRefVO:
+      type: object
+      required:
+      - taskId
+      - name
+      - goalPath
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        name:
+          type: string
+        goalPath:
+          type: array
+          items:
+            type: string
+          description: Goal and stage names of the displayed attribution, e.g. ["Java 后端", "面试准备"]; empty for an independent task.
+    ReviewRefVO:
+      type: object
+      required:
+      - reviewSequenceId
+      - round
+      - dueDate
+      properties:
+        reviewSequenceId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        round:
+          type: integer
+          minimum: 1
+          maximum: 5
+        dueDate:
+          type: string
+          format: date
+    RoundPlanItemVO:
+      type: object
+      required:
+      - planItemId
+      - timeRange
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+    ReviewRoundVO:
+      type: object
+      description: Review round display data. Pass confirmation and undo are repetition operations (ticket 50).
+      required:
+      - reviewSequenceId
+      - round
+      - dueDate
+      - sourceTaskName
+      - lockedScope
+      - completionCriteria
+      - passedAt
+      - roundPlanItems
+      properties:
+        reviewSequenceId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        round:
+          type: integer
+          minimum: 1
+          maximum: 5
+        dueDate:
+          type: string
+          format: date
+        sourceTaskName:
+          type: string
+        lockedScope:
+          type: string
+        completionCriteria:
+          type: string
+        passedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When this round was confirmed as passed; null when not passed.
+        roundPlanItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoundPlanItemVO'
+          description: All plan items of this round on the day; a round is confirmed once.
+    DispositionVO:
+      type: object
+      required:
+      - kind
+      - notBeforeDate
+      properties:
+        kind:
+          $ref: '#/components/schemas/DispositionKind'
+        notBeforeDate:
+          type:
+          - string
+          - 'null'
+          format: date
+    ExecutionNoteVO:
+      type: object
+      required:
+      - text
+      - voided
+      properties:
+        text:
+          type: string
+        voided:
+          type: boolean
+    QuickFeedbackVO:
+      type: object
+      required:
+      - quickFeedbackId
+      - planItemId
+      - version
+      - kind
+      - reasonableMinutes
+      - reconsiderDate
+      - voided
+      properties:
+        quickFeedbackId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/QuickFeedbackKind'
+        reasonableMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        reconsiderDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        voided:
+          type: boolean
+    ExecutionSegmentVO:
+      type: object
+      description: One execution segment, half-open [startedAt, endedAt). Does not carry the owner execution status; re-read the page aggregate after a write.
+      required:
+      - segmentId
+      - version
+      - ownerType
+      - ownerId
+      - ownerName
+      - businessDate
+      - startedAt
+      - endedAt
+      - state
+      - voided
+      - voidSource
+      properties:
+        segmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        ownerType:
+          $ref: '#/components/schemas/SegmentOwnerType'
+        ownerId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        ownerName:
+          type: string
+        businessDate:
+          type: string
+          format: date
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: null while the timer is running.
+        state:
+          $ref: '#/components/schemas/SegmentState'
+        voided:
+          type: boolean
+        voidSource:
+          type:
+          - string
+          - 'null'
+          enum:
+          - SELF
+          - ACTIVITY
+          - null
+          description: 'ACTIVITY: voided together with its unplanned activity.'
+    PlanItemExecutionVO:
+      type: object
+      description: note and disposition are absent when there is none.
+      required:
+      - version
+      - status
+      - estimatedProgress
+      - executionPosition
+      - issue
+      - quickFeedback
+      - segments
+      - actualSeconds
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Execution layer version, also the version domain of the disposition (ticket 48 Q4).
+        status:
+          $ref: '#/components/schemas/ExecutionStatus'
+        estimatedProgress:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+        executionPosition:
+          type:
+          - string
+          - 'null'
+        issue:
+          type:
+          - string
+          - 'null'
+        note:
+          $ref: '#/components/schemas/ExecutionNoteVO'
+        disposition:
+          $ref: '#/components/schemas/DispositionVO'
+        quickFeedback:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuickFeedbackVO'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionSegmentVO'
+        actualSeconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
+    PlanItemHintsVO:
+      type: object
+      description: Computed with the read transaction "now"; never changes the status (04 Q2).
+      required:
+      - reachedPlannedTime
+      - overPlannedDuration
+      properties:
+        reachedPlannedTime:
+          type: boolean
+        overPlannedDuration:
+          type: boolean
+    PlanItemBlockedActionVO:
+      type: object
+      description: facts is present for HAS_EXECUTION_FACTS.
+      required:
+      - action
+      - reason
+      properties:
+        action:
+          $ref: '#/components/schemas/PlanItemAction'
+        reason:
+          $ref: '#/components/schemas/PlanItemBlockReason'
+        facts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionFact'
+    UnplannedActivityBlockedActionVO:
+      type: object
+      required:
+      - action
+      - reason
+      properties:
+        action:
+          $ref: '#/components/schemas/UnplannedActivityAction'
+        reason:
+          $ref: '#/components/schemas/UnplannedActivityBlockReason'
+    DayBlockedActionVO:
+      type: object
+      required:
+      - action
+      - reason
+      properties:
+        action:
+          $ref: '#/components/schemas/DayAction'
+        reason:
+          $ref: '#/components/schemas/DayBlockReason'
+    DraftBlockedActionVO:
+      type: object
+      required:
+      - action
+      - reason
+      properties:
+        action:
+          $ref: '#/components/schemas/DraftAction'
+        reason:
+          $ref: '#/components/schemas/DraftBlockReason'
+    CapacityConflictDetailVO:
+      type: object
+      required:
+      - scheduledMinutes
+      - allocatableMinutes
+      - scheduleNotConfigured
+      properties:
+        scheduledMinutes:
+          type: integer
+          minimum: 0
+        allocatableMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        scheduleNotConfigured:
+          type: boolean
+    DependencyConflictDetailVO:
+      type: object
+      description: The unmet direct predecessor.
+      required:
+      - taskId
+      - taskName
+      - predecessorCancelled
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        taskName:
+          type: string
+        predecessorCancelled:
+          type: boolean
+          description: The predecessor was cancelled, shown as 依赖已取消 inside this conflict (05 Q17).
+    OccupationConflictDetailVO:
+      type: object
+      description: The fixed occupation, sleep or free-time schedule segment that is occupied.
+      required:
+      - activityTag
+      - activityName
+      - timeRange
+      properties:
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        activityName:
+          type:
+          - string
+          - 'null'
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+    MissingBreakConflictDetailVO:
+      type: object
+      required:
+      - gapMinutes
+      - requiredMinutes
+      properties:
+        gapMinutes:
+          type: integer
+          minimum: 0
+        requiredMinutes:
+          type: integer
+          minimum: 0
+    NotSchedulableConflictDetailVO:
+      type: object
+      required:
+      - taskId
+      - reason
+      - changedAt
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        reason:
+          $ref: '#/components/schemas/NotSchedulableReason'
+        changedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    SchedulingConflictVO:
+      type: object
+      description: 'One scheduling conflict; exactly the detail block of its type is present (CAPACITY_EXCEEDED: capacity; DEPENDENCY_UNMET: dependency; FIXED_OCCUPATION and SLEEP_OR_FREE_TIME: occupation; MISSING_BREAK: missingBreak; NOT_SCHEDULABLE: notSchedulable; TIME_OVERLAP: none). Shared by Web saves, MCP rejections and publish rejections.'
+      required:
+      - type
+      - planItemIds
+      - anchorAt
+      properties:
+        type:
+          $ref: '#/components/schemas/SchedulingConflictType'
+        planItemIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+            description: Snowflake id as a decimal string.
+          minItems: 1
+        anchorAt:
+          type: string
+          format: date-time
+        capacity:
+          $ref: '#/components/schemas/CapacityConflictDetailVO'
+        dependency:
+          $ref: '#/components/schemas/DependencyConflictDetailVO'
+        occupation:
+          $ref: '#/components/schemas/OccupationConflictDetailVO'
+        missingBreak:
+          $ref: '#/components/schemas/MissingBreakConflictDetailVO'
+        notSchedulable:
+          $ref: '#/components/schemas/NotSchedulableConflictDetailVO'
+    BusinessDayVO:
+      type: object
+      required:
+      - businessDate
+      - startAt
+      - endAt
+      - zoneId
+      - relation
+      - planLayerFrozen
+      - scheduleConfigured
+      - allowedActions
+      - blockedActions
+      properties:
+        businessDate:
+          type: string
+          format: date
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        zoneId:
+          type: string
+          description: Business timezone fixed for this business day; the client formats instants with it and never derives business dates.
+        relation:
+          $ref: '#/components/schemas/DayRelation'
+        planLayerFrozen:
+          type: boolean
+        scheduleConfigured:
+          type: boolean
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayBlockedActionVO'
+    FormalPlanSummaryVO:
+      type: object
+      required:
+      - businessDate
+      - versionNo
+      - versionCount
+      - planVersion
+      - publishedAt
+      - itemCount
+      - lifeItemCount
+      properties:
+        businessDate:
+          type: string
+          format: date
+        versionNo:
+          type: integer
+          minimum: 1
+        versionCount:
+          type: integer
+          minimum: 1
+        planVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Plan layer version (basePlanVersion of the next plan-layer write).
+        publishedAt:
+          type: string
+          format: date-time
+        itemCount:
+          type: integer
+          minimum: 0
+        lifeItemCount:
+          type: integer
+          minimum: 0
+    AiRevisionSummaryVO:
+      type: object
+      required:
+      - kind
+      - revisionAt
+      - clientLabel
+      - webEditedAfter
+      properties:
+        kind:
+          $ref: '#/components/schemas/AiRevisionKind'
+        revisionAt:
+          type: string
+          format: date-time
+        clientLabel:
+          type:
+          - string
+          - 'null'
+        webEditedAfter:
+          type: boolean
+    DraftSummaryVO:
+      type: object
+      required:
+      - draftId
+      - draftVersion
+      - expired
+      - itemCount
+      - unresolvedConflictCount
+      properties:
+        draftId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        draftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        expired:
+          type: boolean
+        itemCount:
+          type: integer
+          minimum: 0
+        unresolvedConflictCount:
+          type: integer
+          minimum: 0
+        latestAiRevision:
+          $ref: '#/components/schemas/AiRevisionSummaryVO'
+    ScheduleTrackSegmentVO:
+      type: object
+      required:
+      - timeRange
+      - activityTag
+      - activityName
+      - fixedOccupation
+      properties:
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        activityName:
+          type:
+          - string
+          - 'null'
+        fixedOccupation:
+          type: boolean
+    ExecutionStatusCountsVO:
+      type: object
+      required:
+      - notStarted
+      - inProgress
+      - completed
+      - incomplete
+      - total
+      - lifeItemCount
+      properties:
+        notStarted:
+          type: integer
+          minimum: 0
+        inProgress:
+          type: integer
+          minimum: 0
+        completed:
+          type: integer
+          minimum: 0
+        incomplete:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        lifeItemCount:
+          type: integer
+          minimum: 0
+    DayPlanItemVO:
+      type: object
+      description: Plan item with plan layer and execution layer, which carry separate versions. allowedActions follows the calling channel; an action in neither list is not shown, and no action is in both (ticket 48 Q9).
+      required:
+      - planItemId
+      - planVersion
+      - kind
+      - title
+      - activityTag
+      - timeRange
+      - plannedMinutes
+      - aiReason
+      - schedulingConflicts
+      - hints
+      - execution
+      - allowedActions
+      - blockedActions
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        planVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Plan layer version of the day plan when this item was read or written.
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        title:
+          type: string
+          description: Task name for TASK and REVIEW; for LIFE the activity name of the effective schedule segment containing the item, else the tag name.
+        task:
+          $ref: '#/components/schemas/TaskRefVO'
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        review:
+          $ref: '#/components/schemas/ReviewRoundVO'
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+        plannedMinutes:
+          type: integer
+          minimum: 0
+        aiReason:
+          type:
+          - string
+          - 'null'
+        schedulingConflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SchedulingConflictVO'
+        hints:
+          $ref: '#/components/schemas/PlanItemHintsVO'
+        execution:
+          $ref: '#/components/schemas/PlanItemExecutionVO'
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanItemAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanItemBlockedActionVO'
+    UnplannedActivityVO:
+      type: object
+      description: Unplanned activity. It has no execution status (ticket 48 Q35); quick feedback does not apply.
+      required:
+      - unplannedActivityId
+      - businessDate
+      - version
+      - name
+      - activityTag
+      - segments
+      - actualSeconds
+      - estimatedProgress
+      - executionPosition
+      - issue
+      - voided
+      - allowedActions
+      - blockedActions
+      properties:
+        unplannedActivityId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        businessDate:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Activity version, also the version domain of its disposition.
+        name:
+          type: string
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        task:
+          $ref: '#/components/schemas/TaskRefVO'
+        review:
+          $ref: '#/components/schemas/ReviewRoundVO'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionSegmentVO'
+        actualSeconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
+        estimatedProgress:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+        executionPosition:
+          type:
+          - string
+          - 'null'
+        issue:
+          type:
+          - string
+          - 'null'
+        note:
+          $ref: '#/components/schemas/ExecutionNoteVO'
+        disposition:
+          $ref: '#/components/schemas/DispositionVO'
+        voided:
+          type: boolean
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityBlockedActionVO'
     DayPlanVO:
       type: object
-      description: Day plan page aggregate (ticket 15 round 2 Q20). Object fields that may be missing are optional rather than nullable until the codegen probe settles nullable objects.
-      required: [day, items, unplannedActivities, scheduleTrack, statusCounts]
+      description: Day plan page aggregate (ticket 15 round 2 Q20). Nested objects that do not exist for the day are absent (optional, never null), per the codegen probe (ticket 47). runningTimer is the single running timer, which may belong to another business date.
+      required:
+      - day
+      - scheduleTrack
+      - items
+      - unplannedActivities
+      - statusCounts
       properties:
         day:
           $ref: '#/components/schemas/BusinessDayVO'
@@ -361,6 +4693,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DayPlanItemVO'
+          description: Items of the current (or, when frozen, final) plan version.
         unplannedActivities:
           type: array
           items:
@@ -368,49 +4701,205 @@ components:
         statusCounts:
           $ref: '#/components/schemas/ExecutionStatusCountsVO'
         runningTimer:
-          $ref: '#/components/schemas/RunningTimerVO'
-    DayPlanVOResult:
+          $ref: '#/components/schemas/ExecutionSegmentVO'
+    DraftDiffSummaryVO:
       type: object
-      required: [code, message, data]
+      required:
+      - added
+      - removed
+      - moved
+      - fieldChanged
       properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
+        added:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        moved:
+          type: integer
+          minimum: 0
+        fieldChanged:
+          type: integer
+          minimum: 0
+    DraftItemChangeVO:
+      type: object
+      description: Difference against the revision before the latest AI replacement. field is present for MOVED (TIME_RANGE) and FIELD_CHANGED; the baseline block of that field is present. A field changed back to its baseline value has no entry.
+      required:
+      - kind
+      - sources
+      properties:
+        kind:
+          $ref: '#/components/schemas/DraftChangeKind'
+        field:
+          $ref: '#/components/schemas/DraftItemField'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiffSource'
+          minItems: 1
+          description: Deduplicated, ordered by first occurrence.
+        baselineTimeRange:
+          $ref: '#/components/schemas/TimeRange'
+        baselineKind:
+          $ref: '#/components/schemas/PlanItemKind'
+        baselineTask:
+          $ref: '#/components/schemas/TaskRefVO'
+        baselineReview:
+          $ref: '#/components/schemas/ReviewRefVO'
+        baselineActivityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+    DraftAdjudicationVO:
+      type: object
+      required:
+      - field
+      - outcome
+      properties:
+        field:
+          $ref: '#/components/schemas/DraftItemField'
+        outcome:
+          $ref: '#/components/schemas/AdjudicationOutcome'
+    DraftItemVO:
+      type: object
+      description: Draft plan item. changes and adjudications are absent when the draft has never been updated by AI.
+      required:
+      - planItemId
+      - kind
+      - title
+      - activityTag
+      - timeRange
+      - plannedMinutes
+      - aiReason
+      - allowedActions
+      properties:
+        planItemId:
           type: string
-        data:
-          $ref: '#/components/schemas/DayPlanVO'
-    BusinessDayVO:
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        title:
+          type: string
+        task:
+          $ref: '#/components/schemas/TaskRefVO'
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        review:
+          $ref: '#/components/schemas/ReviewRefVO'
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+        plannedMinutes:
+          type: integer
+          minimum: 0
+        aiReason:
+          type:
+          - string
+          - 'null'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftItemChangeVO'
+        adjudications:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftAdjudicationVO'
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftItemAction'
+    CapacitySnapshotVO:
       type: object
-      description: Business date, start and end instants, relation to today, frozen flag, whether the schedule is configured, and day-level allowedActions. Completed by ticket 48.
-    FormalPlanSummaryVO:
+      description: Capacity saved by the server when the AI revision was written; later edits never recompute it (ticket 48 Q5).
+      required:
+      - status
+      - allocatableMinutes
+      - scheduledMinutes
+      - remainingMinutes
+      properties:
+        status:
+          $ref: '#/components/schemas/CapacityStatus'
+        allocatableMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: null when the schedule was not configured.
+        scheduledMinutes:
+          type: integer
+          minimum: 0
+        remainingMinutes:
+          type:
+          - integer
+          - 'null'
+          description: allocatable - scheduled; negative when over capacity; null when the schedule was not configured.
+    UnscheduledTaskVO:
       type: object
-      description: Published formal plan version number, published time and plan-layer version. Completed by ticket 48.
-    DraftSummaryVO:
+      required:
+      - taskId
+      - name
+      - reason
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        name:
+          type: string
+        reason:
+          type: string
+    AiRationaleVO:
       type: object
-      description: Draft entry summary for the day. Completed by ticket 48.
-    ScheduleTrackSegmentVO:
-      type: object
-      description: Effective schedule segment with activity tag and fixed-occupation flag. Completed by ticket 48.
-    DayPlanItemVO:
-      type: object
-      description: Plan item with plan layer, execution layer, its scheduling conflicts, AI reason and allowedActions; plan and execution layers carry separate versions. Completed by ticket 48.
-    UnplannedActivityVO:
-      type: object
-      description: Unplanned activity needed by day plan and day review. Completed by ticket 48.
-    ExecutionStatusCountsVO:
-      type: object
-      description: Counts per execution status. Completed by ticket 48.
-    RunningTimerVO:
-      type: object
-      description: The running timer, which may belong to another business date. Completed by ticket 48.
+      description: AI trade-off rationale of the source AI revision. capacity is absent when no valid snapshot exists; it is never shown as 0.
+      required:
+      - sourceRevision
+      - summary
+      - unscheduledTasks
+      properties:
+        sourceRevision:
+          $ref: '#/components/schemas/AiRevisionSummaryVO'
+        summary:
+          type:
+          - string
+          - 'null'
+        capacity:
+          $ref: '#/components/schemas/CapacitySnapshotVO'
+        unscheduledTasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnscheduledTaskVO'
     DraftVO:
       type: object
-      description: Draft review aggregate (ticket 15 round 2 Q20, Q24). Diff-related fields are absent when the draft has never been updated by AI.
-      required: [businessDate, items, schedulingConflicts]
+      description: Active draft review aggregate, including an expired one (ticket 15 Q20, Q24). diffSummary and removedItems are absent when the draft has never been updated by AI. Draft writes bind draftId and baseDraftVersion.
+      required:
+      - draftId
+      - businessDate
+      - draftVersion
+      - expired
+      - scheduleConfigured
+      - items
+      - schedulingConflicts
+      - allowedActions
+      - blockedActions
       properties:
+        draftId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
         businessDate:
           type: string
           format: date
+        draftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        expired:
+          type: boolean
+        scheduleConfigured:
+          type: boolean
+        latestAiRevision:
+          $ref: '#/components/schemas/AiRevisionSummaryVO'
+        diffSummary:
+          $ref: '#/components/schemas/DraftDiffSummaryVO'
         items:
           type: array
           items:
@@ -419,36 +4908,689 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DraftItemVO'
-        latestAiRevision:
-          $ref: '#/components/schemas/AiRevisionSummaryVO'
         schedulingConflicts:
           type: array
           items:
             $ref: '#/components/schemas/SchedulingConflictVO'
         aiRationale:
           $ref: '#/components/schemas/AiRationaleVO'
-    DraftVOResult:
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftAction'
+        blockedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftBlockedActionVO'
+    DraftRecordVO:
       type: object
-      required: [code, message, data]
+      required:
+      - draftId
+      - businessDate
+      - status
+      - expired
+      - draftVersion
+      - createdAt
+      - resolvedAt
+      - rejectedReason
+      properties:
+        draftId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        businessDate:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/DraftStatus'
+        expired:
+          type: boolean
+        draftVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rejectedReason:
+          type:
+          - string
+          - 'null'
+    DraftRevisionItemVO:
+      type: object
+      required:
+      - planItemId
+      - kind
+      - title
+      - activityTag
+      - timeRange
+      - aiReason
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        title:
+          type: string
+        task:
+          $ref: '#/components/schemas/TaskRefVO'
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        review:
+          $ref: '#/components/schemas/ReviewRefVO'
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+        aiReason:
+          type:
+          - string
+          - 'null'
+    DraftRevisionVO:
+      type: object
+      description: A whole-draft snapshot. capacity is present only on AI revisions with a snapshot.
+      required:
+      - revisionId
+      - revisionNo
+      - kind
+      - change
+      - items
+      - aiSummary
+      - unscheduledTasks
+      properties:
+        revisionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        revisionNo:
+          type: integer
+          minimum: 1
+        kind:
+          $ref: '#/components/schemas/DraftRevisionKind'
+        change:
+          $ref: '#/components/schemas/LastChange'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftRevisionItemVO'
+        aiSummary:
+          type:
+          - string
+          - 'null'
+        capacity:
+          $ref: '#/components/schemas/CapacitySnapshotVO'
+        unscheduledTasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnscheduledTaskVO'
+    DraftHistoryVO:
+      type: object
+      required:
+      - draft
+      - revisions
+      properties:
+        draft:
+          $ref: '#/components/schemas/DraftRecordVO'
+        revisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftRevisionVO'
+          description: All revisions of this draft, newest first; never truncated.
+    DraftHistoryPageVO:
+      type: object
+      description: Paged by draft, newest first (ticket 48 Q21).
+      required:
+      - items
+      - total
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftHistoryVO'
+        total:
+          type: integer
+          minimum: 0
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    PlanVersionDraftOriginVO:
+      type: object
+      required:
+      - aiGenerated
+      - webEditedBeforePublish
+      properties:
+        aiGenerated:
+          type: boolean
+        webEditedBeforePublish:
+          type: boolean
+    PlanVersionChangeVO:
+      type: object
+      description: Change against the previous version, compared by planItemId. before is absent for ADDED, after for REMOVED.
+      required:
+      - planItemId
+      - title
+      - kind
+      - inCurrentPlan
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        title:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PlanVersionChangeKind'
+        before:
+          $ref: '#/components/schemas/TimeRange'
+        after:
+          $ref: '#/components/schemas/TimeRange'
+        inCurrentPlan:
+          type: boolean
+    PlanVersionItemVO:
+      type: object
+      required:
+      - planItemId
+      - kind
+      - title
+      - activityTag
+      - timeRange
+      properties:
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        title:
+          type: string
+        task:
+          $ref: '#/components/schemas/TaskRefVO'
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        review:
+          $ref: '#/components/schemas/ReviewRefVO'
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+    PlanVersionVO:
+      type: object
+      description: One plan-layer version; execution records never create versions. draftOrigin is present for PUBLISHED_FROM_DRAFT.
+      required:
+      - versionNo
+      - isCurrent
+      - isFinal
+      - change
+      - origin
+      - itemCount
+      - changes
+      - items
+      properties:
+        versionNo:
+          type: integer
+          minimum: 1
+        isCurrent:
+          type: boolean
+        isFinal:
+          type: boolean
+          description: True for the current version once the plan layer is frozen.
+        change:
+          $ref: '#/components/schemas/LastChange'
+        origin:
+          $ref: '#/components/schemas/PlanVersionOrigin'
+        draftOrigin:
+          $ref: '#/components/schemas/PlanVersionDraftOriginVO'
+        itemCount:
+          type: integer
+          minimum: 0
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanVersionChangeVO'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanVersionItemVO'
+    PlanVersionPageVO:
+      type: object
+      required:
+      - items
+      - total
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanVersionVO'
+        total:
+          type: integer
+          minimum: 0
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    TaskCompletionResultVO:
+      type: object
+      description: Task side of the combined completion; may be extended by ticket 49.
+      required:
+      - taskId
+      - taskVersion
+      - completedAt
+      - completedBusinessDate
+      - reviewSequenceStarted
+      - reviewSequenceId
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        taskVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        completedAt:
+          type: string
+          format: date-time
+        completedBusinessDate:
+          type: string
+          format: date
+        reviewSequenceStarted:
+          type: boolean
+        reviewSequenceId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+    PlanItemTaskCompletionVO:
+      type: object
+      required:
+      - planItem
+      - task
+      properties:
+        planItem:
+          $ref: '#/components/schemas/DayPlanItemVO'
+        task:
+          $ref: '#/components/schemas/TaskCompletionResultVO'
+    ResidualTextMatchVO:
+      type: object
+      description: A free-text field elsewhere that contains the deleted name (schema.md 4.8). Display only.
+      required:
+      - entityType
+      - entityId
+      - field
+      - snippet
+      properties:
+        entityType:
+          type: string
+        entityId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        field:
+          type: string
+        snippet:
+          type: string
+    UnplannedActivityDeletionPreviewVO:
+      type: object
+      description: Permanent deletion preview. Name substring matching may miss abbreviations, old names or indirect references; no match does not mean no residue. The generic preview basis is finalized by ticket 49.
+      required:
+      - unplannedActivityId
+      - deletable
+      - blockedReasons
+      - segmentCount
+      - dispositionCount
+      - revokedReviewPassCount
+      - residualTextMatches
+      properties:
+        unplannedActivityId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        deletable:
+          type: boolean
+        blockedReasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityBlockReason'
+        segmentCount:
+          type: integer
+          minimum: 0
+        dispositionCount:
+          type: integer
+          minimum: 0
+        revokedReviewPassCount:
+          type: integer
+          minimum: 0
+        residualTextMatches:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidualTextMatchVO'
+    DayReviewConfirmationStateVO:
+      type: object
+      required:
+      - firstConfirmedAt
+      - updatedAfterConfirmation
+      - lastUpdatedAt
+      properties:
+        firstConfirmedAt:
+          type: string
+          format: date-time
+        updatedAfterConfirmation:
+          type: boolean
+        lastUpdatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    PendingCheckVO:
+      type: object
+      description: segment is the running segment, or the latest segment of an in-progress item.
+      required:
+      - kind
+      - ownerType
+      - ownerId
+      - ownerName
+      properties:
+        kind:
+          $ref: '#/components/schemas/PendingCheckKind'
+        ownerType:
+          $ref: '#/components/schemas/SegmentOwnerType'
+        ownerId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        ownerName:
+          type: string
+        segment:
+          $ref: '#/components/schemas/ExecutionSegmentVO'
+    DayReviewSummaryVO:
+      type: object
+      description: Four statistics measures (04 Q13); unfinished segments are not counted.
+      required:
+      - plannedMinutes
+      - plannedActualSeconds
+      - unplannedActualSeconds
+      - totalActualSeconds
+      - itemsWithRecords
+      - unplannedActivityCount
+      - unfinishedSegmentCount
+      - unfinishedSince
+      properties:
+        plannedMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: From the last effective formal version at business day end; null without a formal plan.
+        plannedActualSeconds:
+          type: integer
+          minimum: 0
+        unplannedActualSeconds:
+          type: integer
+          minimum: 0
+        totalActualSeconds:
+          type: integer
+          minimum: 0
+        itemsWithRecords:
+          type: integer
+          minimum: 0
+        unplannedActivityCount:
+          type: integer
+          minimum: 0
+        unfinishedSegmentCount:
+          type: integer
+          minimum: 0
+        unfinishedSince:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    DayReviewItemVO:
+      type: object
+      required:
+      - item
+      - actualMinusPlannedSeconds
+      properties:
+        item:
+          $ref: '#/components/schemas/DayPlanItemVO'
+        actualMinusPlannedSeconds:
+          type:
+          - integer
+          - 'null'
+    DayReviewVO:
+      type: object
+      description: Day review aggregate. confirmation is absent before the first confirmation.
+      required:
+      - day
+      - pendingChecks
+      - summary
+      - items
+      - unplannedActivities
+      properties:
+        day:
+          $ref: '#/components/schemas/BusinessDayVO'
+        formalPlan:
+          $ref: '#/components/schemas/FormalPlanSummaryVO'
+        confirmation:
+          $ref: '#/components/schemas/DayReviewConfirmationStateVO'
+        pendingChecks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingCheckVO'
+        summary:
+          $ref: '#/components/schemas/DayReviewSummaryVO'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayReviewItemVO'
+        unplannedActivities:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityVO'
+        runningTimer:
+          $ref: '#/components/schemas/ExecutionSegmentVO'
+    DayReviewConfirmationVO:
+      type: object
+      required:
+      - businessDate
+      - confirmedAt
+      properties:
+        businessDate:
+          type: string
+          format: date
+        confirmedAt:
+          type: string
+          format: date-time
+    DayPlanVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
       properties:
         code:
           $ref: '#/components/schemas/ResultCode'
         message:
           type: string
         data:
-          $ref: '#/components/schemas/DraftVO'
-    DraftItemVO:
+          $ref: '#/components/schemas/DayPlanVO'
+    DraftHistoryPageVOResult:
       type: object
-      description: Draft plan item with per-field diff entries (sources ordered by first occurrence, e.g. [AI, WEB]), adjudication markers and allowedActions. Completed by ticket 48.
-    AiRevisionSummaryVO:
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DraftHistoryPageVO'
+    FormalPlanSummaryVOResult:
       type: object
-      description: Kind (GENERATED or UPDATED) and time of the latest AI revision, and whether Web modified the draft afterwards. Completed by ticket 48.
-    SchedulingConflictVO:
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FormalPlanSummaryVO'
+    DraftRecordVOResult:
       type: object
-      description: Scheduling conflict with the plan items and time segments it involves. Shared by Web save reports and MCP rejections. Completed by ticket 48.
-    AiRationaleVO:
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DraftRecordVO'
+    DayPlanItemVOResult:
       type: object
-      description: AI trade-off rationale with capacity snapshot, unscheduled tasks and reasons, per-item reasons, and the source revision time and kind. Completed by ticket 48.
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayPlanItemVO'
+    PlanVersionPageVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlanVersionPageVO'
+    PlanItemTaskCompletionVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlanItemTaskCompletionVO'
+    ExecutionSegmentVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ExecutionSegmentVO'
+    UnplannedActivityVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/UnplannedActivityVO'
+    QuickFeedbackVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/QuickFeedbackVO'
+    UnplannedActivityDeletionPreviewVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/UnplannedActivityDeletionPreviewVO'
+    DayReviewVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayReviewVO'
+    DayReviewConfirmationVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayReviewConfirmationVO'
+    DraftVOResult:
+      type: object
+      description: data is null when the date has no active draft (ticket 15 Q29; ticket 48 Q17). Rejected and published drafts are read through listDraftRevisions.
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/DraftVO'
+          - type: 'null'
     GoalDetailVO:
       type: object
       description: Goal detail page aggregate (ticket 15 round 2 Q20).
@@ -512,24 +5654,101 @@ components:
         - SYSTEM
     ProblemCode:
       type: string
-      description: Stable business error code. Module contract tickets append codes here.
+      description: Stable business error code. Module contract tickets append codes here; x-status gives the only HTTP status each backend code is used with (ticket 48 Q12); SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced by the MCP process and have no backend status.
       enum:
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        - NOT_FOUND
-        - NOT_INITIALIZED
-        - VERSION_CONFLICT
-        - PENDING_CHANGE_EXISTS
-        - PLAN_ALREADY_PUBLISHED
-        - IDEMPOTENCY_KEY_REUSED
-        - RESOURCE_DELETED
-        - SEGMENT_OVERLAP
-        - DRAFT_CHANGED
-        - SERVICE_UNAVAILABLE
-        - RESULT_UNVERIFIED
-        - INTERNAL_ERROR
+      - MALFORMED_REQUEST
+      - VALIDATION_FAILED
+      - MCP_TOKEN_INVALID
+      - CHANNEL_FORBIDDEN
+      - REQUEST_REJECTED
+      - NOT_FOUND
+      - NOT_INITIALIZED
+      - VERSION_CONFLICT
+      - PENDING_CHANGE_EXISTS
+      - PLAN_ALREADY_PUBLISHED
+      - IDEMPOTENCY_KEY_REUSED
+      - RESOURCE_DELETED
+      - SEGMENT_OVERLAP
+      - DRAFT_CHANGED
+      - SERVICE_UNAVAILABLE
+      - RESULT_UNVERIFIED
+      - INTERNAL_ERROR
+      - DRAFT_EXPIRED
+      - SCHEDULING_CONFLICTS_UNRESOLVED
+      - SCHEDULE_NOT_CONFIGURED
+      - NO_FORMAL_PLAN
+      - PLAN_LAYER_FROZEN
+      - PLAN_ITEM_NOT_IN_CURRENT_PLAN
+      - PLAN_ITEM_HAS_EXECUTION_FACTS
+      - TIMER_RUNNING
+      - RUNNING_TIMER_CHANGED
+      - EXECUTION_STATUS_INCONSISTENT
+      - EXECUTION_NOT_RESUMED
+      - RECORD_VOIDED
+      - RECORD_NOT_VOIDED
+      - ACTIVITY_HAS_REVIEW_PASS
+      - DISPOSITION_REQUIRES_TASK
+      - QUICK_FEEDBACK_EXISTS
+      - QUICK_FEEDBACK_EXCLUSIVE
+      - DAY_REVIEW_ALREADY_CONFIRMED
+      - TASK_CHANGED
+      - DATE_NOT_OPEN
+      - SCHEDULING_CONFLICTS
+      - TASK_NOT_SCHEDULABLE
+      - ACTIVITY_TAG_UNAVAILABLE
+      - REFERENCE_INVALID
+      - INVALID_LOCAL_TIME
+      - INVALID_TIME_RANGE
+      - START_OUTSIDE_BUSINESS_DATE
+      - NOT_LINKED_TO_TASK
+      - FIELD_NOT_APPLICABLE
+      - TASK_NOT_COMPLETABLE
+      x-status:
+        MALFORMED_REQUEST: 400
+        VALIDATION_FAILED: 400
+        MCP_TOKEN_INVALID: 401
+        CHANNEL_FORBIDDEN: 403
+        REQUEST_REJECTED: 403
+        NOT_FOUND: 404
+        NOT_INITIALIZED: 409
+        VERSION_CONFLICT: 409
+        PENDING_CHANGE_EXISTS: 409
+        PLAN_ALREADY_PUBLISHED: 409
+        IDEMPOTENCY_KEY_REUSED: 422
+        RESOURCE_DELETED: 410
+        SEGMENT_OVERLAP: 409
+        DRAFT_CHANGED: 409
+        INTERNAL_ERROR: 500
+        DRAFT_EXPIRED: 409
+        SCHEDULING_CONFLICTS_UNRESOLVED: 409
+        SCHEDULE_NOT_CONFIGURED: 409
+        NO_FORMAL_PLAN: 409
+        PLAN_LAYER_FROZEN: 409
+        PLAN_ITEM_NOT_IN_CURRENT_PLAN: 409
+        PLAN_ITEM_HAS_EXECUTION_FACTS: 409
+        TIMER_RUNNING: 409
+        RUNNING_TIMER_CHANGED: 409
+        EXECUTION_STATUS_INCONSISTENT: 409
+        EXECUTION_NOT_RESUMED: 409
+        RECORD_VOIDED: 409
+        RECORD_NOT_VOIDED: 409
+        ACTIVITY_HAS_REVIEW_PASS: 409
+        DISPOSITION_REQUIRES_TASK: 409
+        QUICK_FEEDBACK_EXISTS: 409
+        QUICK_FEEDBACK_EXCLUSIVE: 409
+        DAY_REVIEW_ALREADY_CONFIRMED: 409
+        TASK_CHANGED: 409
+        DATE_NOT_OPEN: 422
+        SCHEDULING_CONFLICTS: 422
+        TASK_NOT_SCHEDULABLE: 422
+        ACTIVITY_TAG_UNAVAILABLE: 422
+        REFERENCE_INVALID: 422
+        INVALID_LOCAL_TIME: 422
+        INVALID_TIME_RANGE: 422
+        START_OUTSIDE_BUSINESS_DATE: 422
+        NOT_LINKED_TO_TASK: 422
+        FIELD_NOT_APPLICABLE: 422
+        TASK_NOT_COMPLETABLE: 422
     Problem:
       type: object
       description: |
@@ -562,11 +5781,27 @@ components:
           $ref: '#/components/schemas/VersionConflict'
         segmentConflicts:
           type: array
-          description: Present for SEGMENT_OVERLAP. Every existing execution segment the submitted segment overlaps.
+          description: Present for SEGMENT_OVERLAP (every existing segment the submitted segment overlaps), TIMER_RUNNING (the running segment) and RUNNING_TIMER_CHANGED (the currently running segment; empty when none is running).
           items:
             $ref: '#/components/schemas/SegmentConflict'
         draftChanged:
           $ref: '#/components/schemas/DraftChanged'
+        schedulingConflicts:
+          type: array
+          description: Present for SCHEDULING_CONFLICTS (replaceDraft content) and SCHEDULING_CONFLICTS_UNRESOLVED (publishDraft).
+          items:
+            $ref: '#/components/schemas/SchedulingConflictVO'
+        executionFacts:
+          type: array
+          description: Present for PLAN_ITEM_HAS_EXECUTION_FACTS. The valid execution facts that block deletion.
+          items:
+            $ref: '#/components/schemas/ExecutionFact'
+        conflictingQuickFeedback:
+          $ref: '#/components/schemas/QuickFeedbackVO'
+        dayReviewConfirmedAt:
+          type: string
+          format: date-time
+          description: Present for DAY_REVIEW_ALREADY_CONFIRMED. The first confirmation time.
     FieldError:
       type: object
       required: [field, message]
@@ -579,43 +5814,113 @@ components:
           description: Chinese explanation.
     VersionConflict:
       type: object
-      description: Present for VERSION_CONFLICT. Lists only the fields both changed since baseVersion and submitted in this request.
-      required: [currentVersion, source, changedAt, fields]
+      description: Present for VERSION_CONFLICT. Lists only the fields both changed since baseVersion and submitted in this request; each field carries its own last change because fields may come from different operations and channels (ticket 48 Q2).
+      required: [currentVersion, operation, fields]
       properties:
         currentVersion:
           type: integer
           format: int64
-        source:
-          $ref: '#/components/schemas/OperationChannel'
-        changedAt:
-          type: [string, 'null']
-          format: date-time
-          description: When the conflicting change was written, taken from the revision record. Null only if the record cannot provide it; never filled with the request time. Provisional, verified by the dayplan contract ticket.
+        operation:
+          type: string
+          enum: [MODIFY, DELETE]
+          description: Intent of the refused request. For DELETE, fields lists the fields changed by others since baseVersion and proposedValue is absent; a deletion is never reported as setting every field to null (ticket 48 Q29).
         fields:
           type: array
           items:
             $ref: '#/components/schemas/VersionConflictField'
     VersionConflictField:
       type: object
-      required: [field, currentValue, proposedValue]
+      description: One conflicting field. currentValue is the stored value, null when cleared or permanently deleted (deleted content is never restored for display). proposedValue is the submitted value, null for a clear, absent when operation is DELETE.
+      required: [field, currentValue, lastChange]
       properties:
         field:
           type: string
+          description: Logical field name, e.g. timeRange or disposition. A planned time range is one field; start and end are never reported separately (ticket 48 Q3). "item" means the whole draft item was removed after baseVersion.
         currentValue:
-          description: Current stored value of the field; any JSON value, null when cleared.
+          anyOf:
+            - $ref: '#/components/schemas/FieldValue'
+            - type: 'null'
         proposedValue:
-          description: Value submitted by this request; any JSON value, null for a clear.
+          anyOf:
+            - $ref: '#/components/schemas/FieldValue'
+            - type: 'null'
+        lastChange:
+          $ref: '#/components/schemas/LastChange'
+    FieldValueType:
+      type: string
+      description: Kind of a typed field value. Module contract tickets append kinds.
+      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE]
+    FieldValue:
+      type: object
+      description: A typed field value for conflict reports; exactly the block of its type is present (ticket 15 Q28). Never an untyped JSON value.
+      required: [type]
+      properties:
+        type:
+          $ref: '#/components/schemas/FieldValueType'
+        text:
+          type: string
+        integer:
+          type: integer
+          format: int64
+        boolean:
+          type: boolean
+        date:
+          type: string
+          format: date
+        instant:
+          type: string
+          format: date-time
+        enumValue:
+          type: string
+          description: Constant of the field's own enum, e.g. an ExecutionStatus value.
+        timeRange:
+          $ref: '#/components/schemas/TimeRange'
+        disposition:
+          $ref: '#/components/schemas/DispositionVO'
+        reference:
+          $ref: '#/components/schemas/EntityRef'
+    EntityRef:
+      type: object
+      description: A referenced object by id with its current display name, e.g. a linked task or activity tag.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        name:
+          type: string
+    LastChange:
+      type: object
+      description: The last real change of a field or draft, taken from its operation record (field revision, draft revision or deletion record). Never filled with the request time (ticket 48 Q2).
+      required: [channel, clientLabel, changedAt]
+      properties:
+        channel:
+          $ref: '#/components/schemas/OperationChannel'
+        clientLabel:
+          type: [string, 'null']
+          description: Self-reported MCP client name, display only. Null for WEB and SYSTEM and whenever no real client label was recorded; never invented.
+        changedAt:
+          type: string
+          format: date-time
     SegmentConflict:
       type: object
       description: One overlapping execution segment (ticket 15 Comments, day-review state variants decision 1).
-      required: [state, ownerType, ownerName, businessDate, startedAt]
+      required: [segmentId, state, ownerType, ownerId, ownerName, businessDate, startedAt]
       properties:
+        segmentId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+          description: Real segment id, used to open the running timer or the segment; never guessed from names (ticket 48 Q32).
         state:
           type: string
           enum: [ENDED, RUNNING]
         ownerType:
           type: string
           enum: [PLAN_ITEM, UNPLANNED_ACTIVITY]
+        ownerId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+          description: Plan item or unplanned activity id.
         ownerName:
           type: string
         businessDate:
@@ -630,13 +5935,28 @@ components:
           description: Present only when state is ENDED.
     DraftChanged:
       type: object
-      description: Present for DRAFT_CHANGED. An action conditioned on the reviewed draft version (publish, confirm) was refused because the draft changed after review; the user must re-read, re-review and confirm again. Unlike VERSION_CONFLICT (same-field conflict on a modification, resolved field by field), it is not field-based. Final shape is confirmed by the dayplan contract ticket.
-      required: [currentDraftVersion]
+      description: Present for DRAFT_CHANGED. A draft write bound to draftId and baseDraftVersion was refused because that draft is no longer the active one (rejected, published or replaced by another draft) or, for whole-draft actions (replaceDraft, publishDraft, rejectDraft), its version changed; or a creation found an active draft. The caller must re-read and re-review. Not field-based, unlike VERSION_CONFLICT (ticket 48 Q11 and the draft identity rule).
+      required: [requestedDraftId, requestedDraftStatus, currentDraftId, currentDraftVersion, lastChange, latestAiRevisionAt]
       properties:
+        requestedDraftId:
+          type: [string, 'null']
+          pattern: '^[0-9]{1,19}$'
+          description: Draft the request was bound to; null for a creation.
+        requestedDraftStatus:
+          type: [string, 'null']
+          enum: [ACTIVE, PUBLISHED, REJECTED, null]
+          description: Current status of the requested draft; null for a creation.
+        currentDraftId:
+          type: [string, 'null']
+          pattern: '^[0-9]{1,19}$'
+          description: Active draft of the date now; null when there is none.
         currentDraftVersion:
-          type: integer
+          type: [integer, 'null']
           format: int64
+          description: Version of the active draft; null when there is none.
+        lastChange:
+          $ref: '#/components/schemas/LastChange'
         latestAiRevisionAt:
-          type: string
+          type: [string, 'null']
           format: date-time
-          description: Time of the latest AI revision, shown as "AI 更新于 …".
+          description: Time of the latest AI revision of the active draft, shown as "AI 更新于 …". Null when there is no active draft or it has no AI revision; never invented.

@@ -27,6 +27,10 @@ AFK：在一次性的最小工程（`assets/contract-probe/`，`target/`、`node
 
 结果严格区分 Verified、Unverified 与 Failed，不用 Fake Model，不凭生成器文档宣称兼容。任一项失败时继续寻找方案并标为技术阻塞，不取消 `Result<T>`、不退回独立 Java 包装类、不弱化命名规范（ADR 0012）；结论回写 [API 草案与 MCP 工具映射](15-api-draft.md) 与 ADR 0012 的 Unverified 项。
 
+## Comments
+
+- 2026-11-18 来自 [契约草案：dayplan、execution 与 dayreview](48-contract-dayplan-execution.md) 第一轮 Q10：新增规则 `planloom/security-responses`（每个 operation 声明 401 与 403）与反向用例 `/api/d`；`bad-fixture.yaml` 现在触发 13 个错误，`redocly-bad-fixture.log` 已重新生成。下文「6 个错误」是本 ticket 结案时的数字。
+
 ## Answer
 
 2026-11-18 AFK 完成。探针工程 [contract-probe](../assets/contract-probe/)（结构与复现命令见其 README），版本按题目基线锁定：Java 25.0.4.1、Spring Boot 4.1.2、`openapi-generator-maven-plugin` 7.27.0、`jackson-databind-nullable` 0.2.13、`openapi-request-validator-mockmvc` 3.0.0、`orval` 8.48.0、`@tanstack/react-query` 5.107.1、`zod` 4.6.7、`typescript` 6.0.3、`@redocly/cli` 2.78.0、`@modelcontextprotocol/server` 2.4.0、Codex 0.169.0（npm 版本按官方 registry 安装）。证据文件：`probe-java-baseline.log`（调整序列化前）、`probe-java.log`（24 个 MockMvc 场景，每行含状态码、响应体与 validator 判定）、`web-runtime.log`（Orval 客户端对真实运行的 Spring 服务）、`redocly-bad-fixture.log`、`codex.jsonl` 与 `mcp-tool.log`。

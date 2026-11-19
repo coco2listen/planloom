@@ -42,6 +42,8 @@
 
 ## day-plan（34 张）
 
+> 2026-11-18 已由 [契约草案：dayplan、execution 与 dayreview](../../issues/48-contract-dayplan-execution.md) 落实。本节「待定」项已定（停止并开始为原子动作，标为已完成并确认任务完成为组合动作），operation 名称以 [dayplan-execution-dayreview.md](dayplan-execution-dayreview.md) 为准。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 日期工具栏、版本与状态计数、双轨时间轴、计划项行、右栏详情、计划外活动、「无正式计划」「作息未配置」「已冻结」「未来日期只开放备注」 | 页面聚合；须含作息未配置标记 | `getDayPlan` | `DayPlanVO` | 骨架已有（ticket 48） |
@@ -59,6 +61,8 @@
 
 ## day-draft（23 张）
 
+> 2026-11-18 已由 [契约草案：dayplan、execution 与 dayreview](../../issues/48-contract-dayplan-execution.md) 落实。本节「待定」项已定（停止并开始为原子动作，标为已完成并确认任务完成为组合动作），operation 名称以 [dayplan-execution-dayreview.md](dayplan-execution-dayreview.md) 为准。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 差异开关与摘要、Diff/Marker「类型 · 来源」、删除项原位显示、AI 理由、用户裁决标记、排程冲突卡片与「定位到计划项」、AI 取舍理由（容量快照、未安排的任务及原因） | 草稿聚合 | `getDraft` | `DraftVO` | 骨架已有（ticket 48） |
@@ -70,6 +74,8 @@
 
 ## day-review（23 张）
 
+> 2026-11-18 已由 [契约草案：dayplan、execution 与 dayreview](../../issues/48-contract-dayplan-execution.md) 落实。本节「待定」项已定（停止并开始为原子动作，标为已完成并确认任务完成为组合动作），operation 名称以 [dayplan-execution-dayreview.md](dayplan-execution-dayreview.md) 为准。
+
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
 | 复盘状态（未确认、已确认、确认后有更新）、待核对提醒、四口径概况、计划与实际对比、计划外活动、过去业务日、没有正式计划 | 复盘聚合 | `getDayReview` | `DayReviewVO` | 已规划（ticket 48） |
@@ -78,6 +84,8 @@
 | 计划外活动详情：确认任务完成、复习达标及其校验错误（早于到期、轮次颠倒、同轮重复）、承载达标时不能作废 | 动作与错误码 | `completeTask`、`confirmRepetitionRound`、`voidUnplannedActivity` | `Problem` | 已规划（ticket 49、50、48） |
 
 ## day-versions（8 张）
+
+> 2026-11-18 已由 [契约草案：dayplan、execution 与 dayreview](../../issues/48-contract-dayplan-execution.md) 落实。本节「待定」项已定（停止并开始为原子动作，标为已完成并确认任务完成为组合动作），operation 名称以 [dayplan-execution-dayreview.md](dayplan-execution-dayreview.md) 为准。
 
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|

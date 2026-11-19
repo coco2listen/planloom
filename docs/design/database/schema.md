@@ -473,25 +473,29 @@ erDiagram
 - `plan_item` 是稳定身份，永不删除；草稿修订（`draft_revision` + `draft_revision_item`）与正式计划版本（`plan_version` + `plan_version_item`）都是整份快照，表头与快照行不可改、不可删。
 - 计划项类型 `TASK`、`REVIEW`、`LIFE` 与任务、复习序列、轮次的组合由 `CHECK` 约束，复习序列属于该任务由复合外键 `(review_sequence_id, task_id)` 保证；活动标签分类与类型是否匹配、标签是否已停用、任务是否可排程由 Service 校验。
 - 快照行的开始时刻须落在所属业务日内，结束时刻可跨日界（跨午夜计划项按开始日期归属）。
-- 草稿：每个日期最多一份 `ACTIVE`、最多一份 `PUBLISHED`；`REJECTED` 可有多份；过期由业务日期派生。Plan Tomorrow 整份替换生成新修订，严格版本冲突。
+- 草稿：每个日期最多一份 `ACTIVE`、最多一份 `PUBLISHED`；`REJECTED` 可有多份；过期由业务日期派生。Plan Tomorrow 整份替换生成新修订，严格版本冲突。不同草稿的 `version` 可能相同，草稿写入同时绑定 `draft.id` 与 `version`，草稿 ID 不是当前活动草稿时拒绝（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 补充约束）；整份替换回传的计划项 ID 必须属于该草稿的修订，同一请求内不得重复。
 - 发布：同一事务中校验草稿版本、以最新业务状态重新校验排程冲突与作息、写 `business_day.published_at`（只能写一次）、创建 `day_plan` 与第 1 版、草稿转 `PUBLISHED`。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。AI 理由经 `day_plan.published_draft_revision_id` 从原草稿修订读取；发布后由 Web 新增的计划项没有 AI 理由。
 - 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
+- 计划时段的开始与结束是一个逻辑字段 `timeRange`：草稿差异、正式计划版本差异、同字段冲突与审计都以完整时段为单位比较，不拆成开始与结束分别判断（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第一轮 Q3）。
+- AI 容量快照：AI 修订（`replace_draft`）的写入事务中，后端按当时的有效作息、固定占用与任务类活动规则计算任务类可分配与已安排分钟，写入 `draft_revision.capacity_*`，不接受 AI 自报；剩余由读取时相减派生，可为负。作息未配置时 `capacity_status = 'SCHEDULE_NOT_CONFIGURED'` 且可分配为 NULL；三列皆 NULL 表示快照缺失，与真实的 0 区分。Web 修订不写快照（由 Service 保证，数据库不按渠道约束，Unverified），读取时沿用来源 AI 修订；修订不可改，之后的修改与作息变化不覆盖历史快照（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第一轮 Q5）。
 
 ### 4.5 执行事实、作废与清除
 
 - 执行层与计划层分离：`plan_item_execution` 有独立版本号，修改不产生计划版本。
 - 执行时段：属于计划项或计划外活动二者之一；业务日期等于承载记录的业务日期（复合外键），开始时刻落在该业务日内（触发器）；所有有效时段前闭后开、全局不重叠，同时最多一个运行中计时（触发器 + 部分唯一索引）。Service 在写事务内预检重叠，返回冲突时段。
 - 作废计划外活动：同一事务中作废其当时有效的全部时段并标 `void_source = 'ACTIVITY'`；恢复活动时只恢复 `ACTIVITY` 来源的时段，逐段重新经过重叠与运行中计时约束，任一冲突则整体失败；单独作废的时段（`SELF`）不被连带恢复；活动作废期间其时段不能单独恢复（触发器）。承载有效复习达标的活动须先撤销达标。已作废活动承载的处置意愿与执行事实不参与统计与规划。
-- 普通清除与永久删除是不同操作：估计进度、执行位置、问题的清除只是普通修改，保留 `field_revision`；处置意愿清除写 `cleared_at`，保留行与历史，不参与「最近一次有效处置意愿」；永久删除只针对执行备注、执行时段、计划外活动与快捷反馈（4.8）。
+- 普通清除与永久删除是不同操作：估计进度、执行位置、问题与执行备注的清除只是普通修改，保留 `field_revision`（执行备注的普通清除见 [契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第二轮 Q25；普通修改不能绕过作废记录的恢复规则，也不恢复已永久删除的内容）；处置意愿清除写 `cleared_at`，保留行与历史，不参与「最近一次有效处置意愿」；永久删除只针对执行备注、执行时段、计划外活动与快捷反馈（4.8）。
 - 「最近一次有效处置意愿」按承载记录的业务日期取最近、未清除、承载记录未作废的一条，不按修改时间。
+- 执行状态联动（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第二轮 Q22、Q23、Q34）：开始计时、为「未开始」的计划项补录或恢复有效时段时，同一事务内改为「进行中」并更新执行层版本与 `field_revision(field_name = 'status')`；「已完成」「未完成」只在用户明确恢复执行时随开始计时改为「进行中」，补录或恢复历史时段不改变它们。停止计时不改变执行状态。
+- 处置意愿的版本域是承载对象：计划项用 `plan_item_execution.version`，计划外活动用 `unplanned_activity.version`。写入、清除或重新设置处置意愿时，同一事务内承载对象版本加 1，并以承载对象为实体写 `field_revision(field_name = 'disposition')`；Web 与 MCP 共用该版本与冲突检测，清除后重建 `disposition` 行不丢失冲突检测。`disposition.version` 只用于历次记录。快捷反馈保留独立版本与生命周期（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第一轮 Q4）。
 
 ### 4.6 审计、同字段冲突与幂等（ADR 0011）
 
 - 每次逻辑写入一行 `operation_record`（渠道由服务端依据 MCP 令牌或 Web 同源校验判定；`client_label` 为 MCP 自报名称，只作标签）。与待确认变更的关联由 `pending_change.proposed_operation_id`、`resolved_operation_id` 表达。
 - 实体创建时为需要审计的非空初始业务字段各写一行 `field_revision`（`entity_version = 0`、`old_value = NULL`），之后每次业务字段变化各写一行；不记录 `version`、`created_at` 等内部字段，不写入凭据。系统生成的 JSON 引用其他实体时只存标识。
-- 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前值、拟写入值、当前版本、来源）。草稿整份替换任何版本变化都冲突。Web 对草稿单个计划项的修改不写 `field_revision`，改为按 `plan_item_id` 比较提交所基于的草稿修订与最新修订得出变化字段（与 `day-draft` 差异计算相同），再与本次提交字段取交集，交集为空则合并为新修订，非空则返回 `VERSION_CONFLICT`（[day-draft 状态变体](../../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md) 用户决定 3）。
-- 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；重放不重新执行写入，返回原状态码与资源当前表示，资源已永久删除时返回「资源已删除」；保留 30 天，服务启动时清理。
+- 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。草稿整份替换、发布与拒绝以整份草稿版本为前置条件，任何版本变化都返回 `DRAFT_CHANGED`，不按字段比较。Web 对草稿单个计划项的修改不写 `field_revision`，改为按 `plan_item_id` 比较提交所基于的草稿修订与最新修订得出变化字段（与 `day-draft` 差异计算相同），再与本次提交字段取交集，交集为空则合并为新修订，非空则返回 `VERSION_CONFLICT`（[day-draft 状态变体](../../../.scratch/planloom-clarify/issues/29-day-draft-state-variants.md) 用户决定 3）。
+- 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验；重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示；永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 第二轮 Q31）；永久删除后保留的幂等元数据不含被删内容；保留 30 天，服务启动时清理。
 
 ### 4.7 待确认变更
 
@@ -1197,7 +1201,7 @@ GROUP BY p.business_date;
 
 #### `draft_revision`
 
-草稿的一次修订（整份快照的表头），含 AI 说明；不可改、不可删。
+草稿的一次修订（整份快照的表头），含 AI 说明与 AI 写入时的容量快照；不可改、不可删。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1205,7 +1209,10 @@ GROUP BY p.business_date;
 | `draft_id` | INTEGER | 是 |  | 复合 FK → `draft(id, business_date)` |  |
 | `business_date` | TEXT | 是 |  | 复合 FK → `draft(id, business_date)` | 冗余业务日期，用于复合外键保证快照日期一致 |
 | `revision_no` | INTEGER | 是 |  | `CHECK revision_no >= 1` |  |
-| `ai_summary` | TEXT |  |  |  | AI 说明（容量差额等），无则为 NULL |
+| `ai_summary` | TEXT |  |  |  | AI 文字说明，无则为 NULL；容量数字见 `capacity_*` 列 |
+| `capacity_status` | TEXT |  |  | `CHECK capacity_status IN ('CONFIGURED', 'SCHEDULE_NOT_CONFIGURED')` | AI 修订写入时由后端计算的容量快照状态；NULL 表示快照缺失（Web 修订沿用来源 AI 修订） |
+| `capacity_allocatable_minutes` | INTEGER |  |  | `CHECK capacity_allocatable_minutes >= 0` | 任务类可分配分钟；作息未配置时为 NULL |
+| `capacity_scheduled_minutes` | INTEGER |  |  | `CHECK capacity_scheduled_minutes >= 0` | 已安排分钟；剩余 = 可分配 - 已安排，读取时派生，可为负 |
 | `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
 | `created_at` | INTEGER | 是 |  |  |  |
 
@@ -1214,6 +1221,7 @@ GROUP BY p.business_date;
 - `UNIQUE (draft_id, revision_no)`
 - `UNIQUE (id, business_date)`
 - `FOREIGN KEY (draft_id, business_date) REFERENCES draft (id, business_date) ON DELETE RESTRICT`
+- `CHECK ((capacity_status IS NULL AND capacity_allocatable_minutes IS NULL AND capacity_scheduled_minutes IS NULL) OR (capacity_status IS 'SCHEDULE_NOT_CONFIGURED' AND capacity_allocatable_minutes IS NULL AND capacity_scheduled_minutes IS NOT NULL) OR (capacity_status IS 'CONFIGURED' AND capacity_allocatable_minutes IS NOT NULL AND capacity_scheduled_minutes IS NOT NULL))`：快照缺失、作息未配置与已配置三种状态互斥
 - 触发器 `trg_draft_revision_immutable`：草稿修订表头不可改
 - 触发器 `trg_draft_revision_no_delete`：草稿修订不可删
 
@@ -1458,7 +1466,7 @@ GROUP BY p.business_date;
 
 #### `disposition`
 
-计划项或已关联任务的计划外活动上的处置意愿；普通清除设置 `cleared_at`，有效记录每个承载对象最多一条。
+计划项或已关联任务的计划外活动上的处置意愿；普通清除设置 `cleared_at`，有效记录每个承载对象最多一条。并发冲突按承载对象的版本与其 `field_revision(field_name = 'disposition')` 检测，本表 `version` 只用于历次记录（4.5）。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1776,6 +1784,8 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 | 06 Q3、Q18：时段按本地时刻定义，按业务日切分后连续无重叠无缺口 | 同上 | 本地时刻格式 | 切分与覆盖校验 | Service Unverified |
 | 第三轮 Q24：作息例外锚定与日界、时区变更 | `schedule_exception_slot` | 锚定部分唯一索引；锚定端无偏移；非锚定开始唯一 | 解析、覆盖校验与变更预览 | DB Verified；解析算法示意 Verified；Service Unverified |
 | 06 Q26：活动标签稳定标识、分类不变、已使用只能停用 | `activity_tag` | 改名、删除、分类触发器；外键阻断 | 新增安排不得用停用标签 | DB Verified；Service Unverified |
+| ticket 29 用户决定 4 / ticket 48 Q5：AI 容量快照 | `draft_revision` | `capacity_*` 三态互斥 CHECK；分钟非负；修订不可改 | AI 修订写入事务内计算，不接受 AI 自报；Web 修订沿用来源 AI 修订；剩余派生可为负 | DB Verified；Service Unverified |
+| ticket 48 Q4：处置意愿的版本域 | `disposition`、`plan_item_execution`、`unplanned_activity`、`field_revision` | 无新增约束 | 写入、清除、重设时承载对象版本加 1 并写 `field_revision(field_name = 'disposition')` | Service Unverified |
 | 06 Q26 / ticket 36：自定义标签颜色持久化 | `activity_tag` | `builtin_code`/`color_key` 互斥；十种颜色键 CHECK | 色板、色带与快照按 `color_key` 渲染 | DB Verified；Service Unverified |
 | 06 Q16：生活类标签「纳入计划与记录」与生活计划项 | `activity_tag`、快照表 | `include_in_plan` 仅生活类；`LIFE` 不带任务 | 生活计划项落在同标签作息时段内 | DB Verified；Service Unverified |
 | 06 Q5、Q26：规则范围（目标集合 × 日期区间），目标删除时移除并在集合变空时停用 | `rule`、`rule_goal` | 日期两端同空 `CHECK`；停用原因一致 | 同事务移除并停用 | DB Verified；Service Unverified |
@@ -1808,7 +1818,8 @@ HTML 快照的「包含备注与反馈」开关与最近成功、失败结果单
 **Verified（数据库级）**：
 
 - Flyway `12.4.0` + `sqlite-jdbc` `3.53.4.0` 经探针副本 `/setup` 加载完整 DDL：49 张表、73 个索引、33 个触发器，触发器体完整，`PRAGMA foreign_key_check` 为空，重叠触发器生效。
-- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 82 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）。
+  2026-11-18 新增的 `draft_revision.capacity_*` 列与 CHECK 已用同一锁定版本重新经 Flyway 加载：49 张表、73 个索引、33 个触发器，`PRAGMA foreign_key_check` 为空，三态 CHECK 拒绝非法组合。
+- `sqlite3` CLI `3.54.0` 运行 [constraints.sh](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh) 的 90 个场景：业务日连续（向前、向后）、只发布一次、区间不可改；作息例外不固化业务日、锚定唯一、单时段全天、锚定端不能带偏移、NULL 偏移的唯一性；活动标签改名、删除、分类与停用；跨目标、跨阶段引用；归属区间不重叠；草稿与快照约束；AI 容量快照三态与不可改；执行时段日期一致、作废来源、活动作废时不能单独恢复、按来源恢复；处置意愿清除后重建；复习达标唯一与日期一致；`PENDING` 唯一；复盘确认不可改；历史表不可改写；快照开始时刻在业务日内；作废时段阻止删除目标；多目标去重与当前版本口径；任务依赖、父子、阶段先后与决策依赖的递归 CTE（含批量形成的环与跨目标的环）。
 - `java.time` 执行的作息例外锚定解析示意 [exception-anchor.jsh](../../../.scratch/planloom-clarify/assets/schema-checks/exception-anchor.jsh)：只改时区、日界提前与推后通过；首段、末段无效与越界被检出；内部缺口、重叠、锚定位置错误、无效显式偏移被检出；单时段全天在改日界与时区后通过；夏令时开始日（23 小时，内部时刻落在 Gap）与结束日（25 小时，重复时刻用显式偏移区分）通过。这是算法示意，不是 Service 实现。
 - 第一轮：雪花 ID 存取、`Instant`/`LocalDate`/`LocalTime` 往返、空 `@Transactional` 即持有写锁、各数据源外键开启、约束违例经 Spring + MyBatis 后的异常形态。
 

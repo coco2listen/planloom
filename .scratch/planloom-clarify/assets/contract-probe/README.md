@@ -5,7 +5,7 @@
 - `openapi.yaml`：正式契约骨架 + 探针样例 operation（`listGoals`、`updateGoal`、`pauseGoal`、`archiveGoal`、`getNullableProbe`），`DraftVOResult.data` 改为可空引用。不写回正式契约。
 - `server/`：Spring Boot 4.1.2 + Java 25 + `openapi-generator-maven-plugin` 7.27.0；`settings.xml` 直连 Maven Central（本机全局 aliyun 镜像取不到插件）。
 - `node/`：Orval 8.48.0（Web `react-query` + fetch mutator、MCP `fetch` + `zod`）、TypeScript 6.0.3、MCP 适配探针 `src/mcp-server.ts`。
-- `redocly/`：Redocly 2.78.0 自定义规则 `plugin.mjs` 与反向对照 `bad-fixture.yaml`。
+- `redocly/`：Redocly 2.78.0 自定义规则 `plugin.mjs` 与反向对照 `bad-fixture.yaml`。2026-11-18 由 [契约草案：dayplan、execution 与 dayreview](../../issues/48-contract-dayplan-execution.md) 第一轮 Q10 增加 `planloom/security-responses`（每个 operation 声明 401 与 403）及对应反向用例 `/api/d`，`redocly-bad-fixture.log` 已按新夹具重新生成。
 - `tools/result-mappings.py`：由契约推导 `*Result` 的 `schemaMappings` 并与 `pom.xml` 比对（探针专用）。
 - 证据：`probe-java-baseline.log`（未调整序列化时）、`probe-java.log`、`web-runtime.log`、`redocly-bad-fixture.log`、`codex.jsonl` 与 `mcp-tool.log`。
 

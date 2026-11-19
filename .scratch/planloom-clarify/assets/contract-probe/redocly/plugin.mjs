@@ -22,6 +22,19 @@ function mcpSecurity() {
   };
 }
 
+// 任何请求都可能带无效 Bearer（401），也都经过 Host、Origin 等请求防护（403），每个 operation 都须声明（ticket 48 Q10）
+function securityResponses() {
+  return {
+    Operation: {
+      enter(op, ctx) {
+        for (const status of ['401', '403']) {
+          if (!op.responses?.[status]) ctx.report({ message: `Every operation must declare a ${status} response.`, location: ctx.location.child('responses') });
+        }
+      },
+    },
+  };
+}
+
 function resultWrapper() {
   return {
     Response: {
@@ -60,6 +73,7 @@ export default function planloomPlugin() {
     rules: {
       oas3: {
         'mcp-security': mcpSecurity,
+        'security-responses': securityResponses,
         'result-wrapper': resultWrapper,
         'nullable-ref-idiom': nullableRefIdiom,
       },

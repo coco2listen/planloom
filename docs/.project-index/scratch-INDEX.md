@@ -17,6 +17,7 @@
 
 ## `.scratch/planloom-clarify/assets/api-coverage/`
 
+- [dayplan、execution、dayreview 契约覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/dayplan-execution-dayreview.md)：day-plan、day-draft、day-review、day-versions 四页 88 张画板与 dayplan、execution、dayreview 契约 operation、DTO/VO 的逐项覆盖对照，含设计缺口、待对账事项与 ticket 15 Comments 的去向。
 - [前端设计与 API 初步覆盖对照](../../.scratch/planloom-clarify/assets/api-coverage/initial-coverage.md)：按 planloom.fig 全部页面画板逐页列出 UI 元素与交互对应的 operation、DTO/VO 与覆盖状态，汇总缺失字段与待定接口形态。
 
 ## `.scratch/planloom-clarify/assets/contract-probe/`

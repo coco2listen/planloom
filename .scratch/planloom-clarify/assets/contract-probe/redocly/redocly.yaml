@@ -4,5 +4,6 @@ extends:
   - recommended
 rules:
   planloom/mcp-security: error
+  planloom/security-responses: error
   planloom/result-wrapper: error
   planloom/nullable-ref-idiom: error

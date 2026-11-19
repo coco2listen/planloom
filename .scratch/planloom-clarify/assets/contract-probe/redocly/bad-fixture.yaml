@@ -52,6 +52,21 @@ paths:
                 $ref: '#/components/schemas/CVOResult'
         '400':
           description: bad
+  /api/d:
+    get:
+      operationId: getD
+      summary: 只声明 401，缺少 403；a、b、c 两者都缺
+      security:
+        - {}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AVOResult'
+        '401':
+          description: invalid token
 components:
   securitySchemes:
     mcpBearer:

@@ -14,3 +14,8 @@ Blocked by: 49
 - 来自 [API 草案与 MCP 工具映射](15-api-draft.md) 第二轮：工具 `get_effective_schedule`、`list_activity_tags`、`list_rules`、`create_rule`、`update_rule_text`、`change_rule_scope`、`disable_rule`、`enable_rule`、`list_due_repetitions`。
 - **强制执行规则（[API 草案与 MCP 工具映射](15-api-draft.md) 第三轮）**：本 ticket 以 [初步覆盖对照](../assets/api-coverage/initial-coverage.md) 中所属模块的行为起点，用 OpenPencil CLI 读取 `docs/design/frontend/planloom.fig` 中相关页面的全部画板（含状态变体与局部状态板），逐页做字段级与交互级对账：页面展示的字段、列表、详情与统计指标；按钮、菜单、表单、筛选、排序与搜索；弹窗、抽屉、确认预览与历史；加载、空白、错误、只读、冻结与冲突状态；数据刷新、版本冲突与操作权限。产出本模块的覆盖对照表（页面 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态），写入 `assets/api-coverage/<模块>.md` 并从 Answer 链接。优先复用已有 operation 与页面聚合读取，不为每个 UI 元素单独建接口；初步对照中标为「待定」的接口形态须提交用户确认；设计文件与已定稿业务规则冲突时列出画板、组件与冲突内容交用户确认，不擅自修改业务规则或设计。所有 operation 遵守 `Result<T>` 与 DTO/VO 命名（ADR 0012）。
 - **第四轮补充（[API 草案与 MCP 工具映射](15-api-draft.md) Q30 与验证边界）**：同一对象两个渠道可写字段不同时按渠道拆分 operation（不同 Method 或 Path、独立 DTO、`additionalProperties: false`、越权字段明确拒绝、共用 Service 与版本号）；渠道权限相同的 operation 继续共用。对账必须读取相关页面 ticket 的完整 Answer、实际画板、Components 与业务规则，不能只依据画板可见文字；初步对照中的「待定」项在本 ticket 逐项讨论。
+- 来自 [契约草案：dayplan、execution 与 dayreview](48-contract-dayplan-execution.md)（2026-11-18 结案）：
+  1. 复习达标的确认与撤销（`confirmRepetitionRound`、`undoRepetitionRound`）由本 ticket 提供，计划项与计划外活动的 `allowedActions` 已含 `CONFIRM_REVIEW_PASS`、`UNDO_REVIEW_PASS`（禁用原因 `LATER_ROUND_PASSED`）。读取字段见 `ReviewRoundVO`：轮次、到期日、锁定范围、完成标准、达标时间、同轮计划项。
+  2. day-review 的三种补确认拒绝（早于到期日、颠倒轮次顺序、同轮已达标）由本 ticket 定错误码。
+  3. day-plan 新增计划项与记录计划外活动依赖 `listActivityTags` 与 `listDueRepetitions`。
+  4. 遵守 ticket 48 的先例：`allowedActions`/`blockedActions`、401/403、`x-problem-codes` 与 `ProblemCode.x-status`，以及 `contract-checks.py`。

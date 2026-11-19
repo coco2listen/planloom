@@ -18,7 +18,7 @@ INSERT INTO task(id,name,created_at,updated_at) VALUES (301,'Other',0,0);
 INSERT INTO review_sequence(id,task_id,base_business_date,interval_days_1,interval_days_2,interval_days_3,interval_days_4,interval_days_5,created_at,updated_at) VALUES (500,300,'2026-11-14',1,3,7,14,30,0,0);
 INSERT INTO plan_item VALUES (700,'2026-11-15',0),(701,'2026-11-15',0);
 INSERT INTO draft(id,business_date,created_at,updated_at) VALUES (800,'2026-11-15',0,0);
-INSERT INTO draft_revision VALUES (900,800,'2026-11-15',1,NULL,1,0);
+INSERT INTO draft_revision VALUES (900,800,'2026-11-15',1,NULL,NULL,NULL,NULL,1,0);
 INSERT INTO unplanned_activity(id,business_date,name,activity_tag_id,task_id,created_at,updated_at) VALUES (750,'2026-11-14','读书',600,301,0,0);" || exit 1
 echo "== 作息例外与业务日"
 t "far-future exception without business_day ok" "INSERT INTO schedule_exception(id,business_date,created_at,updated_at) VALUES (1500,'2027-06-01',0,0); INSERT INTO schedule_exception_slot(id,schedule_exception_id,start_local,end_local,activity_tag_id) VALUES (1,1500,'2027-06-01T04:00','2027-06-02T04:00',601); SELECT 'ok';" 
@@ -54,6 +54,14 @@ t "second active draft rejected" "INSERT INTO draft(id,business_date,created_at,
 t "review item with mismatched task rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',301,500,1,600,1763200000000,1763203600000,NULL);"
 t "LIFE item with task rejected" "INSERT INTO draft_revision_item VALUES (900,701,'2026-11-15','LIFE',300,NULL,NULL,601,1763200000000,1763203600000,NULL);"
 t "review item ok; snapshot delete rejected" "INSERT INTO draft_revision_item VALUES (900,700,'2026-11-15','REVIEW',300,500,1,600,1763200000000,1763203600000,'到期'); DELETE FROM draft_revision_item;"
+t "capacity snapshot CONFIGURED ok; remaining derived, may be negative" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (903,800,'2026-11-15',2,'CONFIGURED',120,180,1,0); SELECT capacity_allocatable_minutes - capacity_scheduled_minutes FROM draft_revision WHERE id=903;"
+t "capacity snapshot SCHEDULE_NOT_CONFIGURED with null allocatable ok" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (904,800,'2026-11-15',3,'SCHEDULE_NOT_CONFIGURED',NULL,0,1,0); SELECT 'ok';"
+t "SCHEDULE_NOT_CONFIGURED with allocatable rejected" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (905,800,'2026-11-15',4,'SCHEDULE_NOT_CONFIGURED',0,0,1,0);"
+t "CONFIGURED without allocatable rejected" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (905,800,'2026-11-15',4,'CONFIGURED',NULL,60,1,0);"
+t "capacity minutes without status rejected" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (905,800,'2026-11-15',4,NULL,0,0,1,0);"
+t "negative capacity minutes rejected" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (905,800,'2026-11-15',4,'CONFIGURED',-10,0,1,0);"
+t "unknown capacity status rejected" "INSERT INTO draft_revision(id,draft_id,business_date,revision_no,capacity_status,capacity_allocatable_minutes,capacity_scheduled_minutes,operation_id,created_at) VALUES (905,800,'2026-11-15',4,'UNKNOWN',60,0,1,0);"
+t "capacity snapshot overwrite rejected" "UPDATE draft_revision SET capacity_scheduled_minutes=0 WHERE id=903;"
 echo "== 执行"
 t "segment date mismatch rejected" "INSERT INTO execution_segment(id,plan_item_id,business_date,started_at,ended_at,created_at,updated_at) VALUES (1000,700,'2026-11-14',1763100000000,1763100600000,0,0);"
 t "segment ok" "INSERT INTO execution_segment(id,plan_item_id,business_date,started_at,ended_at,created_at,updated_at) VALUES (1001,700,'2026-11-15',1763200000000,1763203600000,0,0); SELECT 'ok';"
@@ -92,7 +100,7 @@ t "field_revision delete (purge) allowed" "DELETE FROM field_revision WHERE id=1
 t "operation_record update rejected" "UPDATE operation_record SET channel='MCP' WHERE id=1;"
 t "plan_version header update rejected" "UPDATE plan_version SET operation_id=1 WHERE id=960;"
 t "draft_revision header update rejected" "UPDATE draft_revision SET ai_summary='x' WHERE id=900;"
-t "draft item starting outside its business day rejected" "INSERT INTO plan_item VALUES (702,'2026-11-15',0); INSERT INTO draft(id,business_date,status,resolved_at,created_at,updated_at) VALUES (802,'2026-11-15','REJECTED',1,0,0); INSERT INTO draft_revision VALUES (902,802,'2026-11-15',1,NULL,1,0); INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763236800000,1763240400000,NULL);"
+t "draft item starting outside its business day rejected" "INSERT INTO plan_item VALUES (702,'2026-11-15',0); INSERT INTO draft(id,business_date,status,resolved_at,created_at,updated_at) VALUES (802,'2026-11-15','REJECTED',1,0,0); INSERT INTO draft_revision VALUES (902,802,'2026-11-15',1,NULL,NULL,NULL,NULL,1,0); INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763236800000,1763240400000,NULL);"
 t "cross-midnight item starting inside day, ending after day end ok" "INSERT INTO draft_revision_item VALUES (902,702,'2026-11-15','TASK',301,NULL,NULL,600,1763233200000,1763240400000,NULL); SELECT 'ok';"
 t "attribution_correction update rejected" "INSERT INTO attribution_correction VALUES (1,301,'2026-11-01','2026-11-14',100,NULL,1,1); UPDATE attribution_correction SET to_goal_id=101 WHERE id=1;"
 t "day_boundary_setting update rejected" "UPDATE day_boundary_setting SET boundary_time='02:00' WHERE id=10;"
