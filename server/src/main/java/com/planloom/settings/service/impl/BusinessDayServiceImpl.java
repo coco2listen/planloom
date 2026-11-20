@@ -52,7 +52,9 @@ public class BusinessDayServiceImpl implements BusinessDayService {
 
     @Override
     public LocalDate currentDate(Instant now) {
-        var existing = days.at(now.toEpochMilli());
+        long instant = now.toEpochMilli();
+        var existing = days.selectOne(Wrappers.<BusinessDay>lambdaQuery()
+                .le(BusinessDay::getStartAt, instant).gt(BusinessDay::getEndAt, instant));
         if (existing != null) {
             return LocalDate.parse(existing.getBusinessDate());
         }
@@ -97,12 +99,13 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     @Override
     @Transactional
     public Day fix(LocalDate date) {
-        var first = days.firstDate();
+        var first = days.selectOne(Wrappers.<BusinessDay>lambdaQuery()
+                .select(BusinessDay::getBusinessDate).orderByAsc(BusinessDay::getBusinessDate).last("LIMIT 1"));
         if (first == null) {
             return insert(calculated(date, configurations()));
         }
-        var earliest = LocalDate.parse(first);
-        var latest = LocalDate.parse(days.lastDate());
+        var earliest = LocalDate.parse(first.getBusinessDate());
+        var latest = lastFixedDate();
         if (!date.isBefore(earliest) && !date.isAfter(latest)) {
             return day(date);
         }
@@ -189,6 +192,12 @@ public class BusinessDayServiceImpl implements BusinessDayService {
         row.setDayBoundarySettingId(day.settingId());
         days.insert(row);
         return day;
+    }
+
+    LocalDate lastFixedDate() {
+        var last = days.selectOne(Wrappers.<BusinessDay>lambdaQuery()
+                .select(BusinessDay::getBusinessDate).orderByDesc(BusinessDay::getBusinessDate).last("LIMIT 1"));
+        return last == null ? null : LocalDate.parse(last.getBusinessDate());
     }
 
     List<DayBoundarySetting> configurations() {

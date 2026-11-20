@@ -5,6 +5,12 @@
   },
   "initial": {
     "status": 201,
+    "invalidInput": {
+      "sentRequests": 0,
+      "markedInvalid": "true"
+    },
+    "createRequests": 1,
+    "focusReturned": true,
     "activity": {
       "name": "临时工作",
       "actualSeconds": null,
@@ -140,5 +146,73 @@
       "text": "核对会议事项",
       "voided": false
     }
+  },
+  "layout": {
+    "short": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "initialAlignment": [
+          0,
+          0
+        ],
+        "stickyTops": [
+          16,
+          16
+        ],
+        "internalScroll": [
+          0,
+          0
+        ],
+        "horizontalMotion": [
+          0,
+          0
+        ]
+      },
+      {
+        "width": 1366,
+        "overflow": 0,
+        "initialAlignment": [
+          0,
+          0
+        ],
+        "stickyTops": [
+          16,
+          16
+        ],
+        "internalScroll": [
+          0,
+          0
+        ],
+        "horizontalMotion": [
+          0,
+          0
+        ]
+      }
+    ],
+    "long": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "exceedsViewport": true,
+        "stickyBottomGap": 16,
+        "reverseUpShift": 40,
+        "reverseDownShift": -20,
+        "returnUpTop": 16,
+        "internalScroll": 0,
+        "horizontalMotion": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0,
+        "exceedsViewport": true,
+        "stickyBottomGap": 16,
+        "reverseUpShift": 40,
+        "reverseDownShift": -20,
+        "returnUpTop": 16,
+        "internalScroll": 0,
+        "horizontalMotion": 0
+      }
+    ]
   }
 }

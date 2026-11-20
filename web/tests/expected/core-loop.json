@@ -6,6 +6,7 @@
     "matchingWorkspace": true,
     "sameProcess": true
   },
+  "effectiveScheduleDays": 31,
   "draft": {
     "status": 201,
     "identified": true,

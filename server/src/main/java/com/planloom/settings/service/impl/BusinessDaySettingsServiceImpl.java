@@ -102,11 +102,10 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
 
         var effectiveDate = today.plusDays(1);
         var delay = new BusinessDayChangeDelayVO(BusinessDayChangeDelayReason.CURRENT_DAY_STARTED);
-        String lastDate = days.lastDate();
-        if (lastDate != null && !LocalDate.parse(lastDate).isBefore(effectiveDate)) {
-            var last = LocalDate.parse(lastDate);
-            effectiveDate = last.plusDays(1);
-            int references = days.references(lastDate);
+        LocalDate lastDate = businessDays.lastFixedDate();
+        if (lastDate != null && !lastDate.isBefore(effectiveDate)) {
+            effectiveDate = lastDate.plusDays(1);
+            int references = days.references(lastDate.toString());
             var kinds = new ArrayList<BusinessDayFixingKind>();
             var all = BusinessDayFixingKind.values();
             for (int i = 0; i < all.length; i++) {
@@ -115,7 +114,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 }
             }
             delay = new BusinessDayChangeDelayVO(BusinessDayChangeDelayReason.BUSINESS_DAY_FIXED)
-                    .lastFixedDate(last).fixedBy(kinds);
+                    .lastFixedDate(lastDate).fixedBy(kinds);
         }
 
         var proposed = new ProposedBusinessDayConfigVO(boundary, zoneId, display(zoneId, now));

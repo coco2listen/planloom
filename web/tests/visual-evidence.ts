@@ -23,19 +23,27 @@ function compare(first: Image, second: Image) {
   return { pixels, image: PNG.sync.write(diff) }
 }
 
-export async function designEvidence(info: TestInfo, board: string, width: number, actual: Buffer) {
-  const label = board + '-' + width
-  const file = new URL('../../docs/design/frontend/exports/' + label + '.png', import.meta.url)
-  const reference = PNG.sync.read(await readFile(fileURLToPath(file)))
-  const result = compare(PNG.sync.read(actual), reference)
-  await info.attach(label + '-差异', { body: result.image, contentType: 'image/png' })
-  await info.attach(label + '-像素计数', {
-    body: JSON.stringify({ differingPixels: result.pixels, totalPixels: reference.width * reference.height }),
-    contentType: 'application/json',
-  })
+function belowTopBar(image: Image, top: number) {
+  const clipped = new PNG({ width: image.width, height: image.height - top });
+  image.data.copy(clipped.data, 0, top * image.width * 4);
+  return clipped;
 }
 
-export async function pixelCalibration(info: TestInfo, original: Buffer, repeat: Buffer, width: number) {
+export async function designEvidence(info: TestInfo, board: string, width: number, actual: Buffer, top = 0) {
+  const label = board + '-' + width
+  const file = new URL('../../docs/design/frontend/exports/' + label + '.png', import.meta.url)
+  const reference = belowTopBar(PNG.sync.read(await readFile(fileURLToPath(file))), top)
+  const result = compare(belowTopBar(PNG.sync.read(actual), top), reference)
+  await info.attach(label + '-差异', { body: result.image, contentType: 'image/png' })
+  const measurement = { differingPixels: result.pixels, totalPixels: reference.width * reference.height }
+  await info.attach(label + '-像素计数', {
+    body: JSON.stringify(measurement),
+    contentType: 'application/json',
+  })
+  return measurement
+}
+
+export async function pixelCalibration(info: TestInfo, original: Buffer, repeat: Buffer, width: number, toleratedPixels: number) {
   const first = PNG.sync.read(original)
   const shifted = new PNG(first)
   const bytesPerRow = first.width * 4
@@ -52,5 +60,5 @@ export async function pixelCalibration(info: TestInfo, original: Buffer, repeat:
     body: JSON.stringify({ repeat: repeated.pixels, shifted: shiftedResult.pixels }),
     contentType: 'application/json',
   })
-  return { repeatedPixels: repeated.pixels, onePixelShiftDetected: shiftedResult.pixels > repeated.pixels }
+  return { repeatedPixels: repeated.pixels, onePixelShiftDetected: shiftedResult.pixels > toleratedPixels }
 }

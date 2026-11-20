@@ -77,9 +77,17 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   await measure('作息', 'schedule')
 
   const shell = await data<AppShellVO>(await request.get(service.url + '/api/app-shell', web))
-  const nextDate = new Date(Date.parse(shell.currentBusinessDate! + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10)
+  const dateFromToday = (offset: number) => new Date(Date.parse(shell.currentBusinessDate! + 'T00:00:00Z')
+    + offset * 86_400_000).toISOString().slice(0, 10)
+  const nextDate = dateFromToday(1)
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const effective = await data<EffectiveScheduleVO>(await fetch(service.url + '/api/schedule/effective?' + new URLSearchParams({ from: nextDate, to: nextDate }), { headers: bearer }))
+  const query = new URLSearchParams({ from: nextDate, to: dateFromToday(31) })
+  const scheduleReadStarted = performance.now()
+  const effective = await data<EffectiveScheduleVO>(await fetch(service.url + '/api/schedule/effective?' + query, { headers: bearer }))
+  await info.attach('31 天有效作息读取实测', {
+    body: JSON.stringify({ days: effective.days.length, elapsedMs: performance.now() - scheduleReadStarted }),
+    contentType: 'application/json',
+  })
   const schedule = effective.days[0]
   const slot = schedule?.slots.find(candidate => candidate.activityTag.category === 'LIFE' && candidate.activityTag.name === '用餐')
   if (!slot) throw new Error('下一业务日期的示例周模板缺少用餐时段')
@@ -185,6 +193,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
       matchingWorkspace: space.location.path === service.workspace,
       sameProcess: before.pid === service.pid && after.pid === service.pid,
     },
+    effectiveScheduleDays: effective.days.length,
     draft: {
       status: created.status,
       identified: Boolean(draft.draftId),

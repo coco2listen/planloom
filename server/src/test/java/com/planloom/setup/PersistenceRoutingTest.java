@@ -3,6 +3,7 @@ package com.planloom.setup;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.planloom.config.RoutingDataSource;
+import com.planloom.config.SqliteDataSources;
 import com.planloom.generated.model.SetupStatus;
 import com.planloom.generated.model.StartSetupDTO;
 import com.planloom.setup.service.SetupService;
@@ -10,10 +11,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.sqlite.SQLiteConfig;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -66,29 +72,81 @@ class PersistenceRoutingTest {
         observed.put("write.query_only", write.execute(status -> query("PRAGMA query_only")));
         observed.put("write.foreign_keys", write.execute(status -> query("PRAGMA foreign_keys")));
 
-        try (var blocker = DriverManager.getConnection("jdbc:sqlite:" + workspace.resolve("planloom.db"));
-             var statement = blocker.createStatement()) {
-            statement.execute("BEGIN IMMEDIATE");
-            int blocked = 0;
-            for (int index = 0; index < 5; index++) {
-                try {
-                    write.execute(status -> query("SELECT 1"));
-                } catch (TransactionException e) {
-                    if (sqliteCode(e) == 5) {
-                        blocked++;
-                    }
-                }
-            }
-            observed.put("blocked.at_begin", blocked);
-            observed.put("blocked.read_tag_count", read.execute(status -> query("SELECT COUNT(*) FROM activity_tag")));
-            statement.execute("ROLLBACK");
+        var migration = SqliteDataSources.writable(workspace.resolve("planloom.db"), SQLiteConfig.TransactionMode.DEFERRED);
+        try (var connection = migration.getConnection();
+             var statement = connection.createStatement();
+             var flag = statement.executeQuery("PRAGMA foreign_keys")) {
+            observed.put("migration.foreign_keys", flag.next() ? flag.getInt(1) : -1);
         }
+
+        var writeOpened = new CountDownLatch(1);
+        var endWrite = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(4)) {
+            var held = workers.submit(() -> write.execute(status -> {
+                int changed = update("UPDATE schedule_setting SET focus_minutes = 53 WHERE id=1");
+                writeOpened.countDown();
+                await(endWrite);
+                return changed;
+            }));
+            try {
+                await(writeOpened);
+                var contending = new ArrayList<Future<Integer>>();
+                for (int index = 0; index < 6; index++) {
+                    contending.add(workers.submit(() -> {
+                        try {
+                            write.execute(status -> update("UPDATE schedule_setting SET focus_minutes = 71 WHERE id=1"));
+                            return 0;
+                        } catch (TransactionException e) {
+                            return sqliteCode(e);
+                        }
+                    }));
+                }
+                var sqliteCodes = new ArrayList<Integer>();
+                for (var result : contending) {
+                    sqliteCodes.add(result.get(10, TimeUnit.SECONDS));
+                }
+                observed.put("blocked.sqlite_codes", sqliteCodes);
+                observed.put("blocked.read_tag_count", read.execute(status -> query("SELECT COUNT(*) FROM activity_tag")));
+                observed.put("blocked.focus_minutes", read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
+            } finally {
+                endWrite.countDown();
+            }
+            observed.put("long_transaction.write", held.get(10, TimeUnit.SECONDS));
+        }
+        observed.put("long_transaction.focus_minutes", read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
         observed.put("recovery.write", write.execute(status -> update("UPDATE schedule_setting SET focus_minutes = 55 WHERE id = 1")));
         observed.put("recovery.focus_minutes", read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
+        try {
+            write.execute(status -> {
+                update("UPDATE schedule_setting SET focus_minutes = 72 WHERE id=1");
+                update("""
+                        INSERT INTO activity_tag (id,name,category,color_key,created_at,updated_at)
+                        SELECT -1,name,category,'study',created_at,updated_at FROM activity_tag WHERE id =
+                            (SELECT MIN(id) FROM activity_tag)
+                        """);
+                return null;
+            });
+            observed.put("constraint.sqlite_code", 0);
+        } catch (IllegalStateException error) {
+            observed.put("constraint.sqlite_code", sqliteCode(error));
+        }
+        observed.put("constraint.focus_minutes", read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
+        observed.put("constraint.activity_tags", read.execute(status -> query("SELECT COUNT(*) FROM activity_tag")));
         String projection = observed.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue())
                 .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
         try (var expected = new ClassPathResource("expect/persistence-routing.snap").getInputStream()) {
             assertThat(projection).isEqualTo(new String(expected.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(20, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out while holding SQLite write transaction");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
         }
     }
 

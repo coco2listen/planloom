@@ -1,4 +1,8 @@
 {
+  "keyboard": {
+    "focusInside": true,
+    "focusReturned": true
+  },
   "preview": [
     200,
     true,

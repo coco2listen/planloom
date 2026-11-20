@@ -6,6 +6,7 @@ import com.atlassian.oai.validator.report.ValidationReport;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@DirtiesContext
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ExecutionContractTest {
     private static final String HOST = "127.0.0.1:18094";
     private static final String DAY = "/api/days/2026-11-19";
@@ -50,6 +51,7 @@ class ExecutionContractTest {
 
     @TempDir
     static Path isolated;
+    private static Path home;
     @Autowired
     private MockMvc mvc;
     @Autowired
@@ -58,9 +60,10 @@ class ExecutionContractTest {
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry properties) throws Exception {
-        Files.writeString(isolated.resolve("config.json"), "{\"port\":18094}");
+        home = Files.createTempDirectory(isolated, "app-");
+        Files.writeString(home.resolve("config.json"), "{\"port\":18094}");
         clock("12:00:00");
-        properties.add("PLANLOOM_HOME", isolated::toString);
+        properties.add("PLANLOOM_HOME", home::toString);
     }
 
     @Test
@@ -69,9 +72,8 @@ class ExecutionContractTest {
                 .createForSpecificationUrl(new ClassPathResource("openapi.yaml").getURL().toExternalForm())
                 .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
                 .build();
-        initializeWorkspace();
-        String tag = request(get("/api/activity-tags"), "/api/activity-tags").body().path("data").path("items")
-                .get(0).path("activityTagId").asString();
+        initializeWorkspace("UTC");
+        String tag = firstTag();
         String alphaBody = activityInput("甲", tag, "");
         var alpha = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "alpha", alphaBody);
         String alphaId = alpha.body().path("data").path("unplannedActivityId").asString();
@@ -91,8 +93,17 @@ class ExecutionContractTest {
                 "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + alphaTimer + "\"}");
         var current = day().path("runningTimer");
         clock("13:00:00");
-        var switched = send(post(ACTIVITY + betaId + "/timer"), ACTIVITY + betaId + "/timer", "switch",
-                "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + alphaTimer + "\"}");
+        String betaTimerPath = ACTIVITY + betaId + "/timer";
+        String switchBody = "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + alphaTimer + "\"}";
+        executeOnIsolatedDatabase("""
+                CREATE TRIGGER test_reject_new_timer BEFORE INSERT ON execution_segment
+                WHEN NEW.unplanned_activity_id = %s AND NEW.ended_at IS NULL
+                BEGIN SELECT RAISE(ABORT, 'SEGMENT_OVERLAP'); END
+                """.formatted(Long.parseLong(betaId)));
+        var switchRolledBack = send(post(betaTimerPath), betaTimerPath, "switch", switchBody);
+        var afterSwitchFailure = day();
+        executeOnIsolatedDatabase("DROP TRIGGER test_reject_new_timer");
+        var switched = send(post(betaTimerPath), betaTimerPath, "switch", switchBody);
         String betaTimer = switched.body().path("data").path("segmentId").asString();
 
         clock("14:00:00");
@@ -114,8 +125,16 @@ class ExecutionContractTest {
                 "{\"baseVersion\":1}");
         var afterFailure = findActivity(day(), betaId);
         send(post(SEGMENT + conflictSegment + "/void"), SEGMENT + conflictSegment + "/void", "remove-conflict", ZERO);
-        var restored = send(post(ACTIVITY + betaId + "/restore"), ACTIVITY + betaId + "/restore", "restored",
-                "{\"baseVersion\":1}");
+        executeOnIsolatedDatabase("""
+                CREATE TRIGGER test_reject_segment_restore BEFORE UPDATE OF voided_at ON execution_segment
+                WHEN OLD.id = %s AND NEW.voided_at IS NULL
+                BEGIN SELECT RAISE(ABORT, 'SEGMENT_OVERLAP'); END
+                """.formatted(Long.parseLong(betaTimer)));
+        String restorePath = ACTIVITY + betaId + "/restore";
+        var restoreRolledBack = send(post(restorePath), restorePath, "restored", "{\"baseVersion\":1}");
+        var afterRestoreFailure = findActivity(day(), betaId);
+        executeOnIsolatedDatabase("DROP TRIGGER test_reject_segment_restore");
+        var restored = send(post(restorePath), restorePath, "restored", "{\"baseVersion\":1}");
 
         List<Integer> concurrentStatuses;
         try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -180,6 +199,10 @@ class ExecutionContractTest {
         projection.put("rejectedSwitch", List.of(refused.status(), refused.body().path("code").asString(),
                 current.path("segmentId").asString().equals(alphaTimer)));
         projection.put("missingTarget", List.of(wrongTarget.status(), wrongTarget.body().path("code").asString()));
+        var unchangedRunning = afterSwitchFailure.path("runningTimer");
+        projection.put("switchStorageRollback", List.of(switchRolledBack.status(), switchRolledBack.body().path("code").asString(),
+                unchangedRunning.path("segmentId").asString().equals(alphaTimer), unchangedRunning.path("version").asLong(),
+                findActivity(afterSwitchFailure, betaId).path("segments").size()));
         projection.put("successfulSwitch", List.of(switched.status(), stopped.status(),
                 alphaAfter.path("segments").path(0).path("endedAt").asString().equals(switched.body().path("data").path("startedAt").asString()),
                 alphaAfter.path("actualSeconds").asInt()));
@@ -191,6 +214,9 @@ class ExecutionContractTest {
         projection.put("failedRestore", List.of(restoreFailed.status(), restoreFailed.body().path("code").asString(),
                 restoreFailed.body().path("segmentConflicts").path(0).path("ownerName").asString(),
                 sources(afterFailure), afterFailure.path("voided").asBoolean()));
+        projection.put("restoreStorageRollback", List.of(restoreRolledBack.status(), restoreRolledBack.body().path("code").asString(),
+                afterRestoreFailure.path("version").asLong(), afterRestoreFailure.path("voided").asBoolean(),
+                sources(afterRestoreFailure)));
         projection.put("restored", List.of(restored.status(), sources(restored.body().path("data")),
                 restored.body().path("data").path("actualSeconds").asInt()));
 
@@ -217,10 +243,12 @@ class ExecutionContractTest {
                   "start":[201,201,true],
                   "rejectedSwitch":[409,"RUNNING_TIMER_CHANGED",true],
                   "missingTarget":[404,"NOT_FOUND"],
+                  "switchStorageRollback":[409,"SEGMENT_OVERLAP",true,0,1],
                   "successfulSwitch":[201,200,true,3563],
                   "preciseEndpoint":[200,"2026-11-19T12:00:37Z","2026-11-19T12:59:00Z"],
                   "void":[200,200,["SELF","ACTIVITY"]],
                   "failedRestore":[409,"SEGMENT_OVERLAP","丙",["SELF","ACTIVITY"],true],
+                  "restoreStorageRollback":[409,"SEGMENT_OVERLAP",1,true,["SELF","ACTIVITY"]],
                   "restored":[200,["SELF","ACTIVE"],3600],
                   "concurrentStarts":[201,409],
                   "noteWrites":[200,409,200,409,200,200],
@@ -232,16 +260,74 @@ class ExecutionContractTest {
                 """));
     }
 
-    private void initializeWorkspace() throws Exception {
+    @Test
+    void localTimeResolutionDistinguishesBothSidesOfDstOverlap() throws Exception {
+        validator = OpenApiInteractionValidator
+                .createForSpecificationUrl(new ClassPathResource("openapi.yaml").getURL().toExternalForm())
+                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
+                .build();
+        initializeWorkspace("America/New_York");
+        String tag = firstTag();
+        String fallDay = "/api/days/2026-10-31/unplanned-activities";
+        String springDay = "/api/days/2026-03-07/unplanned-activities";
+        var earlier = send(post(fallDay), fallDay, "earlier", activityInput("较早偏移", tag, """
+                ,"timeRange":{"start":{"local":"2026-11-01T01:20"},"end":{"local":"2026-11-01T01:40"}}
+                """));
+        var later = send(post(fallDay), fallDay, "later", activityInput("较晚偏移", tag, """
+                ,"timeRange":{"start":{"local":"2026-11-01T01:20","offsetMinutes":-300},
+                              "end":{"local":"2026-11-01T01:40","offsetMinutes":-300}}
+                """));
+        var incorrect = send(post(fallDay), fallDay, "incorrect", activityInput("无效偏移", tag, """
+                ,"timeRange":{"start":{"local":"2026-11-01T01:20","offsetMinutes":-360},"end":{"local":"2026-11-01T01:40"}}
+                """));
+        var gap = send(post(springDay), springDay, "gap", activityInput("夏令时缺口", tag, """
+                ,"timeRange":{"start":{"local":"2026-03-08T02:20"},"end":{"local":"2026-03-08T03:00"}}
+                """));
+        var aggregatePath = "/api/days/2026-10-31";
+        var aggregate = request(get(aggregatePath), aggregatePath).body().path("data").path("unplannedActivities");
+        JsonNode earlierSegment = earlier.body().path("data").path("segments").path(0);
+        JsonNode laterSegment = later.body().path("data").path("segments").path(0);
+        var projection = List.of(
+                List.of(earlier.status(), earlierSegment.path("startedAt").asString(), earlierSegment.path("endedAt").asString()),
+                List.of(later.status(), laterSegment.path("startedAt").asString(), laterSegment.path("endedAt").asString()),
+                List.of(incorrect.status(), incorrect.body().path("code").asString()),
+                List.of(gap.status(), gap.body().path("code").asString()),
+                aggregate.size());
+        assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree("""
+                [[201,"2026-11-01T05:20:00Z","2026-11-01T05:40:00Z"],
+                 [201,"2026-11-01T06:20:00Z","2026-11-01T06:40:00Z"],
+                 [422,"INVALID_LOCAL_TIME"],
+                 [422,"INVALID_LOCAL_TIME"],
+                 2]
+                """));
+    }
+
+    private String firstTag() throws Exception {
+        String path = "/api/activity-tags";
+        return request(get(path), path).body().path("data").path("items").path(0).path("activityTagId").asString();
+    }
+
+    private static void executeOnIsolatedDatabase(String sql) throws Exception {
+        Path database = home.resolve("workspace").resolve("planloom.db");
+        if (!Files.isRegularFile(database)) {
+            throw new IllegalStateException("测试规划空间数据库不存在");
+        }
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.executeUpdate(sql);
+        }
+    }
+
+    private void initializeWorkspace(String zone) throws Exception {
         var begin = mvc.perform(get("/api/setup").servletPath("/api/setup").header("Host", HOST)
                 .header("Origin", "http://" + HOST)).andReturn();
         csrf = begin.getResponse().getCookie("XSRF-TOKEN");
         if (csrf == null) {
             throw new IllegalStateException("初始化页面没有发放 CSRF Cookie");
         }
-        var workspace = Files.createDirectory(isolated.resolve("workspace"));
+        var workspace = Files.createDirectory(home.resolve("workspace"));
         var payload = json.writeValueAsString(Map.of("name", "执行测试", "location", workspace.toString(),
-                "zoneId", "UTC", "boundaryTime", "04:00"));
+                "zoneId", zone, "boundaryTime", "04:00"));
         var started = send(post("/api/setup"), "/api/setup", "setup", payload);
         if (started.status() != 200) {
             throw new IllegalStateException("初始化请求失败 " + started.body());
@@ -289,7 +375,7 @@ class ExecutionContractTest {
     }
 
     private static void clock(String time) throws Exception {
-        Files.writeString(isolated.resolve("test-clock.json"),
+        Files.writeString(home.resolve("test-clock.json"),
                 "{\"mode\":\"FIXED\",\"instant\":\"2026-11-19T" + time + "Z\"}");
     }
 

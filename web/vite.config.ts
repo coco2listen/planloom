@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 const backend = new URL(process.env.PLANLOOM_DEV_API ?? 'http://127.0.0.1:18080');
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwind()],
   server: {
     host: '127.0.0.1',

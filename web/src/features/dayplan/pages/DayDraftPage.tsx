@@ -1,8 +1,10 @@
+import { Pencil, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import * as api from '../../../api/generated/endpoints';
+import { CreateDraftItemDTO, PublishDraftDTO, RejectDraftDTO, rejectDraftDTOReasonMax, UpdateDraftItemDTO } from '../../../api/generated/validation';
 import type { DraftChangeKind, DraftItemField, DraftItemVO } from '../../../api/generated/model';
-import { DayDialog, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
+import { DayDialog, DayTextarea, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
@@ -57,15 +59,15 @@ export function DayDraftPage({ date }: { date: string }) {
           end={item ? formatLocal(item.timeRange.endAt, zone) : undefined} />
       </>,
       submit: (data, key) => {
-        const activityTagId = String(data.get('activityTagId'));
+        const activityTagId = data.activityTagId;
         const timeRange = readRange(data, item?.timeRange, zone);
-        if (!item) return api.createDraftItem(draft.draftId, { baseDraftVersion, kind: 'LIFE', activityTagId, timeRange }, requestOptions(key));
+        if (!item) return api.createDraftItem(draft.draftId, CreateDraftItemDTO.parse({ baseDraftVersion, kind: 'LIFE', activityTagId, timeRange }), requestOptions(key));
         const changedTag = activityTagId !== item.activityTag.activityTagId;
         const changedTime = timeRange.start.local !== formatLocal(item.timeRange.startAt, zone)
           || timeRange.end.local !== formatLocal(item.timeRange.endAt, zone);
-        return api.updateDraftItem(draft.draftId, item.planItemId, {
+        return api.updateDraftItem(draft.draftId, item.planItemId, UpdateDraftItemDTO.parse({
           baseDraftVersion, ...(changedTag ? { activityTagId } : {}), ...(changedTime ? { timeRange } : {}),
-        }, requestOptions(key));
+        }), requestOptions(key));
       },
       resolveConflict: async (problem) => {
         await refresh();
@@ -83,9 +85,9 @@ export function DayDraftPage({ date }: { date: string }) {
       title: publish ? '发布为正式计划' : '拒绝草稿',
       submitLabel: publish ? '确认发布' : '确认拒绝', danger: !publish,
       content: publish ? <p>将 {date} 的草稿发布为正式计划。</p>
-        : <label>拒绝原因（选填）<textarea name="reason" maxLength={1000} /></label>,
-      submit: (data, key) => publish ? api.publishDraft(draft.draftId, { baseDraftVersion }, requestOptions(key))
-        : api.rejectDraft(draft.draftId, { baseDraftVersion, reason: String(data.get('reason') ?? '').trim() || null }, requestOptions(key)),
+        : <DayTextarea label="拒绝原因（选填）" name="reason" maxLength={rejectDraftDTOReasonMax} />,
+      submit: (data, key) => publish ? api.publishDraft(draft.draftId, PublishDraftDTO.parse({ baseDraftVersion }), requestOptions(key))
+        : api.rejectDraft(draft.draftId, RejectDraftDTO.parse({ baseDraftVersion, reason: data.reason?.trim() || null }), requestOptions(key)),
       afterSave: returnToPlan,
     });
   }
@@ -146,12 +148,12 @@ export function DayDraftPage({ date }: { date: string }) {
               </div>
               {!removed && <div className="day-actions">
                 {item.kind === 'LIFE' && item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
-                  disabled={draftRead.isError} onClick={() => edit(item)}>修改</button>}
-                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} disabled={draftRead.isError} onClick={() => setForm({
+                  className="day-item-icon" title="修改" disabled={draftRead.isError} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
+                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError} onClick={() => setForm({
                   title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
                   submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
                     { baseDraftVersion: draft.draftVersion }, requestOptions(key)),
-                })}>删除</button>}
+                })}><Trash2 aria-hidden size={16} /></button>}
               </div>}
             </article>)}
             {!draft.items.length && <p className="muted">草稿还没有计划项。</p>}

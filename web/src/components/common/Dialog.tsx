@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
 
 export function Dialog({ title, close, children, busy = false }: {
   title: string;
@@ -6,24 +7,20 @@ export function Dialog({ title, close, children, busy = false }: {
   children: ReactNode;
   busy?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const trigger = useRef<Element | null>(null);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    const trigger = document.activeElement;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-    };
-  }, []);
-
-  return <dialog ref={ref} className="panel app-dialog" aria-labelledby={titleId}
-    onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
-    <div className="stack">
-      <h2 id={titleId} className="section-title">{title}</h2>
-      {children}
-    </div>
-  </dialog>;
+  return <DialogRoot open onOpenChange={(open) => { if (!open && !busy) close(); }}>
+    <DialogContent showCloseButton={false} aria-describedby={undefined}
+      onOpenAutoFocus={() => { trigger.current = document.activeElement; }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (trigger.current instanceof HTMLElement && trigger.current.isConnected) trigger.current.focus();
+      }}
+      onInteractOutside={(event) => event.preventDefault()}>
+      <div className="stack">
+        <DialogTitle>{title}</DialogTitle>
+        {children}
+      </div>
+    </DialogContent>
+  </DialogRoot>;
 }

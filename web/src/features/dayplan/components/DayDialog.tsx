@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { FormProvider, useForm, useFormContext } from 'react-hook-form';
+import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
 import type { ActivityTagVO, LocalDateTimeDTO, Problem, TimeRange, TimeRangeDTO } from '../../../api/generated/model';
 import { ProblemError, TransportError } from '../../../lib/http';
@@ -13,12 +15,25 @@ export function errorMessage(error: unknown) {
     : error instanceof Error ? error.message : '操作失败，请重试。';
 }
 
+type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start', string>>;
+type DayFieldName = keyof DayFields;
+
+function inputName(path: PropertyKey[]): DayFieldName | undefined {
+  const field = path[0];
+  if (field === 'timeRange') {
+    if (path[1] === 'start' || path[1] === 'end') return path[1];
+  }
+  if (field === 'endedAt') return 'end';
+  if (field === 'activityTagId' || field === 'name' || field === 'note' || field === 'reason') return field;
+  return undefined;
+}
+
 export type DayForm = {
   title: string;
   submitLabel: string;
   danger?: boolean;
   content?: ReactNode;
-  submit: (data: FormData, key: string) => Promise<unknown>;
+  submit: (data: DayFields, key: string) => Promise<unknown>;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   afterSave?: () => void;
   initialError?: unknown;
@@ -32,11 +47,11 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   zone: string;
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
-  const form = useRef<HTMLFormElement>(null);
+  const form = useForm<DayFields>();
   const busy = useRef(false);
-  const retry = useRef<{ data: FormData; key: string; signature: string } | null>(
+  const retry = useRef<{ data: DayFields; key: string; signature: string } | null>(
     action.retryKey && action.initialError instanceof TransportError && action.initialError.uncertain
-      ? { data: new FormData(), key: action.retryKey, signature: '[]' } : null,
+      ? { data: {}, key: action.retryKey, signature: '{}' } : null,
   );
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -47,25 +62,15 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
 
-  useEffect(() => {
-    for (const name of ['start', 'end']) {
-      const field = form.current?.querySelector(`input[name="${name}"]`);
-      if (segmentOverlap) field?.setAttribute('aria-invalid', 'true');
-      else field?.removeAttribute('aria-invalid');
-    }
-  }, [segmentOverlap]);
-
   function cancel() {
     if (busy.current) return;
     if (dirty && !discard) setDiscard(true);
     else close();
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(input: DayFields) {
     if (busy.current || (retry.current && !readBack)) return;
-    const input = new FormData(event.currentTarget);
-    const signature = JSON.stringify([...input.entries()]);
+    const signature = JSON.stringify(input);
     const request = retry.current?.signature === signature ? retry.current : { data: input, key: crypto.randomUUID(), signature };
     busy.current = true;
     setSaving(true);
@@ -83,7 +88,15 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       } else {
         retry.current = null;
       }
-      setError(cause);
+      if (cause instanceof ZodError) {
+        for (const issue of cause.issues) {
+          const field = inputName(issue.path);
+          if (field) form.setError(field, { type: 'contract', message: '输入格式或长度无效' });
+        }
+        setError(new Error('请检查输入格式与长度。'));
+      } else {
+        setError(cause);
+      }
     } finally {
       busy.current = false;
       setSaving(false);
@@ -126,7 +139,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const draftChanged = problem?.code === 'DRAFT_CHANGED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
   return <Dialog title={action.title} close={cancel} busy={saving}>
-    <form className="day-dialog-form" ref={form} onSubmit={(event) => void submit(event)}
+    <FormProvider {...form}>
+    <form className="day-dialog-form" data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
       onChange={() => { setDirty(true); setDiscard(false); }}>
       {action.content}
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
@@ -166,22 +180,41 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         </button>
       </footer>
     </form>
+    </FormProvider>
   </Dialog>;
 }
 
 export function TagField({ tags, value }: { tags: ActivityTagVO[]; value?: string }) {
+  const { register, formState } = useFormContext<DayFields>();
   return <label>活动标签
-    <select aria-label="活动标签" name="activityTagId" required defaultValue={value ?? ''}>
+    <select aria-label="活动标签" aria-invalid={!!formState.errors.activityTagId}
+      {...register('activityTagId')} required defaultValue={value ?? ''}>
       <option value="" disabled>请选择活动标签</option>
       {tags.map((tag) => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
     </select>
   </label>;
 }
 
+export function DayInput({ label, name, ...props }: Omit<ComponentProps<'input'>, 'name'> & {
+  label: string;
+  name: DayFieldName;
+}) {
+  const { register, formState } = useFormContext<DayFields>();
+  return <label>{label}<input {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+}
+
+export function DayTextarea({ label, name, ...props }: Omit<ComponentProps<'textarea'>, 'name'> & {
+  label: string;
+  name: DayFieldName;
+}) {
+  const { register, formState } = useFormContext<DayFields>();
+  return <label>{label}<textarea {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+}
+
 export function RangeFields({ start, end, required = true }: { start?: string; end?: string; required?: boolean }) {
   return <>
-    <label>开始时刻<input name="start" type="datetime-local" required={required} defaultValue={start} /></label>
-    <label>结束时刻<input name="end" type="datetime-local" required={required} defaultValue={end} /></label>
+    <DayInput label="开始时刻" name="start" type="datetime-local" required={required} defaultValue={start} />
+    <DayInput label="结束时刻" name="end" type="datetime-local" required={required} defaultValue={end} />
   </>;
 }
 
@@ -191,9 +224,8 @@ function timeInput(local: string, instant?: string, zone?: string): LocalDateTim
   return { local, offsetMinutes };
 }
 
-export function readRange(data: FormData, original?: TimeRange, zone?: string): TimeRangeDTO {
-  const start = String(data.get('start') ?? '');
-  const end = String(data.get('end') ?? '');
+export function readRange(data: DayFields, original?: TimeRange, zone?: string): TimeRangeDTO {
+  const { start, end } = data;
   if (!start || !end) throw new Error('请填写完整的起止时刻。');
   return { start: timeInput(start, original?.startAt, zone), end: timeInput(end, original?.endAt, zone) };
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.schedule.mapper.ScheduleSettingMapper">
+  <select id="repetitionDefaults" resultType="com.planloom.generated.model.RepetitionSettingsVO">
+    SELECT version, interval_days_1 AS round1_days, interval_days_2 AS round2_days,
+      interval_days_3 AS round3_days, interval_days_4 AS round4_days, interval_days_5 AS round5_days
+    FROM repetition_setting WHERE id = 1
+  </select>
+</mapper>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.dayplan.mapper.DayPlanMapper">
+    <select id="revisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
+        SELECT r.id, r.revision_no, r.ai_summary, r.capacity_status, r.capacity_allocatable_minutes,
+               r.capacity_scheduled_minutes, r.operation_id, o.channel, o.client_label, r.created_at
+        FROM draft_revision r
+        JOIN operation_record o ON o.id = r.operation_id
+        WHERE r.draft_id = #{draftId}
+        ORDER BY r.revision_no
+    </select>
+
+    <select id="draftItems" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Item">
+        SELECT plan_item_id, activity_tag_id, start_at, end_at, life_title, ai_reason
+        FROM draft_revision_item
+        WHERE draft_revision_id = #{revision}
+        ORDER BY start_at, plan_item_id
+    </select>
+
+    <select id="snapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$DraftSnapshot">
+        SELECT r.id AS revision_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at, i.life_title, i.ai_reason
+        FROM draft_revision r
+        JOIN draft_revision_item i ON i.draft_revision_id = r.id
+        WHERE r.draft_id = #{draft} AND r.revision_no &gt;= #{from}
+        ORDER BY r.revision_no, i.start_at, i.plan_item_id
+    </select>
+
+    <select id="draftItemIdentities" resultType="long">
+        SELECT DISTINCT i.plan_item_id
+        FROM draft_revision_item i
+        JOIN draft_revision r ON r.id = i.draft_revision_id
+        WHERE r.draft_id = #{draft}
+    </select>
+
+    <select id="planItems" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Item">
+        SELECT vi.plan_item_id, vi.activity_tag_id, vi.start_at, vi.end_at, vi.life_title, di.ai_reason
+        FROM plan_version_item vi
+        JOIN plan_version v ON v.id = vi.plan_version_id
+        JOIN day_plan p ON p.id = v.day_plan_id
+        LEFT JOIN draft_revision_item di ON di.draft_revision_id = p.published_draft_revision_id
+             AND di.plan_item_id = vi.plan_item_id
+        WHERE vi.plan_version_id = #{version}
+        ORDER BY vi.start_at, vi.plan_item_id
+    </select>
+
+    <select id="currentItem" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Current">
+        SELECT i.id, i.business_date, vi.life_title
+        FROM plan_item i
+        JOIN day_plan p ON p.business_date = i.business_date
+        JOIN plan_version v ON v.day_plan_id = p.id AND v.version_no = p.current_version_no
+        JOIN plan_version_item vi ON vi.plan_version_id = v.id AND vi.plan_item_id = i.id
+        WHERE i.id = #{id} AND vi.kind = 'LIFE'
+    </select>
+
+    <select id="historicalTitle" resultType="string">
+        SELECT i.life_title
+        FROM plan_version_item i
+        JOIN plan_version v ON v.id = i.plan_version_id
+        WHERE i.plan_item_id = #{id}
+        ORDER BY v.version_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="rejectionOperation" resultType="long">
+        SELECT o.id
+        FROM idempotency_record r
+        JOIN operation_record o ON o.id = r.operation_id
+        WHERE r.resource_type = 'DRAFT' AND r.resource_id = #{id} AND r.channel = 'WEB'
+          AND o.operation_type = 'REJECT_DRAFT'
+        ORDER BY o.id DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insertDraftItem">
+        INSERT INTO draft_revision_item (
+            draft_revision_id, plan_item_id, business_date, kind, activity_tag_id, start_at, end_at, ai_reason, life_title)
+        VALUES (#{revision}, #{item.planItemId}, #{date}, 'LIFE', #{item.activityTagId},
+                #{item.startAt}, #{item.endAt}, #{item.aiReason}, #{item.lifeTitle})
+    </insert>
+
+    <insert id="insertPlanItem">
+        INSERT INTO plan_version_item (
+            plan_version_id, plan_item_id, business_date, kind, activity_tag_id, start_at, end_at, life_title)
+        VALUES (#{version}, #{item.planItemId}, #{date}, 'LIFE', #{item.activityTagId},
+                #{item.startAt}, #{item.endAt}, #{item.lifeTitle})
+    </insert>
+</mapper>

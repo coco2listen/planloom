@@ -1,11 +1,18 @@
 import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
 import {
   createActivityTag, disableActivityTag, enableActivityTag, updateActivityTag, useListActivityTags,
 } from '../../../api/generated/endpoints';
 import type {
-  ActivityTagCategory, ActivityTagVO, ColorKey, CreateActivityTagDTO, Problem, UpdateActivityTagDTO,
+  ActivityTagVO, ColorKey, CreateActivityTagDTO, Problem, UpdateActivityTagDTO,
 } from '../../../api/generated/model';
+import { CreateActivityTagBody, UpdateActivityTagBody, createActivityTagDTONameMax } from '../../../api/generated/validation';
+import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Label } from '../../../components/ui/label';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError } from '../../../lib/http';
@@ -33,7 +40,7 @@ export function TagManager({ close, reload, openWeek, openException }: {
       const headers = requestKey.headers(change);
       switch (change.kind) {
         case 'create': return createActivityTag(change.data, headers);
-        case 'update': return updateActivityTag(change.tagId, change.data, headers);
+        case 'update': return updateActivityTag(change.tagId, UpdateActivityTagBody.parse(change.data), headers);
         case 'disable': return disableActivityTag(change.tagId, change.data, headers);
         case 'enable': return enableActivityTag(change.tagId, change.data, headers);
       }
@@ -125,33 +132,41 @@ function TagForm({ value, tags, cancel, submit }: {
   const colorKeys = Object.keys(colors) as ColorKey[];
   const leastUsed = [...colorKeys].sort((left, right) =>
     tags.filter((tag) => tag.colorKey === left).length - tags.filter((tag) => tag.colorKey === right).length)[0];
-  const [name, setName] = useState(original?.name ?? '');
-  const [category, setCategory] = useState<ActivityTagCategory>(original?.category ?? 'LIFE');
-  const [colorKey, setColorKey] = useState<ColorKey>(original?.colorKey ?? leastUsed);
-  const [includeInPlan, setIncludeInPlan] = useState(original?.includeInPlan ?? false);
-  return <form className="panel stack" onSubmit={(event) => {
-    event.preventDefault();
+  const form = useForm<Required<CreateActivityTagDTO>>({
+    resolver: zodResolver(CreateActivityTagBody.required()),
+    defaultValues: {
+      name: original?.name ?? '',
+      category: original?.category ?? 'LIFE',
+      colorKey: original?.colorKey ?? leastUsed,
+      includeInPlan: original?.includeInPlan ?? false,
+    },
+  });
+  const { name, category } = form.watch();
+  return <form className="panel stack" noValidate onSubmit={form.handleSubmit((values) => {
+    const { name, category, colorKey, includeInPlan } = values;
     if (original) {
       const data: UpdateActivityTagDTO = { baseVersion: original.version };
-      if (name.trim() !== original.name) data.name = name.trim();
+      if (name !== original.name) data.name = name;
       if (colorKey !== original.colorKey) data.colorKey = colorKey;
       if (category === 'LIFE' && includeInPlan !== original.includeInPlan) data.includeInPlan = includeInPlan;
       if (Object.keys(data).length > 1) submit({ kind: 'update', tagId: original.activityTagId, data });
     } else {
-      submit({ kind: 'create', data: { name: name.trim(), category, colorKey, ...(category === 'LIFE' ? { includeInPlan } : {}) } });
+      submit({ kind: 'create', data: { name, category, colorKey, ...(category === 'LIFE' ? { includeInPlan } : {}) } });
     }
-  }}>
-    <label className="field"><span>名称</span><input value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} /></label>
-    <label className="field"><span>类别</span><select value={category} disabled={!!original}
-      onChange={(event) => setCategory(event.target.value as ActivityTagCategory)}>
+  })}>
+    <Label><span>名称</span><Input required maxLength={createActivityTagDTONameMax}
+      aria-invalid={!!form.formState.errors.name}
+      {...form.register('name', { setValueAs: (value: string) => value.trim() })} /></Label>
+    <Label><span>类别</span><select {...form.register('category')} disabled={!!original}>
       <option value="LIFE">生活类</option><option value="TASK">任务类</option>
-    </select></label>
-    <label className="field"><span>颜色</span><select value={colorKey} onChange={(event) => setColorKey(event.target.value as ColorKey)}>
+    </select></Label>
+    <Label><span>颜色</span><select {...form.register('colorKey')}>
       {colorKeys.map((key) => <option key={key} value={key}>{colors[key]}</option>)}
-    </select></label>
-    {category === 'LIFE' && <label className="row"><input type="checkbox" checked={includeInPlan}
-      onChange={(event) => setIncludeInPlan(event.target.checked)} />纳入计划与记录</label>}
-    <div className="row justify-end"><button type="button" className="button-secondary" onClick={cancel}>取消</button>
-      <button className="button-primary" disabled={!name.trim()}>{original ? '保存标签' : '新建'}</button></div>
+    </select></Label>
+    {category === 'LIFE' && <label className="row"><input type="checkbox"
+      {...form.register('includeInPlan')} />纳入计划与记录</label>}
+    <ContractFormFeedback errors={form.formState.errors} labels={{ name: '名称', category: '类别', colorKey: '颜色' }} />
+    <div className="row justify-end"><Button type="button" variant="outline" onClick={cancel}>取消</Button>
+      <Button type="submit" disabled={!name.trim()}>{original ? '保存标签' : '新建'}</Button></div>
   </form>;
 }

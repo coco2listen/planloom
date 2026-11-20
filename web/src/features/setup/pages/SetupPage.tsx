@@ -1,15 +1,19 @@
-import { CircleCheck } from 'lucide-react';
+import { CalendarClock, CircleCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   checkSetupLocation, getGetHealthQueryKey, getGetSetupStateQueryKey, useGetSetupState,
   useResumeSetup, useStartSetup, useUseExistingPlanningSpace,
 } from '../../../api/generated/endpoints';
+import { StartSetupBody as startSetupSchema, startSetupDTOLocationMax, startSetupDTONameMax } from '../../../api/generated/validation';
 import type { SetupStateVO, StartSetupDTO } from '../../../api/generated/model';
 import { queryClient } from '../../../app/providers';
 import { Brand } from '../../../components/common/Brand';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
+import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 
 const stepLabels = {
@@ -51,12 +55,16 @@ export function SetupPage() {
 }
 
 function SetupForm({ state }: { state: SetupStateVO }) {
-  const [form, setForm] = useState<StartSetupDTO>({
-    name: state.name ?? '我的规划空间',
-    location: state.location?.displayPath ?? state.defaults.location.displayPath,
-    zoneId: state.defaults.localZoneId,
-    boundaryTime: state.defaults.boundaryTime,
+  const fields = useForm<StartSetupDTO>({
+    resolver: zodResolver(startSetupSchema),
+    defaultValues: {
+      name: state.name ?? '我的规划空间',
+      location: state.location?.displayPath ?? state.defaults.location.displayPath,
+      zoneId: state.defaults.localZoneId,
+      boundaryTime: state.defaults.boundaryTime,
+    },
   });
+  const form = fields.watch();
   const [editingLocation, setEditingLocation] = useState(false);
   const [checkedPath, setCheckedPath] = useState(form.location);
   const [reviewExisting, setReviewExisting] = useState(true);
@@ -85,11 +93,16 @@ function SetupForm({ state }: { state: SetupStateVO }) {
   const busy = start.isPending || resume.isPending || adopt.isPending;
   const actionError = start.error ?? resume.error ?? adopt.error;
 
-  function update<K extends keyof StartSetupDTO>(key: K, value: StartSetupDTO[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+  function resetActions() {
     start.reset();
     resume.reset();
     adopt.reset();
+  }
+
+  function update(key: keyof StartSetupDTO, value: string) {
+    fields.setValue(key, value, { shouldDirty: true });
+    fields.clearErrors(key);
+    resetActions();
   }
 
   function onProgress(response: { data: { data: SetupStateVO } }) {
@@ -171,20 +184,21 @@ function SetupForm({ state }: { state: SetupStateVO }) {
       <h1 className="page-title">初始化规划空间</h1>
       <p className="muted">初始化在本机进行，不会启动 AI 规划，也不会预置目标或任务。</p>
     </div>
-    <form className="stack" onSubmit={(event) => {
-      event.preventDefault();
-      if (checked && location.status === 'EMPTY' && !busy) {
-        start.mutate({ data: { ...form, location: location.location.path } }, { onSuccess: onProgress });
+    <form className="stack" onSubmit={fields.handleSubmit((values) => {
+      if (checked && location.status === 'EMPTY' && !busy && form.location === values.location) {
+        start.mutate({ data: { ...values, location: location.location.path } }, { onSuccess: onProgress });
       }
-    }}>
+    })}>
       <section className="panel stack">
         <h2 className="section-title">规划空间</h2>
         <div className="setup-location-fields">
         <label className="field"><span>名称</span>
-          <input value={form.name} maxLength={60} onChange={(event) => update('name', event.target.value)} required disabled={busy} />
+          <input {...fields.register('name', { onChange: resetActions })} maxLength={startSetupDTONameMax}
+            aria-invalid={!!fields.formState.errors.name} required disabled={busy} />
         </label>
         <label className="field"><span>位置</span>
-          <input value={form.location} maxLength={1024} onChange={(event) => update('location', event.target.value)} required disabled={busy} />
+          <input {...fields.register('location', { onChange: resetActions })} maxLength={startSetupDTOLocationMax}
+            aria-invalid={!!fields.formState.errors.location} required disabled={busy} />
         </label>
         </div>
         {form.location !== state.defaults.location.displayPath && <div><button type="button" className="button-secondary" onClick={() => {
@@ -204,14 +218,18 @@ function SetupForm({ state }: { state: SetupStateVO }) {
       <section className="panel stack">
         <h2 className="section-title">基本偏好</h2>
         <BusinessDateFields zoneId={form.zoneId} boundaryTime={form.boundaryTime}
-          onZone={(value) => update('zoneId', value)} onBoundary={(value) => update('boundaryTime', value)} disabled={busy} />
+          onZone={(value) => update('zoneId', value)} onBoundary={(value) => update('boundaryTime', value)} disabled={busy}
+          invalidZone={!!fields.formState.errors.zoneId} invalidBoundary={!!fields.formState.errors.boundaryTime} />
         <div className="row between border-t border-divider pt-3">
-          <p>作息　<span className="muted">未配置</span></p>
-          <p className="muted">创建后到「作息」配置周模板与例外</p>
+          <p className="setup-schedule-state"><CalendarClock size={14} aria-hidden="true" />作息 <span className="muted">未配置</span></p>
+          <p className="muted setup-schedule-hint">创建后到「作息」配置周模板与例外</p>
         </div>
-        <p className="muted">业务时区与日界可以在设置中修改。</p>
+        <p className="muted setup-prefs-note">{form.boundaryTime === '00:00'
+          ? '日界 00:00，业务日期按当地日历日期划分。'
+          : `${form.zoneId === state.defaults.localZoneId ? '业务时区默认取本机时区；' : ''}日界 ${form.boundaryTime} 表示 00:00–${String(Number(form.boundaryTime.slice(0, 2)) - 1).padStart(2, '0')}:59 归前一个业务日。`}</p>
       </section>
       <Feedback error={actionError} />
+      <ContractFormFeedback errors={fields.formState.errors} labels={{ name: '名称', location: '位置', zoneId: '业务时区', boundaryTime: '日界' }} />
       <div className="row justify-end">
         <button type="submit" className="button-primary" disabled={busy || !checked || location.status !== 'EMPTY'}>确认创建</button>
       </div>

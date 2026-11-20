@@ -1,5 +1,6 @@
-import { CircleCheck } from 'lucide-react';
+import { CalendarDays, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '../../../components/ui/button';
 import { useMutation } from '@tanstack/react-query';
 import {
   getGetSchedulePageQueryKey, getListScheduleVersionsQueryKey, updateScheduleSettings,
@@ -14,7 +15,8 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { Route } from '../../../routes/schedule';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { TagManager } from '../components/TagManager';
-import { PreferenceFields, WeekEditor } from '../components/WeekEditor';
+import { WeekEditor } from '../components/WeekEditor';
+import { PreferenceFields, usePreferenceFields } from '../components/PreferenceFields';
 import { duration, shiftDate, tagColor, weekdayOf, weekdays } from '../components/schedulePresentation';
 
 type Panel = 'week' | 'tags' | 'history' | 'preferences';
@@ -63,10 +65,10 @@ export function SchedulePage() {
     setSaved(true);
   }
 
-  return <main className="page-frame stack">
+  return <main className="page-frame schedule-frame stack">
     <div className="row between">
       <h1 className="page-title">作息</h1>
-      <button className="button-secondary" onClick={() => openPanel('history')}>配置历史</button>
+      <button className="button-secondary schedule-history-trigger" onClick={() => openPanel('history')}>配置历史</button>
     </div>
     {schedule.isPending && <p role="status">正在读取作息…</p>}
     <Feedback error={schedule.error} retry={schedule.isError ? () => void schedule.refetch() : undefined} />
@@ -86,7 +88,7 @@ export function SchedulePage() {
           <section className="panel stack">
             <div className="row between">
               <h2 className="section-title">周模板</h2>
-              {(canOpenWeek || canOpenExample || weekBlocked || !data.configured) && <button className="button-primary"
+              {(canOpenWeek || canOpenExample || weekBlocked || !data.configured) && <button className={data.configured ? "button-secondary" : "button-primary"}
                 onClick={() => openPanel('week')} disabled={!next || (!canOpenWeek && !canOpenExample && !!weekBlocked)}>编辑周模板</button>}
             </div>
             <div className="schedule-weekdays">
@@ -96,7 +98,7 @@ export function SchedulePage() {
                 onClick={() => selectDate(shiftDate(selected.businessDate, index + 1 - weekdayOf(selected.businessDate)))}>{weekday}</button>)}
             </div>
             {data.exampleUnavailableReason && <Feedback>{data.exampleUnavailableReason}</Feedback>}
-            <EffectiveDay day={selected} />
+            <EffectiveDay day={selected} zone={data.dayBoundary.timezone} />
           </section>
           <section className="panel stack">
             <div className="row between"><h2 className="section-title">作息例外</h2>
@@ -117,7 +119,7 @@ export function SchedulePage() {
               </div>)}
             </details>}
           </section>
-          <section className="panel stack">
+          <section className="schedule-tag-summary stack">
             <div className="row between"><h2 className="section-title">活动标签</h2>
               <button className="button-secondary" onClick={() => openPanel('tags')}>管理标签</button></div>
             <div className="row">{data.activityTags.filter((tag) => !tag.disabledAt).map((tag) =>
@@ -127,29 +129,40 @@ export function SchedulePage() {
         <aside className="stack sticky-sidebar">
           <section className="panel stack">
             <h2 className="section-title">可分配预算</h2>
-        <div className="row">
-          <button className="button-secondary" onClick={() => selectDate(shiftDate(selected.businessDate, -1))} aria-label="上一业务日">‹</button>
-          <label className="row"><span>业务日期</span><input type="date" value={selected.businessDate}
-            onChange={(event) => { if (event.target.value) selectDate(event.target.value); }} /></label>
-          <button className="button-secondary" onClick={() => selectDate(shiftDate(selected.businessDate, 1))} aria-label="下一业务日">›</button>
-          <button className="button-secondary" onClick={() => selectDate()}>今天</button>
-        </div>
-            <p className="muted">{selected.businessDate} · {weekdays[weekdayOf(selected.businessDate) - 1]}</p>
+            <label className="schedule-budget-date">
+              <input type="date" aria-label="业务日期" value={selected.businessDate}
+                onChange={(event) => { if (event.target.value) selectDate(event.target.value); }} />
+              <span aria-hidden="true">{selected.businessDate.replaceAll('-', '–')}<CalendarDays size={16} /></span>
+            </label>
+            <div className="row between schedule-caption">
+              <span>{weekdays[weekdayOf(selected.businessDate) - 1]}{selected.businessDate === current ? ' · 今天' : ''}</span>
+              {selected.businessDate !== current && <button type="button" className="schedule-text-button" onClick={() => selectDate()}>回到今天</button>}
+            </div>
             {selected.budget.allocatableMinutes === null ? <p>未配置作息</p> : <>
-              <div className="row between"><span>任务类可分配</span><strong>{duration(selected.budget.allocatableMinutes)}</strong></div>
-              <dl className="details-list">{selected.budget.byTag.map(({ activityTag, minutes }) =>
-                <div key={activityTag.activityTagId}><dt>{activityTag.name}</dt><dd>{duration(minutes)}</dd></div>)}</dl>
+              <div className="row between schedule-budget-total">
+                <span>任务类可分配</span><strong>{duration(selected.budget.allocatableMinutes)}</strong>
+              </div>
+              <dl className="schedule-budget-breakdown">{selected.budget.byTag.map(({ activityTag, minutes }) =>
+                <div key={activityTag.activityTagId}>
+                  <dt><span aria-hidden="true" style={{ background: tagColor(activityTag) }} />{activityTag.name}</dt>
+                  <dd>{duration(minutes)}</dd>
+                </div>)}</dl>
             </>}
-            <p className="muted">生活类时段与固定占用不计入可分配预算。</p>
+            <div className="schedule-budget-foot schedule-caption">
+              {selected.budget.fixedOccupiedMinutes > 0 && <p>固定占用 {duration(selected.budget.fixedOccupiedMinutes)}。</p>}
+              <p>生活类时段与固定占用不计入可分配预算。</p>
+            </div>
           </section>
           <section className="panel stack">
             <div className="row between"><h2 className="section-title">规划偏好</h2>
-              <button className="button-secondary" onClick={() => openPanel('preferences')}>编辑规划偏好</button></div>
-            <dl className="details-list">
-              <div><dt>默认专注时长</dt><dd>{data.settings.focusMinutes} 分钟</dd></div>
-              <div><dt>默认休息时长</dt><dd>{data.settings.restMinutes} 分钟</dd></div>
-              <div><dt>研究建议</dt><dd>{data.settings.researchAdviceEnabled ? '开启' : '关闭'}</dd></div>
-            </dl>
+              <button className="schedule-text-button" onClick={() => openPanel('preferences')}>编辑规划偏好</button></div>
+            <div className="schedule-caption">
+              <p>专注 {data.settings.focusMinutes} 分钟 · 休息 {data.settings.restMinutes} 分钟</p>
+              <p>复习间隔 {[
+                data.repetitionSettings.round1Days, data.repetitionSettings.round2Days, data.repetitionSettings.round3Days,
+                data.repetitionSettings.round4Days, data.repetitionSettings.round5Days,
+              ].join('、')} 天 · 研究建议{data.settings.researchAdviceEnabled ? '已开启' : '已关闭'}</p>
+            </div>
           </section>
         </aside>
       </div>
@@ -166,18 +179,43 @@ export function SchedulePage() {
   </main>;
 }
 
-function EffectiveDay({ day }: { day: EffectiveScheduleDayVO }) {
-  const interval = Date.parse(day.endAt) - Date.parse(day.startAt);
-  return <section className="stack">
-    <div className="row between"><h3 className="font-semibold">有效作息</h3>
-      <span className="muted">{day.businessDate}{day.source === 'EXCEPTION' ? ' · 作息例外' : ''}</span></div>
+function EffectiveDay({ day, zone }: { day: EffectiveScheduleDayVO; zone: string }) {
+  const start = Date.parse(day.startAt);
+  const end = Date.parse(day.endAt);
+  const interval = end - start;
+  const hour = 3_600_000;
+  const ticks = [start];
+  for (let instant = start + 4 * hour; instant <= end - hour; instant += 4 * hour) ticks.push(instant);
+  ticks.push(end);
+  const time = new Intl.DateTimeFormat('zh-CN', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: zone, dateStyle: 'short' });
+  return <section className="schedule-effective stack">
+    <div className="row between">
+      <div className="row"><h3>有效作息</h3>
+        <span className="schedule-caption">{weekdays[weekdayOf(day.businessDate) - 1]} · {time.format(start)}–{time.format(end)}
+          {day.source === 'EXCEPTION' && ' · 作息例外'}</span>
+      </div>
+      {day.slots.some(slot => slot.fixedOccupied) && <span className="schedule-caption row"><span className="schedule-fixed-key" />固定占用</span>}
+    </div>
     {day.slots.length ? <>
       <div className="schedule-strip" aria-label="有效作息色带">
         {day.slots.map((slot, index) => {
-          const width = (Date.parse(slot.timeRange.endAt) - Date.parse(slot.timeRange.startAt)) / interval * 100;
-          return <span key={index} style={{ width: width + '%', background: tagColor(slot.activityTag) }} title={slot.activityTag.name}>{slot.activityTag.name}</span>;
+          const slotStart = Date.parse(slot.timeRange.startAt);
+          const slotEnd = Date.parse(slot.timeRange.endAt);
+          return <span key={index} className={slot.fixedOccupied ? 'schedule-fixed' : undefined}
+            style={{ left: (slotStart - start) / interval * 100 + '%', width: (slotEnd - slotStart) / interval * 100 + '%',
+              backgroundColor: tagColor(slot.activityTag) }}
+            title={slot.activityName ?? slot.activityTag.name}>{slot.activityName ?? slot.activityTag.name}</span>;
         })}
       </div>
+      <ol className="schedule-time-axis schedule-caption" aria-label="作息色带时刻">
+        {ticks.map((instant, index) => {
+          const nextDay = index > 0 && index < ticks.length - 1 && date.format(instant) !== date.format(ticks[index - 1]);
+          return <li key={instant} style={{ left: (instant - start) / interval * 100 + '%' }}>
+            {time.format(instant)}{nextDay && ' 次日'}
+          </li>;
+        })}
+      </ol>
       <details>
       <summary>查看 {day.slots.length} 个时段</summary>
       <table className="schedule-table">
@@ -225,7 +263,7 @@ function Preferences({ value, close, saved, reload, readLatest }: {
   value: ScheduleSettingsVO; close: () => void; saved: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>;
 }) {
   const [initial] = useState(value);
-  const [form, setForm] = useState(value);
+  const form = usePreferenceFields(value);
   const recovery = useWriteReadBack(readLatest);
   const key = useIdempotencyKey();
   const mutation = useMutation({
@@ -235,27 +273,26 @@ function Preferences({ value, close, saved, reload, readLatest }: {
   });
   const retry = isUncertainWrite(mutation.error) ? mutation.variables : undefined;
   return <Dialog title="编辑规划偏好" close={close} busy={mutation.isPending || recovery.reading}>
-    <form className="stack" onSubmit={(event) => {
-      event.preventDefault();
+    <form className="stack" noValidate onSubmit={form.handleSubmit((values) => {
       if (recovery.required || mutation.isPending) return;
       if (retry) {
         mutation.mutate(retry);
         return;
       }
       const patch: UpdateScheduleSettingsDTO = { baseVersion: initial.version };
-      if (form.focusMinutes !== initial.focusMinutes) patch.focusMinutes = form.focusMinutes;
-      if (form.restMinutes !== initial.restMinutes) patch.restMinutes = form.restMinutes;
-      if (form.researchAdviceEnabled !== initial.researchAdviceEnabled) patch.researchAdviceEnabled = form.researchAdviceEnabled;
+      if (values.focusMinutes !== initial.focusMinutes) patch.focusMinutes = values.focusMinutes;
+      if (values.restMinutes !== initial.restMinutes) patch.restMinutes = values.restMinutes;
+      if (values.researchAdviceEnabled !== initial.researchAdviceEnabled) patch.researchAdviceEnabled = values.researchAdviceEnabled;
       if (Object.keys(patch).length > 1) mutation.mutate(patch);
-    }}>
-      <PreferenceFields value={form} onChange={setForm} disabled={mutation.isPending || !!retry} />
+    })}>
+      <PreferenceFields form={form} disabled={mutation.isPending || !!retry} />
       <Feedback error={mutation.error} />
       <Feedback error={recovery.error} />
       {recovery.required && <button type="button" className="button-secondary" disabled={recovery.reading}
         onClick={() => void recovery.read()}>读回规划偏好</button>}
       <div className="row justify-end"><button type="button" className="button-secondary" onClick={close} disabled={mutation.isPending}>取消</button>
-        <button className="button-primary" disabled={mutation.isPending || recovery.required}>
-          {retry ? '按原请求重试' : '保存规划偏好'}</button></div>
+        <Button type="submit" disabled={mutation.isPending || recovery.required}>
+          {retry ? '按原请求重试' : '保存规划偏好'}</Button></div>
     </form>
   </Dialog>;
 }

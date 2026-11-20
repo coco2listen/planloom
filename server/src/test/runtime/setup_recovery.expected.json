@@ -53,6 +53,36 @@
     ],
     1
   ],
+  "LIVE_FAILURE": [
+    [
+      200,
+      "IN_PROGRESS"
+    ],
+    [
+      200,
+      "FAILED"
+    ],
+    [
+      "MIGRATE_SCHEMA",
+      "MIGRATION_FAILED"
+    ],
+    [
+      true,
+      false
+    ],
+    [
+      409,
+      "NOT_INITIALIZED"
+    ],
+    [
+      [
+        "flyway_schema_history"
+      ],
+      [
+        "goal"
+      ]
+    ]
+  ],
   "MIGRATION": [
     "before",
     "INTERRUPTED",
@@ -90,5 +120,21 @@
       ]
     ],
     1
+  ],
+  "RESUME_PROTECTION": [
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      401,
+      "MCP_TOKEN_INVALID"
+    ],
+    [
+      403,
+      "REQUEST_REJECTED"
+    ],
+    true,
+    true
   ]
 }

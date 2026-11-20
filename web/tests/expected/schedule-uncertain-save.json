@@ -1,4 +1,8 @@
 {
+  "invalid": {
+    "requests": 0,
+    "field": "true"
+  },
   "failedReadBack": {
     "retryDisabled": true,
     "input": "42"

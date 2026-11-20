@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, MoonStar, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useGetHealth, getGetHealthQueryKey } from '../api/generated/endpoints';
+import { useGetHealth } from '../api/generated/endpoints';
 import { queryClient } from '../app/providers';
 import { initializationLost } from '../lib/http';
 import { Brand } from '../components/common/Brand';
@@ -50,8 +50,7 @@ export function MainLayout() {
 
   const connection = health.isError ? '连接中断' : health.data?.data.data.status === 'DEGRADED' ? '服务异常' : '已连接';
   function refresh() {
-    void queryClient.invalidateQueries({ queryKey: getGetHealthQueryKey() });
-    void queryClient.refetchQueries({ type: 'active', stale: true });
+    void queryClient.refetchQueries({ type: 'active' });
     void router.invalidate();
   }
 

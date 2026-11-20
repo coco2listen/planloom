@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import * as api from '../../../api/generated/endpoints';
+import { CreatePlanItemDTO, StopTimerDTO, UpdatePlanItemDTO } from '../../../api/generated/validation';
 import type { DayPlanItemVO, ExecutionSegmentVO } from '../../../api/generated/model';
 import { createUnplannedForm, ExecutionDetails, statusLabels, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
@@ -52,7 +53,7 @@ export function DayPlanPage({ date }: { date: string }) {
     setCommandPending(true);
     const key = crypto.randomUUID();
     try {
-      await action.submit(new FormData(), key);
+      await action.submit({}, key);
       await refresh();
     } catch (cause) {
       openForm({ ...action, initialError: cause, retryKey: key });
@@ -79,8 +80,8 @@ export function DayPlanPage({ date }: { date: string }) {
       </>,
       submit: (input, key) => {
         const timeRange = readRange(input, item?.timeRange, zone);
-        return item ? api.updatePlanItem(item.planItemId, { basePlanVersion, timeRange }, requestOptions(key))
-          : api.createPlanItem(date, { basePlanVersion, timeRange, activityTagId: String(input.get('activityTagId')), kind: 'LIFE' }, requestOptions(key));
+        return item ? api.updatePlanItem(item.planItemId, UpdatePlanItemDTO.parse({ basePlanVersion, timeRange }), requestOptions(key))
+          : api.createPlanItem(date, CreatePlanItemDTO.parse({ basePlanVersion, timeRange, activityTagId: input.activityTagId, kind: 'LIFE' }), requestOptions(key));
       },
       resolveConflict: async (problem) => {
         await refresh();
@@ -101,7 +102,7 @@ export function DayPlanPage({ date }: { date: string }) {
   function stopNow(segment: ExecutionSegmentVO) {
     void run({
       title: '停止计时', submitLabel: '现在停止',
-      submit: (_, key) => api.stopTimer(segment.segmentId, { baseVersion: segment.version }, requestOptions(key)),
+      submit: (_, key) => api.stopTimer(segment.segmentId, StopTimerDTO.parse({ baseVersion: segment.version }), requestOptions(key)),
     });
   }
 
@@ -194,7 +195,8 @@ export function DayPlanPage({ date }: { date: string }) {
             </div>
             <div className="day-actions">
               <span className="day-badge" data-status={item.execution.status}>{statusLabels[item.execution.status]}</span>
-              <small>{runningTimer?.ownerId === item.planItemId ? '计时中' : displayDuration(item.execution.actualSeconds)}</small>
+              <small>{runningTimer?.ownerId === item.planItemId ? <span className="day-timing">计时中 · {formatLocal(runningTimer.startedAt, zone).slice(11)} 开始</span>
+                : item.execution.actualSeconds == null ? displayDuration(null) : `实耗 ${displayDuration(item.execution.actualSeconds)}`}</small>
               <TimerButtons item={item} running={runningTimer} commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>

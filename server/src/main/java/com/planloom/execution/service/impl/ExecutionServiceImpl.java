@@ -215,12 +215,13 @@ public class ExecutionServiceImpl implements ExecutionService {
                         changes.add(new Change("note", record.getNote(), note));
                     }
                     checkVersion(ACTIVITY, id, record.getVersion(), request.getBaseVersion(), false, changes);
-                    long version = record.getVersion() + 1;
-                    if (revise(operation, ACTIVITY, id, version, changes)) {
-                        activities.update(Wrappers.<UnplannedActivity>lambdaUpdate().eq(UnplannedActivity::getId, id)
-                                .set(UnplannedActivity::getName, name).set(UnplannedActivity::getActivityTagId, tag)
-                                .set(UnplannedActivity::getNote, note).set(UnplannedActivity::getVersion, version)
-                                .set(UnplannedActivity::getUpdatedAt, now.toEpochMilli()));
+                    if (changes.stream().anyMatch(Change::changed)) {
+                        record.setName(name);
+                        record.setActivityTagId(tag);
+                        record.setNote(note);
+                        record.setUpdatedAt(now.toEpochMilli());
+                        requireUpdated(record.getVersion(), activities.updateById(record));
+                        revise(operation, ACTIVITY, id, record.getVersion(), changes);
                     }
                     return id;
                 });
@@ -251,12 +252,10 @@ public class ExecutionServiceImpl implements ExecutionService {
                                 .toList();
                         requireNoOverlap(conflicts);
                     }
-                    long version = record.getVersion() + 1;
-                    activities.update(Wrappers.<UnplannedActivity>lambdaUpdate().eq(UnplannedActivity::getId, id)
-                            .set(UnplannedActivity::getVoidedAt, voided ? now.toEpochMilli() : null)
-                            .set(UnplannedActivity::getVersion, version)
-                            .set(UnplannedActivity::getUpdatedAt, now.toEpochMilli()));
-                    revise(operation, ACTIVITY, id, version, List.of(change));
+                    record.setVoidedAt(voided ? now.toEpochMilli() : null);
+                    record.setUpdatedAt(now.toEpochMilli());
+                    requireUpdated(record.getVersion(), activities.updateById(record));
+                    revise(operation, ACTIVITY, id, record.getVersion(), List.of(change));
                     for (var segment : selected) {
                         changeSegmentVoid(segment, voided ? ACTIVITY_VOIDED : null, operation, now);
                     }
@@ -278,12 +277,10 @@ public class ExecutionServiceImpl implements ExecutionService {
                     var change = new Change("noteVoided", record.getNoteVoidedAt() != null, voided);
                     checkVersion(ACTIVITY, id, record.getVersion(), request.getBaseVersion(), true, List.of(change));
                     requireVoidState(record.getNoteVoidedAt(), voided);
-                    long version = record.getVersion() + 1;
-                    activities.update(Wrappers.<UnplannedActivity>lambdaUpdate().eq(UnplannedActivity::getId, id)
-                            .set(UnplannedActivity::getNoteVoidedAt, voided ? now.toEpochMilli() : null)
-                            .set(UnplannedActivity::getVersion, version)
-                            .set(UnplannedActivity::getUpdatedAt, now.toEpochMilli()));
-                    revise(operation, ACTIVITY, id, version, List.of(change));
+                    record.setNoteVoidedAt(voided ? now.toEpochMilli() : null);
+                    record.setUpdatedAt(now.toEpochMilli());
+                    requireUpdated(record.getVersion(), activities.updateById(record));
+                    revise(operation, ACTIVITY, id, record.getVersion(), List.of(change));
                     return id;
                 });
     }
@@ -306,12 +303,11 @@ public class ExecutionServiceImpl implements ExecutionService {
             String note = request.getNote().orElse(null);
             var change = new Change("note", record.getNote(), note);
             checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.getBaseVersion(), false, List.of(change));
-            long version = record.getVersion() + 1;
-            if (revise(operation, PLAN_EXECUTION, id, version, List.of(change))) {
-                executions.update(Wrappers.<PlanItemExecution>lambdaUpdate().eq(PlanItemExecution::getPlanItemId, id)
-                        .set(PlanItemExecution::getNote, note)
-                        .set(PlanItemExecution::getVersion, version)
-                        .set(PlanItemExecution::getUpdatedAt, now.toEpochMilli()));
+            if (change.changed()) {
+                record.setNote(note);
+                record.setUpdatedAt(now.toEpochMilli());
+                requireUpdated(record.getVersion(), executions.updateById(record));
+                revise(operation, PLAN_EXECUTION, id, record.getVersion(), List.of(change));
             }
             return id;
         });
@@ -355,12 +351,10 @@ public class ExecutionServiceImpl implements ExecutionService {
             var change = new Change("noteVoided", record.getNoteVoidedAt() != null, voided);
             checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.getBaseVersion(), true, List.of(change));
             requireVoidState(record.getNoteVoidedAt(), voided);
-            long version = record.getVersion() + 1;
-            executions.update(Wrappers.<PlanItemExecution>lambdaUpdate().eq(PlanItemExecution::getPlanItemId, id)
-                    .set(PlanItemExecution::getNoteVoidedAt, voided ? now.toEpochMilli() : null)
-                    .set(PlanItemExecution::getVersion, version)
-                    .set(PlanItemExecution::getUpdatedAt, now.toEpochMilli()));
-            revise(operation, PLAN_EXECUTION, id, version, List.of(change));
+            record.setNoteVoidedAt(voided ? now.toEpochMilli() : null);
+            record.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(record.getVersion(), executions.updateById(record));
+            revise(operation, PLAN_EXECUTION, id, record.getVersion(), List.of(change));
             return id;
         });
     }
@@ -470,13 +464,12 @@ public class ExecutionServiceImpl implements ExecutionService {
                     new TimeRange(offset(range.start().toEpochMilli()), offset(range.end().toEpochMilli())));
             checkVersion(SEGMENT, id, record.getVersion(), request.getBaseVersion(), true, List.of(change));
             requireNoOverlap(overlaps(range.start().toEpochMilli(), range.end().toEpochMilli(), id));
-            long version = record.getVersion() + 1;
-            if (revise(operation, SEGMENT, id, version, List.of(change))) {
-                segments.update(Wrappers.<ExecutionSegment>lambdaUpdate().eq(ExecutionSegment::getId, id)
-                        .set(ExecutionSegment::getStartedAt, range.start().toEpochMilli())
-                        .set(ExecutionSegment::getEndedAt, range.end().toEpochMilli())
-                        .set(ExecutionSegment::getVersion, version)
-                        .set(ExecutionSegment::getUpdatedAt, now.toEpochMilli()));
+            if (change.changed()) {
+                record.setStartedAt(range.start().toEpochMilli());
+                record.setEndedAt(range.end().toEpochMilli());
+                record.setUpdatedAt(now.toEpochMilli());
+                requireUpdated(record.getVersion(), segments.updateById(record));
+                revise(operation, SEGMENT, id, record.getVersion(), List.of(change));
             }
             return id;
         });
@@ -587,11 +580,11 @@ public class ExecutionServiceImpl implements ExecutionService {
     private void changeExecutionStatus(PlanItemExecution record, ExecutionStatus status, long operation, Instant now) {
         var change = new Change("status", record.getStatus(), status);
         long id = record.getPlanItemId();
-        long version = record.getVersion() + 1;
-        if (revise(operation, PLAN_EXECUTION, id, version, List.of(change))) {
-            executions.update(Wrappers.<PlanItemExecution>lambdaUpdate().eq(PlanItemExecution::getPlanItemId, id)
-                    .set(PlanItemExecution::getStatus, status).set(PlanItemExecution::getVersion, version)
-                    .set(PlanItemExecution::getUpdatedAt, now.toEpochMilli()));
+        if (change.changed()) {
+            record.setStatus(status);
+            record.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(record.getVersion(), executions.updateById(record));
+            revise(operation, PLAN_EXECUTION, id, record.getVersion(), List.of(change));
         }
     }
 
@@ -646,21 +639,20 @@ public class ExecutionServiceImpl implements ExecutionService {
         long id = segment.getId();
         long endAt = end.toEpochMilli();
         requireNoOverlap(overlaps(segment.getStartedAt(), endAt, id));
-        long version = segment.getVersion() + 1;
-        segments.update(Wrappers.<ExecutionSegment>lambdaUpdate().eq(ExecutionSegment::getId, id)
-                .set(ExecutionSegment::getEndedAt, endAt).set(ExecutionSegment::getVersion, version)
-                .set(ExecutionSegment::getUpdatedAt, now.toEpochMilli()));
-        audit.revision(operation, SEGMENT, id, version, "endedAt", null, offset(endAt));
+        segment.setEndedAt(endAt);
+        segment.setUpdatedAt(now.toEpochMilli());
+        requireUpdated(segment.getVersion(), segments.updateById(segment));
+        audit.revision(operation, SEGMENT, id, segment.getVersion(), "endedAt", null, offset(endAt));
     }
 
     private void changeSegmentVoid(ExecutionSegment segment, String source, long operation, Instant now) {
         long id = segment.getId();
-        long version = segment.getVersion() + 1;
-        segments.update(Wrappers.<ExecutionSegment>lambdaUpdate().eq(ExecutionSegment::getId, id)
-                .set(ExecutionSegment::getVoidedAt, source == null ? null : now.toEpochMilli())
-                .set(ExecutionSegment::getVoidSource, source).set(ExecutionSegment::getVersion, version)
-                .set(ExecutionSegment::getUpdatedAt, now.toEpochMilli()));
-        audit.revision(operation, SEGMENT, id, version, "voided", segment.getVoidedAt() != null, source != null);
+        boolean wasVoided = segment.getVoidedAt() != null;
+        segment.setVoidedAt(source == null ? null : now.toEpochMilli());
+        segment.setVoidSource(source);
+        segment.setUpdatedAt(now.toEpochMilli());
+        requireUpdated(segment.getVersion(), segments.updateById(segment));
+        audit.revision(operation, SEGMENT, id, segment.getVersion(), "voided", wasVoided, source != null);
     }
 
     private List<ExecutionSegment> overlaps(long start, Long end, Long excludedId) {
@@ -776,15 +768,17 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
-    private boolean revise(long operation, String entity, long id, long version, List<Change> changes) {
-        boolean changed = false;
-        for (var change : changes) {
-            if (!Objects.equals(change.before(), change.after())) {
-                audit.revision(operation, entity, id, version, change.field(), change.before(), change.after());
-                changed = true;
-            }
+    private static void requireUpdated(long previousVersion, int affectedRows) {
+        if (affectedRows != 1) {
+            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
+                    problem -> problem.setVersionConflict(
+                            new VersionConflict(previousVersion, VersionConflict.OperationEnum.MODIFY, List.of())));
         }
-        return changed;
+    }
+
+    private void revise(long operation, String entity, long id, long version, List<Change> changes) {
+        changes.stream().filter(Change::changed).forEach(change ->
+                audit.revision(operation, entity, id, version, change.field(), change.before(), change.after()));
     }
 
     private FieldValue fieldValue(String field, Object value) {
@@ -908,6 +902,10 @@ public class ExecutionServiceImpl implements ExecutionService {
         return ids.nextId(record).longValue();
     }
 
-    private record Change(String field, Object before, Object after) {}
+    private record Change(String field, Object before, Object after) {
+        boolean changed() {
+            return !Objects.equals(before, after);
+        }
+    }
     private record SegmentRange(Instant start, Instant end) {}
 }

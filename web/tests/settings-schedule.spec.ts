@@ -123,8 +123,17 @@ test('例外覆盖单日，解除活动标签引用，再停用并处理同名�
 test('设置先预览业务日变更，再读回已安排的配置', async ({ page, service }) => {
   await initialize(page, service.url, service.workspace);
   await page.getByRole('link', { name: '设置', exact: true }).click();
-  await page.getByRole('button', { name: '修改日界与时区' }).click();
+  const open = page.getByRole('button', { name: '修改日界与时区' });
+  await open.focus();
+  await open.press('Enter');
   const dialog = page.getByRole('dialog', { name: '修改业务日界与业务时区' });
+  await dialog.waitFor();
+  const focusInside = await dialog.evaluate((content) => content.contains(document.activeElement));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.textContent === '修改日界与时区');
+  const focusReturned = await open.evaluate((button) => button === document.activeElement);
+  await open.press('Enter');
   await dialog.getByLabel('日界', { exact: true }).selectOption('06:00');
   const previewResponse = await waitWrite(page, 'POST', /\/business-day\/preview$/, () =>
     dialog.getByRole('button', { name: '预览生效' }).click());
@@ -134,6 +143,7 @@ test('设置先预览业务日变更，再读回已安排的配置', async ({ pa
   const after = await confirmed.json();
   await page.getByText(/已安排修改。/).waitFor();
   const projection = {
+    keyboard: { focusInside, focusReturned },
     preview: [previewResponse.status(), preview.applicable, preview.current.boundaryTime, preview.proposed.boundaryTime,
       preview.effectiveFromDate, preview.transitionDay?.durationMinutes],
     confirmed: [confirmed.status(), after.data?.current.boundaryTime, after.data?.scheduled?.boundaryTime, after.data?.scheduled?.effectiveFromDate],
@@ -198,7 +208,7 @@ test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同�
   await page.getByRole('link', { name: '作息', exact: true }).click();
   await page.getByRole('button', { name: '编辑规划偏好' }).click();
   const editor = page.getByRole('dialog', { name: '编辑规划偏好' });
-  await editor.getByLabel('默认专注时长（分钟）').fill('42');
+  const focus = editor.getByLabel('默认专注时长（分钟）');
 
   const attempts: { key: string | undefined; body: string | null }[] = [];
   let firstStatus = 0;
@@ -219,7 +229,13 @@ test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同�
   });
   await page.route('**/api/schedule', (route) => lostConnection ? route.abort('failed') : route.continue());
 
-  await editor.getByRole('button', { name: '保存规划偏好' }).click();
+  const save = editor.getByRole('button', { name: '保存规划偏好' });
+  await focus.fill('0');
+  await save.click();
+  await editor.getByText('请检查默认专注时长。', { exact: true }).waitFor();
+  const invalid = { requests: attempts.length, field: await focus.getAttribute('aria-invalid') };
+  await focus.fill('42');
+  await save.click();
   const readBack = editor.getByRole('button', { name: '读回规划偏好' });
   const retry = editor.getByRole('button', { name: '按原请求重试' });
   await readBack.click();
@@ -235,7 +251,7 @@ test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同�
   await editor.waitFor({ state: 'hidden' });
 
   expect(JSON.stringify({
-    failedReadBack, firstStatus,
+    invalid, failedReadBack, firstStatus,
     attempts: attempts.length,
     preservedKey: !!attempts[0].key && attempts[0].key === attempts[1].key,
     preservedBody: attempts[0].body === attempts[1].body,

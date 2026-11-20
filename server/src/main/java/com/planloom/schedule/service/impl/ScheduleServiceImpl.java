@@ -238,9 +238,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             if (include != null) {
                 row.setIncludeInPlan(include);
             }
-            row.setVersion(row.getVersion() + 1);
             row.setUpdatedAt(now.toEpochMilli());
-            tags.updateById(row);
+            requireUpdated(tags.updateById(row));
             revise(op, TAG, row.getId(), row.getVersion(), fields);
         }
         audit.record(key, operation, false, request, id, 200, TAG, row.getId(), op, now);
@@ -269,9 +268,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         long op = audit.operation(operation, false, now);
         row.setDisabledAt(next);
-        row.setVersion(row.getVersion() + 1);
         row.setUpdatedAt(now.toEpochMilli());
-        tags.updateById(row);
+        requireUpdated(tags.updateById(row));
         revise(op, TAG, row.getId(), row.getVersion(), fields);
         audit.record(key, operation, false, request, id, 200, TAG, row.getId(), op, now);
         return tagView(row);
@@ -318,13 +316,18 @@ public class ScheduleServiceImpl implements ScheduleService {
             if (request.getResearchAdviceEnabled() != null) {
                 row.setResearchAdviceEnabled(request.getResearchAdviceEnabled());
             }
-            row.setVersion(row.getVersion() + 1);
             row.setUpdatedAt(now.toEpochMilli());
-            preferences.updateById(row);
+            requireUpdated(preferences.updateById(row));
             revise(op, SETTINGS, row.getId(), row.getVersion(), fields);
         }
         audit.record(key, operation, false, request, null, 200, SETTINGS, row.getId(), op, now);
         return settingsView(row);
+    }
+
+    private static void requireUpdated(int affected) {
+        if (affected != 1) {
+            throw new IllegalStateException("作息写事务未更新已锁定的记录");
+        }
     }
 
     private record Change(String field, Object before, Object after) {}
@@ -611,8 +614,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.setVersion(0L);
             versions.insert(row);
         } else {
-            row.setVersion(row.getVersion() + 1);
-            versions.updateById(row);
+            requireUpdated(versions.updateById(row));
             weeklySlots.delete(lambdaQuery(WeekTemplateSlot.class)
                     .eq(WeekTemplateSlot::getTemplateVersionId, row.getId()));
         }
@@ -837,9 +839,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         var now = clock.instant();
         long op = audit.operation(operation, false, now);
         if (!previous.equals(next)) {
-            row.setVersion(row.getVersion() + 1);
             row.setUpdatedAt(now.toEpochMilli());
-            exceptions.updateById(row);
+            requireUpdated(exceptions.updateById(row));
             replaceExceptionSlots(row.getId(), draft);
             audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", previous, next);
         }
@@ -863,7 +864,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         long op = audit.operation(operation, false, now);
         audit.revision(op, EXCEPTION, row.getId(), row.getVersion() + 1, "slots", revisionSlots(before), null);
         replaceExceptionSlots(row.getId(), List.of());
-        exceptions.deleteById(row.getId());
+        requireUpdated(exceptions.delete(lambdaQuery(ScheduleException.class)
+                .eq(ScheduleException::getId, row.getId()).eq(ScheduleException::getVersion, row.getVersion())));
         audit.record(key, operation, false, baseVersion, id, 200, EXCEPTION, row.getId(), op, now);
     }
 

@@ -1,6 +1,7 @@
 package com.planloom.dayplan.service;
 
 import com.planloom.dayplan.mapper.DayPlanMapper;
+import com.planloom.dayplan.mapper.PlanItemMapper;
 import java.time.LocalDate;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -10,11 +11,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class DayPlanItems {
     private final DayPlanMapper mapper;
+    private final PlanItemMapper items;
 
     public record CurrentItem(long id, LocalDate date, String title) {}
 
     public boolean exists(long id) {
-        return mapper.itemDate(id) != null;
+        return items.selectById(id) != null;
     }
 
     public Optional<String> title(long id) {

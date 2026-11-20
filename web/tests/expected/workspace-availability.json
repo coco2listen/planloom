@@ -1,0 +1,20 @@
+{
+  "redirectedBeforeSetup": "/setup",
+  "degraded": {
+    "settingsHttp": 500,
+    "settingsCode": "INTERNAL_ERROR",
+    "pathHttp": 200,
+    "pathMatches": true,
+    "copyAvailable": true
+  },
+  "disconnected": {
+    "cachedWorkspace": 1,
+    "cachedHint": 1
+  },
+  "lost": {
+    "status": 409,
+    "code": "NOT_INITIALIZED",
+    "mainNavigation": 0,
+    "setupAction": 1
+  }
+}
