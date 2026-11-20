@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
 import { formatUtcOffset } from '../../lib/business-time';
 import { Input } from '../ui/input';
-import { useListTimeZones } from '../../api/generated/endpoints';
+import { useListTimeZones } from '../../features/settings/api/settings';
 
 const wholeHours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0') + ':00');
 

@@ -4,8 +4,9 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
-import type { ActivityTagVO, LocalDateTimeDTO, Problem, TimeRange, TimeRangeDTO } from '../../../api/generated/model';
+import type { ActivityTagVO, LocalDateTimeDTO, TimeRange, TimeRangeDTO } from '../../../api/generated/model';
 import { ProblemError, TransportError } from '../../../lib/http';
+import type { Problem } from '../../../types/api';
 import { displayTime, formatLocal } from './DayFrame';
 
 export function requestOptions(key: string): RequestInit {

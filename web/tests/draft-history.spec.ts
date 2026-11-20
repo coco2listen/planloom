@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse } from '@playwright/test'
-import type { ActivityTagListVO, DraftHistoryPageVO, DraftVO, SetupStateVO } from '../src/api/generated/model'
+import type { ActivityTagListVO, DraftHistoryPageVO, DraftVO } from '../src/api/generated/model'
+import type { SetupStateVO } from '../src/features/setup/types/setup'
 import { test } from './isolated-server'
 
 async function readData<T>(response: APIResponse): Promise<T> {

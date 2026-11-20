@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
 import {
-  checkSetupLocation, getGetHealthQueryKey, getGetSetupStateQueryKey, useGetSetupState,
+  setupStateQueryKey, useCheckSetupLocation, useGetSetupState,
   useResumeSetup, useStartSetup, useUseExistingPlanningSpace,
-} from '../../../api/generated/endpoints';
-import { StartSetupBody as startSetupSchema, startSetupDTOLocationMax, startSetupDTONameMax } from '../../../api/generated/validation';
-import type { SetupLocationInaccessibleReason, SetupStateVO, StartSetupDTO } from '../../../api/generated/model';
+} from '../api/setup';
+import { healthQueryKey } from '../../settings/api/health';
+import { startSetupSchema, setupLocationMax, setupNameMax } from '../api/validation';
+import type { SetupLocationInaccessibleReason, SetupStateVO, StartSetupDTO } from '../types/setup';
+import type { ApiResponse } from '../../../types/api';
 import { queryClient } from '../../../app/providers';
 import { Brand } from '../../../components/common/Brand';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
@@ -60,13 +61,11 @@ function StepList({ steps }: { steps: SetupStateVO['steps'] }) {
 
 export function SetupPage() {
   const navigate = useNavigate();
-  const stateQuery = useGetSetupState({ query: {
-    refetchInterval: (query) => query.state.data?.data.data.status === 'IN_PROGRESS' ? 700 : false,
-  } });
+  const stateQuery = useGetSetupState();
   const state = stateQuery.data?.data.data;
   useEffect(() => {
     if (state?.status === 'COMPLETED') {
-      void queryClient.invalidateQueries({ queryKey: getGetHealthQueryKey() }).then(() => navigate({ href: '/day', replace: true }));
+      void queryClient.invalidateQueries({ queryKey: healthQueryKey }).then(() => navigate({ href: '/day', replace: true }));
     }
   }, [state?.status, navigate]);
   return <div className="setup-shell"><main className="setup-frame stack">
@@ -104,11 +103,9 @@ function SetupForm({ state }: { state: SetupStateVO }) {
     return () => window.clearTimeout(timeout);
   }, [form.location, checkedPath]);
 
-  const check = useQuery({
-    queryKey: ['/api/setup/location-check', checkedPath],
-    queryFn: ({ signal }) => checkSetupLocation({ location: checkedPath }, { signal }),
-    enabled: checkedPath.trim() !== '' && checkedPath === form.location && !progressing && (!recoverable || editingLocation),
-  });
+  const check = useCheckSetupLocation(checkedPath,
+    checkedPath.trim() !== '' && checkedPath === form.location && !progressing && (!recoverable || editingLocation));
+
   const location = checkedPath === form.location ? check.data?.data.data : undefined;
   const checked = location && !check.isFetching;
   const start = useStartSetup();
@@ -129,9 +126,9 @@ function SetupForm({ state }: { state: SetupStateVO }) {
     resetActions();
   }
 
-  function onProgress(response: { data: { data: SetupStateVO } }) {
+  function onProgress(response: ApiResponse<SetupStateVO>) {
     setEditingLocation(false);
-    queryClient.setQueryData(getGetSetupStateQueryKey(), response);
+    queryClient.setQueryData(setupStateQueryKey, response);
   }
 
   function changeLocation() {
@@ -165,7 +162,7 @@ function SetupForm({ state }: { state: SetupStateVO }) {
       <Feedback error={actionError} />
       {!progressing && state.location && <div className="row justify-end">
         <button className="button-secondary" onClick={changeLocation} disabled={busy}>更换位置</button>
-        <button className="button-primary" onClick={() => resume.mutate({ data: { location: state.location!.path } }, { onSuccess: onProgress })} disabled={busy}>
+        <button className="button-primary" onClick={() => resume.mutate({ location: state.location!.path }, { onSuccess: onProgress })} disabled={busy}>
           {stopped ? '重试' : '继续初始化'}
         </button>
       </div>}
@@ -204,7 +201,7 @@ function SetupForm({ state }: { state: SetupStateVO }) {
       <div className="row justify-end">
         <button className={usable ? 'button-secondary' : 'button-primary'} onClick={changeLocation} disabled={busy}>更换位置</button>
         {usable && <button className="button-primary" disabled={busy}
-          onClick={() => adopt.mutate({ data: { location: location.location.path } }, { onSuccess: onProgress })}>继续使用</button>}
+          onClick={() => adopt.mutate({ location: location.location.path }, { onSuccess: onProgress })}>继续使用</button>}
       </div>
     </>;
   }
@@ -230,7 +227,7 @@ function SetupForm({ state }: { state: SetupStateVO }) {
       <Feedback error={actionError} />
       <div className="row justify-end">
         <button className="button-secondary" onClick={changeLocation} disabled={busy}>更换位置</button>
-        <button className="button-primary" onClick={() => resume.mutate({ data: { location: location.location.path } }, { onSuccess: onProgress })} disabled={busy}>继续初始化</button>
+        <button className="button-primary" onClick={() => resume.mutate({ location: location.location.path }, { onSuccess: onProgress })} disabled={busy}>继续初始化</button>
       </div>
     </>;
   }
@@ -242,19 +239,19 @@ function SetupForm({ state }: { state: SetupStateVO }) {
     </div>
     <form className="stack" onSubmit={fields.handleSubmit((values) => {
       if (checked && location.status === 'EMPTY' && !busy && form.location === values.location) {
-        start.mutate({ data: { ...values, location: location.location.path } }, { onSuccess: onProgress });
+        start.mutate({ ...values, location: location.location.path }, { onSuccess: onProgress });
       }
     })}>
       <section className="panel stack">
         <h2 className="section-title">规划空间</h2>
         <div className="setup-location-fields">
         <label className="field"><span>名称</span>
-          <input {...fields.register('name', { onChange: resetActions })} maxLength={startSetupDTONameMax}
+          <input {...fields.register('name', { onChange: resetActions })} maxLength={setupNameMax}
             aria-invalid={!!fields.formState.errors.name} required disabled={busy} />
         </label>
         <div className="setup-path-field">
           <label className="field"><span>位置</span>
-            <input {...fields.register('location', { onChange: resetActions })} maxLength={startSetupDTOLocationMax}
+            <input {...fields.register('location', { onChange: resetActions })} maxLength={setupLocationMax}
               aria-invalid={!!fields.formState.errors.location || !!checked && ['INACCESSIBLE', 'NOT_PLANNING_SPACE'].includes(location.status)} required disabled={busy} />
           </label>
           {form.location !== state.defaults.location.displayPath && <button type="button" className="setup-location-link" onClick={() => {
