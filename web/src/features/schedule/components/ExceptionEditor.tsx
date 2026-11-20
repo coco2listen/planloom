@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
-import { createScheduleException, deleteScheduleException, updateScheduleException } from '../../../api/generated/endpoints';
-import { CreateScheduleExceptionBody, DeleteScheduleExceptionQueryParams, UpdateScheduleExceptionBody } from '../../../api/generated/validation';
-import type { ActivityTagVO, CreateScheduleExceptionDTO, DeleteScheduleExceptionParams, EffectiveScheduleDayVO, ExceptionSlotDTO, LocalDateTimeDTO, ScheduleExceptionVO, UpdateScheduleExceptionDTO } from '../../../api/generated/model';
+import { createScheduleException, deleteScheduleException, updateScheduleException } from '../api/schedule';
+import { createScheduleExceptionSchema, deleteScheduleExceptionParamsSchema, updateScheduleExceptionSchema } from '../api/validation';
+import type { ActivityTagVO, CreateScheduleExceptionDTO, DeleteScheduleExceptionParams, EffectiveScheduleDayVO, ExceptionSlotDTO, ScheduleExceptionVO, UpdateScheduleExceptionDTO } from '../types/schedule';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Button } from '../../../components/ui/button';
 import { formatUtcOffset, localPointForInstant, possibleOffsets } from '../../../lib/business-time';
+import type { LocalDateTimeDTO } from '../../../types/business-time';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 
 type ExceptionChange =
@@ -28,7 +29,7 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
   const [original] = useState(existing);
   const recovery = useWriteReadBack(readLatest);
   const fields = useForm<CreateScheduleExceptionDTO>({
-    resolver: zodResolver(CreateScheduleExceptionBody),
+    resolver: zodResolver(createScheduleExceptionSchema),
     defaultValues: {
       businessDate: day.businessDate,
       slots: day.slots.map((slot, index) => ({
@@ -50,11 +51,11 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
   const idempotency = useIdempotencyKey();
   const save = useMutation({
     mutationFn: async (change: ExceptionChange) => {
-      const headers = idempotency.headers(change);
+      const headers = idempotency.headers(change).headers;
       switch (change.kind) {
         case 'create': await createScheduleException(change.payload, headers); break;
-        case 'update': await updateScheduleException(change.id, UpdateScheduleExceptionBody.parse(change.payload), headers); break;
-        case 'delete': await deleteScheduleException(change.id, DeleteScheduleExceptionQueryParams.parse(change.payload), headers); break;
+        case 'update': await updateScheduleException(change.id, updateScheduleExceptionSchema.parse(change.payload), headers); break;
+        case 'delete': await deleteScheduleException(change.id, deleteScheduleExceptionParamsSchema.parse(change.payload), headers); break;
       }
     },
     onSuccess: async () => { await reload(); close(); },

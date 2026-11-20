@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
 import type {
-  AppShellVO, DayPlanVO, DraftVO, EffectiveScheduleVO, PlanVersionPageVO, ReplaceDraftDTO,
+  AppShellVO, DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO,
 } from '../src/api/generated/model'
+import type { EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
 import { designEvidence } from './visual-evidence'
 

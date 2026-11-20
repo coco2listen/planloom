@@ -4,11 +4,11 @@ import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
 import {
   createActivityTag, disableActivityTag, enableActivityTag, updateActivityTag, useListActivityTags,
-} from '../../../api/generated/endpoints';
+} from '../api/schedule';
 import type {
   ActivityTagVO, ColorKey, CreateActivityTagDTO, UpdateActivityTagDTO,
-} from '../../../api/generated/model';
-import { CreateActivityTagBody, UpdateActivityTagBody, createActivityTagDTONameMax } from '../../../api/generated/validation';
+} from '../types/schedule';
+import { createActivityTagSchema, updateActivityTagSchema, activityTagNameMax } from '../api/validation';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
@@ -39,10 +39,10 @@ export function TagManager({ close, reload, openWeek, openException, suspended }
   const requestKey = useIdempotencyKey();
   const save = useMutation({
     mutationFn: async (change: TagAction) => {
-      const headers = requestKey.headers(change);
+      const headers = requestKey.headers(change).headers;
       switch (change.kind) {
         case 'create': return createActivityTag(change.data, headers);
-        case 'update': return updateActivityTag(change.tagId, UpdateActivityTagBody.parse(change.data), headers);
+        case 'update': return updateActivityTag(change.tagId, updateActivityTagSchema.parse(change.data), headers);
         case 'disable': return disableActivityTag(change.tagId, change.data, headers);
         case 'enable': return enableActivityTag(change.tagId, change.data, headers);
       }
@@ -136,7 +136,7 @@ function TagForm({ value, tags, cancel, submit }: {
   const leastUsed = [...colorKeys].sort((left, right) =>
     tags.filter((tag) => tag.colorKey === left).length - tags.filter((tag) => tag.colorKey === right).length)[0];
   const form = useForm<Required<CreateActivityTagDTO>>({
-    resolver: zodResolver(CreateActivityTagBody.required()),
+    resolver: zodResolver(createActivityTagSchema.required()),
     defaultValues: {
       name: original?.name ?? '',
       category: original?.category ?? 'LIFE',
@@ -157,7 +157,7 @@ function TagForm({ value, tags, cancel, submit }: {
       submit({ kind: 'create', data: { name, category, colorKey, ...(category === 'LIFE' ? { includeInPlan } : {}) } });
     }
   })}>
-    <Label><span>名称</span><Input required maxLength={createActivityTagDTONameMax}
+    <Label><span>名称</span><Input required maxLength={activityTagNameMax}
       aria-invalid={!!form.formState.errors.name}
       {...form.register('name', { setValueAs: (value: string) => value.trim() })} /></Label>
     <Label><span>类别</span><select {...form.register('category')} disabled={!!original}>

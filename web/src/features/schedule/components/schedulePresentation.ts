@@ -1,4 +1,4 @@
-import type { ActivityTagRefVO, ColorKey } from '../../../api/generated/model';
+import type { ActivityTagRefVO, ColorKey } from '../types/schedule';
 
 export const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 export const colors: Record<ColorKey, string> = {

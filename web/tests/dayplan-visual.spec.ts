@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, type TestInfo } from '@playwright/test';
-import type { DayPlanVO, DraftVO, ReplaceDraftDTO, SchedulePageVO, WeekTemplateDraftDTO } from '../src/api/generated/model';
+import type { DayPlanVO, DraftVO, ReplaceDraftDTO } from '../src/api/generated/model';
+import type { SchedulePageVO, WeekTemplateDraftDTO } from '../src/features/schedule/types/schedule';
 import { test } from './isolated-server';
 import { pixelCalibration, variantEvidence } from './visual-evidence';
 
