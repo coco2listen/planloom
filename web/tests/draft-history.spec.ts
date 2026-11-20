@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse } from '@playwright/test'
-import type { DraftHistoryPageVO, DraftVO } from '../src/api/generated/model'
+import type { DraftHistoryPageVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import type { SetupStateVO } from '../src/features/setup/types/setup'
 import { test } from './isolated-server'

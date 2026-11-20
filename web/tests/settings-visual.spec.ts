@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
-import type { DraftVO, ReplaceDraftDTO } from '../src/api/generated/model'
+import type { DraftVO, ReplaceDraftDTO } from '../src/features/dayplan/types/dayplan'
 import type { EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { expect, type Locator } from '@playwright/test'
 import { test } from './isolated-server'
