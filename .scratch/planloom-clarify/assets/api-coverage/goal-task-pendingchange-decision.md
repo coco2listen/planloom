@@ -2,6 +2,8 @@
 
 [契约草案：goal、task、pendingchange 与 decision](../../issues/49-contract-goal-task.md) 的产出（第二轮 2026-11-18 用户确认）。operation 与字段以 [docs/contracts/openapi.yaml](../../../../docs/contracts/openapi.yaml) 为准：本模块 68 个新 operation（另有已有的 `getGoalDetail`）、30 个新 MCP 工具。
 
+画板数量沿用初次契约对账基线。历史归属更正的字段覆盖已按 [冻结契约变更：设计缺口补画提出的修订](../../issues/55-contract-change-from-gap-fill.md) 补充。
+
 ## 对账依据
 
 - 画板：用 OpenPencil CLI 读取 `docs/design/frontend/planloom.fig` 中以下各页的全部画板，含状态变体与局部状态板，共 99 张：
@@ -58,9 +60,12 @@
 | task-detail | 撤销完成确认：复习序列作废、后续任务依赖重新变为不满足 | 预览与执行 | `previewTaskCompletionUndo`、`undoTaskCompletion` | `TaskCompletionUndoPreviewVO` | 已覆盖 |
 | task-detail | 永久删除被拒绝、删除预览 | 删除预览与删除 | `previewTaskDeletion`、`deleteTask` | `TaskDeletionPreviewVO` | 已覆盖 |
 | task-detail | 永久删除结果中的快照残留 | 永久删除之后 `getSnapshotStatus` | — | `SnapshotStatusVO.residue` | 已覆盖，见 [setup-settings-snapshot-integration.md](setup-settings-snapshot-integration.md)「goal-detail、task-detail 的永久删除结果」 |
-| task-detail | 更正历史归属表单与影响预览 | 预览与执行 | `previewTaskAttributionCorrection`、`correctTaskAttributionHistory` | `AttributionCorrectionPreviewVO` | 已覆盖 |
-| task-detail | 以任务为主目标对象的待确认变更审核 | 提议与动作 | `getTaskDetail.pendingChanges`、确认、拒绝、重新校验 | `PendingChangeVO` | 已覆盖；设计缺口 G11，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
+| task-detail | 更正历史归属表单与影响预览 | 预览与执行 | `previewTaskAttributionCorrection`、`correctTaskAttributionHistory` | `AttributionCorrectionScopeDTO`、`AttributionCorrectionPreviewVO`、`CorrectTaskAttributionDTO` | 已覆盖；Web 直接预览也返回业务日期区间与原目标、新目标 |
+| task-detail | 待确认变更卡片：历史归属更正 | 显示原提议的更正范围、投入影响及确认、拒绝、重新校验操作 | `getTaskDetail`、`confirmPendingChange`、`rejectPendingChange`、`revalidatePendingChange` | `TaskDetailVO.pendingChanges[]` → `PendingChangeVO.taskAttributionCorrection` → `AttributionCorrectionPreviewVO.dateFrom`、`dateTo`、`fromGoal`、`toGoal` | 已覆盖；`toGoal: null` 显示「不归属任何目标」，永久删除的目标引用显示「已删除的目标」 |
+| task-detail | 待确认变更卡片：确认后已失效 | 显示提议的原预览与失效原因 | `confirmPendingChange`（HTTP 200） | `PendingChangeVO.status: INVALIDATED`、`invalidReason`、`taskAttributionCorrection` | 已覆盖；保留原提议范围与影响，沿用「已失效」状态和「知道了」操作 |
 | task-detail | 变更历史 | 历史 | `listEntityHistory` | `HistoryEntryVO` | 已覆盖，见 [stats-audit.md](stats-audit.md)「变更历史」task-detail 行 |
+
+MCP 发起更正时，`correctTaskAttributionHistory` 的 202 响应通过 `TaskAttributionWriteOutcomeVO.pendingChange` 返回同一预览。存储预览的范围取自原提议提交的业务日期与目标 ID，目标名称按 `PreviewRefVO` 在读取时解析。
 
 ## task-list（22 张）与 goal-list（18 张）
 
@@ -101,7 +106,7 @@
 1. goal-detail：暂停目标、恢复目标，以及里程碑暂停、恢复、取消，缺少「预览 → 确认」弹窗（02 Q11）。
 2. goal-detail：成果证明缺少撤回入口（第一轮 Q13）。
 3. goal-detail：阶段与里程碑缺少永久删除入口（05 Q14.3、`schema.md` 4.8）。
-4. task-detail：缺少以任务为主目标对象的待确认变更审核卡片；Shell/TopBar 缺少「任务」待确认数量徽标；task-list 行内缺少「有待确认变更」标记（第一轮 Q9）。
+4. task-detail：初次对账缺少以任务为主目标对象的待确认变更审核卡片；Shell/TopBar 缺少「任务」待确认数量徽标；task-list 行内缺少「有待确认变更」标记（第一轮 Q9）。审核入口和徽标见 [设计缺口补画](../../issues/54-design-gap-fill.md)，卡片的更正范围见 [冻结契约变更：设计缺口补画提出的修订](../../issues/55-contract-change-from-gap-fill.md)。
 5. task-detail：执行历史缺少「加载更多」（第一轮 Q14、第二轮 Q20）。
 6. 前端须按 `PendingChangeVO.status` 显示确认结果，200 也可能是 `INVALIDATED`，不得统一提示「确认成功」（第二轮 Q16）。
 

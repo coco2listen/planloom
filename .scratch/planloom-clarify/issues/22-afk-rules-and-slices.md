@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 20, 21, 53, 54
+Blocked by: 20, 21, 53, 54, 55
 
 ## Question
 
@@ -92,3 +92,5 @@ Blocked by: 20, 21, 53, 54
   3. 环境叠加层（第三轮 Q11）：`DEGRADED` 须实测服务能启动并报告该状态，不成立时更换真实故障条件，不得把启动失败当作通过；令牌无效核对 HTTP 401 与 MCP `isError` 的实际映射。
   4. 续接探针（第三轮 Q15）：先实测 `codex exec resume --json` 对工作目录、沙箱、Skill、MCP 与 JSONL 的继承；不成立时多轮场景标记 BLOCKED（评估基础设施失败），不退回单轮竞态注入。
   5. 判定（第一轮 Q3、第三轮 Q12、Q14）：确定性投影与期望快照比对；核对非预期写入及副作用，读取 API 无法观察的副作用记为验证盲区；区分契约工具清单、MCP 实际暴露与 Codex 实际发现的工具，无完整发现证据时如实记录边界。
+- 来自 [设计缺口补画](54-design-gap-fill.md) 批次 1（2026-11-19 用户决定）：settings「服务异常」（`DEGRADED`）照常显示规划空间路径，因此 `getPlanningSpace` 在数据库不可用时不得依赖数据库，路径从应用配置读取；未初始化时业务路由（含 `/settings`）进入 `/setup`，已打开的页面收到 409 `NOT_INITIALIZED` 时整页提示「规划空间尚未初始化」（无顶栏）。
+- 来自 [设计缺口补画](54-design-gap-fill.md) 批次 2（2026-11-19 用户决定）：stats 分类占比由 `shareBasisPoints` 四舍五入到 0.1% 显示，不为凑 100% 调整，环形图按各项 `actualSeconds` 之和画构成，中心与计划内/计划外构成用去重总量，`overlapSeconds > 0` 时显示共享投入说明；日视图用 `recordedBucketCount`，不画记录日均线。作息页保存按周模板、作息设置、复习默认间隔分别记录结果，重试只提交失败的对象。`confirmPendingChange` 返回 200 时按 `data.status` 显示，`INVALIDATED` 不提示成功；rules 页的新规则提议来自 `RuleListVO.newRuleProposals`，显示在规则列表上方单独分区。已停用活动标签在行内提供「恢复启用」（`enableActivityTag`），409 同名冲突时不合并、不改名。

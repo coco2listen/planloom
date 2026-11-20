@@ -3,6 +3,8 @@
 // 规划空间信息只读展示并可复制（13 Q4）；业务日界与时区修改走 Dialog 640 预览后确认（03 Q11、ADR 0001）。
 // 状态变体在本 ticket 内完成：业务日界修改预览/无法衔接、启动配置无法识别、非受管进程、启动方式切换失败、
 // 快照生成失败/残留警告、AI 集成冲突/安装失败、规划空间在云同步目录、加载中、服务不可用。
+// 设计缺口补画（ticket 54 批次 1）：快照文件名统一为 planloom-snapshot.html（G22）、残留说明不含名称且只在生成失败且旧文件无法移除时出现（G23）、
+// 待生效日界变更与配置历史（G24）、「复制日志目录」（G25）、服务异常（G26）、日界下拉只列整点（G30）、AI 集成状态无法确认与结果待核实（G31）、快照生成中与等待超时（G32）。
 // 示例数据为演示（不是需求事实）：业务日期 2026-11-16，规划空间 ~/Planloom，服务 127.0.0.1:7810。
 import { Frame, T, Inst, Icon, col, rad } from './lib.mjs'
 import { card, row, spacer, divider, btn, badge, alert, overlay, dialog } from './page.mjs'
@@ -15,10 +17,10 @@ const SPACE = {
   db: '~/Planloom/planloom.db',
   app: '~/Library/Application Support/Planloom/',
   logs: '~/Library/Logs/Planloom/',
-  snapshot: '~/Planloom/snapshot/planloom.html',
+  snapshot: '~/Planloom/snapshot/planloom-snapshot.html',
 }
 const CLOUD_HOME = '~/Library/Mobile Documents/com~apple~CloudDocs/Planloom'
-const SNAPSHOT = 'snapshot/planloom.html'
+const SNAPSHOT = 'snapshot/planloom-snapshot.html'
 
 let S = {}
 const isOff = () => Boolean(S.offline)
@@ -61,6 +63,7 @@ function statusBox(name, label, value, sub, tone = 'success') {
     success: ['circle-check', 'success-foreground', 'muted-foreground'],
     warning: ['triangle-alert', 'warning', 'warning'],
     danger: ['circle-x', 'destructive', 'destructive'],
+    info: ['loader-circle', 'info-foreground', 'info-foreground'],
   }[tone]
   return Frame(
     { name, flex: 'col', gap: 2, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
@@ -94,6 +97,36 @@ function notice(name, tone, title, text, actions) {
   )
 }
 
+// 服务异常（DEGRADED）：依赖数据库的卡片只显示读取失败与重试，不显示上次读取的数据（G26）
+function unavailableCard(name, title, text) {
+  return card(name, { gap: 12 }, cardHeader(title), notice(`${title} unavailable`, 'danger', null, text, [btn('Link', '重试')]))
+}
+
+// 配置历史（G24）：BusinessDaySettingsVO.history 按生效日期升序，含当前与待生效配置；每项只有日界、时区与生效日期，
+// 区间终点由下一项推出，标记只区分当前与待生效。历史非整点配置照常显示（ticket 52 Q17）。界面按时间倒序列出
+const BOUNDARY_HISTORY = [
+  ['02:00 · Asia/Shanghai', '11月18日 起', '待生效'],
+  ['04:00 · Asia/Shanghai', '11月10日 – 11月17日', '当前'],
+  ['03:30 · Asia/Shanghai', '10月1日 – 11月9日'],
+  ['04:00 · Asia/Shanghai', '9月20日 – 9月30日'],
+]
+
+function boundaryHistory() {
+  return Frame(
+    { name: 'Config history', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
+    T('配置历史', { size: 'sm', weight: 500, name: 'History label' }),
+    ...BOUNDARY_HISTORY.map(([config, range, tag]) =>
+      row(
+        `History/${range}`,
+        { gap: 8, items: 'center', w: 'fill' },
+        T(config, { size: 'sm', color: 'foreground-soft', w: 180, name: 'Config' }),
+        T(range, { size: 'sm', color: 'muted-foreground', name: 'Range' }),
+        tag ? badge(tag === '待生效' ? 'Info' : 'Neutral', tag) : null,
+      ),
+    ),
+  )
+}
+
 // ---------- 业务日界与时区 ----------
 function businessDayCard() {
   if (S.loading)
@@ -105,10 +138,12 @@ function businessDayCard() {
       sk(340),
       sk(620),
     )
+  if (S.degraded) return unavailableCard('Card/Business day', '业务日界与业务时区', '无法读取业务日界与业务时区：数据库暂时不可用。已保存的配置不受影响，恢复后会重新读取。')
+  const scheduled = S.boundary === 'scheduled'
   return card(
     'Card/Business day',
     { gap: 12 },
-    cardHeader('业务日界与业务时区', act('Ghost', '修改')),
+    cardHeader('业务日界与业务时区', act('Ghost', '修改', scheduled ? 'Disabled' : 'Default')),
     row(
       'Config values',
       { gap: 12, items: 'stretch', w: 'fill' },
@@ -134,6 +169,11 @@ function businessDayCard() {
       spacer(),
       T('自 11月10日 起生效', { size: 'xs', color: 'muted-foreground', name: 'Effective since' }),
     ),
+    scheduled
+      ? notice('Scheduled change', 'info', '已安排修改：11月18日起改为 02:00 · Asia/Shanghai', '同一时间只能有一项待生效的修改，生效后才能再次修改；已安排的修改不能撤销。')
+      : null,
+    scheduled ? divider() : null,
+    scheduled ? boundaryHistory() : null,
     note('修改只对未来生效；保存前会预览生效日期、过渡日的实际起止与时长，以及受影响的计划与作息。'),
   )
 }
@@ -243,7 +283,7 @@ function runtimeCard(width) {
     ),
     unrecognized ? null : runtimeChoices(width),
     S.runtime === 'switchFailed'
-      ? notice('Switch failed', 'danger', '切换失败', '无法写入 ~/Library/LaunchAgents/com.planloom.server.plist（权限被拒绝）。启动方式仍为「手动启动」，未保存任何修改。', [btn('Link', '查看日志'), btn('Link', '重试')])
+      ? notice('Switch failed', 'danger', '切换失败', '无法写入 ~/Library/LaunchAgents/com.planloom.server.plist（权限被拒绝）。启动方式仍为「手动启动」，未保存任何修改。', [btn('Link', '复制日志目录'), btn('Link', '重试')])
       : null,
     note('「登录后自动启动」不是开机自启，也不在服务异常退出后自动重启。'),
   )
@@ -263,13 +303,17 @@ function snapshotCard() {
     )
   const failed = S.snapshot === 'failed'
   const residual = S.snapshot === 'residual'
+  const generating = S.snapshot === 'generating' || S.snapshot === 'busy'
+  if (S.degraded) return unavailableCard('Card/Snapshot', 'HTML 只读快照', '无法读取快照状态：数据库暂时不可用。快照文件不受影响，恢复后会重新读取。')
   return card(
     'Card/Snapshot',
     { gap: 12 },
-    cardHeader('HTML 只读快照', act('Secondary', '手动生成')),
+    cardHeader('HTML 只读快照', generating ? btn('Secondary', '生成中…', 'Loading') : act('Secondary', '手动生成')),
     residual
-      ? notice('Snapshot residual', 'warning', '旧快照可能包含已永久删除的内容，自动清理失败', `任务「算法练习」已永久删除；旧快照 ${paths().snapshot} 无法清理。新快照已生成，但旧文件仍可能残留内容，可以手动删除或覆盖。`, [btn('Link', '重试清理'), btn('Link', '复制路径')])
-      : null,
+      ? notice('Snapshot residual', 'warning', '旧快照可能仍包含已永久删除的内容', `永久删除后新快照生成失败（磁盘空间不足），旧快照也无法移除。可以重试；仍然失败时，可以在访达中手动删除 ${paths().snapshot}。你自行复制或备份的快照不会被清理。`, [btn('Link', '重试清理'), btn('Link', '复制路径')])
+      : S.snapshot === 'busy'
+        ? notice('Snapshot busy', 'info', '另一项快照生成仍在进行', '本次手动生成等待超时，没有开始；这不是生成失败，进行中的生成不受影响。可以稍后刷新状态，或再手动生成。', [btn('Link', '刷新状态')])
+        : null,
     pathRow('Snapshot path', '文件', paths().snapshot),
     row(
       'Snapshot status',
@@ -278,8 +322,10 @@ function snapshotCard() {
       failed
         ? statusBox('Snapshot failure', '最近一次失败', '刚刚', '原子替换失败：目标文件系统不支持；业务操作未回滚，修复后可重试', 'danger')
         : residual
-          ? statusBox('Snapshot failure', '最近一次失败', '刚刚', '旧快照清理失败：文件被占用，新快照已生成', 'warning')
-          : statusBox('Snapshot failure', '最近一次失败', '11月16日 22:39', '写入超时；重试后生成成功，业务操作未回滚', 'warning'),
+          ? statusBox('Snapshot failure', '最近一次失败', '刚刚', '新快照生成失败：磁盘空间不足；旧快照无法移除：文件被占用', 'danger')
+          : generating
+            ? statusBox('Snapshot generating', '正在生成', '进行中', '完成前快照文件仍是上一次成功生成的版本', 'info')
+            : statusBox('Snapshot failure', '最近一次失败', '11月16日 22:39', '写入超时；重试后生成成功，业务操作未回滚', 'warning'),
     ),
     divider(),
     row(
@@ -362,8 +408,18 @@ function clientStatus(name, label, value, installed, right, tone = 'success') {
 function codexCard() {
   const conflict = S.ai === 'conflict'
   const failed = S.ai === 'failed'
-  const tone = conflict || failed ? 'warning' : 'success'
-  const badgeNode = conflict ? badge('Warning', '有冲突') : failed ? badge('Warning', '安装失败') : badge('Success', '已安装')
+  // G31：UNKNOWN（检查失败）与 UNCONFIRMED（安装结果无法确认）不显示为未安装或失败（ticket 52 Q11.7、Q13.3）
+  const unknown = S.ai === 'unknown'
+  const unconfirmed = S.ai === 'unconfirmed'
+  const badgeNode = conflict
+    ? badge('Warning', '有冲突')
+    : failed
+      ? badge('Warning', '安装失败')
+      : unknown
+        ? badge('Neutral', '状态无法确认')
+        : unconfirmed
+          ? badge('Warning', '结果待核实')
+          : badge('Success', '已安装')
   return Frame(
     { name: 'Client/Codex', flex: 'col', gap: 6, w: 'fill', h: 'hug', p: 10, bg: col('muted'), rounded: rad('md') },
     row(
@@ -372,19 +428,27 @@ function codexCard() {
       T('Codex', { size: 'base', weight: 600, name: 'Client name' }),
       badgeNode,
       spacer(),
-      act('Link', conflict ? '处理冲突' : failed ? '重试' : '重新安装', 'Default', { name: 'Install client' }),
+      act('Link', conflict ? '处理冲突' : failed ? '重试' : unknown || unconfirmed ? '重新检查' : '重新安装', 'Default', { name: 'Install client' }),
     ),
     conflict
       ? clientStatus('Codex MCP', 'MCP', '冲突：名称已被占用', false, '其他程序', 'warning')
       : failed
         ? clientStatus('Codex MCP', 'MCP', '失败：codex 路径已失效', false, '路径失效', 'danger')
-        : clientStatus('Codex MCP', 'MCP', '已注册', true, '用户级'),
-    clientStatus('Codex Skill', 'Skill', '3 个已安装', true, '~/.agents/skills/'),
+        : unknown
+          ? clientStatus('Codex MCP', 'MCP', '无法确认', false, '检查失败', 'none')
+          : unconfirmed
+            ? clientStatus('Codex MCP', 'MCP', '安装结果无法确认', false, '待核实', 'warning')
+            : clientStatus('Codex MCP', 'MCP', '已注册', true, '用户级'),
+    unknown ? clientStatus('Codex Skill', 'Skill', '无法确认', false, '检查失败', 'none') : clientStatus('Codex Skill', 'Skill', '3 个已安装', true, '~/.agents/skills/'),
     conflict
       ? T('现有 MCP「planloom」指向 /opt/homebrew/bin/other-mcp；请先移除或改名后重试，安装不会覆盖。', { size: 'xs', color: 'warning', name: 'Client meta', w: 'fill' })
       : failed
         ? T('无法执行 ~/bin/codex（路径已失效）；请重新运行「安装 AI 集成.command」更新路径。', { size: 'xs', color: 'destructive', name: 'Client meta', w: 'fill' })
-        : T('最近检查 11月17日 09:20 · 验收基线', { size: 'xs', color: 'muted-foreground', name: 'Client meta' }),
+        : unknown
+          ? T('读取 Codex 配置超时，无法确认 MCP 与 Skill 的安装状态；不代表未安装，可以重新检查。', { size: 'xs', color: 'muted-foreground', name: 'Client meta', w: 'fill' })
+          : unconfirmed
+            ? T('MCP 安装已执行，但重新读取配置未能确认结果；请重新检查。Skill 已安装。', { size: 'xs', color: 'warning', name: 'Client meta', w: 'fill' })
+            : T('最近检查 11月17日 09:20 · 验收基线', { size: 'xs', color: 'muted-foreground', name: 'Client meta' }),
   )
 }
 
@@ -425,7 +489,9 @@ function aiCard() {
       ? notice('AI conflict', 'warning', '检测到 1 个冲突', 'MCP 名称「planloom」已被其他程序占用。安装不会覆盖现有配置，其他可安装项不受影响。')
       : S.ai === 'failed'
         ? notice('AI failed', 'danger', '安装未完成', '无法执行 codex mcp add（codex 路径已失效）。未覆盖任何现有配置，Skill 安装不受影响。')
-        : null,
+        : S.ai === 'unconfirmed'
+          ? notice('AI unconfirmed', 'warning', '安装结果无法确认', 'Codex MCP 的安装已执行，但无法确认是否生效，不按成功或失败处理；其他项按实际结果显示。重新检查后以真实配置为准。')
+          : null,
     codexCard(),
     claudeCard(),
     row(
@@ -451,13 +517,31 @@ function previewRow(name, label, value, valueColor = 'foreground') {
   )
 }
 
-function boundaryDialog(blocked = false) {
-  const fieldError = blocked ? 'Error' : 'Default'
+// G30：日界下拉只列整点 00:00–23:00（ticket 52 Q9、Q17）；展开时显示 8 项、其余滚动，标出当前值。
+// 列表画在弹窗最上层（弹窗的最后一个子节点，绝对定位），左缘对齐日界字段，上缘在字段下方 4px：内边距 20 + 标题行 28 + 间距 16 + 标签 20 + 6 + 输入框 32 = 122
+const OPTION_H = 32
+const OPTIONS_TOP = 122 + 4
+const BOUNDARY_FIELD_W = (640 - 40 - 16) / 2
+function boundaryOptions() {
+  const items = Array.from({ length: 8 }, (_, h) => `0${h}:00`)
+  return Frame(
+    { name: 'Popover/日界选项', position: 'absolute', x: 20, y: OPTIONS_TOP, flex: 'row', gap: 0, w: BOUNDARY_FIELD_W, h: 8 + 8 * OPTION_H, p: 4, bg: col('card'), stroke: col('border'), rounded: rad('md'), overflow: 'hidden' },
+    Frame(
+      { name: 'Options', flex: 'col', gap: 0, w: 'fill', h: 'hug' },
+      items.map((t) => Inst('Menu/Option', { Kind: 'Single', Checked: t === '02:00' ? 'True' : 'False', State: t === '03:00' ? 'Hover' : 'Default', Label: t === '04:00' ? '04:00（当前）' : t, w: 'fill' })),
+    ),
+    Frame({ name: 'Scrollbar', flex: 'col', w: 4, h: 'fill', pl: 0 }, Frame({ name: 'Thumb', w: 4, h: 80, rounded: rad('full'), bg: col('border') })),
+  )
+}
+
+function boundaryDialog(blocked = false, open = false) {
+  const fieldError = blocked ? 'Error' : open ? 'Focus' : 'Default'
+  const boundaryField = formField('日界', Inst('Field/Input', { Kind: 'Select', State: fieldError, Value: '02:00', w: 'fill' }))
   const body = [
     row(
       'Config fields',
       { gap: 16, items: 'start', w: 'fill' },
-      formField('日界', Inst('Field/Input', { Kind: 'Select', State: fieldError, Value: '02:00', w: 'fill' })),
+      boundaryField,
       formField('业务时区', Inst('Field/Input', { Kind: 'Select', State: 'Default', Value: 'Asia/Shanghai（UTC+08:00）', w: 'fill' })),
     ),
     divider(),
@@ -481,7 +565,8 @@ function boundaryDialog(blocked = false) {
       : notice('Boundary impact', 'warning', '生效日期延后', '11月17日已有正式计划，因此从 11月18日 生效；已有计划与执行记录不变，11月18日 02:00–04:00 的作息例外将按新日界重新解析。'),
     T('确认后会写入配置并保留生效历史；修改只影响生效日期及之后的业务日，不能撤销。', { size: 'xs', color: 'muted-foreground', name: 'Dialog note', w: 'fill' }),
   ]
-  return dialog('修改业务日界与业务时区', body, [btn('Secondary', '取消'), btn('Primary', '确认修改', blocked ? 'Disabled' : 'Default')], 640)
+  const d = dialog('修改业务日界与业务时区', body, [btn('Secondary', '取消'), btn('Primary', '确认修改', blocked ? 'Disabled' : 'Default')], 640)
+  return open ? `${d.slice(0, -'</Frame>'.length)}${boundaryOptions()}</Frame>` : d
 }
 
 // ---------- 页面 ----------
@@ -503,10 +588,16 @@ function pageHeader() {
 export function settings({ width, height, name, st = {} }) {
   S = st
   const mainW = width - 528
-  const banner = st.banner ?? (isOff() ? alert('Danger', '无法连接本地服务。以下配置可能已过期；修改、生成与安装已暂停，连接恢复后会重新读取。') : null)
+  const banner =
+    st.banner ??
+    (isOff()
+      ? alert('Danger', '无法连接本地服务。以下配置可能已过期；修改、生成与安装已暂停，连接恢复后会重新读取。')
+      : st.degraded
+        ? alert('Warning', '服务异常：本地服务在运行，但数据库暂时不可用。依赖数据库的配置无法读取与修改；运行配置与 AI 集成仍可使用。')
+        : null)
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
-    Inst('Shell/TopBar', { Page: 'settings', Connection: st.connection ?? (isOff() ? 'Unavailable' : 'Connected'), GoalCount: 'Shown', w: 'fill' }),
+    Inst('Shell/TopBar', { Page: 'settings', Connection: st.connection ?? (isOff() ? 'Unavailable' : st.degraded ? 'Error' : 'Connected'), GoalCount: 'Shown', w: 'fill' }),
     Frame(
       { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
       pageHeader(),
@@ -544,6 +635,14 @@ const VARIANT_LIST = [
   ['规划空间位于云同步目录', { cloud: true }],
   ['加载中', { loading: true }],
   ['服务不可用', { offline: true }],
+  // 设计缺口补画（ticket 54 批次 1）
+  ['业务日界修改 日界下拉', { overlay: { kind: 'dialog', content: boundaryDialog(false, true) } }],
+  ['业务日界已安排修改', { boundary: 'scheduled' }],
+  ['服务异常', { degraded: true }],
+  ['AI 集成状态无法确认', { ai: 'unknown' }],
+  ['AI 集成安装结果待核实', { ai: 'unconfirmed' }],
+  ['快照生成中', { snapshot: 'generating' }],
+  ['快照手动生成等待超时', { snapshot: 'busy' }],
 ]
 
 const VY = 1400

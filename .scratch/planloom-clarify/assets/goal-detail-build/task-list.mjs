@@ -89,7 +89,7 @@ const PRIORITY = { 高: ['foreground', 600], 中: ['foreground', 400], 低: ['mu
 // 列宽：名称列占剩余宽度（1440 下 572，1366 下 498）
 export const TASK_COLUMNS = [['任务', 'fill'], ['状态 / 开始', 88], ['目标归属', 220], ['类型', 72], ['优先级', 56], ['期限', 112], ['本身累计 / 预计', 128]]
 
-// x：变体用的附加状态（archived 已归档徽标；tip 为「不可排程」说明的 hover / focus；p 为行的状态外观）
+// x：变体用的附加状态（pending 有待确认变更标记；archived 已归档徽标；tip 为「不可排程」说明的 hover / focus；p 为行的状态外观）
 function taskRow([name, parent, status, started, goals, cat, priority, due, dueNote, spent, estimate, unschedulable, x = {}]) {
   const [tone, label] = STATUS[status]
   const [pColor, pWeight] = PRIORITY[priority]
@@ -98,7 +98,8 @@ function taskRow([name, parent, status, started, goals, cat, priority, due, dueN
     p: x.p,
     cells: [
       [
-        row('Name line', { gap: 8 }, T(name, { size: 'base', weight: 500, name: 'Name' }), unschedulable ? (x.tip ? unschedulableTip(unschedulable, x.tip) : badge('Warning', '不可排程')) : null, x.archived ? badge('Neutral', '已归档') : null),
+        // ticket 54 G11：有待确认变更（TaskListItemVO.hasPendingChange）为名称后的 Warning Soft 标记，同 goal-list
+        row('Name line', { gap: 8 }, T(name, { size: 'base', weight: 500, name: 'Name' }), x.pending ? badge('Warning', '有待确认变更') : null, unschedulable ? (x.tip ? unschedulableTip(unschedulable, x.tip) : badge('Warning', '不可排程')) : null, x.archived ? badge('Neutral', '已归档') : null),
         parent ? sub(`父任务：${parent}`) : null,
       ],
       [badge(tone, label), sub(started)],
@@ -150,7 +151,7 @@ export function taskList({ width, height, name, st = {} }) {
   const tasks = st.tasks ?? TASKS
   return Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
-    Inst('Shell/TopBar', { Page: 'tasks', Connection: st.connection ?? 'Connected', GoalCount: 'Shown', w: 'fill' }),
+    Inst('Shell/TopBar', { Page: 'tasks', Connection: st.connection ?? 'Connected', GoalCount: 'Shown', ...(st.taskCount ? { TaskCount: 'Shown' } : {}), w: 'fill' }),
     Frame(
       { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
       header(st),
@@ -285,6 +286,8 @@ const VARIANT_LIST = [
   ['新建成功 不在当前筛选', { filters: { f: { ...DEFAULT_F, 目标: 'Java 后端' } }, tasks: pick(inGoals(['Java 后端'])), toast: Inst('Toast/Action', { Tone: 'Success', Text: '已新建「备份笔记库」，不在当前筛选结果中', Action: '查看' }) }],
   ['搜索命中', { search: 'MySQL', searchFocus: true, tasks: pick((t) => t[0].includes('MySQL')), count: '共 2 项' }],
   ['搜索无结果', { search: '区块链', searchFocus: true, count: '共 0 项', table: emptyTable('没有符合搜索与筛选条件的任务', '可以换个关键词，或调整、清除筛选条件。', btn('Secondary', '清除筛选')) }],
+  // ticket 54 G11（追加在末尾）：任务有待确认的历史归属更正时，行内标记与顶栏「任务」徽标对应
+  ['有待确认变更', { taskCount: true, tasks: TASKS.map((t) => (t[0] === '刷 MySQL 面试题' ? [...t, null, { pending: true }].slice(0, 13) : t)) }],
 ]
 
 // ---------- 局部状态汇总板 ----------

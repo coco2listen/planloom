@@ -15,7 +15,7 @@ import { ARTBOARDS } from './page.mjs'
 import { VARIANTS } from './variants.mjs'
 import { DAY_PLAN_ARTBOARDS, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { DAY_DRAFT_ARTBOARDS } from './day-draft.mjs'
-import { DAY_PLAN_VARIANTS, FIXED_TIP_BOARD } from './day-plan-variants.mjs'
+import { DAY_PLAN_VARIANTS, DAY_PLAN_BATCH4_VARIANTS, DAY_PLAN_BATCH5_VARIANTS, FIXED_TIP_BOARD } from './day-plan-variants.mjs'
 import { DAY_DRAFT_VARIANTS } from './day-draft-variants.mjs'
 import { DAY_REVIEW_ARTBOARDS } from './day-review.mjs'
 import { DAY_REVIEW_VARIANTS, DAY_PLAN_REVIEW_VARIANTS, REVIEW_TIP_BOARD } from './day-review-variants.mjs'
@@ -30,13 +30,13 @@ import { RULES_VARIANTS } from './rules-variants.mjs'
 import { STATS_ARTBOARDS } from './stats.mjs'
 import { STATS_VARIANTS } from './stats-variants.mjs'
 import { SETTINGS_ARTBOARDS, SETTINGS_VARIANTS } from './settings.mjs'
-import { SETUP_ARTBOARDS, SETUP_VARIANTS } from './setup.mjs'
+import { SETUP_ARTBOARDS, SETUP_VARIANTS, NOT_INITIALIZED_DAY_PLAN_BOARD } from './setup.mjs'
 import { SNAPSHOT_ARTBOARDS, SNAPSHOT_VARIANTS } from './snapshot.mjs'
 
 // 设计页面与其画板；新增页面在此登记
 const PAGES = [
   ['goal-detail', [...ARTBOARDS, ...VARIANTS]],
-  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...TASK_DETAIL_DAY_PLAN_VARIANTS]],
+  ['day-plan', [...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, NOT_INITIALIZED_DAY_PLAN_BOARD, ...DAY_PLAN_BATCH4_VARIANTS, ...DAY_PLAN_BATCH5_VARIANTS]],
   ['day-draft', [...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS]],
   ['day-review', [...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS]],
   ['day-versions', [...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS]],
@@ -277,7 +277,7 @@ const COL_REVIEW_BOARDS = only(DAY_REVIEW_ARTBOARDS)
 // day-review 变体与默认画板一样测量整个中栏（Lists）
 // day-versions 变体的宿主同样是 day-plan（右栏详情让位，栏宽保留）
 // task-detail 的日计划入口变体（ticket 33）同样是 day-plan 变体
-const VARIANT_BOARDS = only([...DAY_PLAN_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_VARIANTS, ...TASK_DETAIL_DAY_PLAN_VARIANTS])
+const VARIANT_BOARDS = only([...DAY_PLAN_VARIANTS, ...DAY_PLAN_BATCH4_VARIANTS, ...DAY_PLAN_BATCH5_VARIANTS, ...DAY_DRAFT_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_VARIANTS, ...TASK_DETAIL_DAY_PLAN_VARIANTS])
 const REVIEW_VARIANT_BOARDS = only(DAY_REVIEW_VARIANTS)
 // 悬停说明：不与时间轴卡片（刻度、当前时刻线、任务块）及被悬停的列表行相交，高度与定位所用的 TOOLTIP_H 一致
 // 右栏计划项名称的悬停说明（ticket 33）另行检查（titleTips）
@@ -496,11 +496,11 @@ const { nav, cols, vcols, tips, titleTips, activityTips, tasks, compBad, version
 })`)
 
 // 各页面的默认画板都必须实测到导航（局部状态汇总板没有顶栏）
-const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET), ...STATS_BOARDS, ...SETTINGS_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
+const noNav = only([...ARTBOARDS, ...DAY_PLAN_ARTBOARDS, ...DAY_PLAN_VARIANTS, ...DAY_PLAN_BATCH4_VARIANTS, ...DAY_PLAN_BATCH5_VARIANTS, ...DAY_DRAFT_ARTBOARDS, ...DAY_DRAFT_VARIANTS, ...DAY_REVIEW_ARTBOARDS, ...DAY_REVIEW_VARIANTS, ...DAY_PLAN_REVIEW_VARIANTS, ...DAY_VERSIONS_ARTBOARDS, ...DAY_VERSIONS_VARIANTS, ...TASK_BOARDS, ...TASK_DETAIL_DAY_PLAN_VARIANTS, ...LIST_BOARDS, ...GOAL_LIST_BOARDS, ...SCHEDULE_BOARDS.filter((b) => b.name !== SCHEDULE_SHEET), ...RULES_BOARDS.filter((b) => b.name !== RULES_SHEET), ...STATS_BOARDS, ...SETTINGS_BOARDS]).map((a) => a.name).filter((n) => !nav.some(([m]) => m === n))
 if (noNav.length) throw new Error(`以下画板没有实测到导航：${noNav.join('、')}`)
 for (const [name, w, center, navW] of nav) {
   if (name === 'Components') continue
-  if (Math.abs(center - w / 2) > 1 || ![NAV_WIDTH, NAV_WIDTH - 24].includes(navW)) throw new Error(`${name}：导航中心 ${center}，画板中心 ${w / 2}，导航宽 ${navW}（NAV_WIDTH=${NAV_WIDTH}）`)
+  if (Math.abs(center - w / 2) > 1 || ![NAV_WIDTH + 24, NAV_WIDTH, NAV_WIDTH - 24].includes(navW)) throw new Error(`${name}：导航中心 ${center}，画板中心 ${w / 2}，导航宽 ${navW}（NAV_WIDTH=${NAV_WIDTH}）`)
 }
 log('导航居中：' + nav.filter(([n]) => n !== 'Components').map(([n, w, c]) => `${n} ${c}/${w / 2}`).join('；'))
 

@@ -5,7 +5,7 @@
 // schedule_exception_slot（按本地日期时刻保存，首末可锚定业务日起止）；day-plan 的作息色带与固定占用斜线纹理。
 // 业务日按可配置日界划分（ADR 0001），页面只读显示日界，修改入口在设置（03 Q15、06 Q17）。
 // 示例数据为演示（不是需求事实）：业务日 2026-11-16 周一，日界 04:00；七天当前同模板；两条待生效例外与一条已过期例外。
-// 状态参数 st：dirty / saveFailed / conflict / unconfigured / loading / offline / exception / gap / slots / banner / overlay / popover / toast。
+// 状态参数 st：dirty / saveFailed / partial / conflict / unconfigured / loading / offline / exception / gap / slots / banner / overlay / popover / toast。
 import { Frame, T, Inst, Icon, col, rad } from './lib.mjs'
 import { card, row, spacer, divider, btn, badge, alert, overlay } from './page.mjs'
 import { CATEGORY } from './components.mjs'
@@ -158,9 +158,44 @@ function effectiveStrip() {
   )
 }
 
+// 部分保存结果（ticket 54 G16）：周模板、作息设置、复习默认间隔是三个独立写入，分别记录结果；
+// 已保存的不重复提交，失败的保留为未保存，重试只提交失败的对象（ticket 50 Q1）
+const SAVE_RESULTS = [
+  ['周模板', true, '已保存，自 2026-11-17 起生效'],
+  ['专注与休息', true, '已保存'],
+  ['复习默认间隔', false, '保存失败，修改保留为未保存'],
+]
+function partialBar() {
+  const failed = SAVE_RESULTS.filter(([, ok]) => !ok).map(([n]) => n).join('、')
+  return Frame(
+    { name: 'Save result', flex: 'col', gap: 8, w: 'fill', h: 'hug', px: 14, py: 12, bg: col('warning-soft'), stroke: col('warning-dot'), rounded: rad('md') },
+    row(
+      'Save result head',
+      { gap: 10, items: 'center' },
+      Icon('triangle-alert', 16, 'warning'),
+      T(`部分修改未保存：${failed}保存失败，其余修改已保存。`, { size: 'sm', weight: 500, color: 'warning', name: 'Dirty state' }),
+      spacer(),
+      btn('Secondary', '重试未保存的修改'),
+      btn('Ghost', '放弃未保存的修改'),
+    ),
+    SAVE_RESULTS.map(([name, ok, text]) =>
+      row(
+        `Save result/${name}`,
+        { gap: 8, items: 'center', pl: 26 },
+        Icon(ok ? 'circle-check' : 'circle-x', 14, ok ? 'success-foreground' : 'destructive-hover'),
+        T(name, { size: 'sm', weight: 500, name: 'Object' }),
+        // 警示底上的失败文字用 destructive-hover（5.78:1）；destructive 只有 4.43:1，低于 WCAG AA
+        T(text, { size: 'sm', color: ok ? 'muted-foreground' : 'destructive-hover', name: 'Result' }),
+      ),
+    ),
+    row('Retry note', { pl: 26 }, T('重试只提交保存失败的对象，已保存的修改不会重复提交。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Note' })),
+  )
+}
+
 // 未保存 / 保存失败 / 缺口校验操作条
 function dirtyBar() {
   if (!S.dirty) return null
+  if (S.partial) return partialBar()
   const failed = S.saveFailed
   const invalid = S.gap
   const bg = failed ? col('destructive-soft') : invalid ? col('warning-soft') : col('accent')
@@ -567,7 +602,7 @@ function focusRest() {
       T('默认专注时长', { size: 'sm', name: 'Label' }),
       conflict ? badge('Warning', '待解决') : null,
       spacer(),
-      input('Input', '50 分钟', conflict ? 'Error' : 'Default', { w: 104 }),
+      input('Input', S.partial ? '45 分钟' : '50 分钟', conflict ? 'Error' : 'Default', { w: 104 }),
     ),
     conflict
       ? Frame(
@@ -605,10 +640,11 @@ function reviewIntervals() {
           { gap: 12, items: 'center' },
           T(`第 ${i + 1} 轮`, { size: 'sm', name: 'Label' }),
           spacer(),
-          input('Input', `${d} 天`, 'Default', { w: 88 }),
+          input('Input', `${S.partial && i === 1 ? 4 : d} 天`, S.partial && i === 1 ? 'Error' : 'Default', { w: 88 }),
         ),
       ),
     ),
+    S.partial ? note('保存失败：第 2 轮 3 天 → 4 天 尚未保存，可以重试。', 'destructive') : null,
     note('新序列开启时保存快照；修改不追溯已有序列；单个序列可在任务详情调整。'),
   )
 }

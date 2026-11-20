@@ -5,8 +5,8 @@
 // 示例数据沿用 ticket 26 的 11月16日 场景；11月17日 的作息沿用 day-draft；新增的示例数据（不是需求事实）在 ticket 28 Comments 中注明。
 import { Frame, T, Icon, col, rad, Inst } from './lib.mjs'
 import { card, row, spacer, btn, badge, alert, dialog } from './page.mjs'
-import { confirmDialog, fact, formField } from './variants.mjs'
-import { dayPlan, ITEMS, TL, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
+import { confirmDialog, fact, formField, groups, impact, menuBox } from './variants.mjs'
+import { dayPlan, unplannedDetail, ITEMS, TL, WORKSPACE_TOP, TOOLTIP_H } from './day-plan.mjs'
 import { SCHEDULE as SCHEDULE_1117 } from './day-draft.mjs'
 
 const W = 1440
@@ -172,6 +172,16 @@ const stopAndStart = () =>
   })
 
 // 计划项完成与任务完成确认相互独立（04 Q4）：可只完成本次计划项
+// 同时确认任务完成时的后果取 previewTaskCompletion（TaskCompletionPreviewVO）：未完成的子任务 incompleteDescendants（05 Q15.7，不级联），
+// reviewSequenceWillStart 与 firstReviewDueDate（06 Q8）；子任务与复习设置沿用 task-detail 示例任务（ticket 54 G1）
+export const completionPreview = ({ subtasks, review }) =>
+  Frame(
+    { name: 'Task completion preview', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
+    subtasks.length
+      ? impact('仍有未完成的子任务', '确认后不会自动完成、取消或修改这些子任务。', [`待办子任务 ${subtasks.length}`], [['待办子任务', subtasks]])
+      : fact('子任务', '没有未完成的子任务'),
+    fact('确认后', review ? `完成标准、执行详情与「需要复习」锁定；将自动开启复习序列，第 1 轮于 ${review} 到期` : '完成标准与执行详情锁定；任务没有「需要复习」标记，不开启复习序列'),
+  )
 const completeItem = () =>
   confirmDialog({
     title: '把「刷 MySQL 面试题」标为已完成',
@@ -180,6 +190,8 @@ const completeItem = () =>
     body: [
       fact('任务完成标准', '能独立回答 30 道 MySQL 高频面试题，并整理成笔记'),
       Frame({ name: 'Choices', flex: 'col', gap: 8, w: 'fill', h: 'hug' }, choice('True', '只完成本次计划项', '任务保持待办，之后可以继续安排'), choice('False', '同时确认任务完成', '任务「刷 MySQL 面试题」标为已完成')),
+      T('同时确认任务完成时', { size: 'xs', weight: 500, color: 'muted-foreground', name: 'Preview title' }),
+      completionPreview({ subtasks: ['事务、锁与 MVCC（第 16–35 题）', 'SQL 优化与执行计划（第 36–50 题）'], review: '11月17日' }),
     ],
     actions: [btn('Secondary', '取消'), btn('Primary', '确认')],
   })
@@ -308,6 +320,193 @@ const VARIANT_LIST = [
   ['快捷反馈互斥提示', { detail: { chipHover: '时间太长', slot: { chips: exclusiveNotice() } } }],
   ['固定占用悬停', FIXED_TIP],
 ]
+
+// ---------- ticket 54 批次 4：执行层小项 ----------
+// G7：「已完成」「未完成」的计划项再次计时须明确恢复执行（04 Q21.5；ticket 48 第二轮 Q23，startPlanItemTimer 的 resumeExecution）。
+// 未完成的计划项从行内计时按钮进入；已完成的计划项不显示计时按钮，从详情「执行状态」旁的「恢复执行并计时」进入。
+// 已有其他计时运行时与「停止并开始」合并为同一次确认（stopRunningSegmentId 与 resumeExecution 同一请求）
+const resumeUndone = () =>
+  confirmDialog({
+    title: '恢复执行并开始计时？',
+    note: '同一时刻只能有一个计时',
+    body: [
+      fact('将要恢复', '刷 MySQL 面试题 · 当前为「未完成」'),
+      fact('正在计时', 'Docker 入门：镜像与容器 · 计时中 00:50:12'),
+      note('开始计时后，「刷 MySQL 面试题」的执行状态改回「进行中」，已记录的执行时段与执行反馈不变。「Docker 入门」的计时同时停止，执行状态保持「进行中」。', 'foreground-soft'),
+    ],
+    actions: [btn('Secondary', '取消'), btn('Primary', '停止并恢复执行')],
+  })
+const resumeDone = () =>
+  confirmDialog({
+    title: '恢复执行并开始计时？',
+    size: 'Compact',
+    body: [
+      fact('将要恢复', '实现订单接口 · 当前为「已完成」'),
+      note('开始计时后执行状态改回「进行中」，完成后需要再次标为已完成。已记录的执行时段与执行反馈不变；任务完成状态不受影响。', 'foreground-soft'),
+    ],
+    actions: [btn('Secondary', '取消'), btn('Primary', '恢复执行并计时')],
+  })
+// 第 4 项的计时已停止（13:53–14:25，示例数据），页面上没有运行中的计时
+const STOPPED_4 = ITEMS.map((it) => (it.id === 4 ? { ...it, running: null, overtime: false, actual: '32 分钟' } : it))
+const DONE_2 = { ...BLANK, actual: '1 小时 25 分', progress: '100%', segments: [['09:30–10:55', '1 小时 25 分']], resume: true, reason: '项目实践阶段的主线任务，安排在上午实践时段。' }
+
+// G6：计划外活动的开始与停止计时、补录（04 Q5.2、Q9.1）。计时按钮与计划项同在行操作列，详情中另有「开始计时」「停止计时」；开始计时不改变任何状态（计划外活动没有执行状态）。
+// 只在今天开放计时（START_OUTSIDE_BUSINESS_DATE）；过去业务日与复盘页只保留补录与停止。补录冲突按执行时段冲突反馈规范
+const MYSQL_U = { time: '12:40–13:10', dur: '30 分钟', cat: '实践', title: '排查本地 MySQL 连接问题', meta: '关联任务：实现订单接口', actual: '30 分钟', task: '实现订单接口', segments: [['12:40–13:10', '30 分钟']] }
+const VIDEO_U = { time: '14:25 起', dur: '计时中', cat: '学习', title: '看 Spring 事务传播的讲解视频', meta: '未关联任务', actual: '未记录', running: '计时中 00:18:40', timer: 'Running', task: null, segments: [['14:25 起', '计时中 00:18:40', 'running']] }
+const unplannedStopAndStart = () =>
+  confirmDialog({
+    title: '停止当前计时并开始新的计时？',
+    note: '同一时刻只能有一个计时',
+    body: [
+      fact('正在计时', 'Docker 入门：镜像与容器 · 计时中 00:50:12'),
+      fact('将要开始', '排查本地 MySQL 连接问题（计划外活动）'),
+      note('停止后「Docker 入门」保持「进行中」。计划外活动没有执行状态，开始计时只新增一段执行时段。', 'foreground-soft'),
+    ],
+    actions: [btn('Secondary', '取消'), btn('Primary', '停止并开始')],
+  })
+const unplannedBackfill = () =>
+  dialog(
+    '补录执行时段',
+    [
+      note('排查本地 MySQL 连接问题 · 计划外活动 · 11月16日', 'muted-foreground'),
+      pair(formField('开始', input('Input', '11月16日 11:40', 'Error')), formField('结束', input('Input', '11月16日 12:10', 'Error'))),
+      alert('Danger', '未保存：与计划项「刷 MySQL 面试题」的执行时段 11:10–11:55 重叠。首尾相接不算重叠。'),
+    ],
+    formFooter('保存'),
+  )
+const onUnplanned = (u, extra = {}) => ({ selected: null, selectedUnplanned: u.title, aside: unplannedDetail(u, { position: '定位到连接池超时配置', ...extra }) })
+
+// G34：快捷反馈的附加信息（ideas F36；04 Q3.3、Q23.5；createQuickFeedback / updateQuickFeedback 的 reasonableMinutes、reconsiderDate）。
+// 选中「时间太长」「暂时不想做」后在标签下方出现对应的选填项；修改即保存，清空即清除（更新时传 null）
+export const feedbackExtra = (kinds) =>
+  Frame(
+    { name: 'Feedback extra', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 76 },
+    kinds.includes('时间太长') ? row('Reasonable minutes', { gap: 8 }, T('合理时长（选填）', { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Label' }), input('Input', '30', 'Default', { w: 64 }), T('分钟', { size: 'sm', color: 'muted-foreground', name: 'Unit' })) : null,
+    kinds.includes('暂时不想做') ? row('Reconsider date', { gap: 8 }, T('重新考虑日期（选填）', { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Label' }), input('Date', '11月20日', 'Default', { w: 136 })) : null,
+    note('附加信息可以随时修改；清空即清除。', 'muted-foreground', 'xs'),
+  )
+const FEEDBACK_ITEMS = ITEMS.map((it) => (it.id === 3 ? { ...it, tags: ['时间太长', '暂时不想做'] } : it))
+
+// G2–G5 的入口方案（ticket 54 批次 4 决定，作废、恢复与删除的确认在批次 5 补画）：已结束执行时段的「⋯」菜单为修改时段、作废、永久删除，
+// 已作废时段标「已作废」且不计入实际耗时，「⋯」改为撤销作废、永久删除；快捷反馈取消勾选即作废，已作废的反馈列在标签下方，可撤销作废或永久删除；
+// 备注的「⋯」为作废、永久删除（已作废时为撤销作废、永久删除）；计划外活动在详情底部作废，已作废的活动在同一位置撤销作废或永久删除
+const ENTRY_DETAIL = {
+  segments: [['11:10–11:55', '45 分钟'], ['11:58–12:06', '8 分钟', 'voided']],
+  segmentMenu: { index: 0, w: 148, node: menuBox('Menu/执行时段', [['Default', '修改时段', 'Hover'], ['Default', '作废'], ['Danger', '永久删除']]) },
+  voidedChips: ['暂时不想做'],
+  noteMore: true,
+}
+
+const BATCH4_LIST = [
+  ['恢复执行 未完成', { overlay: { kind: 'dialog', content: resumeUndone() } }],
+  ['恢复执行 已完成', { items: STOPPED_4, selected: 2, detail: DONE_2, overlay: { kind: 'dialog', content: resumeDone() } }],
+  ['计划外活动 停止并开始', { unplanned: [{ ...MYSQL_U, timer: 'Idle' }], ...onUnplanned(MYSQL_U, { timer: 'Idle' }), overlay: { kind: 'dialog', content: unplannedStopAndStart() } }],
+  ['计划外活动 计时中', { items: STOPPED_4, unplanned: [{ ...MYSQL_U, timer: 'Idle' }, VIDEO_U], ...onUnplanned(VIDEO_U, { position: '', timer: 'Running' }) }],
+  ['计划外活动 补录时段 重叠被拒绝', { unplanned: [{ ...MYSQL_U, timer: 'Idle' }], ...onUnplanned(MYSQL_U), overlay: { kind: 'dialog', content: unplannedBackfill() } }],
+  ['快捷反馈 附加信息', { items: FEEDBACK_ITEMS, detail: { chips: ['时间太长', '暂时不想做'], slot: { chips: feedbackExtra(['时间太长', '暂时不想做']) } } }],
+  ['执行记录 作废与删除入口', { detail: ENTRY_DETAIL }],
+]
+// 计划外活动详情与右栏下半部的状态用全高画板
+const BATCH4_FULL = new Set(['计划外活动 计时中', '快捷反馈 附加信息', '执行记录 作废与删除入口'])
+
+// 位于 y 11600 一行（ticket 42、33 与批次 1 的增补变体）之下，每行 4 张，行距按全高画板留足 1700
+export const DAY_PLAN_BATCH4_VARIANTS = BATCH4_LIST.map(([name, st], i) => {
+  const full = `day-plan / 变体 / ${name}`
+  return { name: full, width: W, x: (i % 4) * (W + 160), y: 13300 + Math.floor(i / 4) * 1700, jsx: () => dayPlan({ width: W, height: BATCH4_FULL.has(name) ? undefined : H, name: full, st }) }
+})
+
+// ---------- ticket 54 批次 5：执行记录的修改、作废、恢复与永久删除 ----------
+// 入口沿用批次 4 方案。G2 执行时段：修改与撤销作废按执行时段冲突反馈规范（updateExecutionSegment、restoreExecutionSegment 的 SEGMENT_OVERLAP），
+// 作废与永久删除先确认（作废影响实际耗时与统计）；只有已结束的时段有「⋯」，运行中的时段经停止计时结束。G3 备注与 G4 快捷反馈的作废、撤销作废即时生效，
+// 永久删除先确认。G27：五类永久删除成功后都重新读取快照状态（ticket 52 Q6）；快照已更新时只给 Toast，有残留或读取失败时弹窗，文案与 goal-detail、task-detail 一致。
+// 示例：已作废时段 12:35–12:45 与计划外活动「排查本地 MySQL 连接问题」12:40–13:10 重叠（示例数据）
+const editSegment = () =>
+  dialog(
+    '修改执行时段',
+    [
+      note('刷 MySQL 面试题 · 11月16日', 'muted-foreground'),
+      pair(formField('开始', input('Input', '11月16日 11:10', 'Error')), formField('结束', input('Input', '11月16日 12:50', 'Error'))),
+      alert('Danger', '未保存：与计划外活动「排查本地 MySQL 连接问题」的执行时段 12:40–13:10 重叠。首尾相接不算重叠。'),
+      note('只能修改已结束的时段；运行中的计时请停止计时或修正结束时刻。', 'muted-foreground', 'xs'),
+    ],
+    formFooter('保存'),
+  )
+const voidSegment = () =>
+  confirmDialog({
+    title: '作废执行时段？',
+    size: 'Compact',
+    note: '可以撤销作废',
+    body: [
+      fact('执行时段', '刷 MySQL 面试题 · 11月16日 11:10–11:55（45 分钟）'),
+      note('作废后不计入实际耗时与统计，也不参与时段重叠判断；原记录保留，可以撤销作废或永久删除。', 'foreground-soft'),
+    ],
+    actions: [btn('Secondary', '取消'), btn('Primary', '作废')],
+  })
+const restoreSegmentRejected = () =>
+  confirmDialog({
+    title: '撤销作废执行时段？',
+    size: 'Compact',
+    body: [
+      fact('执行时段', '刷 MySQL 面试题 · 11月16日 12:35–12:45（10 分钟）'),
+      alert('Danger', '未恢复：与计划外活动「排查本地 MySQL 连接问题」的执行时段 12:40–13:10 重叠。首尾相接不算重叠。'),
+      note('已作废的时段不能修改。可以先修改对方的时段后再撤销作废，或永久删除这段已作废的时段。', 'muted-foreground', 'xs'),
+    ],
+    actions: [btn('Secondary', '取消'), btn('Primary', '撤销作废')],
+  })
+const deleteSegment = () =>
+  confirmDialog({
+    title: '永久删除执行时段？',
+    size: 'Compact',
+    note: '永久删除不能撤销',
+    body: [
+      fact('执行时段', '刷 MySQL 面试题 · 11月16日 11:58–12:06（8 分钟，已作废）'),
+      note('删除该时段及其修改记录与目标归属，只保留不含被删内容的操作记录。该时段已作废，实际耗时不变。', 'foreground-soft'),
+    ],
+    actions: [btn('Secondary', '取消'), btn('DangerSolid', '永久删除')],
+  })
+// 永久删除结果（G27，ticket 52 Q6）：residue 为快照残留（getSnapshotStatus 的 fileState RESIDUE），否则为快照状态读取失败；
+// 删除对象不离开当前页面，关闭后留在原处
+export const deleteResultDialog = (title, residue) =>
+  confirmDialog({
+    title,
+    body: residue
+      ? [
+          alert('Warning', '旧快照可能仍包含被删除的内容：新快照生成失败（磁盘空间不足），旧快照也无法移除。'),
+          row('Path', { gap: 8 }, fact('快照文件', '~/Planloom/snapshot/planloom-snapshot.html'), btn('Link', '复制路径')),
+          note('请在设置的 HTML 快照中重新生成；仍然失败时，可以在访达中手动删除该文件。你自行复制或备份的快照不会被清理。'),
+        ]
+      : [
+          alert('Warning', '删除成功，快照清理结果尚未确认：暂时无法读取快照状态。'),
+          note('旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果；如有残留，按那里的提示重新生成或手动删除。'),
+        ],
+    actions: [btn('Secondary', '前往设置'), btn('Primary', '知道了', 'Focus')],
+  })
+// 备注的菜单：有效时为作废、永久删除，已作废时为撤销作废、永久删除（两项，高 72）
+export const noteMenu = (voided) => ({ w: 132, h: 72, node: menuBox('Menu/备注', voided ? [['Default', '撤销作废', 'Hover'], ['Danger', '永久删除']] : [['Default', '作废', 'Hover'], ['Danger', '永久删除']]) })
+
+const SEGMENTS_VOIDED = [['11:10–11:55', '45 分钟'], ['11:58–12:06', '8 分钟', 'voided']]
+const UNPLANNED_MYSQL = [{ ...MYSQL_U, timer: 'Idle' }]
+const BATCH5_LIST = [
+  ['修改执行时段 重叠被拒绝', { unplanned: UNPLANNED_MYSQL, overlay: { kind: 'dialog', content: editSegment() } }],
+  ['作废执行时段确认', { detail: { segments: SEGMENTS_VOIDED.slice(0, 1) }, overlay: { kind: 'dialog', content: voidSegment() } }],
+  ['撤销作废时段 重叠被拒绝', { unplanned: UNPLANNED_MYSQL, detail: { segments: [['11:10–11:55', '45 分钟'], ['12:35–12:45', '10 分钟', 'voided']] }, overlay: { kind: 'dialog', content: restoreSegmentRejected() } }],
+  ['永久删除执行时段确认', { detail: { segments: SEGMENTS_VOIDED }, overlay: { kind: 'dialog', content: deleteSegment() } }],
+  ['执行备注 已作废', { detail: { noteVoided: true, noteMore: noteMenu(true) } }],
+  [
+    '快捷反馈 撤销作废被拒绝',
+    { detail: { chips: ['时间不够'], voidedChips: ['时间太长'], slot: { voidedChips: alert('Danger', '未恢复：「时间太长」与有效的「时间不够」互斥。先取消勾选「时间不够」，再撤销作废。') } } },
+  ],
+  ['永久删除结果 快照残留', { overlay: { kind: 'dialog', content: deleteResultDialog('已永久删除执行时段 11:58–12:06', true) } }],
+  ['永久删除结果 快照状态未确认', { detail: { note: '' }, overlay: { kind: 'dialog', content: deleteResultDialog('已永久删除备注', false) } }],
+]
+const BATCH5_FULL = new Set(['执行备注 已作废', '快捷反馈 撤销作废被拒绝'])
+
+// 位于批次 4 两行（y 13300、15000）之下
+export const DAY_PLAN_BATCH5_VARIANTS = BATCH5_LIST.map(([name, st], i) => {
+  const full = `day-plan / 变体 / ${name}`
+  return { name: full, width: W, x: (i % 4) * (W + 160), y: 16700 + Math.floor(i / 4) * 1700, jsx: () => dayPlan({ width: W, height: BATCH5_FULL.has(name) ? undefined : H, name: full, st }) }
+})
 
 // 状态落在详情栏下半部的变体用全高画板（整页自然滚动），否则关键内容在 900 高首屏之下被截去
 const FULL = new Set(['复习计划项 范围与按轮确认', '复习计划项 本轮已确认达标', '同字段冲突 处置意愿', '保存失败', '结果待核实', '快捷反馈互斥提示'])

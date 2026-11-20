@@ -6,7 +6,7 @@
 // 决策来自 decision、decision_link、decision_dependency，只读；已确认只表示规划结论已定，不是重大操作的真实确认（02 Q7、F08、F09）。
 // 示例数据为演示（不是需求事实）：业务日期 2026-11-16，目标与任务沿用 goal-detail / goal-list / task-list 的示例。
 import { Frame, T, Inst, Icon, col, rad } from './lib.mjs'
-import { card, row, spacer, divider, btn, badge, overlay, pendingChange } from './page.mjs'
+import { card, row, spacer, divider, btn, badge, alert, overlay, pendingChange } from './page.mjs'
 
 const W = 1440
 const H = 900
@@ -51,6 +51,10 @@ const DECISIONS = {
   ],
 }
 
+// 新规则提议（RULE_CREATE，ticket 54 G14）：MCP 新建长期或全局规则时生成待确认变更，确认前不创建规则；提议带完整正文与适用范围，
+// 目标规则尚不存在（target.id 为 null）。Web 只审核，不提供新建规则入口（ticket 50 Q5、Q9）。
+export const NEW_RULE = ['Java 后端每周至少安排 1 次模拟面试。', ['Java 后端'], null, null, 'active', '11月16日 10:05', 'AI 提议，Web 确认']
+
 const fmtDate = (d) => {
   const [, m, day] = d.split('-').map(Number)
   return `${m}月${day}日`
@@ -59,6 +63,8 @@ const dateRange = (r) => (r[2] === r[3] ? fmtDate(r[2]) : `${fmtDate(r[2])} 至 
 const ruleType = (r) => (r[2] ? '临时规则' : r[1].length ? '长期规则' : '全局规则')
 const isDisabled = (r) => r[4] === 'disabled' || r[4] === 'scope'
 
+// st.newProposals：新规则提议的状态列表（'pending' 待审核、'invalid' 确认后返回 INVALIDATED）；st.noRuleProposal：只隐藏规则下的提议，
+// 不改顶栏徽标；st.extraRules：确认新规则提议后列表顶部出现的新规则；st.noRules：还没有任何规则
 let S = {}
 const isOff = () => Boolean(S.offline)
 const state = (s = 'Default') => (isOff() ? 'Disabled' : s)
@@ -68,6 +74,8 @@ const note = (text, color = 'muted-foreground', size = 'xs') => T(text, { size, 
 const chip = (text) => Frame({ name: `Chip/${text}`, flex: 'row', items: 'center', h: 24, px: 8, rounded: rad('full'), bg: col('secondary') }, T(text, { size: 'xs', color: 'foreground-soft', name: 'Label' }))
 const sep = () => Frame({ name: 'Separator', w: 1, h: 12, bg: col('divider') })
 const meta = (text, name = 'Meta') => T(text, { size: 'xs', color: 'muted-foreground', name })
+const hideRuleProposal = () => Boolean(S.noProposal || S.noRuleProposal)
+const ruleList = () => (S.noRules ? [] : [...(S.extraRules ?? []), ...RULES])
 
 // ---------- 页头 ----------
 function pageHeader() {
@@ -118,7 +126,7 @@ export function ruleCard(r, i) {
       'Rule header',
       { gap: 8, items: 'center' },
       badge(tone, label),
-      r[7]?.proposal && !S.noProposal ? badge('Warning', '有待确认提议') : null,
+      r[7]?.proposal && !hideRuleProposal() ? badge('Warning', '有待确认提议') : null,
       spacer(),
       meta(`更新于 ${r[5]} · ${r[6]}`, 'Updated'),
     ),
@@ -159,10 +167,57 @@ function proposal(r) {
   })
 }
 
+// 审核沿用待确认变更卡：显示提议的正文与适用范围；确认时后端重新校验，200 也可能是 INVALIDATED，须按结果显示，不提示创建成功（G13）
+function newRuleProposal(status, i) {
+  const invalid = status === 'invalid'
+  const off = isOff()
+  return card(
+    `New rule proposal/${i + 1}`,
+    { gap: 7 },
+    row(
+      'Pending header',
+      { gap: 8 },
+      Icon('clock', 18, 'warning'),
+      T('待确认变更', { size: 'lg', weight: 600 }),
+      badge('Warning', '新规则提议'),
+      invalid ? badge('Danger', '已失效') : null,
+      spacer(),
+      T('AI 经 MCP 提议 · 11月16日 09:20', { size: 'sm', color: 'muted-foreground' }),
+    ),
+    T(NEW_RULE[0], { size: 'lg', weight: 600, w: 'fill', name: 'Change subject' }),
+    scopeRow(NEW_RULE),
+    T('确认后创建这条长期规则并立即生效，记入变更历史；拒绝或提议失效时不创建规则。', { size: 'base', color: 'foreground-soft', w: 'fill', name: 'Impact' }),
+    row('AI explanation', { gap: 16, h: 36, px: 14, bg: col('muted'), rounded: rad('sm') }, T('AI 说明', { size: 'base', color: 'muted-foreground' }), T('你在 Goal Planning 中说「每周都要练一次面试」；提议记为 Java 后端的长期规则。', { size: 'base', color: 'foreground-soft', w: 'fill' })),
+    invalid
+      ? alert('Danger', '确认未执行：这条提议已失效，没有创建规则。原因：提议后目标「Java 后端」有修改，提议时的校验依据不再成立。需要时请让 AI 重新提议。')
+      : row('Decision actions', { gap: 8 }, btn('Secondary', '重新校验', off ? 'Disabled' : 'Default'), spacer(), btn('Secondary', '拒绝', off ? 'Disabled' : 'Default'), btn('Primary', '确认执行', off ? 'Disabled' : 'Default')),
+  )
+}
+
+function newProposalsBlock() {
+  const list = S.newProposals ?? []
+  if (!list.length) return null
+  return Frame(
+    { name: 'New rule proposals', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
+    row('New proposals header', { gap: 8, items: 'center' }, T('新规则提议', { size: 'base', weight: 600 }), T(`${list.length} 项 · 确认前不会生效`, { size: 'sm', color: 'muted-foreground', name: 'Proposal count' })),
+    list.map((st, i) => newRuleProposal(st, i)),
+  )
+}
+
+const rulesEmpty = () =>
+  card(
+    'Rules empty',
+    { gap: 6, items: 'center', justify: 'center', h: 180 },
+    Icon('git-fork', 24, 'muted-foreground'),
+    T('还没有规则', { size: 'lg', weight: 600, name: 'Empty title' }),
+    T('规则由 Goal Planning 与 Plan Tomorrow 在对话中提出；确认新规则提议后会出现在这里。Web 不提供新建入口。', { size: 'sm', color: 'muted-foreground', name: 'Empty text' }),
+  )
+
 function rulesSection() {
   const showDisabled = Boolean(S.showDisabled)
-  const shown = RULES.filter((r) => showDisabled || !isDisabled(r))
-  const count = (s) => RULES.filter((r) => r[4] === s).length
+  const all = ruleList()
+  const shown = all.filter((r) => showDisabled || !isDisabled(r))
+  const count = (s) => all.filter((r) => r[4] === s).length
   const countText = `${count('active')} 条生效中 · ${count('expired')} 条已过期 · ${count('disabled') + count('scope')} 条已停用`
   if (S.loading)
     return Frame(
@@ -192,11 +247,14 @@ function rulesSection() {
       spacer(),
       Inst('Switch', { Checked: showDisabled ? 'True' : 'False', State: state('Default'), Label: '显示已停用', name: 'Show disabled' }),
     ),
+    newProposalsBlock(),
     Frame(
       { name: 'Rule list', flex: 'col', gap: 16, w: 'fill', h: 'hug' },
-      shown.map((r, i) =>
-        Frame({ name: `Rule item/${i + 1}`, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, ruleCard(r, i), r[7]?.proposal && !S.noProposal ? proposal(r) : null),
-      ),
+      shown.length
+        ? shown.map((r, i) =>
+            Frame({ name: `Rule item/${i + 1}`, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, ruleCard(r, i), r[7]?.proposal && !hideRuleProposal() ? proposal(r) : null),
+          )
+        : rulesEmpty(),
     ),
   )
 }

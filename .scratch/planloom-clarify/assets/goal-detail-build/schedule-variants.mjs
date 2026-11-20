@@ -1,6 +1,6 @@
 // schedule 状态变体与局部状态汇总板（schedule 设计 ticket 36）。
 // 默认页与规则见 schedule.mjs；变体覆盖显式保存（未保存/生效预览/失败）、未配置、加载、断连、例外编辑、
-// 新建/删除例外、新建/停用标签、复制星期、配置历史、同字段冲突与周模板缺口。
+// 新建/删除例外、新建/停用/恢复启用标签、复制星期、配置历史、同字段冲突、周模板缺口与部分保存结果。
 import { Frame, T, Inst, Icon, col, rad, hex } from './lib.mjs'
 import { card, row, spacer, divider, btn, badge, alert, overlay, dialog } from './page.mjs'
 import { schedule, SLOTS, TAGS } from './schedule.mjs'
@@ -140,6 +140,22 @@ const stopLabelDialog = () =>
     520,
   )
 
+// 恢复启用已停用的活动标签（ticket 54 G15，enableActivityTag）：恢复原 ID、名称、类别与颜色；有启用中的同名标签时返回冲突，
+// 不自动合并、改名或停用其他标签（ticket 50 Q7）
+const enableLabelDialog = (conflict = false) =>
+  confirmDialog({
+    title: '恢复启用「自由」？',
+    desc: '恢复后重新出现在作息时段与计划项的活动标签选择中。',
+    size: 'Compact',
+    body: [
+      fact('标签', '自由 · 生活类 · 内置'),
+      fact('停用于', '11月3日 21:10'),
+      T('名称与类别保持不变；历史计划、执行记录与统计归属不受影响。', { size: 'sm', color: 'foreground-soft', w: 'fill' }),
+      conflict ? alert('Danger', '不能恢复启用：已有启用中的同名标签「自由」。恢复启用不会合并、改名或停用其他标签；请先修改同名标签的名称后再试。') : null,
+    ],
+    actions: conflict ? [btn('Primary', '知道了')] : [btn('Secondary', '取消'), btn('Primary', '恢复启用')],
+  })
+
 // ---------- 复制到其他星期 ----------
 const copyWeekdaysPopover = () => {
   const option = (label, checked, state = 'Default') => Inst('Menu/Option', { Kind: 'Multi', Checked: checked ? 'True' : 'False', State: state, Label: label, w: 'fill' })
@@ -222,6 +238,7 @@ const labelRowState = (name, key, kind, include, custom, disabled) =>
       T(name, { size: 'sm', weight: 500, color: disabled ? 'muted-foreground' : 'foreground' }),
       custom ? badge('Neutral', '自定义') : null,
       disabled ? badge('Neutral', '已停用') : null,
+      disabled ? btn('Link', '恢复启用') : null,
     ),
     Frame({ name: 'Category', flex: 'row', items: 'center', w: 72, h: 'hug' }, T(kind, { size: 'sm', color: disabled ? 'muted-foreground' : 'foreground-soft' })),
     Frame({ name: 'Include', flex: 'row', items: 'center', w: 140, h: 'hug' }, kind === '任务类' ? T('始终纳入', { size: 'xs', color: 'muted-foreground' }) : Inst('Switch', { Checked: include ? 'True' : 'False', State: disabled ? 'Disabled' : 'Default', Label: '纳入计划' })),
@@ -254,7 +271,7 @@ function localSheet() {
     tile('覆盖状态：完整、缺口', 700, row('Complete', { gap: 6, items: 'center' }, Icon('circle-check', 14, 'success-foreground'), T('已完整覆盖 04:00–次日 04:00 · 无缺口或重叠', { size: 'xs', color: 'muted-foreground' })), row('Gap', { gap: 6, items: 'center' }, Icon('triangle-alert', 14, 'warning'), T('12:00–13:00 未覆盖 · 补齐后才能保存', { size: 'xs', color: 'warning' })), caption('覆盖完整才允许保存；缺口在色带与时段表中都可见。')),
     tile('保存操作条：未保存、保存失败、缺口校验失败', 700, saveBar('Dirty'), saveBar('Failed'), saveBar('Invalid'), caption('显式保存：未保存时出现操作条；保存后弹出生效预览；失败与缺口分别用危险色与警示色。')),
     tile('例外行：默认、悬停、已过期', 700, exceptionRowState('Default'), exceptionRowState('Hover'), exceptionRowState('Expired'), caption('行悬停为 secondary 底；已过期只读、降级显示，不可编辑。')),
-    tile('标签行：任务类、生活类（纳入开/关）、自定义、已停用', 700, labelRowState('学习', 'study', '任务类', false, false, false), labelRowState('用餐', 'meal', '生活类', true, false, false), labelRowState('通勤', 'planning', '生活类', false, true, false), labelRowState('自由', 'free', '生活类', false, false, true), caption('生活类可切换纳入计划；自定义标签带「自定义」标记；已停用只读并降级。')),
+    tile('标签行：任务类、生活类（纳入开/关）、自定义、已停用', 700, labelRowState('学习', 'study', '任务类', false, false, false), labelRowState('用餐', 'meal', '生活类', true, false, false), labelRowState('通勤', 'planning', '生活类', false, true, false), labelRowState('自由', 'free', '生活类', false, false, true), caption('生活类可切换纳入计划；自定义标签带「自定义」标记；已停用只读并降级，可「恢复启用」。')),
   )
 }
 
@@ -275,6 +292,10 @@ const VARIANTS = [
   ['配置历史', { overlay: { kind: 'popover', top: 96, content: configHistoryPanel() } }],
   ['同字段冲突', { conflict: true }],
   ['周模板缺口', { dirty: true, gap: true, slots: GAP }],
+  // ticket 54：G15 恢复启用活动标签（含同名冲突），G16 三个独立写入的部分保存结果
+  ['恢复启用活动标签', { overlay: { kind: 'dialog', content: enableLabelDialog() } }],
+  ['恢复启用活动标签 同名冲突', { overlay: { kind: 'dialog', content: enableLabelDialog(true) } }],
+  ['保存部分成功', { dirty: true, saveFailed: true, partial: true, slots: CHANGED }],
 ]
 
 export const SCHEDULE_VARIANTS = [

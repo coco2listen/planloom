@@ -142,8 +142,24 @@ export const sidePanel = ({ title, kind = 'View', state = 'Default', note, meta,
   )
 
 // 变更历史浮层（2026-11-15 已批准：取代全高抽屉，无遮罩，宽 420，高度随内容）
+// ticket 54 G21：永久删除条目只显示「已删除的里程碑」，不显示原名称（HistoryEntryVO.deletion = PERMANENT，PreviewRefVO name 为 null）；
+// 引用已删除对象的旧条目同样显示占位。目标历史只有永久删除（DELETE_*），没有普通删除类操作（HistoryOperationType）
+const DELETED_MILESTONE = '已删除的里程碑'
+const POPOVER_HISTORY = [
+  ['Neutral', '11月21日 20:40 · Web', `永久删除里程碑「${DELETED_MILESTONE}」`],
+  ...HISTORY.slice(0, 2),
+  ['Neutral', '11月10日 21:05 · AI 经 MCP', `创建里程碑「${DELETED_MILESTONE}」`],
+  ...HISTORY.slice(2),
+]
 const historyPopover = () =>
-  sidePanel({ title: '变更历史', body: HISTORY.map(([Tone, Meta, Body]) => Inst('History/Item', { Tone, Size: 'Compact', Meta, Body, w: 'fill' })) })
+  sidePanel({
+    title: '变更历史',
+    body: [
+      ...POPOVER_HISTORY.map(([Tone, Meta, Body]) => Inst('History/Item', { Tone, Size: 'Compact', Meta, Body, w: 'fill' })),
+      divider(),
+      T('已永久删除的对象只显示为「已删除的里程碑」等占位，不显示原名称，也不能经变更历史恢复。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Deletion note' }),
+    ],
+  })
 
 // 阶段详情浮层：点击阶段节点打开；退出条件逐条显示并记录证明，阶段只可改名称与说明（05 Q5、Q5.9、Q12、Q4.5）
 // 2026-11-16 按全局侧边浮层规范由全高抽屉改为内容自适应浮层，取消遮罩
@@ -172,7 +188,8 @@ const phasePopover = () =>
         row('Milestone link', { gap: 8, h: 36, px: 8, rounded: rad('sm') }, T('完成订单服务', { size: 'base', w: 'fill' }), badge('Neutral', '未达成'), Icon('chevron-right', 16, 'muted-foreground')),
       ),
     ],
-    actions: [btn('Ghost', '编辑名称与说明')],
+    // ticket 54 G10：阶段永久删除入口；先预览阻断项（05 Q14.3）
+    actions: [btn('Danger', '永久删除'), btn('Ghost', '编辑名称与说明')],
   })
 
 // 阶段详情 · 轻量编辑：只可改名称与说明（05 Q12）
@@ -253,6 +270,140 @@ const emptyAside = () => [
 export const menuBox = (name, items) =>
   Frame({ name, flex: 'col', gap: 0, w: 'hug', h: 'hug', p: 4, bg: col('card'), stroke: col('border'), rounded: rad('md') }, items.map(([Tone, Label, State = 'Default']) => Inst('Menu/Item', { Tone, State, Label })))
 
+
+// ---------- ticket 54 批次 3：目标与里程碑的预览确认、撤回证明、阶段与里程碑永久删除 ----------
+// G8：Web 直接暂停、恢复、取消目标与里程碑，先预览影响再确认（02 Q11）。内容只取预览字段：
+// 目标 GoalStatusImpactVO（activePhases、openMilestones、tasksLosingSchedulability / tasksRegainingSchedulability、sharedTasksStillSchedulableCount），
+// 里程碑 MilestoneStatusImpactVO（tasksLosing / RegainingSchedulability、exitConditionsReferencing）；pendingChangesToInvalidate 只在取消时非空。
+const LOSING_TASKS = ['编写订单服务单元测试', '订单服务接口文档', '整理面试笔记']
+const MORE_LOSING = ['算法练习：二叉树遍历', '复习 Java 集合框架', 'Spring Boot 自动配置原理', '准备简历与投递清单']
+const goalStatusBody = (resume, expanded = false, outdated = false) => {
+  const tasks = [...LOSING_TASKS, ...(expanded ? MORE_LOSING : [])]
+  const total = outdated ? 8 : 7
+  return [
+    outdated ? alert('Warning', '预览已过期：打开预览后关联对象有变化，暂停没有执行。下面是重新生成的预览，请核对后再确认。') : null,
+    resume
+      ? fact('恢复后', '目标回到进行中；阶段、里程碑和任务的状态不会自动改变')
+      : fact('暂停后', '仍可记录成果证明、确认里程碑达成；阶段切换要等恢复后确认'),
+    impact(
+      '以下关联对象会受到影响',
+      resume
+        ? '只经本目标归属的任务恢复排程；阶段、里程碑和任务的状态不会自动改变。'
+        : '只经本目标归属的任务暂停排程，共享任务 2 个仍可经其他目标参与排程；阶段、里程碑和任务的状态不会自动改变。',
+      [`进行中阶段 2`, `未达成里程碑 2`, `${resume ? '恢复可排程' : '将不可排程'} ${total}`],
+      [
+        ['进行中阶段', ['项目实践', '面试准备']],
+        ['未达成里程碑', ['完成订单服务', '完成 50 道 MySQL 面试题']],
+        [resume ? '恢复可排程的任务' : '将不可排程的任务', outdated ? [...tasks.slice(0, 2), '实现订单取消接口'] : tasks, { total, label: `查看另外 ${total - 3} 个任务`, expanded }],
+      ],
+    ),
+  ]
+}
+const goalPauseDialog = (outdated = false) =>
+  confirmDialog({ title: '暂停目标「Java 后端」？', note: '暂停后可以恢复', body: goalStatusBody(false, false, outdated), actions: [btn('Secondary', '取消', 'Focus'), btn('Primary', '确认暂停')] })
+const goalResumeDialog = () =>
+  confirmDialog({ title: '恢复目标「Java 后端」？', body: goalStatusBody(true), actions: [btn('Secondary', '取消', 'Focus'), btn('Primary', '确认恢复')] })
+
+const MS_TASKS = ['实现订单取消接口', '补充订单服务异常场景测试']
+const milestoneStatusDialog = (kind) => {
+  const cancel = kind === 'cancel'
+  const resume = kind === 'resume'
+  // 退出条件引用：引用该里程碑的阶段退出条件（exitConditionsReferencing）
+  const rows = [
+    [resume ? '恢复可排程' : '将不可排程', MS_TASKS],
+    ['退出条件引用', ['验证']],
+    cancel ? ['待确认变更', ['里程碑延期「完成订单服务」：确认取消时转为已失效']] : null,
+  ].filter(Boolean)
+  return confirmDialog({
+    title: `${{ pause: '暂停', resume: '恢复', cancel: '取消' }[kind]}里程碑「完成订单服务」？`,
+    note: cancel ? '取消后不可恢复' : kind === 'pause' ? '暂停后可以恢复' : null,
+    body: [
+      fact(null, { pause: '里程碑暂停后，只经该里程碑归属的任务暂停排程', resume: '里程碑回到未达成；只经该里程碑归属的任务恢复排程', cancel: '里程碑取消后不可恢复；只经该里程碑归属的任务不再参与排程' }[kind]),
+      impact('以下关联对象会受到影响', '任务的状态不会自动改变。', rows.map(([l, items]) => `${l} ${items.length}`), rows),
+    ],
+    actions: [btn('Secondary', cancel ? '返回' : '取消', 'Focus'), cancel ? btn('DangerSolid', '确认取消') : btn('Primary', resume ? '确认恢复' : '确认暂停')],
+  })
+}
+
+// G9：撤回成果证明（withdrawOutcomeEvidence）。入口在已有证明的修改表单（条件行的铅笔）里；撤回后条件回到缺少证明，
+// 已达成的里程碑不自动撤销（05 Q13.4），需要时由用户「纠正达成」；撤回留痕（05 Q13.1）
+const JVM_CONDITION = '能讲清堆、栈、方法区与对象分配过程'
+const evidenceEditDialog = () =>
+  dialog(
+    '修改成果证明',
+    [
+      box('Condition', T('成果条件', { size: 'xs', color: 'muted-foreground' }), T(JVM_CONDITION, { size: 'base', w: 'fill' })),
+      formField('说明', input('Textarea', '整理了 JVM 内存模型笔记，能讲清对象从分配到回收的过程')),
+      formField('链接（可选）', input('Input', 'https://')),
+      formField('本地路径（可选）', input('Input', 'notes/jvm-memory.md')),
+      formField('引用已完成任务（可选）', input('Select', '未引用')),
+      note('里程碑已达成：修改后会标记「证明在达成后有修改」，达成状态不会自动改变。'),
+    ],
+    [btn('Danger', '撤回证明'), spacer(), btn('Secondary', '取消'), btn('Primary', '保存')],
+    560,
+  )
+const withdrawDialog = () =>
+  confirmDialog({
+    title: '撤回这条成果证明？',
+    note: '撤回会记入变更历史',
+    body: [
+      fact('成果条件', JVM_CONDITION),
+      fact('当前证明', '整理了 JVM 内存模型笔记，能讲清对象从分配到回收的过程 · notes/jvm-memory.md'),
+      alert('Info', '里程碑「掌握 JVM 内存模型」已达成。撤回后该条件变为缺少证明，已达成状态不会自动撤销；需要时可以「纠正达成」。'),
+    ],
+    actions: [btn('Secondary', '取消', 'Focus'), btn('DangerSolid', '撤回证明')],
+  })
+
+// G10：阶段与里程碑的永久删除预览（PhaseDeletionPreviewVO、MilestoneDeletionPreviewVO）。有阻断项（blockers）时只告知；
+// 可删除时列出删除范围与文字残留（residue.matches，按名称匹配，只展示）。阶段与里程碑不在快照中，删除成功只给 Toast，不涉及快照
+const phaseDeleteRejectedDialog = () =>
+  confirmDialog({
+    title: '不能永久删除阶段「项目实践」',
+    desc: '该阶段有以下需要保留的业务历史或引用。',
+    note: '阶段不设归档；不再推进时，可以在 Goal Planning 对话中提议取消该阶段。',
+    size: 'Compact',
+    body: [groups([['任务归属', ['实现订单接口', '编写订单服务单元测试', '订单服务接口文档']], ['成果证明', ['退出条件「接口实现」']], ['阶段切换', ['11月3日']]], { counts: false })],
+    actions: [btn('Primary', '知道了', 'Focus')],
+  })
+const milestoneDeletePreviewDialog = () =>
+  confirmDialog({
+    title: '永久删除里程碑「完成 50 道 MySQL 面试题」？',
+    desc: '该里程碑没有成果证明、任务归属、退出条件引用、待确认变更或验收历史，可以永久删除。',
+    note: '永久删除不能撤销；只保留不含被删内容的操作记录。',
+    body: [
+      groups([['将删除', ['里程碑「完成 50 道 MySQL 面试题」', '成果条件 1 条']]], { counts: false }),
+      Frame(
+        { name: 'Residue', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
+        T('以下文字提到了该名称，删除后不会自动修改', { size: 'sm', weight: 500 }),
+        groups([['决策 · 结论', ['「……完成 50 道 MySQL 面试题后再开始投递简历。」']]], { counts: false }),
+        T('按名称匹配，可能遗漏简称、旧名称或间接提及；没有匹配不代表没有残留。只读的历史在删除后仍可能显示这段文字。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Residue note' }),
+      ),
+    ],
+    actions: [btn('Secondary', '取消', 'Focus'), btn('DangerSolid', '永久删除')],
+  })
+
+// G27：永久删除成功后重新读取快照状态失败（ticket 52 Q6）：提示「删除成功，快照清理结果尚未确认」，不提示没有残留
+const deleteSnapshotUnknownDialog = () =>
+  confirmDialog({
+    title: '已永久删除「测试」',
+    note: '关闭后回到目标列表',
+    body: [
+      alert('Warning', '删除成功，快照清理结果尚未确认：暂时无法读取快照状态。'),
+      note('旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果；如有残留，按那里的提示重新生成或手动删除。'),
+    ],
+    actions: [btn('Secondary', '前往设置'), btn('Primary', '知道了', 'Focus')],
+  })
+
+// G13：确认执行后返回 INVALIDATED（200，PendingChangeVO.status）：不提示成功，卡片就地显示已失效与原因（invalidReason），
+// 目标与里程碑都没有改变；失效没有可见的变更历史条目（HistoryOperationType）
+const invalidatedPending = () =>
+  pendingChange({
+    statusBadge: badge('Danger', '已失效'),
+    notice: alert('Danger', '确认未执行：待确认变更已失效。里程碑「完成订单服务」在 AI 提议后有修改，原确认内容不再成立，预计时间没有改变。需要 AI 重新提议。'),
+    actions: row('Decision actions', { gap: 8, justify: 'end' }, btn('Secondary', '知道了')),
+  })
+const PAUSED_BANNER = alert('Warning', '目标已暂停：仍可记录成果证明、确认里程碑达成；阶段切换要等目标恢复后才能确认。')
+
 // ---------- 整页变体 ----------
 const VARIANT_LIST = [
   ['补充A 目标完成确认', { overlay: { kind: 'dialog', content: completeDialog() } }],
@@ -305,6 +456,26 @@ const VARIANT_LIST = [
   ],
   // ticket 19 收口：永久删除结果与 task-detail 一致，显示快照残留警告（07 Q3.5–Q3.7）；沿用空目标「测试」
   ['永久删除结果 快照残留', { header: emptyHeader(), main: emptyMain(), aside: emptyAside(), overlay: { kind: 'dialog', content: deleteResidueDialog() } }],
+  // ticket 54 批次 3（追加在末尾，既有画板坐标不变）
+  ['暂停目标预览', { overlay: { kind: 'dialog', content: goalPauseDialog() } }],
+  ['暂停目标 预览已过期', { overlay: { kind: 'dialog', content: goalPauseDialog(true) } }],
+  ['恢复目标预览', { status: 'paused', banner: PAUSED_BANNER, overlay: { kind: 'dialog', content: goalResumeDialog() } }],
+  ['暂停里程碑预览', { overlay: { kind: 'dialog', content: milestoneStatusDialog('pause') } }],
+  ['恢复里程碑预览', { pending: null, goalCount: 0, milestonePaused: true, overlay: { kind: 'dialog', content: milestoneStatusDialog('resume') } }],
+  ['取消里程碑预览', { overlay: { kind: 'dialog', content: milestoneStatusDialog('cancel') } }],
+  ['撤回成果证明', { overlay: { kind: 'dialog', content: withdrawDialog() } }],
+  ['阶段永久删除被拒绝', { overlay: { kind: 'dialog', content: phaseDeleteRejectedDialog() } }],
+  ['里程碑永久删除预览', { overlay: { kind: 'dialog', content: milestoneDeletePreviewDialog() } }],
+  ['确认后已失效', { pending: invalidatedPending(), pendingResolved: true, goalCount: 0 }],
+  ['永久删除结果 快照状态未确认', { header: emptyHeader(), main: emptyMain(), aside: emptyAside(), overlay: { kind: 'dialog', content: deleteSnapshotUnknownDialog() } }],
+  [
+    '已取消 已归档',
+    {
+      status: 'archived', pending: null, goalCount: 0, metaExtra: '11月20日 取消',
+      banner: alert('Neutral', '已归档：目标列表默认不显示，可以取消归档。归档不改变目标状态，也不是删除；已取消目标的阶段、里程碑和成果证明只读。'),
+      history: [['Neutral', '11月21日 09:05 · Web', '归档目标'], ['Neutral', '11月20日 19:30 · Web', '取消目标']],
+    },
+  ],
 ]
 
 // ---------- 局部状态汇总板 ----------
@@ -355,14 +526,14 @@ function localSheet() {
       }),
     ),
     tile(
-      '里程碑 · 更多菜单（05 Q12：名称与说明、暂停、恢复、取消、纠正达成）',
+      '里程碑 · 更多菜单（05 Q12：名称与说明、暂停、恢复、取消、纠正达成；05 Q14.3：永久删除）',
       PW,
       row(
         'Menus',
         { gap: 24, items: 'start' },
-        Frame({ name: 'Unreached', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('未达成', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/未达成', [['Default', '编辑名称与说明', 'Hover'], ['Default', '暂停里程碑'], ['Danger', '取消里程碑']])),
-        Frame({ name: 'Paused', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('已暂停', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/已暂停', [['Default', '编辑名称与说明'], ['Default', '恢复里程碑'], ['Danger', '取消里程碑']])),
-        Frame({ name: 'Reached', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('已达成', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/已达成', [['Default', '编辑名称与说明'], ['Default', '纠正达成']])),
+        Frame({ name: 'Unreached', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('未达成', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/未达成', [['Default', '编辑名称与说明', 'Hover'], ['Default', '暂停里程碑'], ['Danger', '取消里程碑'], ['Danger', '永久删除']])),
+        Frame({ name: 'Paused', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('已暂停', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/已暂停', [['Default', '编辑名称与说明'], ['Default', '恢复里程碑'], ['Danger', '取消里程碑'], ['Danger', '永久删除']])),
+        Frame({ name: 'Reached', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('已达成', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/已达成', [['Default', '编辑名称与说明'], ['Default', '纠正达成'], ['Danger', '永久删除']])),
         Frame({ name: 'Goal', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('目标（页头 ⋯）', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/目标', [['Danger', '永久删除']])),
         Frame({ name: 'Goal done', flex: 'col', gap: 6, w: 'hug', h: 'hug' }, T('目标（已完成或已取消）', { size: 'xs', color: 'muted-foreground' }), menuBox('Menu/目标已结束', [['Default', '归档'], ['Danger', '永久删除']])),
       ),
@@ -459,6 +630,36 @@ function localSheet() {
     tile('确认目标完成 · 确认失败（保留内容并显示错误）', 520, completeDialog('Error')),
     tile('侧边浮层 · 加载中（Popover/Panel State=Loading）', 420, sidePanel({ title: '项目实践', kind: 'Detail', state: 'Loading', meta: badge('Info', '进行中') })),
     tile('Toast · 操作成功', 440, toast('已保存成果证明')),
+    // ticket 54 批次 3
+    tile('成果证明 · 修改与撤回入口（条件行铅笔打开；05 Q13.1）', 560, evidenceEditDialog()),
+    tile(
+      '里程碑 · 已达成后撤回证明（05 Q13.4：已达成状态不自动撤销）',
+      PW,
+      card(
+        'Milestones',
+        { gap: 0, py: 6 },
+        Frame(
+          { name: 'Expanded/掌握 JVM 内存模型', flex: 'col', w: 'fill', h: 'hug', px: 10, stroke: col('border'), rounded: rad('md') },
+          milestoneRow(cols1440, { expanded: true, name: '掌握 JVM 内存模型', meta: '基础 · 11月2日 已达成', status: badge('Success', '已达成'), warn: badge('Warning', '证明在达成后有修改'), proof: '成果条件 1/2 条已有证明', segs: ['Track', 'Success'] }),
+          Frame(
+            { name: 'Conditions', flex: 'col', w: 'fill', h: 'hug', pl: cols1440.chev },
+            divider(),
+            Inst('Milestone/Condition', { State: 'Missing', Text: JVM_CONDITION, Sub: '缺少成果证明', w: 'fill' }),
+            divider(),
+            Inst('Milestone/Condition', { State: 'Proven', Text: '完成一次内存泄漏排查练习', Sub: '已完成任务：内存泄漏排查练习', w: 'fill' }),
+          ),
+          row(
+            'Milestone footer',
+            { h: 32, gap: 12, pl: cols1440.chev },
+            row('Reached at', { gap: 6, w: 'hug' }, Icon('circle-alert', 14, 'warning'), T('当前证明存在问题；已达成状态不会自动撤销', { size: 'sm', color: 'warning' })),
+            spacer(),
+            btn('Ghost', '纠正达成'),
+            more(),
+          ),
+        ),
+      ),
+    ),
+    tile('Toast · 里程碑已永久删除（阶段与里程碑不在快照中，不显示快照提示）', 440, toast('已永久删除里程碑「完成 50 道 MySQL 面试题」')),
   ]
   return Frame({ name: 'goal-detail / 局部状态', flex: 'row', wrap: true, items: 'start', gap: 40, rowGap: 40, w: W * 2 + 160, h: 'hug', p: 40, bg: col('background') }, tiles)
 }

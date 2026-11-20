@@ -3,7 +3,7 @@
 // 变更历史浮层、加载中与服务不可用；局部状态板覆盖规则卡状态、显示已停用开关与规则/决策空状态。
 import { Frame, T, Inst, Icon, col, rad, hex } from './lib.mjs'
 import { card, row, spacer, divider, btn, badge, alert, overlay, dialog } from './page.mjs'
-import { rules, RULES, ruleCard, decisionGroup } from './rules.mjs'
+import { rules, RULES, NEW_RULE, ruleCard, decisionGroup } from './rules.mjs'
 
 const W = 1440
 const H = 900
@@ -20,6 +20,7 @@ const formField = (label, ...kids) =>
   Frame({ name: `Field/${label}`, flex: 'col', gap: 6, w: 'fill', h: 'hug' }, T(label, { size: 'sm', weight: 500, color: 'foreground-soft', name: 'Label' }), ...kids)
 const fact = (Label, Text) => Inst('Dialog/Fact', { Label, Text, ShowLabel: Boolean(Label), w: 'fill' })
 const pair = (a, b) => row('Pair', { gap: 12, items: 'start' }, a, b)
+const toast = (Text) => Inst('Toast', { Tone: 'Success', Text })
 
 // Dialog/Confirm 的内容先渲染在 SlotFill 中，构建末尾移入实例插槽（与 variants.mjs、schedule-variants.mjs 相同）
 const confirmDialog = ({ title, desc, note, size = 'Default', body, actions }) =>
@@ -168,24 +169,52 @@ const restoreDialog = () =>
   })
 
 // ---------- 变更历史 ----------
-const versionRow = (date, channel, change, detail, current = false) =>
+// ticket 54 G20：「当前」按条目的 contentVersion（CURRENT）标记，不按排序位置；AI 提议按原提议时间列出并显示当前状态
+// （HistoryProposalVO.status），拒绝不另生成条目，确认后另有执行条目（ticket 51 Q12.4、Q18）。
+// G21：已永久删除的引用对象只显示「已删除的目标」，不显示原名称（PreviewRefVO name 为 null、deleted 为 true）。
+const PROPOSAL_STATUS = { PENDING: ['Warning', '待确认'], APPLIED: ['Neutral', '已执行'], REJECTED: ['Neutral', '已拒绝'], INVALIDATED: ['Danger', '已失效'] }
+const versionRow = (date, channel, change, details, { current = false, proposal } = {}) =>
   Frame(
     { name: `Version/${date}`, flex: 'col', gap: 4, w: 'fill', p: 10, rounded: rad('md'), ...(current ? { bg: col('accent'), stroke: col('primary') } : {}) },
-    row('Head', { gap: 8, items: 'center' }, T(date, { size: 'sm', weight: 600 }), current ? badge('Success', '当前') : null, spacer(), T(channel, { size: 'xs', color: 'muted-foreground' })),
+    row(
+      'Head',
+      { gap: 8, items: 'center' },
+      T(date, { size: 'sm', weight: 600 }),
+      current ? badge('Success', '当前') : null,
+      proposal ? badge(...PROPOSAL_STATUS[proposal]) : null,
+      spacer(),
+      T(channel, { size: 'xs', color: 'muted-foreground' }),
+    ),
     T(change, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Change' }),
-    T(detail, { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Before after' }),
+    [details].flat().map((d) => T(d, { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Before after' })),
   )
 
+const HISTORY_NOTE = '「当前」标记现在生效的正文与适用范围；AI 提议按提议时间列出，并显示处理结果。历史规划按当时的版本解释。'
 const historyPanel = () =>
   sidePanel({
     title: '变更历史',
     body: [
-      sm('规则的每次正文与适用范围修改都会保留前后值；历史规划按当时的版本解释。'),
-      versionRow('11月14日 20:05', 'Web', '调整适用范围', '目标 数据库专项 · 11月9日 至 11月15日 → 11月16日 至 11月22日', true),
-      versionRow('11月10日 09:12', 'Web', '修改正文', '本月先集中复习 → 本周不安排新任务，只复习已完成内容', false),
-      versionRow('11月9日 08:30', 'AI 提议，Web 确认', '创建规则', '目标 数据库专项 · 11月9日 至 11月15日', false),
+      sm(HISTORY_NOTE),
+      versionRow('11月15日 22:10', 'AI 经 MCP · Codex', '提议调整适用范围', ['目标 数据库专项 · 11月16日 至 11月22日 → 目标 数据库专项 · 所有日期', '11月16日 08:05 已拒绝'], { proposal: 'REJECTED' }),
+      versionRow('11月14日 20:05', 'Web', '调整适用范围', '目标 数据库专项 · 11月9日 至 11月15日 → 11月16日 至 11月22日', { current: true }),
+      versionRow('11月10日 09:12', 'Web', '修改正文', '本月先集中复习 → 本周不安排新任务，只复习已完成内容'),
+      versionRow('11月9日 08:30', 'AI 经 MCP · Codex', '创建规则', '目标 数据库专项 · 11月9日 至 11月15日'),
       divider(),
       sm('历史版本只读，不支持回滚；需要旧内容时请重新编辑正文或调整适用范围。'),
+    ],
+  })
+
+// 目标永久删除使规则范围清空：条目沿用 DELETE_GOAL 与实际发起渠道，规则本身未被删除（deletion 为 null），范围变化使其成为当前版本
+const deletedGoalHistoryPanel = () =>
+  sidePanel({
+    title: '变更历史',
+    body: [
+      sm(HISTORY_NOTE),
+      versionRow('11月1日 16:45', 'Web', '永久删除目标', ['适用范围：目标 已删除的目标 → 目标范围已清空', '状态：生效中 → 已停用'], { current: true }),
+      versionRow('10月5日 19:40', 'Web', '创建规则（来自 AI 提议）', '长期规则 · 目标 已删除的目标'),
+      versionRow('10月5日 19:12', 'AI 经 MCP · Codex', '提议新建规则', '长期规则 · 目标 已删除的目标', { proposal: 'APPLIED' }),
+      divider(),
+      sm('已永久删除的目标只显示为「已删除的目标」，不显示原名称，也不能经变更历史恢复。'),
     ],
   })
 
@@ -204,6 +233,13 @@ const VARIANT_LIST = [
   ['服务不可用', { offline: true, banner: alert('Danger', '无法连接本地服务。以下规则与决策可能已过期，编辑、调整范围、停用与恢复已暂停；连接恢复后会重新读取。') }],
   // ticket 19 收口：没有待确认提议时规则卡不显示提议区与「有待确认提议」徽标，顶栏「规则与决策」数量徽标隐藏（RulesCount=Hidden）
   ['无待确认提议', { noProposal: true }],
+  // ticket 54：G14 新规则提议审核区（另隐藏规则下的提议，使顶栏数量 1 与页面一致）；G13 确认结果按 status 显示；
+  // G36 还没有任何规则时新规则提议仍计入顶栏徽标；G21 目标永久删除后的规则变更历史
+  ['新规则提议', { noRuleProposal: true, newProposals: ['pending'] }],
+  ['新规则提议 确认成功', { noProposal: true, extraRules: [NEW_RULE], toast: toast('已创建规则：Java 后端每周至少安排 1 次模拟面试。') }],
+  ['新规则提议 确认后已失效', { noProposal: true, newProposals: ['invalid'] }],
+  ['新规则提议 尚无规则', { noRules: true, newProposals: ['pending'] }],
+  ['变更历史 目标已永久删除', { showDisabled: true, panel: deletedGoalHistoryPanel() }],
 ]
 
 // ---------- 局部状态汇总板 ----------

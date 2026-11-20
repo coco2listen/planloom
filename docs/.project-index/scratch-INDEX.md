@@ -89,5 +89,6 @@
 - [51: 契约草案：stats 与 audit](../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md)：在 openapi.yaml 中写出统计与变更历史模块的 operation、schema、错误码与 MCP 工具映射，并记录相关数据库调整。
 - [52: 契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md)：在 openapi.yaml 中写出初始化、设置、HTML 快照与 AI 集成模块的 operation、schema、错误码与 MCP 工具映射。
 - [53: MCP 与 Skill 评估种子数据](../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)：为 MCP 与 Skill 的 Codex 评估设计稳定、可重复加载并与真实数据隔离的种子数据。
-- [54: 设计缺口补画](../../.scratch/planloom-clarify/issues/54-design-gap-fill.md)：契约冻结后修正与补画 planloom.fig 的 36 项设计缺口，逐项列出页面、契约 operation、原始业务依据、来源与验收条件。
+- [54: 设计缺口补画](../../.scratch/planloom-clarify/issues/54-design-gap-fill.md)：已结案：契约冻结后分 5 批修正与补画 planloom.fig 的 36 项设计缺口，含缺口清单、各批决定、评审图与定稿回查结果。
+- [55: 冻结契约变更：设计缺口补画提出的修订](../../.scratch/planloom-clarify/issues/55-contract-change-from-gap-fill.md)：记录历史归属更正预览新增业务日期与目标字段的契约 v1.1.0 冻结、两张 task-detail 画板验收和兼容性验证。
 <!-- project-index:end -->

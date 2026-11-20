@@ -3,6 +3,8 @@
 // 设计依据：F01/F02（名称、位置、基本偏好、确认创建、真实反馈、初始化中断后接续）、02 Q8（三种目录状态与「确认创建」即确认依据）、
 // 03 Q1/Q2（日界默认 04:00、业务时区取本机）、06 Q14（作息初始「未配置」）、13 Q4（默认 ~/Planloom）、25（初始化后无需重启）。
 // 状态变体（检查点 2）：识别到已有规划空间、初始化未完成可接续、位置非空且不是规划空间、正在检查位置、位置无法访问、正在初始化、初始化失败。
+// 设计缺口补画（ticket 54 批次 1）：位置在云同步目录的风险提示（G28）、已有规划空间的数据库版本四态与升级进行中/失败（G29）、
+// 升级成功但临时备份尚未清理（G33）。升级步骤按契约 SetupStep（UPGRADE_EXISTING 五步），失败按 SetupFailureVO（step、code、detail、recoveryFile）。
 // 示例数据为演示（不是需求事实）：规划空间「我的规划空间」、位置 ~/Planloom、业务时区 Asia/Shanghai、日界 04:00。
 import { Frame, T, Inst, Icon, col, rad } from './lib.mjs'
 import { card, row, spacer, divider, btn, badge, seg } from './page.mjs'
@@ -24,6 +26,14 @@ const CONFLICT_PATH = '~/Documents/工作'
 const CONFLICT_SUBDIR = '~/Documents/工作/Planloom'
 
 const STEPS = ['检查位置', '创建规划空间', '初始化数据结构', '写入初始配置']
+const UPGRADE_STEPS = ['检查位置', '备份数据库', '迁移数据结构', '校验数据库', '移除临时备份']
+// 云同步示例用 Dropbox（SYNCED，CloudStorage 下的服务商目录）；settings 的同类变体用 iCloud Drive
+const CLOUD_PATH = '~/Library/CloudStorage/Dropbox/Planloom'
+const RECOVERY_FILE = '~/Planloom/planloom.db.upgrade-20261117-2240.bak'
+const VERSION = { current: '12', app: '14', newer: '16' }
+// 已有规划空间的数据库兼容性（SchemaCompatibility）：upgrade 需要升级、newer 版本过新、unreadable 无法读取
+const COMPAT = new Set(['upgrade', 'newer', 'unreadable'])
+const UPGRADE_RUN = new Set(['upgrading', 'upgradeFailed', 'backupLeft'])
 
 let S = {}
 const pageState = () => S.state ?? 'empty'
@@ -31,6 +41,7 @@ const pageState = () => S.state ?? 'empty'
 const isConflict = () => pageState() === 'conflict'
 const isChecking = () => pageState() === 'checking'
 const isUnreachable = () => pageState() === 'unreachable'
+const isCloud = () => pageState() === 'cloud'
 
 const note = (text, color = 'muted-foreground', size = 'xs') => T(text, { size, color, w: 'fill', name: 'Note' })
 
@@ -76,6 +87,12 @@ const HEADER = {
   existing: ['检测到已有规划空间', '该位置已经是一个 Planloom 规划空间。继续使用不会修改或覆盖已有数据；也可以换一个位置新建。'],
   resume: ['初始化尚未完成', '检测到未完成的初始化。已完成的步骤与文件会保留，可以从中断处继续。'],
   progress: ['正在初始化规划空间', '正在 ~/Planloom 创建规划空间；完成后会自动进入今日日计划。'],
+  upgrade: ['已有规划空间需要升级', '该位置的规划空间由旧版本 Planloom 创建，升级数据库后才能使用。升级前会先生成临时备份。'],
+  newer: ['规划空间版本过新', '该位置的规划空间由更新版本的 Planloom 创建，当前程序无法使用。'],
+  unreadable: ['无法读取已有规划空间', '该位置有 Planloom 数据库，但无法确认它的版本。'],
+  upgrading: ['正在升级规划空间', '正在升级 ~/Planloom 的数据库；完成后会自动进入今日日计划。'],
+  upgradeFailed: ['升级未完成', '升级 ~/Planloom 的数据库时遇到问题。原数据库没有被覆盖，可以重试。'],
+  backupLeft: ['临时备份尚未清理', '数据库已升级成功，但临时备份还没有移除。清理完成前规划空间暂不可用。'],
   failed: ['初始化未完成', '在 ~/Planloom 初始化时遇到问题。已完成的步骤与文件会保留，可以重试。'],
 }
 
@@ -114,11 +131,24 @@ function positionCheck() {
       title: '无法访问该位置',
       text: '没有读取权限，或路径不存在。请检查路径，或改选其他目录。',
     })
-  return Frame(
+  const empty = Frame(
     { name: 'Position check', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug', p: 10, bg: col('success-soft'), rounded: rad('md') },
     Icon('circle-check', 14, 'success-foreground'),
     T('该位置为空，将新建规划空间', { size: 'sm', color: 'success-foreground', w: 'fill', name: 'Check result' }),
     T('planloom.db 将创建在此目录', { size: 'xs', color: 'success-foreground', name: 'Check meta' }),
+  )
+  if (!isCloud()) return empty
+  // G28：云同步只作风险提示，不阻止合法目录（ticket 52 Q19、ticket 13 第一轮第 4 条）
+  return Frame(
+    { name: 'Position checks', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
+    empty,
+    inlineNotice({
+      name: 'Cloud sync',
+      tone: 'warning',
+      icon: 'cloud',
+      title: '该位置位于 Dropbox 同步目录',
+      text: '数据库文件可能因同步冲突损坏，快照文件也会随之同步。建议改用本地目录；仍可以在此创建。',
+    }),
   )
 }
 
@@ -140,7 +170,7 @@ function spaceCard() {
       field('名称', input('Input', SPACE.name), 180),
       field(
         '位置',
-        row('Path input', { gap: 12, items: 'center', w: 'fill' }, input('Input', badPath ? CONFLICT_PATH : SPACE.path, badPath ? 'Error' : 'Default'), btn('Link', '使用默认位置', 'Default', { name: 'Use default' })),
+        row('Path input', { gap: 12, items: 'center', w: 'fill' }, input('Input', badPath ? CONFLICT_PATH : isCloud() ? CLOUD_PATH : SPACE.path, badPath ? 'Error' : 'Default'), btn('Link', '使用默认位置', 'Default', { name: 'Use default' })),
         INNER_W - 180 - 12,
       ),
     ),
@@ -208,6 +238,114 @@ function existingCard() {
   )
 }
 
+// G29：已有规划空间的数据库版本（ExistingPlanningSpaceVO.schemaCompatibility）。需要升级须确认位置、当前与目标版本、风险；版本过新与无法读取拒绝，不修改数据库
+function compatCard() {
+  const s = pageState()
+  const [tone, label] = { upgrade: ['Warning', '需要升级'], newer: ['Danger', '版本过新'], unreadable: ['Danger', '无法读取'] }[s]
+  const version = { upgrade: `${VERSION.current}（本程序 ${VERSION.app}）`, newer: `${VERSION.newer}（本程序最高支持 ${VERSION.app}）`, unreadable: '无法确认' }[s]
+  return card(
+    'Card/Existing space',
+    { gap: 12 },
+    row(
+      'Card header',
+      { gap: 8, items: 'center', w: 'fill' },
+      T('已有规划空间', { size: 'lg', weight: 600, name: 'Card title' }),
+      badge(tone, label),
+      spacer(),
+      s === 'unreadable' ? null : T('初始化完成于 11月1日 09:12', { size: 'xs', color: 'muted-foreground', name: 'Card note' }),
+    ),
+    s === 'unreadable' ? null : infoRow('名称', SPACE.name),
+    infoRow('位置', SPACE.path),
+    infoRow('数据库', SPACE.db),
+    infoRow('数据库版本', version),
+    divider(),
+    s === 'upgrade'
+      ? inlineNotice({
+          name: 'Upgrade risk',
+          tone: 'warning',
+          icon: 'triangle-alert',
+          title: `将把数据库从版本 ${VERSION.current} 升级到 ${VERSION.app}`,
+          text: '升级会修改数据库结构，完成后不能撤销。升级前先生成临时备份并校验，升级后检查完整性，成功后移除临时备份；升级失败时不覆盖原数据库，并保留恢复文件。升级期间不能进行其他操作。',
+        })
+      : s === 'newer'
+        ? inlineNotice({
+            name: 'Incompatible',
+            tone: 'danger',
+            icon: 'circle-x',
+            title: '请先升级 Planloom',
+            text: '当前程序无法打开更新版本的数据库，不会读取或修改它。升级 Planloom 后重新选择该位置，或改用其他位置。',
+          })
+        : inlineNotice({
+            name: 'Incompatible',
+            tone: 'danger',
+            icon: 'circle-x',
+            title: '数据库无法识别',
+            text: '迁移历史与本程序不一致，或文件已损坏。Planloom 不会自动修复，也不会修改该文件；可以改用其他位置，或从你自己的备份恢复后重新选择。',
+          }),
+  )
+}
+
+// G29 升级进行中与失败、G33 临时备份移除失败：复用初始化进度卡片的结构，步骤为 UPGRADE_EXISTING 五步
+function upgradeCard() {
+  const s = pageState()
+  const statuses = {
+    upgrading: ['done', 'done', 'active', 'pending', 'pending'],
+    upgradeFailed: ['done', 'done', 'failed', 'pending', 'pending'],
+    backupLeft: ['done', 'done', 'done', 'done', 'failed'],
+  }[s]
+  const segments = row('Progress', { gap: 4, items: 'center', w: 'fill' }, ...statuses.map((st) => seg(st === 'failed' ? 'Invalid' : st === 'done' ? 'Success' : 'Track', 'fill')))
+  const recovery = row(
+    'Recovery file',
+    { gap: 8, items: 'center', w: 'fill' },
+    T(s === 'backupLeft' ? '临时备份' : '恢复文件', { size: 'xs', color: 'muted-foreground', w: 72, name: 'Label' }),
+    T(RECOVERY_FILE, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Path' }),
+    btn('Link', '复制路径', 'Default', { h: 24, name: 'Copy' }),
+  )
+  return card(
+    'Card/Upgrade',
+    { gap: 12 },
+    row(
+      'Card header',
+      { gap: 8, items: 'center', w: 'fill' },
+      T('升级进度', { size: 'lg', weight: 600, name: 'Card title' }),
+      s === 'upgrading' ? badge('Info', '进行中') : s === 'upgradeFailed' ? badge('Danger', '已停止') : badge('Warning', '待清理'),
+      spacer(),
+      // 进度只来自 SetupStateVO（无版本字段）：进行中显示由 startedAt 计算的用时，停止后显示 lastAttemptAt
+      T(s === 'upgrading' ? '已用时 26 秒' : '最近尝试 11月17日 22:40', { size: 'xs', color: 'muted-foreground', name: 'Card note' }),
+    ),
+    segments,
+    row(
+      'Target path',
+      { gap: 8, items: 'center', w: 'fill' },
+      Icon('folder', 14, 'muted-foreground'),
+      T('位置', { size: 'xs', color: 'muted-foreground', name: 'Label' }),
+      T(SPACE.path, { size: 'sm', color: 'foreground-soft', name: 'Path' }),
+      spacer(),
+      T('planloom.db', { size: 'xs', color: 'muted-foreground', name: 'Database' }),
+    ),
+    divider(),
+    stepList(statuses, UPGRADE_STEPS),
+    s === 'upgrading'
+      ? inlineNotice({ name: 'Progress note', tone: 'muted', icon: 'info', text: '升级期间不能进行其他操作；可以关闭此页面，重新打开时会显示实际进度。' })
+      : s === 'upgradeFailed'
+        ? inlineNotice({
+            name: 'Failure',
+            tone: 'danger',
+            icon: 'circle-x',
+            title: '第 3 步「迁移数据结构」失败',
+            text: '迁移校验未通过，已停止升级。原数据库没有被覆盖；升级前的数据保留在恢复文件中。',
+          })
+        : inlineNotice({
+            name: 'Failure',
+            tone: 'warning',
+            icon: 'triangle-alert',
+            title: '数据库已升级成功，临时备份尚未清理',
+            text: '无法移除临时备份：文件被其他程序占用。临时备份包含升级前的全部数据，清理完成前规划空间暂不可用。可以关闭占用它的程序后重试；也可以在访达中手动删除该文件，再点「重试」核实。',
+          }),
+    s === 'upgrading' ? null : recovery,
+  )
+}
+
 const STEP_LOOK = {
   done: ['circle-check', 'success-foreground', '完成'],
   active: ['loader-circle', 'info-foreground', '进行中'],
@@ -229,10 +367,10 @@ function stepRow(label, status) {
   )
 }
 
-function stepList(statuses) {
+function stepList(statuses, labels = STEPS) {
   return Frame(
     { name: 'Step list', flex: 'col', w: 'fill', h: 'hug' },
-    statuses.flatMap((status, i) => [i ? divider() : null, stepRow(STEPS[i], status)]),
+    statuses.flatMap((status, i) => [i ? divider() : null, stepRow(labels[i], status)]),
   )
 }
 
@@ -333,7 +471,38 @@ function actions() {
       btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
       btn('Primary', '重试', 'Default', { name: 'Retry' }),
     )
-  if (s === 'progress') return null
+  if (s === 'progress' || s === 'upgrading') return null
+  if (s === 'upgrade')
+    return row(
+      'Actions',
+      { gap: 16, items: 'center', w: 'fill' },
+      T('确认后立即开始升级。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
+      btn('Primary', '确认升级并使用', 'Default', { name: 'Confirm upgrade' }),
+    )
+  if (s === 'newer' || s === 'unreadable')
+    return row(
+      'Actions',
+      { gap: 16, items: 'center', w: 'fill' },
+      T('该位置不能使用，请更换位置。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
+      btn('Primary', '继续使用', 'Disabled', { name: 'Continue' }),
+    )
+  if (s === 'upgradeFailed')
+    return row(
+      'Actions',
+      { gap: 16, items: 'center', w: 'fill' },
+      T('重试前会重新检查位置与数据库版本。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
+      btn('Primary', '重试', 'Default', { name: 'Retry' }),
+    )
+  if (s === 'backupLeft')
+    return row(
+      'Actions',
+      { gap: 16, items: 'center', w: 'fill' },
+      T('重试只继续清理临时备份，不重复升级。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      btn('Primary', '重试', 'Default', { name: 'Retry' }),
+    )
   if (isChecking() || isConflict() || isUnreachable())
     return row(
       'Actions',
@@ -358,6 +527,8 @@ export function setup({ width, height, name, st = {} }) {
   else if (s === 'resume') cards = Frame({ name: 'Cards', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, resumeCard())
   else if (s === 'progress') cards = Frame({ name: 'Cards', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, progressCard())
   else if (s === 'failed') cards = Frame({ name: 'Cards', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, progressCard({ failed: true }))
+  else if (COMPAT.has(s)) cards = Frame({ name: 'Cards', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, compatCard())
+  else if (UPGRADE_RUN.has(s)) cards = Frame({ name: 'Cards', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, upgradeCard())
   else cards = Frame({ name: 'Cards', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, spaceCard(), preferencesCard())
   const body = Frame(
     {
@@ -377,6 +548,42 @@ export function setup({ width, height, name, st = {} }) {
   return page
 }
 
+// 尚未初始化（ticket 54 G26，2026-11-19 用户决定）：已打开的业务页面收到 409 NOT_INITIALIZED 时整页提示并引导到 /setup。
+// 与 setup 同为无主导航的居中单栏（未初始化时没有可用的业务导航），不显示连接状态异常——这不是服务异常（ticket 52 Q2.1、Q2.4）。
+export function notInitialized({ width, height, name }) {
+  return Frame(
+    { name, flex: 'col', w: width, h: height, bg: col('background'), overflow: 'hidden' },
+    Frame(
+      { name: 'Body', flex: 'col', items: 'center', justify: 'center', w: 'fill', h: 'fill', px: 32, py: 32 },
+      Frame(
+        { name: 'Content', flex: 'col', gap: 24, w: CONTENT_W, h: 'hug' },
+        brandRow(),
+        Frame(
+          { name: 'Page header', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
+          T('规划空间尚未初始化', { size: '3xl', weight: 600, name: 'Page title' }),
+          T('本地服务正在运行，但还没有可用的规划空间，日计划、目标与任务暂时无法读取。这不是服务异常，完成初始化后会进入今日日计划。', { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Page note' }),
+        ),
+        card(
+          'Card/Not initialized',
+          { gap: 8, p: CARD_PAD },
+          infoRow('服务地址', 'http://127.0.0.1:7810'),
+          infoRow('状态', '运行中 · 尚未初始化'),
+          note('之前已经初始化过时，可以在初始化页面选择原来的位置，继续使用已有数据。'),
+        ),
+        row('Actions', { gap: 8, justify: 'end', w: 'fill' }, btn('Primary', '前往初始化')),
+      ),
+    ),
+  )
+}
+
+export const NOT_INITIALIZED_DAY_PLAN_BOARD = {
+  name: 'day-plan / 变体 / 尚未初始化',
+  width: 1440,
+  x: 4800,
+  y: 11600,
+  jsx: () => notInitialized({ width: 1440, height: 900, name: 'day-plan / 变体 / 尚未初始化' }),
+}
+
 export const SETUP_ARTBOARDS = [
   { name: 'setup / 1440×900', width: 1440, x: 0, y: 0, jsx: () => setup({ width: 1440, height: 900, name: 'setup / 1440×900' }) },
   { name: 'setup / 1366×768', width: 1366, x: 1600, y: 0, jsx: () => setup({ width: 1366, height: 768, name: 'setup / 1366×768' }) },
@@ -390,6 +597,14 @@ const VARIANT_LIST = [
   ['位置无法访问', { state: 'unreachable' }],
   ['正在初始化', { state: 'progress' }],
   ['初始化失败', { state: 'failed' }],
+  // 设计缺口补画（ticket 54 批次 1）
+  ['位置在云同步目录', { state: 'cloud' }],
+  ['已有规划空间需要升级', { state: 'upgrade' }],
+  ['数据库升级中', { state: 'upgrading' }],
+  ['数据库升级失败', { state: 'upgradeFailed' }],
+  ['已有规划空间版本过新', { state: 'newer' }],
+  ['已有规划空间无法读取', { state: 'unreadable' }],
+  ['升级成功 临时备份未清理', { state: 'backupLeft' }],
 ]
 
 const VY = 1400

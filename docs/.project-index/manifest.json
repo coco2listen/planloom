@@ -91,7 +91,7 @@
       "description": "goal-detail、task-detail、task-list、goal-list 与 rules 决策区画板对 goal、task、pendingchange、decision 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a90f43f22a2d54b763ac14308d7ad0ff6d6253d1683505a60257103ad3653a6a",
+      "sha256": "16389c3d81a168110724467a84080cf8a7ba6f3b3aae9ac6df2a7b83c8572456",
       "title": "goal、task、pendingchange、decision 契约覆盖对照",
       "type": "md"
     },
@@ -339,7 +339,7 @@
       "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "1e4dfd3ebbdf0181ce599861ec019d60bc865b4756f8e6ed18ae59083846366c",
+      "sha256": "c7f25968fe623f69c1e3535c2145973bd624464345f9bb26064bce4a64447e66",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -592,18 +592,26 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/54-design-gap-fill.md": {
-      "description": "契约冻结后修正与补画 planloom.fig 的 36 项设计缺口，逐项列出页面、契约 operation、原始业务依据、来源与验收条件。",
+      "description": "已结案：契约冻结后分 5 批修正与补画 planloom.fig 的 36 项设计缺口，含缺口清单、各批决定、评审图与定稿回查结果。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f489243a44a5410c4f5d45f8f88267204a78c3140fc74bca60e37b4f42ebf908",
+      "sha256": "24fd0260d703f96220fb897b9a4e08abbfc1d8e614365520b307e6eaf4b4246e",
       "title": "54: 设计缺口补画",
+      "type": "md"
+    },
+    ".scratch/planloom-clarify/issues/55-contract-change-from-gap-fill.md": {
+      "description": "记录历史归属更正预览新增业务日期与目标字段的契约 v1.1.0 冻结、两张 task-detail 画板验收和兼容性验证。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3955600055cfa290808159adbf2c961dd80fa5f26e70e81fb9c1fed7c47655c3",
+      "title": "55: 冻结契约变更：设计缺口补画提出的修订",
       "type": "md"
     },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "9ab5c073e696fbd88a0e125eab0a44f3b5b3b1bfcb966272b1ca71bb3517d817",
+      "sha256": "695ed87cd640edef11b514b0d9faf821bd94b4560a2feb731ccaa141cf844110",
       "title": "Planloom 需求澄清",
       "type": "md"
     },

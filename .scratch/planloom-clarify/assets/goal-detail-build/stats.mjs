@@ -54,15 +54,22 @@ const NOV_GOALS = [
   ['DevOps', 200, 150, 50, 'label-practice-accent'],
   ['数据库专项', 70, 70, 0, 'label-review-accent'],
 ]
-// 活动类别：[名称, 总实际, 计划内, 计划外, 类别色]；合计同上
+// 活动类别：[名称, 总实际, 计划内, 计划外, 类别色]；合计同上。计划项与计划外活动都必有活动标签，没有「未归类」（ticket 51 Q4）
 const NOV_CATEGORIES = [
-  ['学习', 360, 360, 0, 'label-study-accent'],
-  ['实践', 300, 220, 80, 'label-practice-accent'],
-  ['未归类', 260, 80, 180, 'label-free-accent'],
-  ['复习', 160, 160, 0, 'label-review-accent'],
+  ['学习', 440, 400, 40, 'label-study-accent'],
+  ['实践', 380, 240, 140, 'label-practice-accent'],
+  ['复习', 180, 160, 20, 'label-review-accent'],
   ['工作', 90, 90, 0, 'label-work-accent'],
+  ['运动', 80, 20, 60, 'label-exercise-accent'],
   ['规划', 50, 50, 0, 'label-planning-accent'],
   ['用餐', 40, 40, 0, 'label-meal-accent'],
+]
+// 共享投入示例（G19）：DevOps 与 Java 后端共享任务的 1 小时执行时段分别计入两个目标；去重后的总量仍为 21 小时，重复计入 1 小时
+const NOV_GOALS_SHARED = [
+  ['Java 后端', 730, 640, 90, 'label-study-accent'],
+  ['DevOps', 260, 210, 50, 'label-practice-accent'],
+  ['未归属', 260, 140, 120, 'label-free-accent'],
+  ['数据库专项', 70, 70, 0, 'label-review-accent'],
 ]
 
 // 近 6 个月：[标签, 总实际, 计划预计]；11 月为当前不完整月份
@@ -120,13 +127,13 @@ const WEEK_GOALS = [
   ['数据库专项', 60, 60, 0, 'label-review-accent'],
 ]
 const WEEK_CATEGORIES = [
-  ['学习', 260, 260, 0, 'label-study-accent'],
-  ['实践', 220, 160, 60, 'label-practice-accent'],
-  ['未归类', 160, 80, 80, 'label-free-accent'],
-  ['复习', 100, 100, 0, 'label-review-accent'],
-  ['工作', 80, 80, 0, 'label-work-accent'],
-  ['规划', 40, 40, 0, 'label-planning-accent'],
-  ['用餐', 20, 20, 0, 'label-meal-accent'],
+  ['学习', 200, 190, 10, 'label-study-accent'],
+  ['实践', 180, 120, 60, 'label-practice-accent'],
+  ['复习', 80, 70, 10, 'label-review-accent'],
+  ['工作', 60, 60, 0, 'label-work-accent'],
+  ['运动', 40, 20, 20, 'label-exercise-accent'],
+  ['规划', 30, 30, 0, 'label-planning-accent'],
+  ['用餐', 10, 0, 10, 'label-meal-accent'],
 ]
 
 // 今天（11/16 截至 14:20，含运行中计时）：计划内 3 小时 + 计划外 40 分 = 3 小时 40 分；预计 4 小时
@@ -145,9 +152,8 @@ const DAY_GOALS = [
   ['数据库专项', 30, 30, 0, 'label-review-accent'],
 ]
 const DAY_CATEGORIES = [
-  ['学习', 120, 120, 0, 'label-study-accent'],
-  ['实践', 100, 60, 40, 'label-practice-accent'],
-  ['未归类', 60, 30, 30, 'label-free-accent'],
+  ['学习', 90, 90, 0, 'label-study-accent'],
+  ['实践', 70, 30, 40, 'label-practice-accent'],
   ['复习', 30, 30, 0, 'label-review-accent'],
   ['规划', 30, 30, 0, 'label-planning-accent'],
 ]
@@ -505,7 +511,7 @@ function mainChart(width) {
       showLegend ? legend('计划内', C.inPlan) : null,
       showLegend ? legend('计划外', C.outPlan) : null,
       showLegend ? legend('预计', C.planned, 'dash') : null,
-      showLegend ? legend('日均', C.average, 'line') : null,
+      showLegend && S.period !== 'day' ? legend('日均', C.average, 'line') : null,
     )
   if (S.loading)
     return card(
@@ -541,23 +547,30 @@ function mainChart(width) {
   }
   const k = kpiOf(p.slots)
   const active = p.slots.filter((s) => s.inPlan + s.outPlan > 0)
-  const avg = active.length ? Math.round(k.total / active.length) : 0
+  // 记录日均 = 总实际投入 ÷ 有记录的业务日期数（recordedDailyAverageSeconds）；日视图按四小时分桶，只有一个业务日期，
+  // 不画日均线，分桶数用「有记录 n 个时段」（recordedBucketCount）另行表达（ticket 51 Q7、补充一）
+  const isDay = S.period === 'day'
+  const avg = !isDay && active.length ? Math.round(k.total / active.length) : 0
   const peak = active.reduce((best, s) => (s.inPlan + s.outPlan > best.inPlan + best.outPlan ? s : best), active[0] ?? { label: '—', inPlan: 0, outPlan: 0 })
   const share = k.total ? Math.round((k.inPlan / k.total) * 100) : 0
   return card(
     'Main chart',
     { gap: 12 },
     header(),
-    row('Chart summary', { gap: 20, items: 'center', w: 'fill' }, summaryChip('chart-spline', `有记录 ${active.length} 天`), summaryChip('clock', `最高 ${peak.label} ${hm(peak.inPlan + peak.outPlan)}`), summaryChip('flag-triangle-right', `计划内占比 ${share}%`)),
+    row('Chart summary', { gap: 20, items: 'center', w: 'fill' }, summaryChip('chart-spline', isDay ? `有记录 ${active.length} 个时段` : `有记录 ${active.length} 天`), summaryChip('clock', `最高 ${peak.label} ${hm(peak.inPlan + peak.outPlan)}`), summaryChip('flag-triangle-right', `计划内占比 ${share}%`)),
     row('Chart body', { gap: GAP, items: 'start', w: 'fill' }, yAxis(p.max, p.ticks), plot('Main', p.slots, { max: p.max, ticks: p.ticks, w: chartW, average: avg, hover: S.hover })),
     T('预计时长取各业务日最后有效正式版本的计划项时长；计划外投入不计入预计对比。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Chart note' }),
   )
 }
 
 // 分类投入环形图：按目标或活动类别；中心为总实际投入，右侧图例列出数值与占比，底部为计划内/计划外构成条
+const breakdownNote = () =>
+  dim() === 'category'
+    ? '按计划项与计划外活动的活动标签统计；每段投入只属于一个类别，环形图构成与占比一致。'
+    : '按执行时段发生时的目标归属统计。环形图按各目标投入之和显示构成；占比是占总实际投入的比例，共享任务同时计入多个目标时合计可超过 100%。'
 function donutCard(width) {
   const p = d()
-  const rows = dim() === 'category' ? p.categories : p.goals
+  const rows = dim() === 'category' ? p.categories : S.shared ? NOV_GOALS_SHARED : p.goals
   const header = () =>
     row('Breakdown header', { gap: 8, items: 'center' }, T('分类投入', { size: 'lg', weight: 600 }), spacer(), T(dim() === 'category' ? '按活动类别' : '按目标', { size: 'xs', color: 'muted-foreground', name: 'Dimension' }))
   if (S.loading)
@@ -582,24 +595,23 @@ function donutCard(width) {
       ),
       T('按执行时段发生时的目标归属统计；多目标共享任务分别计入各目标，总量不重复。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Breakdown note' }),
     )
+  // 环形图按各项实际投入之和画构成（distributionBasisPoints）；中心与占比的分母是去重后的总实际投入（totalActualSeconds），
+  // 占比按原始值四舍五入到 0.1%，不为凑 100% 调整（ticket 51 Q3）；共享投入时目标维度合计超过 100%
   const total = sum(rows, (r) => r[1])
-  const inPlan = sum(rows, (r) => r[2])
-  const outPlan = sum(rows, (r) => r[3])
-  const pctIn = total ? Math.round((inPlan / total) * 100) : 0
+  const k = kpiOf(p.slots)
+  const dedup = k.total
+  const overlap = total - dedup
+  const inPlan = k.inPlan
+  const outPlan = k.outPlan
+  const pctIn = dedup ? Math.round((inPlan / dedup) * 100) : 0
   const size = 168
   const thickness = 24
   const cx = size / 2
   const cy = size / 2
   const r = (size - thickness) / 2
   const inner = r - thickness
-  const exact = rows.map((r2) => (r2[1] / total) * 100)
-  const floors = exact.map(Math.floor)
-  const left = 100 - floors.reduce((a, b) => a + b, 0)
-  exact
-    .map((v, i) => [v - floors[i], i])
-    .sort((a, b) => b[0] - a[0])
-    .slice(0, left)
-    .forEach(([, i]) => (floors[i] += 1))
+  const pct = (v) => Math.round((v / dedup) * 1000) / 10
+  const shares = rows.map((r2) => pct(r2[1]))
   let angle = -Math.PI / 2
   const paths = rows.map(([, value, , , color]) => {
     const step = (value / total) * Math.PI * 2
@@ -620,7 +632,7 @@ function donutCard(width) {
     Frame({ name: 'Donut ring', w: size, h: size, opacity: 0.55 }, Svg('Donut', size, size, paths)),
     Frame(
       { name: 'Center', position: 'absolute', x: (size - 104) / 2, y: (size - 44) / 2, w: 104, h: 44, flex: 'col', items: 'center', justify: 'center', gap: 0 },
-      T(hm(total), { size: 'lg', weight: 600, name: 'Center value' }),
+      T(hm(dedup), { size: 'lg', weight: 600, name: 'Center value' }),
       T('总实际投入', { size: 'xs', color: 'muted-foreground', name: 'Center label' }),
     ),
   )
@@ -633,7 +645,7 @@ function donutCard(width) {
         Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(color), stroke: col('border-strong'), strokeWidth: 1 }),
         T(label, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Label' }),
         T(hm(value), { size: 'sm', weight: 500, name: 'Value' }),
-        T(`${floors[i]}%`, { size: 'xs', color: 'muted-foreground', w: 32, name: 'Share' }),
+        T(`${shares[i].toFixed(1)}%`, { size: 'xs', color: 'muted-foreground', w: 40, name: 'Share' }),
       ),
     ),
   )
@@ -646,12 +658,15 @@ function donutCard(width) {
       { name: 'Composition', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
       Frame(
         { name: 'Composition bar', flex: 'row', w: 'fill', h: 6, rounded: rad('full'), overflow: 'hidden', stroke: col('border-strong'), strokeWidth: 1 },
-        Frame({ name: 'InPlan', w: Math.round((408 * inPlan) / total), h: 6, bg: col(C.inPlan), opacity: 0.55 }),
+        Frame({ name: 'InPlan', w: Math.round((408 * inPlan) / dedup), h: 6, bg: col(C.inPlan), opacity: 0.55 }),
         Frame({ name: 'OutPlan', w: 'fill', h: 6, bg: col(C.outPlan), opacity: 0.55 }),
       ),
       row('Composition labels', { gap: 12, items: 'center', w: 'fill' }, legend('计划内', C.inPlan), legend('计划外', C.outPlan), spacer(), T(`${pctIn}% / ${100 - pctIn}%`, { size: 'xs', color: 'muted-foreground', name: 'Ratio' })),
     ),
-    T('按执行时段发生时的目标归属统计；多目标共享任务分别计入各目标，总量不重复。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Breakdown note' }),
+    overlap > 0
+      ? alert('Info', `共享投入 ${hmShort(overlap)}：部分执行时段同时计入多个目标，各目标合计 ${hm(total)}，比总实际投入多 ${hmShort(overlap)}，占比合计 ${shares.reduce((a, b) => a + b, 0).toFixed(1)}%。`)
+      : null,
+    T(breakdownNote(), { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Breakdown note' }),
   )
 }
 

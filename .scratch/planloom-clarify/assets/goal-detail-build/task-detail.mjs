@@ -4,7 +4,7 @@
 // 示例任务为待办的「刷 MySQL 面试题」，11-16 的执行数据与 day-plan 默认页面一致；状态变体另用「MySQL 索引原理」（已完成，复习序列与 day-plan 的
 // 「复习 · 第 2 轮」一致）、子任务「索引与 B+ 树（第 1–15 题）」与独立任务「整理电脑文件」（05 Q7.5）。其余数据为示例（不是需求事实），见 ticket 33 Comments。
 import { Frame, T, Icon, Inst, col, rad } from './lib.mjs'
-import { card, row, spacer, divider, btn, badge, alert, more, field, historyItems, overlay, dialog } from './page.mjs'
+import { card, row, spacer, divider, btn, badge, alert, more, field, historyItems, overlay, dialog, pendingChange } from './page.mjs'
 import { confirmDialog, fact, groups, impact, sidePanel, formField, menuBox } from './variants.mjs'
 import { formFooter, pair } from './day-plan-variants.mjs'
 import { CATEGORY } from './components.mjs'
@@ -273,6 +273,16 @@ function entry(e) {
   )
 }
 
+// ticket 54 G12：执行历史按业务日期游标分页（listTaskExecutionHistory；一个日期不跨页），还有更多日期时在卡片底部「加载更多」；
+// 加载中不重复提交，失败时保留已显示的记录并可重试。total 为有记录的业务日期数
+export function historyFooter(state, shown = 4, total = 6) {
+  const count = T(`已显示 ${shown} 个日期，共 ${total} 个`, { size: 'sm', color: 'muted-foreground', name: 'Count' })
+  if (state === 'loading') return row('History more', { gap: 12, h: 40, justify: 'center' }, count, btn('Secondary', '加载中…', 'Loading'))
+  if (state === 'failed')
+    return row('History more', { gap: 12, h: 40, justify: 'center' }, Inst('Alert/Inline', { Tone: 'Danger', Text: '加载失败，已显示的记录不受影响' }), btn('Secondary', '重试'))
+  return row('History more', { gap: 12, h: 40, justify: 'center' }, count, btn('Secondary', '加载更多'))
+}
+
 // 执行历史：始终展示任务本身的全部执行记录，不受归属变化影响（05 Q9.3）；子任务的记录在各自详情中，投入卡片汇总含子任务累计
 function executionHistory() {
   return card(
@@ -298,6 +308,7 @@ function executionHistory() {
             T('安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。', { size: 'sm', color: 'muted-foreground' }),
           ),
         ],
+    S.historyMore ? [divider(), historyFooter(S.historyMore)] : null,
   )
 }
 
@@ -407,21 +418,23 @@ function changeHistory() {
 }
 
 // ---------- 画板 ----------
-// st：task（任务数据，默认「刷 MySQL 面试题」）、from（'day' 表示从日计划进入）、status、started、banner、offline、connection、header（页头替换）、
+// st：task（任务数据，默认「刷 MySQL 面试题」）、from（'day' 表示从日计划进入）、status、started、banner、pending（主栏顶部的待确认变更卡片）、
+// taskCount（顶栏「任务」待确认数量）、historyMore（执行历史分页尾部 idle/loading/failed）、offline、connection、header（页头替换）、
 // before / after / depNote（依赖区替换）、links / schedulable（归属区替换）、review、changes、main / aside（整栏替换）、overlay
 export function taskDetail({ width, height, name, st = {} }) {
   D = st.task ?? MYSQL
   S = st
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
-    Inst('Shell/TopBar', { Page: 'tasks', Connection: st.connection ?? 'Connected', GoalCount: 'Shown', w: 'fill' }),
+    // ticket 54 G11：「任务」待确认数量徽标只在新画板上显示（TaskCount=Shown），既有画板沿用原变体
+    Inst('Shell/TopBar', { Page: 'tasks', Connection: st.connection ?? 'Connected', GoalCount: 'Shown', ...(st.taskCount ? { TaskCount: 'Shown' } : {}), w: 'fill' }),
     // 页头横跨主栏与右栏（2026-11-17 用户决定），两栏在页头下方顶端对齐；提示条仍在主栏顶部
     Frame(
       { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
       st.header ?? header(),
       Frame(
         { name: 'Workspace', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug' },
-        Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, st.main ?? [st.banner, details(), structure(), executionHistory()]),
+        Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, st.main ?? [st.banner, st.pending, details(), structure(), executionHistory()]),
         Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, st.aside ?? [investment(), attribution(), review(), attributes(), changeHistory()]),
       ),
     ),
@@ -575,6 +588,57 @@ const loadingAside = () => [
   card('Review', { gap: 12 }, sk(80), sk('fill'), sk(240)),
 ]
 
+
+// ---------- ticket 54 批次 3 ----------
+// G11：以任务为主目标对象的待确认变更（TASK_ATTRIBUTION_CORRECTION，05 Q16），卡片沿用 goal-detail 的待确认变更卡片。
+// 已失效的提议仍显示原预览的业务日期与归属范围，跟当前有效数据区分。
+const effect = (k, v) => row(`Effect/${k}`, { gap: 12 }, T(k, { size: 'sm', color: 'foreground-soft', w: 140, name: 'Key' }), T(v, { size: 'sm', w: 'fill', name: 'Value' }))
+const correctionBody = () =>
+  Frame(
+    { name: 'Correction preview', flex: 'col', gap: 6, w: 'fill', h: 'hug', px: 12, py: 10, bg: col('secondary'), rounded: rad('md') },
+    effect('更正范围', '2026-11-12 至 2026-11-16 · 数据库专项 → Java 后端'),
+    T('涉及本任务的执行时段 4 条（4 天），共 2 小时 50 分', { size: 'sm', w: 'fill', name: 'Scope' }),
+    effect('数据库专项 · 2026-11', '减少 2 小时 50 分'),
+    effect('Java 后端 · 2026-11', '不变：这些时段已计入'),
+    effect('全局总投入', '不变'),
+    T('之后在该范围内补录的执行时段，也按更正后的归属统计。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Backfill' }),
+  )
+const correctionPending = (o = {}) =>
+  pendingChange({
+    tag: '历史归属更正', meta: 'AI 经 MCP 提议 · 11月17日 21:20', subject: '更正本任务的历史投入归属',
+    body: correctionBody(), ai: '这几天刷的是事务与锁的题，属于 Java 后端面试准备，不应计入数据库专项。',
+    ...o,
+  })
+const invalidatedCorrection = () =>
+  correctionPending({
+    statusBadge: badge('Danger', '已失效'),
+    notice: alert('Danger', '确认未执行：待确认变更已失效。范围内的执行时段在 AI 提议后有修改，原预览不再成立，历史归属没有改变。需要 AI 重新提议。'),
+    actions: row('Decision actions', { gap: 8, justify: 'end' }, btn('Secondary', '知道了')),
+  })
+
+// G27：永久删除成功后读取快照状态失败（ticket 52 Q6），与 goal-detail 同一文案结构
+const deleteSnapshotUnknownDialog = () =>
+  confirmDialog({
+    title: '已永久删除「整理电脑文件」',
+    note: '关闭后回到任务列表',
+    body: [
+      alert('Warning', '删除成功，快照清理结果尚未确认：暂时无法读取快照状态。'),
+      note('旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果；如有残留，按那里的提示重新生成或手动删除。'),
+    ],
+    actions: [btn('Secondary', '前往设置'), btn('Primary', '知道了', 'Focus')],
+  })
+
+// G12：有 6 个有记录的业务日期，首页显示最近 4 个
+const MYSQL_MORE = { ...MYSQL, started: '已开始 · 首次执行 11月8日', daysSummary: '6 天 · 本身累计 3 小时 50 分', stats: [['预计耗时', '6 小时'], ['本身累计', '3 小时 50 分'], ['含子任务累计', '5 小时']] }
+// G21：父任务的变更历史中，已永久删除的子任务只显示「已删除的任务」（HistoryEntryVO.deletion = PERMANENT，name 为 null）；
+// 任务历史只有永久删除（DELETE_TASK），没有普通删除类操作
+const DELETED_SUB_CHANGES = [
+  ['Neutral', '11月17日 21:10 · Web', '永久删除子任务「已删除的任务」'],
+  CHANGES[0],
+  ['Neutral', '11月15日 19:05 · AI 经 MCP', '新增子任务「已删除的任务」'],
+  CHANGES[1],
+]
+
 const PAUSED_BANNER = alert('Warning', '任务已暂停：本任务及其子任务不参与排程，已有计划项与执行记录不变；完成标准与执行详情仍可修改。')
 const CANCELLED_CHANGE = ['Neutral', '11月16日 22:44 · Web', '取消任务']
 const VARIANT_LIST = [
@@ -610,6 +674,15 @@ const VARIANT_LIST = [
   ['更正历史归属', { overlay: { kind: 'dialog', content: correctionDialog() } }],
   ['加载中', { header: loadingHeader(), main: loadingMain(), aside: loadingAside() }],
   ['服务不可用', { connection: 'Unavailable', offline: true, banner: alert('Danger', '无法连接本地服务。以下数据可能已过期，修改已暂停；连接恢复后会重新读取。') }],
+  // ticket 54 批次 3（追加在末尾，既有画板坐标不变）
+  ['待确认变更 历史归属更正', { pending: correctionPending(), taskCount: true }],
+  ['待确认变更 确认后已失效', { pending: invalidatedCorrection() }],
+  ['永久删除结果 快照状态未确认', { task: FILES, overlay: { kind: 'dialog', content: deleteSnapshotUnknownDialog() } }],
+]
+// 执行历史与变更历史在首屏之外，画板取全高，放在变体网格右侧单独一列，不压住网格
+const TALL_LIST = [
+  ['执行历史 加载更多', { task: MYSQL_MORE, historyMore: 'idle' }],
+  ['变更历史 子任务已永久删除', { changes: DELETED_SUB_CHANGES }],
 ]
 
 // ---------- 局部状态汇总板 ----------
@@ -690,6 +763,14 @@ function localSheet() {
     ),
     tile('确认任务完成 · 确认中（防止重复提交）', 520, completeDialog('Loading')),
     tile('确认任务完成 · 确认失败（保留内容并显示错误）', 520, completeDialog('Error')),
+    // ticket 54 G12：执行历史「加载更多」的加载中与失败（卡片底部）
+    // 两种状态放在同一格：换行布局中分成两格时，第二格会压在上一行的高弹窗上
+    tile(
+      '执行历史 · 加载更多：加载中；失败（已显示的记录保留，可重试）',
+      912,
+      card('Execution history', { gap: 0, py: 4 }, historyFooter('loading')),
+      card('Execution history', { gap: 0, py: 4 }, historyFooter('failed')),
+    ),
   ]
   return Frame({ name: 'task-detail / 局部状态', flex: 'row', wrap: true, items: 'start', gap: 40, rowGap: 40, w: W * 2 + 160, h: 'hug', p: 40, bg: col('background') }, tiles)
 }
@@ -705,6 +786,10 @@ export const TASK_DETAIL_VARIANTS = [
     return { name: full, width: W, x: (i % 4) * (W + 160), y: VY + Math.floor(i / 4) * (H + 200), jsx: () => taskDetail({ width: W, height: H, name: full, st }) }
   }),
   { name: 'task-detail / 局部状态', width: W * 2 + 160, x: 0, y: VY + Math.ceil((VARIANT_LIST.length + 1) / 4) * (H + 200), jsx: localSheet },
+  ...TALL_LIST.map(([name, st], k) => {
+    const full = `task-detail / 变体 / ${name}`
+    return { name: full, width: W, x: (4 + k) * (W + 160), y: VY, jsx: () => taskDetail({ width: W, name: full, st }) }
+  }),
 ]
 
 // 日计划中的入口（ticket 33 用户决定 1）：右栏计划项名称悬停显示下划线与悬停说明，点击整页进入任务详情；已确认画板不变，只新增这一张变体。

@@ -449,7 +449,7 @@ export const NAV_WIDTH = 694
 export const NAV = [
   { key: 'day', label: '日计划', icon: 'calendar-clock' },
   { key: 'goals', label: '目标', icon: 'flag-triangle-right', count: 'warning' },
-  { key: 'tasks', label: '任务', icon: 'list' },
+  { key: 'tasks', label: '任务', icon: 'list', count: 'warning' },
   { key: 'schedule', label: '作息', icon: 'moon-star' },
   { key: 'rules', label: '规则与决策', icon: 'git-fork', count: 'warning' },
   { key: 'stats', label: '统计', icon: 'chart-spline' },
@@ -477,7 +477,7 @@ function navItem() {
     }
   return section(
     'Nav/Item',
-    '主导航项（顶部居中胶囊）。只有「目标」「规则与决策」带待确认数量徽标，数量为 0 时隐藏（ShowCount）。两枚徽标同为待处理语义，统一 Warning Solid 底 + 白字（与页内待确认提醒同族，对比度约 5.6:1），不用成功绿或危险红。',
+    '主导航项（顶部居中胶囊）。「目标」「任务」「规则与决策」带待确认数量徽标，数量为 0 时隐藏（ShowCount）。徽标同为待处理语义，统一 Warning Solid 底 + 白字（与页内待确认提醒同族，对比度约 5.6:1），不用成功绿或危险红。',
     Set('Nav/Item', { properties: [{ id: 'count', name: 'Count', type: 'TEXT', defaultValue: '1' }, { id: 'showCount', name: 'ShowCount', type: 'BOOLEAN', defaultValue: 'true' }], w: 1180 }, kids),
   )
 }
@@ -515,12 +515,13 @@ function topBar() {
   const kids = []
   // 设置页不在主导航里，但右侧「设置」入口在 settings 页面为选中态；其他页面保持原样（不加内边距，像素不变）
   // rc（RulesCount）只给 rules 页做 Hidden 变体（ticket 19 收口决定）：其余页面与全部既有变体保持 RulesCount 显示，名称与像素不变
-  const variant = (it, ck, gc, rc) => {
+  // tc（TaskCount）只给 tasks 页做 Shown 变体（ticket 54 G11）：既有变体的「任务」徽标隐藏，名称与像素不变
+  const variant = (it, ck, gc, rc, tc = 'Hidden') => {
     const onSettings = it.key === 'settings'
     // 待确认数量为 0 时徽标隐藏，导航变窄（每枚徽标 18 + 间距 6）
-    const navW = NAV_WIDTH - (gc === 'Hidden' ? 24 : 0) - (rc === 'Hidden' ? 24 : 0)
+    const navW = NAV_WIDTH - (gc === 'Hidden' ? 24 : 0) - (rc === 'Hidden' ? 24 : 0) + (tc === 'Shown' ? 24 : 0)
     return Comp(
-      `Page=${it.key}, Connection=${ck}, GoalCount=${gc}${rc === 'Hidden' ? ', RulesCount=Hidden' : ''}`,
+      `Page=${it.key}, Connection=${ck}, GoalCount=${gc}${rc === 'Hidden' ? ', RulesCount=Hidden' : ''}${tc === 'Shown' ? ', TaskCount=Shown' : ''}`,
       { flex: 'row', items: 'center', w: 1440, h: dv('spacing/topbar'), px: 40 },
       Frame(
         { name: 'Brand', flex: 'row', items: 'center', gap: 10, w: 'hug', h: 'hug' },
@@ -534,7 +535,7 @@ function topBar() {
         NAV.map((n) =>
           el('Instance', {
             of: 'Nav/Item', Item: n.key, State: n.key === it.key ? 'Selected' : 'Default',
-            ...(n.count ? { ShowCount: n.key === 'goals' ? gc !== 'Hidden' : rc !== 'Hidden', Count: '1' } : {}),
+            ...(n.count ? { ShowCount: n.key === 'goals' ? gc !== 'Hidden' : n.key === 'tasks' ? tc === 'Shown' : rc !== 'Hidden', Count: '1' } : {}),
           }),
         ),
       ),
@@ -553,10 +554,12 @@ function topBar() {
   for (const it of [...NAV, { key: 'settings' }])
     for (const ck of Object.keys(CONN))
       for (const gc of ['Shown', 'Hidden']) kids.push(variant(it, ck, gc, 'Shown'))
-  // 规则为 0 条或没有待确认提议时「规则与决策」徽标隐藏；只在 rules 页表达（其他页面沿用显示态，实现阶段按数量动态隐藏）
+  // 「规则与决策」待确认数量（pendingRuleChangeCount，含尚未创建规则的新规则提议）为 0 时徽标隐藏；只在 rules 页表达（其他页面沿用显示态，实现阶段按数量动态隐藏）
   for (const ck of Object.keys(CONN))
     for (const gc of ['Shown', 'Hidden']) kids.push(variant({ key: 'rules' }, ck, gc, 'Hidden'))
-  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。「规则与决策」徽标在规则为 0 条或没有待确认提议时隐藏（RulesCount=Hidden，只给 rules 页做变体；其余页面的既有变体均为显示态，实现阶段按数量动态隐藏，规则同 Nav/Item 的 ShowCount）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
+  // 「任务」待确认数量（pendingTaskChangeCount，历史归属更正）：只在 tasks 页已连接时表达显示态（其余页面沿用隐藏态，实现阶段按数量动态显示）
+  kids.push(variant({ key: 'tasks' }, 'Connected', 'Shown', 'Shown', 'Shown'))
+  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。「规则与决策」徽标在待确认数量为 0 时隐藏，数量含尚未创建规则的新规则提议，还没有任何规则时也照常显示（RulesCount=Hidden，只给 rules 页做变体；其余页面的既有变体均为显示态，实现阶段按数量动态隐藏，规则同 Nav/Item 的 ShowCount）。「任务」徽标为历史归属更正的待确认数量，为 0 时隐藏（TaskCount=Shown，只给 tasks 页做显示态变体；其余变体为隐藏态，实现阶段按数量动态显示）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
 }
 
 const PHASE_STATUS = {
@@ -759,7 +762,7 @@ function timerButton() {
   }
   return section(
     'Timer/Button',
-    '计时按钮：视觉 32×32，点击区域 36×36。Idle 开始计时（播放图标），Running 停止计时（方块图标）；悬停提示文字为「开始计时」「停止计时」。开始计时可同时把「未开始」改为「进行中」（04 Q21.2）；已有运行中的计时时，开始另一个计时先询问「停止并开始」（04 Q16.2）。提交中禁用防止重复计时。已完成的计划项不显示计时按钮：再次计时须先由用户明确恢复执行（04 Q21.5）。',
+    '计时按钮：视觉 32×32，点击区域 36×36。Idle 开始计时（播放图标），Running 停止计时（方块图标）；悬停提示文字为「开始计时」「停止计时」。开始计时可同时把「未开始」改为「进行中」（04 Q21.2）；已有运行中的计时时，开始另一个计时先询问「停止并开始」（04 Q16.2）。提交中禁用防止重复计时。「已完成」的计划项不显示计时按钮，从详情「执行状态」旁的「恢复执行并计时」再次计时；「未完成」的计划项点击开始时同样先确认恢复执行，开始后执行状态改回「进行中」（04 Q21.5、ticket 48 第二轮 Q23）。计划外活动的行操作也用本按钮（详情中另有「开始计时」「停止计时」），只在今天开放，开始计时不改变任何状态（04 Q5.2、Q9.1）。',
     Set(
       'Timer/Button',
       {},
@@ -791,7 +794,7 @@ function chipToggle() {
     }
   return section(
     'Chip/Toggle',
-    '可切换标签：用于快捷反馈「时间不够」「时间太长」「暂时不想做」（04 Q23，可组合，「时间不够」与「时间太长」互斥，切换互斥项时提示会取消另一项）。选中为 accent 底加对勾。',
+    '可切换标签：用于快捷反馈「时间不够」「时间太长」「暂时不想做」（04 Q23，可组合，「时间不够」与「时间太长」互斥，切换互斥项时提示会取消另一项）。选中为 accent 底加对勾。选中「时间太长」「暂时不想做」后，标签下方出现对应的选填附加信息：合理时长（分钟）、重新考虑日期；可修改，清空即清除（ideas F36）。取消勾选即作废该反馈，已作废的反馈列在标签下方，可撤销作废或永久删除（04 Q7）。',
     Set('Chip/Toggle', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '选项' }] }, kids),
   )
 }

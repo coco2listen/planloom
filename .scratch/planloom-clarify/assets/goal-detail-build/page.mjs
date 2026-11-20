@@ -23,6 +23,8 @@ const HEADER = {
   paused: () => ({ badge: badge('Warning', '已暂停', 'Solid', 'Md'), actions: [act('Secondary', '恢复目标'), act('Danger', '取消目标'), act('Secondary', '确认目标完成'), more('Outline')] }),
   completed: () => ({ badge: badge('Success', '已完成', 'Solid', 'Md'), actions: [act('Secondary', '撤销完成'), more('Outline')] }),
   cancelled: () => ({ badge: badge('Neutral', '已取消', 'Soft', 'Md'), actions: [more('Outline')] }),
+  // ticket 54 G35：归档是独立标记（05 Q3.5），仿照 task-detail「已取消 已归档」：页头只保留取消归档与更多（永久删除）
+  archived: () => ({ badge: badge('Neutral', '已取消', 'Soft', 'Md'), extra: badge('Neutral', '已归档', 'Soft', 'Md'), actions: [act('Secondary', '取消归档'), more('Outline')] }),
 }
 
 function pageHeader() {
@@ -31,7 +33,7 @@ function pageHeader() {
   return Frame(
     { name: 'Goal header', flex: 'col', gap: 8, w: 'fill', h: 'hug', pl: 4 },
     row('Breadcrumb', { gap: 6 }, T('目标', { size: 'sm', color: 'muted-foreground' }), T('/', { size: 'sm', color: 'subtle-foreground' }), T(goal, { size: 'sm', color: 'foreground-soft' })),
-    row('Title row', { gap: 12 }, T(goal, { size: '3xl', weight: 600, name: 'Goal name' }), h.badge, spacer(), row('Management actions', { gap: 8, w: 'hug' }, h.actions)),
+    row('Title row', { gap: 12 }, T(goal, { size: '3xl', weight: 600, name: 'Goal name' }), h.badge, h.extra, spacer(), row('Management actions', { gap: 8, w: 'hug' }, h.actions)),
     row(
       'Meta row',
       { gap: 16 },
@@ -47,7 +49,7 @@ export function pendingChange(o = {}) {
     tag = '里程碑延期', meta = 'AI 经 MCP 提议 · 11月15日 21:40', subject = '里程碑「完成订单服务」预计时间',
     before = ['变更前', '11月30日'], after = ['变更后', '12月15日'],
     impact = '关联影响：关联任务 3 个，不改变任务状态和已有计划', ai = '单元测试进度落后约一周，按当前每周投入估算需要多两周。',
-    notice, actions, statusBadge, w,
+    notice, actions, statusBadge, w, body,
   } = o
   return card(
     'Pending change',
@@ -63,14 +65,17 @@ export function pendingChange(o = {}) {
       T(meta, { size: 'sm', color: 'muted-foreground' }),
     ),
     T(subject, { size: 'lg', weight: 600, name: 'Change subject' }),
-    row(
-      'Value diff',
-      { gap: 20 },
-      Inst('Change/Value', { Tone: 'Before', Label: before[0], Value: before[1], w: 'fill' }),
-      Icon('arrow-right', 18, 'muted-foreground'),
-      Inst('Change/Value', { Tone: 'After', Label: after[0], Value: after[1], w: 'fill' }),
-    ),
-    T(impact, { size: 'base', color: 'foreground-soft', name: 'Impact', w: 'fill' }),
+    // body：没有「变更前 → 变更后」字段的提议（如历史归属更正）用自定义内容替代对照与影响说明
+    body ?? [
+      row(
+        'Value diff',
+        { gap: 20 },
+        Inst('Change/Value', { Tone: 'Before', Label: before[0], Value: before[1], w: 'fill' }),
+        Icon('arrow-right', 18, 'muted-foreground'),
+        Inst('Change/Value', { Tone: 'After', Label: after[0], Value: after[1], w: 'fill' }),
+      ),
+      T(impact, { size: 'base', color: 'foreground-soft', name: 'Impact', w: 'fill' }),
+    ],
     ai ? row('AI explanation', { gap: 16, h: 36, px: 14, bg: col('muted'), rounded: rad('sm') }, T('AI 说明', { size: 'base', color: 'muted-foreground' }), T(ai, { size: 'base', color: 'foreground-soft', w: 'fill' })) : null,
     notice,
     actions === undefined ? row('Decision actions', { gap: 8 }, act('Secondary', '重新校验'), spacer(), act('Secondary', '拒绝'), act('Primary', '确认执行')) : actions,
@@ -125,7 +130,7 @@ export function milestoneRow(cols, { expanded, name, meta, status, warn, proof, 
 
 function milestones(cols) {
   const indent = { pl: cols.chev }
-  const ro = S.status === 'cancelled'
+  const ro = S.status === 'cancelled' || S.status === 'archived' // 归档示例为已取消后归档
   const date = S.milestoneDate ?? '11月30日'
   return card(
     'Milestones',
@@ -135,7 +140,7 @@ function milestones(cols) {
       { name: 'Milestone list', flex: 'col', w: 'fill', h: 'hug' },
       Frame(
         { name: 'Expanded/完成订单服务', flex: 'col', w: 'fill', h: 'hug', px: 10, stroke: col('border'), rounded: rad('md') },
-        milestoneRow(cols, { expanded: true, name: '完成订单服务', meta: `项目实践 · 预计 ${date}`, status: badge('Neutral', '未达成'), warn: S.pending === null || ro ? null : badge('Warning', '有待确认变更'), proof: '成果条件 1/2 条已有证明', segs: ['Success', 'Track'] }),
+        milestoneRow(cols, { expanded: true, name: '完成订单服务', meta: `项目实践 · 预计 ${date}`, status: S.milestonePaused ? badge('Warning', '已暂停') : badge('Neutral', '未达成'), warn: S.pending === null || S.pendingResolved || ro ? null : badge('Warning', '有待确认变更'), proof: '成果条件 1/2 条已有证明', segs: ['Success', 'Track'] }),
         Frame(
           { name: 'Conditions', flex: 'col', w: 'fill', h: 'hug', ...indent },
           divider(),
@@ -247,7 +252,8 @@ const COLS = {
 }
 export const cols1440 = COLS[1440]
 
-// st：status（active/paused/completed/cancelled）、pending（null 表示无待确认变更）、banner、offline、
+// st：status（active/paused/completed/cancelled/archived）、pending（null 表示无待确认变更）、pendingResolved（卡片仍在但提议已结束，里程碑不再标「有待确认变更」）、
+// milestonePaused（展开的里程碑为已暂停）、banner、offline、
 // connection、goalCount（0 时隐藏「目标」待确认数量）、history、attributes、header/main/aside（页头与整栏替换）、overlay（遮罩层内容）、toast
 export function goalDetail({ width, height, name, st = {} }) {
   S = st
