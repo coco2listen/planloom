@@ -4,9 +4,18 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 新 ADR 写明决定、理由、代价与被取代的 ADR 0006，ADR 0006 标注已被取代
-- [ ] ADR 0010、ADR 0012、`code-structure.md`、`AGENTS.md` 中不再出现“生成模型”“契约校验”“从契约生成前端代码”等已作废规则
-- [ ] `code-structure.md` 写明模型布局、共享类型位置、Controller 注解样式、`@McpTool`、Javadoc 范围与格式化规则
-- [ ] 运行 `/project-index` 同步索引，无 `PROBLEM:` 输出
+- [x] 新 ADR 写明决定、理由、代价与被取代的 ADR 0006，ADR 0006 标注已被取代
+- [x] ADR 0010、ADR 0012、`code-structure.md`、`AGENTS.md` 中不再出现“生成模型”“契约校验”“从契约生成前端代码”等已作废规则
+- [x] `code-structure.md` 写明模型布局、共享类型位置、Controller 注解样式、`@McpTool`、Javadoc 范围与格式化规则
+- [x] 运行 `/project-index` 同步索引，无 `PROBLEM:` 输出
+
+## Comments
+
+2026-11-20 验收通过。
+
+- [ADR 0014](../../../docs/adr/0014-openapi-as-design-document.md) 记录决定、理由与放弃自动一致性检查的代价。[ADR 0006](../../../docs/adr/0006-openapi-contract-and-toolchain.md) 标记为已被取代，原文供追溯。
+- 核对 ADR 0010、ADR 0012、`code-structure.md` 和 `AGENTS.md` 中的现行规则，确认已移除对契约生成与校验的依赖。ADR 0007 的表单和请求层规则、OpenAPI 的 `info.summary` 与 `info.description` 也同步更新，避免同一规范出现冲突。通过 Ruby YAML 解析比较，确认 OpenAPI 除这两个元数据字段外完全一致。
+- 逐项比对 spec 的 Implementation Decisions，核对模型目录与共享类型、record 校验、`JsonNullable`、Controller 样式、`@McpTool`、`public` 例外、Javadoc 和格式化门禁。
+- `project-index` 的 scan、apply、check 和 `git diff --check` 通过，无 `PROBLEM:` 输出。构建、运行和测试的解耦验证由 08 与 15 验收。

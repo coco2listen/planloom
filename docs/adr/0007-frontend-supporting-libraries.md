@@ -5,10 +5,10 @@
 - 语言：TypeScript 锁 6.0.x（直接用 `typescript` 包，不用别名包）。
 - 路由：TanStack Router 文件路由。日期、筛选与统计范围放在带类型校验的 search params，页面状态不另建全局 store。
 - 服务端状态：TanStack Query v5，全局 `networkMode: 'always'`，mutation 不自动重试，同一对象的自动保存用 `scope.id` 串行。
-- 表单：React Hook Form + Zod，复用 orval 从契约生成的 schema。
+- 表单：React Hook Form + Zod，各 feature 手写 Zod 校验并复用模块内规则。
 - 日期：date-fns 4 + `@date-fns/tz` + `zhCN`，只做格式化与展示；业务日期与业务日起止时刻取后端返回值，见 [ADR 0001](0001-business-day-boundary.md)。不引入 Temporal。
 - 图表：Recharts 3，经 shadcn `chart` 使用。
-- 请求层：不引入 Axios，`lib/http.ts` 只作为 orval 的 fetch `mutator`（承载 CSRF 头与错误转换）。
+- 请求层：各 feature 使用 `lib/http.ts` 的共用 fetch 请求函数处理 CSRF 请求头和错误转换，接口代码遵循 [ADR 0014](0014-openapi-as-design-document.md)。
 
 ## Consequences
 
