@@ -15,11 +15,12 @@ function localDate(date: string) {
   return new TZDate(date + 'T00:00:00Z', 'UTC');
 }
 
-export function BusinessDatePicker({ value, label, today, onChange, fullWidth, iconOnly }: {
+export function BusinessDatePicker({ value, label, today, onChange, onValidityChange, fullWidth, iconOnly }: {
   value: string;
   label: string;
   today?: string;
   onChange: (date: string) => void;
+  onValidityChange?: (valid: boolean) => void;
   fullWidth?: boolean;
   iconOnly?: boolean;
 }) {
@@ -31,6 +32,7 @@ export function BusinessDatePicker({ value, label, today, onChange, fullWidth, i
   const showInvalid = !editing && invalid;
 
   useEffect(() => { setDraft(undefined); }, [value]);
+  useEffect(() => { onValidityChange?.(!invalid); }, [invalid, onValidityChange]);
 
   function changeText(text: string) {
     const normalized = text.replace(/[–—]/g, '-');

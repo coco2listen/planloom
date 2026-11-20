@@ -2,7 +2,7 @@
   "startedFromInitialized": true,
   "nowInitialized": false,
   "replacedProcess": true,
-  "runningAtBoardAddress": "http://127.0.0.1:7810",
+  "showsActualServiceAddress": true,
   "navigationLinks": 0,
   "viewport": [
     {

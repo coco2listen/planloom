@@ -25,8 +25,8 @@ type Service = {
   restartUninitialized: (instant?: string) => Promise<void>
 }
 
-async function freePort(requestedPort = 0) {
-  const reservation = createServer().listen(requestedPort, '127.0.0.1')
+async function freePort() {
+  const reservation = createServer().listen(0, '127.0.0.1')
   await once(reservation, 'listening')
   const address = reservation.address()
   if (!address || typeof address === 'string') throw new Error('无法保留环回端口')
@@ -45,11 +45,10 @@ async function stop(child: ChildProcess) {
   }
 }
 
-export const test = base.extend<{ visualPort: number; service: Service; initialClock: string; debugSetup: boolean }>({
+export const test = base.extend<{ service: Service; initialClock: string; debugSetup: boolean }>({
   debugSetup: [false, { option: true }],
-  visualPort: [0, { option: true }],
   initialClock: ['2026-11-19T04:00:00Z', { option: true }],
-  service: async ({ request, initialClock, visualPort, debugSetup }, use, info) => {
+  service: async ({ request, initialClock, debugSetup }, use, info) => {
     const jar = process.env.PLANLOOM_TEST_JAR
     if (!jar || !(await stat(resolve(jar))).isFile()) {
       throw new Error('请将 PLANLOOM_TEST_JAR 指向打包后的服务 JAR')
@@ -71,7 +70,7 @@ export const test = base.extend<{ visualPort: number; service: Service; initialC
       await mkdir(home)
       await mkdir(workspace)
       const log = resolve(output, 'server.log')
-      const port = await freePort(visualPort)
+      const port = await freePort()
       const debugPort = debugSetup ? await freePort() : undefined
       const url = 'http://127.0.0.1:' + port
       await writeFile(resolve(home, 'config.json'), JSON.stringify({ port }))

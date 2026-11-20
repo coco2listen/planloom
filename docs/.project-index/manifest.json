@@ -1053,8 +1053,16 @@
       "description": "按票据与实现验收场景记录打包 JAR、真实 HTTP、Chromium、持久化和契约实测结果，以及视觉和工程差异。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "1ca93cc216f439977c3ffa261137fffbd62d4304057f948ab62cc9a582d2e211",
+      "sha256": "84d2fd9b709a2c8f609f12772748ea7f356fd8c493e9d9d3fed35016be392a37",
       "title": "S1 核心闭环验收记录",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/visual-acceptance.md": {
+      "description": "逐一列出 S1 各交付视图对应的正式画板、真实 Chromium 双视口像素差异、区域门槛与仍未完成的验收。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "af24fd9d167f06ae1b1bd6953ea6fc82d56730ef1494745bc261dd98e9fd3905",
+      "title": "S1 正式视觉验收矩阵",
       "type": "md"
     },
     ".scratch/planloom-s2-goals-tasks-rules/spec.md": {

@@ -185,7 +185,7 @@ export function DayPlanPage({ date }: { date: string }) {
         {day.scheduleConfigured && <Link className="day-link" to="/schedule"
           search={{ date, editException: day.relation !== 'PAST' }}>{day.relation === 'PAST' ? '查看当日作息' : '编辑当日作息例外'}</Link>}
         {formalPlan && <button type="button" aria-expanded={showVersions} onClick={() => setShowVersions((value) => !value)}>版本历史</button>}
-        {draftSummary && !draftCallToAction && <Link to="/day/$date/draft" params={{ date }} className="day-link">
+        {!draftCallToAction && <Link to="/day/$date/draft" params={{ date }} className="day-link">
           {pendingDraft ? '查看草稿' : '草稿历史'}
         </Link>}
       </>} />

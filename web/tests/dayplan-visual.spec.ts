@@ -273,8 +273,6 @@ test('日计划正式视觉 · 生活计划项详情头部', async ({ page, serv
 });
 
 test.describe('日计划 · 已打开的规划空间随后失效', () => {
-  test.use({ visualPort: 7810 });
-
   test('日计划正式视觉 · 尚未初始化', async ({ page, service }, info) => {
     await setupPage(page, service.url, service.workspace);
     const oldService = await service.health();
@@ -285,13 +283,14 @@ test.describe('日计划 · 已打开的规划空间随后失效', () => {
     const viewport = await measure(page, info, '尚未初始化', 0);
     const newSpace = page.getByRole('link', { name: '前往初始化', exact: true });
     const hasNav = await page.getByRole('navigation', { name: '主导航' }).count();
+    const showsActualServiceAddress = await page.getByText(service.url, { exact: true }).isVisible();
     await newSpace.press('Enter');
     await page.waitForURL('**/setup');
     expect(JSON.stringify({
       startedFromInitialized: oldService.initialized,
       nowInitialized: newService.initialized,
       replacedProcess: newService.pid !== oldService.pid,
-      runningAtBoardAddress: service.url,
+      showsActualServiceAddress,
       navigationLinks: hasNav,
       viewport,
       returnedToSetup: new URL(page.url()).pathname,

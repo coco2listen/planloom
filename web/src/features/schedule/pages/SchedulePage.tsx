@@ -225,14 +225,15 @@ function ExceptionDatePicker({ initial, current, close, open, suspended }: {
   initial: string; current: string; suspended: boolean; close: () => void; open: (date: string) => void;
 }) {
   const [date, setDate] = useState(initial);
+  const [dateValid, setDateValid] = useState(true);
   return <Dialog title="新建作息例外" close={close}>
     <p>选择今天或将来的业务日期。可以复制该日有效作息后修改；已有例外时，继续编辑原例外。</p>
     <span>业务日期</span>
-    <BusinessDatePicker label="业务日期" value={date} today={current} onChange={setDate} fullWidth />
+    <BusinessDatePicker label="业务日期" value={date} today={current} onChange={setDate} onValidityChange={setDateValid} fullWidth />
     <p className="muted">新建的例外只影响该业务日期；保存后立即生效。</p>
     <div className="row justify-end">
       <Button variant="outline" onClick={close}>取消</Button>
-      <Button disabled={suspended || date < current} onClick={() => open(date)}>继续</Button>
+      <Button disabled={suspended || !dateValid || date < current} onClick={() => open(date)}>继续</Button>
     </div>
   </Dialog>;
 }

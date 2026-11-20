@@ -2,6 +2,7 @@
   "focusInside": true,
   "focusReturned": true,
   "gapSaveDisabled": true,
+  "invalidDateDisabled": true,
   "viewports": {
     "配置历史": [
       0,

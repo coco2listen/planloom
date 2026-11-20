@@ -13,13 +13,13 @@
   align-items: center;
   justify-content: space-between;
 }
-.plan-versions-title h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 600; }
+.plan-versions-title h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--font-weight-semibold); }
 .plan-versions-title button { display: grid; place-items: center; width: 36px; height: 36px; color: var(--color-foreground-soft); border-radius: var(--radius-sm); }
 .plan-versions-title button:hover { background: var(--color-secondary); }
 .plan-versions-body { overflow: auto; overscroll-behavior: contain; min-height: 0; }
-.plan-versions-intro, .plan-versions-date { margin: 0 0 16px; font-size: 12px; line-height: 18px; }
-.plan-versions-date { font-weight: 600; margin-bottom: 12px; }
-.plan-versions-entry { display: grid; gap: 10px; margin-bottom: 16px; font-size: 13px; line-height: 20px; }
+.plan-versions-intro, .plan-versions-date { margin: 0 0 16px; font-size: var(--text-xs); line-height: var(--leading-xs); }
+.plan-versions-date { font-weight: var(--font-weight-semibold); margin-bottom: 12px; }
+.plan-versions-entry { display: grid; gap: 10px; margin-bottom: 16px; font-size: var(--text-sm); line-height: var(--leading-sm); }
 .plan-versions-entry:last-of-type { margin-bottom: 0; }
 .plan-versions-entry-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .plan-versions-entry-title small { margin-inline-start: auto; }
@@ -37,16 +37,16 @@
   .day-plan-page .day-sidebar:has(.plan-versions) { grid-template-columns: minmax(0, 1fr); }
   .day-grid .panel.plan-versions { width: 440px; justify-self: end; }
 }
-.plan-versions-entry-title strong { font-weight: 600; }
-.plan-versions-entry-title .day-badge { padding: 1px 8px; line-height: 18px; }
-.plan-versions-entry-title small, .plan-versions-entry .day-panel-note { font-size: 12px; line-height: 18px; }
-.plan-versions-entry p > span { display: block; margin-bottom: 2px; font-weight: 500; }
+.plan-versions-entry-title strong { font-weight: var(--font-weight-semibold); }
+.plan-versions-entry-title .day-badge { padding: 1px 8px; line-height: var(--leading-xs); }
+.plan-versions-entry-title small, .plan-versions-entry .day-panel-note { font-size: var(--text-xs); line-height: var(--leading-xs); }
+.plan-versions-entry p > span { display: block; margin-bottom: 2px; font-weight: var(--font-weight-medium); }
 .plan-versions-entry summary {
   min-height: 28px;
   gap: 6px;
   justify-content: center;
   color: var(--color-foreground-soft);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
 }
 .plan-versions-date { color: var(--color-muted-foreground); }

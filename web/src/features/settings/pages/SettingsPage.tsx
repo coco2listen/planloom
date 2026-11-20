@@ -19,6 +19,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Route, type SettingsCategory } from '../../../routes/settings';
+import './SettingsPage.css';
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 

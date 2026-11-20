@@ -139,6 +139,19 @@ test('草稿发布和拒绝确认以真实生活草稿核验双视口的正式�
     })
   }
   expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('draft-confirm-geometry.json')
+  await page.getByRole('button', { name: '拒绝草稿', exact: true }).click()
+  const rejection = page.getByRole('dialog', { name: '拒绝这份草稿？', exact: true })
+  await rejection.getByLabel('拒绝理由（选填）').fill('需重新安排晚餐')
+  await rejection.getByRole('button', { name: '拒绝草稿', exact: true }).click()
+  await page.waitForURL('**/day/' + date)
+  await page.getByRole('link', { name: '草稿历史', exact: true }).click()
+  const rejected = page.locator('.day-history-entry').filter({ hasText: '已拒绝' })
+  await rejected.getByText('需重新安排晚餐', { exact: true }).waitFor()
+  expect(JSON.stringify({
+    openedFrom: new URL(page.url()).pathname,
+    detail: await rejected.getByRole('heading').textContent(),
+    reason: await rejected.getByText('需重新安排晚餐', { exact: true }).textContent(),
+  }, null, 2) + '\n').toMatchSnapshot('draft-rejection-return.json')
 })
 
 test('版本历史以正式首版发布资料和真实读取核验双视口的浮层区域', async ({ page, service }, info) => {

@@ -77,6 +77,7 @@ test('初始化位置检查、非空、不可访问与云同步按正式变体�
   await page.goto(service.url + '/setup')
   try {
     await page.getByText('正在检查该位置…', { exact: true }).waitFor()
+    await page.getByText('Asia/Shanghai（UTC+08:00）', { exact: true }).waitFor()
     await checking
     samples.push(await capture('正在检查位置'))
   } finally {

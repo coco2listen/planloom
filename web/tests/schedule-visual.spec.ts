@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import type { ActivityTagVO, CreateScheduleExceptionDTO, EffectiveScheduleDayVO, SchedulePageVO, WeekTemplateDraftDTO, WeekTemplatePreviewVO } from '../src/api/generated/model';
 import { test } from './isolated-server';
-import { designEvidence, variantEvidence } from './visual-evidence';
+import { designEvidence, pixelCalibration, variantEvidence } from './visual-evidence';
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const exampleDate = '2026-11-16';
@@ -137,10 +137,20 @@ test('作息正式双视口使用同一天、有效模板、预算和例外', as
   const measure = ({ budget, slots }: EffectiveScheduleDayVO) => [
     budget.allocatableMinutes, budget.fixedOccupiedMinutes, slots.length,
   ];
+  const formal = [];
   const board = await screens(page, info, '作息默认', async (actual, width) => {
     const comparison = await designEvidence(info, 'schedule', width, actual, 56);
     const reference = await readFile(new URL('../../docs/design/frontend/exports/schedule-' + width + '.png', import.meta.url));
     const overall = await variantEvidence(info, '作息默认整图-' + width, actual, reference);
+    if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+      const toleratedPixels = 7_000;
+      const repeated = await page.screenshot({ animations: 'disabled' });
+      formal.push({
+        width,
+        ...await pixelCalibration(info, actual, repeated, { board: 'schedule', width, toleratedPixels, shiftPixels: 1, top: 56 }),
+        withinBoardTolerance: comparison.differingPixels <= toleratedPixels,
+      });
+    }
     const geometry = await page.locator('.schedule-header, .schedule-banner, .schedule-week, .schedule-exceptions, .schedule-budget, .schedule-preferences').evaluateAll(
       (nodes) => nodes.map((node) => {
         const { x, y, width, height } = node.getBoundingClientRect();
@@ -148,6 +158,9 @@ test('作息正式双视口使用同一天、有效模板、预算和例外', as
       }));
     return { differingPixels: comparison.differingPixels, overall: overall.differingPixels, geometry };
   });
+  if (formal.length) {
+    expect.soft(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('schedule-default-formal.json');
+  }
   const sidebar = [];
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -256,8 +269,13 @@ test('作息变体使用实际编辑状态输出正式双视口差异', async ({
 
   await page.getByRole('button', { name: '新建作息例外', exact: true }).click();
   const chooseDate = page.getByRole('dialog', { name: '新建作息例外', exact: true });
-  await chooseDate.getByLabel('业务日期', { exact: true }).fill('2026-11-18');
-  await chooseDate.getByLabel('业务日期', { exact: true }).blur();
+  const dateField = chooseDate.getByLabel('业务日期', { exact: true });
+  const continueButton = chooseDate.getByRole('button', { name: '继续', exact: true });
+  await dateField.fill('2026-11-99');
+  await dateField.blur();
+  const invalidDateDisabled = await continueButton.isDisabled();
+  await dateField.fill('2026-11-18');
+  await dateField.blur();
   await record('新建作息例外');
   await chooseDate.getByRole('button', { name: '继续', exact: true }).click();
   const editException = page.getByRole('dialog', { name: '编辑作息例外', exact: true });
@@ -283,7 +301,7 @@ test('作息变体使用实际编辑状态输出正式双视口差异', async ({
   await record('停用活动标签');
 
   expect(JSON.stringify({
-    focusInside, focusReturned, gapSaveDisabled,
+    focusInside, focusReturned, gapSaveDisabled, invalidDateDisabled,
     viewports: Object.fromEntries(Object.entries(states).map(([name, result]) =>
       [name, result.map(({ horizontalOverflow }) => horizontalOverflow)])),
   }, null, 2) + '\n').toMatchSnapshot('schedule-variant-interaction.json');
