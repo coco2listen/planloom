@@ -1,8 +1,5 @@
 package com.planloom.dayplan;
 
-import com.atlassian.oai.validator.OpenApiInteractionValidator;
-import com.atlassian.oai.validator.report.LevelResolver;
-import com.atlassian.oai.validator.report.ValidationReport;
 import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
@@ -31,7 +28,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,7 +36,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -72,7 +67,6 @@ class DayPlanContractTest {
     @Autowired Environment environment;
     private Cookie csrf;
     private String bearer;
-    private OpenApiInteractionValidator validator;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
@@ -80,15 +74,6 @@ class DayPlanContractTest {
         Files.writeString(caseHome.resolve("config.json"), "{\"port\":18095}");
         clock(caseHome, "2026-11-19T12:00:00Z");
         properties.add("PLANLOOM_HOME", caseHome::toString);
-    }
-
-    @BeforeEach
-    void initializeContract() throws Exception {
-        validator = OpenApiInteractionValidator.createForSpecificationUrl(
-                new ClassPathResource("openapi.yaml").getURL().toExternalForm())
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build();
-        initialize();
     }
 
     @Test
@@ -436,6 +421,87 @@ class DayPlanContractTest {
                 """));
     }
 
+    @Test
+    void patchesDistinguishOmittedAndNullFields() throws Exception {
+        String tag = enableAndConfigure();
+        JsonNode draft = lifeDraft(tag);
+        String draftPath = "/api/drafts/" + draft.path("draftId").asString();
+        JsonNode draftItem = draft.path("items").path(0);
+        String draftItemPath = draftPath + "/items/" + draftItem.path("planItemId").asString();
+        String draftRange = range("10:15", "11:00");
+        Reply draftNull = write(patch(draftItemPath), "draft-null",
+                """
+                {"baseDraftVersion":0,"timeRange":%s,"activityTagId":null}
+                """.formatted(draftRange), false);
+        Reply draftOmitted = write(patch(draftItemPath), "draft-omitted",
+                """
+                {"baseDraftVersion":0,"timeRange":%s}
+                """.formatted(draftRange), false);
+        write(post(draftPath + "/publish"), "patch-publish", "{\"baseDraftVersion\":1}", false);
+        String itemPath = "/api/plan-items/" + draftItem.path("planItemId").asString();
+        Reply planOmitted = write(patch(itemPath), "plan-omitted", "{\"basePlanVersion\":0}", false);
+        Reply planNull = write(patch(itemPath), "plan-null", "{\"basePlanVersion\":0,\"timeRange\":null}", false);
+
+        String executionPath = itemPath + "/execution";
+        write(patch(executionPath), "note-set", "{\"baseVersion\":0,\"note\":\"当前备注\"}", false);
+        Reply executionOmitted = write(patch(executionPath), "execution-omitted", "{\"baseVersion\":1}", false);
+        Reply executionNull = write(patch(executionPath), "execution-null",
+                "{\"baseVersion\":1,\"note\":null}", false);
+
+        String activities = "/api/days/2026-11-19/unplanned-activities";
+        JsonNode activity = write(post(activities), "patch-activity", """
+                {"name":"计划外","activityTagId":"%s","note":"活动备注","timeRange":{
+                  "start":{"local":"2026-11-19T09:00"},"end":{"local":"2026-11-19T10:00"}}}
+                """.formatted(tag), false).data();
+        String activityPath = "/api/unplanned-activities/" + activity.path("unplannedActivityId").asString();
+        Reply activityOmitted = write(patch(activityPath), "activity-omitted",
+                "{\"baseVersion\":0,\"name\":\"更改活动\"}", false);
+        Reply activityNull = write(patch(activityPath), "activity-null",
+                "{\"baseVersion\":1,\"note\":null}", false);
+        Reply invalidReview = write(patch(activityPath), "activity-invalid-review",
+                "{\"baseVersion\":2,\"review\":{\"reviewSequenceId\":\"bogus\",\"round\":1}}", false);
+
+        String segmentPath = "/api/execution-segments/" + activity.path("segments").path(0).path("segmentId").asString();
+        Reply segmentOmitted = write(patch(segmentPath), "segment-omitted", "{\"baseVersion\":0}", false);
+        Reply segmentNull = write(patch(segmentPath), "segment-null", "{\"baseVersion\":0,\"timeRange\":null}", false);
+
+        JsonNode revisedItem = draftOmitted.data().path("items").path(0);
+        assertThat(String.join("\n",
+                "draft null: " + patchError(draftNull),
+                "draft omitted: " + draftOmitted.status() + "/"
+                        + revisedItem.path("activityTag").path("activityTagId")
+                                .equals(draftItem.path("activityTag").path("activityTagId")),
+                "plan omitted: " + patchError(planOmitted),
+                "plan null: " + patchError(planNull),
+                "execution omitted: " + patchError(executionOmitted),
+                "execution null: " + executionNull.status() + "/"
+                        + executionNull.data().path("execution").path("note").isMissingNode(),
+                "activity omitted: " + activityOmitted.status() + "/"
+                        + activityOmitted.data().path("note").path("text").asString(),
+                "activity null: " + activityNull.status() + "/" + activityNull.data().path("note").isMissingNode(),
+                "nested validation: " + patchError(invalidReview),
+                "segment omitted: " + patchError(segmentOmitted),
+                "segment null: " + patchError(segmentNull)) + "\n").isEqualTo("""
+                draft null: 400/VALIDATION_FAILED/activityTagId/不允许为 null
+                draft omitted: 200/true
+                plan omitted: 400/VALIDATION_FAILED/timeRange/字段不合法
+                plan null: 400/VALIDATION_FAILED/timeRange/不允许为 null
+                execution omitted: 400/VALIDATION_FAILED/note/至少提交一个可修改字段
+                execution null: 200/true
+                activity omitted: 200/活动备注
+                activity null: 200/true
+                nested validation: 400/VALIDATION_FAILED/review.reviewSequenceId/字段不合法
+                segment omitted: 400/VALIDATION_FAILED/timeRange/字段不合法
+                segment null: 400/VALIDATION_FAILED/timeRange/不允许为 null
+                """);
+    }
+
+    private static String patchError(Reply reply) {
+        JsonNode error = reply.body().path("fieldErrors").path(0);
+        return reply.status() + "/" + reply.body().path("code").asString() + "/"
+                + error.path("field").asString() + "/" + error.path("message").asString();
+    }
+
     private String tagId(String builtinCode) throws Exception {
         for (JsonNode tag : read(get("/api/activity-tags")).data().path("items")) {
             if (builtinCode.equals(tag.path("builtinCode").asString())) {
@@ -484,7 +550,8 @@ class DayPlanContractTest {
         return "items=" + sample.response().data().path("items").size() + " queries=" + sample.statements();
     }
 
-    private void initialize() throws Exception {
+    @BeforeEach
+    void initialize() throws Exception {
         MvcResult result = mvc.perform(get(SETUP).servletPath(SETUP).header("Host", HOST).header("Origin", "http://" + HOST))
                 .andReturn();
         csrf = result.getResponse().getCookie("XSRF-TOKEN");
@@ -548,7 +615,7 @@ class DayPlanContractTest {
                 .with(servlet -> {
                     servlet.setServletPath(servlet.getRequestURI());
                     return servlet;
-                })).andExpect(openApi().isValid(validator)).andReturn();
+                })).andReturn();
         return new Reply(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
     }
 

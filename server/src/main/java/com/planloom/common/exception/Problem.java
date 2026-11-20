@@ -1,8 +1,8 @@
 package com.planloom.common.exception;
 
-import com.planloom.generated.model.CoverageIssueVO;
-import com.planloom.generated.model.ExecutionFact;
-import com.planloom.generated.model.SchedulingConflictVO;
+import com.planloom.dayplan.model.vo.SchedulingConflictVO;
+import com.planloom.execution.model.enums.ExecutionFact;
+import com.planloom.schedule.model.vo.CoverageIssueVO;
 import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
 import com.planloom.settings.model.vo.BusinessDayConfigVO;
 import com.planloom.setup.model.vo.SetupLocationCheckVO;

@@ -17,7 +17,52 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.SlotValue;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.exception.VersionConflictField;
-import com.planloom.generated.model.*;
+import com.planloom.common.model.dto.LocalDateTimeDTO;
+import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.common.model.enums.TimeRange;
+import com.planloom.schedule.model.dto.CreateActivityTagDTO;
+import com.planloom.schedule.model.dto.CreateScheduleExceptionDTO;
+import com.planloom.schedule.model.dto.ExceptionSlotDTO;
+import com.planloom.schedule.model.dto.SaveWeekTemplateDTO;
+import com.planloom.schedule.model.dto.UpdateActivityTagDTO;
+import com.planloom.schedule.model.dto.UpdateScheduleExceptionDTO;
+import com.planloom.schedule.model.dto.UpdateScheduleSettingsDTO;
+import com.planloom.schedule.model.dto.WeekTemplateDraftDTO;
+import com.planloom.schedule.model.dto.WeekTemplateSlotDTO;
+import com.planloom.schedule.model.enums.ActivityTagAction;
+import com.planloom.schedule.model.enums.ActivityTagCategory;
+import com.planloom.schedule.model.enums.ColorKey;
+import com.planloom.schedule.model.enums.CoverageIssueKind;
+import com.planloom.schedule.model.enums.EffectiveScheduleSource;
+import com.planloom.schedule.model.enums.ScheduleAction;
+import com.planloom.schedule.model.enums.ScheduleBlockReason;
+import com.planloom.schedule.model.enums.WeekTemplateVersionState;
+import com.planloom.schedule.model.vo.ActivityTagListVO;
+import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import com.planloom.schedule.model.vo.ActivityTagVO;
+import com.planloom.schedule.model.vo.BudgetDeltaVO;
+import com.planloom.schedule.model.vo.BudgetVO;
+import com.planloom.schedule.model.vo.CoverageIssueVO;
+import com.planloom.schedule.model.vo.CoverageVO;
+import com.planloom.schedule.model.vo.DayBoundaryVO;
+import com.planloom.schedule.model.vo.EffectiveScheduleDayVO;
+import com.planloom.schedule.model.vo.EffectiveScheduleVO;
+import com.planloom.schedule.model.vo.EffectiveSlotVO;
+import com.planloom.schedule.model.vo.ScheduleBlockedActionVO;
+import com.planloom.schedule.model.vo.ScheduleExceptionSummaryVO;
+import com.planloom.schedule.model.vo.ScheduleExceptionVO;
+import com.planloom.schedule.model.vo.ScheduleExceptionsVO;
+import com.planloom.schedule.model.vo.SchedulePageVO;
+import com.planloom.schedule.model.vo.ScheduleSettingsVO;
+import com.planloom.schedule.model.vo.TagMinutesVO;
+import com.planloom.schedule.model.vo.WeekTemplatePreviewVO;
+import com.planloom.schedule.model.vo.WeekTemplateSlotVO;
+import com.planloom.schedule.model.vo.WeekTemplateVO;
+import com.planloom.schedule.model.vo.WeekTemplateVersionPageVO;
+import com.planloom.schedule.model.vo.WeekTemplateVersionSummaryVO;
+import com.planloom.schedule.model.vo.WeekTemplateVersionVO;
+import com.planloom.schedule.model.vo.WeekdayChangeVO;
+import com.planloom.schedule.model.vo.WeekdayDateVO;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.schedule.mapper.*;
 import com.planloom.schedule.model.entity.*;
@@ -170,8 +215,8 @@ public class ScheduleServiceImpl implements ScheduleService {
                     refs);
         }).toList();
         ScheduleSettingsVO settings = settingsView(preferences.selectById(1));
-        return new EffectiveScheduleVO(days, settings.getFocusMinutes(), settings.getRestMinutes(),
-                settings.getResearchAdviceEnabled());
+        return new EffectiveScheduleVO(days, settings.focusMinutes(), settings.restMinutes(),
+                settings.researchAdviceEnabled());
     }
 
     @Override
@@ -221,7 +266,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     public ActivityTagListVO listTags(ActivityTagCategory category, boolean includeDisabled) {
         List<ActivityTag> records = tags.selectList(Wrappers.<ActivityTag>query()
-                .eq(category != null, "category", category == null ? null : category.getValue())
+                .eq(category != null, "category", category == null ? null : category.name())
                 .isNull(!includeDisabled, "disabled_at").orderByAsc("id"));
         return new ActivityTagListVO(records.stream().map(ScheduleServiceImpl::tagView).toList(), records.size());
     }
@@ -240,22 +285,22 @@ public class ScheduleServiceImpl implements ScheduleService {
             return replay;
         }
         Instant now = clock.instant();
-        ActivityTagCategory category = request.getCategory();
-        requireLife(category, request.getIncludeInPlan());
-        String name = validName(request.getName());
+        ActivityTagCategory category = request.category();
+        requireLife(category, request.includeInPlan());
+        String name = validName(request.name());
         uniqueName(name, null);
         ActivityTag tag = new ActivityTag();
         tag.setName(name);
-        tag.setCategory(category.getValue());
-        tag.setColorKey(request.getColorKey().getValue());
-        tag.setIncludeInPlan(Boolean.TRUE.equals(request.getIncludeInPlan()));
+        tag.setCategory(category.name());
+        tag.setColorKey(request.colorKey().wireValue());
+        tag.setIncludeInPlan(Boolean.TRUE.equals(request.includeInPlan()));
         tag.setVersion(0L);
         tag.setCreatedAt(now.toEpochMilli());
         tag.setUpdatedAt(now.toEpochMilli());
         tags.insert(tag);
         long op = audit.operation(operation, false, now);
         audit.revision(op, TAG, tag.getId(), 0, "name", null, name);
-        audit.revision(op, TAG, tag.getId(), 0, "category", null, category.getValue());
+        audit.revision(op, TAG, tag.getId(), 0, "category", null, category.name());
         audit.revision(op, TAG, tag.getId(), 0, "colorKey", null, tag.getColorKey());
         if (category == ActivityTagCategory.LIFE) {
             audit.revision(op, TAG, tag.getId(), 0, "includeInPlan", null, tag.getIncludeInPlan());
@@ -272,9 +317,9 @@ public class ScheduleServiceImpl implements ScheduleService {
             return replay.body();
         }
         ActivityTag row = requireTag(id);
-        String name = request.getName() == null ? null : validName(request.getName());
-        String color = request.getColorKey() == null ? null : request.getColorKey().getValue();
-        Boolean include = request.getIncludeInPlan();
+        String name = request.name() == null ? null : validName(request.name());
+        String color = request.colorKey() == null ? null : request.colorKey().wireValue();
+        Boolean include = request.includeInPlan();
         requireLife(ActivityTagCategory.fromValue(row.getCategory()), include);
         ArrayList<FieldError> locked = new ArrayList<>();
         if (row.getBuiltinCode() != null) {
@@ -297,7 +342,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                 TAG,
                 row.getId(),
                 row.getVersion(),
-                request.getBaseVersion(),
+                request.baseVersion(),
                 fields,
                 VersionConflict.OperationEnum.MODIFY);
         if (name != null && row.getDisabledAt() == null) {
@@ -338,7 +383,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                 TAG,
                 row.getId(),
                 row.getVersion(),
-                request.getBaseVersion(),
+                request.baseVersion(),
                 fields,
                 VersionConflict.OperationEnum.MODIFY);
         if (enabled == (row.getDisabledAt() == null)) {
@@ -391,27 +436,27 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         ScheduleSetting row = preferences.selectById(1);
         ArrayList<Change> fields = new ArrayList<>();
-        propose(fields, "focusMinutes", row.getFocusMinutes(), request.getFocusMinutes());
-        propose(fields, "restMinutes", row.getRestMinutes(), request.getRestMinutes());
-        propose(fields, "researchAdviceEnabled", row.getResearchAdviceEnabled(), request.getResearchAdviceEnabled());
+        propose(fields, "focusMinutes", row.getFocusMinutes(), request.focusMinutes());
+        propose(fields, "restMinutes", row.getRestMinutes(), request.restMinutes());
+        propose(fields, "researchAdviceEnabled", row.getResearchAdviceEnabled(), request.researchAdviceEnabled());
         checkFields(
                 SETTINGS,
                 row.getId(),
                 row.getVersion(),
-                request.getBaseVersion(),
+                request.baseVersion(),
                 fields,
                 VersionConflict.OperationEnum.MODIFY);
         Instant now = clock.instant();
         long op = audit.operation(operation, false, now);
         if (changes(fields)) {
-            if (request.getFocusMinutes() != null) {
-                row.setFocusMinutes(request.getFocusMinutes());
+            if (request.focusMinutes() != null) {
+                row.setFocusMinutes(request.focusMinutes());
             }
-            if (request.getRestMinutes() != null) {
-                row.setRestMinutes(request.getRestMinutes());
+            if (request.restMinutes() != null) {
+                row.setRestMinutes(request.restMinutes());
             }
-            if (request.getResearchAdviceEnabled() != null) {
-                row.setResearchAdviceEnabled(request.getResearchAdviceEnabled());
+            if (request.researchAdviceEnabled() != null) {
+                row.setResearchAdviceEnabled(request.researchAdviceEnabled());
             }
             row.setUpdatedAt(now.toEpochMilli());
             requireUpdated(preferences.updateById(row));
@@ -573,14 +618,14 @@ public class ScheduleServiceImpl implements ScheduleService {
         int occupied = 0;
         int total = 0;
         for (EffectiveSlotVO slot : slots) {
-            TimeRange range = slot.getTimeRange();
-            int minutes = Math.toIntExact(Duration.between(range.getStartAt(), range.getEndAt()).toMinutes());
-            if (slot.getFixedOccupied()) {
+            TimeRange range = slot.timeRange();
+            int minutes = Math.toIntExact(Duration.between(range.startAt(), range.endAt()).toMinutes());
+            if (slot.fixedOccupied()) {
                 occupied += minutes;
             }
-            if (slot.getAllocatable()) {
+            if (slot.allocatable()) {
                 total += minutes;
-                byTag.merge(slot.getActivityTag(), minutes, Integer::sum);
+                byTag.merge(slot.activityTag(), minutes, Integer::sum);
             }
         }
         return new BudgetVO(configured ? total : null, byTag.entrySet().stream()
@@ -629,20 +674,20 @@ public class ScheduleServiceImpl implements ScheduleService {
             List<EffectiveSlotVO> entries = slots.resolveException(
                     byException.getOrDefault(exception.getId(), List.of()), interval, refs::get).slots();
             ScheduleExceptionVO view = exceptionView(exception, today, entries, baseline);
-            if (view.getEditable()) {
+            if (view.editable()) {
                 upcoming.add(view);
             } else {
-                expired.add(new ScheduleExceptionSummaryVO(view.getExceptionId(), view.getBusinessDate(),
-                        view.getChangedSlotSummary()));
+                expired.add(new ScheduleExceptionSummaryVO(view.exceptionId(), view.businessDate(),
+                        view.changedSlotSummary()));
             }
         }
         WeekTemplateVersion editable = pending == null ? current : pending;
         Day day = businessDays.day(date);
         List<ScheduleAction> actions = new ArrayList<>(List.of(ScheduleAction.SAVE_WEEK_TEMPLATE));
         List<ScheduleBlockedActionVO> blocked = new ArrayList<>();
-        if (selectedDay.getConfigured() && !date.isBefore(today)) {
+        if (selectedDay.configured() && !date.isBefore(today)) {
             actions.add(ScheduleAction.CREATE_EXCEPTION);
-        } else if (!selectedDay.getConfigured()) {
+        } else if (!selectedDay.configured()) {
             blocked.add(new ScheduleBlockedActionVO(ScheduleAction.CREATE_EXCEPTION,
                     ScheduleBlockReason.SCHEDULE_NOT_CONFIGURED));
         }
@@ -712,7 +757,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                     same,
                     Math.toIntExact(totals.getOrDefault(row.getId(), 0L))));
         }
-        return new WeekTemplateVersionPageVO(rows, total, more ? rows.getLast().getVersionId() : null);
+        return new WeekTemplateVersionPageVO(rows, total, more ? rows.getLast().versionId() : null);
     }
 
     private static List<String> weekdaySignature(List<WeekTemplateSlot> slots, int weekday) {
@@ -726,7 +771,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         WeekTemplateVersion current = applicable(today);
         WeekTemplateVersion pending = pending(today);
         validateBase(request, today, current, pending);
-        List<WeekTemplateSlot> candidate = draftSlots(request.getSlots());
+        List<WeekTemplateSlot> candidate = draftSlots(request.slots());
         return templatePreview(request, today, current, pending, candidate);
     }
 
@@ -746,13 +791,16 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         WeekTemplateVersion current = applicable(today);
         WeekTemplateVersion pending = pending(today);
-        WeekTemplateDraftDTO draft = new WeekTemplateDraftDTO(request.getBaseCurrentVersionId().orElse(null),
-                request.getBasePendingVersionId().orElse(null), request.getBasePendingVersion().orElse(null),
-                request.getEffectiveFromDate(), request.getSlots());
+        WeekTemplateDraftDTO draft = new WeekTemplateDraftDTO(
+                JsonNullable.of(request.baseCurrentVersionId().orElse(null)),
+                JsonNullable.of(request.basePendingVersion().orElse(null)),
+                JsonNullable.of(request.basePendingVersionId().orElse(null)),
+                request.effectiveFromDate(),
+                request.slots());
         validateBase(draft, today, current, pending);
-        List<WeekTemplateSlot> candidate = draftSlots(draft.getSlots());
+        List<WeekTemplateSlot> candidate = draftSlots(draft.slots());
         WeekTemplatePreviewVO preview = templatePreview(draft, today, current, pending, candidate);
-        if (!preview.getPreviewBasis().equals(request.getPreviewBasis())) {
+        if (!preview.previewBasis().equals(request.previewBasis())) {
             throw new BusinessException(CONFLICT, PREVIEW_OUTDATED, "请重新预览周模板");
         }
 
@@ -760,7 +808,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         long op = audit.operation(SAVE_TEMPLATE, false, now);
         int status = pending == null ? 201 : 200;
         WeekTemplateVersion row = pending == null ? new WeekTemplateVersion() : pending;
-        row.setEffectiveFromDate(draft.getEffectiveFromDate().toString());
+        row.setEffectiveFromDate(draft.effectiveFromDate().toString());
         row.setUpdatedAt(now.toEpochMilli());
         row.setOperationId(op);
         if (pending == null) {
@@ -783,8 +831,8 @@ public class ScheduleServiceImpl implements ScheduleService {
     private WeekTemplatePreviewVO templatePreview(WeekTemplateDraftDTO request, LocalDate today,
             WeekTemplateVersion current, WeekTemplateVersion pending, List<WeekTemplateSlot> proposed) {
         CoverageVO coverage = slots.coverage(proposed);
-        if (!coverage.getComplete()) {
-            throw coverageFailure(coverage.getIssues());
+        if (!coverage.complete()) {
+            throw coverageFailure(coverage.issues());
         }
         List<WeekTemplateSlot> before = weekSlots(pending == null ? current : pending);
         LongFunction<ActivityTagRefVO> refs = tagReferences(Stream.concat(before.stream(), proposed.stream())
@@ -801,7 +849,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             List<WeekTemplateSlotVO> newViews = newSlots.stream().map(slot -> ScheduleSlots.templateSlot(slot, refs.apply(slot.getActivityTagId()))).toList();
             if (!oldViews.equals(newViews)) {
                 changes.add(new WeekdayChangeVO(weekday, oldViews, newViews));
-                LocalDate first = request.getEffectiveFromDate();
+                LocalDate first = request.effectiveFromDate();
                 dates.add(new WeekdayDateVO(weekday, first.plusDays(
                         Math.floorMod(weekday - first.getDayOfWeek().getValue(), 7))));
             }
@@ -825,7 +873,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                 coverage));
         return new WeekTemplatePreviewVO(
                 basis,
-                request.getEffectiveFromDate(),
+                request.effectiveFromDate(),
                 changes,
                 dates,
                 deltas,
@@ -845,36 +893,36 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     private static void validateBase(WeekTemplateDraftDTO request, LocalDate today,
             WeekTemplateVersion current, WeekTemplateVersion pending) {
-        if (request.getBaseCurrentVersionId().isUndefined() || request.getBasePendingVersionId().isUndefined()
-                || request.getBasePendingVersion().isUndefined()) {
+        if (request.baseCurrentVersionId().isUndefined() || request.basePendingVersionId().isUndefined()
+                || request.basePendingVersion().isUndefined()) {
             throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "必须提供周模板编辑基准");
         }
         Long pendingVersion = pending == null ? null : pending.getVersion();
-        if (ObjectUtil.notEqual(request.getBaseCurrentVersionId().orElse(null), versionId(current))
-                || ObjectUtil.notEqual(request.getBasePendingVersionId().orElse(null), versionId(pending))
-                || ObjectUtil.notEqual(request.getBasePendingVersion().orElse(null), pendingVersion)) {
+        if (ObjectUtil.notEqual(request.baseCurrentVersionId().orElse(null), versionId(current))
+                || ObjectUtil.notEqual(request.basePendingVersionId().orElse(null), versionId(pending))
+                || ObjectUtil.notEqual(request.basePendingVersion().orElse(null), pendingVersion)) {
             throw new BusinessException(CONFLICT, WEEK_TEMPLATE_CHANGED, "周模板编辑基准已变化", problem ->
                     problem.setWeekTemplateChanged(new ProblemWeekTemplateChanged(
                             versionId(current),
                             versionId(pending),
                             pendingVersion)));
         }
-        if (request.getEffectiveFromDate().isBefore(today.plusDays(1))) {
+        if (request.effectiveFromDate().isBefore(today.plusDays(1))) {
             throw new BusinessException(UNPROCESSABLE_ENTITY, DATE_NOT_OPEN, "周模板只能从下一业务日期起生效");
         }
     }
 
     private List<WeekTemplateSlot> draftSlots(List<WeekTemplateSlotDTO> request) {
-        Set<Long> active = activeTags(request.stream().map(WeekTemplateSlotDTO::getActivityTagId).toList());
+        Set<Long> active = activeTags(request.stream().map(WeekTemplateSlotDTO::activityTagId).toList());
         return request.stream().map(input -> {
-            long id = activeTag(input.getActivityTagId(), active);
+            long id = activeTag(input.activityTagId(), active);
             return weekSlot(
-                    input.getWeekday(),
-                    input.getStart(),
-                    input.getEnd(),
+                    input.weekday(),
+                    input.start(),
+                    input.end(),
                     id,
-                    input.getActivityName().orElse(null),
-                    input.getFixedOccupied());
+                    input.activityName().orElse(null),
+                    input.fixedOccupied());
         }).sorted(Comparator.comparing(WeekTemplateSlot::getWeekday).thenComparing(WeekTemplateSlot::getStartTime)).toList();
     }
 
@@ -973,7 +1021,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (replay != null) {
             return replay.body();
         }
-        LocalDate date = request.getBusinessDate();
+        LocalDate date = request.businessDate();
         checkExceptionDate(date, today);
         WeekTemplateVersion template = applicable(date);
         if (template == null) {
@@ -984,7 +1032,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw new BusinessException(CONFLICT, SCHEDULE_EXCEPTION_EXISTS, "该业务日期已有作息例外",
                     problem -> problem.setExistingScheduleExceptionId(existing.getId().toString()));
         }
-        List<ScheduleExceptionSlot> draft = exceptionDraft(request.getSlots());
+        List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
         List<WeekTemplateSlot> week = weekSlots(template);
         LongFunction<ActivityTagRefVO> refs = slotReferences(week.stream(), draft.stream());
         Day day = businessDays.day(date);
@@ -1022,11 +1070,11 @@ public class ScheduleServiceImpl implements ScheduleService {
         checkExceptionDate(date, today);
         Day day = businessDays.day(date);
         List<ScheduleExceptionSlot> before = storedExceptionSlots(row);
-        List<ScheduleExceptionSlot> draft = exceptionDraft(request.getSlots());
+        List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
         List<WeekTemplateSlot> week = weekSlots(applicable(date));
         LongFunction<ActivityTagRefVO> refs = slotReferences(week.stream(), Stream.concat(before.stream(), draft.stream()));
         ScheduleSlots.Resolution resolved = validateException(draft, day, refs);
-        checkExceptionVersion(row, request.getBaseVersion(), validateException(before, day, refs).slots(),
+        checkExceptionVersion(row, request.baseVersion(), validateException(before, day, refs).slots(),
                 resolved.slots(), VersionConflict.OperationEnum.MODIFY);
         List<ExceptionSlotRevision> previous = revisionSlots(before);
         List<ExceptionSlotRevision> next = revisionSlots(draft);
@@ -1085,9 +1133,9 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     private static FieldValue slotValue(List<EffectiveSlotVO> slots) {
         return new FieldValue(FieldValueType.SCHEDULE_SLOTS).setSlots(slots.stream().map(slot ->
-                new SlotValue(slot.getStartLocal(), slot.getEndLocal(), slot.getAnchoredStart(),
-                        slot.getAnchoredEnd(), new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
-                                slot.getActivityTag().getActivityTagId(), slot.getActivityTag().getName(), false))).toList());
+                new SlotValue(slot.startLocal(), slot.endLocal(), slot.anchoredStart(),
+                        slot.anchoredEnd(), new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
+                                slot.activityTag().activityTagId(), slot.activityTag().name(), false))).toList());
     }
 
     private record ExceptionSlotRevision(String startLocal, Integer startOffsetMinutes, String endLocal,
@@ -1115,26 +1163,26 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     private List<ScheduleExceptionSlot> exceptionDraft(List<ExceptionSlotDTO> request) {
-        Set<Long> active = activeTags(request.stream().map(ExceptionSlotDTO::getActivityTagId).toList());
+        Set<Long> active = activeTags(request.stream().map(ExceptionSlotDTO::activityTagId).toList());
         ArrayList<ScheduleExceptionSlot> result = new ArrayList<>();
         for (int i = 0; i < request.size(); i++) {
             ExceptionSlotDTO dto = request.get(i);
-            LocalDateTimeDTO start = dto.getStart().orElse(null);
-            LocalDateTimeDTO end = dto.getEnd().orElse(null);
-            if (dto.getStart().isUndefined() || dto.getEnd().isUndefined()) {
+            LocalDateTimeDTO start = dto.start().orElse(null);
+            LocalDateTimeDTO end = dto.end().orElse(null);
+            if (dto.start().isUndefined() || dto.end().isUndefined()) {
                 throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "必须显式提供时段起止或锚定");
             }
             if ((start == null && i != 0) || (end == null && i != request.size() - 1)) {
                 throw coverageFailure(List.of());
             }
             ScheduleExceptionSlot row = new ScheduleExceptionSlot();
-            row.setStartLocal(start == null ? null : start.getLocal());
-            row.setStartOffsetMinutes(start == null ? null : start.getOffsetMinutes().orElse(null));
-            row.setEndLocal(end == null ? null : end.getLocal());
-            row.setEndOffsetMinutes(end == null ? null : end.getOffsetMinutes().orElse(null));
-            row.setActivityTagId(activeTag(dto.getActivityTagId(), active));
-            row.setActivityName(dto.getActivityName().orElse(null));
-            row.setFixedOccupied(dto.getFixedOccupied());
+            row.setStartLocal(start == null ? null : start.local());
+            row.setStartOffsetMinutes(start == null ? null : start.offsetMinutes().orElse(null));
+            row.setEndLocal(end == null ? null : end.local());
+            row.setEndOffsetMinutes(end == null ? null : end.offsetMinutes().orElse(null));
+            row.setActivityTagId(activeTag(dto.activityTagId(), active));
+            row.setActivityName(dto.activityName().orElse(null));
+            row.setFixedOccupied(dto.fixedOccupied());
             result.add(row);
         }
         return result;
@@ -1150,8 +1198,9 @@ public class ScheduleServiceImpl implements ScheduleService {
             List<CoverageIssueVO> diagnostics = checked.issues().stream().map(issue -> new CoverageIssueVO(
                     issue.kind() == BusinessDayExceptionIssueKind.OVERLAP ? CoverageIssueKind.OVERLAP : CoverageIssueKind.GAP,
                     Objects.toString(issue.start(), day.start().atZone(day.zone()).toLocalDateTime().toString()),
-                    Objects.toString(issue.end(), day.end().atZone(day.zone()).toLocalDateTime().toString()))
-                    .businessDate(day.date())).toList();
+                    Objects.toString(issue.end(), day.end().atZone(day.zone()).toLocalDateTime().toString()),
+                    null,
+                    day.date())).toList();
             throw coverageFailure(diagnostics);
         }
         return checked;
@@ -1219,11 +1268,11 @@ public class ScheduleServiceImpl implements ScheduleService {
                                                      List<EffectiveSlotVO> entries, List<EffectiveSlotVO> baseline) {
         LocalDate date = LocalDate.parse(row.getBusinessDate());
         List<String> summary = entries.stream().filter(entry -> baseline.stream().noneMatch(slot ->
-                slot.getTimeRange().equals(entry.getTimeRange()) && slot.getActivityTag().equals(entry.getActivityTag())
-                        && ObjectUtil.equal(slot.getActivityName(), entry.getActivityName())
-                        && ObjectUtil.equal(slot.getFixedOccupied(), entry.getFixedOccupied())))
-                .map(entry -> entry.getStartLocal().substring(11) + "–" + entry.getEndLocal().substring(11)
-                        + " " + entry.getActivityTag().getName()).toList();
+                slot.timeRange().equals(entry.timeRange()) && slot.activityTag().equals(entry.activityTag())
+                        && ObjectUtil.equal(slot.activityName(), entry.activityName())
+                        && ObjectUtil.equal(slot.fixedOccupied(), entry.fixedOccupied())))
+                .map(entry -> entry.startLocal().substring(11) + "–" + entry.endLocal().substring(11)
+                        + " " + entry.activityTag().name()).toList();
         return new ScheduleExceptionVO(
                 row.getId().toString(),
                 row.getVersion(),

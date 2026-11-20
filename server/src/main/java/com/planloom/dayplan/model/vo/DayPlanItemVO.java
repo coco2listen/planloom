@@ -1,0 +1,29 @@
+package com.planloom.dayplan.model.vo;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.planloom.common.model.enums.TimeRange;
+import com.planloom.dayplan.model.enums.PlanItemAction;
+import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.execution.model.vo.PlanItemExecutionVO;
+import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import java.util.List;
+
+public record DayPlanItemVO(
+    @NotNull @Valid ActivityTagRefVO activityTag,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String aiReason,
+    @NotNull List<PlanItemAction> allowedActions,
+    @NotNull List<@Valid PlanItemBlockedActionVO> blockedActions,
+    @NotNull @Valid PlanItemExecutionVO execution,
+    @NotNull @Valid PlanItemHintsVO hints,
+    @NotNull @Valid PlanItemKind kind,
+    @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
+    @NotNull @Min(0L) Long planVersion,
+    @NotNull @Min(0) Integer plannedMinutes,
+    @NotNull List<@Valid SchedulingConflictVO> schedulingConflicts,
+    @NotNull @Valid TimeRange timeRange,
+    @NotNull String title) {
+}

@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.Version;
-import com.planloom.generated.model.ExecutionStatus;
+import com.planloom.execution.model.enums.ExecutionStatus;
 import lombok.Getter;
 import lombok.Setter;
 

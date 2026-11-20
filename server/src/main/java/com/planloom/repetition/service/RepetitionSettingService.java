@@ -1,6 +1,6 @@
 package com.planloom.repetition.service;
 
-import com.planloom.generated.model.RepetitionSettingsVO;
+import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import java.time.Instant;
 
 public interface RepetitionSettingService {

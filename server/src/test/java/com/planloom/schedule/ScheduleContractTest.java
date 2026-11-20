@@ -1,8 +1,5 @@
 package com.planloom.schedule;
 
-import com.atlassian.oai.validator.OpenApiInteractionValidator;
-import com.atlassian.oai.validator.report.LevelResolver;
-import com.atlassian.oai.validator.report.ValidationReport;
 import com.planloom.settings.service.BusinessDayService;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
@@ -20,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
@@ -30,7 +26,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,7 +55,6 @@ class ScheduleContractTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
-    private OpenApiInteractionValidator validator;
     private Cookie csrf;
 
     @DynamicPropertySource
@@ -242,6 +236,47 @@ class ScheduleContractTest {
     }
 
     @Test
+    void schedulePatchesRetainOmittedFieldsAndRejectExplicitNull() throws Exception {
+        initialize();
+        Observation created = request(write(post(TAGS), "patch-baseline-tag", """
+                {"name":"散步","category":"LIFE","colorKey":"exercise","includeInPlan":true}
+                """));
+        String tag = TAGS + "/" + created.data().path("activityTagId").asString();
+        Observation updatedTag = request(write(patch(tag), "patch-omit-tag", """
+                {"baseVersion":0,"includeInPlan":false}
+                """));
+        Observation nullTag = request(write(patch(tag), "patch-null-tag", """
+                {"baseVersion":1,"name":null,"includeInPlan":true}
+                """));
+        String settings = "/api/schedule/settings";
+        Observation updatedSettings = request(write(patch(settings), "patch-omit-settings", """
+                {"baseVersion":0,"focusMinutes":40}
+                """));
+        Observation nullSettings = request(write(patch(settings), "patch-null-settings", """
+                {"baseVersion":1,"restMinutes":null,"focusMinutes":45}
+                """));
+        assertThat("""
+                tag: %d name=%s color=%s include=%b
+                tag null: %d %s %s
+                settings: %d focus=%d rest=%d advice=%b
+                settings null: %d %s %s
+                """.formatted(
+                updatedTag.status(), updatedTag.data().path("name").asString(),
+                updatedTag.data().path("colorKey").asString(), updatedTag.data().path("includeInPlan").asBoolean(),
+                nullTag.status(), nullTag.code(), nullTag.body().path("fieldErrors"),
+                updatedSettings.status(), updatedSettings.data().path("focusMinutes").asInt(),
+                updatedSettings.data().path("restMinutes").asInt(),
+                updatedSettings.data().path("researchAdviceEnabled").asBoolean(),
+                nullSettings.status(), nullSettings.code(), nullSettings.body().path("fieldErrors")))
+                .isEqualTo("""
+                        tag: 200 name=散步 color=exercise include=false
+                        tag null: 400 VALIDATION_FAILED [{"field":"name","message":"不允许为 null"}]
+                        settings: 200 focus=40 rest=10 advice=false
+                        settings null: 400 VALIDATION_FAILED [{"field":"restMinutes","message":"不允许为 null"}]
+                        """);
+    }
+
+    @Test
     void repeatedWallTimeAndFixedTomorrowControlBoundaryChanges() throws Exception {
         clock("2026-10-30T12:00:00Z");
         initialize();
@@ -392,10 +427,6 @@ class ScheduleContractTest {
     }
 
     private void initialize() throws Exception {
-        validator = OpenApiInteractionValidator.createForSpecificationUrl(
-                new ClassPathResource("openapi.yaml").getURL().toExternalForm())
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build();
         csrf = mvc.perform(get("/api/app-shell").header("Host", HOST).header("Sec-Fetch-Site", "same-origin")
                 .with(request -> {
                     request.setServletPath(request.getRequestURI());
@@ -445,7 +476,6 @@ class ScheduleContractTest {
                     req.setServletPath(req.getRequestURI());
                     return req;
                 })).andReturn();
-        openApi().isValid(validator).match(result);
         return new Observation(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
     }
 

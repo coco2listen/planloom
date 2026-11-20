@@ -1,6 +1,6 @@
 package com.planloom.audit.service;
 
-import com.planloom.generated.model.LastChange;
+import com.planloom.audit.model.enums.LastChange;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
