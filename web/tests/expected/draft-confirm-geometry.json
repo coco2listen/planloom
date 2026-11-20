@@ -1,0 +1,66 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "publishRect": [
+      460,
+      281,
+      520,
+      338
+    ],
+    "rejectRect": [
+      460,
+      272,
+      520,
+      356
+    ],
+    "total": "6 项 · 已安排 6 小时 30 分",
+    "update": "11月17日 · 6 项 · AI 更新于 11月16日 22:35",
+    "publishFocus": true,
+    "rejectFocus": true,
+    "publishOverflow": 0,
+    "rejectOverflow": 0,
+    "publicationPixels": {
+      "withinBoardTolerance": true,
+      "deliberateShiftRejected": true
+    },
+    "rejectionPixels": {
+      "withinBoardTolerance": true,
+      "deliberateShiftRejected": true
+    }
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "publishRect": [
+      423,
+      215,
+      520,
+      338
+    ],
+    "rejectRect": [
+      423,
+      206,
+      520,
+      356
+    ],
+    "total": "6 项 · 已安排 6 小时 30 分",
+    "update": "11月17日 · 6 项 · AI 更新于 11月16日 22:35",
+    "publishFocus": true,
+    "rejectFocus": true,
+    "publishOverflow": 0,
+    "rejectOverflow": 0,
+    "publicationPixels": {
+      "withinBoardTolerance": true,
+      "deliberateShiftRejected": true
+    },
+    "rejectionPixels": {
+      "withinBoardTolerance": true,
+      "deliberateShiftRejected": true
+    }
+  }
+]

@@ -9,6 +9,8 @@
   border-radius: var(--radius-md);
   background: var(--color-card);
 }
+.business-date-picker[data-icon-only] { width: 32px; border-radius: var(--radius-sm); }
+.business-date-picker[data-icon-only] > button { width: 30px; }
 .business-date-picker[data-full-width] { width: 100%; }
 .business-date-picker[data-invalid] { border-color: var(--color-destructive); }
 .business-date-picker > input:not([type="checkbox"]):not([type="radio"]) {

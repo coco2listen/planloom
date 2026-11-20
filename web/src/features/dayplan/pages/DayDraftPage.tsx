@@ -9,10 +9,13 @@ import { DaySidebar } from '../components/DaySidebar';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
+import './day-draft.css';
 
 const changeLabels: Record<DraftChangeKind, string> = {
   ADDED: '新增', REMOVED: '删除', MOVED: '移动', FIELD_CHANGED: '字段变化',
 };
+const monthDay = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
+
 const fieldLabels: Record<DraftItemField, string> = {
   TIME_RANGE: '时段', KIND: '类型', TASK: '关联任务', REVIEW: '关联复习', ACTIVITY_TAG: '活动标签',
 };
@@ -81,11 +84,27 @@ export function DayDraftPage({ date }: { date: string }) {
   function decide(publish: boolean) {
     if (!draft) return;
     const baseDraftVersion = draft.draftVersion;
+    const displayDate = monthDay(date);
+    const aiUpdate = draft.latestAiRevision ? formatLocal(draft.latestAiRevision.revisionAt, zone) : null;
+    const totalDuration = displayDuration(draft.items.reduce((total, item) => total + item.plannedMinutes * 60, 0))
+      .replace(/(小时 \d+) 分钟$/, '$1 分');
     setForm({
-      title: publish ? '发布为正式计划' : '拒绝草稿',
-      submitLabel: publish ? '确认发布' : '确认拒绝', danger: !publish,
-      content: publish ? <p>将 {date} 的草稿发布为正式计划。</p>
-        : <DayTextarea label="拒绝原因（选填）" name="reason" maxLength={rejectDraftDTOReasonMax} />,
+      title: publish ? `发布 ${displayDate} 的草稿？` : '拒绝这份草稿？',
+      submitLabel: publish ? '确认发布' : '拒绝草稿', danger: !publish,
+      confirmationNote: publish ? '发布后不可撤回' : '拒绝后不可恢复',
+      content: <div className="draft-decision-body">{publish ? <>
+        <dl className="draft-decision-summary"><dt>计划项</dt><dd>{draft.items.length} 项 · 已安排 {totalDuration}</dd></dl>
+        <dl className="draft-decision-summary"><dt>发布后</dt><dd>
+          成为 {displayDate} 的正式计划第 1 版{draft.aiRationale && '，AI 取舍理由随之保留'}；该日期不能再次发布，之后只能做局部调整
+        </dd></dl>
+        <p className="muted">发布时按最新业务状态重新校验排程冲突与作息，不通过则不发布。</p>
+      </> : <>
+        <dl className="draft-decision-summary"><dt>草稿</dt><dd>
+          {displayDate} · {draft.items.length} 项{aiUpdate && ` · AI 更新于 ${monthDay(aiUpdate)} ${aiUpdate.slice(11)}`}
+        </dd></dl>
+        <DayTextarea label="拒绝理由（选填）" name="reason" maxLength={rejectDraftDTOReasonMax} placeholder="未填写" />
+        <p className="muted">拒绝后草稿只读保留，不能再编辑或发布；可以重新为 {displayDate} 生成草稿，AI 生成时可以读取拒绝理由。</p>
+      </>}</div>,
       submit: (data, key) => publish ? api.publishDraft(draft.draftId, PublishDraftDTO.parse({ baseDraftVersion }), requestOptions(key))
         : api.rejectDraft(draft.draftId, RejectDraftDTO.parse({ baseDraftVersion, reason: data.reason?.trim() || null }), requestOptions(key)),
       afterSave: returnToPlan,
@@ -97,7 +116,7 @@ export function DayDraftPage({ date }: { date: string }) {
     : publishBlock === 'SCHEDULE_NOT_CONFIGURED' ? '配置作息后才能发布'
       : publishBlock === 'UNRESOLVED_CONFLICTS' ? '解决排程冲突后才能发布'
         : undefined;
-  return <div className="day-page page-frame">
+  return <div className="day-page day-draft-page page-frame">
     <DateBar day={day} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
       summary={draft ? <>
         {draft.latestAiRevision && <>AI 更新于 {formatLocal(draft.latestAiRevision.revisionAt, zone).replace('T', ' ')}
@@ -161,11 +180,13 @@ export function DayDraftPage({ date }: { date: string }) {
         </section>
       </div>
       <DaySidebar className="day-sidebar">
-        {(publishHint || draft.schedulingConflicts.length > 0) && <section className="panel stack">
+        <section className="panel stack">
           <h2>排程冲突</h2>
           {publishHint && <p className="muted">{publishHint}</p>}
-          <SchedulingConflicts conflicts={draft.schedulingConflicts} zone={zone} select={select} />
-        </section>}
+          {draft.schedulingConflicts.length ? <SchedulingConflicts conflicts={draft.schedulingConflicts} zone={zone} select={select} />
+            : !publishHint && <p className="muted">没有冲突</p>}
+          {publishBlock === 'SCHEDULE_NOT_CONFIGURED' && <Link className="day-link" to="/schedule">前往作息配置</Link>}
+        </section>
         {draft.aiRationale && <section className="panel stack">
           <h2>AI 取舍理由</h2>
           <p>{draft.aiRationale.summary}</p>

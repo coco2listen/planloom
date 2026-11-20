@@ -25,7 +25,8 @@ type TagAction =
   | { kind: 'update'; tagId: string; data: UpdateActivityTagDTO }
   | { kind: 'disable' | 'enable'; tagId: string; data: { baseVersion: number } };
 
-export function TagManager({ close, reload, openWeek, openException }: {
+export function TagManager({ close, reload, openWeek, openException, suspended }: {
+  suspended: boolean;
   close: () => void; reload: () => Promise<void>; openWeek: () => void; openException: (date: string) => void;
 }) {
   const list = useListActivityTags({ includeDisabled: true });
@@ -57,6 +58,7 @@ export function TagManager({ close, reload, openWeek, openException }: {
   const problem: Problem | undefined = save.error instanceof ProblemError ? save.error.problem : undefined;
   const blocked = problem?.activityTagReferences;
   function mutate(change: TagAction) {
+    if (suspended) return;
     setSubmitted(change);
     save.mutate(change);
   }
@@ -68,7 +70,7 @@ export function TagManager({ close, reload, openWeek, openException }: {
 
   return <Dialog title="管理标签" close={close} busy={save.isPending || recovery.reading}>
     <Feedback error={list.error} retry={list.isError ? () => void list.refetch() : undefined} />
-    <fieldset disabled={save.isPending || !!retry} className="stack">
+    <fieldset disabled={suspended || save.isPending || !!retry} className="stack">
       {tags.map((tag) => <div key={tag.activityTagId} className="stack border-b border-divider pb-3">
         <div className="row between">
           <div className="row">
@@ -120,7 +122,7 @@ export function TagManager({ close, reload, openWeek, openException }: {
       <button className="button-secondary" disabled={recovery.reading} onClick={() => void recovery.read()}>读回活动标签</button>
     </div>}
     {!recovery.required && retry &&
-      <button className="button-secondary" onClick={() => save.mutate(retry)}>按原请求重试</button>}
+      <button className="button-secondary" disabled={suspended} onClick={() => save.mutate(retry)}>按原请求重试</button>}
     <div className="row justify-end"><button className="button-secondary" onClick={close} disabled={save.isPending || recovery.reading}>关闭</button></div>
   </Dialog>;
 }

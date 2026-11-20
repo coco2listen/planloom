@@ -1,0 +1,52 @@
+.day-grid .panel.plan-versions {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  max-height: min(564px, calc(100dvh - 32px));
+  padding: 19px;
+  border-radius: var(--radius-lg);
+}
+.plan-versions-title {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  justify-content: space-between;
+}
+.plan-versions-title h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 600; }
+.plan-versions-title button { display: grid; place-items: center; width: 36px; height: 36px; color: var(--color-foreground-soft); border-radius: var(--radius-sm); }
+.plan-versions-title button:hover { background: var(--color-secondary); }
+.plan-versions-body { overflow: auto; overscroll-behavior: contain; min-height: 0; }
+.plan-versions-intro, .plan-versions-date { margin: 0 0 16px; font-size: 12px; line-height: 18px; }
+.plan-versions-date { font-weight: 600; margin-bottom: 12px; }
+.plan-versions-entry { display: grid; gap: 10px; margin-bottom: 16px; font-size: 13px; line-height: 20px; }
+.plan-versions-entry:last-of-type { margin-bottom: 0; }
+.plan-versions-entry-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-versions-entry-title small { margin-inline-start: auto; }
+.plan-versions-entry summary { display: flex; align-items: center; cursor: pointer; }
+.plan-versions-entry summary::-webkit-details-marker { display: none; }
+.plan-versions-entry details[open] summary svg { transform: rotate(180deg); }
+.plan-versions-entry li { padding-block: 3px; }
+.plan-versions-change { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.plan-versions-loading { display: grid; grid-template-rows: 12px 12px 56px 56px; gap: 12px; }
+.plan-versions-loading i { background: var(--color-muted); border-radius: var(--radius-md); }
+.plan-versions-loading i:nth-child(2) { width: 60%; }
+.plan-versions-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
+
+@media (min-width: 1001px) {
+  .day-plan-page .day-sidebar:has(.plan-versions) { grid-template-columns: minmax(0, 1fr); }
+  .day-grid .panel.plan-versions { width: 440px; justify-self: end; }
+}
+.plan-versions-entry-title strong { font-weight: 600; }
+.plan-versions-entry-title .day-badge { padding: 1px 8px; line-height: 18px; }
+.plan-versions-entry-title small, .plan-versions-entry .day-panel-note { font-size: 12px; line-height: 18px; }
+.plan-versions-entry p > span { display: block; margin-bottom: 2px; font-weight: 500; }
+.plan-versions-entry summary {
+  min-height: 28px;
+  gap: 6px;
+  justify-content: center;
+  color: var(--color-foreground-soft);
+  font-size: 14px;
+  line-height: 22px;
+}
+.plan-versions-date { color: var(--color-muted-foreground); }

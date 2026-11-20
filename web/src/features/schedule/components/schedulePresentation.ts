@@ -16,14 +16,14 @@ export function shiftDate(date: string, delta: number) {
   return time.toISOString().slice(0, 10);
 }
 
-export function tagColor({ colorKey, builtinCode }: ActivityTagRefVO) {
+export function tagColor({ colorKey, builtinCode }: ActivityTagRefVO, accent = false) {
   const key = colorKey ?? builtinCode?.toLowerCase() ?? '';
-  return Object.hasOwn(colors, key) ? `var(--color-label-${key})` : 'var(--color-muted)';
+  return Object.hasOwn(colors, key) ? `var(--color-label-${key}${accent ? '-accent' : ''})` : 'var(--color-muted)';
 }
 
-export function duration(minutes: number) {
+export function duration(minutes: number, minuteUnit = '分钟') {
   if (minutes === 0) return '0 小时';
   const hours = Math.trunc(minutes / 60);
   const rest = minutes % 60;
-  return [hours ? `${hours} 小时` : '', rest ? `${rest} 分钟` : ''].filter(Boolean).join(' ');
+  return [hours ? `${hours} 小时` : '', rest ? `${rest} ${minuteUnit}` : ''].filter(Boolean).join(' ');
 }

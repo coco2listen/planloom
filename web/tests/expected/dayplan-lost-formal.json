@@ -1,0 +1,28 @@
+{
+  "startedFromInitialized": true,
+  "nowInitialized": false,
+  "replacedProcess": true,
+  "runningAtBoardAddress": "http://127.0.0.1:7810",
+  "navigationLinks": 0,
+  "viewport": [
+    {
+      "width": 1440,
+      "dpr": 1,
+      "overflow": 0,
+      "pingFang": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "bodyWithinBoardTolerance": true
+    },
+    {
+      "width": 1366,
+      "dpr": 1,
+      "overflow": 0,
+      "pingFang": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "bodyWithinBoardTolerance": true
+    }
+  ],
+  "returnedToSetup": "/setup"
+}

@@ -56,7 +56,7 @@ test('已打开设置区分数据库异常、连接中断和规划空间未初�
       { timeout: 10_000 });
     await page.getByRole('button', { name: /刷新状态/ }).click();
     notInitialized = await read;
-    await page.getByRole('heading', { name: '规划空间未初始化' }).waitFor();
+    await page.getByRole('heading', { name: '规划空间尚未初始化' }).waitFor();
   } finally {
     releaseHealth();
   }

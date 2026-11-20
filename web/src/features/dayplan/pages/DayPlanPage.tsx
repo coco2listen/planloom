@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
+import { Calendar, CircleCheck, FileText, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import * as api from '../../../api/generated/endpoints';
 import { CreatePlanItemDTO, StopTimerDTO, UpdatePlanItemDTO } from '../../../api/generated/validation';
-import type { DayPlanItemVO, ExecutionSegmentVO } from '../../../api/generated/model';
+import type { DayPlanItemVO, ExecutionSegmentVO, UnplannedActivityVO } from '../../../api/generated/model';
 import { createUnplannedForm, ExecutionDetails, statusLabels, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
@@ -12,6 +13,25 @@ import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY'; id: string };
+
+function activityTime(activity: UnplannedActivityVO, zone: string) {
+  const ended = activity.segments.filter(segment => segment.endedAt && !segment.voidSource);
+  const single = ended.length === 1 ? ended[0] : undefined;
+  return single?.endedAt
+    ? displayRange({ startAt: single.startedAt, endAt: single.endedAt }, zone)
+    : ended.length ? `${ended.length} 个时段` : '—';
+}
+
+function displayActivityDuration(seconds: number | null) {
+  const duration = displayDuration(seconds);
+  return duration.includes('小时') ? duration.replace('分钟', '分') : duration;
+}
+
+function displayDraftTime(instant: string, zone: string) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(instant));
+}
 
 export function DayPlanPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
@@ -141,27 +161,40 @@ export function DayPlanPage({ date }: { date: string }) {
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结'
       : deleteBlock?.reason;
   const counts = data.statusCounts;
+  const noFormalPlan = !formalPlan;
+  const pendingDraft = draftSummary && !draftSummary.expired ? draftSummary : undefined;
+  const empty = noFormalPlan || !items.length;
+  const emptyLabel = day.relation === 'TODAY' ? '今天没有正式计划' : '此业务日期没有正式计划';
+  const unplannedInPlanHeader = hasUnplannedCreate && !empty;
+  const showUnplanned = day.relation !== 'FUTURE';
+  const draftCallToAction = pendingDraft && noFormalPlan;
+  const lifeCount = items.filter(item => item.kind === 'LIFE').length;
 
-  return <div className="day-page page-frame">
-    <DateBar day={day}
-      summary={formalPlan ? <>{`正式计划 · 第 ${formalPlan.versionNo} 版 · 共 ${formalPlan.itemCount} 项`}
+  return <div className="day-page day-plan-page page-frame">
+    <DateBar day={day} compactPicker
+      summary={formalPlan ? <><span>{`正式计划 · 第 ${formalPlan.versionNo} 版`}</span>
+        <span className="day-total">{`共 ${formalPlan.itemCount} 项`}{lifeCount > 0 && `（含生活计划项 ${lifeCount}）`}</span>
         {day.planLayerFrozen && ' · 计划层已冻结'}
         <span className="day-counts">
           <span data-status="COMPLETED">已完成 {counts.completed}</span>
           <span data-status="IN_PROGRESS">进行中 {counts.inProgress}</span>
           <span data-status="INCOMPLETE">未完成 {counts.incomplete}</span>
           <span data-status="NOT_STARTED">未开始 {counts.notStarted}</span>
-        </span></> : '暂无正式计划'}
+        </span></> : '无正式计划'}
       controls={<>
-        <Link className="day-link" to="/schedule" search={{ date, editException: true }}>{day.relation === 'PAST' ? '查看当日作息' : '编辑当日作息例外'}</Link>
+        {day.scheduleConfigured && <Link className="day-link" to="/schedule"
+          search={{ date, editException: day.relation !== 'PAST' }}>{day.relation === 'PAST' ? '查看当日作息' : '编辑当日作息例外'}</Link>}
         {formalPlan && <button type="button" aria-expanded={showVersions} onClick={() => setShowVersions((value) => !value)}>版本历史</button>}
-        <Link to="/day/$date/draft" params={{ date }} className={draftSummary ? 'button-primary' : 'day-link'}>
-          {draftSummary ? '查看草稿' : '草稿历史'}
-        </Link>
+        {draftSummary && !draftCallToAction && <Link to="/day/$date/draft" params={{ date }} className="day-link">
+          {pendingDraft ? '查看草稿' : '草稿历史'}
+        </Link>}
       </>} />
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
-    {!day.scheduleConfigured && <div className="day-alert">作息未配置。 <Link to="/schedule" className="day-link">配置作息</Link></div>}
+    {!day.scheduleConfigured && <div className="day-schedule-notice">
+      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置周模板后，Plan Tomorrow 才能排程，草稿才能发布。</p>
+      <Link to="/schedule" className="button-secondary">前往作息配置</Link>
+    </div>}
     {runningTimer && runningTimer.businessDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>
       <Link to="/day/$date" params={{ date: runningTimer.businessDate }} className="day-link">查看原业务日期</Link>
@@ -170,26 +203,44 @@ export function DayPlanPage({ date }: { date: string }) {
         onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
     </section>}
     {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
-    <div className="day-grid">
-      <Timeline day={day} slots={scheduleTrack} items={items} activeId={selectedItem?.planItemId} select={selectItem} />
+    <div className="day-grid" data-has-detail={showVersions || Boolean(selectedItem || selectedActivity)}>
+      <Timeline day={day} formalLayout slots={scheduleTrack} items={items} activeId={selectedItem?.planItemId} select={selectItem} />
       <div className="day-main">
-        <section className="panel">
+        <section className="panel day-plan-card">
           <div className="day-panel-title">
             <h2>计划项</h2>
             <div className="day-actions">
-              {hasUnplannedCreate && <button type="button" disabled={commandsDisabled || !enabledTags.length}
+              {unplannedInPlanHeader && <button type="button" className="day-create-activity" disabled={commandsDisabled || !enabledTags.length}
                 onClick={() => openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>}
               {canAddPlanItem && <button className="button-secondary" type="button" disabled={commandsDisabled || !lifeTags.length}
                 onClick={() => planEdit()}>新增计划项</button>}
             </div>
           </div>
-          {!items.length && <p className="muted">{draftSummary ? '此业务日期有待审核草稿。' : '此业务日期没有计划项。'}</p>}
+          {draftCallToAction ? <div className="day-draft-entry">
+            <span className="day-draft-icon"><FileText size={18} aria-hidden /></span>
+            <div className="day-draft-entry-text">
+              <h3>有 1 份草稿待审核</h3>
+              {pendingDraft.latestAiRevision && <p className="muted">
+                AI 更新于 {displayDraftTime(pendingDraft.latestAiRevision.revisionAt, zone)}
+                {pendingDraft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'}
+              </p>}
+              {pendingDraft.unresolvedConflictCount > 0 && <p className="day-draft-entry-warning">
+                <TriangleAlert size={16} aria-hidden />
+                存在 {pendingDraft.unresolvedConflictCount} 项排程冲突，解决后才能发布
+              </p>}
+            </div>
+            <Link to="/day/$date/draft" params={{ date }} className="button-primary">审阅草稿</Link>
+          </div> : empty && <div className="day-empty">
+            <Calendar size={24} aria-hidden />
+            <p>{formalPlan ? '此业务日期没有计划项' : emptyLabel}</p>
+          </div>}
           <div className="day-item-list">{items.map((item) => <article key={item.planItemId} className="day-item"
-            id={`plan-item-${item.planItemId}`} data-tone={(item.activityTag.builtinCode ?? item.activityTag.colorKey)?.toLowerCase()}
+            id={`plan-item-${item.planItemId}`} data-tone={(item.activityTag.colorKey ?? item.activityTag.builtinCode)?.toLowerCase()}
             data-selected={item.planItemId === selectedItem?.planItemId}>
             <div>{displayRange(item.timeRange, zone)}<small>{displayDuration(item.plannedMinutes * 60)}</small></div>
             <div>
               <button type="button" className="day-item-title" onClick={() => selectItem(item.planItemId)}>{item.title}</button>
+              {item.kind === 'LIFE' && <span className="day-badge day-life-badge">生活计划项</span>}
               <small>{item.activityTag.name}</small>
               {day.relation === 'TODAY' && item.execution.status === 'NOT_STARTED' && item.hints.reachedPlannedTime
                 && <span className="day-badge day-reached-time">已到计划时间</span>}
@@ -200,36 +251,55 @@ export function DayPlanPage({ date }: { date: string }) {
               <small>{runningTimer?.ownerType === 'PLAN_ITEM' && runningTimer.ownerId === item.planItemId ? <>
                 <span className="day-timing">计时中 · {formatLocal(runningTimer.startedAt, zone).slice(11)} 开始</span>
                 {item.hints.overPlannedDuration && <span className="day-over-duration">已超出计划时长</span>}
-              </> : item.execution.actualSeconds == null ? displayDuration(null) : `实耗 ${displayDuration(item.execution.actualSeconds)}`}</small>
+              </> : item.execution.actualSeconds == null ? item.kind === 'LIFE' ? '可选记录' : displayDuration(null) : `实耗 ${displayDuration(item.execution.actualSeconds)}`}</small>
               <TimerButtons item={item} running={runningTimer} commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>
         </section>
-        <section className="panel">
-          <div className="day-panel-title"><h2>计划外活动</h2></div>
+        {showUnplanned && <section className="panel day-plan-card">
+          <div className="day-panel-title">
+            <h2>计划外活动</h2>
+            {hasUnplannedCreate && !unplannedInPlanHeader && <button type="button" className="button-secondary"
+              disabled={commandsDisabled || !enabledTags.length}
+              onClick={() => openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>}
+          </div>
           {!unplannedActivities.length && <p className="muted">此业务日期没有计划外活动。</p>}
           <div className="day-item-list">{unplannedActivities.map((activity) => <article key={activity.unplannedActivityId}
             className="day-item day-activity" data-selected={activity.unplannedActivityId === selectedActivity?.unplannedActivityId}
-            data-tone={(activity.activityTag.builtinCode ?? activity.activityTag.colorKey)?.toLowerCase()}>
+            data-tone={(activity.activityTag.colorKey ?? activity.activityTag.builtinCode)?.toLowerCase()}>
+            <div className="day-activity-time">{activityTime(activity, zone)}
+              <small>{displayActivityDuration(activity.actualSeconds)}</small>
+            </div>
             <div>
               <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
                 onClick={() => setSelection({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId })}>{activity.name}</button>
-              <small>{activity.activityTag.name}</small>
+              <small>{activity.activityTag.name} · {activity.task ? '关联任务：' + activity.task.name : '未关联任务'}</small>
             </div>
-            <div className="day-actions">
+            <div className="day-activity-actual">
               {activity.voided ? <span className="day-badge">已作废 · 不计入</span>
-                : <small>{runningTimer?.ownerId === activity.unplannedActivityId ? '计时中' : displayDuration(activity.actualSeconds)}</small>}
+                : <>{runningTimer?.ownerId === activity.unplannedActivityId ? '计时中' : displayActivityDuration(activity.actualSeconds)}
+                  {activity.actualSeconds != null && <small>实际耗时</small>}</>}
+            </div>
+            <div className="day-activity-action">
               <TimerButtons activity={activity} running={runningTimer} commandsDisabled={commandsDisabled}
                 openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>
-        </section>
+        </section>}
       </div>
       <DaySidebar className="day-sidebar">
         {showVersions ? <PlanVersions date={date} zone={zone} close={() => setShowVersions(false)} select={selectItem} /> : null}
-        {!showVersions && selectedItem && <section className="panel stack">
-          <h2>{selectedItem.title}</h2>
-          <span className="day-panel-note">{selectedItem.activityTag.name}</span>
+        {!showVersions && selectedItem && <section className="panel stack day-selected-item" data-kind={selectedItem.kind}>
+          <header className="day-row day-selected-heading">
+            <h2>{selectedItem.title}</h2>
+            {!plan.isError && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+          </header>
+          <span className="day-panel-note day-detail-tag"
+            data-tone={(selectedItem.activityTag.colorKey ?? selectedItem.activityTag.builtinCode)?.toLowerCase()}
+          >{selectedItem.activityTag.name}</span>
+          {selectedItem.kind === 'LIFE' && <p className="muted day-life-note">
+            生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。
+          </p>}
           <ExecutionDetails item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
             commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
           <section className="day-detail-section stack">
@@ -239,6 +309,9 @@ export function DayPlanPage({ date }: { date: string }) {
             {(canDeleteItem || deleteBlock) && <button type="button" className="day-link"
               title={deleteReason} disabled={commandsDisabled || !canDeleteItem} onClick={() => planRemove(selectedItem)}>删除计划项</button>}
           </section>
+          {selectedItem.aiReason && <details className="day-item-reason" open={selectedItem.kind === 'LIFE'}>
+            <summary>AI 安排理由</summary><p>{selectedItem.aiReason}</p>
+          </details>}
         </section>}
         {!showVersions && selectedActivity && <section className="panel stack">
           <h2 className={selectedActivity.voided ? 'day-voided' : undefined}>{selectedActivity.name}</h2>

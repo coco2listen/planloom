@@ -1,0 +1,37 @@
+{
+  "writes": [
+    201,
+    200
+  ],
+  "date": "2026-11-17",
+  "relation": "FUTURE",
+  "conflicts": 1,
+  "aiRevision": {
+    "instant": "2026-11-16T14:35:00.000Z",
+    "webEditedAfter": true
+  },
+  "viewport": [
+    {
+      "width": 1440,
+      "dpr": 1,
+      "overflow": 0,
+      "pingFang": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "bodyWithinBoardTolerance": true
+    },
+    {
+      "width": 1366,
+      "dpr": 1,
+      "overflow": 0,
+      "pingFang": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "bodyWithinBoardTolerance": true
+    }
+  ],
+  "datePicker": {
+    "focusReturned": true,
+    "day": "2026-11-16"
+  }
+}

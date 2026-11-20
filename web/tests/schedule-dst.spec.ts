@@ -76,7 +76,6 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
 
   await service.setClock('2026-11-02T12:00:00Z');
   await page.goto(service.url + '/schedule?date=2026-11-01');
-  await page.getByText('过去的作息例外', { exact: true }).click();
   await page.getByRole('button', { name: '查看有效作息', exact: true }).waitFor();
   const current = await page.evaluate(async () => {
     const dates = ['2026-11-01', '2026-11-02'];

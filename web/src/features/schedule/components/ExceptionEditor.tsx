@@ -18,7 +18,8 @@ type ExceptionChange =
   | { kind: 'update'; id: string; payload: UpdateScheduleExceptionDTO }
   | { kind: 'delete'; id: string; payload: DeleteScheduleExceptionParams };
 
-export function ExceptionEditor({ day, zone, existing, tags, close, reload, readLatest }: {
+export function ExceptionEditor({ day, zone, existing, tags, close, reload, readLatest, suspended }: {
+  suspended: boolean;
   day: EffectiveScheduleDayVO; zone: string; existing?: ScheduleExceptionVO; tags: ActivityTagVO[];
   close: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>;
 }) {
@@ -62,6 +63,7 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
   const retry = isUncertainWrite(save.error) ? save.variables : undefined;
 
   function submit() {
+    if (suspended) return;
     if (retry) return save.mutate(retry);
     if (deleting && original) {
       save.mutate({ kind: 'delete', id: original.exceptionId, payload: { baseVersion: original.version } });
@@ -83,7 +85,7 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
   return <Dialog title={deleting ? `删除 ${day.businessDate} 作息例外？` : original ? '编辑作息例外' : '新建作息例外'}
     close={close} busy={save.isPending || recovery.reading}>
     <p>{day.businessDate} · {deleting ? '删除后，该业务日期恢复使用周模板。' : '从该日有效作息编辑整日例外。'}</p>
-    {!deleting && <fieldset disabled={save.isPending || !!retry} className="stack">
+    {!deleting && <fieldset disabled={suspended || save.isPending || !!retry} className="stack">
       {slots.map((slot, index) => <div className="schedule-slot-form" key={index}>
         <ExceptionTimeField side="开始" index={index} point={slot.start} zone={zone} anchored={slot.start === null && index === 0 ? '业务日起点' : undefined}
           change={start => edit(index, { start })} />
@@ -118,10 +120,10 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
     {recovery.required && <button className="button-secondary" disabled={recovery.reading}
       onClick={() => void recovery.read()}>读回日期作息</button>}
     <div className="row justify-end">
-      {original && !deleting && <button className="button-danger mr-auto" disabled={save.isPending || !!retry}
+      {original && !deleting && <button className="button-danger mr-auto" disabled={suspended || save.isPending || !!retry}
         onClick={() => { setDeleting(true); save.reset(); }}>删除作息例外</button>}
       <button className="button-secondary" onClick={deleting && !retry ? () => { setDeleting(false); save.reset(); } : close} disabled={save.isPending}>取消</button>
-      <Button variant={deleting ? 'destructive' : 'default'} disabled={!slots.length || save.isPending || recovery.required}
+      <Button variant={deleting ? 'destructive' : 'default'} disabled={suspended || !slots.length || save.isPending || recovery.required}
         onClick={submit}>{retry ? '按原请求重试' : deleting ? '确认删除' : '保存例外'}</Button>
     </div>
   </Dialog>;

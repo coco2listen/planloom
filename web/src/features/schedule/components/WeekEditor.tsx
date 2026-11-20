@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { previewWeekTemplate, saveWeekTemplate, updateScheduleSettings } from '../../../api/generated/endpoints';
 import { PreviewWeekTemplateBody, SaveWeekTemplateBody } from '../../../api/generated/validation';
 import type {
-  SaveWeekTemplateDTO, SchedulePageVO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO, WeekTemplateSlotDTO,
+  CoverageIssueVO, SaveWeekTemplateDTO, SchedulePageVO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO, WeekTemplateSlotDTO,
 } from '../../../api/generated/model';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Dialog } from '../../../components/common/Dialog';
@@ -17,7 +17,8 @@ import { Button } from '../../../components/ui/button';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
 import { weekdayOf, weekdays } from './schedulePresentation';
 
-export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }: {
+export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, suspended }: {
+  suspended: boolean;
   page: SchedulePageVO; nextDate: string; close: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>; saved: () => void;
 }) {
   const template = page.template ?? page.exampleTemplate;
@@ -64,6 +65,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }:
   const retrying = !!weekRetry || !!preferencesRetry;
   const busy = saving || preview.isPending || recovery.reading;
   const previewData = preview.data?.data.data;
+  const coverageIssues: CoverageIssueVO[] | undefined = preview.error instanceof ProblemError ? preview.error.problem.coverageIssues : undefined;
   const tags = page.activityTags.filter((tag) => !tag.disabledAt);
   const preferenceChanged = preferences.focusMinutes !== page.settings.focusMinutes
     || preferences.restMinutes !== page.settings.restMinutes
@@ -83,7 +85,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }:
   const visibleSlots = draft.slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.weekday === day);
   const pendingHeader = preferencesSaved ? '规划偏好已保存' : null;
   async function save() {
-    if (busy || recovery.required || (!previewData && !retrying)) return;
+    if (suspended || busy || recovery.required || (!previewData && !retrying)) return;
     setSaving(true);
     try {
       const editingPreferences = !retrying && preferenceChanged && !preferencesSaved;
@@ -115,7 +117,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }:
       {weekdays.map((name, index) => <button className={day === index + 1 ? 'button-primary' : 'button-secondary'}
         aria-pressed={day === index + 1} key={name} onClick={() => setDay(index + 1)}>{name}</button>)}
     </div>
-    <fieldset className="stack" disabled={busy || retrying || weekSave.isSuccess}>
+    <fieldset className="stack" disabled={suspended || busy || retrying || weekSave.isSuccess}>
       {visibleSlots.map(({ slot, index }, position) => <div className="schedule-slot-form" key={index}>
         <label className="field"><span>开始</span><input aria-label={`时段 ${position + 1} 开始`} type="time" value={slot.start}
           onChange={(event) => editSlot(index, { start: event.target.value })} /></label>
@@ -162,7 +164,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }:
         setPreferencesSaved(false);
         settingsSave.reset();
         if (!weekSave.isSuccess) preview.reset();
-      }} disabled={busy || retrying} />
+      }} disabled={suspended || busy || retrying} />
     </details>
     {pendingHeader && <p role="status">{pendingHeader}</p>}
     {weekSave.isSuccess && <p role="status">周模板已保存</p>}
@@ -177,14 +179,20 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }:
       {!previewData.coverage.complete && <Feedback>周模板的时段存在缺口或重叠。</Feedback>}
     </section>}
     <ContractFormFeedback errors={draftFields.formState.errors} labels={{ slots: '时段', effectiveFromDate: '生效日期' }} />
-    <Feedback error={preview.error ?? weekSave.error} />
+    <Feedback error={preview.error ?? weekSave.error}>
+      {!!coverageIssues?.length && <ul>
+        {coverageIssues.map(({ weekday, start, end, kind }) => <li key={`${weekday}-${start}-${end}-${kind}`}>
+          {weekday ? weekdays[weekday - 1] + ' ' : ''}{start}–{end} {kind === 'GAP' ? '未覆盖' : '存在重叠'}
+        </li>)}
+      </ul>}
+    </Feedback>
     <Feedback error={settingsSave.error} />
     <Feedback error={recovery.error} />
     {recovery.required && <button className="button-secondary" disabled={recovery.reading}
       onClick={() => void recovery.read()}>读回作息配置</button>}
     <div className="row justify-end">
       <button className="button-secondary" onClick={close} disabled={busy}>取消</button>
-      <button className="button-secondary" disabled={busy || retrying || !draft.effectiveFromDate || !draft.slots.length || weekSave.isSuccess}
+      <button className="button-secondary" disabled={suspended || busy || retrying || !draft.effectiveFromDate || !draft.slots.length || weekSave.isSuccess}
         onClick={() => {
           if (mustPreview) {
             updateDraft({ ...draft, baseCurrentVersionId: page.currentVersion?.versionId ?? null,
@@ -193,7 +201,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }:
           }
           void draftFields.handleSubmit((payload) => preview.mutate(payload))();
         }}>{mustPreview ? '采用最新版本作为编辑依据' : '预览生效'}</button>
-      <Button disabled={busy || recovery.required || (!retrying && (mustPreview || !previewData?.coverage.complete))}
+      <Button disabled={suspended || busy || recovery.required || (!retrying && (mustPreview || !previewData?.coverage.complete))}
         onClick={() => void save()}>{retrying ? '按原请求重试' : '确认保存'}</Button>
     </div>
   </Dialog>;

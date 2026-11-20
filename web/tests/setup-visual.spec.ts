@@ -1,6 +1,12 @@
+import { spawn } from 'node:child_process'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 import { expect, type Locator } from '@playwright/test'
 import { test } from './isolated-server'
-import { designEvidence, pixelCalibration } from './visual-evidence'
+import { designEvidence, pixelCalibration, variantEvidence } from './visual-evidence'
 
 // 像素总量门槛独立于 pixelmatch 的单像素色差门槛。
 const toleratedPixels = 7_000;
@@ -49,4 +55,179 @@ test('初始化页双视口与画板布局对齐，校准能够捕捉一个像�
   }
 
   expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('setup-visual-calibration.json')
+})
+
+test('初始化位置检查、非空、不可访问与云同步按正式变体双视口对照', async ({ page, service }, info) => {
+  const home = resolve(service.workspace, '..')
+  const documents = await mkdir(resolve(home, 'Documents'), { recursive: true })
+  if (!documents) throw new Error('缺少隔离 Documents')
+  const work = resolve(documents, '工作')
+  await mkdir(work)
+  await writeFile(resolve(work, 'notes.txt'), '已有文件')
+  const samples = []
+  let releaseCheck = () => {}
+  let requestArrived = () => {}
+  const heldCheck = new Promise<void>(resolve => { releaseCheck = resolve })
+  const checking = new Promise<void>(resolve => { requestArrived = resolve })
+  await page.route('**/api/setup/location-check', async route => {
+    requestArrived()
+    await heldCheck
+    await route.continue()
+  }, { times: 1 })
+  await page.goto(service.url + '/setup')
+  try {
+    await page.getByText('正在检查该位置…', { exact: true }).waitFor()
+    await checking
+    samples.push(await capture('正在检查位置'))
+  } finally {
+    releaseCheck()
+  }
+
+  await page.getByText('该位置为空，将新建规划空间', { exact: true }).waitFor()
+  const location = page.getByLabel('位置', { exact: true })
+  await location.fill('~/Documents/工作')
+  await page.getByRole('button', { name: '新建子目录 Planloom' }).waitFor()
+  await location.blur()
+  samples.push(await capture('位置非空且不是规划空间'))
+  await rm(work, { recursive: true })
+  await writeFile(work, '路径是文件')
+  await page.reload()
+  await location.fill('~/Documents/工作')
+  await page.getByText('无法访问该位置', { exact: true }).waitFor()
+  await location.blur()
+  samples.push(await capture('位置无法访问'))
+  await location.fill('~/Library/CloudStorage/Dropbox')
+  await page.getByText('该位置位于 Dropbox 同步目录', { exact: true }).waitFor()
+  await location.blur()
+  samples.push(await capture('位置在云同步目录'))
+
+  expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('setup-variant-observations.json')
+
+  async function capture(state: string) {
+    const result = []
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport)
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      const name = 'setup_变体_' + state
+      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+      const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + name + '.png', import.meta.url))
+      const screen = await page.screenshot({ animations: 'disabled' })
+      const comparison = await variantEvidence(info, name + '-' + viewport.width, screen, reference)
+      const calibration = state === '正在检查位置' ? {
+        ...await pixelCalibration(info, screen, await page.screenshot({ animations: 'disabled' }), {
+          board: name, width: viewport.width, toleratedPixels, shiftPixels: 1, reference,
+        }),
+        withinBoardTolerance: comparison.differingPixels <= toleratedPixels,
+      } : undefined
+      result.push({
+        calibration,
+        width: viewport.width,
+        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        createDisabled: await page.getByRole('button', { name: '确认创建', exact: true }).isDisabled(),
+      })
+    }
+    return { state, result }
+  }
+})
+
+test('同版本空间用正式时间和路径核对真实接入页面', async ({ page, service }, info) => {
+  await service.setClock('2026-11-01T01:12:00Z')
+  await page.goto(service.url + '/setup')
+  await page.getByRole('button', { name: '确认创建', exact: true }).click()
+  await page.waitForURL(/\/day\/2026-11-01$/)
+  await service.setClock('2026-11-17T14:40:00Z')
+  await page.goto(service.url + '/day/2026-11-17')
+  await page.getByRole('button', { name: '记录计划外活动', exact: true }).click()
+  const activity = page.getByRole('dialog', { name: '记录计划外活动' })
+  await activity.getByLabel('活动名称', { exact: true }).fill('阅读')
+  await activity.getByRole('combobox', { name: /^活动标签/ }).selectOption({ label: '用餐' })
+  await activity.getByRole('button', { name: '保存', exact: true }).click()
+  await page.getByRole('button', { name: '阅读', exact: true }).waitFor()
+
+  await service.restartUninitialized('2026-11-17T14:40:00Z')
+  await page.goto(service.url + '/setup')
+  await page.getByRole('heading', { name: '检测到已有规划空间', exact: true }).waitFor()
+  await page.getByText('初始化完成于 11月1日 09:12', { exact: true }).waitFor()
+  await page.getByText('11月17日 22:40', { exact: true }).waitFor()
+  const useExisting = page.getByRole('button', { name: '继续使用', exact: true })
+  const samples = []
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(viewport)
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+      + '/setup_变体_识别到已有规划空间.png', import.meta.url))
+    await variantEvidence(info, '已有空间-' + viewport.width, await page.screenshot({ animations: 'disabled' }), reference)
+    samples.push({
+      width: viewport.width,
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      canAdopt: await useExisting.isEnabled(),
+      containsOriginalPath: await page.getByText('~/Planloom/planloom.db', { exact: true }).count(),
+    })
+  }
+  await useExisting.click()
+  await page.waitForURL(/\/day\/2026-11-17$/)
+  await page.getByRole('button', { name: '阅读', exact: true }).waitFor()
+  expect(JSON.stringify({ samples, readAfterAdoption: await page.getByRole('button', { name: '阅读', exact: true }).count() }, null, 2) + '\n')
+    .toMatchSnapshot('setup-existing-observations.json')
+})
+
+test.describe('初始化过程的真实故障恢复画板', () => {
+  test.use({ debugSetup: true, initialClock: '2026-11-17T14:40:00Z' })
+
+  test('暂停迁移、终止和真实迁移失败在双视口保留进度与恢复入口', async ({ page, service }, info) => {
+    const listener = spawn(process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/java') : 'java', [
+      '--add-modules', 'jdk.jdi',
+      fileURLToPath(new URL('../../server/src/test/runtime/SetupCrashBreakpoint.java', import.meta.url)),
+      String(service.debugPort), 'CONCURRENT',
+    ], { stdio: ['pipe', 'pipe', 'inherit'] })
+    const messages = createInterface({ input: listener.stdout })[Symbol.asyncIterator]()
+    const samples = [];
+    try {
+      await page.goto(service.url + '/setup')
+      if ((await messages.next()).value !== 'ARMED') throw new Error('未能设置初始化测试断点')
+      await page.getByRole('button', { name: '确认创建', exact: true }).click()
+      if ((await messages.next()).value !== 'PAUSED CONCURRENT') throw new Error('未在真实迁移入口暂停')
+      await page.getByRole('heading', { name: '正在初始化规划空间', exact: true }).waitFor()
+      samples.push(await capture('正在初始化'))
+      await service.crashProcess()
+    } finally {
+      listener.stdin.end()
+      if (listener.exitCode === null && listener.signalCode === null) listener.kill()
+    }
+    await service.restartUninitialized()
+    await page.reload()
+    await page.getByRole('button', { name: '继续初始化', exact: true }).waitFor()
+    samples.push(await capture('初始化未完成（可接续）'))
+
+    const db = new DatabaseSync(resolve(service.workspace, '..', 'Planloom', 'planloom.db'))
+    try {
+      db.exec('CREATE TABLE goal (id INTEGER PRIMARY KEY)')
+      await page.getByRole('button', { name: '继续初始化', exact: true }).click()
+      await page.getByRole('button', { name: '重试', exact: true }).waitFor()
+      await page.getByText('MIGRATION_FAILED', { exact: true }).waitFor()
+      samples.push(await capture('初始化失败'))
+    } finally {
+      db.exec('DROP TABLE goal')
+      db.close()
+    }
+    await page.getByRole('button', { name: '重试', exact: true }).click()
+    await page.waitForURL(/\/day\/2026-11-17$/)
+    expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('setup-recovery-visual-observations.json')
+
+    async function capture(state: string) {
+      const rows = []
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+        await page.setViewportSize(viewport)
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+        const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+          + '/setup_变体_' + state + '.png', import.meta.url))
+        await variantEvidence(info, state + '-' + viewport.width, await page.screenshot({ animations: 'disabled' }), reference)
+        rows.push({ width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          stepStatus: await page.locator('main ol li').allTextContents() })
+      }
+      return { state, rows }
+    }
+  })
 })

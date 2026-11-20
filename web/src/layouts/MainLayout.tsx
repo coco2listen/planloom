@@ -36,11 +36,23 @@ export function MainLayout() {
   if (setupRoute) return <Outlet />;
   if (lost || (initialized === false && admitted)) {
     return (
-      <main className="setup-frame">
-        <h1 className="page-title">规划空间未初始化</h1>
-        <p>请先初始化或接入已有的规划空间。</p>
-        <Link className="button-primary" to="/setup">前往初始化</Link>
-      </main>
+      <div className="setup-shell">
+        <main className="setup-frame stack workspace-uninitialized">
+          <Brand />
+          <header className="setup-heading">
+            <h1 className="page-title">规划空间尚未初始化</h1>
+            <p className="muted">本地服务正在运行，但还没有可用的规划空间，日计划、目标与任务暂时无法读取。这不是服务异常，完成初始化后会进入今日日计划。</p>
+          </header>
+          <section className="panel workspace-status" aria-label="规划空间状态">
+            <dl>
+              <div><dt>服务地址</dt><dd>{window.location.origin}</dd></div>
+              <div><dt>状态</dt><dd>运行中 · 尚未初始化</dd></div>
+            </dl>
+            <p>之前已经初始化过时，可以在初始化页面选择原来的位置，继续使用已有数据。</p>
+          </section>
+          <Link className="button-primary workspace-setup-action" to="/setup">前往初始化</Link>
+        </main>
+      </div>
     );
   }
   if (initialized === false) return <Navigate to="/setup" replace />;

@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext } from 'react-hook-form';
@@ -37,6 +38,7 @@ export type DayForm = {
   submit: (data: DayFields, key: string) => Promise<unknown>;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   afterSave?: () => void;
+  confirmationNote?: string;
   initialError?: unknown;
   retryKey?: string;
 };
@@ -49,6 +51,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const form = useForm<DayFields>();
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const retry = useRef<{ data: DayFields; key: string; signature: string } | null>(
     action.retryKey && action.initialError instanceof TransportError && action.initialError.uncertain
@@ -139,9 +142,10 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const uncertain = error instanceof TransportError && error.uncertain;
   const draftChanged = problem?.code === 'DRAFT_CHANGED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
-  return <Dialog title={action.title} close={cancel} busy={saving}>
+  return <Dialog title={action.title} close={cancel} busy={saving}
+    initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
     <FormProvider {...form}>
-    <form className="day-dialog-form" data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
+    <form className="day-dialog-form" data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
       onChange={() => { setDirty(true); setDiscard(false); }}>
       {action.content}
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
@@ -174,12 +178,15 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       </section>}
       {segmentOverlap && <p className="day-inline-error">有未保存的修改</p>}
       <footer>
-        <button type="button" className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
+        {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
+        <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
           disabled={saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
           {saving ? '提交中…' : action.submitLabel}
         </button>
       </footer>
+      {action.confirmationNote && <button type="button" className="draft-decision-close" aria-label="关闭确认" onClick={cancel}
+        disabled={saving}><X aria-hidden size={16} /></button>}
     </form>
     </FormProvider>
   </Dialog>;

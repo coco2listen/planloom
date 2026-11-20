@@ -12,6 +12,8 @@ import type { HealthVO, PlanningSpaceVO } from '../src/api/generated/model'
 type Service = {
   url: string
   pid: number
+  debugPort?: number
+  crashProcess: () => Promise<void>
   home: string
   workspace: string
   health: () => Promise<HealthVO>
@@ -20,11 +22,11 @@ type Service = {
   readWorkspace: () => Promise<PlanningSpaceVO>
   withoutDatabase: <T>(action: () => Promise<T>) => Promise<T>
   stopProcess: () => Promise<void>
-  restartUninitialized: () => Promise<void>
+  restartUninitialized: (instant?: string) => Promise<void>
 }
 
-async function freePort() {
-  const reservation = createServer().listen(0, '127.0.0.1')
+async function freePort(requestedPort = 0) {
+  const reservation = createServer().listen(requestedPort, '127.0.0.1')
   await once(reservation, 'listening')
   const address = reservation.address()
   if (!address || typeof address === 'string') throw new Error('无法保留环回端口')
@@ -43,9 +45,11 @@ async function stop(child: ChildProcess) {
   }
 }
 
-export const test = base.extend<{ service: Service; initialClock: string }>({
+export const test = base.extend<{ visualPort: number; service: Service; initialClock: string; debugSetup: boolean }>({
+  debugSetup: [false, { option: true }],
+  visualPort: [0, { option: true }],
   initialClock: ['2026-11-19T04:00:00Z', { option: true }],
-  service: async ({ request, initialClock }, use, info) => {
+  service: async ({ request, initialClock, visualPort, debugSetup }, use, info) => {
     const jar = process.env.PLANLOOM_TEST_JAR
     if (!jar || !(await stat(resolve(jar))).isFile()) {
       throw new Error('请将 PLANLOOM_TEST_JAR 指向打包后的服务 JAR')
@@ -67,7 +71,8 @@ export const test = base.extend<{ service: Service; initialClock: string }>({
       await mkdir(home)
       await mkdir(workspace)
       const log = resolve(output, 'server.log')
-      const port = await freePort()
+      const port = await freePort(visualPort)
+      const debugPort = debugSetup ? await freePort() : undefined
       const url = 'http://127.0.0.1:' + port
       await writeFile(resolve(home, 'config.json'), JSON.stringify({ port }))
 
@@ -87,7 +92,7 @@ export const test = base.extend<{ service: Service; initialClock: string }>({
       const health = () => read<HealthVO>('/api/health')
       const children: ChildProcess[] = []
 
-      async function launch(appHome: string) {
+      async function launch(appHome: string, debug?: number) {
         const descriptor = openSync(log, 'a', 0o600)
         let child: ChildProcess
         try {
@@ -96,6 +101,7 @@ export const test = base.extend<{ service: Service; initialClock: string }>({
             '--enable-native-access=ALL-UNNAMED',
             '-Duser.home=' + directory,
             '-Duser.timezone=Asia/Shanghai',
+            ...(debug ? ['-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:' + debug] : []),
             '-jar', jarPath,
             '--spring.profiles.active=test',
           ], {
@@ -124,16 +130,21 @@ export const test = base.extend<{ service: Service; initialClock: string }>({
       }
 
       try {
-        let child = await launch(home)
+        let child = await launch(home, debugPort)
         await use({
-          url, pid: child.pid!, home, workspace, health, setClock,
+          url, pid: child.pid!, home, workspace, health, debugPort,
+          crashProcess: async () => {
+            const exited = once(child, 'exit')
+            child.kill('SIGKILL')
+            await exited
+          }, setClock,
           stopProcess: () => stop(child),
-          restartUninitialized: async () => {
+          restartUninitialized: async (instant = initialClock) => {
             await stop(child)
             const empty = await mkdir(resolve(directory, 'app-uninitialized'), { recursive: true })
             if (!empty) throw new Error('需要一个全新的隔离应用目录')
             await writeFile(resolve(empty, 'config.json'), JSON.stringify({ port }))
-            await writeFile(resolve(empty, 'test-clock.json'), JSON.stringify({ mode: 'FIXED', instant: initialClock }))
+            await writeFile(resolve(empty, 'test-clock.json'), JSON.stringify({ mode: 'FIXED', instant }))
             child = await launch(empty)
           },
           withoutDatabase: async (action) => {

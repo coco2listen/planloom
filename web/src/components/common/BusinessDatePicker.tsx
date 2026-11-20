@@ -15,12 +15,13 @@ function localDate(date: string) {
   return new TZDate(date + 'T00:00:00Z', 'UTC');
 }
 
-export function BusinessDatePicker({ value, label, today, onChange, fullWidth }: {
+export function BusinessDatePicker({ value, label, today, onChange, fullWidth, iconOnly }: {
   value: string;
   label: string;
   today?: string;
   onChange: (date: string) => void;
   fullWidth?: boolean;
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -40,8 +41,8 @@ export function BusinessDatePicker({ value, label, today, onChange, fullWidth }:
   const selected = localDate(value);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverAnchor asChild>
-      <div className="business-date-picker" data-full-width={fullWidth || undefined} data-invalid={showInvalid || undefined}>
-        <Input type="text" inputMode="numeric" spellCheck={false} autoComplete="off" maxLength={10}
+      <div className="business-date-picker" data-full-width={fullWidth || undefined} data-icon-only={iconOnly || undefined} data-invalid={showInvalid || undefined}>
+        {!iconOnly && <Input type="text" inputMode="numeric" spellCheck={false} autoComplete="off" maxLength={10}
           aria-label={label} aria-invalid={showInvalid || undefined} value={text}
           onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
           onChange={(event) => changeText(event.currentTarget.value)}
@@ -53,8 +54,8 @@ export function BusinessDatePicker({ value, label, today, onChange, fullWidth }:
               event.preventDefault();
               setDraft(undefined);
             }
-          }} />
-        {!editing && !invalid && <span className="business-date-display" aria-hidden="true">{text.replaceAll('-', '–')}</span>}
+          }} />}
+        {!iconOnly && !editing && !invalid && <span className="business-date-display" aria-hidden="true">{text.replaceAll('-', '–')}</span>}
         <PopoverTrigger asChild>
           <button type="button" aria-label="打开日期选择器"><CalendarDays aria-hidden size={16} /></button>
         </PopoverTrigger>

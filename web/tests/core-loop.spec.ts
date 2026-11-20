@@ -139,7 +139,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
 
   const target = service.url + '/day/' + nextDate
   await page.goto(target)
-  await page.getByRole('link', { name: '查看草稿' }).click()
+  await page.getByRole('link', { name: '审阅草稿' }).click()
   await page.getByRole('button', { name: '发布草稿' }).waitFor({ state: 'visible' })
   await measure('草稿', 'day-draft')
   await page.getByRole('button', { name: '发布草稿' }).click()

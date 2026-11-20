@@ -1,0 +1,32 @@
+{
+  "writes": [
+    201,
+    201
+  ],
+  "item": [
+    [
+      "LIFE",
+      "午餐",
+      "用餐",
+      30,
+      "NOT_STARTED",
+      "「用餐」标签已开启纳入计划与记录，按作息安排。"
+    ]
+  ],
+  "viewport": [
+    {
+      "width": 1440,
+      "overflow": 0,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "headerWithinBoardTolerance": true
+    },
+    {
+      "width": 1366,
+      "overflow": 0,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "headerWithinBoardTolerance": true
+    }
+  ]
+}

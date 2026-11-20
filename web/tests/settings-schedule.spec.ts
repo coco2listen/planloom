@@ -77,6 +77,7 @@ test('例外覆盖单日，解除活动标签引用，再停用并处理同名�
   const calendarDate = await dateInput.inputValue();
   await dateInput.fill(targetDate);
   await page.getByRole('button', { name: '新建作息例外' }).click();
+  await page.getByRole('dialog', { name: '新建作息例外' }).getByRole('button', { name: '继续', exact: true }).click();
   const createException = page.getByRole('dialog', { name: '新建作息例外' });
   await createException.getByLabel('例外时段 1 活动标签').selectOption(original.activityTagId);
   const covered = await waitWrite(page, 'POST', /\/schedule\/exceptions$/, () =>

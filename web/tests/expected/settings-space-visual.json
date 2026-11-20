@@ -1,0 +1,47 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "categoryFocus": true,
+    "overflow": 0,
+    "pathsDisclosure": [
+      432,
+      286,
+      84,
+      22
+    ],
+    "copyAvailable": true,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
+    "withinBoardTolerance": true
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "categoryFocus": true,
+    "overflow": 0,
+    "pathsDisclosure": [
+      395,
+      286,
+      84,
+      22
+    ],
+    "copyAvailable": true,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
+    "withinBoardTolerance": true
+  },
+  {
+    "details": [
+      "云同步检测",
+      "数据库文件",
+      "应用目录",
+      "日志目录"
+    ],
+    "cloud": 1
+  }
+]
