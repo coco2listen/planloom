@@ -103,8 +103,8 @@ class ScheduleContractTest {
         Observation stale = request(write(put(TEMPLATE), "week-stale", proposal.toString()));
         LocalDate effectiveFrom = LocalDate.parse(DATE);
         assertThat(List.of(
-                businessDays.businessDay(effectiveFrom.minusDays(1)).getScheduleConfigured(),
-                businessDays.businessDay(effectiveFrom).getScheduleConfigured()).toString())
+                businessDays.businessDay(effectiveFrom.minusDays(1)).scheduleConfigured(),
+                businessDays.businessDay(effectiveFrom).scheduleConfigured()).toString())
                 .isEqualTo("[false, true]");
         observed.add("week: " + preview.status() + "/" + saved.status() + "/" + replay.status() + "/" + stale.code()
                 + " state=" + saved.data().path("state").asString());

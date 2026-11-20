@@ -1,21 +1,20 @@
 package com.planloom.schedule.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.planloom.settings.service.BusinessDayService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.generated.model.ActivityTagCategory;
 import com.planloom.generated.model.ActivityTagRefVO;
-import com.planloom.generated.model.BusinessDayExceptionIssueKind;
-import com.planloom.generated.model.BusinessDayExceptionIssueVO;
 import com.planloom.generated.model.CoverageIssueKind;
 import com.planloom.generated.model.CoverageIssueVO;
 import com.planloom.generated.model.CoverageVO;
 import com.planloom.generated.model.EffectiveSlotVO;
-import com.planloom.generated.model.LocalDateTimeDTO;
 import com.planloom.generated.model.TimeRange;
 import com.planloom.generated.model.WeekTemplateSlotVO;
 import com.planloom.schedule.model.entity.ScheduleExceptionSlot;
 import com.planloom.schedule.model.entity.WeekTemplateSlot;
-import com.planloom.settings.service.BusinessDayService;
+import com.planloom.settings.model.enums.BusinessDayExceptionIssueKind;
+import com.planloom.settings.model.vo.BusinessDayExceptionIssueVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -200,11 +199,11 @@ class ScheduleSlots {
         if (local == null) {
             return anchor;
         }
-        return businessDays.resolve(new LocalDateTimeDTO(local).offsetMinutes(offset), zone);
+        return businessDays.resolve(local, offset, zone);
     }
 
     private static BusinessDayExceptionIssueVO issue(BusinessDayExceptionIssueKind kind, String start, String end) {
-        return new BusinessDayExceptionIssueVO(kind).start(start).end(end);
+        return new BusinessDayExceptionIssueVO(end, kind, start);
     }
 
     private static EffectiveSlotVO slot(Instant start, Instant end, ZoneId zone, boolean anchoredStart,

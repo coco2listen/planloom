@@ -21,8 +21,10 @@ import com.planloom.generated.model.*;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.schedule.mapper.*;
 import com.planloom.schedule.model.entity.*;
-import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.schedule.service.ScheduleService;
+import com.planloom.settings.model.enums.BusinessDayExceptionIssueKind;
+import com.planloom.settings.model.vo.AffectedScheduleExceptionVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Clock;
 import java.time.Duration;
@@ -187,8 +189,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             Day proposed = resolver.apply(date);
             ScheduleSlots.Resolution checked = slots.resolveException(entries, proposed, refs);
             facts.add(new ExceptionPreviewFacts(exception.getId(), proposed, revisionSlots(entries)));
-            output.add(new AffectedScheduleExceptionVO(exception.getId().toString(), date,
-                    checked.issues().isEmpty(), checked.issues()));
+            output.add(new AffectedScheduleExceptionVO(date, checked.issues(), exception.getId().toString(),
+                    checked.issues().isEmpty()));
         }
         return new ExceptionImpact(output, audit.previewBasis("businessDayExceptionImpact", facts));
     }
@@ -1141,14 +1143,14 @@ public class ScheduleServiceImpl implements ScheduleService {
     private ScheduleSlots.Resolution validateException(List<ScheduleExceptionSlot> entries, Day day,
             LongFunction<ActivityTagRefVO> refs) {
         ScheduleSlots.Resolution checked = slots.resolveException(entries, day, refs);
-        if (checked.issues().stream().anyMatch(issue -> issue.getKind() == BusinessDayExceptionIssueKind.INVALID_OFFSET)) {
+        if (checked.issues().stream().anyMatch(issue -> issue.kind() == BusinessDayExceptionIssueKind.INVALID_OFFSET)) {
             throw new BusinessException(UNPROCESSABLE_ENTITY, INVALID_LOCAL_TIME, "作息例外含无效的本地时刻或偏移");
         }
         if (!checked.issues().isEmpty()) {
             List<CoverageIssueVO> diagnostics = checked.issues().stream().map(issue -> new CoverageIssueVO(
-                    issue.getKind() == BusinessDayExceptionIssueKind.OVERLAP ? CoverageIssueKind.OVERLAP : CoverageIssueKind.GAP,
-                    Objects.toString(issue.getStart(), day.start().atZone(day.zone()).toLocalDateTime().toString()),
-                    Objects.toString(issue.getEnd(), day.end().atZone(day.zone()).toLocalDateTime().toString()))
+                    issue.kind() == BusinessDayExceptionIssueKind.OVERLAP ? CoverageIssueKind.OVERLAP : CoverageIssueKind.GAP,
+                    Objects.toString(issue.start(), day.start().atZone(day.zone()).toLocalDateTime().toString()),
+                    Objects.toString(issue.end(), day.end().atZone(day.zone()).toLocalDateTime().toString()))
                     .businessDate(day.date())).toList();
             throw coverageFailure(diagnostics);
         }

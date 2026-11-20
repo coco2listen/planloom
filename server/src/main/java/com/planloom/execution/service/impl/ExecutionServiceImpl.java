@@ -3,6 +3,7 @@ package com.planloom.execution.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
@@ -14,7 +15,6 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.SegmentConflict;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.exception.VersionConflictField;
-import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.PlanItemExecutionMapper;
@@ -24,13 +24,14 @@ import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.entity.UnplannedActivity;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.generated.model.*;
-import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -439,7 +440,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (record.getEndedAt() != null || record.getVoidedAt() != null) {
                 throw timerConflict(RUNNING_TIMER_CHANGED, running());
             }
-            Instant end = request.getEndedAt() == null ? now : days.resolve(request.getEndedAt(),
+            Instant end = request.getEndedAt() == null ? now : resolve(request.getEndedAt(),
                     days.day(LocalDate.parse(record.getBusinessDate())).zone());
             Change change = new Change(
                     "endedAt",
@@ -491,9 +492,9 @@ public class ExecutionServiceImpl implements ExecutionService {
                 throw timerConflict(TIMER_RUNNING, record);
             }
             Day day = days.day(LocalDate.parse(record.getBusinessDate()));
-            Instant start = keepOriginalPrecision(days.resolve(request.getTimeRange().getStart(), day.zone()),
+            Instant start = keepOriginalPrecision(resolve(request.getTimeRange().getStart(), day.zone()),
                     record.getStartedAt());
-            Instant end = keepOriginalPrecision(days.resolve(request.getTimeRange().getEnd(), day.zone()),
+            Instant end = keepOriginalPrecision(resolve(request.getTimeRange().getEnd(), day.zone()),
                     record.getEndedAt());
             SegmentRange range = validateRange(start, end, day, now);
             Change change = new Change("timeRange",
@@ -966,10 +967,14 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
+    private Instant resolve(LocalDateTimeDTO value, ZoneId zone) {
+        return days.resolve(value.getLocal(), value.getOffsetMinutes().orElse(null), zone);
+    }
+
     private SegmentRange resolve(TimeRangeDTO request, Day day, Instant now) {
         return validateRange(
-                days.resolve(request.getStart(), day.zone()),
-                days.resolve(request.getEnd(), day.zone()),
+                resolve(request.getStart(), day.zone()),
+                resolve(request.getEnd(), day.zone()),
                 day,
                 now);
     }

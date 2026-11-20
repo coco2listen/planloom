@@ -11,26 +11,26 @@ import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.UnplannedActivity;
-import com.planloom.generated.model.AffectedScheduleExceptionVO;
-import com.planloom.generated.model.BusinessDayChangeBlockReason;
-import com.planloom.generated.model.BusinessDayChangeDelayReason;
-import com.planloom.generated.model.BusinessDayChangeDelayVO;
-import com.planloom.generated.model.BusinessDayChangePreviewVO;
-import com.planloom.generated.model.BusinessDayConfigVO;
-import com.planloom.generated.model.BusinessDayFixingKind;
-import com.planloom.generated.model.BusinessDayIntervalVO;
-import com.planloom.generated.model.BusinessDaySettingsAction;
-import com.planloom.generated.model.BusinessDaySettingsBlockReason;
-import com.planloom.generated.model.BusinessDaySettingsBlockedActionVO;
-import com.planloom.generated.model.BusinessDaySettingsVO;
-import com.planloom.generated.model.PreviewBusinessDayChangeDTO;
-import com.planloom.generated.model.ProposedBusinessDayConfigVO;
-import com.planloom.generated.model.UpdateBusinessDaySettingsDTO;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
+import com.planloom.settings.model.dto.PreviewBusinessDayChangeDTO;
+import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
 import com.planloom.settings.model.entity.DayBoundarySetting;
+import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
+import com.planloom.settings.model.enums.BusinessDayChangeDelayReason;
+import com.planloom.settings.model.enums.BusinessDayFixingKind;
+import com.planloom.settings.model.enums.BusinessDaySettingsAction;
+import com.planloom.settings.model.enums.BusinessDaySettingsBlockReason;
+import com.planloom.settings.model.vo.AffectedScheduleExceptionVO;
+import com.planloom.settings.model.vo.BusinessDayChangeDelayVO;
+import com.planloom.settings.model.vo.BusinessDayChangePreviewVO;
+import com.planloom.settings.model.vo.BusinessDayConfigVO;
+import com.planloom.settings.model.vo.BusinessDayIntervalVO;
+import com.planloom.settings.model.vo.BusinessDaySettingsBlockedActionVO;
+import com.planloom.settings.model.vo.BusinessDaySettingsVO;
+import com.planloom.settings.model.vo.ProposedBusinessDayConfigVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDaySettingsService;
 import java.time.Clock;
@@ -98,14 +98,14 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 ? List.of(new BusinessDaySettingsBlockedActionVO(
                         BusinessDaySettingsAction.CHANGE, BusinessDaySettingsBlockReason.SCHEDULED_CHANGE_EXISTS))
                 : List.<BusinessDaySettingsBlockedActionVO>of();
-        return new BusinessDaySettingsVO(view(current, now), scheduled == null ? null : view(scheduled, now),
-                configs.stream().map(config -> view(config, now)).toList(),
-                interval(businessDays.day(today)), interval(businessDays.day(today.plusDays(1))), allowed, blocked);
+        return new BusinessDaySettingsVO(allowed, blocked, view(current, now),
+                interval(businessDays.day(today)), configs.stream().map(config -> view(config, now)).toList(),
+                interval(businessDays.day(today.plusDays(1))), scheduled == null ? null : view(scheduled, now));
     }
 
     @Override
     public BusinessDayChangePreviewVO preview(PreviewBusinessDayChangeDTO request) {
-        return preview(request.getBoundaryTime(), request.getZoneId(), clock.instant());
+        return preview(request.boundaryTime(), request.zoneId(), clock.instant());
     }
 
     private BusinessDayChangePreviewVO preview(String boundary, String zoneId, Instant now) {
@@ -127,7 +127,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
 
         LocalDate effectiveDate = today.plusDays(1);
-        BusinessDayChangeDelayVO delay = new BusinessDayChangeDelayVO(BusinessDayChangeDelayReason.CURRENT_DAY_STARTED);
+        BusinessDayChangeDelayVO delay = new BusinessDayChangeDelayVO(null, null, BusinessDayChangeDelayReason.CURRENT_DAY_STARTED);
         LocalDate lastDate = businessDays.lastFixedDate();
         if (lastDate != null && !lastDate.isBefore(effectiveDate)) {
             effectiveDate = lastDate.plusDays(1);
@@ -148,11 +148,10 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             if (passes.exists(Wrappers.<ReviewPass>query().eq("completion_business_date", date))) {
                 kinds.add(BusinessDayFixingKind.REVIEW_PASS);
             }
-            delay = new BusinessDayChangeDelayVO(BusinessDayChangeDelayReason.BUSINESS_DAY_FIXED)
-                    .lastFixedDate(lastDate).fixedBy(kinds);
+            delay = new BusinessDayChangeDelayVO(kinds, lastDate, BusinessDayChangeDelayReason.BUSINESS_DAY_FIXED);
         }
 
-        ProposedBusinessDayConfigVO proposed = new ProposedBusinessDayConfigVO(boundary, zoneId, display(zoneId, now));
+        ProposedBusinessDayConfigVO proposed = new ProposedBusinessDayConfigVO(boundary, display(zoneId, now), zoneId);
         DayBoundarySetting row = new DayBoundarySetting();
         row.setId(0L);
         row.setBoundaryTime(boundary);
@@ -167,7 +166,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         String exceptionBasis = "";
         try {
             transition = interval(BusinessDayServiceImpl.calculated(candidate, proposedSettings));
-            if (!transition.getStartAt().toInstant().isAfter(now)) {
+            if (!transition.startAt().toInstant().isAfter(now)) {
                 reasons.add(BusinessDayChangeBlockReason.INVALID_INTERVAL);
             }
             ScheduleService.ExceptionImpact evaluated = schedule.previewExceptions(candidate,
@@ -179,7 +178,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 reasons.add(BusinessDayChangeBlockReason.INVALID_INTERVAL);
             }
         }
-        if (affected.stream().anyMatch(exception -> !exception.getValid())) {
+        if (affected.stream().anyMatch(exception -> !exception.valid())) {
             reasons.add(BusinessDayChangeBlockReason.SCHEDULE_EXCEPTION_INVALID);
         }
         boolean applicable = reasons.isEmpty();
@@ -195,14 +194,8 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 exceptionBasis,
                 transition == null ? "" : transition));
         return new BusinessDayChangePreviewVO(
-                currentVO,
-                proposed,
-                applicable,
-                applicable ? candidate : null,
-                applicable ? transition : null,
-                affected,
-                reasons,
-                basis).delay(delay);
+                affected, applicable, reasons, currentVO, delay, applicable ? candidate : null,
+                basis, proposed, applicable ? transition : null);
     }
 
     @Override
@@ -214,22 +207,22 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             return replay.body();
         }
         BusinessDaySettingsVO current = read(false, now);
-        BusinessDayConfigVO scheduled = current.getScheduled().orElse(null);
+        BusinessDayConfigVO scheduled = current.scheduled();
         if (scheduled != null) {
             throw new BusinessException(CONFLICT, BUSINESS_DAY_CHANGE_SCHEDULED, "已有待生效的业务日期设置",
                     problem -> problem.setScheduledBusinessDayConfig(scheduled));
         }
-        BusinessDayChangePreviewVO preview = preview(request.getBoundaryTime(), request.getZoneId(), now);
-        if (!preview.getPreviewBasis().equals(request.getPreviewBasis())) {
+        BusinessDayChangePreviewVO preview = preview(request.boundaryTime(), request.zoneId(), now);
+        if (!preview.previewBasis().equals(request.previewBasis())) {
             throw new BusinessException(CONFLICT, PREVIEW_OUTDATED, "请重新预览业务日期设置");
         }
-        if (!preview.getApplicable()) {
+        if (!preview.applicable()) {
             throw new BusinessException(UNPROCESSABLE_ENTITY, BUSINESS_DAY_CHANGE_INVALID, "无法应用业务日期设置",
-                    problem -> problem.setBusinessDayChangeBlockingReasons(preview.getBlockingReasons()));
+                    problem -> problem.setBusinessDayChangeBlockingReasons(preview.blockingReasons()));
         }
         long operation = audit.operation(UPDATE, false, now);
-        long setting = insertSetting(preview.getEffectiveFromDate().orElseThrow(), request.getZoneId(),
-                request.getBoundaryTime(), operation, now);
+        long setting = insertSetting(preview.effectiveFromDate(), request.zoneId(),
+                request.boundaryTime(), operation, now);
         audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", setting, operation, now);
         return read(false, now);
     }
@@ -251,14 +244,13 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     }
 
     private static BusinessDayIntervalVO interval(Day day) {
-        return new BusinessDayIntervalVO(day.date(), day.start().atZone(day.zone()).toOffsetDateTime(),
-                day.end().atZone(day.zone()).toOffsetDateTime(),
-                Math.toIntExact(Duration.between(day.start(), day.end()).toMinutes()));
+        return new BusinessDayIntervalVO(day.date(), Math.toIntExact(Duration.between(day.start(), day.end()).toMinutes()),
+                day.end().atZone(day.zone()).toOffsetDateTime(), day.start().atZone(day.zone()).toOffsetDateTime());
     }
 
     private static BusinessDayConfigVO view(DayBoundarySetting row, Instant now) {
-        return new BusinessDayConfigVO(row.getBoundaryTime(), row.getZoneId(), display(row.getZoneId(), now),
-                LocalDate.parse(row.getEffectiveFromDate()));
+        return new BusinessDayConfigVO(row.getBoundaryTime(), LocalDate.parse(row.getEffectiveFromDate()),
+                display(row.getZoneId(), now), row.getZoneId());
     }
 
     private static String display(String id, Instant now) {

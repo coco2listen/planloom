@@ -5,28 +5,29 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.config.LocalEnvironment;
 import com.planloom.config.RoutingDataSource;
-import com.planloom.generated.model.CloudSyncProvider;
-import com.planloom.generated.model.CloudSyncState;
-import com.planloom.generated.model.CloudSyncVO;
-import com.planloom.generated.model.ExistingPlanningSpaceVO;
-import com.planloom.generated.model.InterruptedSetupVO;
-import com.planloom.generated.model.LocalPath;
-import com.planloom.generated.model.PlanningSpaceVO;
-import com.planloom.generated.model.SchemaCompatibility;
-import com.planloom.generated.model.SetupDefaultsVO;
-import com.planloom.generated.model.SetupFailureCode;
-import com.planloom.generated.model.SetupFailureVO;
-import com.planloom.generated.model.SetupKind;
-import com.planloom.generated.model.SetupLocationCheckVO;
-import com.planloom.generated.model.SetupLocationInaccessibleReason;
-import com.planloom.generated.model.SetupLocationStatus;
-import com.planloom.generated.model.SetupStateVO;
-import com.planloom.generated.model.SetupStatus;
-import com.planloom.generated.model.SetupStep;
-import com.planloom.generated.model.SetupStepState;
-import com.planloom.generated.model.SetupStepVO;
-import com.planloom.generated.model.StartSetupDTO;
-import com.planloom.generated.model.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.model.dto.StartSetupDTO;
+import com.planloom.setup.model.dto.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.model.enums.CloudSyncProvider;
+import com.planloom.setup.model.enums.CloudSyncState;
+import com.planloom.setup.model.enums.LocalPath;
+import com.planloom.setup.model.enums.SchemaCompatibility;
+import com.planloom.setup.model.enums.SetupDefaultBoundaryTime;
+import com.planloom.setup.model.enums.SetupFailureCode;
+import com.planloom.setup.model.enums.SetupKind;
+import com.planloom.setup.model.enums.SetupLocationInaccessibleReason;
+import com.planloom.setup.model.enums.SetupLocationStatus;
+import com.planloom.setup.model.enums.SetupStatus;
+import com.planloom.setup.model.enums.SetupStep;
+import com.planloom.setup.model.enums.SetupStepState;
+import com.planloom.setup.model.vo.CloudSyncVO;
+import com.planloom.setup.model.vo.ExistingPlanningSpaceVO;
+import com.planloom.setup.model.vo.InterruptedSetupVO;
+import com.planloom.setup.model.vo.PlanningSpaceVO;
+import com.planloom.setup.model.vo.SetupDefaultsVO;
+import com.planloom.setup.model.vo.SetupFailureVO;
+import com.planloom.setup.model.vo.SetupLocationCheckVO;
+import com.planloom.setup.model.vo.SetupStateVO;
+import com.planloom.setup.model.vo.SetupStepVO;
 import com.planloom.setup.service.SetupService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -119,12 +120,12 @@ public class SetupServiceImpl implements SetupService {
             } else {
                 status = SetupStatus.FAILED;
                 stepIndex = 2;
-                failure = new SetupFailureVO(SetupStep.MIGRATE_SCHEMA, SetupFailureCode.INTEGRITY_CHECK_FAILED);
+                failure = new SetupFailureVO(SetupFailureCode.INTEGRITY_CHECK_FAILED, null, null, SetupStep.MIGRATE_SCHEMA);
             }
         } catch (IOException | SQLException | RuntimeException e) {
             status = SetupStatus.FAILED;
             stepIndex = 2;
-            failure = new SetupFailureVO(SetupStep.MIGRATE_SCHEMA, SetupFailureCode.INTEGRITY_CHECK_FAILED);
+            failure = new SetupFailureVO(SetupFailureCode.INTEGRITY_CHECK_FAILED, null, null, SetupStep.MIGRATE_SCHEMA);
         }
     }
 
@@ -144,18 +145,16 @@ public class SetupServiceImpl implements SetupService {
     @Override
     public synchronized SetupStateVO state() {
         SetupDefaultsVO defaults = new SetupDefaultsVO(
-                localPath(USER_HOME.resolve("Planloom")),
+                SetupDefaultBoundaryTime.DEFAULT,
                 ZoneId.systemDefault().getId(),
-                SetupDefaultsVO.BoundaryTimeEnum._04_00);
-        List<SetupStepVO> steps = attempt == null ? List.<SetupStepVO>of() : steps(status, stepIndex);
-        SetupStateVO state = new SetupStateVO(status, steps, defaults);
+                localPath(USER_HOME.resolve("Planloom")));
         if (attempt != null) {
-            state.kind(SetupKind.CREATE).name(attempt.name()).location(localPath(Path.of(attempt.location())))
-                    .startedAt(utc(attempt.startedAt())).lastAttemptAt(utc(attempt.lastAttemptAt()));
-        } else if (workspace != null) {
-            state.name(workspaceName).location(localPath(workspace));
+            return new SetupStateVO(defaults, failure, SetupKind.CREATE, utc(attempt.lastAttemptAt()),
+                    localPath(Path.of(attempt.location())), attempt.name(), utc(attempt.startedAt()),
+                    status, steps(status, stepIndex));
         }
-        return state.failure(failure);
+        return new SetupStateVO(defaults, failure, null, null, workspace == null ? null : localPath(workspace),
+                workspace == null ? null : workspaceName, null, status, List.of());
     }
 
     @Override
@@ -167,14 +166,14 @@ public class SetupServiceImpl implements SetupService {
     @Override
     public synchronized SetupStateVO start(StartSetupDTO request) {
         ensureNotInitialized();
-        Path path = normalize(request.getLocation());
-        String name = request.getName().strip();
+        Path path = normalize(request.location());
+        String name = request.name().strip();
         if (name.isEmpty()) {
             throw invalid("name", "规划空间名称不能为空");
         }
         ZoneId zone;
         try {
-            zone = ZoneId.of(request.getZoneId());
+            zone = ZoneId.of(request.zoneId());
             if (!ZoneId.getAvailableZoneIds().contains(zone.getId())) {
                 throw invalid("zoneId", "请选择有效的业务时区");
             }
@@ -182,19 +181,19 @@ public class SetupServiceImpl implements SetupService {
             throw invalid("zoneId", "请选择有效的业务时区");
         }
         if (status == SetupStatus.IN_PROGRESS) {
-            if (attempt.sameParameters(path, name, zone.getId(), request.getBoundaryTime())) {
+            if (attempt.sameParameters(path, name, zone.getId(), request.boundaryTime())) {
                 return state();
             }
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
         SetupLocationCheckVO check = inspect(path);
-        if (check.getStatus() != SetupLocationStatus.EMPTY) {
+        if (check.status() != SetupLocationStatus.EMPTY) {
             throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
         }
         Instant now = clock.instant();
         return launch(
                 path,
-                new Attempt(path.toString(), name, zone.getId(), request.getBoundaryTime(), now, now),
+                new Attempt(path.toString(), name, zone.getId(), request.boundaryTime(), now, now),
                 false);
     }
 
@@ -209,12 +208,12 @@ public class SetupServiceImpl implements SetupService {
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
         SetupLocationCheckVO check = inspect(path);
-        if (check.getStatus() == SetupLocationStatus.EXISTING_SPACE) {
+        if (check.status() == SetupLocationStatus.EXISTING_SPACE) {
             return adopt(path, check);
         }
-        Attempt recorded = check.getStatus() == SetupLocationStatus.INTERRUPTED_SETUP ? tryReadAttempt(path) : null;
+        Attempt recorded = check.status() == SetupLocationStatus.INTERRUPTED_SETUP ? tryReadAttempt(path) : null;
         if (recorded == null && attempt != null && path.toString().equals(attempt.location())
-                && check.getStatus() == SetupLocationStatus.EMPTY) {
+                && check.status() == SetupLocationStatus.EMPTY) {
             recorded = attempt;
         }
         if (recorded == null || !recorded.location().equals(path.toString())) {
@@ -233,24 +232,24 @@ public class SetupServiceImpl implements SetupService {
         if (status == SetupStatus.IN_PROGRESS) {
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
-        Path path = normalize(request.getLocation());
+        Path path = normalize(request.location());
         SetupLocationCheckVO check = inspect(path);
-        if (check.getStatus() != SetupLocationStatus.EXISTING_SPACE || request.getConfirmedUpgrade() != null) {
+        if (check.status() != SetupLocationStatus.EXISTING_SPACE || request.confirmedUpgrade() != null) {
             throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
         }
         return adopt(path, check);
     }
 
     private SetupStateVO adopt(Path path, SetupLocationCheckVO check) {
-        ExistingPlanningSpaceVO existing = check.getExistingSpace();
-        if (existing.getSchemaCompatibility() != SchemaCompatibility.CURRENT) {
+        ExistingPlanningSpaceVO existing = check.existingSpace();
+        if (existing.schemaCompatibility() != SchemaCompatibility.CURRENT) {
             throw locationError(ProblemCode.PLANNING_SPACE_INCOMPATIBLE, "规划空间结构与当前应用不兼容", check);
         }
         try {
-            environment.remember(path, existing.getName());
+            environment.remember(path, existing.name());
             database.activate(path.resolve(WorkspaceDatabase.DATABASE_NAME));
             workspace = path;
-            workspaceName = existing.getName();
+            workspaceName = existing.name();
             attempt = tryReadAttempt(path);
             status = SetupStatus.COMPLETED;
             stepIndex = CREATE_STEPS.size();
@@ -267,12 +266,12 @@ public class SetupServiceImpl implements SetupService {
             throw conflict(ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
         }
         return new PlanningSpaceVO(
-                workspaceName,
-                localPath(workspace),
-                localPath(workspace.resolve(WorkspaceDatabase.DATABASE_NAME)),
                 localPath(environment.home()),
+                cloud(workspace),
+                localPath(workspace.resolve(WorkspaceDatabase.DATABASE_NAME)),
+                localPath(workspace),
                 localPath(environment.logDirectory()),
-                cloud(workspace));
+                workspaceName);
     }
 
     private SetupStateVO launch(Path path, Attempt parameters, boolean resume) {
@@ -297,10 +296,10 @@ public class SetupServiceImpl implements SetupService {
         try {
             SetupLocationCheckVO location = inspect(path);
             Attempt recorded = tryReadAttempt(path);
-            if (location.getStatus() == SetupLocationStatus.EMPTY) {
+            if (location.status() == SetupLocationStatus.EMPTY) {
                 step(1);
                 Files.createDirectories(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
-                if (inspect(path).getStatus() != SetupLocationStatus.EMPTY) {
+                if (inspect(path).status() != SetupLocationStatus.EMPTY) {
                     throw new LocationChanged();
                 }
                 Files.write(path.resolve(ATTEMPT_FILE), json.writeValueAsBytes(parameters),
@@ -311,7 +310,7 @@ public class SetupServiceImpl implements SetupService {
                     parameters.name(),
                     parameters.zoneId(),
                     parameters.boundaryTime())
-                    || location.getStatus() != SetupLocationStatus.INTERRUPTED_SETUP) {
+                    || location.status() != SetupLocationStatus.INTERRUPTED_SETUP) {
                 throw new LocationChanged();
             } else {
                 saveAttempt(path.resolve(ATTEMPT_FILE), parameters);
@@ -345,7 +344,7 @@ public class SetupServiceImpl implements SetupService {
                     case AccessDeniedException ignored -> SetupFailureCode.PERMISSION_DENIED;
                     default -> stepIndex == 2 ? SetupFailureCode.MIGRATION_FAILED : SetupFailureCode.IO_ERROR;
                 };
-                failure = new SetupFailureVO(CREATE_STEPS.get(stepIndex), code);
+                failure = new SetupFailureVO(code, null, null, CREATE_STEPS.get(stepIndex));
             }
         }
     }
@@ -355,54 +354,59 @@ public class SetupServiceImpl implements SetupService {
     }
 
     private SetupLocationCheckVO inspect(Path path) {
-        SetupLocationCheckVO view = new SetupLocationCheckVO(localPath(path), SetupLocationStatus.EMPTY, cloud(path));
+        LocalPath location = localPath(path);
+        CloudSyncVO cloudSync = cloud(path);
+        SetupLocationCheckVO empty = new SetupLocationCheckVO(
+                cloudSync, null, null, null, location, SetupLocationStatus.EMPTY, null);
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(path)) {
-            return inaccessible(view, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
+            return inaccessible(location, cloudSync, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
         }
         Path ancestor = path;
         while (ancestor != null && !Files.exists(ancestor, LinkOption.NOFOLLOW_LINKS)) {
             ancestor = ancestor.getParent();
         }
         if (ancestor == null || !Files.isDirectory(ancestor)) {
-            return inaccessible(view, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
+            return inaccessible(location, cloudSync, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
         }
         if (!Files.isReadable(ancestor) || !Files.isWritable(ancestor) || !Files.isExecutable(ancestor)) {
-            return inaccessible(view, SetupLocationInaccessibleReason.PERMISSION_DENIED);
+            return inaccessible(location, cloudSync, SetupLocationInaccessibleReason.PERMISSION_DENIED);
         }
         if (!path.equals(ancestor)) {
-            return view;
+            return empty;
         }
         try (Stream<Path> entries = Files.list(path)) {
             if (entries.findAny().isEmpty()) {
-                return view;
+                return empty;
             }
         } catch (AccessDeniedException e) {
-            return inaccessible(view, SetupLocationInaccessibleReason.PERMISSION_DENIED);
+            return inaccessible(location, cloudSync, SetupLocationInaccessibleReason.PERMISSION_DENIED);
         } catch (IOException e) {
-            return inaccessible(view, SetupLocationInaccessibleReason.IO_ERROR);
+            return inaccessible(location, cloudSync, SetupLocationInaccessibleReason.IO_ERROR);
         }
         Path file = path.resolve(WorkspaceDatabase.DATABASE_NAME);
         WorkspaceDatabase.Inspection found = safeInspect(file);
         if (found != null) {
             ExistingPlanningSpaceVO existing = new ExistingPlanningSpaceVO(
-                    found.name(),
+                    WorkspaceDatabase.SCHEMA_VERSION,
                     localPath(file),
-                    utc(Instant.ofEpochMilli(found.completedAt())),
                     found.lastUsedAt() == null ? null : utc(Instant.ofEpochMilli(found.lastUsedAt())),
+                    found.name(),
                     found.compatibility(),
                     found.version(),
-                    WorkspaceDatabase.SCHEMA_VERSION);
-            return view.status(SetupLocationStatus.EXISTING_SPACE).existingSpace(existing);
+                    utc(Instant.ofEpochMilli(found.completedAt())));
+            return new SetupLocationCheckVO(
+                    cloudSync, existing, null, null, location, SetupLocationStatus.EXISTING_SPACE, null);
         }
         Attempt stored = tryReadAttempt(path);
         if (stored != null && stored.location().equals(path.toString())) {
-            return view.status(SetupLocationStatus.INTERRUPTED_SETUP).interruptedSetup(new InterruptedSetupVO(
-                    stored.name(),
-                    SetupKind.CREATE,
-                    steps(SetupStatus.INTERRUPTED, progress(path)),
-                    utc(stored.lastAttemptAt())));
+            InterruptedSetupVO interrupted = new InterruptedSetupVO(
+                    SetupKind.CREATE, utc(stored.lastAttemptAt()), stored.name(),
+                    steps(SetupStatus.INTERRUPTED, progress(path)));
+            return new SetupLocationCheckVO(
+                    cloudSync, null, null, interrupted, location, SetupLocationStatus.INTERRUPTED_SETUP, null);
         }
-        return view.status(SetupLocationStatus.NOT_PLANNING_SPACE).suggestedSubdirectory(localPath(path.resolve("Planloom")));
+        return new SetupLocationCheckVO(cloudSync, null, null, null, location, SetupLocationStatus.NOT_PLANNING_SPACE,
+                localPath(path.resolve("Planloom")));
     }
 
     private WorkspaceDatabase.Inspection safeInspect(Path file) {
@@ -429,7 +433,7 @@ public class SetupServiceImpl implements SetupService {
                 case COMPLETED -> SetupStepState.DONE;
                 case NOT_STARTED -> SetupStepState.PENDING;
             };
-            return new SetupStepVO(CREATE_STEPS.get(index), state);
+            return new SetupStepVO(state, CREATE_STEPS.get(index));
         }).toList();
     }
 
@@ -502,12 +506,12 @@ public class SetupServiceImpl implements SetupService {
 
     private static LocalPath localPath(Path path) {
         String display = path.startsWith(USER_HOME) ? "~" + (path.equals(USER_HOME) ? "" : "/" + USER_HOME.relativize(path)) : path.toString();
-        return new LocalPath(path.toString(), display);
+        return new LocalPath(display, path.toString());
     }
 
     private static CloudSyncVO cloud(Path path) {
         if (path.startsWith(USER_HOME.resolve("Library/Mobile Documents"))) {
-            return new CloudSyncVO(CloudSyncState.SYNCED).provider(CloudSyncProvider.ICLOUD_DRIVE);
+            return new CloudSyncVO(CloudSyncProvider.ICLOUD_DRIVE, CloudSyncState.SYNCED);
         }
         Path storage = USER_HOME.resolve("Library/CloudStorage");
         if (path.startsWith(storage) && !path.equals(storage)) {
@@ -519,16 +523,17 @@ public class SetupServiceImpl implements SetupService {
                 case "box" -> CloudSyncProvider.BOX;
                 default -> CloudSyncProvider.OTHER;
             };
-            return new CloudSyncVO(CloudSyncState.SYNCED).provider(provider);
+            return new CloudSyncVO(provider, CloudSyncState.SYNCED);
         }
         if (path.startsWith(USER_HOME.resolve("Desktop")) || path.startsWith(USER_HOME.resolve("Documents"))) {
-            return new CloudSyncVO(CloudSyncState.POSSIBLY_SYNCED).provider(CloudSyncProvider.ICLOUD_DRIVE);
+            return new CloudSyncVO(CloudSyncProvider.ICLOUD_DRIVE, CloudSyncState.POSSIBLY_SYNCED);
         }
-        return new CloudSyncVO(CloudSyncState.NONE);
+        return new CloudSyncVO(null, CloudSyncState.NONE);
     }
 
-    private static SetupLocationCheckVO inaccessible(SetupLocationCheckVO check, SetupLocationInaccessibleReason reason) {
-        return check.status(SetupLocationStatus.INACCESSIBLE).inaccessibleReason(reason);
+    private static SetupLocationCheckVO inaccessible(
+            LocalPath location, CloudSyncVO cloudSync, SetupLocationInaccessibleReason reason) {
+        return new SetupLocationCheckVO(cloudSync, null, reason, null, location, SetupLocationStatus.INACCESSIBLE, null);
     }
 
     private static OffsetDateTime utc(Instant instant) { return instant.atOffset(ZoneOffset.UTC); }

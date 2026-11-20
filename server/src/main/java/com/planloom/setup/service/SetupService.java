@@ -1,10 +1,10 @@
 package com.planloom.setup.service;
 
-import com.planloom.generated.model.PlanningSpaceVO;
-import com.planloom.generated.model.SetupLocationCheckVO;
-import com.planloom.generated.model.SetupStateVO;
-import com.planloom.generated.model.StartSetupDTO;
-import com.planloom.generated.model.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.model.dto.StartSetupDTO;
+import com.planloom.setup.model.dto.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.model.vo.PlanningSpaceVO;
+import com.planloom.setup.model.vo.SetupLocationCheckVO;
+import com.planloom.setup.model.vo.SetupStateVO;
 
 public interface SetupService {
     public SetupStateVO state();

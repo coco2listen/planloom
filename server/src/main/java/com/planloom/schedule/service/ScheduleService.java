@@ -2,6 +2,7 @@ package com.planloom.schedule.service;
 
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.generated.model.*;
+import com.planloom.settings.model.vo.AffectedScheduleExceptionVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Instant;
 import java.time.LocalDate;
