@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
 import java.util.List;
+import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -31,7 +32,9 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
     public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);
     public List<Long> draftItemIdentities(@Param("draft") long draft);
-    public String historicalTitle(@Param("id") long id);
+    public record ItemTitle(long id, String title) {}
+
+    public List<ItemTitle> historicalTitles(@Param("ids") Set<Long> ids);
     public Long rejectionOperation(@Param("id") long id);
 
 }

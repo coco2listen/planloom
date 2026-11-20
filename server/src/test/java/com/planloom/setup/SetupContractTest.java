@@ -112,6 +112,13 @@ class SetupContractTest {
         MvcResult day = validate(get("/api/app-shell"), validator);
         observations.add("current date: " + body(day).path("data").path("currentBusinessDate").asText());
 
+        MvcResult missingQuery = validate(get("/api/schedule/effective"), validator);
+        MvcResult missingKey = validate(write("/api/activity-tags", "{}"), validator);
+        observations.add("response media: " + planningSpace.getResponse().getContentType()
+                + "/" + missingQuery.getResponse().getContentType());
+        observeProblem("missing query", missingQuery, observations);
+        observeProblem("missing header", missingKey, observations);
+
         observeProblem("later slice route", perform(get("/api/settings/runtime")), observations);
 
         try (InputStream expectation = new ClassPathResource("expect/setup-contract.snap").getInputStream()) {

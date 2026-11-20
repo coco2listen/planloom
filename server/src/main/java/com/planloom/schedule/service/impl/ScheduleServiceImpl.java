@@ -33,6 +33,7 @@ import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -164,10 +165,11 @@ public class ScheduleServiceImpl implements ScheduleService {
     public ExceptionImpact previewExceptions(LocalDate from, Function<LocalDate, Day> resolver) {
         List<ScheduleException> affected = exceptions.selectList(Wrappers.<ScheduleException>query()
                 .ge("business_date", from.toString()).orderByAsc("business_date"));
-        LongFunction<ActivityTagRefVO> refs = tagReferences();
         ArrayList<AffectedScheduleExceptionVO> output = new ArrayList<>();
         ArrayList<ExceptionPreviewFacts> facts = new ArrayList<>();
         Map<Long, List<ScheduleExceptionSlot>> byException = slotsByException(affected);
+        LongFunction<ActivityTagRefVO> refs = tagReferences(byException.values().stream()
+                .flatMap(List::stream).map(ScheduleExceptionSlot::getActivityTagId).collect(Collectors.toSet()))::get;
         for (ScheduleException exception : affected) {
             LocalDate date = LocalDate.parse(exception.getBusinessDate());
             List<ScheduleExceptionSlot> entries = byException.getOrDefault(exception.getId(), List.of());
@@ -214,7 +216,13 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Transactional
     public Replay<ActivityTagVO> createTag(String key, CreateActivityTagDTO request) {
         String operation = "createActivityTag";
-        Replay<ActivityTagVO> replay = audit.replay(key, operation, false, request, null, saved -> tag(Long.toString(saved.resourceId())));
+        Replay<ActivityTagVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                null,
+                saved -> tag(Long.toString(saved.resourceId())));
         if (replay != null) {
             return replay;
         }
@@ -342,7 +350,10 @@ public class ScheduleServiceImpl implements ScheduleService {
         int pending = countTag(pending(today), id);
         List<LocalDate> dates = exceptions.referencedDates(id, today.toString()).stream().map(LocalDate::parse).toList();
         if (current + pending > 0 || !dates.isEmpty()) {
-            throw new BusinessException(CONFLICT, ACTIVITY_TAG_IN_USE, "活动标签仍被作息引用",
+            throw new BusinessException(
+                    CONFLICT,
+                    ACTIVITY_TAG_IN_USE,
+                    "活动标签仍被作息引用",
                     problem -> problem.activityTagReferences(new ProblemActivityTagReferences(current, pending, dates)));
         }
     }
@@ -355,7 +366,13 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Transactional
     public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request) {
         String operation = "updateScheduleSettings";
-        Replay<ScheduleSettingsVO> replay = audit.replay(key, operation, false, request, null, saved -> settingsView(preferences.selectById(1)));
+        Replay<ScheduleSettingsVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                null,
+                saved -> settingsView(preferences.selectById(1)));
         if (replay != null) {
             return replay.body();
         }
@@ -476,12 +493,18 @@ public class ScheduleServiceImpl implements ScheduleService {
         return row;
     }
 
-    private long activeTag(String id) {
-        ActivityTag tag = tags.selectById(identifier(id));
-        if (tag == null || tag.getDisabledAt() != null) {
+    private Set<Long> activeTags(List<String> requested) {
+        return requested.isEmpty() ? Set.of() : tags.selectList(Wrappers.<ActivityTag>query()
+                        .select("id").in("id", requested).isNull("disabled_at")).stream()
+                .map(ActivityTag::getId).collect(Collectors.toSet());
+    }
+
+    private static long activeTag(String raw, Set<Long> active) {
+        long id = identifier(raw);
+        if (!active.contains(id)) {
             throw new BusinessException(UNPROCESSABLE_ENTITY, ACTIVITY_TAG_UNAVAILABLE, "活动标签不可用");
         }
-        return tag.getId();
+        return id;
     }
 
     private void uniqueName(String name, Long other) {
@@ -696,7 +719,13 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Transactional
     public Replay<WeekTemplateVersionVO> saveTemplate(String key, SaveWeekTemplateDTO request) {
         LocalDate today = businessDays.today();
-        Replay<WeekTemplateVersionVO> replay = audit.replay(key, SAVE_TEMPLATE, false, request, null, saved ->
+        Replay<WeekTemplateVersionVO> replay = audit.replay(
+                key,
+                SAVE_TEMPLATE,
+                false,
+                request,
+                null,
+                saved ->
                 versionView(versions.selectById(saved.resourceId()), today, applicable(today)));
         if (replay != null) {
             return replay;
@@ -743,8 +772,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (!coverage.getComplete()) {
             throw coverageFailure(coverage.getIssues());
         }
-        LongFunction<ActivityTagRefVO> refs = tagReferences();
         List<WeekTemplateSlot> before = weekSlots(pending == null ? current : pending);
+        LongFunction<ActivityTagRefVO> refs = tagReferences(Stream.concat(before.stream(), proposed.stream())
+                .map(WeekTemplateSlot::getActivityTagId).collect(Collectors.toSet()))::get;
         ArrayList<WeekdayChangeVO> changes = new ArrayList<>();
         ArrayList<WeekdayDateVO> dates = new ArrayList<>();
         ArrayList<BudgetDeltaVO> deltas = new ArrayList<>();
@@ -821,13 +851,9 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     private List<WeekTemplateSlot> draftSlots(List<WeekTemplateSlotDTO> request) {
-        Set<Long> active = tags.selectList(Wrappers.<ActivityTag>query().isNull("disabled_at")).stream()
-                .map(ActivityTag::getId).collect(Collectors.toSet());
+        Set<Long> active = activeTags(request.stream().map(WeekTemplateSlotDTO::getActivityTagId).toList());
         return request.stream().map(input -> {
-            long id = identifier(input.getActivityTagId());
-            if (!active.contains(id)) {
-                throw new BusinessException(UNPROCESSABLE_ENTITY, ACTIVITY_TAG_UNAVAILABLE, "活动标签不可用");
-            }
+            long id = activeTag(input.getActivityTagId(), active);
             return weekSlot(
                     input.getWeekday(),
                     input.getStart(),
@@ -872,8 +898,11 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     private WeekTemplateVO template(String id, List<WeekTemplateSlot> entries, LongFunction<ActivityTagRefVO> refs) {
-        return new WeekTemplateVO(id, entries.stream().map(slot ->
-                ScheduleSlots.templateSlot(slot, refs.apply(slot.getActivityTagId()))).toList(), slots.coverage(entries));
+        return new WeekTemplateVO(
+                id,
+                entries.stream().map(slot ->
+                ScheduleSlots.templateSlot(slot, refs.apply(slot.getActivityTagId()))).toList(),
+                slots.coverage(entries));
     }
 
     private List<WeekTemplateSlot> weekSlots(WeekTemplateVersion version) {
@@ -920,7 +949,13 @@ public class ScheduleServiceImpl implements ScheduleService {
     public ScheduleExceptionVO createException(String key, CreateScheduleExceptionDTO request) {
         String operation = "createScheduleException";
         LocalDate today = businessDays.today();
-        Replay<ScheduleExceptionVO> replay = audit.replay(key, operation, false, request, null, saved ->
+        Replay<ScheduleExceptionVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                null,
+                saved ->
                 exceptionView(requireException(saved.resourceId()), today, tagReferences()));
         if (replay != null) {
             return replay.body();
@@ -956,7 +991,13 @@ public class ScheduleServiceImpl implements ScheduleService {
     public ScheduleExceptionVO updateException(String id, String key, UpdateScheduleExceptionDTO request) {
         String operation = "updateScheduleException";
         LocalDate today = businessDays.today();
-        Replay<ScheduleExceptionVO> replay = audit.replay(key, operation, false, request, id, saved ->
+        Replay<ScheduleExceptionVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                id,
+                saved ->
                 exceptionView(requireException(saved.resourceId()), today, tagReferences()));
         if (replay != null) {
             return replay.body();
@@ -1056,6 +1097,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     private List<ScheduleExceptionSlot> exceptionDraft(List<ExceptionSlotDTO> request) {
+        Set<Long> active = activeTags(request.stream().map(ExceptionSlotDTO::getActivityTagId).toList());
         ArrayList<ScheduleExceptionSlot> result = new ArrayList<>();
         for (int i = 0; i < request.size(); i++) {
             ExceptionSlotDTO dto = request.get(i);
@@ -1072,7 +1114,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.setStartOffsetMinutes(start == null ? null : start.getOffsetMinutes().orElse(null));
             row.setEndLocal(end == null ? null : end.getLocal());
             row.setEndOffsetMinutes(end == null ? null : end.getOffsetMinutes().orElse(null));
-            row.setActivityTagId(activeTag(dto.getActivityTagId()));
+            row.setActivityTagId(activeTag(dto.getActivityTagId(), active));
             row.setActivityName(dto.getActivityName().orElse(null));
             row.setFixedOccupied(dto.getFixedOccupied());
             result.add(row);

@@ -3,6 +3,7 @@ package com.planloom.execution;
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.report.LevelResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
+import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -40,6 +42,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
+@Import(SqlObservation.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -61,6 +64,8 @@ class ExecutionContractTest {
     @Autowired
     private JsonMapper json;
     private Cookie csrf;
+    @Autowired
+    private SqlObservation queries;
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry properties) throws Exception {
@@ -81,8 +86,10 @@ class ExecutionContractTest {
         String alphaBody = activityInput("甲", tag, "");
         Reply alpha = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "alpha", alphaBody);
         String alphaId = alpha.body().path("data").path("unplannedActivityId").asString();
+        String single = measureActivities();
         String betaBody = activityInput("乙", tag, ",\"timeRange\":" + range("10:00", "10:30"));
         Reply beta = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "beta", betaBody);
+        assertThat(single + " -> " + measureActivities()).isEqualTo("1/2/1 -> 2/2/1");
         JsonNode betaData = beta.body().path("data");
         String betaId = betaData.path("unplannedActivityId").asString();
         String earlier = betaData.path("segments").path(0).path("segmentId").asString();
@@ -345,6 +352,12 @@ class ExecutionContractTest {
             Thread.sleep(25);
         }
         throw new IllegalStateException("隔离规划空间初始化超时");
+    }
+
+    private String measureActivities() throws Exception {
+        SqlObservation.Sample<JsonNode> sample = queries.measure(this::day,
+                sql -> sql.contains("unplanned_activity_id in") || sql.contains("from unplanned_activity "));
+        return sample.response().path("unplannedActivities").size() + "/" + sample.statements() + "/" + sample.connections();
     }
 
     private JsonNode day() throws Exception {

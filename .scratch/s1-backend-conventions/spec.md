@@ -1,6 +1,6 @@
 # S1 后端代码规范整改
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

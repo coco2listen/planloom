@@ -53,13 +53,15 @@
         WHERE r.draft_id = #{draft}
     </select>
 
-    <select id="historicalTitle" resultType="string">
-        SELECT i.life_title
-        FROM plan_version_item i
-        JOIN plan_version v ON v.id = i.plan_version_id
-        WHERE i.plan_item_id = #{id}
-        ORDER BY v.version_no DESC
-        LIMIT 1
+    <select id="historicalTitles" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemTitle">
+        SELECT id, title FROM (
+            SELECT i.plan_item_id AS id, i.life_title AS title,
+                   row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS position
+            FROM plan_version_item i
+            JOIN plan_version v ON v.id = i.plan_version_id
+            WHERE i.plan_item_id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ) WHERE position = 1
     </select>
 
     <select id="rejectionOperation" resultType="long">

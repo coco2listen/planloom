@@ -1,0 +1,55 @@
+package com.planloom;
+
+import java.sql.Connection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.function.Predicate;
+import org.apache.ibatis.executor.statement.StatementHandler;
+import org.apache.ibatis.plugin.Interceptor;
+import org.apache.ibatis.plugin.Intercepts;
+import org.apache.ibatis.plugin.Invocation;
+import org.apache.ibatis.plugin.Signature;
+
+@Intercepts(@Signature(type = StatementHandler.class, method = "prepare", args = {Connection.class, Integer.class}))
+public class SqlObservation implements Interceptor {
+    public record Sample<T>(T response, int statements, int connections) {}
+
+    private static class Recording {
+        private final Predicate<String> include;
+        private final Set<Connection> connections = Collections.newSetFromMap(new IdentityHashMap<>());
+        private int statements;
+
+        private Recording(Predicate<String> include) {
+            this.include = include;
+        }
+    }
+
+    private final ThreadLocal<Recording> active = new ThreadLocal<>();
+
+    public <T> Sample<T> measure(Callable<T> request, Predicate<String> include) throws Exception {
+        Recording recording = new Recording(include);
+        active.set(recording);
+        try {
+            T response = request.call();
+            return new Sample<>(response, recording.statements, recording.connections.size());
+        } finally {
+            active.remove();
+        }
+    }
+
+    @Override
+    public Object intercept(Invocation invocation) throws Throwable {
+        Recording recording = active.get();
+        if (recording != null) {
+            StatementHandler handler = (StatementHandler) invocation.getTarget();
+            if (recording.include.test(handler.getBoundSql().getSql().toLowerCase(Locale.ROOT))) {
+                recording.statements++;
+                recording.connections.add((Connection) invocation.getArgs()[0]);
+            }
+        }
+        return invocation.proceed();
+    }
+}

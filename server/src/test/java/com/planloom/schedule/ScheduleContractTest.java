@@ -3,6 +3,7 @@ package com.planloom.schedule;
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.report.LevelResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
+import com.planloom.settings.service.BusinessDayService;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -45,7 +46,7 @@ import tools.jackson.databind.node.ObjectNode;
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ScheduleContractTest {
-    @Autowired com.planloom.settings.service.BusinessDayService businessDays;
+    @Autowired BusinessDayService businessDays;
     private static final String HOST = "127.0.0.1:18094";
     private static final String DATE = "2026-03-08";
     private static final String SETTINGS = "/api/settings/business-day";

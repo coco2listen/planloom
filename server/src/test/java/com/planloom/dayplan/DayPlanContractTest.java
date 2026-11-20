@@ -3,6 +3,7 @@ package com.planloom.dayplan;
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.report.LevelResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
+import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,32 +14,22 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
-import org.apache.ibatis.executor.statement.StatementHandler;
-import org.apache.ibatis.plugin.Interceptor;
-import org.apache.ibatis.plugin.Intercepts;
-import org.apache.ibatis.plugin.Invocation;
-import org.apache.ibatis.plugin.Signature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
@@ -61,6 +52,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 @SpringBootTest
+@Import(SqlObservation.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -76,7 +68,7 @@ class DayPlanContractTest {
     @TempDir static Path home;
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
-    @Autowired QueryCounter queries;
+    @Autowired SqlObservation queries;
     @Autowired Environment environment;
     private Cookie csrf;
     private String bearer;
@@ -482,15 +474,14 @@ class DayPlanContractTest {
     }
 
     private String measurePlanRead() throws Exception {
-        queries.reset();
-        Reply result = read(get(DAY));
-        return result.data().path("items").size() + "/" + queries.itemReads + "/" + queries.connections.size();
+        SqlObservation.Sample<Reply> sample = queries.measure(() -> read(get(DAY)),
+                sql -> sql.contains("from plan_version_item") || sql.contains("from draft_revision_item"));
+        return sample.response().data().path("items").size() + "/" + sample.statements() + "/" + sample.connections();
     }
 
     private String measureDraftRead() throws Exception {
-        queries.reset();
-        Reply result = read(get(DRAFT));
-        return "items=" + result.data().path("items").size() + " queries=" + queries.value();
+        SqlObservation.Sample<Reply> sample = queries.measure(() -> read(get(DRAFT)), sql -> true);
+        return "items=" + sample.response().data().path("items").size() + " queries=" + sample.statements();
     }
 
     private void initialize() throws Exception {
@@ -573,42 +564,6 @@ class DayPlanContractTest {
         return """
                 {"start":{"local":"2026-11-20T%s"},"end":{"local":"2026-11-20T%s"}}
                 """.formatted(start, end);
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class QueryConfiguration {
-        @Bean
-        QueryCounter dayPlanQueryCounter() {
-            return new QueryCounter();
-        }
-    }
-
-    @Intercepts(@Signature(type = StatementHandler.class, method = "prepare",
-            args = {Connection.class, Integer.class}))
-    static class QueryCounter implements Interceptor {
-        private final ThreadLocal<Boolean> measuring = ThreadLocal.withInitial(() -> false);
-        private int itemReads;
-        private final Set<Connection> connections = Collections.newSetFromMap(new IdentityHashMap<>());
-        private final ThreadLocal<Integer> calls = ThreadLocal.withInitial(() -> 0);
-
-        @Override
-        public Object intercept(Invocation invocation) throws Throwable {
-            calls.set(calls.get() + 1);
-            String sql = ((StatementHandler) invocation.getTarget()).getBoundSql().getSql().toLowerCase(Locale.ROOT);
-            if (measuring.get() && (sql.contains("from plan_version_item") || sql.contains("from draft_revision_item"))) {
-                itemReads++;
-                connections.add((Connection) invocation.getArgs()[0]);
-            }
-            return invocation.proceed();
-        }
-
-        void reset() {
-            measuring.set(true);
-            calls.remove();
-            itemReads = 0;
-            connections.clear();
-        }
-        int value() { return calls.get(); }
     }
 
     private record Reply(int status, JsonNode body) {

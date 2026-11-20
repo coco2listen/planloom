@@ -85,14 +85,9 @@ public class BusinessDayServiceImpl implements BusinessDayService {
 
     @Override
     public List<Day> days(LocalDate from, LocalDate to) {
-        Map<LocalDate, BusinessDay> fixed = days.selectList(Wrappers.<BusinessDay>query()
-                .between("business_date", from.toString(), to.toString())).stream()
-                .collect(Collectors.toMap(row -> LocalDate.parse(row.getBusinessDate()), Function.identity()));
-        List<DayBoundarySetting> configs = configurations();
-        return from.datesUntil(to.plusDays(1)).map(date -> {
-            BusinessDay existing = fixed.get(date);
-            return existing == null ? calculated(date, configs) : stored(existing);
-        }).toList();
+        List<LocalDate> range = from.datesUntil(to.plusDays(1)).toList();
+        Map<LocalDate, Day> intervals = days(Set.copyOf(range));
+        return range.stream().map(intervals::get).toList();
     }
 
     @Override

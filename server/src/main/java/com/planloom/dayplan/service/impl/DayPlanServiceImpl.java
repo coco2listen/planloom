@@ -1,5 +1,6 @@
 package com.planloom.dayplan.service.impl;
 
+import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -161,7 +162,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<DraftVO> replaceDraft(LocalDate date, String key, ReplaceDraftDTO request) {
         String operation = "replaceDraft";
-        Replay<DraftVO> replay = audit.replay(key, operation, true, request, date, record -> draftView(requiredDraft(record.resourceId()), true));
+        Replay<DraftVO> replay = audit.replay(
+                key,
+                operation,
+                true,
+                request,
+                date,
+                record -> draftView(requiredDraft(record.resourceId()), true));
         if (replay != null) {
             return replay;
         }
@@ -211,6 +218,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         Set<Long> submitted = new HashSet<>();
         Map<Long, Item> previous = current == null ? Map.of() : byId(currentDraftItems(target));
         List<Item> items = new ArrayList<>();
+        Set<Long> tagIds = request.getItems().stream().map(ReplaceDraftItemDTO::getActivityTagId)
+                .filter(NumberUtil::isLong).map(Long::parseLong).collect(Collectors.toSet());
+        Map<Long, ActivityTagVO> requestedTags = schedule.tags(tagIds);
         for (ReplaceDraftItemDTO input : request.getItems()) {
             requireLife(input.getKind(), input.getTaskId(), input.getReview());
             if (!input.getAiReason().isPresent()) {
@@ -221,9 +231,13 @@ public class DayPlanServiceImpl implements DayPlanService {
                 throw error(HttpStatus.UNPROCESSABLE_ENTITY, REFERENCE_INVALID, "计划项必须属于当前草稿且不可重复");
             }
             Item old = previous.get(itemId);
+            String rawTag = input.getActivityTagId();
+            if (!NumberUtil.isLong(rawTag)) {
+                throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "对象标识无效");
+            }
             Item proposed = newItem(
                     itemId,
-                    input.getActivityTagId(),
+                    availableTag(requestedTags.get(Long.valueOf(rawTag))),
                     input.getTimeRange(),
                     input.getAiReason().orElse(null),
                     day,
@@ -281,7 +295,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<DraftVO> createDraftItem(long draft, String key, CreateDraftItemDTO request) {
         String operation = "createDraftItem";
-        Replay<DraftVO> replay = audit.replay(key, operation, false, request, draft, record -> draftView(requiredDraft(record.resourceId()), false));
+        Replay<DraftVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                draft,
+                record -> draftView(requiredDraft(record.resourceId()), false));
         if (replay != null) {
             return replay;
         }
@@ -296,7 +316,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<Item> items = new ArrayList<>(currentDraftItems(draft));
         items.add(newItem(
                 newIdentity(date, now),
-                request.getActivityTagId(),
+                availableTag(request.getActivityTagId()),
                 request.getTimeRange(),
                 null,
                 days.day(date),
@@ -309,7 +329,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     public Replay<DraftVO> updateDraftItem(long draft, long id, String key, UpdateDraftItemDTO request) {
         String operation = "updateDraftItem";
         List<Long> scope = List.of(draft, id);
-        Replay<DraftVO> replay = audit.replay(key, operation, false, request, scope, record -> draftView(requiredDraft(record.resourceId()), false));
+        Replay<DraftVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                scope,
+                record -> draftView(requiredDraft(record.resourceId()), false));
         if (replay != null) {
             return replay;
         }
@@ -356,7 +382,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     public Replay<DraftVO> deleteDraftItem(long draft, long id, long basedOn, String key) {
         String operation = "deleteDraftItem";
         List<Long> scope = List.of(draft, id);
-        Replay<DraftVO> replay = audit.replay(key, operation, false, basedOn, scope, record -> draftView(requiredDraft(record.resourceId()), false));
+        Replay<DraftVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                basedOn,
+                scope,
+                record -> draftView(requiredDraft(record.resourceId()), false));
         if (replay != null) {
             return replay;
         }
@@ -382,7 +414,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<FormalPlanSummaryVO> publish(long id, String key, PublishDraftDTO request) {
         String operation = "publishDraft";
-        Replay<FormalPlanSummaryVO> replay = audit.replay(key, operation, false, request, id, record -> summary(mapper.selectById(record.resourceId())));
+        Replay<FormalPlanSummaryVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                id,
+                record -> summary(mapper.selectById(record.resourceId())));
         if (replay != null) {
             return replay;
         }
@@ -433,7 +471,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<DraftRecordVO> reject(long id, String key, RejectDraftDTO request) {
         String operation = "rejectDraft";
-        Replay<DraftRecordVO> replay = audit.replay(key, operation, false, request, id, record -> draftRecord(requiredDraft(record.resourceId())));
+        Replay<DraftRecordVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                id,
+                record -> draftRecord(requiredDraft(record.resourceId())));
         if (replay != null) {
             return replay;
         }
@@ -462,7 +506,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request) {
         String operation = "createPlanItem";
-        Replay<DayPlanItemVO> replay = audit.replay(key, operation, false, request, date, record -> item(record.resourceId()));
+        Replay<DayPlanItemVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                date,
+                record -> item(record.resourceId()));
         if (replay != null) {
             return replay;
         }
@@ -475,7 +525,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         long id = newIdentity(date, now);
         Item item = newItem(
                 id,
-                request.getActivityTagId(),
+                availableTag(request.getActivityTagId()),
                 request.getTimeRange(),
                 null,
                 days.day(date),
@@ -493,7 +543,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<DayPlanItemVO> updatePlanItem(long id, String key, UpdatePlanItemDTO request) {
         String operation = "updatePlanItem";
-        Replay<DayPlanItemVO> replay = audit.replay(key, operation, false, request, id, record -> item(record.resourceId()));
+        Replay<DayPlanItemVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                request,
+                id,
+                record -> item(record.resourceId()));
         if (replay != null) {
             return replay;
         }
@@ -512,7 +568,11 @@ public class DayPlanServiceImpl implements DayPlanService {
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
         if (!old.equals(changed)) {
-            advancePlan(plan, items.stream().map(item -> item.planItemId() == id ? changed : item).toList(), operationId, now);
+            advancePlan(
+                    plan,
+                    items.stream().map(item -> item.planItemId() == id ? changed : item).toList(),
+                    operationId,
+                    now);
             audit.revision(operationId, ITEM, id, plan.getVersion() + 1, "timeRange", range(old), range(changed));
         }
         return saved(key, operation, false, request, id, 200, ITEM, id, operationId, now, item(id));
@@ -522,7 +582,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Transactional
     public Replay<FormalPlanSummaryVO> deletePlanItem(long id, long base, String key) {
         String operation = "deletePlanItem";
-        Replay<FormalPlanSummaryVO> replay = audit.replay(key, operation, false, base, id, record -> summary(mapper.selectById(record.resourceId())));
+        Replay<FormalPlanSummaryVO> replay = audit.replay(
+                key,
+                operation,
+                false,
+                base,
+                id,
+                record -> summary(mapper.selectById(record.resourceId())));
         if (replay != null) {
             return replay;
         }
@@ -1167,12 +1233,11 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
     }
 
-    private Item newItem(long id, String tagId, TimeRangeDTO input, String aiReason, Day day, EffectiveScheduleDayVO effective) {
-        ActivityTagVO tag = availableTag(tagId);
+    private Item newItem(long id, ActivityTagVO tag, TimeRangeDTO input, String aiReason, Day day, EffectiveScheduleDayVO effective) {
         TimeRange range = resolve(input, day);
         return new Item(
                 id,
-                id(tagId),
+                id(tag.getActivityTagId()),
                 millis(range.getStartAt()),
                 millis(range.getEndAt()),
                 lifeTitle(tag, range, effective),
@@ -1189,6 +1254,10 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
             throw problem;
         }
+        return availableTag(tag);
+    }
+
+    private static ActivityTagVO availableTag(ActivityTagVO tag) {
         if (tag == null || tag.getCategory() != ActivityTagCategory.LIFE || !tag.getIncludeInPlan()
                 || tag.getDisabledAt().orElse(null) != null) {
             throw error(HttpStatus.UNPROCESSABLE_ENTITY, ACTIVITY_TAG_UNAVAILABLE, "活动标签不可用于生活计划");

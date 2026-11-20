@@ -30,8 +30,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.stream.Collectors;
@@ -272,13 +274,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                         Optional<ExecutionSegment> activeTimer = selected.stream().filter(segment -> segment.getEndedAt() == null).findFirst();
                         activeTimer.ifPresent(segment -> { throw timerConflict(TIMER_RUNNING, segment); });
                     } else {
-                        List<ExecutionSegment> conflicts = selected.stream()
-                                .flatMap(segment -> overlaps(
-                                        segment.getStartedAt(),
-                                        segment.getEndedAt(),
-                                        segment.getId()).stream())
-                                .toList();
-                        requireNoOverlap(conflicts);
+                        requireNoOverlap(restoreConflicts(selected));
                     }
                     record.setVoidedAt(voided ? now.toEpochMilli() : null);
                     record.setUpdatedAt(now.toEpochMilli());
@@ -535,7 +531,12 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private <T> T write(String key, String operationId, Object scope, Object request, int status, String resourceType,
                         Instant now, LongFunction<T> readBack, LongFunction<Long> mutation) {
-        AuditService.Replay<T> existing = audit.replay(key, operationId, false, request, scope,
+        AuditService.Replay<T> existing = audit.replay(
+                key,
+                operationId,
+                false,
+                request,
+                scope,
                 saved -> readBack.apply(saved.resourceId()));
         if (existing != null) {
             return existing.body();
@@ -548,8 +549,16 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private ExecutionSegmentVO writeSegment(String key, String operationId, long scope, Object request, int status,
                                              Instant now, LongFunction<Long> mutation) {
-        return write(key, operationId, scope, request, status, SEGMENT, now,
-                id -> segmentView(segment(id, true)), mutation);
+        return write(
+                key,
+                operationId,
+                scope,
+                request,
+                status,
+                SEGMENT,
+                now,
+                id -> segmentView(segment(id, true)),
+                mutation);
     }
 
     private List<ExecutionSegment> planSegments(long id) {
@@ -693,6 +702,19 @@ public class ExecutionServiceImpl implements ExecutionService {
                 .and(query -> query.isNull("ended_at").or().gt("ended_at", start)));
     }
 
+    private List<ExecutionSegment> restoreConflicts(List<ExecutionSegment> selected) {
+        if (selected.isEmpty()) {
+            return List.of();
+        }
+        // 已作废的候选时段不会出现在有效时段查询中。先取整体时间窗口，再排除中间的空档。
+        long start = selected.stream().mapToLong(ExecutionSegment::getStartedAt).min().orElseThrow();
+        Long end = selected.stream().anyMatch(segment -> segment.getEndedAt() == null) ? null
+                : selected.stream().mapToLong(ExecutionSegment::getEndedAt).max().orElseThrow();
+        return overlaps(start, end, null).stream().filter(candidate -> selected.stream().anyMatch(segment ->
+                (segment.getEndedAt() == null || candidate.getStartedAt() < segment.getEndedAt())
+                        && (candidate.getEndedAt() == null || candidate.getEndedAt() > segment.getStartedAt()))).toList();
+    }
+
     private void requireNoOverlap(Collection<ExecutionSegment> conflicts) {
         if (!conflicts.isEmpty()) {
             List<SegmentConflict> details = conflictViews(conflicts);
@@ -702,7 +724,15 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private List<SegmentConflict> conflictViews(Collection<ExecutionSegment> records) {
-        return records.stream().map(this::segmentView)
+        Set<Long> planIds = records.stream().map(ExecutionSegment::getPlanItemId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> activityIds = records.stream().map(ExecutionSegment::getUnplannedActivityId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> titles = items.titles(planIds);
+        Map<Long, String> names = activityIds.isEmpty() ? Map.of() : activities.selectByIds(activityIds).stream()
+                .collect(Collectors.toMap(UnplannedActivity::getId, UnplannedActivity::getName));
+        return records.stream().map(record -> segmentView(record, record.getPlanItemId() == null
+                        ? names.get(record.getUnplannedActivityId()) : titles.getOrDefault(record.getPlanItemId(), "生活计划项")))
                 .map(view -> new SegmentConflict(
                         view.getSegmentId(),
                         SegmentConflict.StateEnum.valueOf(view.getState().name()),
@@ -727,7 +757,7 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private ExecutionSegmentVO segmentView(ExecutionSegment segment) {
         if (segment.getPlanItemId() != null) {
-            return segmentView(segment, items.title(segment.getPlanItemId()).orElse("生活计划项"));
+            return segmentView(segment, items.titles(Set.of(segment.getPlanItemId())).getOrDefault(segment.getPlanItemId(), "生活计划项"));
         }
         return segmentView(segment, activity(segment.getUnplannedActivityId(), false).getName());
     }
@@ -778,10 +808,20 @@ public class ExecutionServiceImpl implements ExecutionService {
                 allowed.add(UnplannedActivityAction.VOID);
             }
         }
-        UnplannedActivityVO result = new UnplannedActivityVO(id, date, activity.getVersion(), activity.getName(),
+        UnplannedActivityVO result = new UnplannedActivityVO(
+                id,
+                date,
+                activity.getVersion(),
+                activity.getName(),
                 tag,
                 records.stream().map(segment -> segmentView(segment, activity.getName())).toList(),
-                actualSeconds(records), null, null, null, voided, allowed, blocked);
+                actualSeconds(records),
+                null,
+                null,
+                null,
+                voided,
+                allowed,
+                blocked);
         result.note(noteView(activity.getNote(), activity.getNoteVoidedAt()));
         return result;
     }
