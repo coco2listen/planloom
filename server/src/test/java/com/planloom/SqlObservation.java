@@ -28,7 +28,8 @@ public class SqlObservation implements Interceptor {
      * @author silas
      * @since 2026-11-20
      */
-    public record Sample<T>(T response, int statements, int connections) {}
+    public record Sample<T>(T response, int statements, int connections) {
+    }
 
     /**
      * 保存当前线程单次观测的筛选条件、语句计数和按对象身份去重的连接。
@@ -63,10 +64,10 @@ public class SqlObservation implements Interceptor {
     public Object intercept(Invocation invocation) throws Throwable {
         Recording recording = active.get();
         if (recording != null) {
-            StatementHandler handler = (StatementHandler) invocation.getTarget();
+            StatementHandler handler = (StatementHandler)invocation.getTarget();
             if (recording.include.test(handler.getBoundSql().getSql().toLowerCase(Locale.ROOT))) {
                 recording.statements++;
-                recording.connections.add((Connection) invocation.getArgs()[0]);
+                recording.connections.add((Connection)invocation.getArgs()[0]);
             }
         }
         return invocation.proceed();
