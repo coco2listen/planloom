@@ -1,0 +1,201 @@
+{
+  "activityCreated": [
+    201,
+    201,
+    true
+  ],
+  "activityReadback": [
+    [
+      "计划外散步",
+      true,
+      0
+    ]
+  ],
+  "adoptCheck": [
+    200,
+    "EXISTING_SPACE",
+    "CURRENT"
+  ],
+  "adoptCheckUnchanged": true,
+  "adoptProtection": [
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      401,
+      "MCP_TOKEN_INVALID"
+    ],
+    [
+      403,
+      "REQUEST_REJECTED"
+    ],
+    true,
+    true
+  ],
+  "adoptReadback": [
+    [
+      "计划外散步",
+      true
+    ]
+  ],
+  "adoptWrite": [
+    200,
+    "COMPLETED"
+  ],
+  "adoptedWriteReadback": [
+    201,
+    [
+      "接入后活动",
+      "计划外散步"
+    ]
+  ],
+  "after": {
+    "initialized": true,
+    "samePid": true,
+    "service": "planloom",
+    "status": "UP"
+  },
+  "appShell": {
+    "currentBusinessDate": "2026-11-20",
+    "initialized": true,
+    "pendingGoalChangeCount": 0,
+    "pendingRuleChangeCount": 0,
+    "pendingTaskChangeCount": 0
+  },
+  "badBearer": [
+    401,
+    "MCP_TOKEN_INVALID"
+  ],
+  "badBearerChallenge": "Bearer",
+  "badHost": [
+    403,
+    "REQUEST_REJECTED"
+  ],
+  "badSite": [
+    403,
+    "REQUEST_REJECTED"
+  ],
+  "before": {
+    "initialized": false,
+    "pidMatches": true,
+    "service": "planloom",
+    "status": "UP"
+  },
+  "beforeNoDatabase": true,
+  "businessBefore": [
+    409,
+    "NOT_INITIALIZED"
+  ],
+  "cloudSymlink": [
+    [
+      200,
+      "EMPTY"
+    ],
+    {
+      "provider": "DROPBOX",
+      "state": "SYNCED"
+    },
+    true,
+    true
+  ],
+  "completed": [
+    200,
+    "COMPLETED"
+  ],
+  "crossSiteHealth": [
+    200,
+    "UP"
+  ],
+  "dayBeforeFormalPlanOrSchedule": [
+    false,
+    0
+  ],
+  "duplicate": [
+    409,
+    "ALREADY_INITIALIZED"
+  ],
+  "location": [
+    200,
+    "EMPTY"
+  ],
+  "restart": {
+    "initialized": true,
+    "pidMatches": true,
+    "tokenRotated": true
+  },
+  "rows": {
+    "fieldRevisions": 40,
+    "initialOperations": [
+      [
+        "WEB",
+        "START_SETUP"
+      ]
+    ],
+    "migrations": [
+      [
+        "1",
+        1
+      ]
+    ],
+    "tagNames": [
+      [
+        "学习"
+      ],
+      [
+        "复习"
+      ],
+      [
+        "实践"
+      ],
+      [
+        "工作"
+      ],
+      [
+        "规划"
+      ],
+      [
+        "用餐"
+      ],
+      [
+        "运动"
+      ],
+      [
+        "睡眠"
+      ],
+      [
+        "休息"
+      ],
+      [
+        "自由"
+      ]
+    ]
+  },
+  "start": [
+    200,
+    "IN_PROGRESS"
+  ],
+  "tokenMode": "0o600",
+  "unauthenticatedReplay": [
+    401,
+    "MCP_TOKEN_INVALID"
+  ],
+  "unrelated": [
+    200,
+    "NOT_PLANNING_SPACE"
+  ],
+  "unrelatedUnchanged": true,
+  "walCheck": [
+    200,
+    "WAL 可见名称",
+    true
+  ],
+  "withMcpSetup": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ],
+  "withoutCsrf": [
+    403,
+    "REQUEST_REJECTED"
+  ]
+}

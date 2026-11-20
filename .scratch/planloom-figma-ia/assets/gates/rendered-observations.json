@@ -1,0 +1,912 @@
+[
+  {
+    "page": "day-plan",
+    "size": "1440×900",
+    "old_label": "不改变正式计划",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "记录计划外活动",
+        "x": 728,
+        "y": 197,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-plan / 变体 / 执行反馈详情展开",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "执行位置",
+        "x": 994,
+        "y": 608,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-plan",
+    "size": "1366×768",
+    "old_label": "不改变正式计划",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "记录计划外活动",
+        "x": 654,
+        "y": 197,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-plan / 变体 / 执行反馈详情展开",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "执行位置",
+        "x": 920,
+        "y": 608,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-draft",
+    "size": "1440×900",
+    "old_label": "来自 AI 更新 · 11月16日 22:35",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "逐项安排理由",
+        "x": 262,
+        "y": 197,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-draft / 变体 / 未安排的任务展开",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "未安排的任务（2）",
+        "x": 1121.5,
+        "y": 579,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-draft",
+    "size": "1366×768",
+    "old_label": "来自 AI 更新 · 11月16日 22:35",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "逐项安排理由",
+        "x": 262,
+        "y": 197,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-draft / 变体 / 未安排的任务展开",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "未安排的任务（2）",
+        "x": 1047.5,
+        "y": 579,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-review",
+    "size": "1440×900",
+    "old_label": "计划内与计划外之和",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "修正执行反馈",
+        "x": 1008,
+        "y": 587,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-review / 变体 / 修正执行反馈",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "执行位置",
+        "x": 994,
+        "y": 608,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-review",
+    "size": "1366×768",
+    "old_label": "计划内与计划外之和",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "修正执行反馈",
+        "x": 934,
+        "y": 587,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-review / 变体 / 修正执行反馈",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "执行位置",
+        "x": 920,
+        "y": 608,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-versions",
+    "size": "1440×900",
+    "old_label": "每次保存计划改动都会生成新版",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Intro",
+        "text": "共 3 版。各版与上一版比较。",
+        "x": 988,
+        "y": 248,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-versions / 变体 / 展开第 2 版完整内容",
+    "state_evidence": [
+      {
+        "layer": "Was",
+        "text": "11:00–11:50",
+        "x": 1055,
+        "y": 364,
+        "first_screen": true
+      },
+      {
+        "layer": "Range",
+        "text": "11:00–11:50",
+        "x": 1000,
+        "y": 583,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "day-versions",
+    "size": "1366×768",
+    "old_label": "每次保存计划改动都会生成新版",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Intro",
+        "text": "共 3 版。各版与上一版比较。",
+        "x": 914,
+        "y": 248,
+        "first_screen": true
+      }
+    ],
+    "state_board": "day-versions / 变体 / 展开第 2 版完整内容",
+    "state_evidence": [
+      {
+        "layer": "Was",
+        "text": "11:00–11:50",
+        "x": 981,
+        "y": 364,
+        "first_screen": true
+      },
+      {
+        "layer": "Range",
+        "text": "11:00–11:50",
+        "x": 926,
+        "y": 583,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "goal-detail",
+    "size": "1440×900",
+    "old_label": "已达成 1 / 共 3",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "记录成果证明",
+        "x": 837,
+        "y": 552,
+        "first_screen": true
+      }
+    ],
+    "state_board": "goal-detail / 变体 / 目标属性展开与影响提示",
+    "state_evidence": [
+      {
+        "layer": "截止 2027-04-30",
+        "text": "截止 2027-04-30",
+        "x": 151,
+        "y": 137,
+        "first_screen": true
+      },
+      {
+        "layer": "Value",
+        "text": "2027-04-30",
+        "x": 1096,
+        "y": 616,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "goal-detail",
+    "size": "1366×768",
+    "old_label": "已达成 1 / 共 3",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "记录成果证明",
+        "x": 763,
+        "y": 552,
+        "first_screen": true
+      }
+    ],
+    "state_board": "goal-detail / 变体 / 目标属性展开与影响提示",
+    "state_evidence": [
+      {
+        "layer": "截止 2027-04-30",
+        "text": "截止 2027-04-30",
+        "x": 151,
+        "y": 137,
+        "first_screen": true
+      },
+      {
+        "layer": "Value",
+        "text": "2027-04-30",
+        "x": 1022,
+        "y": 616,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "goal-list",
+    "size": "1440×900",
+    "old_label": "这里查看",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Page note",
+        "text": "创建目标请前往 Goal Planning。",
+        "x": 100,
+        "y": 74,
+        "first_screen": true
+      }
+    ],
+    "state_board": "goal-list / 变体 / 搜索无结果",
+    "state_evidence": [
+      {
+        "layer": "Empty text",
+        "text": "可移除状态筛选，继续搜索「区块链」。",
+        "x": 602.5,
+        "y": 260,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "移除状态筛选",
+        "x": 678,
+        "y": 303,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "goal-list",
+    "size": "1366×768",
+    "old_label": "这里查看",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Page note",
+        "text": "创建目标请前往 Goal Planning。",
+        "x": 100,
+        "y": 74,
+        "first_screen": true
+      }
+    ],
+    "state_board": "goal-list / 变体 / 搜索无结果",
+    "state_evidence": [
+      {
+        "layer": "Empty text",
+        "text": "可移除状态筛选，继续搜索「区块链」。",
+        "x": 565.5,
+        "y": 260,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "移除状态筛选",
+        "x": 641,
+        "y": 303,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "task-detail",
+    "size": "1440×900",
+    "old_label": "预计 6 小时",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "资料与执行步骤",
+        "x": 428,
+        "y": 307,
+        "first_screen": true
+      }
+    ],
+    "state_board": "task-detail / 变体 / 任务属性展开",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "预计耗时",
+        "x": 988,
+        "y": 224,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "预计耗时",
+        "x": 988,
+        "y": 988,
+        "first_screen": false
+      },
+      {
+        "layer": "Body",
+        "text": "预计耗时 5 小时 → 6 小时",
+        "x": 1006,
+        "y": 1113,
+        "first_screen": false
+      }
+    ]
+  },
+  {
+    "page": "task-detail",
+    "size": "1366×768",
+    "old_label": "预计 6 小时",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "资料与执行步骤",
+        "x": 391,
+        "y": 307,
+        "first_screen": true
+      }
+    ],
+    "state_board": "task-detail / 变体 / 任务属性展开",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "预计耗时",
+        "x": 914,
+        "y": 224,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "预计耗时",
+        "x": 914,
+        "y": 988,
+        "first_screen": false
+      },
+      {
+        "layer": "Body",
+        "text": "预计耗时 5 小时 → 6 小时",
+        "x": 932,
+        "y": 1113,
+        "first_screen": false
+      }
+    ]
+  },
+  {
+    "page": "task-list",
+    "size": "1440×900",
+    "old_label": "目标归属、子任务与依赖由",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "新建独立任务",
+        "x": 1310,
+        "y": 73,
+        "first_screen": true
+      }
+    ],
+    "state_board": "task-list / 变体 / 搜索无结果",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "清除搜索",
+        "x": 692,
+        "y": 303,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "task-list",
+    "size": "1366×768",
+    "old_label": "目标归属、子任务与依赖由",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "新建独立任务",
+        "x": 1236,
+        "y": 73,
+        "first_screen": true
+      }
+    ],
+    "state_board": "task-list / 变体 / 搜索无结果",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "清除搜索",
+        "x": 655,
+        "y": 303,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "rules",
+    "size": "1440×900",
+    "old_label": "在 Goal Planning 或 Plan Tomorrow",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 247,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 656,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 794,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 932,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 1070,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 1208,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1322,
+        "y": 1346,
+        "first_screen": false
+      }
+    ],
+    "state_board": "rules / 变体 / 新规则提议 确认后已失效",
+    "state_evidence": [
+      {
+        "layer": "新规则提议已失效",
+        "text": "新规则提议已失效",
+        "x": 48,
+        "y": 210,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "rules",
+    "size": "1366×768",
+    "old_label": "在 Goal Planning 或 Plan Tomorrow",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 247,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 656,
+        "first_screen": true
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 794,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 932,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 1070,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 1208,
+        "first_screen": false
+      },
+      {
+        "layer": "Label",
+        "text": "更多操作",
+        "x": 1248,
+        "y": 1346,
+        "first_screen": false
+      }
+    ],
+    "state_board": "rules / 变体 / 新规则提议 确认后已失效",
+    "state_evidence": [
+      {
+        "layer": "新规则提议已失效",
+        "text": "新规则提议已失效",
+        "x": 48,
+        "y": 210,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "stats",
+    "size": "1440×900",
+    "old_label": "计划内 16 小时 40 分",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Sub",
+        "text": "比预计少 9 小时 50 分",
+        "x": 740.5,
+        "y": 268,
+        "first_screen": true
+      }
+    ],
+    "state_board": "stats / 变体 / 目标范围已选",
+    "state_evidence": [
+      {
+        "layer": "Dimension",
+        "text": "全部目标 · 不受范围筛选影响",
+        "x": 298,
+        "y": 735,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "stats",
+    "size": "1366×768",
+    "old_label": "计划内 16 小时 40 分",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Sub",
+        "text": "比预计少 9 小时 50 分",
+        "x": 703.5,
+        "y": 268,
+        "first_screen": true
+      }
+    ],
+    "state_board": "stats / 变体 / 目标范围已选",
+    "state_evidence": [
+      {
+        "layer": "Dimension",
+        "text": "全部目标 · 不受范围筛选影响",
+        "x": 298,
+        "y": 735,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "schedule",
+    "size": "1440×900",
+    "old_label": "作息只在 Web 修改",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "编辑周模板",
+        "x": 844,
+        "y": 197,
+        "first_screen": true
+      }
+    ],
+    "state_board": "schedule / 变体 / 编辑周模板",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "添加时段",
+        "x": 471.5,
+        "y": 922,
+        "first_screen": false
+      }
+    ]
+  },
+  {
+    "page": "schedule",
+    "size": "1366×768",
+    "old_label": "作息只在 Web 修改",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "编辑周模板",
+        "x": 770,
+        "y": 197,
+        "first_screen": true
+      }
+    ],
+    "state_board": "schedule / 变体 / 编辑周模板",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "添加时段",
+        "x": 434.5,
+        "y": 922,
+        "first_screen": false
+      }
+    ]
+  },
+  {
+    "page": "settings",
+    "size": "1440×900",
+    "old_label": "当前配置自 11月10日 生效",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "查看配置历史",
+        "x": 1150,
+        "y": 364,
+        "first_screen": true
+      }
+    ],
+    "state_board": "settings / 变体 / 恢复启动方式确认 手动启动",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "确认恢复",
+        "x": 886,
+        "y": 518,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "settings",
+    "size": "1366×768",
+    "old_label": "当前配置自 11月10日 生效",
+    "formal_occurrences": 0,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "查看配置历史",
+        "x": 1113,
+        "y": 364,
+        "first_screen": true
+      }
+    ],
+    "state_board": "settings / 变体 / 恢复启动方式确认 手动启动",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "确认恢复",
+        "x": 849,
+        "y": 452,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "setup",
+    "size": "1440×900",
+    "old_label": "不会覆盖已有资料",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "确认创建",
+        "x": 1010,
+        "y": 716.5,
+        "first_screen": true
+      }
+    ],
+    "state_board": "setup / 变体 / 已有规划空间无法读取",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "更换位置",
+        "x": 910,
+        "y": 650.5,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "setup",
+    "size": "1366×768",
+    "old_label": "不会覆盖已有资料",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 1,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Label",
+        "text": "确认创建",
+        "x": 973,
+        "y": 650.5,
+        "first_screen": true
+      }
+    ],
+    "state_board": "setup / 变体 / 已有规划空间无法读取",
+    "state_evidence": [
+      {
+        "layer": "Label",
+        "text": "更换位置",
+        "x": 873,
+        "y": 584.5,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "snapshot",
+    "size": "1440×900",
+    "old_label": "快照生成后不会再更新",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Title",
+        "text": "只反映生成时已保存的事实，可能已过期",
+        "x": 310,
+        "y": 150,
+        "first_screen": true
+      }
+    ],
+    "state_board": "snapshot / 变体 / 不包含备注与反馈",
+    "state_evidence": [
+      {
+        "layer": "Text",
+        "text": "此本地 HTML 文件可直接读取，任务和目标名称仍可能含私人",
+        "x": 296,
+        "y": 222,
+        "first_screen": true
+      }
+    ]
+  },
+  {
+    "page": "snapshot",
+    "size": "1366×768",
+    "old_label": "快照生成后不会再更新",
+    "formal_occurrences": 1,
+    "ticket57_occurrences": 0,
+    "candidate_occurrences": [],
+    "default_evidence": [
+      {
+        "layer": "Title",
+        "text": "只反映生成时已保存的事实，可能已过期",
+        "x": 273,
+        "y": 150,
+        "first_screen": true
+      }
+    ],
+    "state_board": "snapshot / 变体 / 不包含备注与反馈",
+    "state_evidence": [
+      {
+        "layer": "Text",
+        "text": "此本地 HTML 文件可直接读取，任务和目标名称仍可能含私人",
+        "x": 259,
+        "y": 222,
+        "first_screen": true
+      }
+    ]
+  }
+]

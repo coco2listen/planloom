@@ -1,0 +1,915 @@
+[
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Button",
+   "Body",
+   "Button",
+   "Variant=Primary, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Button",
+   "Body",
+   "Button",
+   "Variant=Secondary, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Button",
+   "Body",
+   "Button",
+   "Variant=Ghost, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Button",
+   "Body",
+   "Button",
+   "Variant=Link, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Button",
+   "Body",
+   "Button",
+   "Variant=Danger, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Button",
+   "Body",
+   "Button",
+   "Variant=DangerSolid, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Field/Input",
+   "Body",
+   "Field/Input",
+   "Kind=Date, State=Disabled",
+   "Value"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Field/Input",
+   "Body",
+   "Field/Input",
+   "Kind=Input, State=Disabled",
+   "Value"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Field/Input",
+   "Body",
+   "Field/Input",
+   "Kind=Textarea, State=Disabled",
+   "Value"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Field/Input",
+   "Body",
+   "Field/Input",
+   "Kind=Select, State=Disabled",
+   "Value"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Dialog/Confirm",
+   "Body",
+   "Dialog/Confirm",
+   "Size=Default",
+   "Slot/Body",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Dialog/Confirm",
+   "Body",
+   "Dialog/Confirm",
+   "Size=Default",
+   "Footer",
+   "Slot/Actions",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Dialog/Confirm",
+   "Body",
+   "Dialog/Confirm",
+   "Size=Compact",
+   "Slot/Body",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Dialog/Confirm",
+   "Body",
+   "Dialog/Confirm",
+   "Size=Compact",
+   "Footer",
+   "Slot/Actions",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Switch",
+   "Body",
+   "Switch",
+   "Checked=True, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Switch",
+   "Body",
+   "Switch",
+   "Checked=False, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Filter/Button",
+   "Body",
+   "Filter/Button",
+   "Kind=Filter, Active=False, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Filter/Button",
+   "Body",
+   "Filter/Button",
+   "Kind=Filter, Active=True, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Filter/Button",
+   "Body",
+   "Filter/Button",
+   "Kind=Sort, Active=False, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=View, State=Default",
+   "Slot/Body",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Edit, State=Default",
+   "Header",
+   "Slot/Meta",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Edit, State=Default",
+   "Slot/Body",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Edit, State=Default",
+   "Footer",
+   "Slot/Actions",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Detail, State=Default",
+   "Header",
+   "Slot/Meta",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Detail, State=Default",
+   "Slot/Body",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Detail, State=Default",
+   "Footer",
+   "Slot/Actions",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Detail, State=Loading",
+   "Header",
+   "Slot/Meta",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Popover/Panel",
+   "Body",
+   "Popover/Panel",
+   "Kind=Edit, State=Loading",
+   "Header",
+   "Slot/Meta",
+   "Placeholder"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Menu/Item",
+   "Body",
+   "Menu/Item",
+   "Tone=Default, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.75:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Menu/Item",
+   "Body",
+   "Menu/Item",
+   "Tone=Danger, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Exec/Status",
+   "Body",
+   "Exec/Status",
+   "Status=NotStarted, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Exec/Status",
+   "Body",
+   "Exec/Status",
+   "Status=InProgress, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Exec/Status",
+   "Body",
+   "Exec/Status",
+   "Status=Done, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Exec/Status",
+   "Body",
+   "Exec/Status",
+   "Status=Undone, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Chip/Toggle",
+   "Body",
+   "Chip/Toggle",
+   "Selected=True, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "Components",
+   "Components",
+   "Section/Chip/Toggle",
+   "Body",
+   "Chip/Toggle",
+   "Selected=False, State=Disabled",
+   "Label"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 1440×900",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 1366×768",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 1366 / 全高",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 补充A 目标完成确认",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 补充B 已取消只读",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 已暂停",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 已完成与撤销入口",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 取消目标确认",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 永久删除被拒绝",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 空目标",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 空目标 永久删除预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 变更历史浮层",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 阶段详情浮层",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 阶段详情浮层 编辑名称与说明",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 阶段详情浮层 编辑 有未保存修改",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 补充A 待办任务展开",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 目标属性展开与影响提示",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 服务不可用",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 确认执行成功",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 永久删除结果 快照残留",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 暂停目标预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 暂停目标 预览已过期",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 恢复目标预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 暂停里程碑预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 恢复里程碑预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 取消里程碑预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 撤回成果证明",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 阶段永久删除被拒绝",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 里程碑永久删除预览",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 确认后已失效",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 永久删除结果 快照状态未确认",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "goal-detail",
+   "goal-detail / 变体 / 已取消 已归档",
+   "Body",
+   "Goal header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.57:1 is below WCAG AA",
+  "path": [
+   "task-detail",
+   "task-detail / 变体 / 子任务",
+   "Body",
+   "Task header",
+   "Breadcrumb",
+   "/"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "task-list",
+   "task-list / 变体 / 服务不可用",
+   "Body",
+   "Main column",
+   "Filter bar",
+   "Filters",
+   "Search",
+   "Value"
+  ]
+ },
+ {
+  "rule": "color-contrast",
+  "message": "Contrast ratio 2.22:1 is below WCAG AA",
+  "path": [
+   "goal-list",
+   "goal-list / 变体 / 服务不可用",
+   "Body",
+   "Main column",
+   "Filter bar",
+   "Filters",
+   "Search",
+   "Value"
+  ]
+ }
+]

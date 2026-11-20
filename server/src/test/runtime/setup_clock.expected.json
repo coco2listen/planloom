@@ -1,0 +1,118 @@
+{
+  "degraded": [
+    [
+      200,
+      "DEGRADED"
+    ],
+    true,
+    true,
+    [
+      "initialized",
+      "pid",
+      "service",
+      "status"
+    ],
+    [
+      500,
+      "INTERNAL_ERROR"
+    ],
+    200,
+    true,
+    [
+      200,
+      "UP"
+    ]
+  ],
+  "forwardFixed": [
+    "UTC",
+    "04:00",
+    "2026-11-20",
+    "2026-11-21",
+    1440
+  ],
+  "idAndTimeoutClocks": {
+    "businessDate": "2040-01-02",
+    "busy": [
+      500,
+      "INTERNAL_ERROR"
+    ],
+    "busyUsedElapsedTime": true,
+    "snowflakeDiffersFromBusinessTime": true,
+    "snowflakeUsedWallTime": true,
+    "writeStatus": 201,
+    "writeUsedBusinessTime": true
+  },
+  "initial": [
+    "UTC",
+    "04:00",
+    "2026-11-19",
+    "2026-11-20",
+    1440
+  ],
+  "invalidClock": [
+    [
+      500,
+      "INTERNAL_ERROR"
+    ],
+    [
+      500,
+      "INTERNAL_ERROR"
+    ],
+    [
+      200,
+      "UP"
+    ]
+  ],
+  "mcp": [
+    200,
+    [],
+    [],
+    false,
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ],
+  "noRejectedSideEffects": [
+    1,
+    0,
+    0,
+    0
+  ],
+  "requestSample": [
+    [
+      "UTC",
+      "04:00",
+      "2026-11-20",
+      "2026-11-21",
+      1440
+    ],
+    [
+      "UTC",
+      "04:00",
+      "2026-11-21",
+      "2026-11-22",
+      1440
+    ]
+  ],
+  "running": [
+    [
+      "UTC",
+      "04:00",
+      "2026-11-19",
+      "2026-11-20",
+      1440
+    ],
+    [
+      "UTC",
+      "04:00",
+      "2026-11-20",
+      "2026-11-21",
+      1440
+    ]
+  ],
+  "setup": [
+    200,
+    "COMPLETED"
+  ]
+}

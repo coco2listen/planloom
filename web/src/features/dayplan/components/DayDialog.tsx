@@ -1,0 +1,238 @@
+import { X } from 'lucide-react';
+import { localPointForInstant } from '../../../lib/business-time';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { FormProvider, useForm, useFormContext } from 'react-hook-form';
+import { ZodError } from 'zod';
+import { Dialog } from '../../../components/common/Dialog';
+import type { ActivityTagVO, LocalDateTimeDTO, Problem, TimeRange, TimeRangeDTO } from '../../../api/generated/model';
+import { ProblemError, TransportError } from '../../../lib/http';
+import { displayTime, formatLocal } from './DayFrame';
+
+export function requestOptions(key: string): RequestInit {
+  return { headers: { 'Idempotency-Key': key } };
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof TransportError ? '连接已中断，请检查本地服务。'
+    : error instanceof Error ? error.message : '操作失败，请重试。';
+}
+
+type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start', string>>;
+type DayFieldName = keyof DayFields;
+
+function inputName(path: PropertyKey[]): DayFieldName | undefined {
+  const field = path[0];
+  if (field === 'timeRange') {
+    if (path[1] === 'start' || path[1] === 'end') return path[1];
+  }
+  if (field === 'endedAt') return 'end';
+  if (field === 'activityTagId' || field === 'name' || field === 'note' || field === 'reason') return field;
+  return undefined;
+}
+
+export type DayForm = {
+  title: string;
+  submitLabel: string;
+  danger?: boolean;
+  content?: ReactNode;
+  submit: (data: DayFields, key: string) => Promise<unknown>;
+  resolveConflict?: (problem: Problem) => Promise<boolean>;
+  afterSave?: () => void;
+  confirmationNote?: string;
+  initialError?: unknown;
+  retryKey?: string;
+};
+
+export function DayDialog({ action, close, refresh, zone, correctTimer }: {
+  action: DayForm;
+  close: () => void;
+  refresh: (throwOnError?: boolean) => Promise<unknown>;
+  zone: string;
+  correctTimer?: (segmentId: string) => Promise<boolean>;
+}) {
+  const form = useForm<DayFields>();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const busy = useRef(false);
+  const retry = useRef<{ data: DayFields; key: string; signature: string } | null>(
+    action.retryKey && action.initialError instanceof TransportError && action.initialError.uncertain
+      ? { data: {}, key: action.retryKey, signature: '{}' } : null,
+  );
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [readBack, setReadBack] = useState(false);
+  const [timerReadMessage, setTimerReadMessage] = useState('');
+  const [error, setError] = useState<unknown>(action.initialError ?? null);
+  const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
+  const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
+
+  function cancel() {
+    if (busy.current) return;
+    if (dirty && !discard) setDiscard(true);
+    else close();
+  }
+
+  async function submit(input: DayFields) {
+    if (busy.current || (retry.current && !readBack)) return;
+    const signature = JSON.stringify(input);
+    const request = retry.current?.signature === signature ? retry.current : { data: input, key: crypto.randomUUID(), signature };
+    busy.current = true;
+    setSaving(true);
+    setError(null);
+    setTimerReadMessage('');
+    try {
+      await action.submit(request.data, request.key);
+      await refresh();
+      close();
+      action.afterSave?.();
+    } catch (cause) {
+      if (cause instanceof TransportError && cause.uncertain) {
+        retry.current = request;
+        setReadBack(false);
+      } else {
+        retry.current = null;
+      }
+      if (cause instanceof ZodError) {
+        for (const issue of cause.issues) {
+          const field = inputName(issue.path);
+          if (field) form.setError(field, { type: 'contract', message: '输入格式或长度无效' });
+        }
+        setError(new Error('请检查输入格式与长度。'));
+      } else {
+        setError(cause);
+      }
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function readLatest() {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await refresh(true);
+      setReadBack(true);
+      return true;
+    } catch {
+      setReadBack(false);
+      return false;
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function openTimerCorrection(segmentId: string) {
+    if (busy.current || !correctTimer) return;
+    busy.current = true;
+    setSaving(true);
+    setTimerReadMessage('');
+    try {
+      if (!(await correctTimer(segmentId))) setTimerReadMessage('该计时已结束，请重新提交本次修改以核对重叠时段。');
+    } catch (cause) {
+      setTimerReadMessage(errorMessage(cause));
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
+  const uncertain = error instanceof TransportError && error.uncertain;
+  const draftChanged = problem?.code === 'DRAFT_CHANGED';
+  const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
+  return <Dialog title={action.title} close={cancel} busy={saving}
+    initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
+    <FormProvider {...form}>
+    <form className="day-dialog-form" data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
+      onChange={() => { setDirty(true); setDiscard(false); }}>
+      {action.content}
+      {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
+      {error != null && <section role="alert" className={segmentOverlap ? "day-alert day-conflict" : "day-alert"}>
+        <div>{uncertain ? '结果待核实。请先读取最新数据。' : segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div>
+        {overlaps.length > 0 && <ul>{overlaps.map((segment) => <li key={segment.segmentId}>
+          {segment.state === 'RUNNING'
+            ? `「${segment.ownerName}」的计时从 ${formatLocal(segment.startedAt, zone).replace('T', ' ')} 起仍在运行，与本次记录的时段重叠。`
+            : `与${segment.ownerType === 'PLAN_ITEM' ? '计划项' : '计划外活动'}「${segment.ownerName}」的执行时段 ${displayTime(segment.startedAt, zone)}—${segment.endedAt ? displayTime(segment.endedAt, zone) : ''} 重叠。首尾相接不算重叠。`}
+          {segmentOverlap && segment.state === 'RUNNING' && correctTimer && <button type="button" className="day-link" disabled={saving}
+            onClick={() => void openTimerCorrection(segment.segmentId)}>修正结束时刻</button>}
+        </li>)}</ul>}
+        {timerReadMessage && <p role="status">{timerReadMessage}</p>}
+        {problem?.versionConflict?.fields.map((field) => <p key={field.field}>
+          {field.field} · 当前值 {JSON.stringify(field.currentValue)} · 提交值 {JSON.stringify(field.proposedValue)}
+          {field.lastChange && ` · ${field.lastChange.clientLabel ?? field.lastChange.channel}`}
+        </p>)}
+        {problem?.versionConflict && action.resolveConflict ? <div className="day-actions">
+          <button type="button" disabled={saving} onClick={() => { void readLatest().then((success) => { if (success) close(); }); }}>使用当前值</button>
+          <button type="button" disabled={saving} onClick={() => {
+            void action.resolveConflict?.(problem).then((resolved) => { if (resolved) setError(null); });
+          }}>保留我的修改</button>
+        </div> : null}
+        {uncertain && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
+          {readBack ? '已读取，可手动重试' : '读取最新结果'}
+        </button>}
+        {draftChanged && <button type="button" className="day-link" disabled={saving} onClick={() => {
+          void readLatest().then((success) => { if (success) close(); });
+        }}>重新审核</button>}
+      </section>}
+      {segmentOverlap && <p className="day-inline-error">有未保存的修改</p>}
+      <footer>
+        {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
+        <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
+        <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
+          disabled={saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
+          {saving ? '提交中…' : action.submitLabel}
+        </button>
+      </footer>
+      {action.confirmationNote && <button type="button" className="draft-decision-close" aria-label="关闭确认" onClick={cancel}
+        disabled={saving}><X aria-hidden size={16} /></button>}
+    </form>
+    </FormProvider>
+  </Dialog>;
+}
+
+export function TagField({ tags, value }: { tags: ActivityTagVO[]; value?: string }) {
+  const { register, formState } = useFormContext<DayFields>();
+  return <label>活动标签
+    <select aria-label="活动标签" aria-invalid={!!formState.errors.activityTagId}
+      {...register('activityTagId')} required defaultValue={value ?? ''}>
+      <option value="" disabled>请选择活动标签</option>
+      {tags.map((tag) => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
+    </select>
+  </label>;
+}
+
+export function DayInput({ label, name, ...props }: Omit<ComponentProps<'input'>, 'name'> & {
+  label: string;
+  name: DayFieldName;
+}) {
+  const { register, formState } = useFormContext<DayFields>();
+  return <label>{label}<input {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+}
+
+export function DayTextarea({ label, name, ...props }: Omit<ComponentProps<'textarea'>, 'name'> & {
+  label: string;
+  name: DayFieldName;
+}) {
+  const { register, formState } = useFormContext<DayFields>();
+  return <label>{label}<textarea {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+}
+
+export function RangeFields({ start, end, required = true }: { start?: string; end?: string; required?: boolean }) {
+  return <>
+    <DayInput label="开始时刻" name="start" type="datetime-local" required={required} defaultValue={start} />
+    <DayInput label="结束时刻" name="end" type="datetime-local" required={required} defaultValue={end} />
+  </>;
+}
+
+function timeInput(local: string, instant?: string, zone?: string): LocalDateTimeDTO {
+  if (!instant || !zone || local !== formatLocal(instant, zone)) return { local };
+  return localPointForInstant(local, instant);
+}
+
+export function readRange(data: DayFields, original?: TimeRange, zone?: string): TimeRangeDTO {
+  const { start, end } = data;
+  if (!start || !end) throw new Error('请填写完整的起止时刻。');
+  return { start: timeInput(start, original?.startAt, zone), end: timeInput(end, original?.endAt, zone) };
+}

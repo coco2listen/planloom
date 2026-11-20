@@ -1,0 +1,2 @@
+# 契约检查脚本的 Python 依赖（Python 3.12 下实测）。安装：python3 -m pip install -r requirements.txt
+PyYAML==6.0.3

@@ -1,0 +1,46 @@
+package com.planloom.config;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.SQLExceptionOverride;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
+
+public final class SqliteDataSources {
+    private SqliteDataSources() {}
+
+    public static SQLiteDataSource writable(Path database, SQLiteConfig.TransactionMode mode) {
+        var config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        config.setJournalMode(SQLiteConfig.JournalMode.WAL);
+        config.setBusyTimeout(1500);
+        config.setTransactionMode(mode);
+        var dataSource = new SQLiteDataSource(config);
+        dataSource.setUrl("jdbc:sqlite:" + database);
+        return dataSource;
+    }
+
+    public static HikariDataSource pool(Path database, boolean readOnly) {
+        var config = new HikariConfig();
+        config.setPoolName(readOnly ? "planloom-read" : "planloom-write");
+        config.setDataSource(writable(database, readOnly ? SQLiteConfig.TransactionMode.DEFERRED : SQLiteConfig.TransactionMode.IMMEDIATE));
+        config.setMaximumPoolSize(4);
+        config.setMinimumIdle(0);
+        config.setInitializationFailTimeout(-1);
+        config.setConnectionTimeout(2500);
+        config.setExceptionOverrideClassName(EvictOnBusy.class.getName());
+        if (readOnly) {
+            config.setConnectionInitSql("PRAGMA query_only=ON");
+        }
+        return new HikariDataSource(config);
+    }
+
+    public static class EvictOnBusy implements SQLExceptionOverride {
+        @java.lang.Override
+        public Override adjudicate(SQLException e) {
+            return (e.getErrorCode() & 0xff) == 5 ? Override.MUST_EVICT : Override.CONTINUE_EVICT;
+        }
+    }
+}

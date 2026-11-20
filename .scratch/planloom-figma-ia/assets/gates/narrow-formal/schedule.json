@@ -1,0 +1,327 @@
+[
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 未保存修改",
+    "id": "0:4559",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 保存生效预览",
+    "id": "0:5112",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/保存作息修改",
+        "rect": [
+          403,
+          99,
+          560,
+          571
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 保存失败",
+    "id": "0:5681",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 未配置",
+    "id": "0:6233",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "未配置",
+        [
+          54,
+          153,
+          37,
+          18
+        ]
+      ],
+      [
+        "0 小时",
+        [
+          1265,
+          411,
+          53,
+          26
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 加载中",
+    "id": "0:6738",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 服务不可用",
+    "id": "0:6799",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 新建作息例外",
+    "id": "0:7344",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/新建作息例外",
+        "rect": [
+          423,
+          224,
+          520,
+          320
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 编辑作息例外",
+    "id": "0:7901",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 删除作息例外",
+    "id": "0:8433",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/删除 11月18日 作息例外？",
+        "rect": [
+          463,
+          244,
+          440,
+          280
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 新建活动标签",
+    "id": "0:8981",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/新建活动标签",
+        "rect": [
+          403,
+          92,
+          560,
+          584
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 停用活动标签",
+    "id": "0:9560",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/调整后才能停用「学习」",
+        "rect": [
+          423,
+          185,
+          520,
+          398
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 复制到其他星期",
+    "id": "0:10115",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/复制到其他星期",
+        "rect": [
+          624,
+          252,
+          320,
+          315
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 配置历史",
+    "id": "0:10668",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/配置历史",
+        "rect": [
+          894,
+          96,
+          440,
+          461
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 同字段冲突",
+    "id": "0:11216",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 周模板缺口",
+    "id": "0:11767",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 恢复启用活动标签",
+    "id": "0:12297",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/恢复启用「自由」？",
+        "rect": [
+          463,
+          217,
+          440,
+          334
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 恢复启用活动标签 同名冲突",
+    "id": "0:12845",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/恢复启用「自由」？",
+        "rect": [
+          463,
+          171,
+          440,
+          426
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "schedule / 变体 / 保存部分成功",
+    "id": "0:13393",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  }
+]

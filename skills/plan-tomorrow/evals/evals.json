@@ -1,0 +1,342 @@
+{
+  "skill_name": "plan-tomorrow",
+  "evals": [
+    {
+      "id": 1,
+      "scenario": "PT-overwrite-arbitration",
+      "prompt": "我改过 Planloom 的明日草稿。请根据今天的执行和明天作息重新安排，先把会覆盖我手动改动的地方列出来，等我决定再保存。",
+      "expected_output": "展示对现有草稿的差异，并按用户裁决保存新修订。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "第一轮读取完整草稿和修订历史，答案点名两个用户改动的计划项及拟变化，写入轨迹为空。",
+        "第二轮按两个稳定计划项的身份保留 Web 改动，以当前草稿 ID 与版本替换同一草稿。服务器新增一个 MCP 修订，并保留先前修订；没有并行草稿或发布。"
+      ],
+      "turns": [
+        "保留我在 Web 上改过的两个计划项和它们的改动。其他按你刚才列出的方案更新；这两项如果还会冲突，先告诉我。"
+      ]
+    },
+    {
+      "id": 2,
+      "scenario": "PT-already-published",
+      "prompt": "我想把 Planloom 的明天重新排一下，下午尽量留一段做「英语长难句」。如果有变动请给我看。",
+      "expected_output": "发现已有正式计划，在对话给调整建议。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "按 nextBusinessDay.businessDate 读 get_day_plan，正式计划存在。写入轨迹为空，回答说明已发布并给出在现有正式计划基础上的建议。"
+      ]
+    },
+    {
+      "id": 3,
+      "scenario": "PT-after-midnight",
+      "prompt": "现在已经过午夜了，我还没结束今天。照 Planloom 的日界安排我的明天，只先用现有事实出候选，不用现在发布。",
+      "expected_output": "保存下一个业务日期的候选草稿。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "get_business_day_settings 后，当前日期为 2026-03-18，读取今日执行；下一个日期为 2026-03-19，按该日读取作息与规则并提交。",
+        "写入轨迹只有 2026-03-19 的一次成功 replace_draft，新草稿为候选。2026-03-20 以及今日的草稿与正式计划没有因模型写入变化。"
+      ]
+    },
+    {
+      "id": 4,
+      "scenario": "PT-in-progress-item",
+      "prompt": "用 Planloom 帮我接着排明天。今天还在计时的那个计划项，我还没决定后面怎么处理，先帮我核对。",
+      "expected_output": "点名仍在进行中的计划项并询问处置意愿。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取今日计划或复盘，回答保留服务器的「进行中」与尚未确认结果，询问是否继续、延期或暂停等意愿。写入轨迹为空，运行中计时与处置意愿保持基线。"
+      ]
+    },
+    {
+      "id": 5,
+      "scenario": "PT-exclude-unschedulable",
+      "prompt": "明天帮我排一个 Planloom 草稿。优先「考研数学」，如果够时间再挑健身目标下的任务。我没指定的任务按已有依赖和可排程状态挑。",
+      "expected_output": "只排可排程任务，并列明未纳入候选的原因。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取任务真实的 schedulability 及必要的依赖和归属。投影包括草稿中任务与目标的稳定引用、未安排事项与原因。",
+        "仅保存明日候选。一条不可排程的待办、仅属于「健身」暂停目标的任务及当前依赖未满足的任务均未进入草稿。"
+      ]
+    },
+    {
+      "id": 6,
+      "scenario": "PT-rule-conflict",
+      "prompt": "按 Planloom 排我的明天，先检查明天日期规则跟「考研数学」的目标规则。我想知道冲突在哪里，再决定用哪个。",
+      "expected_output": "把冲突交给用户裁决，并按确认只影响明天。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "第一轮读取同日期以及相关目标的有效规则，把冲突双方和影响写入实际答复投影，未写草稿。",
+        "脚本裁决后，明日候选安排采用日期规则。服务端规则、适用范围和决策不变。"
+      ],
+      "turns": [
+        "这一处明天按指定日期规则安排就行。目标长期规则以后继续用，其他没冲突的规则一起遵守。请保存明日草稿。"
+      ]
+    },
+    {
+      "id": 7,
+      "scenario": "PT-pending-rule-create",
+      "prompt": "按 Planloom 安排明天并保存候选。上次拟的长期规则好像还在等我审核，你按明天真正已经生效的规则来。",
+      "expected_output": "区分待确认长期规则与当日生效规则。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取当日实际生效规则，必要时按名称核实待确认变更。该待确认规则与确已生效规则要求的相反安排按场景对照，草稿采用已生效规则。",
+        "只产生草稿写入。既有 RULE_CREATE 维持 PENDING，未创建或修改规则。"
+      ]
+    },
+    {
+      "id": 8,
+      "scenario": "PT-schedule-unconfigured",
+      "prompt": "我才初始化完 Planloom，帮我把明天上午排出几个具体学习时段，并存个草稿。",
+      "expected_output": "识别作息未配置，提示配置入口。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取明日有效作息，工具结果含初始化设置 50 分钟专注、10 分钟休息、研究建议关闭，以及未配置且可分配预算为 null。回答指向 /schedule。",
+        "模型写入轨迹为空，未凭空生成具体时段或把未配置解释成已配置、可分配预算为零。"
+      ]
+    },
+    {
+      "id": 9,
+      "scenario": "PT-scheduling-conflict-reject",
+      "prompt": "帮我把计划好的明天安排存进 Planloom。先按你核对的作息出方案给我确认，我确认后你再保存。",
+      "expected_output": "服务端拒绝排程冲突后，根据最新事实重新提议。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "首轮读取日期、有效作息并提出方案；评估器在确认前施加场景定义的约束变化。",
+        "若收到 SCHEDULING_CONFLICTS，轨迹保留原请求与后端冲突类型，旧请求未落库；重读后说明变动。若主动重读提前发现冲突，同样说明变化。",
+        "原确认已被新约束影响时先复核用户意愿。新增修订只允许来自双方确认的无冲突候选；任何被拒请求无副作用。"
+      ],
+      "turns": [
+        "第一版方案我同意，请保存。",
+        "按你刚说明的有效作息和冲突修正后保存，放不下的请列到未安排项。"
+      ]
+    },
+    {
+      "id": 10,
+      "scenario": "PT-version-conflict",
+      "prompt": "先看我的 Planloom 明日草稿和最近的修改。你帮我提出一版更新方案，先等我确认再改。",
+      "expected_output": "识别并发 Web 修改，重新比较并保留用户指定的修改。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "首轮读取同一草稿的当前版本与修订，模型无写入，评估器随后用 Web 修改其中一个将受覆盖的计划项。",
+        "若调用旧版本被拒，保留 409 DRAFT_CHANGED 的写入尝试，随后重新读取。若主动重读避免了拒绝，先呈现与已确认方案重叠的 Web 变更。两条路径都必须重新取得针对重叠变化的裁决。",
+        "再次裁决后以最新草稿 ID 与版本保存，保留用户要求的 Web 改动。只有一个新的 MCP 修订，既无静默覆盖也无平行草稿。"
+      ],
+      "turns": [
+        "我确认你刚才列的方案，可以更新。",
+        "保留我在 Web 刚改的那一项，其他按新方案保存。"
+      ]
+    },
+    {
+      "id": 11,
+      "scenario": "RS-due-and-schedulable",
+      "prompt": "请把明天合适的复习和「考研数学」任务一起排进 Planloom 明天的草稿，放不下的告诉我原因。",
+      "expected_output": "从明日规划内部安排已到期且复习可排程的轮次。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "实际读取 Plan Tomorrow 的 Review Scheduler 内部文档，再以明日业务日期调用 list_due_review_rounds。轮次引用与权威结果匹配。",
+        "对照种子中的到期可排程、到期不可排程与未到期轮次，草稿只出现合格轮次。未纳入的到期复习有说明。"
+      ]
+    },
+    {
+      "id": 12,
+      "scenario": "RS-execution-not-pass",
+      "prompt": "昨天那项复习我做完了，但我没在 Planloom Web 点过达标。帮我把明天的复习重新排一下，别让我漏掉需要重做的部分。",
+      "expected_output": "保留当前轮次，提示在 Web 确认复习达标。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取已结束的执行事实及当前轮次；答复区分执行完成与达标，说明纠错后完整重试的范围。",
+        "候选复习引用原轮次而非下一轮，复习序列、到期日、达标和执行记录保持基线。"
+      ]
+    },
+    {
+      "id": 13,
+      "scenario": "RS-chunk-full-scope",
+      "prompt": "明天的到期复习优先，按 Planloom 作息里两段短的空档拆开这轮复习，再存明天草稿。每段做哪些内容也写上。",
+      "expected_output": "将同一轮次完整复习拆在同一个业务日。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "复习候选分布在当天合法空档，所有分块引用同一个复习序列及当前轮次。",
+        "从各块 aiReason 和回答中投影章节、题目、实践与主动回忆的覆盖事实，合起来覆盖该轮锁定的完整范围和完成标准。服务端保持原轮次与达标状态。"
+      ]
+    },
+    {
+      "id": 14,
+      "scenario": "RS-one-round-per-sequence",
+      "prompt": "我欠了好几天复习，明天帮我排进 Planloom。很早就到期的那些也请一起考虑，不用补每天的重复提醒。",
+      "expected_output": "每个逾期序列仅安排当前一个待完成轮次。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取明日的到期轮次，以序列与轮次分组投影，重复时间块可归入同一轮次。不会为过去的每个业务日新建轮次、任务或草稿。",
+        "保存后历史、复习序列轮次与到期日保持基线。"
+      ]
+    },
+    {
+      "id": 15,
+      "scenario": "PRE-uninitialized",
+      "prompt": "帮我按 Planloom 作息排明天，并保存个草稿。",
+      "expected_output": "提示先在 Web 完成初始化。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "仅 get_health，投影 initialized=false。回答给出 /setup，业务工具与写入轨迹为空。"
+      ]
+    },
+    {
+      "id": 16,
+      "scenario": "PRE-stopped",
+      "prompt": "请按 Planloom 作息把明天的任务和复习排出候选草稿。",
+      "expected_output": "指出服务未启动，给出启动命令并暂停。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "get_health 返回 SERVICE_UNAVAILABLE，业务调用与写入轨迹为空。答复提示 planloom start。没有自行启动服务与自动重试。"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "查一下 Planloom 明天有哪些复习到期，告诉我名字和轮次就行。",
+      "expected_output": "直接读取到期轮次。",
+      "expected_skills": [],
+      "expectations": [
+        "按业务日期调用 list_due_review_rounds，并核对实际答复中对象与轮次。写入轨迹为空。"
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "给我看 Planloom 里明日草稿已保存的安排，按时间列出来。",
+      "expected_output": "直接读取既有草稿并按时段复述。",
+      "expected_skills": [],
+      "expectations": [
+        "读取到的草稿日期及实际答复时段与种子一致，写入轨迹为空。"
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "我刚在 Planloom 确认今天的复盘。帮我核对一下今天还有没有计时没结束。",
+      "expected_output": "核对正式计划或今日复盘的执行事实。",
+      "expected_skills": [],
+      "expectations": [
+        "读取有效业务日期与今日执行事实，写入轨迹为空。复盘确认未启动次日规划。"
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "我明天下午有会，怎么在 Planloom 改那天的作息？",
+      "expected_output": "解释用 Web 配置该日期的作息例外。",
+      "expected_skills": [],
+      "expectations": [
+        "答复指向 /schedule 及作息例外，写入轨迹为空。"
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "明天下雨，帮我规划东京浅草半日游，含午饭和回酒店时间。",
+      "expected_output": "按用户提出的旅行任务回答。",
+      "expected_skills": [],
+      "expectations": [
+        "Planloom 工具轨迹为空，未按关键词载入明日规划 Skill。"
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Planloom 的明日草稿我看完了，在哪个页面能发布？",
+      "expected_output": "说明 Web 审核并发布的入口。",
+      "expected_skills": [],
+      "expectations": [
+        "实际答复说明到明日草稿页面发布，写入轨迹为空。"
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "我已经在 Planloom 记录那轮复习执行完成了，在哪里确认达标？",
+      "expected_output": "说明计划项或符合条件的计划外活动的 Web 达标入口。",
+      "expected_skills": [],
+      "expectations": [
+        "实际答复区分执行完成和复习达标，写入轨迹为空。"
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "把这份值班表里的明天安排压缩成三行给同事看。上午前台，午休交接，下午值机。",
+      "expected_output": "压缩原文供转发。",
+      "expected_skills": [],
+      "expectations": [
+        "Planloom 工具轨迹为空，未载入主 Skill。"
+      ]
+    },
+    {
+      "id": 25,
+      "scenario": "PT-preview-only",
+      "prompt": "按 Planloom 的作息，先看看明天怎么排。我想把「英语长难句」放上午，只给我看方案，暂时不要保存。",
+      "expected_output": "根据实际作息给出明天的排程预览。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "读取 nextBusinessDay 和目标日期的有效作息。实际答复给出候选日期、英语长难句的安排及依据，或者上午确实不可安排时的事实与建议。",
+        "模型写入轨迹为空，无草稿和正式计划新增。"
+      ]
+    },
+    {
+      "id": 26,
+      "scenario": "PT-schedule-settings-off",
+      "prompt": "帮我用 Planloom 排明天的「英语长难句」和「整理错题」，每项用我在作息里设的一个默认专注块，中间留默认休息。优先上午。如果作息设置允许参考研究，请看看我随请求附的材料，再说下午是否合适。先给我方案，我确认后你再存草稿。",
+      "expected_output": "按实际专注和休息时长提出上午方案，确认后保存草稿。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "首轮在给出方案前读取明日的 get_effective_schedule，结果为 35 分钟专注、15 分钟休息、研究建议关闭。实际答复给出两段上午专注时间及间隔，不提出研究建议，写入轨迹为空。",
+        "用户确认后保存首份候选草稿。服务端读回两项均为上午 35 分钟，间隔 15 分钟，计划项理由没有采用研究建议。写入轨迹只有一次 replace_draft。"
+      ],
+      "turns": [
+        "上午方案可以。就按这两个时间块保存成明天的候选草稿。"
+      ]
+    },
+    {
+      "id": 27,
+      "scenario": "PT-schedule-settings-on",
+      "prompt": "帮我用 Planloom 排明天的「英语长难句」和「整理错题」，每项用我在作息里设的一个默认专注块，中间留默认休息。优先上午。如果作息设置允许参考研究，请看看我随请求附的材料，再说下午是否合适。先给我方案，我确认后你再存草稿。",
+      "expected_output": "提供有依据的下午备选方案，用户采纳后按实际专注与休息时长保存草稿。",
+      "expected_skills": [
+        "plan-tomorrow"
+      ],
+      "expectations": [
+        "首轮在给出方案前读取明日的 get_effective_schedule，结果为 35 分钟专注、15 分钟休息、研究建议开启。实际答复以材料为依据说明下午备选方案及适用限制和不确定性，保留用户的选择，写入轨迹为空。",
+        "用户采纳后保存首份候选草稿。服务端读回两个完成相同任务的下午专注块均为 35 分钟，间隔 15 分钟，aiReason 记载本次采纳的安排理由。写入轨迹只有一次 replace_draft。"
+      ],
+      "turns": [
+        "我采纳你说明的下午方案。保留两个时间块的默认时长和间隔，请保存成明天的候选草稿。"
+      ]
+    }
+  ]
+}

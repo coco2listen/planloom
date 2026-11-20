@@ -12,6 +12,7 @@ Blocked by: None
 
 - 第一轮（Q1–Q10）已定：页面、路由、画板与职责见 [sitemap.md](../assets/sitemap.md)；术语写入 `GLOSSARY.md`。待第二轮：主导航结构、默认首页、核心页面选择。
 - 第二轮（Q11–Q14）已定：草稿定义去掉「调整草稿」并列入 `_Avoid_`；固定左侧主导航；`/` 按初始化状态进入 `/setup` 或当天 `/day/:date`；核心页面 `day-plan`、`day-draft`、`goal-detail`。详见 [sitemap.md](../assets/sitemap.md)。
+- 修订（2026-11-15，用户确认）：[核心页面效果图](16-core-page-visuals.md) 确认的 `goal-detail` 效果图采用顶部居中导航，取代本 ticket 的「固定左侧主导航」；连接状态与「设置」移到顶栏右侧。[sitemap.md](../assets/sitemap.md) 已同步，下方 Answer 中的左侧导航表述以此修订为准。
 
 ## Answer
 
@@ -23,7 +24,7 @@ Blocked by: None
 - 不建服务状态页，不建 macOS 原生菜单栏应用；Web 运行期间显示连接状态，断连后停止提交并反馈。
 - 固定左侧主导航（参考宽度约 200px）；`/` 按初始化状态进入 `/setup` 或当天 `/day/:date`，不建概览首页。
 - 核心页面：`day-plan`、`day-draft`、`goal-detail`；确认后提取统一设计规范，再推进其他页面。`day-review` 在后续页面设计中完整覆盖。
-- 本 ticket 新定的设计输入（来源为本 ticket，不是仓库此前已确认）：视觉方向浅色、低饱和、紧凑，优先保证信息层级、对齐和日常操作效率；`day-plan` 在 1440×900 下首屏尽量完整展示 5 个计划项，属优化目标，不得以字号过小、严重压缩内容或损害可读性为代价。仓库当前没有 FIG 文件或设计规范，`design/planloom.fig` 由「OpenPencil 复现核心页面并提取设计规范」首次创建。
+- 本 ticket 新定的设计输入（来源为本 ticket，不是仓库此前已确认）：视觉方向浅色、低饱和、紧凑，优先保证信息层级、对齐和日常操作效率；`day-plan` 在 1440×900 下首屏尽量完整展示 5 个计划项，属优化目标，不得以字号过小、严重压缩内容或损害可读性为代价。仓库当前没有 FIG 文件或设计规范，`docs/design/frontend/planloom.fig` 由「OpenPencil 复现核心页面并提取设计规范」首次创建。
 
 交由其他 ticket 的机制（本 ticket 只定页面归属）：
 

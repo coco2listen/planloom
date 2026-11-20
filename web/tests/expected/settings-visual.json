@@ -1,0 +1,46 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "navigation": [
+      160,
+      140,
+      208,
+      172
+    ],
+    "settings": [
+      408,
+      178,
+      872,
+      235
+    ],
+    "horizontalOverflow": 0,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
+    "withinBoardTolerance": true
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "navigation": [
+      123,
+      140,
+      208,
+      172
+    ],
+    "settings": [
+      371,
+      178,
+      872,
+      235
+    ],
+    "horizontalOverflow": 0,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
+    "withinBoardTolerance": true
+  }
+]

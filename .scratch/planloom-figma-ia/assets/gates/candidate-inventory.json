@@ -1,0 +1,4903 @@
+{
+  "file": "/Users/silas/workspace/planloom/.scratch/planloom-figma-ia/assets/candidate.fig",
+  "pages": [
+    {
+      "id": "0:3",
+      "name": "Components",
+      "boards": [
+        {
+          "id": "0:19",
+          "name": "Components",
+          "type": "FRAME",
+          "width": 3424,
+          "height": 17193,
+          "sections": [
+            "Section/Badge",
+            "Section/Button",
+            "Section/Field/Input",
+            "Section/Progress/Segment",
+            "Section/IconButton",
+            "Section/Disclosure",
+            "Section/Choice",
+            "Section/Alert",
+            "Section/Dialog/Parts",
+            "Section/Nav/Item",
+            "Section/Status/Connection",
+            "Section/Shell/TopBar",
+            "Section/Skeleton",
+            "Section/Dialog/Confirm",
+            "Section/Switch",
+            "Section/Menu/Option",
+            "Section/Filter/Button",
+            "Section/Chart/Legend",
+            "Section/Chart/Tooltip",
+            "Section/Change/Value",
+            "Section/Toast",
+            "Section/Popover/Panel",
+            "Section/Status/Save",
+            "Section/Tooltip",
+            "Section/Tag/Category",
+            "Section/Toast/Action",
+            "Section/History/Item",
+            "Section/Field/Row",
+            "Section/Stat",
+            "Section/Menu/Item",
+            "Section/Alert/Inline",
+            "Section/Diff/Marker",
+            "Section/Exec/Status",
+            "Section/Timer/Button",
+            "Section/Pill/Today",
+            "Section/Chip/Toggle",
+            "Section/Milestone/Condition",
+            "Section/Phase/Node",
+            "Section/Tokens/Color",
+            "Section/Tokens/Typography",
+            "Section/Tokens/Radius & Spacing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:4",
+      "name": "goal-detail",
+      "boards": [
+        {
+          "id": "0:4572",
+          "name": "goal-detail / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:4706",
+          "name": "goal-detail / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:4840",
+          "name": "goal-detail / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 883,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:4974",
+          "name": "goal-detail / 变体 / 补充A 目标完成确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:5110",
+          "name": "goal-detail / 变体 / 补充B 已取消只读",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Hidden",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:5221",
+          "name": "goal-detail / 变体 / 已暂停",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:5355",
+          "name": "goal-detail / 变体 / 已完成与撤销入口",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:5489",
+          "name": "goal-detail / 变体 / 取消目标确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:5625",
+          "name": "goal-detail / 变体 / 永久删除被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:5761",
+          "name": "goal-detail / 变体 / 空目标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:5801",
+          "name": "goal-detail / 变体 / 空目标 永久删除预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:5843",
+          "name": "goal-detail / 变体 / 变更历史浮层",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:5979",
+          "name": "goal-detail / 变体 / 阶段详情浮层",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:6115",
+          "name": "goal-detail / 变体 / 阶段详情浮层 编辑名称与说明",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:6251",
+          "name": "goal-detail / 变体 / 阶段详情浮层 编辑 有未保存修改",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:6387",
+          "name": "goal-detail / 变体 / 补充A 待办任务展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:6523",
+          "name": "goal-detail / 变体 / 目标属性展开与影响提示",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:6657",
+          "name": "goal-detail / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:6669",
+          "name": "goal-detail / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:6803",
+          "name": "goal-detail / 变体 / 确认执行成功",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Hidden",
+            "Body",
+            "Toast layer"
+          ]
+        },
+        {
+          "id": "0:6920",
+          "name": "goal-detail / 变体 / 永久删除结果 快照残留",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:6962",
+          "name": "goal-detail / 变体 / 暂停目标预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7098",
+          "name": "goal-detail / 变体 / 暂停目标 预览已过期",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7234",
+          "name": "goal-detail / 变体 / 恢复目标预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7370",
+          "name": "goal-detail / 变体 / 暂停里程碑预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7506",
+          "name": "goal-detail / 变体 / 恢复里程碑预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Hidden",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7624",
+          "name": "goal-detail / 变体 / 取消里程碑预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7760",
+          "name": "goal-detail / 变体 / 撤回成果证明",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:7896",
+          "name": "goal-detail / 变体 / 阶段永久删除被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:8032",
+          "name": "goal-detail / 变体 / 里程碑永久删除预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:8168",
+          "name": "goal-detail / 变体 / 确认后已失效",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Hidden",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:8301",
+          "name": "goal-detail / 变体 / 永久删除结果 快照状态未确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:8343",
+          "name": "goal-detail / 变体 / 已取消 已归档",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Hidden",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:8454",
+          "name": "goal-detail / 局部状态",
+          "type": "FRAME",
+          "width": 3040,
+          "height": 2652,
+          "sections": [
+            "State/待确认变更 · 重新校验中",
+            "State/待确认变更 · 执行中",
+            "State/待确认变更 · 可能已失效（02 Q12.4）",
+            "State/待确认变更 · 已失效（02 Q12.3）",
+            "State/待确认变更 · 拒绝理由选填（02 Q16）",
+            "State/待确认变更 · 保存失败与结果待核实（07 Q8.3）",
+            "State/重大路线变更 · 取消阶段并展示对后继阶段的影响（05 Q17.2）",
+            "State/里程碑 · 更多菜单（05 Q12：名称与说明、暂停、恢复、取消、纠正达成；05 Q14.3：永久删除）",
+            "State/里程碑 · 已达成展开：证明已失效与纠正达成（05 Q4.3、Q13）",
+            "State/成果证明记录表单（05 Q5）",
+            "State/编辑里程碑：只可改名称与说明（05 Q12）",
+            "State/目标属性 · 同字段冲突二选一（02 Q3）",
+            "State/目标属性 · 保存失败与结果待核实（07 Q8.3、Q8.5）",
+            "State/确认目标完成 · 确认中（防止重复提交）",
+            "State/确认目标完成 · 确认失败（保留内容并显示错误）",
+            "State/侧边浮层 · 加载中（Popover/Panel State=Loading）",
+            "State/Toast · 操作成功",
+            "State/成果证明 · 修改与撤回入口（条件行铅笔打开；05 Q13.1）",
+            "State/里程碑 · 已达成后撤回证明（05 Q13.4：已达成状态不自动撤销）",
+            "State/Toast · 里程碑已永久删除（阶段与里程碑不在快照中，不显示快照提示）"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:5",
+      "name": "day-plan",
+      "boards": [
+        {
+          "id": "0:16205",
+          "name": "day-plan / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:16511",
+          "name": "day-plan / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:16817",
+          "name": "day-plan / 1440 / 全高",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 916,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:17123",
+          "name": "day-plan / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 916,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:17429",
+          "name": "day-plan / 变体 / 悬停同步",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Tooltip"
+          ]
+        },
+        {
+          "id": "0:17735",
+          "name": "day-plan / 变体 / 补充A 今天没有正式计划",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:17860",
+          "name": "day-plan / 变体 / 补充B 未来日期有待审核草稿",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:17970",
+          "name": "day-plan / 变体 / 未来日期 正式计划只允许备注",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:18239",
+          "name": "day-plan / 变体 / 过去业务日 计划层冻结",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:18538",
+          "name": "day-plan / 变体 / 未结束计时提醒",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:18833",
+          "name": "day-plan / 变体 / 作息未配置",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:18905",
+          "name": "day-plan / 变体 / 不可排程警告",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:19212",
+          "name": "day-plan / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:19518",
+          "name": "day-plan / 变体 / 服务异常",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:19824",
+          "name": "day-plan / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:19850",
+          "name": "day-plan / 变体 / 停止并开始",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:20158",
+          "name": "day-plan / 变体 / 标为已完成 任务完成确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:20466",
+          "name": "day-plan / 变体 / 计时中改为已完成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:20774",
+          "name": "day-plan / 变体 / 删除计划项确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:21079",
+          "name": "day-plan / 变体 / 补录时段 重叠被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:21398",
+          "name": "day-plan / 变体 / 修改计划时段",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:21718",
+          "name": "day-plan / 变体 / 新增计划项",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:22041",
+          "name": "day-plan / 变体 / 记录计划外活动",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:22369",
+          "name": "day-plan / 变体 / 复习计划项 范围与按轮确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1156,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:22702",
+          "name": "day-plan / 变体 / 复习计划项 本轮已确认达标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1144,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:23041",
+          "name": "day-plan / 变体 / 生活计划项",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:23352",
+          "name": "day-plan / 变体 / 同字段冲突 处置意愿",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1260,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:23673",
+          "name": "day-plan / 变体 / 保存失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1100,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:23989",
+          "name": "day-plan / 变体 / 结果待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 980,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:24296",
+          "name": "day-plan / 变体 / 快捷反馈互斥提示",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1044,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:24609",
+          "name": "day-plan / 变体 / 固定占用悬停",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Tooltip"
+          ]
+        },
+        {
+          "id": "0:24915",
+          "name": "day-plan / 变体 / 计划外活动详情 未关联任务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 884,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:25096",
+          "name": "day-plan / 变体 / 记录计划外活动 标记为复习",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:25428",
+          "name": "day-plan / 变体 / 任务名称悬停 进入任务详情",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Tooltip"
+          ]
+        },
+        {
+          "id": "0:25734",
+          "name": "day-plan / 变体 / 尚未初始化",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:25754",
+          "name": "day-plan / 变体 / 恢复执行 未完成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:26062",
+          "name": "day-plan / 变体 / 恢复执行 已完成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:26368",
+          "name": "day-plan / 变体 / 计划外活动 停止并开始",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:26676",
+          "name": "day-plan / 变体 / 计划外活动 计时中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 944,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:26994",
+          "name": "day-plan / 变体 / 计划外活动 补录时段 重叠被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:27312",
+          "name": "day-plan / 变体 / 快捷反馈 附加信息",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1022,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:27625",
+          "name": "day-plan / 变体 / 执行记录 作废与删除入口",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 978,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:27940",
+          "name": "day-plan / 变体 / 修改执行时段 重叠被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:28260",
+          "name": "day-plan / 变体 / 作废执行时段确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:28568",
+          "name": "day-plan / 变体 / 撤销作废时段 重叠被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:28880",
+          "name": "day-plan / 变体 / 永久删除执行时段确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:29192",
+          "name": "day-plan / 变体 / 执行备注 已作废",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 920,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:29502",
+          "name": "day-plan / 变体 / 快捷反馈 撤销作废被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1012,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:29811",
+          "name": "day-plan / 变体 / 永久删除结果 快照残留",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:30119",
+          "name": "day-plan / 变体 / 永久删除结果 快照状态未确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:30427",
+          "name": "day-plan / 变体 / 执行反馈详情展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1036,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:6",
+      "name": "day-draft",
+      "boards": [
+        {
+          "id": "0:39880",
+          "name": "day-draft / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:40119",
+          "name": "day-draft / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:40358",
+          "name": "day-draft / 1440 / 全高",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 866,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:40597",
+          "name": "day-draft / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 866,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:40836",
+          "name": "day-draft / 变体 / 冲突已解决 可以发布",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:41061",
+          "name": "day-draft / 变体 / 发布确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:41288",
+          "name": "day-draft / 变体 / 发布时草稿版本已变化",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:41515",
+          "name": "day-draft / 变体 / 拒绝确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:41756",
+          "name": "day-draft / 变体 / 过期草稿只读",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:41989",
+          "name": "day-draft / 变体 / 差异关闭",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:42212",
+          "name": "day-draft / 变体 / 从未被 AI 更新",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:42434",
+          "name": "day-draft / 变体 / 不可排程冲突",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:42682",
+          "name": "day-draft / 变体 / 作息未配置",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:42796",
+          "name": "day-draft / 变体 / 用户新增计划项",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:43048",
+          "name": "day-draft / 变体 / 新增计划项表单",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:43307",
+          "name": "day-draft / 变体 / 编辑计划项表单",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:43565",
+          "name": "day-draft / 变体 / 用户裁决项标记",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:43816",
+          "name": "day-draft / 变体 / 同字段冲突 时段",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:44074",
+          "name": "day-draft / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:44313",
+          "name": "day-draft / 变体 / 服务异常",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:44552",
+          "name": "day-draft / 变体 / 保存失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:44810",
+          "name": "day-draft / 变体 / 结果待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:45068",
+          "name": "day-draft / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:45097",
+          "name": "day-draft / 变体 / 逐项安排理由",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:45342",
+          "name": "day-draft / 变体 / 未安排的任务展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:7",
+      "name": "day-review",
+      "boards": [
+        {
+          "id": "0:49543",
+          "name": "day-review / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:49848",
+          "name": "day-review / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:50153",
+          "name": "day-review / 1440 / 全高",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:50458",
+          "name": "day-review / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:50763",
+          "name": "day-review / 变体 / 修正执行反馈",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:51082",
+          "name": "day-review / 变体 / 复盘已确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:51387",
+          "name": "day-review / 变体 / 确认后有更新",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:51693",
+          "name": "day-review / 变体 / 过去业务日",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:51980",
+          "name": "day-review / 变体 / 没有正式计划",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:52064",
+          "name": "day-review / 变体 / 确认复盘弹窗",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:52371",
+          "name": "day-review / 变体 / 修正结束时刻",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:52690",
+          "name": "day-review / 变体 / 记录计划外活动 与运行中计时重叠被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:53021",
+          "name": "day-review / 变体 / 计划外活动详情 复习待确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:53345",
+          "name": "day-review / 变体 / 计划外活动 复习已达标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:53676",
+          "name": "day-review / 变体 / 复习补确认被拒绝 早于到期日",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1200,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:53982",
+          "name": "day-review / 变体 / 复习补确认被拒绝 颠倒轮次顺序",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1200,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:54288",
+          "name": "day-review / 变体 / 复习补确认被拒绝 已达标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1200,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:54594",
+          "name": "day-review / 变体 / 同字段冲突 处置意愿",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:54919",
+          "name": "day-review / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:55224",
+          "name": "day-review / 变体 / 服务异常",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:55529",
+          "name": "day-review / 变体 / 保存失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:55849",
+          "name": "day-review / 变体 / 结果待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:56160",
+          "name": "day-review / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:56189",
+          "name": "day-review / 变体 / 实际轨悬停 计划外",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Tooltip"
+          ]
+        },
+        {
+          "id": "0:56494",
+          "name": "day-review / 变体 / 确认任务完成 计划外活动",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:56807",
+          "name": "day-review / 变体 / 快捷反馈 附加信息",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:57121",
+          "name": "day-review / 变体 / 修改执行时段 与运行中计时重叠",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:57460",
+          "name": "day-review / 变体 / 计划外活动 已作废",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:57778",
+          "name": "day-review / 变体 / 撤销作废计划外活动 重叠被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:58098",
+          "name": "day-review / 变体 / 永久删除计划外活动预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:58418",
+          "name": "day-review / 变体 / 永久删除计划外活动 被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:58738",
+          "name": "day-review / 变体 / 计划外活动 备注作废与删除入口",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1266,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:59051",
+          "name": "day-review / 变体 / 永久删除备注确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:59364",
+          "name": "day-review / 变体 / 永久删除快捷反馈确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:59679",
+          "name": "day-review / 变体 / 永久删除结果 快照残留",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:59973",
+          "name": "day-review / 变体 / 永久删除结果 快照状态未确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:8",
+      "name": "day-versions",
+      "boards": [
+        {
+          "id": "0:66188",
+          "name": "day-versions / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:66441",
+          "name": "day-versions / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:66694",
+          "name": "day-versions / 变体 / 展开第 1 版完整内容",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:66947",
+          "name": "day-versions / 变体 / 过去业务日 含删除",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:67196",
+          "name": "day-versions / 变体 / 只有第 1 版",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:67449",
+          "name": "day-versions / 变体 / 版本很多 Body 滚动",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:67702",
+          "name": "day-versions / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:67955",
+          "name": "day-versions / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Unavailable, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:68208",
+          "name": "day-versions / 变体 / 展开第 2 版完整内容",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=day, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:9",
+      "name": "task-detail",
+      "boards": [
+        {
+          "id": "0:70353",
+          "name": "task-detail / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:70582",
+          "name": "task-detail / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:70811",
+          "name": "task-detail / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 1146,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:71040",
+          "name": "task-detail / 变体 / 从日计划进入",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:71269",
+          "name": "task-detail / 变体 / 任务属性展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:71499",
+          "name": "task-detail / 变体 / 资料与执行步骤",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:71728",
+          "name": "task-detail / 变体 / 复习间隔展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:71958",
+          "name": "task-detail / 变体 / 已暂停",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:72187",
+          "name": "task-detail / 变体 / 已完成 复习序列进行中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:72411",
+          "name": "task-detail / 变体 / 撤销完成确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:72637",
+          "name": "task-detail / 变体 / 已取消",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:72869",
+          "name": "task-detail / 变体 / 已取消 已归档",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:73101",
+          "name": "task-detail / 变体 / 依赖已取消",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:73340",
+          "name": "task-detail / 变体 / 不可排程",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:73568",
+          "name": "task-detail / 变体 / 子任务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:73705",
+          "name": "task-detail / 变体 / 独立任务 无执行记录",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:73785",
+          "name": "task-detail / 变体 / 确认任务完成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:74016",
+          "name": "task-detail / 变体 / 永久删除被拒绝",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:74247",
+          "name": "task-detail / 变体 / 永久删除预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:74329",
+          "name": "task-detail / 变体 / 永久删除结果 快照残留",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:74411",
+          "name": "task-detail / 变体 / 更正历史归属",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:74671",
+          "name": "task-detail / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:74683",
+          "name": "task-detail / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:74912",
+          "name": "task-detail / 变体 / 待确认变更 历史归属更正",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown, TaskCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:75170",
+          "name": "task-detail / 变体 / 待确认变更 确认后已失效",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:75427",
+          "name": "task-detail / 变体 / 永久删除结果 快照状态未确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:75509",
+          "name": "task-detail / 局部状态",
+          "type": "FRAME",
+          "width": 3040,
+          "height": 1088,
+          "sections": [
+            "State/复习序列 · 已暂停（06 Q25.2）",
+            "State/复习序列 · 已结束（06 Q25.3）",
+            "State/复习序列 · 撤销后再次完成：新序列与已作废序列（06 Q22.1–22.2）",
+            "State/调整剩余复习间隔（Popover/Panel Kind=Edit，06 Q11.3）",
+            "State/页头 · 更多菜单（05 Q3.5、Q14：归档只用于已完成或已取消，永久删除只在 Web 且有阻断项检查）",
+            "State/确认任务完成 · 确认中（防止重复提交）",
+            "State/确认任务完成 · 确认失败（保留内容并显示错误）",
+            "State/执行历史 · 加载更多：加载中；失败（已显示的记录保留，可重试）"
+          ]
+        },
+        {
+          "id": "0:75651",
+          "name": "task-detail / 变体 / 执行历史 加载更多",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1195,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:75883",
+          "name": "task-detail / 变体 / 变更历史 子任务已永久删除",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1211,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:10",
+      "name": "task-list",
+      "boards": [
+        {
+          "id": "0:80366",
+          "name": "task-list / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:80651",
+          "name": "task-list / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:80936",
+          "name": "task-list / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 1050,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:81221",
+          "name": "task-list / 变体 / 筛选浮层 目标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:81461",
+          "name": "task-list / 变体 / 排序菜单",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:81752",
+          "name": "task-list / 变体 / 多条件筛选 换行",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:81837",
+          "name": "task-list / 变体 / 不可排程说明 悬停",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82123",
+          "name": "task-list / 变体 / 包含已归档",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82258",
+          "name": "task-list / 变体 / 清除筛选后 全部未归档任务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82613",
+          "name": "task-list / 变体 / 筛选无结果",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82632",
+          "name": "task-list / 变体 / 没有任何任务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82650",
+          "name": "task-list / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82699",
+          "name": "task-list / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:82984",
+          "name": "task-list / 变体 / 新建独立任务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:83292",
+          "name": "task-list / 变体 / 新建 校验错误",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:83602",
+          "name": "task-list / 变体 / 新建 提交中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:83910",
+          "name": "task-list / 变体 / 新建 保存失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:84218",
+          "name": "task-list / 变体 / 新建成功 行高亮",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Toast layer"
+          ]
+        },
+        {
+          "id": "0:84522",
+          "name": "task-list / 变体 / 新建成功 不在当前筛选",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Toast layer"
+          ]
+        },
+        {
+          "id": "0:84739",
+          "name": "task-list / 变体 / 搜索命中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:84809",
+          "name": "task-list / 变体 / 搜索无结果",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:84830",
+          "name": "task-list / 变体 / 有待确认变更",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=tasks, Connection=Connected, GoalCount=Shown, TaskCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:85115",
+          "name": "task-list / 局部状态",
+          "type": "FRAME",
+          "width": 3040,
+          "height": 957,
+          "sections": [
+            "State/类型（多选：任务类活动标签）",
+            "State/优先级（多选）",
+            "State/状态（多选，四态）",
+            "State/开始情况（单选，派生）",
+            "State/期限（单选；按当前业务日期）",
+            "State/期限 · 自定义区间",
+            "State/筛选栏 · 「包含已归档」打开但不起作用（状态筛选不含已完成、已取消；不自动修改状态筛选）",
+            "State/列表行：默认、悬停、键盘焦点、新建高亮（整行进入 task-detail）",
+            "State/「不可排程」说明 · 键盘焦点（Tab 聚焦徽标时显示同一说明，Esc 关闭）"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:11",
+      "name": "goal-list",
+      "boards": [
+        {
+          "id": "0:88836",
+          "name": "goal-list / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:88922",
+          "name": "goal-list / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89008",
+          "name": "goal-list / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 433,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89094",
+          "name": "goal-list / 变体 / 筛选浮层 状态",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:89186",
+          "name": "goal-list / 变体 / 筛选浮层 优先级",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:89274",
+          "name": "goal-list / 变体 / 筛选浮层 截止",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:89366",
+          "name": "goal-list / 变体 / 截止 自定义区间",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:89421",
+          "name": "goal-list / 变体 / 排序菜单",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:89513",
+          "name": "goal-list / 变体 / 多条件筛选 换行",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89562",
+          "name": "goal-list / 变体 / 包含已归档",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89664",
+          "name": "goal-list / 变体 / 清除筛选后 全部未归档目标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89786",
+          "name": "goal-list / 变体 / 筛选无结果",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89806",
+          "name": "goal-list / 变体 / 没有任何目标",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Hidden",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89825",
+          "name": "goal-list / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89867",
+          "name": "goal-list / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:89953",
+          "name": "goal-list / 变体 / 搜索命中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:90004",
+          "name": "goal-list / 变体 / 搜索无结果",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=goals, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:90026",
+          "name": "goal-list / 局部状态",
+          "type": "FRAME",
+          "width": 3040,
+          "height": 526,
+          "sections": [
+            "State/列表行：默认、悬停、键盘焦点（整行进入 goal-detail）",
+            "State/筛选栏 · 「包含已归档」打开但不起作用（状态筛选不含已完成、已取消；不自动修改状态筛选）",
+            "State/进度 · 没有里程碑的目标（只显示任务计数）"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:12",
+      "name": "schedule",
+      "boards": [
+        {
+          "id": "0:91788",
+          "name": "schedule / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:91968",
+          "name": "schedule / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:92148",
+          "name": "schedule / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 803,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:92328",
+          "name": "schedule / 变体 / 未保存修改",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:92712",
+          "name": "schedule / 变体 / 保存生效预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:93110",
+          "name": "schedule / 变体 / 保存失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:93493",
+          "name": "schedule / 变体 / 未配置",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:93826",
+          "name": "schedule / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:93886",
+          "name": "schedule / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:94066",
+          "name": "schedule / 变体 / 新建作息例外",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:94257",
+          "name": "schedule / 变体 / 编辑作息例外",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:94621",
+          "name": "schedule / 变体 / 删除作息例外",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:94803",
+          "name": "schedule / 变体 / 新建活动标签",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:95154",
+          "name": "schedule / 变体 / 停用活动标签",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:95481",
+          "name": "schedule / 变体 / 复制到其他星期",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:95865",
+          "name": "schedule / 变体 / 配置历史",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:96047",
+          "name": "schedule / 变体 / 同字段冲突",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:96260",
+          "name": "schedule / 变体 / 周模板缺口",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:96621",
+          "name": "schedule / 变体 / 恢复启用活动标签",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:96941",
+          "name": "schedule / 变体 / 恢复启用活动标签 同名冲突",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:97261",
+          "name": "schedule / 变体 / 编辑周模板",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:97638",
+          "name": "schedule / 变体 / 管理活动标签",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:97956",
+          "name": "schedule / 变体 / 编辑规划偏好",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:98163",
+          "name": "schedule / 变体 / 已配置零预算",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:98490",
+          "name": "schedule / 变体 / 保存部分成功",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=schedule, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:98920",
+          "name": "schedule / 局部状态",
+          "type": "FRAME",
+          "width": 3040,
+          "height": 568,
+          "sections": [
+            "State/时段字段：默认、键盘焦点、禁用、缺口错误",
+            "State/活动标签字段：默认、悬停、键盘焦点、禁用",
+            "State/固定占用：任务关、任务开、生活类不可分配、禁用",
+            "State/星期标签：默认、悬停、选中、键盘焦点",
+            "State/覆盖状态：完整、缺口",
+            "State/保存操作条：未保存、保存失败、缺口校验失败",
+            "State/例外行：默认、悬停、已过期",
+            "State/标签行：任务类、生活类（纳入开/关）、自定义、已停用"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:13",
+      "name": "rules",
+      "boards": [
+        {
+          "id": "0:102704",
+          "name": "rules / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:103033",
+          "name": "rules / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:103362",
+          "name": "rules / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 2414,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:103691",
+          "name": "rules / 变体 / 规则更多操作",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:104021",
+          "name": "rules / 变体 / 编辑正文",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:104364",
+          "name": "rules / 变体 / 编辑正文 校验错误",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:104707",
+          "name": "rules / 变体 / 编辑正文 保存失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:105050",
+          "name": "rules / 变体 / 调整适用范围",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:105425",
+          "name": "rules / 变体 / 调整适用范围 校验错误",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:105792",
+          "name": "rules / 变体 / 停用规则",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:106123",
+          "name": "rules / 变体 / 恢复规则",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:106506",
+          "name": "rules / 变体 / 恢复规则 目标范围已清空",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:106889",
+          "name": "rules / 变体 / 变更历史",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:107220",
+          "name": "rules / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:107262",
+          "name": "rules / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:107591",
+          "name": "rules / 变体 / 无待确认提议",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown, RulesCount=Hidden",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:107902",
+          "name": "rules / 变体 / 新规则提议",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:108245",
+          "name": "rules / 变体 / 新规则提议 确认成功",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown, RulesCount=Hidden",
+            "Body",
+            "Toast layer"
+          ]
+        },
+        {
+          "id": "0:108582",
+          "name": "rules / 变体 / 新规则提议 确认后已失效",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown, RulesCount=Hidden",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:108922",
+          "name": "rules / 变体 / 新规则提议 尚无规则",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:109098",
+          "name": "rules / 变体 / 变更历史 目标已永久删除",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=rules, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:109481",
+          "name": "rules / 局部状态",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1310,
+          "sections": [
+            "State/规则卡：生效中 / 已过期 / 已停用（用户停用）/ 已停用（目标范围清空）",
+            "State/规则正文 · 同字段冲突二选一（02 Q3）",
+            "State/规则区标题：显示已停用 关 / 开",
+            "State/空状态：规则区 / 决策区"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:14",
+      "name": "stats",
+      "boards": [
+        {
+          "id": "0:112357",
+          "name": "stats / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:112788",
+          "name": "stats / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:113214",
+          "name": "stats / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 1070,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:113640",
+          "name": "stats / 变体 / 日视图",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:113999",
+          "name": "stats / 变体 / 周视图",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:114403",
+          "name": "stats / 变体 / 按活动类别",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:114852",
+          "name": "stats / 变体 / 日期选择",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:115402",
+          "name": "stats / 变体 / 图表悬停",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:115835",
+          "name": "stats / 变体 / 范围筛选",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Popover layer"
+          ]
+        },
+        {
+          "id": "0:116268",
+          "name": "stats / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:116318",
+          "name": "stats / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:116749",
+          "name": "stats / 变体 / 空状态",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:116969",
+          "name": "stats / 变体 / 目标范围已选",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:117280",
+          "name": "stats / 变体 / 有计划尚无执行",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:117587",
+          "name": "stats / 变体 / 共享投入",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 1154,
+          "sections": [
+            "Page=stats, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:15",
+      "name": "settings",
+      "boards": [
+        {
+          "id": "0:119494",
+          "name": "settings / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119533",
+          "name": "settings / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119572",
+          "name": "settings / 1366 / 全高",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 445,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119611",
+          "name": "settings / 变体 / 本地服务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119642",
+          "name": "settings / 变体 / 本地服务 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119673",
+          "name": "settings / 变体 / 数据与快照",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119724",
+          "name": "settings / 变体 / 数据与快照 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119775",
+          "name": "settings / 变体 / AI 集成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119812",
+          "name": "settings / 变体 / AI 集成 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119849",
+          "name": "settings / 变体 / 分类键盘焦点",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119900",
+          "name": "settings / 变体 / 分类键盘焦点 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:119951",
+          "name": "settings / 变体 / 配置历史已展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120001",
+          "name": "settings / 变体 / 配置历史已展开 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120051",
+          "name": "settings / 变体 / 业务日界修改预览",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:120124",
+          "name": "settings / 变体 / 业务日界修改预览 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:120197",
+          "name": "settings / 变体 / 业务日界修改无法衔接",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:120271",
+          "name": "settings / 变体 / 业务日界修改无法衔接 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:120345",
+          "name": "settings / 变体 / 业务日界修改 日界下拉",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:120422",
+          "name": "settings / 变体 / 业务日界修改 日界下拉 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:120499",
+          "name": "settings / 变体 / 业务日界已安排修改",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120560",
+          "name": "settings / 变体 / 业务日界已安排修改 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120621",
+          "name": "settings / 变体 / 服务详情与启动方式",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120680",
+          "name": "settings / 变体 / 服务详情与启动方式 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120739",
+          "name": "settings / 变体 / 启动配置无法识别",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120775",
+          "name": "settings / 变体 / 启动配置无法识别 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120811",
+          "name": "settings / 变体 / 运行中（非受管进程）",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120872",
+          "name": "settings / 变体 / 运行中（非受管进程） / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120933",
+          "name": "settings / 变体 / 启动方式切换失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:120972",
+          "name": "settings / 变体 / 启动方式切换失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121011",
+          "name": "settings / 变体 / 启动方式切换结果待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121048",
+          "name": "settings / 变体 / 启动方式切换结果待核实 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121085",
+          "name": "settings / 变体 / 生成记录已展开",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121150",
+          "name": "settings / 变体 / 生成记录已展开 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121215",
+          "name": "settings / 变体 / 尚未生成快照",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121260",
+          "name": "settings / 变体 / 尚未生成快照 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121305",
+          "name": "settings / 变体 / 快照生成失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121363",
+          "name": "settings / 变体 / 快照生成失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121421",
+          "name": "settings / 变体 / 快照残留警告",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121480",
+          "name": "settings / 变体 / 快照残留警告 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121539",
+          "name": "settings / 变体 / 快照清理结果待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121596",
+          "name": "settings / 变体 / 快照清理结果待核实 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121653",
+          "name": "settings / 变体 / 快照生成中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121706",
+          "name": "settings / 变体 / 快照生成中 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121759",
+          "name": "settings / 变体 / 快照手动生成等待超时",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121819",
+          "name": "settings / 变体 / 快照手动生成等待超时 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121879",
+          "name": "settings / 变体 / 规划空间位于云同步目录",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:121955",
+          "name": "settings / 变体 / 规划空间位于云同步目录 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122031",
+          "name": "settings / 变体 / AI 集成详情",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122090",
+          "name": "settings / 变体 / AI 集成详情 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122149",
+          "name": "settings / 变体 / AI 集成冲突",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122213",
+          "name": "settings / 变体 / AI 集成冲突 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122277",
+          "name": "settings / 变体 / AI 集成安装失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122342",
+          "name": "settings / 变体 / AI 集成安装失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122407",
+          "name": "settings / 变体 / 批量安装部分成功",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122451",
+          "name": "settings / 变体 / 批量安装部分成功 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122495",
+          "name": "settings / 变体 / AI 集成状态无法确认",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122560",
+          "name": "settings / 变体 / AI 集成状态无法确认 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122625",
+          "name": "settings / 变体 / AI 集成安装结果待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122689",
+          "name": "settings / 变体 / AI 集成安装结果待核实 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122753",
+          "name": "settings / 变体 / 加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122780",
+          "name": "settings / 变体 / 加载中 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122807",
+          "name": "settings / 变体 / 本地服务加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122832",
+          "name": "settings / 变体 / 本地服务加载中 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122857",
+          "name": "settings / 变体 / 规划空间加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122906",
+          "name": "settings / 变体 / 规划空间加载中 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122955",
+          "name": "settings / 变体 / 快照加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:122992",
+          "name": "settings / 变体 / 快照加载中 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123029",
+          "name": "settings / 变体 / AI 集成加载中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123054",
+          "name": "settings / 变体 / AI 集成加载中 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123079",
+          "name": "settings / 变体 / 业务日期读取失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123106",
+          "name": "settings / 变体 / 业务日期读取失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123133",
+          "name": "settings / 变体 / 本地服务读取失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123160",
+          "name": "settings / 变体 / 本地服务读取失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123187",
+          "name": "settings / 变体 / 规划空间读取失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123240",
+          "name": "settings / 变体 / 规划空间读取失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123293",
+          "name": "settings / 变体 / 快照读取失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123330",
+          "name": "settings / 变体 / 快照读取失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123367",
+          "name": "settings / 变体 / AI 集成读取失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123394",
+          "name": "settings / 变体 / AI 集成读取失败 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123421",
+          "name": "settings / 变体 / 服务不可用",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123460",
+          "name": "settings / 变体 / 服务不可用 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123499",
+          "name": "settings / 变体 / 服务不可用 本地服务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123530",
+          "name": "settings / 变体 / 服务不可用 本地服务 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123561",
+          "name": "settings / 变体 / 服务不可用 数据与快照",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123612",
+          "name": "settings / 变体 / 服务不可用 数据与快照 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123663",
+          "name": "settings / 变体 / 服务不可用 AI 集成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123700",
+          "name": "settings / 变体 / 服务不可用 AI 集成 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123737",
+          "name": "settings / 变体 / 服务异常",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123764",
+          "name": "settings / 变体 / 服务异常 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123791",
+          "name": "settings / 变体 / 服务异常 本地服务",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123822",
+          "name": "settings / 变体 / 服务异常 本地服务 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123853",
+          "name": "settings / 变体 / 服务异常 数据与快照",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123890",
+          "name": "settings / 变体 / 服务异常 数据与快照 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123927",
+          "name": "settings / 变体 / 服务异常 AI 集成",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:123964",
+          "name": "settings / 变体 / 服务异常 AI 集成 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Error, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124001",
+          "name": "settings / 变体 / 恢复启动方式确认 手动启动",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:124039",
+          "name": "settings / 变体 / 恢复启动方式确认 手动启动 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:124077",
+          "name": "settings / 变体 / 恢复启动方式确认 登录后自动启动",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:124115",
+          "name": "settings / 变体 / 恢复启动方式确认 登录后自动启动 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body",
+            "Dialog layer"
+          ]
+        },
+        {
+          "id": "0:124153",
+          "name": "settings / 变体 / 备注关闭 已更新",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124204",
+          "name": "settings / 变体 / 备注关闭 已更新 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124255",
+          "name": "settings / 变体 / 备注关闭 旧文件已移除",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124314",
+          "name": "settings / 变体 / 备注关闭 旧文件已移除 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124373",
+          "name": "settings / 变体 / 备注关闭 文件状态待核实",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124431",
+          "name": "settings / 变体 / 备注关闭 文件状态待核实 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124489",
+          "name": "settings / 变体 / 备注关闭与永久删除 旧文件残留",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124548",
+          "name": "settings / 变体 / 备注关闭与永久删除 旧文件残留 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124607",
+          "name": "settings / 变体 / 本地路径详情",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124676",
+          "name": "settings / 变体 / 本地路径详情 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Connected, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124745",
+          "name": "settings / 变体 / 首次断连 尚无缓存",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        },
+        {
+          "id": "0:124782",
+          "name": "settings / 变体 / 首次断连 尚无缓存 / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Page=settings, Connection=Unavailable, GoalCount=Shown",
+            "Body"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:16",
+      "name": "setup",
+      "boards": [
+        {
+          "id": "0:132565",
+          "name": "setup / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132611",
+          "name": "setup / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132657",
+          "name": "setup / 变体 / 识别到已有规划空间",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132689",
+          "name": "setup / 变体 / 初始化未完成（可接续）",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132742",
+          "name": "setup / 变体 / 位置非空且不是规划空间",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132793",
+          "name": "setup / 变体 / 正在检查位置",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132839",
+          "name": "setup / 变体 / 位置无法访问",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132888",
+          "name": "setup / 变体 / 正在初始化",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:132946",
+          "name": "setup / 变体 / 初始化失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133008",
+          "name": "setup / 变体 / 位置在云同步目录",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133062",
+          "name": "setup / 变体 / 已有规划空间需要升级",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133099",
+          "name": "setup / 变体 / 数据库升级中",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133163",
+          "name": "setup / 变体 / 数据库升级失败",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133234",
+          "name": "setup / 变体 / 已有规划空间版本过新",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133273",
+          "name": "setup / 变体 / 已有规划空间无法读取",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        },
+        {
+          "id": "0:133308",
+          "name": "setup / 变体 / 升级成功 临时备份未清理",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Body"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:17",
+      "name": "snapshot",
+      "boards": [
+        {
+          "id": "0:133550",
+          "name": "snapshot / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Paper"
+          ]
+        },
+        {
+          "id": "0:134011",
+          "name": "snapshot / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Paper"
+          ]
+        },
+        {
+          "id": "0:134472",
+          "name": "snapshot / 1440 / 全高",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 3462,
+          "sections": [
+            "Paper"
+          ]
+        },
+        {
+          "id": "0:134933",
+          "name": "snapshot / 变体 / 不包含备注与反馈",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Paper"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:18",
+      "name": "Internal Only Canvas",
+      "boards": []
+    }
+  ]
+}

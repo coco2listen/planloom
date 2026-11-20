@@ -1,0 +1,2453 @@
+页面 day-versions：报告 6698 条；去掉删除线后消失 10 条
+画板 day-versions / 1440×900：报告 774 条
+  删除线例外：day-versions / 1440×900 · parent-overflow critical · Was / Values · 11:00–11:50
+其余 773 条（未豁免，按类别汇总）：
+  118× sibling-overlap major · path / path
+  48× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  10× parent-overflow major · path / icon/chevron-down
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Body / Label
+  8× sibling-overlap major · Workspace / Label
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Body / path
+  8× sibling-overlap major · Workspace / path
+  8× sibling-overlap major · Popover layer / Selection
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap major · Body / Title
+  6× sibling-overlap major · Workspace / Title
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / Visual
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Body / Spacer
+  4× sibling-overlap major · Workspace / Spacer
+  4× sibling-overlap major · Popover layer / icon/play
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  3× sibling-overlap major · Body / Head
+  3× sibling-overlap major · Workspace / Head
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× sibling-overlap major · Body / Meta
+  3× sibling-overlap major · Workspace / Meta
+  3× sibling-overlap major · Body / icon/chevron-down
+  3× sibling-overlap major · Workspace / icon/chevron-down
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Text
+  2× sibling-overlap major · Workspace / Text
+  2× sibling-overlap major · Body / Values
+  2× sibling-overlap major · Workspace / Values
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Body / Now
+  2× sibling-overlap major · Workspace / Now
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Body / Variant=Link, State=Default
+  2× sibling-overlap major · Workspace / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Body / Date
+  2× sibling-overlap major · Workspace / Date
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Body / Divider
+  2× sibling-overlap major · Workspace / Divider
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/clock
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Body / Group/11月16日
+  1× sibling-overlap major · Workspace / Group/11月16日
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Body / Group/11月15日
+  1× sibling-overlap major · Workspace / Group/11月15日
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Body / Version/3
+  1× sibling-overlap major · Body / Version/2
+  1× sibling-overlap major · Body / Version/1
+  1× sibling-overlap major · Workspace / Version/3
+  1× sibling-overlap major · Workspace / Version/2
+  1× sibling-overlap major · Workspace / Version/1
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Body / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Body / Publish
+  1× sibling-overlap major · Workspace / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Workspace / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Workspace / Publish
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Version snapshot toggle/3
+  1× sibling-overlap major · Body / Version snapshot toggle/2
+  1× sibling-overlap major · Body / Version snapshot toggle/1
+  1× sibling-overlap major · Workspace / Version snapshot toggle/3
+  1× sibling-overlap major · Workspace / Version snapshot toggle/2
+  1× sibling-overlap major · Workspace / Version snapshot toggle/1
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Body / Summary
+  1× sibling-overlap major · Workspace / Summary
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Body / Source
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Workspace / Source
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Body / Was
+  1× sibling-overlap major · Workspace / Was
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Body / Kind=Moved
+  1× sibling-overlap major · Body / Kind=Added
+  1× sibling-overlap major · Workspace / Kind=Moved
+  1× sibling-overlap major · Workspace / Kind=Added
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/clock
+  1× sibling-overlap major · Body / icon/plus
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Workspace / icon/clock
+  1× sibling-overlap major · Workspace / icon/plus
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× parent-overflow major · path / icon/arrow-right
+  1× parent-overflow major · path / icon/plus
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 1366×768：报告 756 条
+  删除线例外：day-versions / 1366×768 · parent-overflow critical · Was / Values · 11:00–11:50
+其余 755 条（未豁免，按类别汇总）：
+  118× sibling-overlap major · path / path
+  47× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  10× parent-overflow major · path / icon/chevron-down
+  8× sibling-overlap major · Body / Label
+  8× sibling-overlap major · Workspace / Label
+  8× sibling-overlap major · Body / path
+  8× sibling-overlap major · Workspace / path
+  7× sibling-overlap major · Popover layer / Content
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Body
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Actual
+  7× sibling-overlap major · Popover layer / Time
+  7× sibling-overlap major · Popover layer / Title
+  7× sibling-overlap major · Popover layer / Action
+  7× sibling-overlap major · Popover layer / Range
+  7× sibling-overlap major · Popover layer / Duration
+  7× sibling-overlap major · Popover layer / Selection
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap major · Body / Title
+  6× sibling-overlap major · Workspace / Title
+  6× sibling-overlap major · Popover layer / Meta
+  6× sibling-overlap major · Popover layer / Value
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / Visual
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Body / Spacer
+  4× sibling-overlap major · Workspace / Spacer
+  4× sibling-overlap major · Popover layer / icon/play
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  3× sibling-overlap major · Body / Head
+  3× sibling-overlap major · Workspace / Head
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× sibling-overlap major · Body / Meta
+  3× sibling-overlap major · Workspace / Meta
+  3× sibling-overlap major · Popover layer / Spacer
+  3× sibling-overlap major · Body / icon/chevron-down
+  3× sibling-overlap major · Workspace / icon/chevron-down
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Text
+  2× sibling-overlap major · Workspace / Text
+  2× sibling-overlap major · Body / Values
+  2× sibling-overlap major · Workspace / Values
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Body / Now
+  2× sibling-overlap major · Workspace / Now
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Body / Variant=Link, State=Default
+  2× sibling-overlap major · Workspace / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Body / Date
+  2× sibling-overlap major · Workspace / Date
+  2× sibling-overlap major · Body / Divider
+  2× sibling-overlap major · Workspace / Divider
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/clock
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Body / Group/11月16日
+  1× sibling-overlap major · Workspace / Group/11月16日
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Body / Group/11月15日
+  1× sibling-overlap major · Workspace / Group/11月15日
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Body / Version/3
+  1× sibling-overlap major · Body / Version/2
+  1× sibling-overlap major · Body / Version/1
+  1× sibling-overlap major · Workspace / Version/3
+  1× sibling-overlap major · Workspace / Version/2
+  1× sibling-overlap major · Workspace / Version/1
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Body / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Body / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Body / Publish
+  1× sibling-overlap major · Workspace / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Workspace / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Workspace / Publish
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Body / Version snapshot toggle/3
+  1× sibling-overlap major · Body / Version snapshot toggle/2
+  1× sibling-overlap major · Body / Version snapshot toggle/1
+  1× sibling-overlap major · Workspace / Version snapshot toggle/3
+  1× sibling-overlap major · Workspace / Version snapshot toggle/2
+  1× sibling-overlap major · Workspace / Version snapshot toggle/1
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Body / Summary
+  1× sibling-overlap major · Workspace / Summary
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Body / Source
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Workspace / Source
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Body / Was
+  1× sibling-overlap major · Workspace / Was
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Body / Kind=Moved
+  1× sibling-overlap major · Body / Kind=Added
+  1× sibling-overlap major · Workspace / Kind=Moved
+  1× sibling-overlap major · Workspace / Kind=Added
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/04:00
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/clock
+  1× sibling-overlap major · Body / icon/plus
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Workspace / icon/clock
+  1× sibling-overlap major · Workspace / icon/plus
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× parent-overflow major · path / icon/arrow-right
+  1× parent-overflow major · path / icon/plus
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 展开第 1 版完整内容：报告 811 条
+  删除线例外：day-versions / 变体 / 展开第 1 版完整内容 · parent-overflow critical · Was / Values · 11:00–11:50
+其余 810 条（未豁免，按类别汇总）：
+  118× sibling-overlap major · path / path
+  48× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Body / Title
+  12× sibling-overlap major · Workspace / Title
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  9× parent-overflow major · path / icon/chevron-down
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Body / Label
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Popover layer / Selection
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Workspace / Label
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Body / path
+  7× sibling-overlap major · Workspace / path
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap major · Body / Range
+  6× sibling-overlap major · Workspace / Range
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / Visual
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Body / Spacer
+  4× sibling-overlap major · Workspace / Spacer
+  4× sibling-overlap major · Popover layer / icon/play
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  3× sibling-overlap major · Body / Head
+  3× sibling-overlap major · Workspace / Head
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× sibling-overlap major · Body / Meta
+  3× sibling-overlap major · Workspace / Meta
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Text
+  2× sibling-overlap major · Workspace / Text
+  2× sibling-overlap major · Body / Values
+  2× sibling-overlap major · Workspace / Values
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Body / Now
+  2× sibling-overlap major · Workspace / Now
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Body / Variant=Link, State=Default
+  2× sibling-overlap major · Workspace / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Body / Date
+  2× sibling-overlap major · Workspace / Date
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Body / Divider
+  2× sibling-overlap major · Workspace / Divider
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Body / icon/chevron-down
+  2× sibling-overlap major · Workspace / icon/chevron-down
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/clock
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Body / Scroll area
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Workspace / Scroll area
+  1× sibling-overlap major · Body / Scroll content
+  1× sibling-overlap major · Workspace / Scroll content
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Body / Group/11月15日
+  1× sibling-overlap major · Workspace / Group/11月15日
+  1× sibling-overlap major · Body / Group/11月16日
+  1× sibling-overlap major · Workspace / Group/11月16日
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Body / Version/1
+  1× sibling-overlap major · Workspace / Version/1
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Body / Snapshot
+  1× sibling-overlap major · Workspace / Snapshot
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Body / Version/3
+  1× sibling-overlap major · Body / Version/2
+  1× sibling-overlap major · Workspace / Version/3
+  1× sibling-overlap major · Workspace / Version/2
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Body / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Body / Publish
+  1× sibling-overlap major · Workspace / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Workspace / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Workspace / Publish
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Version snapshot toggle/3
+  1× sibling-overlap major · Body / Version snapshot toggle/2
+  1× sibling-overlap major · Workspace / Version snapshot toggle/3
+  1× sibling-overlap major · Workspace / Version snapshot toggle/2
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Body / Summary
+  1× sibling-overlap major · Workspace / Summary
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Body / Source
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Workspace / Source
+  1× sibling-overlap major · Body / Snapshot item/1
+  1× sibling-overlap major · Body / Snapshot item/2
+  1× sibling-overlap major · Body / Snapshot item/3
+  1× sibling-overlap major · Body / Snapshot item/4
+  1× sibling-overlap major · Body / Snapshot item/5
+  1× sibling-overlap major · Body / Snapshot item/6
+  1× sibling-overlap major · Workspace / Snapshot item/1
+  1× sibling-overlap major · Workspace / Snapshot item/2
+  1× sibling-overlap major · Workspace / Snapshot item/3
+  1× sibling-overlap major · Workspace / Snapshot item/4
+  1× sibling-overlap major · Workspace / Snapshot item/5
+  1× sibling-overlap major · Workspace / Snapshot item/6
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Body / Was
+  1× sibling-overlap major · Workspace / Was
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Body / Version snapshot toggle/1
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Body / Kind=Moved
+  1× sibling-overlap major · Body / Kind=Added
+  1× sibling-overlap major · Workspace / Kind=Moved
+  1× sibling-overlap major · Workspace / Kind=Added
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Body / Scrollbar
+  1× sibling-overlap major · Workspace / Scrollbar
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/clock
+  1× sibling-overlap major · Body / icon/plus
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Workspace / icon/clock
+  1× sibling-overlap major · Workspace / icon/plus
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× parent-overflow major · path / icon/arrow-right
+  1× parent-overflow major · path / icon/plus
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 过去业务日 含删除：报告 673 条
+  删除线例外：day-versions / 变体 / 过去业务日 含删除 · sibling-overlap minor · Title / Values · 整理错题本
+  删除线例外：day-versions / 变体 / 过去业务日 含删除 · sibling-overlap minor · Title / Now · 整理错题本｜20:40–21:20 · 40 分钟
+其余 671 条（未豁免，按类别汇总）：
+  117× sibling-overlap major · path / path
+  43× sibling-overlap major · Popover layer / Label
+  41× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  9× parent-overflow major · path / icon/chevron-down
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Popover layer / Value
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Popover layer / Selection
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap info · Spacer / Label
+  4× sibling-overlap major · Body / Title
+  4× sibling-overlap major · Workspace / Title
+  4× sibling-overlap major · Body / Label
+  4× sibling-overlap major · Workspace / Label
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Body / path
+  4× sibling-overlap major · Workspace / path
+  4× parent-overflow major · path / icon/git-fork
+  3× sibling-overlap major · Popover layer / Status=Done, State=Default
+  3× sibling-overlap major · Body / Spacer
+  3× sibling-overlap major · Workspace / Spacer
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Head
+  2× sibling-overlap major · Workspace / Head
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  2× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  2× sibling-overlap major · Body / Meta
+  2× sibling-overlap major · Workspace / Meta
+  2× sibling-overlap major · Body / Date
+  2× sibling-overlap major · Workspace / Date
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Body / icon/chevron-down
+  2× sibling-overlap major · Workspace / icon/chevron-down
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Body / Group/11月14日
+  1× sibling-overlap major · Workspace / Group/11月14日
+  1× sibling-overlap major · Body / Group/11月15日
+  1× sibling-overlap major · Workspace / Group/11月15日
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Body / Version/2
+  1× sibling-overlap major · Body / Version/1
+  1× sibling-overlap major · Workspace / Version/2
+  1× sibling-overlap major · Workspace / Version/1
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Body / Change/整理错题本
+  1× sibling-overlap major · Body / Publish
+  1× sibling-overlap major · Workspace / Change/整理错题本
+  1× sibling-overlap major · Workspace / Publish
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Version snapshot toggle/2
+  1× sibling-overlap major · Body / Version snapshot toggle/1
+  1× sibling-overlap major · Workspace / Version snapshot toggle/2
+  1× sibling-overlap major · Workspace / Version snapshot toggle/1
+  1× sibling-overlap major · Body / Text
+  1× sibling-overlap major · Workspace / Text
+  1× sibling-overlap major · Body / Summary
+  1× sibling-overlap major · Workspace / Summary
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Body / Source
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Workspace / Source
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Body / Values
+  1× sibling-overlap major · Workspace / Values
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  1× sibling-overlap major · Popover layer / Frozen
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Body / Now
+  1× sibling-overlap major · Workspace / Now
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Default
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Body / Gone
+  1× sibling-overlap major · Workspace / Gone
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Body / Kind=Removed
+  1× sibling-overlap major · Workspace / Kind=Removed
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 3
+  1× sibling-overlap major · Popover layer / 进行中 0
+  1× sibling-overlap major · Popover layer / 未完成 2
+  1× sibling-overlap major · Popover layer / 未开始 2
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Workspace / Divider
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Body / icon/minus
+  1× sibling-overlap major · Workspace / icon/minus
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/minus
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 只有第 1 版：报告 670 条
+其余 670 条（未豁免，按类别汇总）：
+  117× sibling-overlap major · path / path
+  48× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Popover layer / Selection
+  8× parent-overflow major · path / icon/chevron-down
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / Visual
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Popover layer / icon/play
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Body / Label
+  2× sibling-overlap major · Workspace / Label
+  2× sibling-overlap major · Body / Title
+  2× sibling-overlap major · Workspace / Title
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Body / path
+  2× sibling-overlap major · Workspace / path
+  2× sibling-overlap major · Body / Spacer
+  2× sibling-overlap major · Workspace / Spacer
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Body / Group/11月15日
+  1× sibling-overlap major · Workspace / Group/11月15日
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Body / Version/1
+  1× sibling-overlap major · Workspace / Version/1
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Publish
+  1× sibling-overlap major · Workspace / Publish
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Version snapshot toggle/1
+  1× sibling-overlap major · Workspace / Version snapshot toggle/1
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Body / Head
+  1× sibling-overlap major · Body / Summary
+  1× sibling-overlap major · Workspace / Head
+  1× sibling-overlap major · Workspace / Summary
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Body / Source
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Workspace / Source
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Body / Meta
+  1× sibling-overlap major · Workspace / Meta
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Body / Date
+  1× sibling-overlap major · Workspace / Date
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/chevron-down
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/chevron-down
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 版本很多 Body 滚动：报告 885 条
+  删除线例外：day-versions / 变体 / 版本很多 Body 滚动 · parent-overflow critical · Was / Values · 13:20–14:00
+  删除线例外：day-versions / 变体 / 版本很多 Body 滚动 · parent-overflow critical · Was / Values · 13:00–13:40
+  删除线例外：day-versions / 变体 / 版本很多 Body 滚动 · parent-overflow critical · Was / Values · 11:20–12:10
+  删除线例外：day-versions / 变体 / 版本很多 Body 滚动 · parent-overflow critical · Was / Values · 11:00–11:50
+其余 881 条（未豁免，按类别汇总）：
+  121× sibling-overlap major · path / path
+  48× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  17× sibling-overlap major · Body / path
+  17× sibling-overlap major · Workspace / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  13× sibling-overlap major · Body / Label
+  13× sibling-overlap major · Workspace / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× parent-overflow major · path / icon/chevron-down
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · Body / Title
+  9× sibling-overlap major · Workspace / Title
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Popover layer / Selection
+  8× parent-overflow major · path / icon/clock
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap major · Body / Spacer
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Body / Head
+  5× sibling-overlap major · Body / Meta
+  5× sibling-overlap major · Popover layer / Visual
+  5× sibling-overlap major · Workspace / Spacer
+  4× sibling-overlap major · Body / Text
+  4× sibling-overlap major · Workspace / Text
+  4× sibling-overlap major · Workspace / Head
+  4× sibling-overlap major · Body / Values
+  4× sibling-overlap major · Workspace / Values
+  4× sibling-overlap major · Body / Now
+  4× sibling-overlap major · Workspace / Now
+  4× sibling-overlap major · Body / Variant=Link, State=Default
+  4× sibling-overlap major · Workspace / Variant=Link, State=Default
+  4× sibling-overlap major · Body / Was
+  4× sibling-overlap major · Workspace / Was
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Workspace / Meta
+  4× sibling-overlap major · Body / Kind=Moved
+  4× sibling-overlap major · Workspace / Kind=Moved
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Body / Divider
+  4× sibling-overlap major · Workspace / Divider
+  4× sibling-overlap major · Body / icon/chevron-down
+  4× sibling-overlap major · Popover layer / icon/play
+  4× sibling-overlap major · Workspace / icon/chevron-down
+  4× sibling-overlap major · Body / icon/clock
+  4× sibling-overlap major · Body / icon/arrow-right
+  4× sibling-overlap major · Workspace / icon/clock
+  4× sibling-overlap major · Workspace / icon/arrow-right
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  4× parent-overflow major · path / icon/arrow-right
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Change/刷 MySQL 面试题
+  2× sibling-overlap major · Body / Change/Docker 入门：镜像与容器
+  2× sibling-overlap major · Workspace / Change/刷 MySQL 面试题
+  2× sibling-overlap major · Workspace / Change/Docker 入门：镜像与容器
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Body / Scroll area
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Workspace / Scroll area
+  1× sibling-overlap major · Body / Scroll content
+  1× sibling-overlap major · Workspace / Scroll content
+  1× sibling-overlap major · Body / Group/11月16日
+  1× sibling-overlap major · Workspace / Group/11月16日
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Body / Version/7
+  1× sibling-overlap major · Body / Version/6
+  1× sibling-overlap major · Body / Version/5
+  1× sibling-overlap major · Body / Version/4
+  1× sibling-overlap major · Workspace / Version/7
+  1× sibling-overlap major · Workspace / Version/6
+  1× sibling-overlap major · Workspace / Version/5
+  1× sibling-overlap major · Workspace / Version/4
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Version snapshot toggle/7
+  1× sibling-overlap major · Body / Version snapshot toggle/6
+  1× sibling-overlap major · Body / Version snapshot toggle/5
+  1× sibling-overlap major · Body / Version snapshot toggle/4
+  1× sibling-overlap major · Workspace / Version snapshot toggle/7
+  1× sibling-overlap major · Workspace / Version snapshot toggle/6
+  1× sibling-overlap major · Workspace / Version snapshot toggle/5
+  1× sibling-overlap major · Workspace / Version snapshot toggle/4
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Body / Version/3
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Body / Scrollbar
+  1× sibling-overlap major · Workspace / Scrollbar
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Body / Date
+  1× sibling-overlap major · Workspace / Date
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Workspace / Version/3
+  1× sibling-overlap minor · Workspace / Head
+  1× sibling-overlap minor · Workspace / Meta
+  1× sibling-overlap minor · Workspace / Title
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Workspace / Spacer
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 加载中：报告 641 条
+其余 641 条（未豁免，按类别汇总）：
+  117× sibling-overlap major · path / path
+  48× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Popover layer / Selection
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  7× parent-overflow major · path / icon/chevron-down
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / Visual
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Popover layer / icon/play
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Shape=Block
+  2× sibling-overlap major · Workspace / Shape=Block
+  2× sibling-overlap major · Body / Shape=Line
+  2× sibling-overlap major · Workspace / Shape=Line
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Loading
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Loading
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Body / Loading
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Workspace / Loading
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Body / Title
+  1× sibling-overlap major · Workspace / Title
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / path
+  1× sibling-overlap major · Workspace / path
+  1× sibling-overlap major · Body / Spacer
+  1× sibling-overlap major · Workspace / Spacer
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 服务不可用：报告 665 条
+其余 665 条（未豁免，按类别汇总）：
+  119× sibling-overlap major · path / path
+  49× sibling-overlap major · Popover layer / path
+  48× sibling-overlap major · Popover layer / Label
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Popover layer / Selection
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  7× parent-overflow major · path / icon/chevron-down
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / State=Disabled
+  5× sibling-overlap major · Popover layer / Visual
+  5× sibling-overlap major · Popover layer / icon/play
+  5× parent-overflow major · path / icon/play
+  4× sibling-overlap major · Popover layer / Spacer
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-x
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Disabled
+  3× sibling-overlap major · Body / path
+  3× sibling-overlap major · Workspace / path
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Popover layer / Text
+  2× sibling-overlap major · Popover layer / Status=Done, State=Disabled
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Popover layer / Tone=Danger
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Body / Failed
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Workspace / Failed
+  1× sibling-overlap major · Body / Tone=Danger
+  1× sibling-overlap major · Workspace / Tone=Danger
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Text
+  1× sibling-overlap major · Workspace / Text
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Variant=Ghost, State=Disabled
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Variant=Secondary, State=Disabled
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Disabled
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Disabled
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / State=Unavailable
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  1× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  1× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / Variant=Link, State=Disabled
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Body / Variant=Secondary, State=Default
+  1× sibling-overlap major · Workspace / Variant=Secondary, State=Default
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Body / Title
+  1× sibling-overlap major · Workspace / Title
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Body / Label
+  1× sibling-overlap major · Workspace / Label
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / Icon wrap
+  1× sibling-overlap major · Popover layer / Icon wrap
+  1× sibling-overlap major · Workspace / Icon wrap
+  1× sibling-overlap major · Body / Spacer
+  1× sibling-overlap major · Workspace / Spacer
+  1× sibling-overlap major · Body / icon/circle-x
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/circle-x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Workspace / icon/circle-x
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Unavailable, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 day-versions / 变体 / 展开第 2 版完整内容：报告 823 条
+  删除线例外：day-versions / 变体 / 展开第 2 版完整内容 · parent-overflow critical · Was / Values · 11:00–11:50
+其余 822 条（未豁免，按类别汇总）：
+  118× sibling-overlap major · path / path
+  48× sibling-overlap major · Popover layer / Label
+  47× sibling-overlap major · Popover layer / path
+  15× sibling-overlap major · path / Label wrap
+  15× sibling-overlap major · path / Label
+  13× sibling-overlap major · Body / Title
+  13× sibling-overlap major · Workspace / Title
+  12× sibling-overlap major · Popover layer / Label wrap
+  12× sibling-overlap major · Popover layer / Dot
+  11× sibling-overlap info · Spacer / path
+  8× sibling-overlap major · Popover layer / Content
+  8× sibling-overlap major · Popover layer / Body
+  8× sibling-overlap major · Popover layer / Actual
+  8× sibling-overlap major · Popover layer / Title
+  8× sibling-overlap major · Popover layer / Time
+  8× sibling-overlap major · Popover layer / Action
+  8× sibling-overlap major · Body / Label
+  8× sibling-overlap major · Workspace / Label
+  8× sibling-overlap major · Popover layer / Range
+  8× sibling-overlap major · Popover layer / Duration
+  8× sibling-overlap major · Body / path
+  8× sibling-overlap major · Workspace / path
+  8× sibling-overlap major · Popover layer / Selection
+  8× parent-overflow major · path / icon/chevron-down
+  7× sibling-overlap major · Popover layer / Main
+  7× sibling-overlap major · Popover layer / Status group
+  7× sibling-overlap major · Popover layer / Title line
+  7× sibling-overlap major · Popover layer / Meta
+  7× sibling-overlap major · Popover layer / Value
+  7× sibling-overlap major · Body / Range
+  7× sibling-overlap major · Workspace / Range
+  7× sibling-overlap major · Popover layer / icon/chevron-down
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Popover layer / Visual
+  4× sibling-overlap major · Popover layer / State=Idle
+  4× sibling-overlap major · Popover layer / Spacer
+  4× sibling-overlap major · Body / Spacer
+  4× sibling-overlap major · Workspace / Spacer
+  4× sibling-overlap major · Popover layer / icon/play
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/play
+  3× sibling-overlap major · Body / Head
+  3× sibling-overlap major · Workspace / Head
+  3× sibling-overlap major · Popover layer / Status=NotStarted, State=Default
+  3× sibling-overlap major · Body / Meta
+  3× sibling-overlap major · Workspace / Meta
+  3× parent-overflow major · path / icon/calendar-days
+  2× sibling-overlap major · Body / Text
+  2× sibling-overlap major · Workspace / Text
+  2× sibling-overlap major · Body / Values
+  2× sibling-overlap major · Workspace / Values
+  2× sibling-overlap major · Popover layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Popover layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Popover layer / Status=Done, State=Default
+  2× sibling-overlap major · Body / Now
+  2× sibling-overlap major · Workspace / Now
+  2× sibling-overlap major · Popover layer / Variant=Link, State=Default
+  2× sibling-overlap major · Body / Variant=Link, State=Default
+  2× sibling-overlap major · Workspace / Variant=Link, State=Default
+  2× sibling-overlap major · Popover layer / Tone=Neutral, Style=Soft, Size=Sm
+  2× sibling-overlap major · Body / Kind=Added
+  2× sibling-overlap major · Workspace / Kind=Added
+  2× sibling-overlap major · Body / Date
+  2× sibling-overlap major · Workspace / Date
+  2× sibling-overlap major · Popover layer / Tick/04:00
+  2× sibling-overlap major · Body / Divider
+  2× sibling-overlap major · Workspace / Divider
+  2× sibling-overlap major · Popover layer / Count
+  2× sibling-overlap major · Body / icon/plus
+  2× sibling-overlap major · Workspace / icon/plus
+  2× sibling-overlap major · Popover layer / Count value
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/clock
+  2× parent-overflow major · path / icon/plus
+  2× sibling-overlap major · Popover layer / Separator
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Popover layer / Workspace
+  1× sibling-overlap major · Popover layer / Plan area
+  1× sibling-overlap major · Popover layer / Lists
+  1× sibling-overlap major · Popover layer / Plan items
+  1× sibling-overlap major · Popover layer / Items
+  1× sibling-overlap major · Body / Popover/版本历史
+  1× sibling-overlap major · Body / Kind=View, State=Default
+  1× sibling-overlap major · Workspace / Popover/版本历史
+  1× sibling-overlap major · Workspace / Kind=View, State=Default
+  1× sibling-overlap major · Body / Slot/Body
+  1× sibling-overlap major · Body / Fill/Body
+  1× sibling-overlap major · Body / Scroll area
+  1× sibling-overlap major · Workspace / Slot/Body
+  1× sibling-overlap major · Workspace / Fill/Body
+  1× sibling-overlap major · Workspace / Scroll area
+  1× sibling-overlap major · Body / Scroll content
+  1× sibling-overlap major · Workspace / Scroll content
+  1× sibling-overlap major · Body / Group/11月16日
+  1× sibling-overlap major · Workspace / Group/11月16日
+  1× sibling-overlap major · Popover layer / Date toolbar
+  1× sibling-overlap major · Body / Version/2
+  1× sibling-overlap major · Workspace / Version/2
+  1× sibling-overlap major · Popover layer / Unplanned activities
+  1× sibling-overlap major · Popover layer / Timeline
+  1× sibling-overlap major · Body / Snapshot
+  1× sibling-overlap major · Workspace / Snapshot
+  1× sibling-overlap major · Popover layer / Toolbar main
+  1× sibling-overlap major · Popover layer / Plan item/6
+  1× sibling-overlap major · Popover layer / Plan item/2
+  1× sibling-overlap major · Popover layer / Plan item/3
+  1× sibling-overlap major · Popover layer / Plan item/4
+  1× sibling-overlap major · Popover layer / Plan item/5
+  1× sibling-overlap major · Popover layer / Plan item/7
+  1× sibling-overlap major · Popover layer / Unplanned item
+  1× sibling-overlap major · Popover layer / Plan item/1
+  1× sibling-overlap major · Body / Version/3
+  1× sibling-overlap major · Workspace / Version/3
+  1× sibling-overlap major · Body / Group/11月15日
+  1× sibling-overlap major · Workspace / Group/11月15日
+  1× sibling-overlap major · Popover layer / Nav
+  1× sibling-overlap major · Popover layer / Day plan summary
+  1× sibling-overlap major · Popover layer / List header
+  1× sibling-overlap major · Popover layer / Unplanned header
+  1× sibling-overlap major · Body / Version/1
+  1× sibling-overlap major · Workspace / Version/1
+  1× sibling-overlap major · Popover layer / Conflict
+  1× sibling-overlap major · Body / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Body / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Workspace / Change/刷 MySQL 面试题
+  1× sibling-overlap major · Workspace / Change/算法练习：二叉树遍历
+  1× sibling-overlap major · Body / Header
+  1× sibling-overlap major · Workspace / Header
+  1× sibling-overlap major · Body / Version snapshot toggle/3
+  1× sibling-overlap major · Body / Version snapshot toggle/2
+  1× sibling-overlap major · Workspace / Version snapshot toggle/3
+  1× sibling-overlap major · Workspace / Version snapshot toggle/2
+  1× sibling-overlap major · Body / Publish
+  1× sibling-overlap major · Popover layer / Page actions
+  1× sibling-overlap major · Body / Snapshot item/7
+  1× sibling-overlap major · Workspace / Snapshot item/7
+  1× sibling-overlap major · Body / Summary
+  1× sibling-overlap major · Popover layer / Tone=Warning
+  1× sibling-overlap major · Body / Intro
+  1× sibling-overlap major · Workspace / Intro
+  1× sibling-overlap major · Body / Snapshot item/1
+  1× sibling-overlap major · Body / Snapshot item/2
+  1× sibling-overlap major · Body / Snapshot item/3
+  1× sibling-overlap major · Body / Snapshot item/4
+  1× sibling-overlap major · Body / Snapshot item/5
+  1× sibling-overlap major · Body / Snapshot item/6
+  1× sibling-overlap major · Workspace / Snapshot item/1
+  1× sibling-overlap major · Workspace / Snapshot item/2
+  1× sibling-overlap major · Workspace / Snapshot item/3
+  1× sibling-overlap major · Workspace / Snapshot item/4
+  1× sibling-overlap major · Workspace / Snapshot item/5
+  1× sibling-overlap major · Workspace / Snapshot item/6
+  1× sibling-overlap major · Workspace / Publish
+  1× sibling-overlap major · Workspace / Summary
+  1× sibling-overlap major · Popover layer / Status counts
+  1× sibling-overlap major · Popover layer / Activity/23:00 睡眠
+  1× sibling-overlap major · Popover layer / Date nav
+  1× sibling-overlap major · Popover layer / Text
+  1× sibling-overlap major · Popover layer / Item=rules, State=Default
+  1× sibling-overlap major · Popover layer / Right
+  1× sibling-overlap major · Popover layer / Date
+  1× sibling-overlap major · Popover layer / Activity/04:00 睡眠
+  1× sibling-overlap major · Popover layer / Item=goals, State=Default
+  1× sibling-overlap major · Popover layer / Brand
+  1× sibling-overlap major · Popover layer / Item=day, State=Selected
+  1× sibling-overlap major · Popover layer / Day line
+  1× sibling-overlap major · Popover layer / Status=Undone, State=Default
+  1× sibling-overlap major · Popover layer / Status=InProgress, State=Default
+  1× sibling-overlap major · Popover layer / Item=tasks, State=Default
+  1× sibling-overlap major · Popover layer / Item=schedule, State=Default
+  1× sibling-overlap major · Popover layer / Item=stats, State=Default
+  1× sibling-overlap major · Popover layer / Activity/13:30 实践
+  1× sibling-overlap major · Popover layer / Activity/19:00 学习
+  1× sibling-overlap major · Popover layer / Brand name
+  1× sibling-overlap major · Popover layer / Plan version
+  1× sibling-overlap major · Popover layer / State=Connected
+  1× sibling-overlap major · Popover layer / 计划外活动
+  1× sibling-overlap major · Popover layer / Running
+  1× sibling-overlap major · Popover layer / Settings
+  1× sibling-overlap major · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / State=Current
+  1× sibling-overlap major · Body / Was
+  1× sibling-overlap major · Workspace / Was
+  1× sibling-overlap major · Popover layer / Activity/08:00 复习
+  1× sibling-overlap major · Popover layer / Activity/09:30 实践
+  1× sibling-overlap major · Popover layer / Activity/21:30 自由
+  1× sibling-overlap major · Popover layer / Day
+  1× sibling-overlap major · Body / Source
+  1× sibling-overlap major · Popover layer / Overtime
+  1× sibling-overlap major · Popover layer / Tick/次日 00:00
+  1× sibling-overlap major · Popover layer / Month
+  1× sibling-overlap major · Body / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Popover layer / Count/Done
+  1× sibling-overlap major · Popover layer / Count/NotStarted
+  1× sibling-overlap major · Workspace / Tone=Neutral, Style=Soft, Size=Sm
+  1× sibling-overlap major · Body / Close hit area
+  1× sibling-overlap major · Popover layer / State=Running
+  1× sibling-overlap major · Workspace / Close hit area
+  1× sibling-overlap major · Body / Kind=Moved
+  1× sibling-overlap major · Workspace / Kind=Moved
+  1× sibling-overlap major · Popover layer / Count/InProgress
+  1× sibling-overlap major · Popover layer / Count/Undone
+  1× sibling-overlap major · Popover layer / 计划项
+  1× sibling-overlap major · Popover layer / Weekday wrap
+  1× sibling-overlap major · Popover layer / Activity/11:00 学习
+  1× sibling-overlap major · Popover layer / Activity/12:30 休息
+  1× sibling-overlap major · Popover layer / Activity/17:00 学习
+  1× sibling-overlap major · Popover layer / 已完成 2
+  1× sibling-overlap major · Popover layer / 未开始 3
+  1× sibling-overlap major · Body / Scrollbar
+  1× sibling-overlap major · Workspace / Scrollbar
+  1× sibling-overlap major · Popover layer / Activity/16:00 工作
+  1× sibling-overlap major · Popover layer / Fixed
+  1× sibling-overlap major · Popover layer / Hatch
+  1× sibling-overlap major · Popover layer / Paths
+  1× sibling-overlap major · Popover layer / Activity/18:00 用餐
+  1× sibling-overlap major · Fixed / Label wrap
+  1× sibling-overlap major · Hatch / Label wrap
+  1× sibling-overlap major · Paths / Label wrap
+  1× sibling-overlap major · Popover layer / Icon=ChevronLeft, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=ChevronRight, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / Icon=CalendarDays, Variant=Outline, State=Default
+  1× sibling-overlap major · Popover layer / 进行中 1
+  1× sibling-overlap major · Popover layer / 未完成 1
+  1× sibling-overlap major · Popover layer / Weekday
+  1× sibling-overlap major · Popover layer / Caption
+  1× sibling-overlap major · Popover layer / Task/2
+  1× sibling-overlap major · Popover layer / Task/7
+  1× sibling-overlap major · Popover layer / Total
+  1× sibling-overlap major · Popover layer / Head/活动
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Popover layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Popover layer / Head/时间
+  1× sibling-overlap major · Popover layer / Tick/08:00
+  1× sibling-overlap major · Popover layer / Tick/12:00
+  1× sibling-overlap major · Popover layer / Tick/16:00
+  1× sibling-overlap major · Popover layer / Tick/20:00
+  1× sibling-overlap major · Popover layer / Now label
+  1× sibling-overlap major · Popover layer / 设置
+  1× sibling-overlap major · Popover layer / Task/3
+  1× sibling-overlap major · Popover layer / Task/1
+  1× sibling-overlap major · Popover layer / Task/5
+  1× sibling-overlap major · Popover layer / Activity/07:30 用餐
+  1× sibling-overlap major · Popover layer / Activity/12:00 用餐
+  1× sibling-overlap major · Fixed / Label
+  1× sibling-overlap major · Hatch / Label
+  1× sibling-overlap major · Paths / Label
+  1× sibling-overlap major · Popover layer / Head/任务
+  1× sibling-overlap major · Popover layer / Task/4
+  1× sibling-overlap major · Popover layer / Task/6
+  1× sibling-overlap major · Popover layer / icon/calendar-clock
+  1× sibling-overlap major · Popover layer / icon/flag-triangle-right
+  1× sibling-overlap major · Popover layer / icon/list
+  1× sibling-overlap major · Popover layer / icon/moon-star
+  1× sibling-overlap major · Popover layer / icon/git-fork
+  1× sibling-overlap major · Popover layer / icon/chart-spline
+  1× sibling-overlap major · Popover layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / icon/chevron-up
+  1× sibling-overlap major · Body / icon/chevron-down
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Popover layer / icon/chevron-left
+  1× sibling-overlap major · Popover layer / icon/chevron-right
+  1× sibling-overlap major · Popover layer / icon/calendar-days
+  1× sibling-overlap major · Popover layer / icon/square
+  1× sibling-overlap major · Workspace / icon/chevron-up
+  1× sibling-overlap major · Workspace / icon/chevron-down
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Popover layer / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/clock
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Workspace / icon/clock
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Popover layer / Now line
+  1× sibling-overlap major · Activity/13:30 实践 / Now line
+  1× sibling-overlap major · Label wrap / Now line
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/chevron-left
+  1× parent-overflow major · path / icon/chevron-right
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/chevron-up
+  1× parent-overflow major · path / icon/triangle-alert
+  1× parent-overflow major · path / icon/arrow-right
+  1× sibling-overlap major · Popover layer / Divider
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Selected
+  1× parent-overflow minor · Label / Head/任务
+  1× sibling-overlap minor · Now line / Task/5
+  1× overlay info · Popover layer / Page=day, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline

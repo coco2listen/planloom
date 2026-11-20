@@ -1,0 +1,1072 @@
+页面 goal-list：报告 1874 条；去掉删除线后消失 0 条
+画板 goal-list / 1440×900：报告 65 条
+其余 65 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 1366×768：报告 65 条
+其余 65 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 1366 / 全高：报告 65 条
+其余 65 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 筛选浮层 状态：报告 217 条
+其余 217 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× sibling-overlap major · Body / Label
+  4× sibling-overlap major · Main column / Label
+  4× sibling-overlap major · Goal list / Label
+  4× sibling-overlap major · Body / Checkbox
+  4× sibling-overlap major · Main column / Checkbox
+  4× sibling-overlap major · Goal list / Checkbox
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  3× sibling-overlap minor · Divider / Popover layer
+  3× sibling-overlap minor · Divider / Popover/状态
+  2× sibling-overlap major · Body / Kind=Multi, Checked=True, State=Default
+  2× sibling-overlap major · Body / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap major · Main column / Kind=Multi, Checked=True, State=Default
+  2× sibling-overlap major · Main column / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap major · Goal list / Kind=Multi, Checked=True, State=Default
+  2× sibling-overlap major · Goal list / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap major · Row/Java 后端 / Label
+  2× sibling-overlap major · Row/Java 后端 / Checkbox
+  2× sibling-overlap major · Body / path
+  2× sibling-overlap major · Main column / path
+  2× sibling-overlap major · Goal list / path
+  2× sibling-overlap major · Body / icon/check
+  2× sibling-overlap major · Main column / icon/check
+  2× sibling-overlap major · Goal list / icon/check
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× parent-overflow major · path / icon/check
+  2× sibling-overlap minor · Cell/目标 / Popover layer
+  2× sibling-overlap minor · Cell/目标 / Popover/状态
+  2× sibling-overlap minor · Name line / Popover layer
+  2× sibling-overlap minor · Name line / Popover/状态
+  2× sibling-overlap minor · Name line / Label
+  2× sibling-overlap minor · Divider / Label
+  2× sibling-overlap info · Cell/目标 / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Divider / Checkbox
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Body / Popover/状态
+  1× sibling-overlap major · Main column / Popover layer
+  1× sibling-overlap major · Main column / Popover/状态
+  1× sibling-overlap major · Goal list / Popover layer
+  1× sibling-overlap major · Goal list / Popover/状态
+  1× sibling-overlap major · Body / Extra
+  1× sibling-overlap major · Main column / Extra
+  1× sibling-overlap major · Goal list / Extra
+  1× sibling-overlap major · Row/数据库专项 / Extra
+  1× sibling-overlap major · Cell/目标 / Extra
+  1× sibling-overlap major · Body / Caption
+  1× sibling-overlap major · Main column / Caption
+  1× sibling-overlap major · Goal list / Caption
+  1× sibling-overlap major · Row/数据库专项 / Caption
+  1× sibling-overlap major · Row/Java 后端 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap major · Cell/目标 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap major · List head / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap major · Cell/目标 / Caption
+  1× sibling-overlap major · Row/Java 后端 / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap major · List head / Label
+  1× sibling-overlap major · Head/目标 / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap major · Cell/目标 / Label
+  1× sibling-overlap major · Head/目标 / Label
+  1× sibling-overlap major · Body / Spacer
+  1× sibling-overlap major · Main column / Spacer
+  1× sibling-overlap major · Goal list / Spacer
+  1× sibling-overlap major · Row/数据库专项 / Spacer
+  1× sibling-overlap major · Cell/目标 / Spacer
+  1× sibling-overlap major · Name line / Spacer
+  1× parent-overflow major · Filter/状态 / Filters
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · List head / Checkbox
+  1× sibling-overlap major · Cell/目标 / Checkbox
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Main column / Divider
+  1× sibling-overlap major · Goal list / Divider
+  1× sibling-overlap major · Row/数据库专项 / Divider
+  1× sibling-overlap major · Cell/目标 / Divider
+  1× sibling-overlap major · Name line / Divider
+  1× sibling-overlap major · Head/目标 / Checkbox
+  1× sibling-overlap major · List head / path
+  1× sibling-overlap major · Row/Java 后端 / path
+  1× sibling-overlap major · List head / icon/check
+  1× sibling-overlap major · Row/Java 后端 / icon/check
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Head/目标 / path
+  1× sibling-overlap major · Head/目标 / icon/check
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Row/Java 后端 / Popover layer
+  1× sibling-overlap minor · Row/Java 后端 / Popover/状态
+  1× sibling-overlap minor · Row/数据库专项 / Popover layer
+  1× sibling-overlap minor · Row/数据库专项 / Popover/状态
+  1× sibling-overlap minor · List head / Popover layer
+  1× sibling-overlap minor · List head / Popover/状态
+  1× sibling-overlap minor · Head/目标 / Popover layer
+  1× sibling-overlap minor · Head/目标 / Popover/状态
+  1× sibling-overlap minor · Row/数据库专项 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap minor · Row/Java 后端 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap minor · Name line / Extra
+  1× sibling-overlap minor · Name line / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap minor · Row/数据库专项 / Label
+  1× sibling-overlap minor · Cell/目标 / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap minor · Name line / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap minor · Row/Java 后端 / Label
+  1× sibling-overlap minor · List head / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap minor · Name line / Caption
+  1× sibling-overlap minor · Cell/目标 / Label
+  1× sibling-overlap minor · List head / Label
+  1× sibling-overlap minor · Divider / Kind=Multi, Checked=True, State=Default
+  1× sibling-overlap minor · Divider / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Row/数据库专项 / Checkbox
+  1× sibling-overlap minor · Row/Java 后端 / Checkbox
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Name line / Checkbox
+  1× sibling-overlap info · Row/DevOps / Popover layer
+  1× sibling-overlap info · Row/DevOps / Popover/状态
+  1× sibling-overlap info · Name line / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Cell/目标 / Checkbox
+  1× sibling-overlap info · Name line / Checkbox
+画板 goal-list / 变体 / 筛选浮层 优先级：报告 140 条
+其余 140 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  3× sibling-overlap major · Body / Label
+  3× sibling-overlap major · Main column / Label
+  3× sibling-overlap major · Goal list / Label
+  3× sibling-overlap major · Body / Checkbox
+  3× sibling-overlap major · Main column / Checkbox
+  3× sibling-overlap major · Goal list / Checkbox
+  2× sibling-overlap major · Body / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap major · Main column / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap major · Goal list / Kind=Multi, Checked=False, State=Default
+  2× sibling-overlap major · Row/Java 后端 / Label
+  2× sibling-overlap major · Row/Java 后端 / Checkbox
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap minor · Name line / Label
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Body / Popover/优先级
+  1× sibling-overlap major · Main column / Popover layer
+  1× sibling-overlap major · Main column / Popover/优先级
+  1× sibling-overlap major · Goal list / Popover layer
+  1× sibling-overlap major · Goal list / Popover/优先级
+  1× sibling-overlap major · Row/Java 后端 / Popover layer
+  1× sibling-overlap major · Row/Java 后端 / Popover/优先级
+  1× sibling-overlap major · Body / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap major · Main column / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap major · Goal list / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap major · Row/Java 后端 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap major · Cell/目标 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap major · List head / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap major · Row/Java 后端 / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap major · List head / Label
+  1× sibling-overlap major · Head/目标 / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap major · Cell/目标 / Label
+  1× sibling-overlap major · Head/目标 / Label
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · Filter/优先级 / Filters
+  1× sibling-overlap major · List head / Checkbox
+  1× sibling-overlap major · Cell/目标 / Checkbox
+  1× sibling-overlap major · Head/目标 / Checkbox
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Cell/目标 / Popover layer
+  1× sibling-overlap minor · Cell/目标 / Popover/优先级
+  1× sibling-overlap minor · List head / Popover layer
+  1× sibling-overlap minor · List head / Popover/优先级
+  1× sibling-overlap minor · Name line / Popover layer
+  1× sibling-overlap minor · Name line / Popover/优先级
+  1× sibling-overlap minor · Head/目标 / Popover layer
+  1× sibling-overlap minor · Head/目标 / Popover/优先级
+  1× sibling-overlap minor · Name line / Kind=Multi, Checked=False, State=Default
+  1× sibling-overlap minor · Cell/目标 / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap minor · Name line / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap minor · List head / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap minor · Cell/目标 / Label
+  1× sibling-overlap minor · List head / Label
+  1× sibling-overlap minor · Divider / Popover layer
+  1× sibling-overlap minor · Divider / Popover/优先级
+  1× sibling-overlap minor · Divider / Kind=Multi, Checked=False, State=Hover
+  1× sibling-overlap minor · Divider / Label
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Name line / Checkbox
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Divider / Checkbox
+  1× sibling-overlap info · Cell/目标 / Checkbox
+  1× sibling-overlap info · Name line / Checkbox
+画板 goal-list / 变体 / 筛选浮层 截止：报告 246 条
+其余 246 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Body / Kind=Single, Checked=False, State=Default
+  5× sibling-overlap major · Main column / Kind=Single, Checked=False, State=Default
+  5× sibling-overlap major · Goal list / Kind=Single, Checked=False, State=Default
+  5× sibling-overlap major · Body / Label
+  5× sibling-overlap major · Main column / Label
+  5× sibling-overlap major · Goal list / Label
+  5× sibling-overlap major · Body / Check
+  5× sibling-overlap major · Main column / Check
+  5× sibling-overlap major · Goal list / Check
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  3× sibling-overlap minor · Cell/目标 / Popover layer
+  3× sibling-overlap minor · Cell/目标 / Popover/截止
+  3× sibling-overlap minor · Name line / Popover layer
+  3× sibling-overlap minor · Name line / Popover/截止
+  3× sibling-overlap minor · Divider / Popover layer
+  3× sibling-overlap minor · Divider / Popover/截止
+  3× sibling-overlap info · Popover layer / Cell/状态
+  3× sibling-overlap info · Popover/截止 / Cell/状态
+  2× sibling-overlap major · Row/Java 后端 / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap major · Cell/目标 / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap major · Row/Java 后端 / Label
+  2× sibling-overlap major · Cell/目标 / Label
+  2× sibling-overlap major · Row/Java 后端 / Check
+  2× sibling-overlap major · Cell/目标 / Check
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap minor · Name line / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Name line / Label
+  2× sibling-overlap minor · Divider / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Divider / Label
+  2× sibling-overlap info · Cell/目标 / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap info · Kind=Single, Checked=False, State=Default / Cell/状态
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Divider / Check
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Body / Popover/截止
+  1× sibling-overlap major · Main column / Popover layer
+  1× sibling-overlap major · Main column / Popover/截止
+  1× sibling-overlap major · Goal list / Popover layer
+  1× sibling-overlap major · Goal list / Popover/截止
+  1× sibling-overlap major · Body / Extra
+  1× sibling-overlap major · Main column / Extra
+  1× sibling-overlap major · Goal list / Extra
+  1× sibling-overlap major · Body / Caption
+  1× sibling-overlap major · Main column / Caption
+  1× sibling-overlap major · Goal list / Caption
+  1× sibling-overlap major · Row/数据库专项 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Row/DevOps / Extra
+  1× sibling-overlap major · List head / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Row/DevOps / Caption
+  1× sibling-overlap major · Name line / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · List head / Label
+  1× sibling-overlap major · Row/数据库专项 / Label
+  1× sibling-overlap major · Head/目标 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Name line / Label
+  1× sibling-overlap major · Head/目标 / Label
+  1× sibling-overlap major · Body / Spacer
+  1× sibling-overlap major · Main column / Spacer
+  1× sibling-overlap major · Goal list / Spacer
+  1× sibling-overlap major · Row/数据库专项 / Spacer
+  1× sibling-overlap major · Cell/目标 / Spacer
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · Filter/截止 / Filters
+  1× sibling-overlap major · List head / Check
+  1× sibling-overlap major · Row/数据库专项 / Check
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Main column / Divider
+  1× sibling-overlap major · Goal list / Divider
+  1× sibling-overlap major · Row/数据库专项 / Divider
+  1× sibling-overlap major · Cell/目标 / Divider
+  1× sibling-overlap major · Name line / Check
+  1× sibling-overlap major · Head/目标 / Check
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Row/Java 后端 / Popover layer
+  1× sibling-overlap minor · Row/Java 后端 / Popover/截止
+  1× sibling-overlap minor · Row/数据库专项 / Popover layer
+  1× sibling-overlap minor · Row/数据库专项 / Popover/截止
+  1× sibling-overlap minor · List head / Popover layer
+  1× sibling-overlap minor · List head / Popover/截止
+  1× sibling-overlap minor · Row/DevOps / Popover layer
+  1× sibling-overlap minor · Row/DevOps / Popover/截止
+  1× sibling-overlap minor · Row/数据库专项 / Extra
+  1× sibling-overlap minor · Head/目标 / Popover layer
+  1× sibling-overlap minor · Head/目标 / Popover/截止
+  1× sibling-overlap minor · Row/数据库专项 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Row/Java 后端 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Cell/目标 / Extra
+  1× sibling-overlap minor · Name line / Extra
+  1× sibling-overlap minor · Cell/目标 / Caption
+  1× sibling-overlap minor · Name line / Caption
+  1× sibling-overlap minor · Row/数据库专项 / Label
+  1× sibling-overlap minor · Row/数据库专项 / Caption
+  1× sibling-overlap minor · Cell/目标 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Row/Java 后端 / Label
+  1× sibling-overlap minor · List head / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Cell/目标 / Label
+  1× sibling-overlap minor · List head / Label
+  1× sibling-overlap minor · Divider / Extra
+  1× sibling-overlap minor · Divider / Caption
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Row/数据库专项 / Check
+  1× sibling-overlap minor · Popover layer / Tone=Info, Style=Soft, Size=Sm
+  1× sibling-overlap minor · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap minor · Popover/截止 / Tone=Info, Style=Soft, Size=Sm
+  1× sibling-overlap minor · Popover/截止 / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap minor · Row/Java 后端 / Check
+  1× sibling-overlap minor · Popover layer / Label
+  1× sibling-overlap minor · Popover/截止 / Label
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Name line / Check
+  1× sibling-overlap info · Cell/目标 / Extra
+  1× sibling-overlap info · Name line / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Popover layer / Head/状态
+  1× sibling-overlap info · Popover/截止 / Head/状态
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Popover layer / Tone=Info, Style=Soft, Size=Sm
+  1× sibling-overlap info · Popover/截止 / Tone=Info, Style=Soft, Size=Sm
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Tone=Info, Style=Soft, Size=Sm
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Head/状态
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Label
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Cell/目标 / Check
+  1× sibling-overlap info · Name line / Check
+  1× sibling-overlap info · Extra / Cell/状态
+  1× sibling-overlap info · Extra / Tone=Info, Style=Soft, Size=Sm
+画板 goal-list / 变体 / 截止 自定义区间：报告 181 条
+其余 181 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/calendar
+  6× sibling-overlap info · Spacer / Label
+  4× sibling-overlap major · Body / Kind=Single, Checked=False, State=Default
+  4× sibling-overlap major · Body / Label
+  4× sibling-overlap major · Body / Check
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  3× sibling-overlap major · Main column / Kind=Single, Checked=False, State=Default
+  3× sibling-overlap major · Goal list / Kind=Single, Checked=False, State=Default
+  3× sibling-overlap major · Main column / Label
+  3× sibling-overlap major · Goal list / Label
+  3× sibling-overlap major · Main column / Check
+  3× sibling-overlap major · Goal list / Check
+  2× sibling-overlap major · Row/数据库专项 / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap major · Row/数据库专项 / Label
+  2× sibling-overlap major · Row/数据库专项 / Check
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× parent-overflow major · path / icon/x
+  2× sibling-overlap minor · Name line / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Name line / Label
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Cell/目标 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · List head / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · List head / Label
+  1× sibling-overlap major · Cell/目标 / Label
+  1× sibling-overlap major · Head/目标 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Head/目标 / Label
+  1× parent-overflow major · Filter/截止 / Filters
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · List head / Check
+  1× sibling-overlap major · Cell/目标 / Check
+  1× sibling-overlap major · Head/目标 / Check
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/check
+  1× sibling-overlap minor · Body / Popover layer
+  1× sibling-overlap minor · Body / Popover/截止
+  1× sibling-overlap minor · Main column / Popover layer
+  1× sibling-overlap minor · Main column / Popover/截止
+  1× sibling-overlap minor · Goal list / Popover layer
+  1× sibling-overlap minor · Goal list / Popover/截止
+  1× sibling-overlap minor · Row/数据库专项 / Popover layer
+  1× sibling-overlap minor · Row/数据库专项 / Popover/截止
+  1× sibling-overlap minor · Cell/目标 / Popover layer
+  1× sibling-overlap minor · Cell/目标 / Popover/截止
+  1× sibling-overlap minor · List head / Popover layer
+  1× sibling-overlap minor · List head / Popover/截止
+  1× sibling-overlap minor · Name line / Popover layer
+  1× sibling-overlap minor · Name line / Popover/截止
+  1× sibling-overlap minor · Head/目标 / Popover layer
+  1× sibling-overlap minor · Head/目标 / Popover/截止
+  1× sibling-overlap minor · Main column / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Goal list / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Row/数据库专项 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Cell/目标 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Main column / Label
+  1× sibling-overlap minor · Goal list / Label
+  1× sibling-overlap minor · Row/数据库专项 / Label
+  1× sibling-overlap minor · List head / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Body / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap minor · Cell/目标 / Label
+  1× sibling-overlap minor · List head / Label
+  1× sibling-overlap minor · Body / Label
+  1× sibling-overlap minor · Divider / Popover layer
+  1× sibling-overlap minor · Divider / Popover/截止
+  1× sibling-overlap minor · Divider / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Divider / Label
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Popover layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap minor · Popover/截止 / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap minor · Main column / Check
+  1× sibling-overlap minor · Goal list / Check
+  1× sibling-overlap minor · Row/数据库专项 / Check
+  1× sibling-overlap minor · Popover layer / Label
+  1× sibling-overlap minor · Popover/截止 / Label
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Name line / Check
+  1× sibling-overlap info · Cell/目标 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Popover layer / Cell/状态
+  1× sibling-overlap info · Popover/截止 / Cell/状态
+  1× sibling-overlap info · Popover layer / Head/状态
+  1× sibling-overlap info · Popover/截止 / Head/状态
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Cell/状态
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Head/状态
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Label
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Divider / Check
+  1× sibling-overlap info · Cell/目标 / Check
+  1× sibling-overlap info · Name line / Check
+画板 goal-list / 变体 / 排序菜单：报告 293 条
+其余 293 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Body / Label
+  5× sibling-overlap major · Main column / Label
+  5× sibling-overlap major · Goal list / Label
+  5× sibling-overlap major · Body / Check
+  5× sibling-overlap major · Main column / Check
+  5× sibling-overlap major · Goal list / Check
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  3× sibling-overlap major · Body / Kind=Single, Checked=False, State=Default
+  3× sibling-overlap major · Main column / Kind=Single, Checked=False, State=Default
+  3× sibling-overlap major · Goal list / Kind=Single, Checked=False, State=Default
+  3× sibling-overlap major · Popover layer / Cell/累计投入
+  3× sibling-overlap major · Popover/排序 / Cell/累计投入
+  3× sibling-overlap major · Cell/截止 / Popover layer
+  3× sibling-overlap major · Cell/截止 / Popover/排序
+  3× sibling-overlap major · Popover layer / Caption
+  3× sibling-overlap major · Popover/排序 / Caption
+  3× sibling-overlap major · Popover layer / Value
+  3× sibling-overlap major · Popover/排序 / Value
+  3× sibling-overlap minor · Divider / Popover layer
+  3× sibling-overlap minor · Divider / Popover/排序
+  2× sibling-overlap major · Row/Java 后端 / Label
+  2× sibling-overlap major · Label / Cell/累计投入
+  2× sibling-overlap major · Value / Popover layer
+  2× sibling-overlap major · Value / Popover/排序
+  2× sibling-overlap major · Row/Java 后端 / Check
+  2× sibling-overlap major · Cell/截止 / Check
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap minor · Cell/截止 / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Value / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Cell/截止 / Label
+  2× sibling-overlap minor · Label / Value
+  2× sibling-overlap minor · Caption / Popover layer
+  2× sibling-overlap minor · Caption / Popover/排序
+  2× sibling-overlap minor · Divider / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Divider / Caption
+  2× sibling-overlap minor · Divider / Label
+  2× sibling-overlap info · Value / Label
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Divider / Check
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Popover layer
+  1× sibling-overlap major · Body / Popover/排序
+  1× sibling-overlap major · Main column / Popover layer
+  1× sibling-overlap major · Main column / Popover/排序
+  1× sibling-overlap major · Goal list / Popover layer
+  1× sibling-overlap major · Goal list / Popover/排序
+  1× sibling-overlap major · Body / Extra
+  1× sibling-overlap major · Main column / Extra
+  1× sibling-overlap major · Goal list / Extra
+  1× sibling-overlap major · Body / Caption
+  1× sibling-overlap major · Main column / Caption
+  1× sibling-overlap major · Goal list / Caption
+  1× sibling-overlap major · Row/DevOps / Extra
+  1× sibling-overlap major · Row/DevOps / Caption
+  1× sibling-overlap major · Body / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Body / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Main column / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Main column / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Goal list / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Row/Java 后端 / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Row/数据库专项 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Goal list / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · List head / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Row/Java 后端 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Extra / Cell/累计投入
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Hover / Cell/累计投入
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / Cell/累计投入
+  1× sibling-overlap major · List head / Label
+  1× sibling-overlap major · Row/数据库专项 / Label
+  1× sibling-overlap major · Caption / Cell/累计投入
+  1× sibling-overlap major · Popover layer / Head/累计投入
+  1× sibling-overlap major · Popover/排序 / Head/累计投入
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / Head/累计投入
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Hover / Caption
+  1× sibling-overlap major · Label / Head/累计投入
+  1× sibling-overlap major · Extra / Value
+  1× sibling-overlap major · Caption / Value
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / Value
+  1× sibling-overlap major · Label / Caption
+  1× sibling-overlap major · Cell/截止 / Extra
+  1× sibling-overlap major · Head/截止 / Popover layer
+  1× sibling-overlap major · Head/截止 / Popover/排序
+  1× sibling-overlap major · Head/截止 / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Extra / Caption
+  1× sibling-overlap major · Label / Value
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / Caption
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Hover / Value
+  1× sibling-overlap major · Popover layer / Label
+  1× sibling-overlap major · Popover/排序 / Label
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / Label
+  1× sibling-overlap major · Body / Spacer
+  1× sibling-overlap major · Main column / Spacer
+  1× sibling-overlap major · Goal list / Spacer
+  1× sibling-overlap major · Row/数据库专项 / Spacer
+  1× parent-overflow major · Sort / Result
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Label / Label
+  1× sibling-overlap major · Spacer / Cell/累计投入
+  1× sibling-overlap major · Body / path
+  1× sibling-overlap major · Main column / path
+  1× sibling-overlap major · Goal list / path
+  1× sibling-overlap major · List head / path
+  1× sibling-overlap major · Body / icon/check
+  1× sibling-overlap major · Main column / icon/check
+  1× sibling-overlap major · Goal list / icon/check
+  1× sibling-overlap major · List head / Check
+  1× sibling-overlap major · List head / icon/check
+  1× sibling-overlap major · Row/数据库专项 / Check
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Main column / Divider
+  1× sibling-overlap major · Goal list / Divider
+  1× sibling-overlap major · Row/数据库专项 / Divider
+  1× sibling-overlap major · Head/截止 / path
+  1× sibling-overlap major · Head/截止 / Check
+  1× sibling-overlap major · Head/截止 / icon/check
+  1× sibling-overlap major · Value / Check
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Divider / Cell/累计投入
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/check
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Row/Java 后端 / Popover layer
+  1× sibling-overlap minor · Row/Java 后端 / Popover/排序
+  1× sibling-overlap minor · Row/数据库专项 / Popover layer
+  1× sibling-overlap minor · Row/数据库专项 / Popover/排序
+  1× sibling-overlap minor · Row/DevOps / Popover layer
+  1× sibling-overlap minor · Row/DevOps / Popover/排序
+  1× sibling-overlap minor · List head / Popover layer
+  1× sibling-overlap minor · List head / Popover/排序
+  1× sibling-overlap minor · Row/数据库专项 / Extra
+  1× sibling-overlap minor · Row/数据库专项 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Row/Java 后端 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Cell/截止 / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap minor · Row/数据库专项 / Label
+  1× sibling-overlap minor · Row/数据库专项 / Caption
+  1× sibling-overlap minor · Row/Java 后端 / Label
+  1× sibling-overlap minor · List head / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Cell/截止 / Caption
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Cell/累计投入
+  1× sibling-overlap minor · Caption / Caption
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Value
+  1× sibling-overlap minor · Label / Caption
+  1× sibling-overlap minor · List head / Label
+  1× sibling-overlap minor · Value / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap minor · Head/截止 / Label
+  1× sibling-overlap minor · Label / Cell/累计投入
+  1× sibling-overlap minor · Spacer / Caption
+  1× sibling-overlap minor · Caption / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap minor · Cell/截止 / Spacer
+  1× sibling-overlap minor · Value / Label
+  1× sibling-overlap minor · Divider / Extra
+  1× sibling-overlap minor · Extra / Caption
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Row/数据库专项 / Check
+  1× sibling-overlap minor · Caption / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Row/Java 后端 / Check
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Caption / Check
+  1× sibling-overlap minor · Value / Check
+  1× sibling-overlap minor · Cell/截止 / Divider
+  1× sibling-overlap info · Extra / Cell/累计投入
+  1× sibling-overlap info · Cell/截止 / Extra
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Cell/累计投入
+  1× sibling-overlap info · Cell/截止 / Label
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / Value
+  1× sibling-overlap info · Cell/截止 / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Value / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Caption / Spacer
+  1× sibling-overlap info · Caption / Extra
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Caption / Divider
+  1× sibling-overlap info · Caption / Check
+画板 goal-list / 变体 / 多条件筛选 换行：报告 67 条
+其余 67 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  3× parent-overflow major · path / icon/x
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 包含已归档：报告 65 条
+其余 65 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 清除筛选后 全部未归档目标：报告 64 条
+其余 64 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 筛选无结果：报告 66 条
+其余 66 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× parent-overflow major · path / icon/x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 没有任何目标：报告 65 条
+其余 65 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 加载中：报告 65 条
+其余 65 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 服务不可用：报告 68 条
+其余 68 条（未豁免，按类别汇总）：
+  11× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× parent-overflow major · path / icon/circle-x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 搜索命中：报告 67 条
+其余 67 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× parent-overflow major · path / icon/x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× parent-overflow major · Search / Filters
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 变体 / 搜索无结果：报告 67 条
+其余 67 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  10× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/search
+  2× parent-overflow major · path / icon/x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× parent-overflow major · Search / Filters
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 goal-list / 局部状态：报告 8 条
+其余 8 条（未豁免，按类别汇总）：
+  4× parent-overflow major · path / icon/chevron-down
+  2× parent-overflow major · path / icon/search
+  1× sibling-overlap major · path / path
+  1× parent-overflow major · path / icon/x

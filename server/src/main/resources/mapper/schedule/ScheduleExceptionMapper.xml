@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.schedule.mapper.ScheduleExceptionMapper">
+  <select id="referencedDates" resultType="string">
+    SELECT DISTINCT e.business_date
+    FROM schedule_exception e
+    JOIN schedule_exception_slot s ON s.schedule_exception_id = e.id
+    WHERE s.activity_tag_id = #{id} AND e.business_date >= #{today}
+    ORDER BY e.business_date
+  </select>
+</mapper>

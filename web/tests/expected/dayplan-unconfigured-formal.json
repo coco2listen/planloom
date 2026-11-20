@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-16",
+  "relation": "TODAY",
+  "configured": false,
+  "formalItems": 0,
+  "activity": [
+    [
+      "阅读 Spring 官方文档：事务管理",
+      "学习",
+      4800,
+      false
+    ]
+  ],
+  "viewport": [
+    {
+      "width": 1440,
+      "dpr": 1,
+      "overflow": 0,
+      "pingFang": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "bodyWithinBoardTolerance": true
+    },
+    {
+      "width": 1366,
+      "dpr": 1,
+      "overflow": 0,
+      "pingFang": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "bodyWithinBoardTolerance": true
+    }
+  ]
+}

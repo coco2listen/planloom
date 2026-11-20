@@ -1,0 +1,22 @@
+{
+  "laterOffsetWhenEditing": "-300",
+  "renamed": [
+    "只修改名称",
+    "2026-11-01T06:30:00.000Z",
+    "2026-11-01T06:30:00.000Z"
+  ],
+  "earlier": [
+    "2026-11-01T05:30:00.000Z",
+    "2026-11-01T05:30:00.000Z"
+  ],
+  "afterBoundary": [
+    "EXCEPTION",
+    1500,
+    true
+  ],
+  "neighbor": [
+    "WEEK_TEMPLATE",
+    1440
+  ],
+  "editOldDay": 0
+}

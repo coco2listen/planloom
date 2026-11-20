@@ -1,0 +1,112 @@
+{
+  "file": ".scratch/planloom-clarify/assets/snapshot-draft/snapshot-v4.fig",
+  "pages": [
+    {
+      "id": "0:3",
+      "name": "Components",
+      "boards": [
+        {
+          "id": "0:6",
+          "name": "Components",
+          "type": "FRAME",
+          "width": 3424,
+          "height": 16443,
+          "sections": [
+            "Section/Badge",
+            "Section/Tokens/Color",
+            "Section/Tokens/Typography",
+            "Section/Tokens/Radius & Spacing",
+            "Section/Button",
+            "Section/IconButton",
+            "Section/Nav/Item",
+            "Section/Status/Connection",
+            "Section/Shell/TopBar",
+            "Section/Phase/Node",
+            "Section/Progress/Segment",
+            "Section/Milestone/Condition",
+            "Section/Change/Value",
+            "Section/Field/Row",
+            "Section/History/Item",
+            "Section/Disclosure",
+            "Section/Stat",
+            "Section/Field/Input",
+            "Section/Choice",
+            "Section/Menu/Item",
+            "Section/Alert",
+            "Section/Toast",
+            "Section/Skeleton",
+            "Section/Dialog/Parts",
+            "Section/Dialog/Confirm",
+            "Section/Popover/Panel",
+            "Section/Exec/Status",
+            "Section/Timer/Button",
+            "Section/Chip/Toggle",
+            "Section/Status/Save",
+            "Section/Alert/Inline",
+            "Section/Tooltip",
+            "Section/Tag/Category",
+            "Section/Pill/Today",
+            "Section/Switch",
+            "Section/Diff/Marker",
+            "Section/Filter/Button",
+            "Section/Menu/Option",
+            "Section/Toast/Action",
+            "Section/Chart/Legend",
+            "Section/Chart/Tooltip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:4",
+      "name": "snapshot",
+      "boards": [
+        {
+          "id": "0:4102",
+          "name": "snapshot / 1440×900",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Paper"
+          ]
+        },
+        {
+          "id": "0:4567",
+          "name": "snapshot / 1366×768",
+          "type": "FRAME",
+          "width": 1366,
+          "height": 768,
+          "sections": [
+            "Paper"
+          ]
+        },
+        {
+          "id": "0:5032",
+          "name": "snapshot / 1440 / 全高",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 3529,
+          "sections": [
+            "Paper"
+          ]
+        },
+        {
+          "id": "0:5497",
+          "name": "snapshot / 变体 / 不包含备注与反馈",
+          "type": "FRAME",
+          "width": 1440,
+          "height": 900,
+          "sections": [
+            "Paper"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0:5",
+      "name": "Internal Only Canvas",
+      "boards": []
+    }
+  ]
+}

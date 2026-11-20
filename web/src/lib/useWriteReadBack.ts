@@ -1,0 +1,34 @@
+import { useState } from 'react';
+import { TransportError } from './http';
+
+export function isUncertainWrite(error: unknown): boolean {
+  return error instanceof TransportError && error.uncertain;
+}
+
+export function useWriteReadBack(readLatest: () => Promise<unknown>) {
+  const [required, setRequired] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState<Error>();
+
+  function requireFor(failure: unknown) {
+    if (!isUncertainWrite(failure)) return;
+    setRequired(true);
+    setError(undefined);
+  }
+
+  async function read() {
+    if (reading) return;
+    setReading(true);
+    setError(undefined);
+    try {
+      await readLatest();
+      setRequired(false);
+    } catch (failure) {
+      setError(new Error('读回失败。请恢复连接后重新读回，再重试原请求。', { cause: failure }));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  return { required, reading, error, requireFor, read };
+}

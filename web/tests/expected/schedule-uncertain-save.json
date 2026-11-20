@@ -1,0 +1,17 @@
+{
+  "invalid": {
+    "requests": 0,
+    "field": "true"
+  },
+  "failedReadBack": {
+    "retryDisabled": true,
+    "input": "42"
+  },
+  "firstStatus": 200,
+  "attempts": 2,
+  "preservedKey": true,
+  "preservedBody": true,
+  "replayStatus": 200,
+  "sameVersion": true,
+  "savedFocusMinutes": 42
+}

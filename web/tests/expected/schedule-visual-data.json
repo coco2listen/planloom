@@ -1,0 +1,171 @@
+{
+  "selectedDate": "2026-11-16",
+  "version": "2026-11-02",
+  "effective": [
+    660,
+    60,
+    12
+  ],
+  "upcoming": [
+    [
+      "2026-11-18",
+      1
+    ],
+    [
+      "2026-11-21",
+      2
+    ]
+  ],
+  "expired": [
+    [
+      "2026-11-14",
+      1
+    ]
+  ],
+  "viewports": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": 0,
+      "geometry": [
+        [
+          32,
+          68,
+          1376,
+          32
+        ],
+        [
+          32,
+          116,
+          1376,
+          44
+        ],
+        [
+          32,
+          176,
+          912,
+          252
+        ],
+        [
+          32,
+          444,
+          912,
+          287
+        ],
+        [
+          968,
+          176,
+          440,
+          326
+        ],
+        [
+          968,
+          518,
+          440,
+          116
+        ]
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "horizontalOverflow": 0,
+      "geometry": [
+        [
+          32,
+          68,
+          1302,
+          32
+        ],
+        [
+          32,
+          116,
+          1302,
+          44
+        ],
+        [
+          32,
+          176,
+          838,
+          252
+        ],
+        [
+          32,
+          444,
+          838,
+          287
+        ],
+        [
+          894,
+          176,
+          440,
+          326
+        ],
+        [
+          894,
+          518,
+          440,
+          116
+        ]
+      ]
+    }
+  ],
+  "sidebar": [
+    [
+      {
+        "x": 968,
+        "top": 176,
+        "aligned": true,
+        "noInternalScroll": true
+      },
+      {
+        "x": 968,
+        "top": 76,
+        "aligned": true,
+        "noInternalScroll": true
+      },
+      {
+        "x": 968,
+        "top": 16,
+        "aligned": true,
+        "noInternalScroll": true
+      },
+      {
+        "x": 968,
+        "top": 16,
+        "aligned": true,
+        "noInternalScroll": true
+      }
+    ],
+    [
+      {
+        "x": 894,
+        "top": 176,
+        "aligned": true,
+        "noInternalScroll": true
+      },
+      {
+        "x": 894,
+        "top": 76,
+        "aligned": true,
+        "noInternalScroll": true
+      },
+      {
+        "x": 894,
+        "top": 16,
+        "aligned": true,
+        "noInternalScroll": true
+      },
+      {
+        "x": 894,
+        "top": 16,
+        "aligned": true,
+        "noInternalScroll": true
+      }
+    ]
+  ]
+}

@@ -1,0 +1,210 @@
+[
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 识别到已有规划空间",
+    "id": "0:4559",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 初始化未完成（可接续）",
+    "id": "0:4592",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 位置非空且不是规划空间",
+    "id": "0:4647",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "未配置",
+        [
+          396,
+          584,
+          40,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 正在检查位置",
+    "id": "0:4702",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "未配置",
+        [
+          396,
+          571,
+          40,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 位置无法访问",
+    "id": "0:4753",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "未配置",
+        [
+          396,
+          569,
+          40,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 正在初始化",
+    "id": "0:4806",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 初始化失败",
+    "id": "0:4864",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 位置在云同步目录",
+    "id": "0:4926",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "未配置",
+        [
+          396,
+          608,
+          40,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 已有规划空间需要升级",
+    "id": "0:4986",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 数据库升级中",
+    "id": "0:5025",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 数据库升级失败",
+    "id": "0:5089",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 已有规划空间版本过新",
+    "id": "0:5161",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 已有规划空间无法读取",
+    "id": "0:5201",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "setup / 变体 / 升级成功 临时备份未清理",
+    "id": "0:5237",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  }
+]

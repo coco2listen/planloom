@@ -1,0 +1,32 @@
+ M .scratch/planloom-clarify/assets/goal-detail-build/build.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-draft-variants.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-draft.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-plan-variants.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-plan.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-review-variants.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-review.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/day-versions.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/goal-list.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/page.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/rules.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/schedule-variants.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/schedule.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/settings.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/setup.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/snapshot.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/stats.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/task-detail.mjs
+ M .scratch/planloom-clarify/assets/goal-detail-build/task-list.mjs
+ M .scratch/planloom-clarify/assets/implementation-acceptance.md
+ M .scratch/planloom-clarify/issues/22-afk-rules-and-slices.md
+ M .scratch/planloom-clarify/map.md
+ M docs/.project-index/manifest.json
+ M docs/.project-index/scratch-INDEX.md
+?? .scratch/planloom-clarify/assets/design-review-57/
+?? .scratch/planloom-clarify/issues/57-frontend-copy-and-layout-refinement.md
+?? .scratch/planloom-figma-ia/
+?? .scratch/planloom-s1-core-loop/
+?? .scratch/planloom-s2-goals-tasks-rules/
+?? .scratch/planloom-s3-review-stats/
+?? .scratch/planloom-s4-mcp-skills/
+?? .scratch/planloom-s5-local-release/

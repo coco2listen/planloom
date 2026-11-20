@@ -1,0 +1,44 @@
+.business-date-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  width: 134px;
+  height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+.business-date-picker[data-icon-only] { width: 32px; border-radius: var(--radius-sm); }
+.business-date-picker[data-icon-only] > button { width: 30px; }
+.business-date-picker[data-full-width] { width: 100%; }
+.business-date-picker[data-invalid] { border-color: var(--color-destructive); }
+.business-date-picker > input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+.business-date-picker:has(.business-date-display) > input { color: transparent; }
+.business-date-display {
+  position: absolute;
+  inset-inline-start: 8px;
+  pointer-events: none;
+  color: var(--color-foreground);
+  white-space: nowrap;
+  line-height: var(--leading-base);
+}
+.business-date-picker:focus-within { outline: 2px solid var(--color-ring); outline-offset: 3px; }
+.business-date-picker > button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  flex: none;
+  color: var(--color-muted-foreground);
+  border-radius: var(--radius-md);
+}
+.business-date-picker > button:hover { color: var(--color-foreground); background: var(--color-muted); }
+.business-date-popover { width: auto; max-width: calc(100vw - 32px); padding: 8px; }

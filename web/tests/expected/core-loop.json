@@ -1,0 +1,86 @@
+{
+  "setup": {
+    "initiallyInitialized": false,
+    "initialized": true,
+    "xsrfFromCookie": true,
+    "matchingWorkspace": true,
+    "sameProcess": true
+  },
+  "effectiveScheduleDays": 31,
+  "draft": {
+    "status": 201,
+    "identified": true,
+    "version": 0,
+    "date": "2026-11-20",
+    "invalidReplay": {
+      "status": 401,
+      "code": "MCP_TOKEN_INVALID"
+    },
+    "webReplay": {
+      "status": 403,
+      "code": "CHANNEL_FORBIDDEN"
+    }
+  },
+  "publish": {
+    "status": 201,
+    "version": 1,
+    "kind": "LIFE"
+  },
+  "execution": {
+    "businessDate": "2026-11-20",
+    "hints": {
+      "reachedBeforeTimer": true,
+      "notStartedBeforeTimer": 1,
+      "overtimeWhileRunning": true,
+      "reachedWhileRunning": false,
+      "overtimeAfterStop": false
+    },
+    "segments": [
+      {
+        "state": "ENDED",
+        "startOffsetSeconds": 0,
+        "durationSeconds": 600
+      }
+    ],
+    "actualSeconds": 600,
+    "runningTimer": false,
+    "version": 1,
+    "history": [
+      1
+    ]
+  },
+  "versionsFocus": {
+    "paneReceivedFocus": true,
+    "focusReturned": true
+  },
+  "settings": {
+    "focusMovedToContent": true,
+    "copiedWorkspace": true
+  },
+  "viewportOverflow": {
+    "初始化": [
+      0,
+      0
+    ],
+    "作息": [
+      0,
+      0
+    ],
+    "草稿": [
+      0,
+      0
+    ],
+    "日计划": [
+      0,
+      0
+    ],
+    "版本历史": [
+      0,
+      0
+    ],
+    "业务日期设置": [
+      0,
+      0
+    ]
+  }
+}

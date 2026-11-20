@@ -1,0 +1,24 @@
+{
+  "confirmation": [
+    0,
+    0
+  ],
+  "conflict": [
+    0,
+    0
+  ],
+  "response": [
+    409,
+    "ACTIVITY_TAG_NAME_TAKEN"
+  ],
+  "matching": [
+    [
+      "FREE",
+      "2026-11-03T13:10:00.000Z"
+    ],
+    [
+      null,
+      null
+    ]
+  ]
+}

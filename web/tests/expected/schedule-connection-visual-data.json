@@ -1,0 +1,17 @@
+{
+  "loading": [
+    0,
+    0
+  ],
+  "unavailable": [
+    0,
+    0
+  ],
+  "writes": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "cachedBudget": 1
+}

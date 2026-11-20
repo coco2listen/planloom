@@ -1,0 +1,3 @@
+正式文件重新展开 16 个 Page（含内部画布）、420 张画板。页面顺序、画板名、尺寸、类型与一级分区逐项匹配。
+OpenPencil analyze colors / typography：按工具完整结构比较确认候选与正式重建，均相同。
+OpenPencil tokens --format tailwind：正式文件、确认候选和 docs/design/frontend/tokens/theme.css 逐字节一致。SHA-256 e1c9c7dd892993da1ec1befdb6621b42d2fb4d5ba2b41c59fed3bc6c7d3dafab
