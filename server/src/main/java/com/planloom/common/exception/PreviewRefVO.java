@@ -1,8 +1,10 @@
 package com.planloom.common.exception;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
 /** 冲突详情中用于显示资源名称的引用。 */
+@JsonPropertyOrder({"deleted", "id", "name", "type"})
 public record PreviewRefVO(
         RefTargetType type,
         String id,
