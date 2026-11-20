@@ -3,9 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "orval",
-    "dev": "npm run generate && vite",
-    "build": "npm run generate && vite build && tsc --noEmit",
+    "dev": "vite",
+    "build": "vite build && tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test"
@@ -36,7 +35,6 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.3.0",
     "msw": "3.0.6",
-    "orval": "8.48.0",
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
     "shadcn": "4.23.0",

@@ -16,18 +16,7 @@ export class TransportError extends Error {
 
 type RequestOptions = Omit<RequestInit, 'body'> & { json?: unknown };
 
-export function request<T>(url: string, { json, ...init }: RequestOptions = {}): Promise<ApiResponse<T>> {
-  return fetchJson<Result<T>>(url, init, json);
-}
-
-// 工单 15 移除其余 Orval 调用后删除此适配器。
-export type ErrorType<E> = (E extends Problem ? ProblemError<E> : ProblemError) | TransportError;
-
-export function http<T>(url: string, init: RequestInit): Promise<T> {
-  return fetchJson(url, init) as Promise<T>;
-}
-
-async function fetchJson<T>(url: string, init: RequestInit, json?: unknown) {
+export async function request<T>(url: string, { json, ...init }: RequestOptions = {}): Promise<ApiResponse<T>> {
   const headers = new Headers(init.headers);
   if (json !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const writes = !['GET', 'HEAD', 'OPTIONS'].includes(init.method?.toUpperCase() ?? 'GET');
@@ -35,7 +24,7 @@ async function fetchJson<T>(url: string, init: RequestInit, json?: unknown) {
     const token = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='))?.slice(11);
     if (token) headers.set('X-XSRF-TOKEN', decodeURIComponent(token));
   }
-  const body = json === undefined ? init.body : JSON.stringify(json);
+  const body = json === undefined ? undefined : JSON.stringify(json);
   let response: Response;
   try {
     response = await fetch(url, { ...init, body, headers, credentials: 'same-origin' });
@@ -51,7 +40,7 @@ async function fetchJson<T>(url: string, init: RequestInit, json?: unknown) {
   }
   if (!response.ok || !contentType.includes('json')) throw new TransportError(writes);
   try {
-    const data = await response.json() as T;
+    const data = await response.json() as Result<T>;
     return { data, status: response.status, headers: response.headers };
   } catch (cause) {
     throw new TransportError(writes, cause);
