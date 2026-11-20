@@ -1,0 +1,90 @@
+import type { z } from 'zod';
+import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
+import type { ActivityTagRefVO } from '../../schedule/types/schedule';
+import type {
+  createPlanItemSegmentSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
+  executionStatusSchema, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema,
+  updateExecutionSegmentSchema, updateExecutionStatusSchema, updatePlanItemExecutionSchema,
+  updateUnplannedActivitySchema, versionedActionSchema,
+} from '../api/validation';
+
+export type CreatePlanItemSegmentDTO = z.output<typeof createPlanItemSegmentSchema>;
+export type CreateUnplannedActivityDTO = z.output<typeof createUnplannedActivitySchema>;
+export type CreateUnplannedActivitySegmentDTO = z.output<typeof createUnplannedActivitySegmentSchema>;
+export type ExecutionStatus = z.output<typeof executionStatusSchema>;
+export type StartPlanItemTimerDTO = z.output<typeof startPlanItemTimerSchema>;
+export type StartUnplannedActivityTimerDTO = z.output<typeof startUnplannedActivityTimerSchema>;
+export type StopTimerDTO = z.output<typeof stopTimerSchema>;
+export type UpdateExecutionSegmentDTO = z.output<typeof updateExecutionSegmentSchema>;
+export type UpdateExecutionStatusDTO = z.output<typeof updateExecutionStatusSchema>;
+export type UpdatePlanItemExecutionDTO = z.output<typeof updatePlanItemExecutionSchema>;
+export type UpdateUnplannedActivityDTO = z.output<typeof updateUnplannedActivitySchema>;
+export type VersionedActionDTO = z.output<typeof versionedActionSchema>;
+
+export type ExecutionFact = 'STATUS' | 'SEGMENT' | 'QUICK_FEEDBACK' | 'NOTE' | 'ESTIMATED_PROGRESS'
+  | 'EXECUTION_POSITION' | 'ISSUE' | 'DISPOSITION';
+
+export interface ExecutionSegmentVO {
+  segmentId: string;
+  version: number;
+  ownerType: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY';
+  ownerId: string;
+  ownerName: string;
+  businessDate: string;
+  startedAt: string;
+  endedAt: string | null;
+  state: 'RUNNING' | 'ENDED';
+  voided: boolean;
+  voidSource: 'SELF' | 'ACTIVITY' | null;
+}
+
+export interface ExecutionStatusCountsVO {
+  notStarted: number;
+  inProgress: number;
+  completed: number;
+  incomplete: number;
+  total: number;
+  lifeItemCount: number;
+}
+
+interface ExecutionDetailsVO {
+  version: number;
+  estimatedProgress: number | null;
+  executionPosition: string | null;
+  issue: string | null;
+  note?: { text: string; voided: boolean };
+  disposition?: { kind: 'CONTINUE' | 'DEFER' | 'PAUSE' | 'CANCEL'; notBeforeDate: string | null };
+  segments: ExecutionSegmentVO[];
+  actualSeconds: number | null;
+}
+
+export interface PlanItemExecutionVO extends ExecutionDetailsVO {
+  status: ExecutionStatus;
+  quickFeedback: {
+    quickFeedbackId: string;
+    planItemId: string;
+    version: number;
+    kind: 'TIME_SHORT' | 'TIME_LONG' | 'NOT_NOW';
+    reasonableMinutes: number | null;
+    reconsiderDate: string | null;
+    voided: boolean;
+  }[];
+}
+
+type UnplannedActivityAction = 'EDIT' | 'EDIT_DISPOSITION' | 'START_TIMER' | 'STOP_TIMER' | 'ADD_SEGMENT'
+  | 'VOID' | 'RESTORE' | 'DELETE' | 'COMPLETE_TASK' | 'CONFIRM_REVIEW_PASS' | 'UNDO_REVIEW_PASS';
+
+export interface UnplannedActivityVO extends ExecutionDetailsVO {
+  unplannedActivityId: string;
+  businessDate: string;
+  name: string;
+  activityTag: ActivityTagRefVO;
+  task?: TaskRefVO;
+  review?: ReviewRoundVO;
+  voided: boolean;
+  allowedActions: UnplannedActivityAction[];
+  blockedActions: {
+    action: UnplannedActivityAction;
+    reason: 'NOT_LINKED_TO_TASK' | 'CARRIES_REVIEW_PASS' | 'NOT_VOIDED' | 'TIMER_RUNNING' | 'LATER_ROUND_PASSED';
+  }[];
+}

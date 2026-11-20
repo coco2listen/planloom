@@ -7,6 +7,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * 持久化活动标签的类别、展示设置、启停状态与编辑版本。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 @NoArgsConstructor

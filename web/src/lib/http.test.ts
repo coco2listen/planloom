@@ -1,18 +1,18 @@
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { getGetHealthMockHandler } from '../api/generated/endpoints.msw';
-import { getHealth } from '../api/generated/endpoints';
+import { getHealth } from '../features/settings/api/health';
 
-const server = setupServer(getGetHealthMockHandler({
+const server = setupServer(http.get('http://planloom.test/api/health', () => HttpResponse.json({
   code: 'SUCCESS',
   message: '成功',
   data: { service: 'planloom', pid: 420, status: 'UP', initialized: true },
-}));
+})));
 
 beforeAll(() => server.listen());
 afterAll(() => server.close());
 
-it('经生成的 MSW handler 读取 Orval 声明的健康响应', async () => {
+it('读取健康响应时保留 HTTP 状态和完整 Result', async () => {
   const interceptedFetch = globalThis.fetch;
   const fetchAtOrigin = vi.spyOn(globalThis, 'fetch').mockImplementation((path, options) =>
     interceptedFetch(new URL(String(path), 'http://planloom.test'), options));

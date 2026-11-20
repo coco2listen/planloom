@@ -1,7 +1,7 @@
 {
   "dirs": {
     "docs/adr": {
-      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链与响应包装、本地服务、测试基线、修订历史存储与测试业务时钟。",
+      "description": "记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、接口契约定位与响应包装、本地服务、测试基线、修订历史存储与测试业务时钟。",
       "index": "docs/adr/INDEX.md",
       "items": [
         "docs/adr/0001-business-day-boundary.md",
@@ -16,7 +16,8 @@
         "docs/adr/0010-test-baseline.md",
         "docs/adr/0011-operation-record-and-field-revision.md",
         "docs/adr/0012-result-wrapper-and-api-model-naming.md",
-        "docs/adr/0013-test-business-clock.md"
+        "docs/adr/0013-test-business-clock.md",
+        "docs/adr/0014-openapi-as-design-document.md"
       ],
       "title": "架构决策记录"
     },
@@ -31,7 +32,7 @@
       "title": "Agent 技能配置"
     },
     "docs/contracts": {
-      "description": "唯一权威的 OpenAPI 契约及其 Redocly lint 配置、自定义规则、契约检查脚本、反向夹具与输出快照。",
+      "description": "OpenAPI 接口设计文档及其独立的 Redocly lint 配置、检查脚本、反向夹具与输出快照。",
       "index": "docs/contracts/INDEX.md",
       "items": [
         "docs/contracts/contract-checks-mutations.expected.txt",
@@ -89,6 +90,134 @@
     }
   },
   "docs": {
+    ".scratch/openapi-decoupling/issues/01-docs-and-adr.md": {
+      "description": "新写 ADR 取代 ADR 0006，并同步 ADR 0010、ADR 0012、代码结构规范与 AGENTS.md，确立契约仅为设计文档的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "8b72e9fb3bda4bf2ea11bd0bc16b5902f6d46a163f7aa8cc143f8699b19b6ee1",
+      "title": "01: 文档与 ADR 改为“契约只是设计文档”",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/02-check-tooling-and-baseline.md": {
+      "description": "以只报告模式接入 Spotless、p3c-pmd 与 -Xlint，升级 Spring Boot 4.1.3，提交共享 VS Code 配置并统计 ECJ 问题基线的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "57666ff883470ae1d53adf9adb47ac3958a30f8c8f3f1bb6f4ee768dba39e1ec",
+      "title": "02: 检查工具接入（只报告）、Spring Boot 4.1.3 与 ECJ 基线",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/03-mcp-tool-annotation.md": {
+      "description": "用 Controller 方法上的 @McpTool 注解替代读取契约来构建 Web/MCP 调用权限表的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "61363d9f2896a7f3bfe7661811a92dc01aae3611c049720f6e37a97f10579269",
+      "title": "03: `@McpTool` 声明调用方权限",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/04-common-error-model.md": {
+      "description": "把 Problem 与 ProblemCode 改为公共异常包中手写源码且错误响应保持不变的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3789d19844f56881e2a46a3f3e4a1b48d0592899a0dd35e476880fb5c1371540",
+      "title": "04: 手写公共错误模型",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/05-settings-setup-models.md": {
+      "description": "settings 与 setup 模块改用按 dto/vo/enums 分目录手写的 record 模型的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "137c5c13c56c591ffd9436325c71cd3b81686b3287df871dd2d679ea79cd9b41",
+      "title": "05: settings 与 setup 模块手写模型",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/06-schedule-models.md": {
+      "description": "schedule 模块改用手写模型并保持两个 PATCH 接口 JsonNullable 语义的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "31a8d2bc943b9380b61171f1e374eb4f1366fa335933c16f40cd90beecea3a80",
+      "title": "06: schedule 模块手写模型",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/07-dayplan-execution-models.md": {
+      "description": "dayplan 与 execution 模块一并改用手写模型并保持五个 PATCH 接口语义的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "94a6052025dc8afc0aaa5bfe80d9c15d81f764638cacad71145a2af37f2e49a4",
+      "title": "07: dayplan 与 execution 模块手写模型",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/08-remove-backend-codegen.md": {
+      "description": "移除后端 openapi-generator、生成模型包与契约校验依赖并验证后端不读契约的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "c325e8ea3c7ea10068485a40a42ec215be59e4268df76333f70e5582f2e6aa1c",
+      "title": "08: 移除后端代码生成和契约校验",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/09-controller-annotations.md": {
+      "description": "所有 Controller 改为 @Operation 加类级 /api 前缀与专用映射注解样式的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "dfcd148cccd8bc5796650018ef5273659960473df2fcd671167cac08c29e9827",
+      "title": "09: Controller 统一使用 `@Operation` 注解样式",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/10-javadoc.md": {
+      "description": "按阿里巴巴规范为类、接口方法、Controller 方法、枚举与常量补齐中文 Javadoc 的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e7714e936c76e951ccb0292a861525e21f723b107651393e3376289bc6105b02",
+      "title": "10: 按阿里巴巴规范补齐 Javadoc",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/11-format-warnings-gates.md": {
+      "description": "统一格式与换行、修复弃用 API 与空指针警告并把 Spotless 与 p3c 改为阻断门禁的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "015280efe8d94e1eba73048813db3a8bf7168ca7eb219c62808c4278ef6d9f83",
+      "title": "11: 格式化、警告修复与门禁正式启用",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/12-web-http-settings-setup.md": {
+      "description": "前端公共请求层改为手写共用请求函数并手写 settings、setup 接口代码的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "431dd7135a5192d431e45281e681bbd9753ee29a630da16c605885033bf6e40f",
+      "title": "12: 前端公共请求层改造与 settings、setup 接口手写",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/13-web-schedule.md": {
+      "description": "前端作息页面改用手写请求函数、类型、hooks 与 zod 校验的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "38294a818ce5e31d0937b85e675f2d2e46e96362b1c8645e3db35b260eceb8af",
+      "title": "13: 前端 schedule 接口手写",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/14-web-dayplan-execution.md": {
+      "description": "前端日计划、草稿、执行页面及共用布局改用手写接口代码的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "4304c035697f76ef50ec6cb2376cc3f999ca3cd49be532c564d58ba80da587ad",
+      "title": "14: 前端 dayplan 与 execution 接口手写",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/issues/15-remove-orval-and-verify.md": {
+      "description": "删除 Orval 并在移走契约文件的状态下验证前后端全量构建与测试的工单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e5eb32fd520db2f65ce4dcf4aa9b0c2bb864e9c6214b22f931a8b006fdfdde94",
+      "title": "15: 移除 Orval，验证代码不再依赖契约",
+      "type": "md"
+    },
+    ".scratch/openapi-decoupling/spec.md": {
+      "description": "将接口契约降为纯设计文档、前后端停用代码生成改为按模块手写模型与接口代码，并统一 Controller 注解、Javadoc、格式化门禁与 VS Code 问题清理的需求规格。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "40c35b186d219116afd5bd513853b7ce2605835da86a02bffc0f25776668470f",
+      "title": "前后端代码与接口契约解耦及代码规范整改",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/assets/api-coverage/dayplan-execution-dayreview.md": {
       "description": "day-plan、day-draft、day-review、day-versions 四页 88 张画板与 dayplan、execution、dayreview 契约 operation、DTO/VO 的逐项覆盖对照，含设计缺口、待对账事项与 ticket 15 Comments 的去向。",
       "index": "docs/.project-index/scratch-INDEX.md",
@@ -1210,10 +1339,10 @@
       "type": "md"
     },
     "docs/adr/0006-openapi-contract-and-toolchain.md": {
-      "description": "决定 OpenAPI 3.1 受限子集、openapi-generator + orval + Redocly + oasdiff 工具链与冻结标准。",
+      "description": "已由 ADR 0014 取代，保留原 OpenAPI 受限子集、代码生成与校验工具链和冻结标准供追溯。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "1a44b546d562aca7acdf5014c11344051c64698dca053b2a026719942eb5204b",
+      "sha256": "ff950265eea279d7a04c3b34cf1b10d6fc5cdf650de1a73d094ce373654dca79",
       "title": "`docs/contracts/openapi.yaml` 是唯一权威契约，生成、校验与防破坏性变更由固定工具链承担",
       "type": "md"
     },
@@ -1221,7 +1350,7 @@
       "description": "决定前端路由、服务端状态、表单、日期与图表库及其使用边界。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "bd2442ed5031a82262efb498a3ea56b0fd8dc19a23258c9c9075e253382d213e",
+      "sha256": "593e228d589b2bde39f70e5b44e2e831d9f0e6ba27db8efc98c4ddb9bd7dfc17",
       "title": "前端配套采用 TanStack Router/Query、React Hook Form + Zod、date-fns 与 Recharts",
       "type": "md"
     },
@@ -1242,11 +1371,11 @@
       "type": "md"
     },
     "docs/adr/0010-test-baseline.md": {
-      "description": "决定后端、前端、浏览器与 MCP 的测试工具与不做的测试。",
+      "description": "决定后端、前端、浏览器与 MCP 的测试工具，以及 HTTP 行为和页面几何的验证方式。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "6dba7c212c37f50ce423cc1a201c1ab027f8b69227fab48ce2792718154798a9",
-      "title": "测试基线：真实 SQLite、仅 Chromium、契约验证",
+      "sha256": "0fb6326a2e97b6952318aa17d659458f58c3bf8dc7288290f5f7b410a60a901b",
+      "title": "测试基线：真实 SQLite、仅 Chromium、验证外部行为",
       "type": "md"
     },
     "docs/adr/0011-operation-record-and-field-revision.md": {
@@ -1258,10 +1387,10 @@
       "type": "md"
     },
     "docs/adr/0012-result-wrapper-and-api-model-naming.md": {
-      "description": "决定业务 API 成功响应统一用 Result<T> 包装、错误用 Problem，以及生成与手写模型的 DTO/VO 后缀命名，均为不可降级约束。",
+      "description": "决定业务 API 成功响应统一用 Result<T>、错误用 Problem，以及手写模型的 DTO/VO 后缀命名。",
       "index": "docs/adr/INDEX.md",
       "parsed": true,
-      "sha256": "f749415e708fd1cbf6786f697cf5fdd20c92c15d7b529cb3a02a2ef19932fc1a",
+      "sha256": "4b40c5dd396160fb81a3b9ff7f279741f4a8ac3d4d336a70adafb213e5f31eee",
       "title": "成功响应统一用 `Result<T>` 包装，API 模型按 DTO/VO 后缀命名",
       "type": "md"
     },
@@ -1271,6 +1400,14 @@
       "parsed": true,
       "sha256": "69d3978d4754f45b425def69d39808bb6289a514ab8f16332b20c4cc7b4f66cf",
       "title": "业务当前时刻来自注入的 `Clock`，测试时钟由隔离目录中的文件控制",
+      "type": "md"
+    },
+    "docs/adr/0014-openapi-as-design-document.md": {
+      "description": "决定 OpenAPI 只用于开发前设计评审，各端手写接口代码，并由 Controller 声明 MCP 调用权限。",
+      "index": "docs/adr/INDEX.md",
+      "parsed": true,
+      "sha256": "496945f66f209e6aaa465aa8a8b7d50b3067e5d54f132d3e62dfedb02afff0b3",
+      "title": "OpenAPI 契约用于设计评审，接口代码由各端手写",
       "type": "md"
     },
     "docs/agents/domain.md": {
@@ -1370,10 +1507,10 @@
       "type": "md"
     },
     "docs/engineering/code-structure.md": {
-      "description": "AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名、跨模块 Service 协作与无环 Bean 依赖、业务当前时刻取自注入 Clock、local/evals/ 与 skills/*/evals/ 评估资产分工，以及 显式 MVC 路由、两表查询上限、Hutool 优先与 Lombok/record 的复用规则。",
+      "description": "规定 server/ 的模块分层、DTO/VO 手写模型、Controller 注解、跨模块协作与 Java 规范，以及 web/ 的 feature 结构与手写请求层和评估资产位置。",
       "index": "docs/INDEX.md",
       "parsed": true,
-      "sha256": "2943e61070fe72ce2faf37ba64ab1bcfd5d6679f4825d8fe01256e396ff0e43f",
+      "sha256": "5e9a89548469fc1d6b986c1f262cb41f46ee0db5416deb65a62d526f59188e59",
       "title": "代码结构与复用规范",
       "type": "md"
     },

@@ -4,10 +4,10 @@ import { Button } from '../../../components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useMutation } from '@tanstack/react-query';
 import {
-  getGetSchedulePageQueryKey, getListScheduleVersionsQueryKey, updateScheduleSettings,
-  useGetBusinessDaySettings, useGetHealth, useGetSchedulePage, useGetScheduleVersion, useListScheduleVersions,
-} from '../../../api/generated/endpoints';
-import type { ActivityTagVO, EffectiveScheduleDayVO, ScheduleExceptionSummaryVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../../../api/generated/model';
+  schedulePageQueryKey, scheduleVersionsQueryKey, updateScheduleSettings,
+  useGetSchedulePage, useGetScheduleVersion, useListScheduleVersions,
+} from '../api/schedule';
+import type { ActivityTagVO, EffectiveScheduleDayVO, ScheduleExceptionSummaryVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../types/schedule';
 import { queryClient } from '../../../app/providers';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Dialog } from '../../../components/common/Dialog';
@@ -15,6 +15,8 @@ import { Feedback } from '../../../components/common/Feedback';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { Route } from '../../../routes/schedule';
+import { useGetHealth } from '../../settings/api/health';
+import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { TagManager } from '../components/TagManager';
 import { WeekEditor } from '../components/WeekEditor';
@@ -27,8 +29,8 @@ type Panel = 'week' | 'tags' | 'history' | 'preferences' | 'exception-date';
 export function SchedulePage() {
   const { date, editException } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const schedule = useGetSchedulePage(date ? { date } : undefined, { query: { refetchInterval: 15000 } });
-  const clock = useGetBusinessDaySettings({ query: { refetchInterval: 5000 } });
+  const schedule = useGetSchedulePage(date ? { date } : undefined, 15000);
+  const clock = useGetBusinessDaySettings({ refetchInterval: 5000 });
   const health = useGetHealth();
   const [panel, setPanel] = useState<Panel>();
   const [saved, setSaved] = useState(false);
@@ -58,8 +60,8 @@ export function SchedulePage() {
   }
   async function reload() {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getGetSchedulePageQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getListScheduleVersionsQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: schedulePageQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: scheduleVersionsQueryKey() }),
     ]);
   }
   function readLatest() {
@@ -320,7 +322,7 @@ function ScheduleHistory({ close }: { close: () => void }) {
   const [before, setBefore] = useState<string>();
   const history = useListScheduleVersions(before ? { before } : undefined);
   const [selected, setSelected] = useState<string>();
-  const version = useGetScheduleVersion(selected ?? '', { query: { enabled: !!selected } });
+  const version = useGetScheduleVersion(selected ?? '', !!selected);
   const data = history.data?.data.data;
   return <>
     <h2 className="section-title">配置历史</h2>
@@ -354,7 +356,7 @@ function Preferences({ value, close, saved, reload, readLatest, suspended }: {
   const recovery = useWriteReadBack(readLatest);
   const key = useIdempotencyKey();
   const mutation = useMutation({
-    mutationFn: (payload: UpdateScheduleSettingsDTO) => updateScheduleSettings(payload, key.headers(payload)),
+    mutationFn: (payload: UpdateScheduleSettingsDTO) => updateScheduleSettings(payload, key.headers(payload).headers),
     onSuccess: async () => { await reload(); saved(); },
     onError: recovery.requireFor,
   });

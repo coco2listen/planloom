@@ -3,12 +3,12 @@ package com.planloom.setup.service.impl;
 import com.planloom.audit.service.AuditService;
 import com.planloom.config.RoutingDataSource;
 import com.planloom.config.SqliteDataSources;
-import com.planloom.generated.model.SchemaCompatibility;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDaySettingsService;
 import com.planloom.setup.mapper.PlanningSpaceMapper;
 import com.planloom.setup.model.entity.PlanningSpace;
+import com.planloom.setup.model.enums.SchemaCompatibility;
 import com.planloom.snapshot.service.SnapshotStateService;
 import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
@@ -32,10 +32,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+/**
+ * 检查现有 SQLite 文件的兼容性，执行迁移、校验并激活可用数据库。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Component
 @RequiredArgsConstructor
 class WorkspaceDatabase {
+    /** 规划空间中 SQLite 主数据库的文件名。 */
     static final String DATABASE_NAME = "planloom.db";
+    /** 当前应用可直接接入的数据库结构版本。 */
     static final String SCHEMA_VERSION = "1";
     private final RoutingDataSource routing;
     private final PlatformTransactionManager transactions;
@@ -46,12 +54,21 @@ class WorkspaceDatabase {
     private final RepetitionSettingService repetition;
     private final SnapshotStateService snapshot;
 
-    record Inspection(String name, long completedAt, Long lastUsedAt, String version, SchemaCompatibility compatibility) {}
+    /**
+     * 规划空间数据库的只读检查结果，含名称、使用时间与结构兼容性。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record Inspection(String name, long completedAt, Long lastUsedAt, String version,
+        SchemaCompatibility compatibility) {
+    }
 
     Inspection inspect(Path file) throws SQLException {
         try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(2);
-            try (ResultSet row = statement.executeQuery("SELECT name, setup_completed_at FROM planning_space WHERE id=1 AND setup_completed_at IS NOT NULL")) {
+            try (ResultSet row = statement.executeQuery(
+                "SELECT name, setup_completed_at FROM planning_space WHERE id=1 AND setup_completed_at IS NOT NULL")) {
                 if (!row.next()) {
                     return null;
                 }
@@ -65,7 +82,7 @@ class WorkspaceDatabase {
                 String version = version(statement);
                 SchemaCompatibility compatibility = classify(file, version);
                 return new Inspection(name, completedAt, lastUsedAt,
-                        compatibility == SchemaCompatibility.UNREADABLE ? null : version, compatibility);
+                    compatibility == SchemaCompatibility.UNREADABLE ? null : version, compatibility);
             }
         }
     }
@@ -78,7 +95,8 @@ class WorkspaceDatabase {
             try {
                 MigrationVersion applied = org.flywaydb.core.api.MigrationVersion.fromVersion(version);
                 MigrationVersion expected = org.flywaydb.core.api.MigrationVersion.fromVersion(SCHEMA_VERSION);
-                return applied.compareTo(expected) > 0 ? SchemaCompatibility.NEWER_THAN_APP : SchemaCompatibility.UPGRADE_REQUIRED;
+                return applied.compareTo(expected) > 0 ? SchemaCompatibility.NEWER_THAN_APP
+                    : SchemaCompatibility.UPGRADE_REQUIRED;
             } catch (RuntimeException e) {
                 return SchemaCompatibility.UNREADABLE;
             }
@@ -90,7 +108,7 @@ class WorkspaceDatabase {
             SQLiteDataSource dataSource = new org.sqlite.SQLiteDataSource(new SQLiteConfig(properties));
             dataSource.setUrl(url);
             return flyway(dataSource).validateWithResult().validationSuccessful
-                    ? SchemaCompatibility.CURRENT : SchemaCompatibility.UNREADABLE;
+                ? SchemaCompatibility.CURRENT : SchemaCompatibility.UNREADABLE;
         } catch (SQLException | RuntimeException e) {
             return SchemaCompatibility.UNREADABLE;
         }
@@ -101,14 +119,16 @@ class WorkspaceDatabase {
             return false;
         }
         try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
-            return SCHEMA_VERSION.equals(version(statement)) && classify(file, SCHEMA_VERSION) == SchemaCompatibility.CURRENT;
+            return SCHEMA_VERSION.equals(version(statement))
+                && classify(file, SCHEMA_VERSION) == SchemaCompatibility.CURRENT;
         } catch (SQLException e) {
             return false;
         }
     }
 
     private static String version(java.sql.Statement statement) {
-        try (ResultSet row = statement.executeQuery("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1")) {
+        try (ResultSet row = statement
+            .executeQuery("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1")) {
             return row.next() && row.getBoolean(2) ? row.getString(1) : null;
         } catch (SQLException e) {
             return null;
@@ -126,12 +146,15 @@ class WorkspaceDatabase {
         Path wal = file.resolveSibling(DATABASE_NAME + "-wal");
         Path sharedMemory = file.resolveSibling(DATABASE_NAME + "-shm");
         boolean pendingWal = Files.exists(wal, LinkOption.NOFOLLOW_LINKS);
-        if (Files.isSymbolicLink(wal) || Files.isSymbolicLink(sharedMemory)
-                || pendingWal && !Files.isRegularFile(sharedMemory, LinkOption.NOFOLLOW_LINKS)) {
+        boolean linkedSidecar = Files.isSymbolicLink(wal) || Files.isSymbolicLink(sharedMemory);
+        boolean safeSidecars =
+            !linkedSidecar && (!pendingWal || Files.isRegularFile(sharedMemory, LinkOption.NOFOLLOW_LINKS));
+        if (!safeSidecars) {
             throw new SQLException("Cannot inspect this database without creating SQLite sidecars");
         }
         // WAL 未检查点时以只读方式打开既有索引。无 WAL 时用 immutable 避免创建辅助文件。
-        return "jdbc:sqlite:" + file.toUri().toASCIIString() + "?mode=ro&readonly_shm=1" + (pendingWal ? "" : "&immutable=1");
+        return "jdbc:sqlite:" + file.toUri().toASCIIString() + "?mode=ro&readonly_shm=1"
+            + (pendingWal ? "" : "&immutable=1");
     }
 
     void migrate(Path file) {
@@ -178,13 +201,13 @@ class WorkspaceDatabase {
         HikariDataSource write = SqliteDataSources.pool(database, false);
         try {
             try (Connection connection = read.getConnection(); Statement query = connection.createStatement();
-                 ResultSet row = query.executeQuery("SELECT setup_completed_at FROM planning_space WHERE id=1")) {
+                ResultSet row = query.executeQuery("SELECT setup_completed_at FROM planning_space WHERE id=1")) {
                 if (!row.next() || row.getObject(1) == null) {
                     throw new SQLException("Planning space was not initialized");
                 }
             }
             try (Connection connection = write.getConnection(); Statement query = connection.createStatement();
-                 ResultSet row = query.executeQuery("PRAGMA foreign_keys")) {
+                ResultSet row = query.executeQuery("PRAGMA foreign_keys")) {
                 if (!row.next() || row.getInt(1) != 1) {
                     throw new SQLException("SQLite foreign keys are unavailable");
                 }

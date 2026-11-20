@@ -25,12 +25,12 @@ Before creating any directory, file or type under `server/` or `web/`, read `doc
 
 Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming.md`):
 
-- Every successful business API response uses `com.planloom.common.result.Result<T>` (`code`, `message`, `data`); errors use the contract-generated `Problem` (`application/problem+json`) with real HTTP status codes. Never introduce another wrapper class, `Result<Object>`, raw types or maps to bypass it.
-- Request models end with `DTO`, response view models end with `VO`, entities carry no `Entity` suffix; Controller/Service/ServiceImpl/Mapper/Converter use their suffixes. Generated DTO/VO live only in `com.planloom.generated.model`; never hand-write a duplicate.
+- Every successful business API response uses `com.planloom.common.result.Result<T>` (`code`, `message`, `data`); errors use the handwritten `Problem` in `com.planloom.common.exception` (`application/problem+json`) with real HTTP status codes. Never introduce another wrapper class, `Result<Object>`, raw types or maps to bypass it.
+- Request models end with `DTO`, response view models end with `VO`, entities carry no `Entity` suffix; Controller/Service/ServiceImpl/Mapper/Converter use their suffixes. Write DTO/VO records in their owning business module.
 
 ## API contract
 
-`docs/contracts/openapi.yaml` is the single API contract (ADR 0006, ADR 0012). Global conventions are in `.scratch/planloom-clarify/issues/15-api-draft.md` `## Answer`. When designing or changing an operation, base it on all four sources: the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the actual boards and Components in `docs/design/frontend/planloom.fig` (read them with the OpenPencil CLI; never infer from page names or summaries). Record design coverage in `.scratch/planloom-clarify/assets/api-coverage/`. Raise conflicts between the design file and settled business rules to the user instead of changing either.
+`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Business conventions are in `.scratch/planloom-clarify/issues/15-api-draft.md` `## Answer`. When designing or changing an operation, base it on all four sources: the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the actual boards and Components in `docs/design/frontend/planloom.fig` (read them with the OpenPencil CLI; never infer from page names or summaries). Record design coverage in `.scratch/planloom-clarify/assets/api-coverage/`. Raise conflicts between the design file and settled business rules to the user instead of changing either.
 
 ## Testing
 

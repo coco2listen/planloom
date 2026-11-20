@@ -23,8 +23,15 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * 配置业务时钟并在请求开始时采样，隔离测试可使用文件控制时刻。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Configuration(proxyBeanMethods = false)
 public class BusinessClockConfig {
+    /** 存放单次请求采样时刻的请求属性名。 */
     private static final String SAMPLE = BusinessClockConfig.class.getName() + ".sample";
 
     @Bean
@@ -55,6 +62,12 @@ public class BusinessClockConfig {
         };
     }
 
+    /**
+     * 请求内复用首次采样的时刻，请求外直接读取时钟来源。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private static final class RequestClock extends Clock {
         private final Supplier<Instant> source;
         private final ZoneId zone;
@@ -64,8 +77,15 @@ public class BusinessClockConfig {
             this.zone = zone;
         }
 
-        @Override public ZoneId getZone() { return zone; }
-        @Override public Clock withZone(ZoneId zone) { return new RequestClock(source, zone); }
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new RequestClock(source, zone);
+        }
 
         @Override
         public Instant instant() {
@@ -82,7 +102,15 @@ public class BusinessClockConfig {
         }
     }
 
+    /**
+     * 从隔离测试文件读取固定或继续走时的时钟配置，并阻止时钟回退。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private static final class FileClock implements Supplier<Instant> {
+        /** 测试时钟控制文件中声明走时模式的字段。 */
+        private static final String MODE = "mode";
         private final Path path;
         private final ObjectMapper json;
         private final Clock system;
@@ -108,17 +136,17 @@ public class BusinessClockConfig {
                 if (next.equals(configuration)) {
                     return effective(tick);
                 }
-                String mode = next.path("mode").asText();
+                String mode = next.path(MODE).asString();
                 String key = switch (mode) {
                     case "FIXED" -> "instant";
                     case "RUNNING" -> "from";
                     default -> throw new IllegalArgumentException("Invalid test clock mode");
                 };
-                if (!next.isObject() || !next.propertyNames().equals(Set.of("mode", key))
-                        || !next.path(key).isString()) {
+                if (!next.isObject() || !next.propertyNames().equals(Set.of(MODE, key))
+                    || !next.path(key).isString()) {
                     throw new IllegalArgumentException("Invalid test clock file");
                 }
-                Instant proposed = Instant.parse(next.path(key).asText());
+                Instant proposed = Instant.parse(next.path(key).asString());
                 if (configuration != null && proposed.isBefore(effective(tick))) {
                     throw new IllegalArgumentException("Test clock cannot move backwards");
                 }

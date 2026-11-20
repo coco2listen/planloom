@@ -1,11 +1,12 @@
 package com.planloom.settings.service.impl;
 
 import com.planloom.config.RoutingDataSource;
-import com.planloom.generated.model.AppShellVO;
-import com.planloom.generated.model.HealthStatus;
-import com.planloom.generated.model.HealthVO;
-import com.planloom.generated.model.TimeZoneListVO;
-import com.planloom.generated.model.TimeZoneVO;
+import com.planloom.settings.model.enums.HealthServiceName;
+import com.planloom.settings.model.enums.HealthStatus;
+import com.planloom.settings.model.vo.AppShellVO;
+import com.planloom.settings.model.vo.HealthVO;
+import com.planloom.settings.model.vo.TimeZoneListVO;
+import com.planloom.settings.model.vo.TimeZoneVO;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.settings.service.RuntimeSettingsService;
 import java.time.Clock;
@@ -17,6 +18,12 @@ import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+/**
+ * 从当前进程、数据源和业务时钟生成健康状态、顶栏信息及业务时区候选。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
@@ -27,30 +34,22 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     @Override
     public HealthVO health() {
         HealthStatus status = routing.healthy() ? HealthStatus.UP : HealthStatus.DEGRADED;
-        return new HealthVO(
-                HealthVO.ServiceEnum.PLANLOOM,
-                ProcessHandle.current().pid(),
-                status,
-                routing.isReady());
+        return new HealthVO(routing.isReady(), ProcessHandle.current().pid(), HealthServiceName.PLANLOOM, status);
     }
 
     @Override
     public AppShellVO appShell() {
         boolean ready = routing.isReady();
-        AppShellVO shell = new AppShellVO(ready, 0, 0, 0);
-        if (ready) {
-            shell.currentBusinessDate(days.today());
-        }
-        return shell;
+        return new AppShellVO(ready ? days.today() : null, ready, 0, 0, 0);
     }
 
     @Override
     public TimeZoneListVO timeZones() {
         Instant now = clock.instant();
         List<TimeZoneVO> items = ZoneId.getAvailableZoneIds().stream().sorted().map(ZoneId::of)
-                .map(zone -> new TimeZoneVO(zone.getId(), zone.getRules().getOffset(now).getTotalSeconds() / 60,
-                        zone.getDisplayName(TextStyle.FULL, Locale.SIMPLIFIED_CHINESE)))
-                .toList();
+            .map(zone -> new TimeZoneVO(zone.getDisplayName(TextStyle.FULL, Locale.SIMPLIFIED_CHINESE),
+                zone.getRules().getOffset(now).getTotalSeconds() / 60, zone.getId()))
+            .toList();
         return new TimeZoneListVO(items, items.size());
     }
 }

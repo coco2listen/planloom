@@ -6,11 +6,11 @@
 
 ## docs/ 目录
 
-- [架构决策记录](adr/INDEX.md)：记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、契约工具链与响应包装、本地服务、测试基线、修订历史存储与测试业务时钟。
+- [架构决策记录](adr/INDEX.md)：记录难以逆转且有真实取舍的业务与架构决策，如业务日期划分、任务目标归属口径、前端组件层与时间轴、后端运行时与持久化、接口契约定位与响应包装、本地服务、测试基线、修订历史存储与测试业务时钟。
 - [Agent 技能配置](agents/INDEX.md)：工程类技能启动时读取的配置：议题存放位置、triage 标签词表，以及领域文档的阅读规则。
-- [API 契约](contracts/INDEX.md)：唯一权威的 OpenAPI 契约及其 Redocly lint 配置、自定义规则、契约检查脚本、反向夹具与输出快照。
+- [API 契约](contracts/INDEX.md)：OpenAPI 接口设计文档及其独立的 Redocly lint 配置、检查脚本、反向夹具与输出快照。
 - [设计](design/INDEX.md)：数据库结构设计、前端页面视觉设计资料与页面布局规范。
-- [代码结构与复用规范](engineering/code-structure.md)：AFK agent 新建代码前必读的工程规范：server/ 按业务模块与 Controller→Service→Mapper 分层、web/ 按 feature 组织、生成代码隔离、统一 Result<T> 响应与 DTO/VO 类命名、跨模块 Service 协作与无环 Bean 依赖、业务当前时刻取自注入 Clock、local/evals/ 与 skills/*/evals/ 评估资产分工，以及 显式 MVC 路由、两表查询上限、Hutool 优先与 Lombok/record 的复用规则。
+- [代码结构与复用规范](engineering/code-structure.md)：规定 server/ 的模块分层、DTO/VO 手写模型、Controller 注解、跨模块协作与 Java 规范，以及 web/ 的 feature 结构与手写请求层和评估资产位置。
 - [Planloom 完整功能详解（最终定稿）](ideas/ideas.md)：单人本地优先的目标规划、明日计划、执行记录、每日复盘、学习复习、历史统计、MCP 与 Skill 等 13 个模块的完整业务功能说明与规则边界。
 
 ## 仓库其他位置

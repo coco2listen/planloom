@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import type { BusinessDayVO, ScheduleTrackSegmentVO, TimeRange } from '../../../api/generated/model';
-import { useGetBusinessDaySettings } from '../../../api/generated/endpoints';
+import type { TimeRange } from '../../../types/business-time';
+import type { BusinessDayVO, ScheduleTrackSegmentVO } from '../types/dayplan';
+import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { DaySidebar } from './DaySidebar';
 import './day.css';

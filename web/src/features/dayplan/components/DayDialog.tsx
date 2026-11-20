@@ -4,12 +4,15 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
-import type { ActivityTagVO, LocalDateTimeDTO, Problem, TimeRange, TimeRangeDTO } from '../../../api/generated/model';
+import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
+import type { ActivityTagVO } from '../../schedule/types/schedule';
+import type { TimeRangeDTO } from '../types/dayplan';
 import { ProblemError, TransportError } from '../../../lib/http';
+import type { Problem } from '../../../types/api';
 import { displayTime, formatLocal } from './DayFrame';
 
-export function requestOptions(key: string): RequestInit {
-  return { headers: { 'Idempotency-Key': key } };
+export function idempotencyHeaders(key: string): HeadersInit {
+  return { 'Idempotency-Key': key };
 }
 
 export function errorMessage(error: unknown) {

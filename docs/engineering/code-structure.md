@@ -5,11 +5,11 @@ AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必�
 ## 1. 全局约束
 
 1. 后端按业务模块分包，前端按 feature 分模块；前后端模块名一致，跨模块依赖必须有明确的业务理由。
-2. 优先使用已确认工具的现成能力：Spring、MyBatis-Plus、Hutool、Lombok、shadcn/ui、TanStack Router、TanStack Query、Orval。禁止重复造轮子。
+2. 优先使用已确认工具的现成能力：Spring、MyBatis-Plus、Hutool、Lombok、shadcn/ui、TanStack Router、TanStack Query。禁止重复造轮子。
 3. 新建组件、工具、数据模型之前，先检查现有实现；不创建功能相同的新组件、新工具或新数据模型。
 4. 不为目录完整而创建空模块、空目录、样板文件、虚假接口、无用抽象，也不写 Fake Model TDD。目录随实际功能逐步建立。
 5. 架构随业务模块扩展，但不提前引入复杂的模块框架。
-6. 生成代码与手写代码明确隔离；不修改生成文件来长期维护业务功能，需要改变生成结果时改契约或生成配置。
+6. 按 [ADR 0014](../adr/0014-openapi-as-design-document.md) 在开发前评审接口契约，并按模块手写接口代码。Lombok、TanStack Router 路由树生成和 shadcn CLI 添加组件沿用各自的工具链。
 
 ## 2. 业务模块
 
@@ -63,7 +63,8 @@ server/
     │       ├── model/
     │       │   ├── dto/
     │       │   ├── vo/
-    │       │   └── entity/
+    │       │   ├── entity/
+    │       │   └── enums/
     │       └── converter/
     └── resources/
         ├── application.yml
@@ -73,23 +74,26 @@ server/
         └── db/migration/
 ```
 
-1. **Controller**：HTTP 入口、参数校验、调用 Service，不放核心业务逻辑。手写 Controller 显式声明 HTTP 方法、路径、媒体类型和参数绑定，保留契约的必填性、默认值与校验。成功方法直接返回具体业务类型的 `Result<T>`，固定状态使用 `@ResponseStatus`，动态状态取自实际写入或幂等重放结果。
+1. **Controller**：负责 HTTP 入参绑定、校验与调用 Service，业务逻辑由 Service 承担。
+   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际写入或幂等重放结果。
+   2. `@Operation` 的 `summary` 和 `description` 逐字引用对应 operation 的中文摘要和英文说明。未提供 `description` 时只写 `summary`。依赖锁定版本的 `swagger-annotations`。注解仅用于描述接口，服务端无需 springdoc、`/v3/api-docs` 或 Swagger UI。
+   3. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
+   4. 方法用 `@McpTool("工具名")` 声明 MCP 调用权限，工具名取自对应 operation 的 `x-mcp-tool`。未标注的方法默认仅允许 Web 调用。仅允许 MCP 调用的接口在注解上显式声明。
 2. **Service**：业务规则、事务与模块协调；普通 Service 只声明接口，公共方法显式写 public；所有实现（包括单行操作）放在 `service/impl/*ServiceImpl`。
 3. **Mapper**：常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 4. **模型**：
    1. `entity/`：数据库持久化对象，类名用业务对象名，不加 `Entity` 后缀（`Goal`、`Task`）。
-   2. HTTP 请求与响应直接使用生成的 API 模型（`com.planloom.generated.model` 中的 `CreateGoalDTO`、`GoalDetailVO` 等），不在 `dto/`、`vo/` 中再写一套相同形状的契约类型。
-   3. `dto/`：只放确有必要的非生成数据传输模型（Service 之间或 Service 入参确实需要、且生成模型不适用时），类名以 `DTO` 结尾。
-   4. `vo/`：只放确有必要的非生成输出视图（例如快照渲染所用的视图数据），类名以 `VO` 结尾；API 响应用生成的 VO，不另建。
-   5. 三者都按实际需要创建，不为形式增加重复模型。
-   6. 以 goal 模块为例：`goal/controller/GoalController.java`、`goal/service/GoalService.java`、`goal/service/impl/GoalServiceImpl.java`、`goal/mapper/GoalMapper.java`、`goal/model/entity/Goal.java`、`goal/converter/GoalConverter.java`；`CreateGoalDTO`、`UpdateGoalDTO`、`GoalDetailVO` 来自生成代码（逻辑包 `com.planloom.generated.model`，实际输出 `target/generated-sources/openapi/`），不出现在 `goal/model/` 下。
-5. **Converter**：只做必要的对象转换（如 entity 与生成模型之间），不开发通用映射框架。
-6. **`common/`**：只放真正跨模块复用的异常、公共错误码与枚举。禁止把业务逻辑堆在 `common/`。
+   2. `dto/` 存放手写的请求 DTO，`vo/` 存放手写的响应 VO。两者一律使用 Java `record`，在组件上声明 Bean Validation 注解，覆盖必填性、长度、范围与正则等约束。保留 API 的 JSON 字段名及空值输出规则。
+   3. 请求与响应共用的带字段嵌套对象分别定义同形 DTO 和 VO。业务枚举与值对象放在归属模块的 `model/enums/`，其他模块按业务依赖引用。
+   4. PATCH 中可以清空的字段使用 `JsonNullable<T>`。未传字段保持原值，显式传 `null` 清空，传非空值则更新。
+   5. 按实际需要创建目录。例如 `goal/model/dto/CreateGoalDTO.java`、`goal/model/vo/GoalDetailVO.java` 与 `goal/model/entity/Goal.java`。
+5. **Converter**：只做必要的对象转换，例如 entity 与 VO 之间的转换。
+6. **`common/`**：只放真正跨模块复用的类型。`Problem` 与 `ProblemCode` 放在 `common/exception/`，业务规则由各模块维护。
 7. **统一响应（强制，不可降级）**：
    1. `common/result/` 定义 `public record Result<T>(ResultCode code, String message, T data)` 与 `ResultCode`（`SUCCESS`、`PENDING_CHANGE_CREATED`）。`Result<T>` 是后端唯一的成功响应包装类：所有业务 API 的成功响应（单对象、列表、分页、页面聚合模型、待确认变更）都用它；不用 `ApiResponse<T>`、`GoalVOResult` 等独立包装类，不用 `Result<Object>`、原始类型、无约束 Map 或不安全转换。
    2. 不返回业务数据的成功操作用 `Result<Void>`（`data: null`），不用 `204` 绕过包装（HTTP 协议本身禁止响应体的情况除外）。
-   3. Controller 直接返回具体的 `Result<XxxVO>`。契约中的具体响应 schema 只描述 HTTP 响应，Java 侧不生成独立包装类。
-   4. 错误统一由全局异常处理返回契约生成的 `Problem`（`application/problem+json`），覆盖业务异常、参数校验、JSON 解析与 Spring Security 拒绝；保留真实 HTTP 状态码，不暴露堆栈、令牌、数据库路径等敏感信息。不用 Spring `ProblemDetail`。
+   3. Controller 直接返回具体的 `Result<XxxVO>`。契约中的具体响应 schema 用于描述 HTTP 响应。
+   4. 错误统一由全局异常处理返回手写的 `Problem`（`application/problem+json`），覆盖业务异常、参数校验、JSON 解析与 Spring Security 拒绝；保留真实 HTTP 状态码，不暴露堆栈、令牌、数据库路径等敏感信息。不用 Spring `ProblemDetail`。
    5. `message` 是中文展示文本，不参与逻辑判断。
    6. 不通过隐式包装或解包让实际 HTTP 响应与契约不一致。
 8. **类命名（强制）**：
@@ -105,9 +109,13 @@ server/
    | Mapper | `Mapper` 后缀 | `GoalMapper` |
    | Converter | `Converter` 后缀 | `GoalConverter` |
 
-   生成模型同样遵守：请求顶层与请求专属嵌套模型用 `DTO`，响应顶层与响应专属嵌套模型用 `VO`；请求与响应共用的值对象、枚举、`Problem` 及其细节模型、响应 schema 不强制后缀。后缀直接写在契约 schema 名中，不用全局 `modelNameSuffix`；不为命名形式重复定义同形模型。
+   请求顶层与嵌套模型使用 `DTO`，响应顶层与嵌套模型使用 `VO`。业务值对象、枚举、`Problem` 及其细节模型、包装响应 schema 无需使用 DTO/VO 后缀。
 9. **`config/`**：跨模块的框架配置，例如路由数据源、MyBatis-Plus 插件、Spring Security。
-10. **生成代码**：`openapi-generator` 输出到 `target/generated-sources/openapi/`，模型包名 `com.planloom.generated.model`，不进 `src/`、不手改；`Result<T>` 映射所需的生成器配置或定制模板纳入版本管理，并由契约生成验收覆盖（见第 7 条）。
+10. **Java 规范**：
+    1. 手写生产与测试代码遵循阿里巴巴 Java 规范，Service 接口方法保留显式的 `public`，p3c 规则集排除与此冲突的规则。
+    2. Spotless 与 VS Code 共用官方 Eclipse 格式化配置，使用 4 空格缩进，单行最多 120 列。长调用按完整实参换行，长签名按完整形参换行，Service 接口方法之间留空行，导入使用显式类型。
+    3. 每个类的中文 Javadoc 写明用途、`@author silas` 和创建日期。日期取文件在 Git 的首次提交日期，新建文件用创建日期。接口方法、Controller 方法和 Mapper 自定义方法写明用途、参数、返回值和可能抛出的异常，枚举和常量也写 Javadoc。保留原有术语和标识符，`@Override` 方法继承文档，私有方法的注释只解释跨日、幂等一类不直观的业务判断。
+    4. 编译开启 `javac -Xlint:all`。Spotless 与 p3c 检查覆盖生产与测试源码，违规时阻断 `mvn verify`。
 11. **资源**：
    1. Flyway 迁移放 `db/migration/`（编程式执行时显式使用同一位置）。
    2. `application-local.yml` 用于开发运行，`application-prod.yml` 用于安装版；端口、规划空间路径等运行参数来自应用目录的本地配置文件，不写进 yml；任何 yml 都不存放 MCP 令牌或其他凭据。
@@ -150,8 +158,6 @@ web/
 │   ├── components/
 │   │   ├── ui/
 │   │   └── common/
-│   ├── api/
-│   │   └── generated/
 │   ├── hooks/
 │   ├── lib/
 │   │   └── http.ts
@@ -178,15 +184,15 @@ web/
 3. **`src/pages/`**：只放不属于任何 feature 的页面（例如未匹配路由页）；没有这类页面时不创建。
 4. **`app/`**：应用初始化、Router 实例与全局 Providers（TanStack Query 的 `QueryClient` 等）；`layouts/` 放公共布局（顶部居中主导航，见 [sitemap.md](../../.scratch/planloom-clarify/assets/sitemap.md)）。
 5. **组件**：`components/ui/` 只放经 shadcn CLI 添加的基础组件；`components/common/` 只放真正跨业务复用的组件。shadcn CLI 生成的 `lib/utils.ts`（`cn`）保留原样。
-6. **契约客户端**：Orval 产物统一放 `src/api/generated/`（`client: 'react-query'`，`httpClient: 'fetch'`），不手改。业务模块可以封装调用，但不重复手写相同的接口与类型。
-7. **HTTP 层**：不引入 Axios，不写重复的请求层。`lib/http.ts` 只作为 Orval 的 fetch `mutator`，统一处理 CSRF Token 请求头与 `Problem` 错误转换；成功响应保留契约声明的完整 `Result` 包装，业务代码经生成类型访问 `data`，mutator 不隐式解包，各 feature 不重复编写响应解析逻辑。
+6. **接口代码**：对照评审后的契约手写请求函数、TanStack Query hooks 与 Zod 校验，放在 feature 的 `api/`，相应模块类型放在 `types/`。改动接口代码时保留查询键、缓存失效、写入后回读与提交前校验行为。
+7. **HTTP 层**：各 feature 复用 `lib/http.ts` 的请求函数，由它统一设置 CSRF 请求头、将 `Problem` 转换为 `ProblemError`，并返回完整的 `Result` 包装。业务代码经类型访问 `data`。
 8. **全局目录**：`hooks/`、`types/`、`utils/` 只放真正跨模块复用的内容。`store/` 不预先创建：服务端状态用 TanStack Query，页面状态用路由 search params；需要全局客户端状态库时须先另行决定，不擅自引入。
 9. **样式**：`styles/` 引入 Tailwind 与 OpenPencil 导出的 `docs/design/frontend/tokens/theme.css`，设计值只以 OpenPencil token 为来源，不手写第二套主题值（[ADR 0003](../adr/0003-ui-component-layer-and-token-chain.md)）。
 10. **命名**：页面、组件与文件名遵循 [GLOSSARY.md](../../GLOSSARY.md) 中已确认的业务术语，不引入新的产品概念。
 11. **环境文件**：Web 由 Spring Boot 同源托管，开发期经 Vite proxy 访问后端；`.env*` 按实际需要维护，不存放 MCP 令牌、密码等凭据。
 12. **测试**：
     1. Vitest 单元测试与组件测试放在被测源码旁边，命名为 `*.test.ts` 或 `*.test.tsx`；不为单元测试另建镜像源码目录的结构。
-    2. `web/tests/` 只放 Playwright 浏览器测试（Chromium、pixelmatch、横向溢出断言）。
+    2. `web/tests/` 只放 Playwright 浏览器测试（Chromium、pixelmatch、横向溢出快照）。
     3. Vitest 显式限制收集范围为 `src/**/*.test.{ts,tsx}`，不收集 `tests/` 中的 Playwright 测试。
     4. Playwright 配置 `testDir: './tests'`，不收集源码旁的 Vitest 测试。
     5. 测试原则不变：不写没有实际业务价值的 Fake Model TDD。
@@ -211,7 +217,7 @@ web/
    2. `scenarios/`：场景目录（世界、状态叠加层、时钟设定、运行中干预、所涉规则、期望快照路径）；
    3. `mcp-questions.xml`：MCP 只读问答集；
    4. `expected/`：期望快照（确定性投影）；
-   5. 最小运行脚本（读用例、执行 Codex、保存轨迹、生成投影并比对），复用 Orval 生成的 `fetch` 客户端，不另写同形模型或通用 Agent 评估框架；
+   5. 最小运行脚本（读用例、执行 Codex、保存轨迹、生成投影并比对），通过手写 HTTP 客户端调用正式 API，复用已有请求代码；
    6. `.cache/`：按缓存键生成的规划空间模板，加入 `.gitignore`，不提交。
 2. `skills/<name>/evals/evals.json` 只放该 Skill 的提示词、正反触发用例与多轮脚本回复，按场景编号引用 `local/evals/scenarios/`，不另写种子数据；新增场景须写入场景目录。
 3. `local/evals/` 不引用 `skills/` 的内容；Skill 评估运行时由运行脚本把 `skills/<name>/` 放进测试工作目录的 `.agents/skills/`。

@@ -1,7 +1,7 @@
 package com.planloom.config;
 
 import com.planloom.common.exception.BusinessException;
-import com.planloom.generated.model.ProblemCode;
+import com.planloom.common.exception.ProblemCode;
 import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -16,21 +16,43 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-public class RoutingDataSource extends AbstractRoutingDataSource implements AutoCloseable {
-    static final ThreadLocal<Boolean> BEGIN_READ_ONLY = new ThreadLocal<>();
+/**
+ * 初始化期间路由到线程私有数据库，其余请求在规划空间启用后按读写事务选池。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
+public final class RoutingDataSource extends AbstractRoutingDataSource implements AutoCloseable {
+    /** 事务获取连接时使用的只读标记，事务管理器开始事务后清理。 */
+    private static final ThreadLocal<Boolean> BEGIN_READ_ONLY = new ThreadLocal<>();
     private final ThreadLocal<DataSource> initializationTarget = new ThreadLocal<>();
     private volatile HikariDataSource readPool;
     private HikariDataSource writePool;
     private Path databasePath;
 
     public RoutingDataSource() {
-        setTargetDataSources(Map.of());
-        setLenientFallback(false);
+        super.setTargetDataSources(Map.of());
+        super.setLenientFallback(false);
+    }
+
+    /**
+     * 在 Spring 发布事务只读状态前，向当前线程提供获取连接时所需的路由条件。
+     *
+     * @param readOnly 新事务是否只读
+     * @param begin 开始新事务的操作
+     */
+    static void beginTransaction(boolean readOnly, Runnable begin) {
+        BEGIN_READ_ONLY.set(readOnly);
+        try {
+            begin.run();
+        } finally {
+            BEGIN_READ_ONLY.remove();
+        }
     }
 
     public void initializeWith(DataSource target, Runnable transaction) {
         if (isReady() || initializationTarget.get() != null
-                || TransactionSynchronizationManager.isActualTransactionActive()) {
+            || TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Initialization requires a private database and a new transaction");
         }
         initializationTarget.set(target);
@@ -85,7 +107,8 @@ public class RoutingDataSource extends AbstractRoutingDataSource implements Auto
         }
         try (Connection connection = read.getConnection(); Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(1);
-            try (ResultSet result = statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
+            try (ResultSet result =
+                statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
                 return result.next();
             }
         } catch (SQLException e) {

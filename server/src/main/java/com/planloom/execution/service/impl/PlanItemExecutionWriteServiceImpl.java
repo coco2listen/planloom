@@ -1,19 +1,25 @@
 package com.planloom.execution.service.impl;
 
+import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.service.DayPlanService;
+import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
+import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
-import com.planloom.generated.model.DayPlanItemVO;
-import com.planloom.generated.model.UpdateExecutionStatusDTO;
-import com.planloom.generated.model.UpdatePlanItemExecutionDTO;
-import com.planloom.generated.model.VersionedActionDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 在同一事务中更新计划项执行层并读回完整计划项。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(rollbackFor = RuntimeException.class)
 public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWriteService {
     private final ExecutionService execution;
     private final DayPlanService plans;

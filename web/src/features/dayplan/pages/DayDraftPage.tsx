@@ -1,10 +1,10 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import * as api from '../../../api/generated/endpoints';
-import { CreateDraftItemDTO, PublishDraftDTO, RejectDraftDTO, rejectDraftDTOReasonMax, UpdateDraftItemDTO } from '../../../api/generated/validation';
-import type { DraftChangeKind, DraftItemField, DraftItemVO } from '../../../api/generated/model';
-import { DayDialog, DayTextarea, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
+import * as api from '../api/dayplan';
+import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
+import type { DraftChangeKind, DraftItemField, DraftItemVO } from '../types/dayplan';
+import { DayDialog, DayTextarea, errorMessage, RangeFields, readRange, idempotencyHeaders, TagField, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
@@ -22,13 +22,9 @@ const fieldLabels: Record<DraftItemField, string> = {
 
 export function DayDraftPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
-  const draftRead = api.useGetDraft(date, {
-    query: { select: (response) => response.data.data },
-  });
+  const draftRead = api.useGetDraft(date);
   const [showHistory, setShowHistory] = useState(false);
-  const history = api.useListDraftRevisions(date, undefined, {
-    query: { select: (response) => response.data.data, enabled: showHistory || draftRead.data === null },
-  });
+  const history = api.useListDraftRevisions(date, showHistory || draftRead.data === null);
   const navigate = useNavigate();
   const [form, setForm] = useState<DayForm>();
   const [activeId, setActiveId] = useState<string>();
@@ -64,13 +60,13 @@ export function DayDraftPage({ date }: { date: string }) {
       submit: (data, key) => {
         const activityTagId = data.activityTagId;
         const timeRange = readRange(data, item?.timeRange, zone);
-        if (!item) return api.createDraftItem(draft.draftId, CreateDraftItemDTO.parse({ baseDraftVersion, kind: 'LIFE', activityTagId, timeRange }), requestOptions(key));
+        if (!item) return api.createDraftItem(draft.draftId, createDraftItemSchema.parse({ baseDraftVersion, kind: 'LIFE', activityTagId, timeRange }), idempotencyHeaders(key));
         const changedTag = activityTagId !== item.activityTag.activityTagId;
         const changedTime = timeRange.start.local !== formatLocal(item.timeRange.startAt, zone)
           || timeRange.end.local !== formatLocal(item.timeRange.endAt, zone);
-        return api.updateDraftItem(draft.draftId, item.planItemId, UpdateDraftItemDTO.parse({
+        return api.updateDraftItem(draft.draftId, item.planItemId, updateDraftItemSchema.parse({
           baseDraftVersion, ...(changedTag ? { activityTagId } : {}), ...(changedTime ? { timeRange } : {}),
-        }), requestOptions(key));
+        }), idempotencyHeaders(key));
       },
       resolveConflict: async (problem) => {
         await refresh();
@@ -102,11 +98,11 @@ export function DayDraftPage({ date }: { date: string }) {
         <dl className="draft-decision-summary"><dt>草稿</dt><dd>
           {displayDate} · {draft.items.length} 项{aiUpdate && ` · AI 更新于 ${monthDay(aiUpdate)} ${aiUpdate.slice(11)}`}
         </dd></dl>
-        <DayTextarea label="拒绝理由（选填）" name="reason" maxLength={rejectDraftDTOReasonMax} placeholder="未填写" />
+        <DayTextarea label="拒绝理由（选填）" name="reason" maxLength={draftRejectionReasonMax} placeholder="未填写" />
         <p className="muted">拒绝后草稿只读保留，不能再编辑或发布；可以重新为 {displayDate} 生成草稿，AI 生成时可以读取拒绝理由。</p>
       </>}</div>,
-      submit: (data, key) => publish ? api.publishDraft(draft.draftId, PublishDraftDTO.parse({ baseDraftVersion }), requestOptions(key))
-        : api.rejectDraft(draft.draftId, RejectDraftDTO.parse({ baseDraftVersion, reason: data.reason?.trim() || null }), requestOptions(key)),
+      submit: (data, key) => publish ? api.publishDraft(draft.draftId, publishDraftSchema.parse({ baseDraftVersion }), idempotencyHeaders(key))
+        : api.rejectDraft(draft.draftId, rejectDraftSchema.parse({ baseDraftVersion, reason: data.reason?.trim() || null }), idempotencyHeaders(key)),
       afterSave: returnToPlan,
     });
   }
@@ -171,7 +167,7 @@ export function DayDraftPage({ date }: { date: string }) {
                 {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError} onClick={() => setForm({
                   title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
                   submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
-                    { baseDraftVersion: draft.draftVersion }, requestOptions(key)),
+                    draft.draftVersion, idempotencyHeaders(key)),
                 })}><Trash2 aria-hidden size={16} /></button>}
               </div>}
             </article>)}

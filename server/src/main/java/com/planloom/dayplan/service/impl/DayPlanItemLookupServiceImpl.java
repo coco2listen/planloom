@@ -19,6 +19,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 从计划项标识和计划版本快照中读取跨模块所需的计划项信息。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
@@ -27,7 +33,6 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     private final PlanVersionMapper versions;
     private final DayPlanMapper mapper;
     private final PlanItemMapper items;
-
 
     @Override
     public boolean exists(long id) {
@@ -40,13 +45,17 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
             return Map.of();
         }
         return mapper.historicalTitles(ids).stream().filter(row -> row.title() != null)
-                .collect(Collectors.toMap(DayPlanMapper.ItemTitle::id, DayPlanMapper.ItemTitle::title));
+            .collect(Collectors.toMap(DayPlanMapper.ItemTitle::id, DayPlanMapper.ItemTitle::title));
     }
 
     @Override
     public Optional<CurrentItem> currentItem(long id) {
         PlanItem item = items.selectById(id);
-        DayPlan plan = item == null ? null : mapper.plan(item.getBusinessDate());
+        if (item == null) {
+            return Optional.empty();
+        }
+        String businessDate = item.getBusinessDate();
+        DayPlan plan = mapper.plan(businessDate);
         if (plan == null) {
             return Optional.empty();
         }
@@ -55,9 +64,9 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
             return Optional.empty();
         }
         return Optional.ofNullable(rows.selectOne(Wrappers.<PlanVersionItem>query()
-                        .eq("plan_version_id", version.getId())
-                        .eq("plan_item_id", id)
-                        .eq("kind", "LIFE")))
-                .map(row -> new CurrentItem(id, LocalDate.parse(item.getBusinessDate()), row.getLifeTitle()));
+            .eq("plan_version_id", version.getId())
+            .eq("plan_item_id", id)
+            .eq("kind", "LIFE")))
+            .map(row -> new CurrentItem(id, LocalDate.parse(businessDate), row.getLifeTitle()));
     }
 }

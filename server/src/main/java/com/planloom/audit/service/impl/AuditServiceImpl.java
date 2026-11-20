@@ -8,11 +8,11 @@ import com.planloom.audit.mapper.OperationRecordMapper;
 import com.planloom.audit.model.entity.FieldRevision;
 import com.planloom.audit.model.entity.IdempotencyRecord;
 import com.planloom.audit.model.entity.OperationRecord;
+import com.planloom.audit.model.enums.LastChange;
+import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.generated.model.LastChange;
-import com.planloom.generated.model.OperationChannel;
-import com.planloom.generated.model.ProblemCode;
+import com.planloom.common.exception.ProblemCode;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -30,6 +30,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * 通过操作记录、字段修订与请求指纹实现变更追溯和幂等重放。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
@@ -39,7 +45,6 @@ public class AuditServiceImpl implements AuditService {
     private final FieldRevisionMapper revisions;
     private final IdentifierGenerator identifiers;
     private final ObjectMapper json;
-
 
     @Override
     public long operation(String operationId, boolean mcp, Instant now) {
@@ -51,49 +56,49 @@ public class AuditServiceImpl implements AuditService {
 
     @Override
     public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,
-                                Object scope, Function<ReplayRecord, T> readBack) {
+        Object scope, Function<ReplayRecord, T> readBack) {
         IdempotencyRecord saved = requests.selectById(key);
         if (saved == null) {
             return null;
         }
         if (!saved.getChannel().equals(channel(mcp))
-                || !saved.getRequestFingerprint().equals(fingerprint(operationId, request, scope))) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, ProblemCode.IDEMPOTENCY_KEY_REUSED,
-                    "该幂等键已用于其他请求");
+            || !saved.getRequestFingerprint().equals(fingerprint(operationId, request, scope))) {
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.IDEMPOTENCY_KEY_REUSED,
+                "该幂等键已用于其他请求");
         }
         ReplayRecord resource = new ReplayRecord(
-                saved.getResourceType(),
-                saved.getResourceId(),
-                saved.getOperationId());
+            saved.getResourceType(),
+            saved.getResourceId(),
+            saved.getOperationId());
         return new Replay<>(saved.getHttpStatus(), readBack.apply(resource));
     }
 
     @Override
     public void record(String key, String operationId, boolean mcp, Object request, Object scope,
-                       int status, String resourceType, long resourceId, long recordId, Instant now) {
+        int status, String resourceType, long resourceId, long recordId, Instant now) {
         requests.insert(new IdempotencyRecord(
-                key,
-                channel(mcp),
-                fingerprint(operationId, request, scope),
-                status,
-                resourceType,
-                resourceId,
-                recordId,
-                now.toEpochMilli()));
+            key,
+            channel(mcp),
+            fingerprint(operationId, request, scope),
+            status,
+            resourceType,
+            resourceId,
+            recordId,
+            now.toEpochMilli()));
     }
 
     @Override
     public void revision(long operationId, String entityType, long entityId, long version,
-                         String field, Object before, Object after) {
+        String field, Object before, Object after) {
         revisions.insert(new FieldRevision(
-                identifiers.nextId(field).longValue(),
-                operationId,
-                entityType,
-                entityId,
-                version,
-                field,
-                serialize(before),
-                serialize(after)));
+            identifiers.nextId(field).longValue(),
+            operationId,
+            entityType,
+            entityId,
+            version,
+            field,
+            serialize(before),
+            serialize(after)));
     }
 
     @Override
@@ -104,14 +109,14 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public Map<Long, LastChange> sources(Set<Long> ids) {
         return ids.isEmpty() ? Map.of() : operations.selectByIds(ids).stream()
-                .collect(Collectors.toMap(OperationRecord::getId, AuditServiceImpl::change));
+            .collect(Collectors.toMap(OperationRecord::getId, AuditServiceImpl::change));
     }
 
     private static LastChange change(OperationRecord operation) {
         return change(new AuditMapper.Change(
-                operation.getChannel(),
-                operation.getClientLabel(),
-                operation.getOccurredAt()));
+            operation.getChannel(),
+            operation.getClientLabel(),
+            operation.getOccurredAt()));
     }
 
     @Override
@@ -138,8 +143,8 @@ public class AuditServiceImpl implements AuditService {
     }
 
     private static LastChange change(AuditMapper.Change change) {
-        return new LastChange().channel(OperationChannel.valueOf(change.channel()))
-                .clientLabel(change.clientLabel()).changedAt(Instant.ofEpochMilli(change.occurredAt()).atOffset(ZoneOffset.UTC));
+        return new LastChange(Instant.ofEpochMilli(change.occurredAt()).atOffset(ZoneOffset.UTC),
+            OperationChannel.valueOf(change.channel()), change.clientLabel());
     }
 
     private static String channel(boolean mcp) {
