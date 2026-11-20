@@ -10,6 +10,5 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public enum HealthServiceName {
     /** Planloom 本地服务。 */
-    @JsonProperty("planloom")
-    PLANLOOM
+    @JsonProperty("planloom") PLANLOOM
 }

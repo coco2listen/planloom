@@ -13,7 +13,8 @@ import org.openapitools.jackson.nullable.JsonNullable;
  */
 @JsonPropertyOrder({"currentValue", "field", "lastChange", "proposedValue"})
 public record VersionConflictField(
-        String field,
-        @JsonInclude(JsonInclude.Include.ALWAYS) FieldValue currentValue,
-        JsonNullable<FieldValue> proposedValue,
-        LastChange lastChange) {}
+    String field,
+    @JsonInclude(JsonInclude.Include.ALWAYS) FieldValue currentValue,
+    JsonNullable<FieldValue> proposedValue,
+    LastChange lastChange) {
+}

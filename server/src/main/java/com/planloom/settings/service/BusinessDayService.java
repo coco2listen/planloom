@@ -22,7 +22,8 @@ public interface BusinessDayService {
      * @since 2026-11-20
      */
     public record Day(LocalDate date, Instant start, Instant end, ZoneId zone, String boundary,
-               long settingId, boolean published) {}
+        long settingId, boolean published) {
+    }
 
     /**
      * 读取注入的业务时钟，确定当前业务日期。
@@ -31,6 +32,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public LocalDate today();
+
     /**
      * 按实际时间区间确定某一时刻的业务日期，优先使用已固化的区间。
      *
@@ -39,6 +41,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public LocalDate currentDate(Instant now);
+
     /**
      * 读取已固化业务日，或依据配置历史计算其实际区间。
      *
@@ -47,6 +50,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public Day day(LocalDate date);
+
     /**
      * 批量读取业务日期对应的已固化或计算区间。
      *
@@ -55,6 +59,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public Map<LocalDate, Day> days(Set<LocalDate> dates);
+
     /**
      * 按业务日期升序读取连续日期区间。
      *
@@ -65,6 +70,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public List<Day> days(LocalDate from, LocalDate to);
+
     /**
      * 固化引用的业务日，必要时补齐至现有固化区间的中间日期。
      *
@@ -73,6 +79,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public Day fix(LocalDate date);
+
     /**
      * 为已固化且尚未发布的业务日写入首次发布时刻。
      *
@@ -81,6 +88,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 该日已标记为已发布，或没有可更新的已固化记录
      */
     public void markPublished(LocalDate date, Instant now);
+
     /**
      * 读取业务日的响应视图，包括相对当前时刻的状态与页面可用操作。
      *
@@ -89,6 +97,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public BusinessDayVO businessDay(LocalDate date);
+
     /**
      * 固化业务日期并返回可供 API 使用的业务日视图。
      *
@@ -97,6 +106,7 @@ public interface BusinessDayService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public BusinessDayVO freeze(LocalDate date);
+
     /**
      * 将业务本地时间解析为实际时刻，夏令时重叠且未指定偏移时采用较早偏移。
      *

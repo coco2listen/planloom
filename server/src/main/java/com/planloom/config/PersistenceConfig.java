@@ -29,12 +29,8 @@ public class PersistenceConfig {
         return new DataSourceTransactionManager(dataSource) {
             @Override
             protected void doBegin(Object transaction, TransactionDefinition definition) {
-                RoutingDataSource.BEGIN_READ_ONLY.set(definition.isReadOnly());
-                try {
-                    super.doBegin(transaction, definition);
-                } finally {
-                    RoutingDataSource.BEGIN_READ_ONLY.remove();
-                }
+                RoutingDataSource.beginTransaction(definition.isReadOnly(),
+                    () -> super.doBegin(transaction, definition));
             }
         };
     }

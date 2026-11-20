@@ -9,4 +9,5 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
  * @since 2026-11-20
  */
 @JsonPropertyOrder({"field", "message"})
-public record FieldError(String field, String message) {}
+public record FieldError(String field, String message) {
+}

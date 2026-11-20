@@ -13,15 +13,16 @@ import org.openapitools.jackson.nullable.JsonNullable;
  * @since 2026-11-20
  */
 @JsonPropertyOrder({
-        "currentDraftId", "currentDraftVersion", "lastChange", "latestAiRevisionAt", "requestedDraftId", "requestedDraftStatus"
+    "currentDraftId", "currentDraftVersion", "lastChange", "latestAiRevisionAt", "requestedDraftId",
+    "requestedDraftStatus"
 })
 public record DraftChanged(
-        @JsonInclude(JsonInclude.Include.ALWAYS) String requestedDraftId,
-        @JsonInclude(JsonInclude.Include.ALWAYS) RequestedDraftStatusEnum requestedDraftStatus,
-        @JsonInclude(JsonInclude.Include.ALWAYS) String currentDraftId,
-        @JsonInclude(JsonInclude.Include.ALWAYS) Long currentDraftVersion,
-        LastChange lastChange,
-        JsonNullable<OffsetDateTime> latestAiRevisionAt) {
+    @JsonInclude(JsonInclude.Include.ALWAYS) String requestedDraftId,
+    @JsonInclude(JsonInclude.Include.ALWAYS) RequestedDraftStatusEnum requestedDraftStatus,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String currentDraftId,
+    @JsonInclude(JsonInclude.Include.ALWAYS) Long currentDraftVersion,
+    LastChange lastChange,
+    JsonNullable<OffsetDateTime> latestAiRevisionAt) {
 
     /**
      * 请求所指草稿在检测到冲突时的状态。

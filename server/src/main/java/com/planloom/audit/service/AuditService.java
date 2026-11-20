@@ -21,14 +21,17 @@ public interface AuditService {
      * @author silas
      * @since 2026-11-20
      */
-    public record Replay<T>(int status, T body) {}
+    public record Replay<T>(int status, T body) {
+    }
+
     /**
      * 重放时用于定位原操作及受影响资源的标识。
      *
      * @author silas
      * @since 2026-11-20
      */
-    public record ReplayRecord(String resourceType, long resourceId, long operationId) {}
+    public record ReplayRecord(String resourceType, long resourceId, long operationId) {
+    }
 
     /**
      * 创建操作记录，将接口操作名转换为持久化的操作类型。
@@ -54,7 +57,7 @@ public interface AuditService {
      * @throws com.planloom.common.exception.BusinessException 幂等键已用于不同渠道或不同请求
      */
     public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,
-                                Object scope, Function<ReplayRecord, T> readBack);
+        Object scope, Function<ReplayRecord, T> readBack);
 
     /**
      * 在业务写入的同一事务内保存原响应状态及重复提交时所需的资源标识。
@@ -71,7 +74,7 @@ public interface AuditService {
      * @param now 操作发生时刻
      */
     public void record(String key, String operationId, boolean mcp, Object request, Object scope,
-                       int status, String resourceType, long resourceId, long recordId, Instant now);
+        int status, String resourceType, long resourceId, long recordId, Instant now);
 
     /**
      * 在业务写入的同一事务内保存单个字段的前后值。
@@ -85,7 +88,7 @@ public interface AuditService {
      * @param after 变更后的值，可为空
      */
     public void revision(long operationId, String entityType, long entityId, long version,
-                         String field, Object before, Object after);
+        String field, Object before, Object after);
 
     /**
      * 读取某个字段在基准版本之后最近一次修订的来源。

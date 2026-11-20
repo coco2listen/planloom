@@ -12,4 +12,5 @@ import java.util.List;
  */
 @JsonPropertyOrder({"exceptionDates", "pendingTemplateSlotCount", "weekTemplateSlotCount"})
 public record ProblemActivityTagReferences(
-        int weekTemplateSlotCount, int pendingTemplateSlotCount, List<LocalDate> exceptionDates) {}
+    int weekTemplateSlotCount, int pendingTemplateSlotCount, List<LocalDate> exceptionDates) {
+}

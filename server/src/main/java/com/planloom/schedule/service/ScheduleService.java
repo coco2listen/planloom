@@ -95,7 +95,8 @@ public interface ScheduleService {
      * @author silas
      * @since 2026-11-20
      */
-    public record ExceptionImpact(List<AffectedScheduleExceptionVO> exceptions, String basis) {}
+    public record ExceptionImpact(List<AffectedScheduleExceptionVO> exceptions, String basis) {
+    }
 
     /**
      * 按拟议业务日区间重新解析生效日期起的作息例外，供日界变更预览使用。

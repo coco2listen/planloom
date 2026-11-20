@@ -16,6 +16,7 @@ public interface RepetitionSettingService {
      * @param now 配置写入时刻
      */
     public void initializeDefaults(Instant now);
+
     /**
      * 读取已初始化规划空间的当前默认复习间隔。
      *

@@ -12,14 +12,14 @@ import java.time.OffsetDateTime;
  */
 @JsonPropertyOrder({"businessDate", "endedAt", "ownerId", "ownerName", "ownerType", "segmentId", "startedAt", "state"})
 public record SegmentConflict(
-        String segmentId,
-        StateEnum state,
-        OwnerTypeEnum ownerType,
-        String ownerId,
-        String ownerName,
-        LocalDate businessDate,
-        OffsetDateTime startedAt,
-        OffsetDateTime endedAt) {
+    String segmentId,
+    StateEnum state,
+    OwnerTypeEnum ownerType,
+    String ownerId,
+    String ownerName,
+    LocalDate businessDate,
+    OffsetDateTime startedAt,
+    OffsetDateTime endedAt) {
 
     /**
      * 冲突的执行时段是否仍在计时。

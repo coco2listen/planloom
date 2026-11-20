@@ -11,7 +11,8 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
  */
 @JsonPropertyOrder({"deleted", "id", "name", "type"})
 public record PreviewRefVO(
-        RefTargetType type,
-        String id,
-        @JsonInclude(JsonInclude.Include.ALWAYS) String name,
-        boolean deleted) {}
+    RefTargetType type,
+    String id,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String name,
+    boolean deleted) {
+}
