@@ -68,6 +68,24 @@
         "docs/design/frontend/prompts/goal-detail.md"
       ],
       "title": "效果图提示词"
+    },
+    "skills": {
+      "description": "Goal Planning 与 Plan Tomorrow 的工作流草稿及其内部流程。",
+      "index": "skills/INDEX.md",
+      "items": [
+        "skills/goal-planning/SKILL.md",
+        "skills/plan-tomorrow/INDEX.md"
+      ],
+      "title": "规划 Skill"
+    },
+    "skills/plan-tomorrow": {
+      "description": "Plan Tomorrow 主流程和 Review Scheduler 内部复习子流程。",
+      "index": "skills/plan-tomorrow/INDEX.md",
+      "items": [
+        "skills/plan-tomorrow/references/review-scheduler/SKILL.md",
+        "skills/plan-tomorrow/SKILL.md"
+      ],
+      "title": "明日规划 Skill"
     }
   },
   "docs": {
@@ -107,7 +125,7 @@
       "description": "schedule、rules 规则区与复习达标入口画板对 schedule、rule、repetition 契约 operation、DTO/VO 的逐项覆盖对照，含 ticket 15 Comments 落实、设计缺口与后续验证事项。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "a134c51f8b7c53893a579cb9bfaaf729c5e6feb16e43c5a8f0c4b883f2fb3bd4",
+      "sha256": "91f5cad35ff3378d635c246c7984f7c24a2be03cf0d64e55a01be7e210adc8d7",
       "title": "schedule、rule、repetition 契约覆盖对照",
       "type": "md"
     },
@@ -328,10 +346,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/21-skill-drafts.md": {
-      "description": "用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。",
+      "description": "确认 Goal Planning、Plan Tomorrow 与内部 Review Scheduler 的草稿、Codex 评估用例、断言和触发边界。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "f0a0931aa3a515dbc5b5980c304b1749fd5f3e820fac963bf89100916bb70032",
+      "sha256": "5d8686e5b0a5946da06e0e8dfe62074da8599cddb59aee3e9ecc9af5998be232",
       "title": "21: Skill 草稿与评估用例",
       "type": "md"
     },
@@ -587,7 +605,7 @@
       "description": "为 MCP 与 Skill 的 Codex 评估设计稳定、可重复加载并与真实数据隔离的种子数据。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "fecc109e04e19776717623b8f09fa7ba2ac7a963b3420c4ad13c27295ff7d050",
+      "sha256": "f9d45d38c5158432414f7c218ad8f02b0ba5baf0734d27e5a1221aaa0f55956e",
       "title": "53: MCP 与 Skill 评估种子数据",
       "type": "md"
     },
@@ -607,11 +625,19 @@
       "title": "55: 冻结契约变更：设计缺口补画提出的修订",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/56-contract-schedule-planning-settings.md": {
+      "description": "确认明日规划读取三项当前作息设置的契约，记录 1.2.0 冻结、兼容性证据及评估场景。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "0e5e32181360f160255e77d7bb8d0dd2295a95aa9c0fa73f73afc9cd50c78dc5",
+      "title": "56: 冻结契约变更：明日规划读取作息设置",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "695ed87cd640edef11b514b0d9faf821bd94b4560a2feb731ccaa141cf844110",
+      "sha256": "03be5b9808bd42285816321a578abd49c214fe54820bab3e69de64342508b008",
       "title": "Planloom 需求澄清",
       "type": "md"
     },
@@ -837,6 +863,30 @@
       "parsed": true,
       "sha256": "48ba69b2f5128af142c66e37e6ef0b137631e83c9a79abc6eb6888f1008b936d",
       "title": "Planloom 完整功能详解（最终定稿）",
+      "type": "md"
+    },
+    "skills/goal-planning/SKILL.md": {
+      "description": "Goal Planning 草稿，指导目标与路线澄清、规划接续及普通和重大操作的提交。",
+      "index": "skills/INDEX.md",
+      "parsed": true,
+      "sha256": "88bed675d0444cd5f22b3b399414b4375a07ebc7a4de094c509db484067ac111",
+      "title": "Goal Planning",
+      "type": "md"
+    },
+    "skills/plan-tomorrow/SKILL.md": {
+      "description": "Plan Tomorrow 草稿，按业务日期、执行事实和有效作息预览或保存候选草稿。",
+      "index": "skills/plan-tomorrow/INDEX.md",
+      "parsed": true,
+      "sha256": "d40a209ceae85b7e89aa25c9bb3f24a23f8628b9a29babd63e7672c0e7c6aea5",
+      "title": "Plan Tomorrow",
+      "type": "md"
+    },
+    "skills/plan-tomorrow/references/review-scheduler/SKILL.md": {
+      "description": "Plan Tomorrow 的内部复习子流程，按到期轮次安排完整复习范围并保留 Web 达标确认。",
+      "index": "skills/plan-tomorrow/INDEX.md",
+      "parsed": true,
+      "sha256": "b31d38881487b42328043ce8820d4754efc8254aeccd93fd910aed755413334d",
+      "title": "Review Scheduler",
       "type": "md"
     }
   },

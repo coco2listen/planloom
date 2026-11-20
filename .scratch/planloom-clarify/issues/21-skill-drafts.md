@@ -1,8 +1,8 @@
 # 21: Skill 草稿与评估用例
 
 Type: grilling
-Status: open
-Blocked by: 02, 03, 06, 13, 15, 53
+Status: resolved
+Blocked by: 02, 03, 06, 13, 15, 53, 56
 
 ## Question
 
@@ -32,3 +32,33 @@ Blocked by: 02, 03, 06, 13, 15, 53
 - 来自 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第一轮 Q2（2026-11-19 用户确认）：`get_health` 返回 `service`、`pid`、`status`（`UP` | `DEGRADED`）、`initialized`。Skill 预检时 `initialized: false` 提示用户先在 Web 完成 `/setup`，`DEGRADED` 提示服务异常（数据库不可用），两者都不继续调用业务工具；服务停止时仍按 `SERVICE_UNAVAILABLE` 提示 `planloom start`。
 - 来自 [契约草案：setup、settings、snapshot 与 integration](52-contract-setup-settings.md) 第二轮（2026-11-19 结案）：`get_business_day_settings` 返回 `current`、`scheduled`（可空，最多一项待生效变更）、`history`、`currentBusinessDay`、`nextBusinessDay`（含实际起止与时长），不含任何本地路径；Plan Tomorrow 用 `nextBusinessDay.businessDate` 确定草稿日期。评估种子数据由 [MCP 与 Skill 评估种子数据](53-mcp-eval-seed-data.md) 设计。
 - 来自 [MCP 与 Skill 评估种子数据](53-mcp-eval-seed-data.md)（2026-11-19 用户确认）：本 ticket 负责 `SKILL.md`、自然语言提示词、正反触发用例与多轮脚本回复；种子世界、场景目录（`PRE-*`、`PT-*`、`GP-*`、`RS-*`、`MCP-*`）、MCP 问题集与期望服务端状态属于 ticket 53。`evals.json` 按场景编号引用 `local/evals/scenarios/`，新增场景须写入场景目录；负向触发用例只属于本 ticket。断言遵守 Expect Test：确定性投影与期望快照比对，保留全部写入尝试（含被拒绝的），问答须核对 JSONL 实际答案；提示词与多轮回复只用对象名称，不用 ID；锚定时刻为 2026-03-18 21:30（`Asia/Shanghai`，日界 04:00）。
+- 冻结契约核对（2026-11-19）：[契约草案：dayplan、execution 与 dayreview](48-contract-dayplan-execution.md) Q11 取代了「日计划生命周期」Q7.6 的旧问题码。`replace_draft` 的整份版本冲突为 409 `DRAFT_CHANGED`，保留场景编号 `PT-version-conflict`，快照使用冻结契约的问题码；字段级冲突继续使用 `VERSION_CONFLICT`。复习分块关联同一序列与轮次，现有 `ReplaceDraftItemDTO.aiReason` 可写每块覆盖的范围，评估同时核对这些文本事实与服务端保存的计划项。
+- 待裁决的契约缺口（2026-11-19）：[作息、规则与复习](06-schedule-rules-review.md) Q13、Q15 要求 Plan Tomorrow 依据研究建议开关与专注、休息设置。`contract-v1.1.0` 的 `get_effective_schedule` 返回日时段与容量，`focusMinutes`、`restMinutes`、`researchAdviceEnabled` 由 Web 专属的 `getSchedulePage` 返回。建议单独评审冻结契约变更，在现有 MCP 工具响应中补齐三项设置。
+
+### 第一轮（Q1–Q4，2026-11-19 用户确认）
+
+1. Review Scheduler 位于 `skills/plan-tomorrow/references/review-scheduler/SKILL.md`，随 Plan Tomorrow 安装并在明日规划中显式加载。它没有单独安装或触发入口，四个 `RS-*` 场景从 Plan Tomorrow 进入。
+2. 按请求的结果进入 Goal Planning 或 Plan Tomorrow。纯查询直接走只读 MCP。排明天发现长期路线问题时先说明，用户要求调整长期路线时再进入 Goal Planning。
+3. 明确要求安排明天、没有活动草稿且必要裁决已完成时，可以直接保存首份候选草稿，由用户在 Web 审核发布。只要求看方案时先给建议。更新已有草稿仍须读完整草稿与修订、展示差异并在对话中取得确认。
+4. 作息设置的三个读取字段交 [冻结契约变更：明日规划读取作息设置](56-contract-schedule-planning-settings.md) 评审。本议题可以先起草其它能力与用例，最终定稿依赖该契约决定。
+
+### 第二轮（2026-11-19 用户确认）
+
+用户确认以下三份草稿与 44 个评估用例，包括流程、触发边界和评估预期。Plan Tomorrow 对专注时长、休息时长和研究建议开关的读取待 [冻结契约变更：明日规划读取作息设置](56-contract-schedule-planning-settings.md) 定稿。
+
+- [Goal Planning](../../../skills/goal-planning/SKILL.md) 和 [评估用例](../../../skills/goal-planning/evals/evals.json)：12 个正向场景、7 个负向触发用例。
+- [Plan Tomorrow](../../../skills/plan-tomorrow/SKILL.md)、[Review Scheduler](../../../skills/plan-tomorrow/references/review-scheduler/SKILL.md) 和 [评估用例](../../../skills/plan-tomorrow/evals/evals.json)：17 个正向场景（含 4 个复习场景）和 8 个负向触发用例。仅预览不保存的场景已补入 [评估场景目录](53-mcp-eval-seed-data.md) Q13。
+
+评估按两个主 Skill 同时可用的真实安装形状执行。`expected_skills` 是应实际触发的主 Skill 集合。正向提示词自然表达意图。负向用例没有 `scenario`，使用完整世界基线，纯查询仍可正确调用 Planloom MCP。`turns` 是首轮之后按顺序给出的用户回复，干预与续接条件由场景定义。无证据区分是否加载 Skill 时标记触发未验证，禁止凭提示词、工具调用或最终文字反推。复习场景以 Plan Tomorrow 触发为入口，按实际读到的内部文档和计划项事实验证。
+
+`expectations` 定义轨迹、回答和服务端结果应投影的内容。最终用完整的确定性投影与 `local/evals/expected/` 中的场景快照比较，不把列表拆成逐项谓词。记录全部模型写入尝试与副作用、评估器干预及关键先后；问答核对 JSONL 实际答案。对安全地预先发现并发改动或收到后端错误后重读两种允许路径分别保存期望投影。底层问题码由定向评估确证。测试专用 `PLANLOOM_HOME`、临时 MCP 注册及 Skill 加载路径按技术选型确认 Q31 核验。隔离、续接或场景准备失败记为评估基础设施阻塞。真实 Codex 执行与版本控制快照的采集交实现阶段，本轮仅评审用例及其期望。
+
+2026-11-19 补记：[冻结契约变更：明日规划读取作息设置](56-contract-schedule-planning-settings.md) 用户确认在 `get_effective_schedule` 增加三项设置。Plan Tomorrow 草稿改用实际字段，新增 `PT-schedule-settings-off` 与 `PT-schedule-settings-on` 两条端到端用例，补充 `PT-schedule-unconfigured` 的默认值投影。三份草稿现有评估用例共 46 个，新增场景的种子与快照路径见 [MCP 与 Skill 评估种子数据](53-mcp-eval-seed-data.md) Q13。
+
+## Answer
+
+2026-11-19 结案。用户确认 [Goal Planning](../../../skills/goal-planning/SKILL.md)、[Plan Tomorrow](../../../skills/plan-tomorrow/SKILL.md) 和随 Plan Tomorrow 加载的内部 [Review Scheduler](../../../skills/plan-tomorrow/references/review-scheduler/SKILL.md)。纯查询直接使用只读 MCP，明确安排明日且必要裁决结束后可保存首稿，更新既有草稿须先确认差异。正式发布由用户在 Web 完成。
+
+[Goal Planning 评估用例](../../../skills/goal-planning/evals/evals.json) 共 19 个，[Plan Tomorrow 评估用例](../../../skills/plan-tomorrow/evals/evals.json) 共 27 个，其中 4 个经主流程覆盖复习子流程。合计 31 个正向场景与 15 个负向触发用例。Plan Tomorrow 已按契约 `1.2.0` 读取专注时长、休息时长与研究建议开关；新增用例覆盖开关关闭和开启，相关决定见 [冻结契约变更：明日规划读取作息设置](56-contract-schedule-planning-settings.md)。
+
+静态核对通过：草稿引用的 MCP 工具均已映射，正向场景与种子目录逐项对应，评估 JSON 与自然语言提示词符合本议题约定，`docs/contracts/` 的 `npm run verify` 通过。真实 Codex 触发、MCP 交互、服务端状态和期望快照采集按既定分工在实现阶段验收。

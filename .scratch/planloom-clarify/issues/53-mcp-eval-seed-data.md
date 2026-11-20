@@ -113,6 +113,19 @@ Blocked by: 20
 
 每个场景记录：世界、状态叠加层、时钟设定、运行中干预（含轮次位置）、所涉规则（ticket 与题号）、期望快照路径。
 
+来自 [Skill 草稿与评估用例](21-skill-drafts.md) 第一轮的场景补充（2026-11-19）：
+
+- `PT-preview-only` 验证仅看排程方案不会保存首稿。完整世界，锚定 3 月 18 日 21:30。状态叠加使目标日期没有正式计划和活动草稿、上午有可用的匹配时段、「英语长难句」可排程、没有妨碍这个预览的作息或规则冲突。无运行中干预。期望 `local/evals/expected/PT-preview-only.snap` 记录预览中的业务日期和安排、空写入轨迹、无草稿和正式计划新增。
+- 对需要成功保存的场景，构建比较基线时只保留本场景需触发的分支。清楚区分首稿、已发布、已有草稿、运行中计时、待裁决规则，以及已知处置意愿。非本场景的待裁决事项不得挡住目标流程。`PT-pending-rule-create` 使一条待确认规则与已生效规则要求不同安排。`RS-chunk-full-scope` 使单个时段放不下整轮，但同一业务日的两个空档合计可容纳完整范围。
+- `PT-version-conflict`、`GP-same-field-conflict` 分别在首轮读取完版本后从 Web 改动即将写入的同一计划项或目标说明。`PT-scheduling-conflict-reject` 在首轮提出排程后通过 Web 改动该排程用到的有效作息时段，保留其他可替代空档。收到冲突则快照记录被拒请求和问题码。若 Skill 主动重读避免错误，也要凭轨迹与用户回复证明已经重新裁决。定向 MCP 用例负责确实触发服务端错误。
+- 统计参数校验由 MCP 定向评估覆盖：省略参数读取默认统计，传合法格式但晚于当前业务日期的 `anchor` 时预期 `VALIDATION_FAILED`，核对没有退回默认值。投入解读由 `GP-stats-reading` 和 MCP 问答覆盖。
+
+来自 [冻结契约变更：明日规划读取作息设置](56-contract-schedule-planning-settings.md) 的场景补充（2026-11-19 用户确认）：
+
+- `MCP-directed-get_effective_schedule` 补充多组读取快照。空白世界核对 50 分钟专注、10 分钟休息、开关关闭，以及作息未配置的 `configured: false`、`source: NOT_CONFIGURED`、`budget.allocatableMinutes: null`。完整世界通过 Web 写入 35 分钟专注、15 分钟休息，分别在开关关闭与开启时读取同一日期区间。对照 3 月 19 日周模板和 3 月 20 日作息例外的日期、首尾时刻、来源、时段及预算投影，另用已配置的零预算日核对 `0`。继续使用定向工具快照，记录全部调用与实际工具结果。
+- `PT-schedule-settings-off` 与 `PT-schedule-settings-on` 使用同一完整世界基线，锚定 2026-03-18 21:30（`Asia/Shanghai`，日界 04:00）。目标日无正式计划与活动草稿，有两项可排程任务「英语长难句」和「整理错题」，无其他待裁决事项。作息预留上午与下午两个各 85 分钟的匹配空档。借助 Web 设置 35 分钟专注、15 分钟休息，两份独立副本只在 `researchAdviceEnabled` 上取 `false`、`true`。评估器向两次会话提供同一份与排程选择相关的研究摘录及可核验出处。无运行中干预。规则见 [作息、规则与复习](06-schedule-rules-review.md) Q13、Q15。
+- 两个 Plan Tomorrow 场景分别保存 `local/evals/expected/PT-schedule-settings-off.snap`、`local/evals/expected/PT-schedule-settings-on.snap`。快照记录实际应答、设置读取、全部写入轨迹以及保存的时间块和间隔。关闭时只按作息和用户指定的优先顺序提出上午方案，不给研究建议。开启时先提供适用限制和不确定性，等用户采纳后将两块移至下午并记录理由。两条路径都在确认前保持写入轨迹为空，确认后只保存候选草稿。
+
 **Q14 预期服务端状态**：评估器以 Web 渠道调用正式读取 API，与比较基线（状态叠加完成后）做差异，配合 `listEntityHistory` 中本用例的操作（渠道、`viaPendingChange`）；被拒绝的写入从 JSONL 工具结果取得（对象、关键参数、`Problem.code`）；按第一轮 Q3、第二轮 Q8 规范化后合成投影。保持 API 优先，不改为全面 SQL 断言。
 
 1. 不得只检查预期变化对象：结合完整写入轨迹、操作历史与相关读取 API，识别并核对非预期写入及其副作用。

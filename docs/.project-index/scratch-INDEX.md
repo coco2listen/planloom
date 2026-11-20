@@ -56,7 +56,7 @@
 - [18: 其他页面效果图](../../.scratch/planloom-clarify/issues/18-other-page-visuals.md)：把其余 11 个画板拆成逐页设计 ticket，按组件复用顺序串行、状态变体按需拆出，并把全部页面复现收窄为跨页一致性收口。
 - [19: 跨页一致性收口](../../.scratch/planloom-clarify/issues/19-full-replica.md)：跨页一致性收口（已确认关闭）：page-day 令牌保持共存的决定、Components 审查与 Switch/Tooltip/Chart-Legend 对齐、TopBar 规则徽标隐藏变体、goal-detail 快照残留画板、覆盖与全量检查结论。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
-- [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：用 skill-creator 写出三个 Skill 的 SKILL.md 草稿，定稿评估用例、断言与触发描述用例。
+- [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：确认 Goal Planning、Plan Tomorrow 与内部 Review Scheduler 的草稿、Codex 评估用例、断言和触发边界。
 - [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
 - [23: MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md)：用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。
 - [24: 前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md)：确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。
@@ -91,4 +91,5 @@
 - [53: MCP 与 Skill 评估种子数据](../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)：为 MCP 与 Skill 的 Codex 评估设计稳定、可重复加载并与真实数据隔离的种子数据。
 - [54: 设计缺口补画](../../.scratch/planloom-clarify/issues/54-design-gap-fill.md)：已结案：契约冻结后分 5 批修正与补画 planloom.fig 的 36 项设计缺口，含缺口清单、各批决定、评审图与定稿回查结果。
 - [55: 冻结契约变更：设计缺口补画提出的修订](../../.scratch/planloom-clarify/issues/55-contract-change-from-gap-fill.md)：记录历史归属更正预览新增业务日期与目标字段的契约 v1.1.0 冻结、两张 task-detail 画板验收和兼容性验证。
+- [56: 冻结契约变更：明日规划读取作息设置](../../.scratch/planloom-clarify/issues/56-contract-schedule-planning-settings.md)：确认明日规划读取三项当前作息设置的契约，记录 1.2.0 冻结、兼容性证据及评估场景。
 <!-- project-index:end -->

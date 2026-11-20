@@ -28,11 +28,20 @@
 | schedule | 活动标签表、新建（类别、颜色、纳入计划）、改名换色、纳入计划开关 | 标签读写 | `getSchedulePage`、`createActivityTag`、`updateActivityTag` | `ActivityTagVO` | 已覆盖 |
 | schedule | 停用标签被引用时的弹窗与「去调整周模板」 | 停用与引用清单 | `disableActivityTag` | `Problem.activityTagReferences` | 已覆盖 |
 | schedule | 恢复启用已停用标签 | 恢复 | `enableActivityTag` | `ActivityTagVO` | 已覆盖；设计缺口 G15，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
-| schedule | 专注与休息、研究建议开关 | 设置 | `updateScheduleSettings` | `ScheduleSettingsVO` | 已覆盖 |
+| schedule | 专注与休息、研究建议开关（含「未配置」画板） | 读取与保存当前设置 | `getSchedulePage`、`updateScheduleSettings` | `SchedulePageVO.settings`、`ScheduleSettingsVO` | 已覆盖 |
 | schedule | 复习默认间隔 | 设置 | `updateRepetitionSettings` | `RepetitionSettingsVO` | 已覆盖 |
 | schedule | 同字段冲突「其他修改已保存 · 默认专注时长待解决」 | 按对象分别保存 | `saveWeekTemplate`、`updateScheduleSettings`、`updateRepetitionSettings` | `VersionConflict` | 已覆盖 |
 | schedule | 配置历史（生效版本、例外数量、查看） | 历史与版本快照 | `listScheduleVersions`、`getScheduleVersion` | `WeekTemplateVersionSummaryVO`、`WeekTemplateVO` | 已覆盖 |
 | schedule | 加载中、服务不可用 | 前端状态 | — | — | 不需要接口 |
+
+### 明日规划的作息设置读取（契约 1.2.0）
+
+| 用户可见行为 | 所需数据 | operationId | DTO/VO | 覆盖状态 |
+|---|---|---|---|---|
+| `schedule / 1440×900` 与 `schedule / 变体 / 未配置` 均展示三项设置。Plan Tomorrow 用同一组已保存设置安排专注与休息，并按开关决定是否提出研究建议 | 每次查询读取当前全局设置，连同所请求日期的有效作息与预算一起返回 | `getEffectiveSchedule`（`get_effective_schedule`） | `EffectiveScheduleVO.focusMinutes`、`restMinutes`、`researchAdviceEnabled`、`days` | 契约已覆盖。定向 MCP 与两条 Skill 场景交实现验收 |
+| `day-draft / 变体 / 作息未配置` 提示先配置作息后才能发布。Plan Tomorrow 停止具体排程和草稿保存 | 各业务日期的作息配置状态及预算。`null` 表示未配置，`0` 表示已配置的零预算 | `getEffectiveSchedule` | `EffectiveScheduleDayVO.configured`、`budget.allocatableMinutes` | 已覆盖 |
+
+画板与 Components 的 `Switch` 状态经 OpenPencil CLI 从 [`planloom.fig`](../../../../docs/design/frontend/planloom.fig) 核对。读写权限与画板现有交互一致。评估快照范围见 [冻结契约变更：明日规划读取作息设置](../../issues/56-contract-schedule-planning-settings.md)。
 
 ## rules（规则区与待确认变更区）
 
