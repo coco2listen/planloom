@@ -929,6 +929,118 @@
       "title": "Planloom 全站 Figma 信息架构重审",
       "type": "md"
     },
+    ".scratch/planloom-s1-core-loop/issues/01-initialize-and-write.md": {
+      "description": "从受保护的 Web 初始化到同一 JAR 进程读写计划外活动，验证正式迁移、生成契约和首片视觉基线。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "bb4a258c85de9274fd63c8ff300f4f19aec4a99df9bc4f426c202ad907baa2cf",
+      "title": "01: 从 Web 初始化规划空间并当场读写",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/02-resume-and-adopt-workspace.md": {
+      "description": "验收同版本接入、首次初始化中断接续、目录只读检查以及真实 SQLite 读写分池和忙锁恢复。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "c3a6dd4849d409c09d0534b37242b9ae056d476403267c04f0c5a1f1b2b87fae",
+      "title": "02: 接续中断初始化并接入同版本空间",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/03-business-date-and-workspace-status.md": {
+      "description": "验收业务日期切换、可推进的隔离时钟、设置路径读回及服务异常和断连反馈。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d2082833a77a406cc233ff1b5b9b9f7acb524df5d3d6921dcf113c9af28bfd43",
+      "title": "03: 按业务日期导航并查看规划空间状态",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/04-save-week-template-and-preferences.md": {
+      "description": "验收周模板预览及保存竞态、生活标签纳入设置、规划偏好与预算读回和两对象部分成功。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3dcd47ac1a22b2531b68f67fe04b3a6b5987283a700f2139f77c550756db287f",
+      "title": "04: 保存周模板和规划偏好，启用生活活动",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/05-override-and-restore-daily-schedule.md": {
+      "description": "验收整日作息例外创建、编辑、删除与重建，以及业务日起止锚定和有效作息读回。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "afe5c2eaed0f97463d09d0788842ee7312b1a3aec2e5ac52bb5b5d1463770bc2",
+      "title": "05: 用作息例外覆盖一个业务日期",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/06-manage-activity-tags.md": {
+      "description": "验收自定义活动标签维护、停用引用阻断、历史引用保留、恢复和同名冲突。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "6d2a52515a0f16c09125ed95cb31fe461e63583b34c39212ed76a17738f6c775",
+      "title": "06: 管理活动标签的停用与恢复",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/07-edit-life-draft.md": {
+      "description": "从真实 MCP 渠道创建生活草稿，验收 Web 局部编辑、排程冲突、修订来源及响应体量。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "679e3e7550a0fff44cefd4b1bc0189dc85dc265c3e236d22e2ef826680b1ee19",
+      "title": "07: 经 MCP 创建生活草稿并在 Web 比较和修改",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/08-publish-or-reject-draft.md": {
+      "description": "验收 Web 发布或拒绝、首版正式计划、草稿身份与版本冲突、失败回滚和幂等重放。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "79ba981ad4886b6d9bc57f514b3151ee52cb69c0e3904f52f134207ea48de051",
+      "title": "08: 审核后发布或拒绝草稿",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/09-schedule-business-day-change.md": {
+      "description": "验收日界或业务时区变更的预览依据、生效日期、旧预览拒绝及作息例外重解析。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "08e683d6c99066112b410c1306c5e56d5ae6cdefc2e966a771259612788382fc",
+      "title": "09: 预览并安排日界或业务时区变更",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/10-edit-and-compare-plan-versions.md": {
+      "description": "验收正式生活计划的局部调整、标题固化、计划层冻结和相邻版本差异。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "f8059c77284f2c30e4743085a0971d5b346f2986fa3ae6e863cf49af1105ee75",
+      "title": "10: 局部调整正式生活计划并比较版本",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/11-timer-lifecycle.md": {
+      "description": "验收计时开始、切换、结束和跨日提醒，以及全局单计时和失败回滚。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "78982c9fbb47d5194e698389f2f413e38dadc919f3b38d24572858ba492e24c6",
+      "title": "11: 开始、切换和停止计时",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/12-backfill-and-correct-execution.md": {
+      "description": "验收时段补录和修正、计划外活动、备注编辑、冲突反馈以及结果待核实读回。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "f4cbc7e9820aa7422aac7338e57382d268ace46a8fa1c81e5122ccbd241c0340",
+      "title": "12: 补录及修正执行时段和备注",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/13-void-and-restore-execution.md": {
+      "description": "验收时段、计划外活动与备注的作废恢复、连带变化、冲突回滚和版本控制。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "6b52a331ca5553950be52f4dc2557c89d231844eb1fd57485e074c802f77957e",
+      "title": "13: 作废并恢复执行时段、活动和备注",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/issues/14-verify-core-loop.md": {
+      "description": "定义生活计划项从配置作息到停止计时读回的整片联验，汇总 S1 验收主证据与跨片归属。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "1cd11751a3ab60bde56423134afdb7d108778f36bc9bc5c42647e2ba5ae74eea",
+      "title": "14: 联验核心闭环并对账 S1 验收",
+      "type": "md"
+    },
     ".scratch/planloom-s1-core-loop/spec.md": {
       "description": "规定初始化和同版本接入、业务日期与作息、生活计划项从草稿到计时的交付结果和测试入口。",
       "index": "docs/.project-index/scratch-INDEX.md",

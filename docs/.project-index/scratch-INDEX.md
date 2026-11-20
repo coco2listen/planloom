@@ -148,6 +148,23 @@
 
 - [S1 核心闭环](../../.scratch/planloom-s1-core-loop/spec.md)：规定初始化和同版本接入、业务日期与作息、生活计划项从草稿到计时的交付结果和测试入口。
 
+## `.scratch/planloom-s1-core-loop/issues/`
+
+- [01: 从 Web 初始化规划空间并当场读写](../../.scratch/planloom-s1-core-loop/issues/01-initialize-and-write.md)：从受保护的 Web 初始化到同一 JAR 进程读写计划外活动，验证正式迁移、生成契约和首片视觉基线。
+- [02: 接续中断初始化并接入同版本空间](../../.scratch/planloom-s1-core-loop/issues/02-resume-and-adopt-workspace.md)：验收同版本接入、首次初始化中断接续、目录只读检查以及真实 SQLite 读写分池和忙锁恢复。
+- [03: 按业务日期导航并查看规划空间状态](../../.scratch/planloom-s1-core-loop/issues/03-business-date-and-workspace-status.md)：验收业务日期切换、可推进的隔离时钟、设置路径读回及服务异常和断连反馈。
+- [04: 保存周模板和规划偏好，启用生活活动](../../.scratch/planloom-s1-core-loop/issues/04-save-week-template-and-preferences.md)：验收周模板预览及保存竞态、生活标签纳入设置、规划偏好与预算读回和两对象部分成功。
+- [05: 用作息例外覆盖一个业务日期](../../.scratch/planloom-s1-core-loop/issues/05-override-and-restore-daily-schedule.md)：验收整日作息例外创建、编辑、删除与重建，以及业务日起止锚定和有效作息读回。
+- [06: 管理活动标签的停用与恢复](../../.scratch/planloom-s1-core-loop/issues/06-manage-activity-tags.md)：验收自定义活动标签维护、停用引用阻断、历史引用保留、恢复和同名冲突。
+- [07: 经 MCP 创建生活草稿并在 Web 比较和修改](../../.scratch/planloom-s1-core-loop/issues/07-edit-life-draft.md)：从真实 MCP 渠道创建生活草稿，验收 Web 局部编辑、排程冲突、修订来源及响应体量。
+- [08: 审核后发布或拒绝草稿](../../.scratch/planloom-s1-core-loop/issues/08-publish-or-reject-draft.md)：验收 Web 发布或拒绝、首版正式计划、草稿身份与版本冲突、失败回滚和幂等重放。
+- [09: 预览并安排日界或业务时区变更](../../.scratch/planloom-s1-core-loop/issues/09-schedule-business-day-change.md)：验收日界或业务时区变更的预览依据、生效日期、旧预览拒绝及作息例外重解析。
+- [10: 局部调整正式生活计划并比较版本](../../.scratch/planloom-s1-core-loop/issues/10-edit-and-compare-plan-versions.md)：验收正式生活计划的局部调整、标题固化、计划层冻结和相邻版本差异。
+- [11: 开始、切换和停止计时](../../.scratch/planloom-s1-core-loop/issues/11-timer-lifecycle.md)：验收计时开始、切换、结束和跨日提醒，以及全局单计时和失败回滚。
+- [12: 补录及修正执行时段和备注](../../.scratch/planloom-s1-core-loop/issues/12-backfill-and-correct-execution.md)：验收时段补录和修正、计划外活动、备注编辑、冲突反馈以及结果待核实读回。
+- [13: 作废并恢复执行时段、活动和备注](../../.scratch/planloom-s1-core-loop/issues/13-void-and-restore-execution.md)：验收时段、计划外活动与备注的作废恢复、连带变化、冲突回滚和版本控制。
+- [14: 联验核心闭环并对账 S1 验收](../../.scratch/planloom-s1-core-loop/issues/14-verify-core-loop.md)：定义生活计划项从配置作息到停止计时读回的整片联验，汇总 S1 验收主证据与跨片归属。
+
 ## `.scratch/planloom-s2-goals-tasks-rules/`
 
 - [S2 目标、任务、规则与决策](../../.scratch/planloom-s2-goals-tasks-rules/spec.md)：规定目标路线、任务归属、规则和决策、待确认变更、任务计划项与复习序列开启或作废的交付和验收。
