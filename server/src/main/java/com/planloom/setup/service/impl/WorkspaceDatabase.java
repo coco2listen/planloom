@@ -10,21 +10,27 @@ import com.planloom.settings.service.BusinessDaySettingsService;
 import com.planloom.setup.mapper.PlanningSpaceMapper;
 import com.planloom.setup.model.entity.PlanningSpace;
 import com.planloom.snapshot.service.SnapshotStateService;
+import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Properties;
 import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.Flyway;
-import org.sqlite.SQLiteConfig;
+import org.flywaydb.core.api.MigrationVersion;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
 
 @Component
 @RequiredArgsConstructor
@@ -43,21 +49,21 @@ class WorkspaceDatabase {
     record Inspection(String name, long completedAt, Long lastUsedAt, String version, SchemaCompatibility compatibility) {}
 
     Inspection inspect(Path file) throws SQLException {
-        try (var connection = openReadOnly(file); var statement = connection.createStatement()) {
+        try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(2);
-            try (var row = statement.executeQuery("SELECT name, setup_completed_at FROM planning_space WHERE id=1 AND setup_completed_at IS NOT NULL")) {
+            try (ResultSet row = statement.executeQuery("SELECT name, setup_completed_at FROM planning_space WHERE id=1 AND setup_completed_at IS NOT NULL")) {
                 if (!row.next()) {
                     return null;
                 }
                 String name = row.getString(1);
                 long completedAt = row.getLong(2);
                 Long lastUsedAt;
-                try (var latest = statement.executeQuery("SELECT MAX(occurred_at) FROM operation_record")) {
+                try (ResultSet latest = statement.executeQuery("SELECT MAX(occurred_at) FROM operation_record")) {
                     latest.next();
                     lastUsedAt = latest.getObject(1) == null ? null : latest.getLong(1);
                 }
                 String version = version(statement);
-                var compatibility = classify(file, version);
+                SchemaCompatibility compatibility = classify(file, version);
                 return new Inspection(name, completedAt, lastUsedAt,
                         compatibility == SchemaCompatibility.UNREADABLE ? null : version, compatibility);
             }
@@ -70,18 +76,18 @@ class WorkspaceDatabase {
         }
         if (!SCHEMA_VERSION.equals(version)) {
             try {
-                var applied = org.flywaydb.core.api.MigrationVersion.fromVersion(version);
-                var expected = org.flywaydb.core.api.MigrationVersion.fromVersion(SCHEMA_VERSION);
+                MigrationVersion applied = org.flywaydb.core.api.MigrationVersion.fromVersion(version);
+                MigrationVersion expected = org.flywaydb.core.api.MigrationVersion.fromVersion(SCHEMA_VERSION);
                 return applied.compareTo(expected) > 0 ? SchemaCompatibility.NEWER_THAN_APP : SchemaCompatibility.UPGRADE_REQUIRED;
             } catch (RuntimeException e) {
                 return SchemaCompatibility.UNREADABLE;
             }
         }
         try {
-            var properties = new java.util.Properties();
+            Properties properties = new java.util.Properties();
             properties.setProperty("busy_timeout", "1500");
             String url = readOnlyUrl(file);
-            var dataSource = new org.sqlite.SQLiteDataSource(new SQLiteConfig(properties));
+            SQLiteDataSource dataSource = new org.sqlite.SQLiteDataSource(new SQLiteConfig(properties));
             dataSource.setUrl(url);
             return flyway(dataSource).validateWithResult().validationSuccessful
                     ? SchemaCompatibility.CURRENT : SchemaCompatibility.UNREADABLE;
@@ -94,7 +100,7 @@ class WorkspaceDatabase {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             return false;
         }
-        try (var connection = openReadOnly(file); var statement = connection.createStatement()) {
+        try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
             return SCHEMA_VERSION.equals(version(statement)) && classify(file, SCHEMA_VERSION) == SchemaCompatibility.CURRENT;
         } catch (SQLException e) {
             return false;
@@ -102,7 +108,7 @@ class WorkspaceDatabase {
     }
 
     private static String version(java.sql.Statement statement) {
-        try (var row = statement.executeQuery("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1")) {
+        try (ResultSet row = statement.executeQuery("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1")) {
             return row.next() && row.getBoolean(2) ? row.getString(1) : null;
         } catch (SQLException e) {
             return null;
@@ -137,9 +143,9 @@ class WorkspaceDatabase {
     }
 
     void initialize(Path file, String name, ZoneId zone, LocalTime boundary, Instant now, boolean resuming) {
-        var source = SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.IMMEDIATE);
+        SQLiteDataSource source = SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.IMMEDIATE);
         routing.initializeWith(source, () -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            var existing = spaces.selectById(1L);
+            PlanningSpace existing = spaces.selectById(1L);
             if (existing != null && existing.getSetupCompletedAt() != null) {
                 return;
             }
@@ -153,7 +159,7 @@ class WorkspaceDatabase {
     }
 
     private void savePlanningSpace(PlanningSpace existing, String name, long at) {
-        var row = existing == null ? new PlanningSpace() : existing;
+        PlanningSpace row = existing == null ? new PlanningSpace() : existing;
         row.setId(1L);
         row.setName(name);
         row.setSetupCompletedAt(at);
@@ -168,17 +174,17 @@ class WorkspaceDatabase {
     }
 
     void activate(Path database) throws SQLException {
-        var read = SqliteDataSources.pool(database, true);
-        var write = SqliteDataSources.pool(database, false);
+        HikariDataSource read = SqliteDataSources.pool(database, true);
+        HikariDataSource write = SqliteDataSources.pool(database, false);
         try {
-            try (var connection = read.getConnection(); var query = connection.createStatement();
-                 var row = query.executeQuery("SELECT setup_completed_at FROM planning_space WHERE id=1")) {
+            try (Connection connection = read.getConnection(); Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT setup_completed_at FROM planning_space WHERE id=1")) {
                 if (!row.next() || row.getObject(1) == null) {
                     throw new SQLException("Planning space was not initialized");
                 }
             }
-            try (var connection = write.getConnection(); var query = connection.createStatement();
-                 var row = query.executeQuery("PRAGMA foreign_keys")) {
+            try (Connection connection = write.getConnection(); Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("PRAGMA foreign_keys")) {
                 if (!row.next() || row.getInt(1) != 1) {
                     throw new SQLException("SQLite foreign keys are unavailable");
                 }

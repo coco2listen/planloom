@@ -6,18 +6,21 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public interface BusinessDayService {
-    record Day(LocalDate date, Instant start, Instant end, ZoneId zone, String boundary,
+    public record Day(LocalDate date, Instant start, Instant end, ZoneId zone, String boundary,
                long settingId, boolean published) {}
 
-    LocalDate today();
-    LocalDate currentDate(Instant now);
-    Day day(LocalDate date);
-    List<Day> days(LocalDate from, LocalDate to);
-    Day fix(LocalDate date);
-    void markPublished(LocalDate date, Instant now);
-    BusinessDayVO businessDay(LocalDate date);
-    BusinessDayVO freeze(LocalDate date);
-    Instant resolve(LocalDateTimeDTO local, ZoneId zone);
+    public LocalDate today();
+    public LocalDate currentDate(Instant now);
+    public Day day(LocalDate date);
+    public Map<LocalDate, Day> days(Set<LocalDate> dates);
+    public List<Day> days(LocalDate from, LocalDate to);
+    public Day fix(LocalDate date);
+    public void markPublished(LocalDate date, Instant now);
+    public BusinessDayVO businessDay(LocalDate date);
+    public BusinessDayVO freeze(LocalDate date);
+    public Instant resolve(LocalDateTimeDTO local, ZoneId zone);
 }

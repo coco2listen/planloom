@@ -1,44 +1,115 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
     <version>4.1.2</version>
-    <relativePath/>
+    <relativePath />
   </parent>
   <groupId>com.planloom</groupId>
   <artifactId>planloom</artifactId>
-  <version>0.0.1</version>
+  <version>${revision}</version>
   <properties>
+    <revision>0.0.1</revision>
+    <jackson-nullable.version>0.2.13</jackson-nullable.version>
+    <openapi-validator.version>3.0.0</openapi-validator.version>
+    <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
+    <hutool.version>5.8.48</hutool.version>
+    <lombok.version>1.18.48</lombok.version>
+    <openapi-generator.version>7.27.0</openapi-generator.version>
     <java.version>25</java.version>
     <maven.compiler.release>25</maven.compiler.release>
   </properties>
   <dependencies>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
-    <dependency><groupId>org.openapitools</groupId><artifactId>jackson-databind-nullable</artifactId><version>0.2.13</version></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>com.atlassian.oai</groupId><artifactId>openapi-request-validator-mockmvc</artifactId><version>3.0.0</version><scope>test</scope></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
-    <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-spring-boot4-starter</artifactId><version>3.5.18.1</version></dependency>
-    <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-jsqlparser</artifactId><version>3.5.18.1</version></dependency>
-    <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId></dependency>
-    <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId></dependency>
-    <dependency><groupId>cn.hutool</groupId><artifactId>hutool-core</artifactId><version>5.8.48</version></dependency>
-    <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.48</version><optional>true</optional></dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.openapitools</groupId>
+      <artifactId>jackson-databind-nullable</artifactId>
+      <version>${jackson-nullable.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.atlassian.oai</groupId>
+      <artifactId>openapi-request-validator-mockmvc</artifactId>
+      <version>${openapi-validator.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+      <version>${mybatis-plus.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-jsqlparser</artifactId>
+      <version>${mybatis-plus.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>cn.hutool</groupId>
+      <artifactId>hutool-core</artifactId>
+      <version>${hutool.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <version>${lombok.version}</version>
+      <optional>true</optional>
+    </dependency>
   </dependencies>
   <build>
     <resources>
-      <resource><directory>src/main/resources</directory></resource>
-      <resource><directory>${project.basedir}/../web/dist</directory><targetPath>static</targetPath></resource>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/../web/dist</directory>
+        <targetPath>static</targetPath>
+      </resource>
       <resource>
         <directory>${project.basedir}/../docs/contracts</directory>
-        <includes><include>openapi.yaml</include></includes>
+        <includes>
+          <include>openapi.yaml</include>
+        </includes>
       </resource>
     </resources>
     <plugins>
@@ -47,114 +118,195 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
           <annotationProcessorPaths>
-            <path><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.48</version></path>
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+              <version>${lombok.version}</version>
+            </path>
           </annotationProcessorPaths>
         </configuration>
       </plugin>
-      <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
       <plugin>
         <groupId>org.openapitools</groupId>
         <artifactId>openapi-generator-maven-plugin</artifactId>
-        <version>7.27.0</version>
+        <version>${openapi-generator.version}</version>
         <executions>
           <execution>
-            <goals><goal>generate</goal></goals>
+            <goals>
+              <goal>generate</goal>
+            </goals>
             <configuration>
               <inputSpec>${project.basedir}/../docs/contracts/openapi.yaml</inputSpec>
               <generatorName>spring</generatorName>
               <cleanupOutput>true</cleanupOutput>
-              <apiPackage>com.planloom.generated.api</apiPackage>
               <modelPackage>com.planloom.generated.model</modelPackage>
-              <generateSupportingFiles>true</generateSupportingFiles>
-              <supportingFilesToGenerate>ApiUtil.java</supportingFilesToGenerate>
+              <generateApis>false</generateApis>
+              <generateSupportingFiles>false</generateSupportingFiles>
               <schemaMappings>
                 <schemaMapping>VoidResult=com.planloom.common.result.Result&lt;java.lang.Void&gt;</schemaMapping>
-                <schemaMapping>HealthVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.HealthVO&gt;</schemaMapping>
-                <schemaMapping>AppShellVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.AppShellVO&gt;</schemaMapping>
-                <schemaMapping>TimeZoneListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TimeZoneListVO&gt;</schemaMapping>
-                <schemaMapping>BusinessDaySettingsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.BusinessDaySettingsVO&gt;</schemaMapping>
-                <schemaMapping>BusinessDayChangePreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.BusinessDayChangePreviewVO&gt;</schemaMapping>
-                <schemaMapping>RuntimeStatusVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuntimeStatusVO&gt;</schemaMapping>
-                <schemaMapping>SetupStateVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SetupStateVO&gt;</schemaMapping>
-                <schemaMapping>SetupLocationCheckVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SetupLocationCheckVO&gt;</schemaMapping>
-                <schemaMapping>PlanningSpaceVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PlanningSpaceVO&gt;</schemaMapping>
-                <schemaMapping>SnapshotStatusVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SnapshotStatusVO&gt;</schemaMapping>
-                <schemaMapping>IntegrationStatusVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.IntegrationStatusVO&gt;</schemaMapping>
-                <schemaMapping>IntegrationInstallResultVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.IntegrationInstallResultVO&gt;</schemaMapping>
-                <schemaMapping>DayPlanVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayPlanVO&gt;</schemaMapping>
-                <schemaMapping>DraftHistoryPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DraftHistoryPageVO&gt;</schemaMapping>
-                <schemaMapping>FormalPlanSummaryVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.FormalPlanSummaryVO&gt;</schemaMapping>
-                <schemaMapping>DraftRecordVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DraftRecordVO&gt;</schemaMapping>
-                <schemaMapping>DayPlanItemVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayPlanItemVO&gt;</schemaMapping>
-                <schemaMapping>PlanVersionPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PlanVersionPageVO&gt;</schemaMapping>
-                <schemaMapping>PlanItemTaskCompletionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PlanItemTaskCompletionVO&gt;</schemaMapping>
-                <schemaMapping>ExecutionSegmentVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ExecutionSegmentVO&gt;</schemaMapping>
-                <schemaMapping>UnplannedActivityVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.UnplannedActivityVO&gt;</schemaMapping>
-                <schemaMapping>QuickFeedbackVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.QuickFeedbackVO&gt;</schemaMapping>
-                <schemaMapping>UnplannedActivityDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.UnplannedActivityDeletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>DayReviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayReviewVO&gt;</schemaMapping>
-                <schemaMapping>DayReviewConfirmationVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayReviewConfirmationVO&gt;</schemaMapping>
-                <schemaMapping>DraftVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DraftVO&gt;</schemaMapping>
-                <schemaMapping>GoalDetailVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalDetailVO&gt;</schemaMapping>
-                <schemaMapping>GoalListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalListVO&gt;</schemaMapping>
-                <schemaMapping>GoalCreatedVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalCreatedVO&gt;</schemaMapping>
-                <schemaMapping>GoalUpdateResultVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalUpdateResultVO&gt;</schemaMapping>
-                <schemaMapping>GoalHeaderVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalHeaderVO&gt;</schemaMapping>
-                <schemaMapping>GoalWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalWriteOutcomeVO&gt;</schemaMapping>
-                <schemaMapping>GoalStatusImpactVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalStatusImpactVO&gt;</schemaMapping>
-                <schemaMapping>GoalCompletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalCompletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>GoalDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalDeletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>PhaseVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PhaseVO&gt;</schemaMapping>
-                <schemaMapping>PhaseDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PhaseDeletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>PendingChangeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PendingChangeVO&gt;</schemaMapping>
-                <schemaMapping>MilestoneVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneVO&gt;</schemaMapping>
-                <schemaMapping>MilestoneWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneWriteOutcomeVO&gt;</schemaMapping>
-                <schemaMapping>MilestoneStatusImpactVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneStatusImpactVO&gt;</schemaMapping>
-                <schemaMapping>MilestoneDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneDeletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>OutcomeConditionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.OutcomeConditionVO&gt;</schemaMapping>
-                <schemaMapping>TaskDetailVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskDetailVO&gt;</schemaMapping>
-                <schemaMapping>TaskListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskListVO&gt;</schemaMapping>
-                <schemaMapping>TaskExecutionHistoryPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskExecutionHistoryPageVO&gt;</schemaMapping>
-                <schemaMapping>TaskVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskVO&gt;</schemaMapping>
-                <schemaMapping>TaskCompletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskCompletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>TaskCompletionResultVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskCompletionResultVO&gt;</schemaMapping>
-                <schemaMapping>TaskCompletionUndoPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskCompletionUndoPreviewVO&gt;</schemaMapping>
-                <schemaMapping>TaskDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskDeletionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>AttributionCorrectionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.AttributionCorrectionPreviewVO&gt;</schemaMapping>
-                <schemaMapping>TaskAttributionWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskAttributionWriteOutcomeVO&gt;</schemaMapping>
-                <schemaMapping>PendingChangePageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PendingChangePageVO&gt;</schemaMapping>
-                <schemaMapping>DecisionListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DecisionListVO&gt;</schemaMapping>
-                <schemaMapping>DecisionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DecisionVO&gt;</schemaMapping>
-                <schemaMapping>SchedulePageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SchedulePageVO&gt;</schemaMapping>
-                <schemaMapping>EffectiveScheduleVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.EffectiveScheduleVO&gt;</schemaMapping>
-                <schemaMapping>WeekTemplateVersionPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplateVersionPageVO&gt;</schemaMapping>
-                <schemaMapping>WeekTemplateVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplateVO&gt;</schemaMapping>
-                <schemaMapping>WeekTemplatePreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplatePreviewVO&gt;</schemaMapping>
-                <schemaMapping>WeekTemplateVersionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplateVersionVO&gt;</schemaMapping>
-                <schemaMapping>ScheduleExceptionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ScheduleExceptionVO&gt;</schemaMapping>
-                <schemaMapping>ActivityTagListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ActivityTagListVO&gt;</schemaMapping>
-                <schemaMapping>ActivityTagVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ActivityTagVO&gt;</schemaMapping>
-                <schemaMapping>ScheduleSettingsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ScheduleSettingsVO&gt;</schemaMapping>
-                <schemaMapping>RuleListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleListVO&gt;</schemaMapping>
-                <schemaMapping>RuleVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleVO&gt;</schemaMapping>
-                <schemaMapping>RuleWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleWriteOutcomeVO&gt;</schemaMapping>
-                <schemaMapping>RuleScopePreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleScopePreviewVO&gt;</schemaMapping>
-                <schemaMapping>RuleStatusPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleStatusPreviewVO&gt;</schemaMapping>
-                <schemaMapping>DueReviewRoundListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DueReviewRoundListVO&gt;</schemaMapping>
-                <schemaMapping>ReviewSequenceVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ReviewSequenceVO&gt;</schemaMapping>
-                <schemaMapping>RepetitionSettingsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RepetitionSettingsVO&gt;</schemaMapping>
-                <schemaMapping>StatsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.StatsVO&gt;</schemaMapping>
-                <schemaMapping>HistoryPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.HistoryPageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  HealthVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.HealthVO&gt;</schemaMapping>
+                <schemaMapping>
+                  AppShellVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.AppShellVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TimeZoneListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TimeZoneListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  BusinessDaySettingsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.BusinessDaySettingsVO&gt;</schemaMapping>
+                <schemaMapping>
+                  BusinessDayChangePreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.BusinessDayChangePreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RuntimeStatusVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuntimeStatusVO&gt;</schemaMapping>
+                <schemaMapping>
+                  SetupStateVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SetupStateVO&gt;</schemaMapping>
+                <schemaMapping>
+                  SetupLocationCheckVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SetupLocationCheckVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PlanningSpaceVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PlanningSpaceVO&gt;</schemaMapping>
+                <schemaMapping>
+                  SnapshotStatusVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SnapshotStatusVO&gt;</schemaMapping>
+                <schemaMapping>
+                  IntegrationStatusVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.IntegrationStatusVO&gt;</schemaMapping>
+                <schemaMapping>
+                  IntegrationInstallResultVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.IntegrationInstallResultVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DayPlanVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayPlanVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DraftHistoryPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DraftHistoryPageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  FormalPlanSummaryVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.FormalPlanSummaryVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DraftRecordVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DraftRecordVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DayPlanItemVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayPlanItemVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PlanVersionPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PlanVersionPageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PlanItemTaskCompletionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PlanItemTaskCompletionVO&gt;</schemaMapping>
+                <schemaMapping>
+                  ExecutionSegmentVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ExecutionSegmentVO&gt;</schemaMapping>
+                <schemaMapping>
+                  UnplannedActivityVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.UnplannedActivityVO&gt;</schemaMapping>
+                <schemaMapping>
+                  QuickFeedbackVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.QuickFeedbackVO&gt;</schemaMapping>
+                <schemaMapping>
+                  UnplannedActivityDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.UnplannedActivityDeletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DayReviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayReviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DayReviewConfirmationVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DayReviewConfirmationVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DraftVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DraftVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalDetailVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalDetailVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalCreatedVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalCreatedVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalUpdateResultVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalUpdateResultVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalHeaderVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalHeaderVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalWriteOutcomeVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalStatusImpactVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalStatusImpactVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalCompletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalCompletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  GoalDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.GoalDeletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PhaseVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PhaseVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PhaseDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PhaseDeletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PendingChangeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PendingChangeVO&gt;</schemaMapping>
+                <schemaMapping>
+                  MilestoneVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneVO&gt;</schemaMapping>
+                <schemaMapping>
+                  MilestoneWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneWriteOutcomeVO&gt;</schemaMapping>
+                <schemaMapping>
+                  MilestoneStatusImpactVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneStatusImpactVO&gt;</schemaMapping>
+                <schemaMapping>
+                  MilestoneDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.MilestoneDeletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  OutcomeConditionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.OutcomeConditionVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskDetailVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskDetailVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskExecutionHistoryPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskExecutionHistoryPageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskCompletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskCompletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskCompletionResultVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskCompletionResultVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskCompletionUndoPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskCompletionUndoPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskDeletionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskDeletionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  AttributionCorrectionPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.AttributionCorrectionPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  TaskAttributionWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.TaskAttributionWriteOutcomeVO&gt;</schemaMapping>
+                <schemaMapping>
+                  PendingChangePageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.PendingChangePageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DecisionListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DecisionListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DecisionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DecisionVO&gt;</schemaMapping>
+                <schemaMapping>
+                  SchedulePageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.SchedulePageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  EffectiveScheduleVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.EffectiveScheduleVO&gt;</schemaMapping>
+                <schemaMapping>
+                  WeekTemplateVersionPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplateVersionPageVO&gt;</schemaMapping>
+                <schemaMapping>
+                  WeekTemplateVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplateVO&gt;</schemaMapping>
+                <schemaMapping>
+                  WeekTemplatePreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplatePreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  WeekTemplateVersionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.WeekTemplateVersionVO&gt;</schemaMapping>
+                <schemaMapping>
+                  ScheduleExceptionVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ScheduleExceptionVO&gt;</schemaMapping>
+                <schemaMapping>
+                  ActivityTagListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ActivityTagListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  ActivityTagVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ActivityTagVO&gt;</schemaMapping>
+                <schemaMapping>
+                  ScheduleSettingsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ScheduleSettingsVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RuleListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RuleVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RuleWriteOutcomeVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleWriteOutcomeVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RuleScopePreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleScopePreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RuleStatusPreviewVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RuleStatusPreviewVO&gt;</schemaMapping>
+                <schemaMapping>
+                  DueReviewRoundListVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.DueReviewRoundListVO&gt;</schemaMapping>
+                <schemaMapping>
+                  ReviewSequenceVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.ReviewSequenceVO&gt;</schemaMapping>
+                <schemaMapping>
+                  RepetitionSettingsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.RepetitionSettingsVO&gt;</schemaMapping>
+                <schemaMapping>
+                  StatsVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.StatsVO&gt;</schemaMapping>
+                <schemaMapping>
+                  HistoryPageVOResult=com.planloom.common.result.Result&lt;com.planloom.generated.model.HistoryPageVO&gt;</schemaMapping>
                 <schemaMapping>ResultCode=com.planloom.common.result.ResultCode</schemaMapping>
               </schemaMappings>
               <configOptions>
-                <interfaceOnly>true</interfaceOnly>
                 <useSpringBoot4>true</useSpringBoot4>
                 <useJackson3>true</useJackson3>
                 <documentationProvider>none</documentationProvider>
                 <annotationLibrary>none</annotationLibrary>
-                <useTags>true</useTags>
-                <skipDefaultInterface>false</skipDefaultInterface>
                 <containerDefaultToNull>true</containerDefaultToNull>
               </configOptions>
             </configuration>

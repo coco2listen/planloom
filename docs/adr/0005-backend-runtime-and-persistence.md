@@ -13,7 +13,8 @@
 - 异常翻译须遍历 cause 链：经 MyBatis 与 `@Transactional` 后 `NotInitializedException` 会被包装，只看顶层异常会漏判。
 - 构建须显式选定 JDK 25（Maven Toolchains 或固定入口）：本机 jenv shim 的 `mvn` 会无视 `JAVA_HOME` 使用 JDK 21。JVM 启动参数加 `--enable-native-access=ALL-UNNAMED`，否则 Java 25 加载 `sqlite-jdbc` 本地库时输出警告；launchd plist 须同步（[ADR 0008](0008-local-service-launchd-and-request-protection.md)）。
 - 若以后引入 `spring-boot-starter-flyway`，须排除 `FlywayAutoConfiguration`；该排除写法 **Unverified**。
-- 通用能力的优先顺序：JDK 标准库、Spring、Hutool（至少 `hutool-core`，不用 `hutool-all`）、必要的业务代码；样板成员用 Lombok 或 `record`。细则见 [代码结构与复用规范](../engineering/code-structure.md)。
+- 语义匹配时优先使用 Hutool（至少 `hutool-core`），替换前核对空值、时间和边界行为；其余按需使用 JDK 或 Spring 的现成能力。样板成员使用 Lombok 或 record。
+- 常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 - **Unverified**：进程被杀或断电时迁移中途的恢复、SQL 迁移中途失败后的重试；更高并发与更长事务下 `SQLITE_BUSY` 的频率；启动时已存在 `planloom.db` 的自动激活流程（交给后端第一个切片设计）。
 - 接入或启动时数据库版本落后于程序：须经用户确认后升级，迁移前用 `VACUUM INTO` 生成临时备份并做完整性检查，Flyway 只 `validate` 与 `migrate`，不自动 `clean`、`repair` 或改写迁移历史，迁移后做完整性、外键与结构检查，成功后移除临时备份；版本高于程序或无法读取时拒绝（[契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q16，启动时的落地见 [自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)）。**Unverified**。
 

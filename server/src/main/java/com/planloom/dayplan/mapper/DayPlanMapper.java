@@ -9,36 +9,29 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface DayPlanMapper extends BaseMapper<DayPlan> {
-    record Revision(long id, int revisionNo, String aiSummary, String capacityStatus,
+    public record Revision(long id, long draftId, int revisionNo, String aiSummary, String capacityStatus,
                     Integer capacityAllocatableMinutes, Integer capacityScheduledMinutes, long operationId,
                     String channel, String clientLabel, long createdAt) {}
-    record Item(long planItemId, long activityTagId, long startAt, long endAt,
+    public record Item(long planItemId, long activityTagId, long startAt, long endAt,
                 String lifeTitle, String aiReason) {}
-    record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
+    public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
                          String lifeTitle, String aiReason) {
         public Item item() {
             return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason);
         }
     }
-    record Current(long id, String businessDate, String lifeTitle) {}
-    record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {}
+    public record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {}
 
-    default DayPlan plan(String date) {
-        return selectOne(Wrappers.lambdaQuery(DayPlan.class).eq(DayPlan::getBusinessDate, date));
+    public default DayPlan plan(String date) {
+        return selectOne(Wrappers.<DayPlan>query().eq("business_date", date));
     }
 
-    List<Revision> revisions(@Param("draftId") long draftId);
-    List<Revision> recentRevisions(@Param("draftId") long draftId);
-    DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
-    List<Item> draftItems(@Param("revision") long revision);
-    List<DraftSnapshot> snapshots(@Param("draft") long draft, @Param("from") int from);
-    List<Long> draftItemIdentities(@Param("draft") long draft);
-    List<Item> planItems(@Param("version") long version);
-    Current currentItem(@Param("id") long id);
-    String historicalTitle(@Param("id") long id);
-    Long rejectionOperation(@Param("id") long id);
+    public List<Revision> revisions(@Param("draftIds") List<Long> draftIds);
+    public List<Revision> recentRevisions(@Param("draftId") long draftId);
+    public DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
+    public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);
+    public List<Long> draftItemIdentities(@Param("draft") long draft);
+    public String historicalTitle(@Param("id") long id);
+    public Long rejectionOperation(@Param("id") long id);
 
-    // 快照条目使用复合主键，由明确的追加语句写入。
-    void insertDraftItem(@Param("revision") long revision, @Param("date") String date, @Param("item") Item item);
-    void insertPlanItem(@Param("version") long version, @Param("date") String date, @Param("item") Item item);
 }

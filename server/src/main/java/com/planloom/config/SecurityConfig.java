@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -59,17 +61,21 @@ public class SecurityConfig {
     }
 
     private static List<Operation> operations() throws IOException {
-        var yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
-        try (var input = new ClassPathResource("openapi.yaml").getInputStream()) {
+        Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
+        try (InputStream input = new ClassPathResource("openapi.yaml").getInputStream()) {
             Map<?, ?> contract = yaml.load(input);
-            var operations = new ArrayList<Operation>();
+            ArrayList<Operation> operations = new ArrayList<>();
             ((Map<?, ?>) contract.get("paths")).forEach((path, methods) -> {
                 PathPattern pattern = PathPatternParser.defaultInstance.parse(path.toString());
                 ((Map<?, ?>) methods).forEach((method, spec) -> {
                     if (spec instanceof Map<?, ?> entry && entry.get("security") instanceof List<?> security) {
                         boolean mcp = security.stream().anyMatch(channel -> ((Map<?, ?>) channel).containsKey("mcpBearer"));
                         boolean web = security.stream().anyMatch(channel -> ((Map<?, ?>) channel).isEmpty() || ((Map<?, ?>) channel).containsKey("csrfHeader"));
-                        operations.add(new Operation(method.toString().toUpperCase(java.util.Locale.ROOT), pattern, web, mcp));
+                        operations.add(new Operation(
+                                method.toString().toUpperCase(java.util.Locale.ROOT),
+                                pattern,
+                                web,
+                                mcp));
                     }
                 });
             });
@@ -119,7 +125,10 @@ public class SecurityConfig {
             boolean mcp = auth != null;
             if (mcp && !MessageDigest.isEqual(authorization, auth.getBytes(StandardCharsets.UTF_8))) {
                 response.setHeader("WWW-Authenticate", "Bearer");
-                write(mapper, response, Problems.of(HttpStatus.UNAUTHORIZED, ProblemCode.MCP_TOKEN_INVALID, "MCP 令牌无效"));
+                write(
+                        mapper,
+                        response,
+                        Problems.of(HttpStatus.UNAUTHORIZED, ProblemCode.MCP_TOKEN_INVALID, "MCP 令牌无效"));
                 return;
             }
             request.setAttribute(MCP_CHANNEL, mcp);
@@ -142,16 +151,22 @@ public class SecurityConfig {
             }
             if (api) {
                 PathContainer path = PathContainer.parsePath(uri);
-                var operation = operations.stream()
+                Optional<Operation> operation = operations.stream()
                         .filter(o -> (o.method().equals(method) || method.equals("HEAD") && o.method().equals("GET"))
                                 && o.pattern().matches(path))
                         .max((left, right) -> -PathPattern.SPECIFICITY_COMPARATOR.compare(left.pattern(), right.pattern()));
                 if (operation.isPresent() && (mcp ? !operation.get().mcp() : !operation.get().web())) {
-                    write(mapper, response, Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
+                    write(
+                            mapper,
+                            response,
+                            Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
                     return;
                 }
                 if (!routing.isReady() && !BEFORE_SETUP.contains(uri) && !uri.equals("/api/setup") && !uri.startsWith("/api/setup/")) {
-                    write(mapper, response, Problems.of(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间"));
+                    write(
+                            mapper,
+                            response,
+                            Problems.of(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间"));
                     return;
                 }
             }

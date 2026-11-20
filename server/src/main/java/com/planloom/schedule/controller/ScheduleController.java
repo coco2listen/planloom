@@ -1,94 +1,210 @@
 package com.planloom.schedule.controller;
 
+import com.planloom.audit.service.AuditService;
 import com.planloom.common.result.Result;
-import com.planloom.generated.api.ScheduleApi;
 import com.planloom.generated.model.*;
 import com.planloom.schedule.service.ScheduleService;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RestController;
+import org.jspecify.annotations.Nullable;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
 
+@Validated
 @RestController
 @RequiredArgsConstructor
-public class ScheduleController implements ScheduleApi {
+public class ScheduleController {
+    private final HttpServletResponse response;
     private final ScheduleService schedule;
 
-    @Override
-    public ResponseEntity<Result<SchedulePageVO>> getSchedulePage(LocalDate date) {
-        return ResponseEntity.ok(Result.success(schedule.page(date)));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/schedule",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<SchedulePageVO> getSchedulePage(
+            @Valid @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate date) {
+        return Result.success(schedule.page(date));
     }
 
-    @Override
-    public ResponseEntity<Result<EffectiveScheduleVO>> getEffectiveSchedule(LocalDate from, LocalDate to) {
-        return ResponseEntity.ok(Result.success(schedule.effective(from, to)));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/schedule/effective",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<EffectiveScheduleVO> getEffectiveSchedule(
+            @NotNull @Valid @RequestParam(value = "from", required = true) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @NotNull @Valid @RequestParam(value = "to", required = true) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return Result.success(schedule.effective(from, to));
     }
 
-    @Override
-    public ResponseEntity<Result<WeekTemplateVersionPageVO>> listScheduleVersions(String before, Integer limit) {
-        return ResponseEntity.ok(Result.success(schedule.versionHistory(before, limit)));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/schedule/versions",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<WeekTemplateVersionPageVO> listScheduleVersions(
+            @Valid @RequestParam(value = "before", required = false) @Nullable String before,
+            @Min(value = 1) @Max(value = 50) @Valid @RequestParam(value = "limit", required = false, defaultValue = "20") Integer limit) {
+        return Result.success(schedule.versionHistory(before, limit));
     }
 
-    @Override
-    public ResponseEntity<Result<WeekTemplateVO>> getScheduleVersion(String id) {
-        return ResponseEntity.ok(Result.success(schedule.version(id)));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/schedule/versions/{versionId}",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<WeekTemplateVO> getScheduleVersion(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("versionId") String id) {
+        return Result.success(schedule.version(id));
     }
 
-    @Override
-    public ResponseEntity<Result<ActivityTagListVO>> listActivityTags(ActivityTagCategory category, Boolean includeDisabled) {
-        return ResponseEntity.ok(Result.success(schedule.listTags(category, Boolean.TRUE.equals(includeDisabled))));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/activity-tags",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<ActivityTagListVO> listActivityTags(
+            @Valid @RequestParam(value = "category", required = false) @Nullable ActivityTagCategory category,
+            @Valid @RequestParam(value = "includeDisabled", required = false, defaultValue = "false") Boolean includeDisabled) {
+        return Result.success(schedule.listTags(category, Boolean.TRUE.equals(includeDisabled)));
     }
 
-    @Override
-    public ResponseEntity<Result<WeekTemplatePreviewVO>> previewWeekTemplate(WeekTemplateDraftDTO request) {
-        return ResponseEntity.ok(Result.success(schedule.preview(request)));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/schedule/week-template/preview",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<WeekTemplatePreviewVO> previewWeekTemplate(
+            @Valid @RequestBody WeekTemplateDraftDTO request) {
+        return Result.success(schedule.preview(request));
     }
 
-    @Override
-    public ResponseEntity<Result<WeekTemplateVersionVO>> saveWeekTemplate(String key, SaveWeekTemplateDTO request) {
-        var result = schedule.saveTemplate(key, request);
-        return ResponseEntity.status(result.status()).body(Result.success(result.body()));
+    @RequestMapping(
+        method = RequestMethod.PUT,
+        value = "/api/schedule/week-template",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<WeekTemplateVersionVO> saveWeekTemplate(
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody SaveWeekTemplateDTO request) {
+        AuditService.Replay<WeekTemplateVersionVO> result = schedule.saveTemplate(key, request);
+        response.setStatus(result.status());
+        return Result.success(result.body());
     }
 
-    @Override
-    public ResponseEntity<Result<ActivityTagVO>> createActivityTag(String key, CreateActivityTagDTO request) {
-        var result = schedule.createTag(key, request);
-        return ResponseEntity.status(result.status()).body(Result.success(result.body()));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/activity-tags",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ActivityTagVO> createActivityTag(
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreateActivityTagDTO request) {
+        AuditService.Replay<ActivityTagVO> result = schedule.createTag(key, request);
+        response.setStatus(result.status());
+        return Result.success(result.body());
     }
 
-    @Override
-    public ResponseEntity<Result<ActivityTagVO>> updateActivityTag(String id, String key, UpdateActivityTagDTO request) {
-        return ResponseEntity.ok(Result.success(schedule.updateTag(id, key, request)));
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/activity-tags/{tagId}",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ActivityTagVO> updateActivityTag(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("tagId") String id,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateActivityTagDTO request) {
+        return Result.success(schedule.updateTag(id, key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ActivityTagVO>> disableActivityTag(String id, String key, VersionedActionDTO request) {
-        return ResponseEntity.ok(Result.success(schedule.setTagEnabled(id, key, request, false)));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/activity-tags/{tagId}/disable",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ActivityTagVO> disableActivityTag(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("tagId") String id,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(schedule.setTagEnabled(id, key, request, false));
     }
 
-    @Override
-    public ResponseEntity<Result<ActivityTagVO>> enableActivityTag(String id, String key, VersionedActionDTO request) {
-        return ResponseEntity.ok(Result.success(schedule.setTagEnabled(id, key, request, true)));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/activity-tags/{tagId}/enable",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ActivityTagVO> enableActivityTag(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("tagId") String id,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(schedule.setTagEnabled(id, key, request, true));
     }
 
-    @Override
-    public ResponseEntity<Result<ScheduleSettingsVO>> updateScheduleSettings(String key, UpdateScheduleSettingsDTO request) {
-        return ResponseEntity.ok(Result.success(schedule.updateSettings(key, request)));
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/schedule/settings",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ScheduleSettingsVO> updateScheduleSettings(
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateScheduleSettingsDTO request) {
+        return Result.success(schedule.updateSettings(key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ScheduleExceptionVO>> createScheduleException(String key, CreateScheduleExceptionDTO request) {
-        return ResponseEntity.status(201).body(Result.success(schedule.createException(key, request)));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/schedule/exceptions",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<ScheduleExceptionVO> createScheduleException(
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreateScheduleExceptionDTO request) {
+        return Result.success(schedule.createException(key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ScheduleExceptionVO>> updateScheduleException(String id, String key, UpdateScheduleExceptionDTO request) {
-        return ResponseEntity.ok(Result.success(schedule.updateException(id, key, request)));
+    @RequestMapping(
+        method = RequestMethod.PUT,
+        value = "/api/schedule/exceptions/{exceptionId}",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ScheduleExceptionVO> updateScheduleException(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("exceptionId") String id,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateScheduleExceptionDTO request) {
+        return Result.success(schedule.updateException(id, key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<Void>> deleteScheduleException(String id, Long baseVersion, String key) {
+    @RequestMapping(
+        method = RequestMethod.DELETE,
+        value = "/api/schedule/exceptions/{exceptionId}",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<Void> deleteScheduleException(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("exceptionId") String id,
+            @NotNull @Min(value = 0L) @Valid @RequestParam(value = "baseVersion", required = true) Long baseVersion,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
         schedule.deleteException(id, key, baseVersion);
-        return ResponseEntity.ok(Result.success(null));
+        return Result.success(null);
     }
 }

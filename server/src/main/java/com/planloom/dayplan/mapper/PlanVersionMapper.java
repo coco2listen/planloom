@@ -9,14 +9,14 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface PlanVersionMapper extends BaseMapper<PlanVersion> {
-    default PlanVersion version(long plan, int number) {
-        return selectOne(Wrappers.lambdaQuery(PlanVersion.class)
-                .eq(PlanVersion::getDayPlanId, plan).eq(PlanVersion::getVersionNo, number));
+    public default PlanVersion version(long plan, int number) {
+        return selectOne(Wrappers.<PlanVersion>query()
+                .eq("day_plan_id", plan).eq("version_no", number));
     }
 
-    default List<PlanVersion> page(long plan, Long before, int limit) {
-        return selectPage(new Page<PlanVersion>(1, limit, false), Wrappers.lambdaQuery(PlanVersion.class)
-                .eq(PlanVersion::getDayPlanId, plan).lt(before != null, PlanVersion::getVersionNo, before)
-                .orderByDesc(PlanVersion::getVersionNo)).getRecords();
+    public default List<PlanVersion> page(long plan, Long before, int limit) {
+        return selectPage(new Page<PlanVersion>(1, limit, false), Wrappers.<PlanVersion>query()
+                .eq("day_plan_id", plan).lt(before != null, "version_no", before)
+                .orderByDesc("version_no")).getRecords();
     }
 }

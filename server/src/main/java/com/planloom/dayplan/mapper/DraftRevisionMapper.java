@@ -8,9 +8,9 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface DraftRevisionMapper extends BaseMapper<DraftRevision> {
-    default DraftRevision latest(long draft) {
-        return selectPage(new Page<DraftRevision>(1, 1, false), Wrappers.lambdaQuery(DraftRevision.class)
-                .eq(DraftRevision::getDraftId, draft).orderByDesc(DraftRevision::getRevisionNo))
+    public default DraftRevision latest(long draft) {
+        return selectPage(new Page<DraftRevision>(1, 1, false), Wrappers.<DraftRevision>query()
+                .eq("draft_id", draft).orderByDesc("revision_no"))
                 .getRecords().getFirst();
     }
 }

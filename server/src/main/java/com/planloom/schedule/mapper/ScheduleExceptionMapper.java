@@ -8,5 +8,5 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface ScheduleExceptionMapper extends BaseMapper<ScheduleException> {
-    List<String> referencedDates(@Param("id") long id, @Param("today") String today);
+    public List<String> referencedDates(@Param("id") long id, @Param("today") String today);
 }

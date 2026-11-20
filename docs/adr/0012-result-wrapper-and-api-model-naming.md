@@ -4,7 +4,7 @@ Planloom 的业务 API 成功响应一律包装为 `Result<T>`（`code`、`messa
 
 - `com.planloom.common.result` 定义 `public record Result<T>(ResultCode code, String message, T data)`；`ResultCode` 为 `SUCCESS`、`PENDING_CHANGE_CREATED`。它是后端唯一的成功响应包装类，不用 `ApiResponse<T>`、`GoalVOResult` 之类的独立包装类，也不用 `Result<Object>`、原始类型、无约束 Map 或不安全转换绕过泛型。
 - 不返回业务数据的成功操作用 `Result<Void>`（`data: null`），不用 `204` 绕过包装；HTTP 协议本身禁止响应体的情况除外。
-- 契约中为每种 `data` 定义具体响应 schema（如 `GoalDetailVOResult`），只用于准确描述 HTTP 响应；Java 生成接口必须映射为 `ResponseEntity<Result<GoalDetailVO>>`，优先用 OpenAPI Generator 原生配置，不行时允许最小化定制模板，纳入版本管理与回归验证。
+- 契约中为每种 `data` 定义具体响应 schema（如 `GoalDetailVOResult`），只用于准确描述 HTTP 响应；Controller 直接返回 `Result<GoalDetailVO>` 等具体类型，模型生成配置排除独立成功包装类。
 - 同一写入按业务效果返回 `200`（已生效）、`201`（已创建）或 `202`（已生成待确认变更）。若生成器无法处理不同状态码的不同 `data` 类型，改用类型化的 `WriteOutcomeVO` 作为 `data`，外层仍是 `Result<T>`。
 - 模型命名：请求顶层与请求专属嵌套模型用 `DTO`，响应顶层与响应专属嵌套模型用 `VO`；请求与响应共用的值对象、枚举、`Problem` 及其细节模型、响应 schema 不强制后缀。后缀直接写在 schema 名中，不用全局 `modelNameSuffix`。Entity 用业务对象名（`Goal`），与生成的 `GoalVO` 不重名。
 

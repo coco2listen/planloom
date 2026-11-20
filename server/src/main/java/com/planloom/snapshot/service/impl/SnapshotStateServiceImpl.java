@@ -17,7 +17,7 @@ public class SnapshotStateServiceImpl implements SnapshotStateService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void initializeDefaults(Instant now) {
-        var row = new SnapshotState();
+        SnapshotState row = new SnapshotState();
         row.setId(1L);
         row.setUpdatedAt(now.toEpochMilli());
         settings.insert(row);

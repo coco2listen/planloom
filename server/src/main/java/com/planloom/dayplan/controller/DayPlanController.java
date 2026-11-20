@@ -5,94 +5,199 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
 import com.planloom.config.SecurityConfig;
 import com.planloom.dayplan.service.DayPlanService;
-import com.planloom.generated.api.DayplanApi;
 import com.planloom.generated.model.*;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
 
+@Validated
 @RestController
 @RequiredArgsConstructor
-public class DayPlanController implements DayplanApi {
+public class DayPlanController {
+    private final HttpServletResponse response;
     private final DayPlanService service;
     private final HttpServletRequest request;
 
-    @Override
-    public ResponseEntity<Result<DayPlanVO>> getDayPlan(LocalDate date) {
-        return ResponseEntity.ok(Result.success(service.dayPlan(date, mcp())));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/days/{businessDate}",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<DayPlanVO> getDayPlan(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return Result.success(service.dayPlan(date, mcp()));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftVO>> getDraft(LocalDate date) {
-        return ResponseEntity.ok(Result.success(service.draft(date, mcp())));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/days/{businessDate}/draft",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<DraftVO> getDraft(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return Result.success(service.draft(date, mcp()));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftHistoryPageVO>> listDraftRevisions(LocalDate date, DraftStatus status,
-                                                                        String before, Integer limit) {
-        return ResponseEntity.ok(Result.success(service.draftHistory(date, status, before, limit)));
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/days/{businessDate}/draft-revisions",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<DraftHistoryPageVO> listDraftRevisions(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestParam(value = "status", required = false) @Nullable DraftStatus status,
+            @Valid @RequestParam(value = "before", required = false) @Nullable String before,
+            @Min(value = 1) @Max(value = 10) @Valid @RequestParam(value = "limit", required = false, defaultValue = "3") Integer limit) {
+        return Result.success(service.draftHistory(date, status, before, limit));
     }
 
-    @Override
-    public ResponseEntity<Result<PlanVersionPageVO>> listPlanVersions(LocalDate date, String before, Integer limit) {
+    @RequestMapping(
+        method = RequestMethod.GET,
+        value = "/api/days/{businessDate}/plan-versions",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<PlanVersionPageVO> listPlanVersions(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestParam(value = "before", required = false) @Nullable String before,
+            @Min(value = 1) @Max(value = 200) @Valid @RequestParam(value = "limit", required = false, defaultValue = "50") Integer limit) {
         require(false);
-        return ResponseEntity.ok(Result.success(service.planHistory(date, before, limit)));
+        return Result.success(service.planHistory(date, before, limit));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftVO>> replaceDraft(LocalDate date, String key, ReplaceDraftDTO input) {
+    @RequestMapping(
+        method = RequestMethod.PUT,
+        value = "/api/days/{businessDate}/draft",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DraftVO> replaceDraft(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody ReplaceDraftDTO input) {
         require(true);
         return reply(service.replaceDraft(date, key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftVO>> createDraftItem(String draft, String key, CreateDraftItemDTO input) {
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/drafts/{draftId}/items",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DraftVO> createDraftItem(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreateDraftItemDTO input) {
         require(false);
         return reply(service.createDraftItem(id(draft), key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftVO>> updateDraftItem(String draft, String item, String key,
-                                                           UpdateDraftItemDTO input) {
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/drafts/{draftId}/items/{planItemId}",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DraftVO> updateDraftItem(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateDraftItemDTO input) {
         require(false);
         return reply(service.updateDraftItem(id(draft), id(item), key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftVO>> deleteDraftItem(String draft, String item, Long base, String key) {
+    @RequestMapping(
+        method = RequestMethod.DELETE,
+        value = "/api/drafts/{draftId}/items/{planItemId}",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<DraftVO> deleteDraftItem(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+            @NotNull @Min(value = 0L) @Valid @RequestParam(value = "baseDraftVersion", required = true) Long base,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
         require(false);
         return reply(service.deleteDraftItem(id(draft), id(item), base, key));
     }
 
-    @Override
-    public ResponseEntity<Result<FormalPlanSummaryVO>> publishDraft(String draft, String key, PublishDraftDTO input) {
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/drafts/{draftId}/publish",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<FormalPlanSummaryVO> publishDraft(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody PublishDraftDTO input) {
         require(false);
         return reply(service.publish(id(draft), key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<DraftRecordVO>> rejectDraft(String draft, String key, RejectDraftDTO input) {
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/drafts/{draftId}/reject",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DraftRecordVO> rejectDraft(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody RejectDraftDTO input) {
         require(false);
         return reply(service.reject(id(draft), key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<DayPlanItemVO>> createPlanItem(LocalDate date, String key, CreatePlanItemDTO input) {
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/days/{businessDate}/plan-items",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DayPlanItemVO> createPlanItem(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreatePlanItemDTO input) {
         require(false);
         return reply(service.createPlanItem(date, key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<DayPlanItemVO>> updatePlanItem(String item, String key, UpdatePlanItemDTO input) {
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/plan-items/{planItemId}",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DayPlanItemVO> updatePlanItem(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdatePlanItemDTO input) {
         require(false);
         return reply(service.updatePlanItem(id(item), key, input));
     }
 
-    @Override
-    public ResponseEntity<Result<FormalPlanSummaryVO>> deletePlanItem(String item, Long base, String key) {
+    @RequestMapping(
+        method = RequestMethod.DELETE,
+        value = "/api/plan-items/{planItemId}",
+        produces = { "application/json", "application/problem+json" }
+    )
+    public Result<FormalPlanSummaryVO> deletePlanItem(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+            @NotNull @Min(value = 0L) @Valid @RequestParam(value = "basePlanVersion", required = true) Long base,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
         require(false);
         return reply(service.deletePlanItem(id(item), base, key));
     }
@@ -115,7 +220,8 @@ public class DayPlanController implements DayplanApi {
         }
     }
 
-    private static <T> ResponseEntity<Result<T>> reply(Replay<T> result) {
-        return ResponseEntity.status(result.status()).body(Result.success(result.body()));
+    private <T> Result<T> reply(Replay<T> result) {
+        response.setStatus(result.status());
+        return Result.success(result.body());
     }
 }

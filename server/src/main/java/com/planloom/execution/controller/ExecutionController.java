@@ -4,136 +4,263 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
-import com.planloom.generated.api.ExecutionApi;
 import com.planloom.generated.model.*;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RestController;
-
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
 
+@Validated
 @RestController
 @RequiredArgsConstructor
-public class ExecutionController implements ExecutionApi {
+public class ExecutionController {
     private final ExecutionService execution;
     private final PlanItemExecutionWriteService planItemExecution;
 
-    @Override
-    public ResponseEntity<Result<UnplannedActivityVO>> createUnplannedActivity(
-            LocalDate date, String key, CreateUnplannedActivityDTO request) {
-        return created(execution.createUnplannedActivity(date, key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/days/{businessDate}/unplanned-activities",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<UnplannedActivityVO> createUnplannedActivity(
+            @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreateUnplannedActivityDTO request) {
+        return Result.success(execution.createUnplannedActivity(date, key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<UnplannedActivityVO>> updateUnplannedActivity(
-            String activityId, String key, UpdateUnplannedActivityDTO request) {
-        return ok(execution.updateUnplannedActivity(id(activityId), key, request));
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/unplanned-activities/{unplannedActivityId}",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<UnplannedActivityVO> updateUnplannedActivity(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateUnplannedActivityDTO request) {
+        return Result.success(execution.updateUnplannedActivity(id(activityId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<UnplannedActivityVO>> voidUnplannedActivity(
-            String activityId, String key, VersionedActionDTO request) {
-        return ok(execution.setActivityVoided(id(activityId), key, request, true));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/unplanned-activities/{unplannedActivityId}/void",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<UnplannedActivityVO> voidUnplannedActivity(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setActivityVoided(id(activityId), key, request, true));
     }
 
-    @Override
-    public ResponseEntity<Result<UnplannedActivityVO>> restoreUnplannedActivity(
-            String activityId, String key, VersionedActionDTO request) {
-        return ok(execution.setActivityVoided(id(activityId), key, request, false));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/unplanned-activities/{unplannedActivityId}/restore",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<UnplannedActivityVO> restoreUnplannedActivity(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setActivityVoided(id(activityId), key, request, false));
     }
 
-    @Override
-    public ResponseEntity<Result<UnplannedActivityVO>> voidUnplannedActivityNote(
-            String activityId, String key, VersionedActionDTO request) {
-        return ok(execution.setActivityNoteVoided(id(activityId), key, request, true));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/unplanned-activities/{unplannedActivityId}/note/void",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<UnplannedActivityVO> voidUnplannedActivityNote(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setActivityNoteVoided(id(activityId), key, request, true));
     }
 
-    @Override
-    public ResponseEntity<Result<UnplannedActivityVO>> restoreUnplannedActivityNote(
-            String activityId, String key, VersionedActionDTO request) {
-        return ok(execution.setActivityNoteVoided(id(activityId), key, request, false));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/unplanned-activities/{unplannedActivityId}/note/restore",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<UnplannedActivityVO> restoreUnplannedActivityNote(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setActivityNoteVoided(id(activityId), key, request, false));
     }
 
-    @Override
-    public ResponseEntity<Result<DayPlanItemVO>> updatePlanItemExecution(
-            String planItemId, String key, UpdatePlanItemExecutionDTO request) {
-        return ok(planItemExecution.updateNote(id(planItemId), key, request));
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/plan-items/{planItemId}/execution",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DayPlanItemVO> updatePlanItemExecution(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdatePlanItemExecutionDTO request) {
+        return Result.success(planItemExecution.updateNote(id(planItemId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<DayPlanItemVO>> updatePlanItemExecutionStatus(
-            String planItemId, String key, UpdateExecutionStatusDTO request) {
-        return ok(planItemExecution.updateStatus(id(planItemId), key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/plan-items/{planItemId}/execution/status",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DayPlanItemVO> updatePlanItemExecutionStatus(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateExecutionStatusDTO request) {
+        return Result.success(planItemExecution.updateStatus(id(planItemId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<DayPlanItemVO>> voidPlanItemNote(
-            String planItemId, String key, VersionedActionDTO request) {
-        return ok(planItemExecution.setNoteVoided(id(planItemId), key, request, true));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/plan-items/{planItemId}/execution/note/void",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DayPlanItemVO> voidPlanItemNote(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(planItemExecution.setNoteVoided(id(planItemId), key, request, true));
     }
 
-    @Override
-    public ResponseEntity<Result<DayPlanItemVO>> restorePlanItemNote(
-            String planItemId, String key, VersionedActionDTO request) {
-        return ok(planItemExecution.setNoteVoided(id(planItemId), key, request, false));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/plan-items/{planItemId}/execution/note/restore",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<DayPlanItemVO> restorePlanItemNote(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(planItemExecution.setNoteVoided(id(planItemId), key, request, false));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> startPlanItemTimer(
-            String planItemId, String key, StartPlanItemTimerDTO request) {
-        return created(execution.startPlanItemTimer(id(planItemId), key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/plan-items/{planItemId}/timer",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<ExecutionSegmentVO> startPlanItemTimer(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody StartPlanItemTimerDTO request) {
+        return Result.success(execution.startPlanItemTimer(id(planItemId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> startUnplannedActivityTimer(
-            String activityId, String key, StartUnplannedActivityTimerDTO request) {
-        return created(execution.startActivityTimer(id(activityId), key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/unplanned-activities/{unplannedActivityId}/timer",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<ExecutionSegmentVO> startUnplannedActivityTimer(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody StartUnplannedActivityTimerDTO request) {
+        return Result.success(execution.startActivityTimer(id(activityId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> stopTimer(
-            String segmentId, String key, StopTimerDTO request) {
-        return ok(execution.stopTimer(id(segmentId), key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/execution-segments/{segmentId}/stop",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ExecutionSegmentVO> stopTimer(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody StopTimerDTO request) {
+        return Result.success(execution.stopTimer(id(segmentId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> createPlanItemExecutionSegment(
-            String planItemId, String key, CreatePlanItemSegmentDTO request) {
-        return created(execution.createPlanItemSegment(id(planItemId), key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/plan-items/{planItemId}/execution-segments",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<ExecutionSegmentVO> createPlanItemExecutionSegment(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreatePlanItemSegmentDTO request) {
+        return Result.success(execution.createPlanItemSegment(id(planItemId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> createUnplannedActivityExecutionSegment(
-            String activityId, String key, CreateUnplannedActivitySegmentDTO request) {
-        return created(execution.createActivitySegment(id(activityId), key, request));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/unplanned-activities/{unplannedActivityId}/execution-segments",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<ExecutionSegmentVO> createUnplannedActivityExecutionSegment(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
+        return Result.success(execution.createActivitySegment(id(activityId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> updateExecutionSegment(
-            String segmentId, String key, UpdateExecutionSegmentDTO request) {
-        return ok(execution.updateSegment(id(segmentId), key, request));
+    @RequestMapping(
+        method = RequestMethod.PATCH,
+        value = "/api/execution-segments/{segmentId}",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ExecutionSegmentVO> updateExecutionSegment(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody UpdateExecutionSegmentDTO request) {
+        return Result.success(execution.updateSegment(id(segmentId), key, request));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> voidExecutionSegment(
-            String segmentId, String key, VersionedActionDTO request) {
-        return ok(execution.setSegmentVoided(id(segmentId), key, request, true));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/execution-segments/{segmentId}/void",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ExecutionSegmentVO> voidExecutionSegment(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setSegmentVoided(id(segmentId), key, request, true));
     }
 
-    @Override
-    public ResponseEntity<Result<ExecutionSegmentVO>> restoreExecutionSegment(
-            String segmentId, String key, VersionedActionDTO request) {
-        return ok(execution.setSegmentVoided(id(segmentId), key, request, false));
-    }
-
-    private static <T> ResponseEntity<Result<T>> ok(T value) {
-        return ResponseEntity.ok(Result.success(value));
-    }
-
-    private static <T> ResponseEntity<Result<T>> created(T value) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(value));
+    @RequestMapping(
+        method = RequestMethod.POST,
+        value = "/api/execution-segments/{segmentId}/restore",
+        produces = { "application/json", "application/problem+json" },
+        consumes = { "application/json" }
+    )
+    public Result<ExecutionSegmentVO> restoreExecutionSegment(
+            @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+            @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+            @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setSegmentVoided(id(segmentId), key, request, false));
     }
 
     private static long id(String value) {

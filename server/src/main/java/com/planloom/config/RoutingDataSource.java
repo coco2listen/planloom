@@ -6,7 +6,10 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
@@ -73,16 +76,16 @@ public class RoutingDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     public boolean healthy() {
-        var read = readPool;
+        HikariDataSource read = readPool;
         if (read == null) {
             return true;
         }
         if (!Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
             return false;
         }
-        try (var connection = read.getConnection(); var statement = connection.createStatement()) {
+        try (Connection connection = read.getConnection(); Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(1);
-            try (var result = statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
+            try (ResultSet result = statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
                 return result.next();
             }
         } catch (SQLException e) {

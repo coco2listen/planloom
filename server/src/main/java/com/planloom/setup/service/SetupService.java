@@ -7,10 +7,10 @@ import com.planloom.generated.model.StartSetupDTO;
 import com.planloom.generated.model.UseExistingPlanningSpaceDTO;
 
 public interface SetupService {
-    SetupStateVO state();
-    SetupLocationCheckVO check(String input);
-    SetupStateVO start(StartSetupDTO request);
-    SetupStateVO resume(String input);
-    SetupStateVO useExisting(UseExistingPlanningSpaceDTO request);
-    PlanningSpaceVO planningSpace();
+    public SetupStateVO state();
+    public SetupLocationCheckVO check(String input);
+    public SetupStateVO start(StartSetupDTO request);
+    public SetupStateVO resume(String input);
+    public SetupStateVO useExisting(UseExistingPlanningSpaceDTO request);
+    public PlanningSpaceVO planningSpace();
 }

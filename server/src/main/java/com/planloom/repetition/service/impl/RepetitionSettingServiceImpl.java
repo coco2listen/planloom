@@ -18,15 +18,20 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
     @Override
     @Transactional(readOnly = true)
     public RepetitionSettingsVO defaults() {
-        var row = settings.selectById(1L);
-        return new RepetitionSettingsVO(row.getVersion(), row.getRound1Days(), row.getRound2Days(),
-                row.getRound3Days(), row.getRound4Days(), row.getRound5Days());
+        RepetitionSetting row = settings.selectById(1L);
+        return new RepetitionSettingsVO(
+                row.getVersion(),
+                row.getRound1Days(),
+                row.getRound2Days(),
+                row.getRound3Days(),
+                row.getRound4Days(),
+                row.getRound5Days());
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void initializeDefaults(Instant now) {
-        var row = new RepetitionSetting();
+        RepetitionSetting row = new RepetitionSetting();
         row.setId(1L);
         row.setUpdatedAt(now.toEpochMilli());
         settings.insert(row);

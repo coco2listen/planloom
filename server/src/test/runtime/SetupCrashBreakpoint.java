@@ -1,8 +1,16 @@
 import com.sun.jdi.Bootstrap;
+import com.sun.jdi.Field;
 import com.sun.jdi.ObjectReference;
 import com.sun.jdi.StringReference;
+import com.sun.jdi.VirtualMachine;
+import com.sun.jdi.connect.AttachingConnector;
+import com.sun.jdi.connect.Connector;
+import com.sun.jdi.event.Event;
+import com.sun.jdi.event.EventSet;
 import com.sun.jdi.event.MethodEntryEvent;
 import com.sun.jdi.request.EventRequest;
+import com.sun.jdi.request.MethodEntryRequest;
+import java.util.Map;
 
 class SetupCrashBreakpoint {
     public static void main(String... arguments) throws Exception {
@@ -13,14 +21,14 @@ class SetupCrashBreakpoint {
             default -> "com.planloom.setup.service.impl.WorkspaceDatabase";
         };
         boolean continueProcess = mode.equals("CONCURRENT") || mode.equals("CLOCK");
-        var attach = Bootstrap.virtualMachineManager().attachingConnectors().stream()
+        AttachingConnector attach = Bootstrap.virtualMachineManager().attachingConnectors().stream()
                 .filter(connector -> connector.name().equals("com.sun.jdi.SocketAttach")).findFirst().orElseThrow();
-        var parameters = attach.defaultArguments();
+        Map<String, Connector.Argument> parameters = attach.defaultArguments();
         parameters.get("hostname").setValue("127.0.0.1");
         parameters.get("port").setValue(arguments[0]);
         parameters.get("timeout").setValue("10000");
-        var vm = attach.attach(parameters);
-        var request = vm.eventRequestManager().createMethodEntryRequest();
+        VirtualMachine vm = attach.attach(parameters);
+        MethodEntryRequest request = vm.eventRequestManager().createMethodEntryRequest();
         request.addClassFilter(type);
         request.setSuspendPolicy(continueProcess
                 ? EventRequest.SUSPEND_EVENT_THREAD : EventRequest.SUSPEND_ALL);
@@ -29,12 +37,12 @@ class SetupCrashBreakpoint {
         System.out.flush();
 
         while (true) {
-            var events = vm.eventQueue().remove(30000);
+            EventSet events = vm.eventQueue().remove(30000);
             if (events == null) {
                 vm.dispose();
                 throw new IllegalStateException("No requested setup checkpoint");
             }
-            for (var event : events) {
+            for (Event event : events) {
                 if (!(event instanceof MethodEntryEvent entered)) {
                     continue;
                 }
@@ -43,8 +51,8 @@ class SetupCrashBreakpoint {
                 if (mode.equals("MIGRATION")) {
                     checkpoint = false;
                     if (method.equals("executeStatement")) {
-                        var statement = (ObjectReference) entered.thread().frame(0).getArgumentValues().get(2);
-                        var field = statement.referenceType().fieldByName("sql");
+                        ObjectReference statement = (ObjectReference) entered.thread().frame(0).getArgumentValues().get(2);
+                        Field field = statement.referenceType().fieldByName("sql");
                         if (field != null && statement.getValue(field) instanceof StringReference sql) {
                             checkpoint = sql.value().contains("CREATE TABLE field_revision");
                         }
