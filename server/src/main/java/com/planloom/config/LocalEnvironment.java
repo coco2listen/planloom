@@ -17,6 +17,12 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * 加载本地配置及应用目录，限定服务监听地址，并原子更新规划空间配置。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Component
 public class LocalEnvironment implements WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> {
     private final Path home;
@@ -97,6 +103,12 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         }
     }
 
+    /**
+     * 本地配置文件中的监听端口以及可选的规划空间路径和名称。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Settings(int port, @JsonSetter(nulls = Nulls.SET) String workspace, @JsonSetter(nulls = Nulls.SET) String name) {}
 }

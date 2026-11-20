@@ -8,6 +8,12 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * 审核草稿所需的计划项、差异、排程冲突和操作权限聚合数据。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record DraftVO(
     @Valid AiRationaleVO aiRationale,
     @NotNull List<DraftAction> allowedActions,

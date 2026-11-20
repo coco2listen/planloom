@@ -7,6 +7,12 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
+/**
+ * 停止计时的请求，可指定修正后的结束时刻。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record StopTimerDTO(

@@ -18,6 +18,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 提供规划空间位置检查、创建、接续、接入和状态查询的 Web 接口。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Validated
 @RestController
 @RequestMapping("/api")
@@ -25,6 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class SetupController {
     private final SetupService setup;
 
+    /**
+     * 从 Web 读取规划空间的当前初始化状态。
+     *
+     * @return 初始化进度、失败详情与表单默认值
+     */
     @Operation(
         summary = "读取初始化状态",
         description = "Web only. Initialization state for /setup, polled while IN_PROGRESS. Re-derived from the"
@@ -39,6 +50,13 @@ public class SetupController {
         return Result.success(setup.state());
     }
 
+    /**
+     * 只读检查拟用目录是否可创建、接续或接入规划空间。
+     *
+     * @param request 待检查的路径
+     * @return 位置类型、云同步提示及可用的接入信息
+     * @throws com.planloom.common.exception.BusinessException 已完成初始化或路径不合法
+     */
     @Operation(
         summary = "检查规划空间位置",
         description = "Web only and side-effect free: creates no directory, database, configuration, migration "
@@ -55,6 +73,13 @@ public class SetupController {
         return Result.success(setup.check(request.location()));
     }
 
+    /**
+     * 确认创建规划空间，持久化初始化参数后启动后台任务。
+     *
+     * @param request 规划空间位置、名称、业务时区与日界
+     * @return 已启动或相同参数任务的当前进度
+     * @throws com.planloom.common.exception.BusinessException 参数无效、位置变化、另有任务运行、初始化已完成或参数无法保存
+     */
     @Operation(
         summary = "确认创建规划空间",
         description = "Web only; no Idempotency-Key (ticket 52 Q4). Re-checks the location on the server; it "
@@ -76,6 +101,13 @@ public class SetupController {
         return Result.success(setup.start(request));
     }
 
+    /**
+     * 从记录的参数接续中断的初始化，或接入已完成初始化的同版本空间。
+     *
+     * @param request 待接续的规划空间路径
+     * @return 当前初始化进度或完成状态
+     * @throws com.planloom.common.exception.BusinessException 位置不可接续、参数无效、另有任务运行或初始化已完成
+     */
     @Operation(
         summary = "继续初始化或重试",
         description = "Web only; no Idempotency-Key. Continues an INTERRUPTED or FAILED attempt at this "
@@ -94,6 +126,13 @@ public class SetupController {
         return Result.success(setup.resume(request.location()));
     }
 
+    /**
+     * 复核并接入请求指定的已有规划空间。
+     *
+     * @param request 已检查的规划空间路径及可选版本确认信息
+     * @return 接入后的初始化状态
+     * @throws com.planloom.common.exception.BusinessException 位置变化、数据库不兼容、已有任务或规划空间已经启用
+     */
     @Operation(
         summary = "继续使用已有规划空间",
         description = "Web only; no Idempotency-Key. CURRENT: verified and adopted, returns COMPLETED. "
@@ -119,6 +158,12 @@ public class SetupController {
         return Result.success(setup.useExisting(request));
     }
 
+    /**
+     * 读取已启用规划空间的名称、本地路径和云同步提示。
+     *
+     * @return 当前规划空间的详细信息
+     * @throws com.planloom.common.exception.BusinessException 规划空间尚未启用
+     */
     @Operation(
         summary = "读取规划空间信息",
         description = "Web only. Name and the planning space, database, application and log directory paths "

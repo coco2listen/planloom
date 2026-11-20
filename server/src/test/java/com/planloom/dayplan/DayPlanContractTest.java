@@ -46,16 +46,37 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+/**
+ * 通过 MockMvc 和真实 SQLite 验证日计划草稿、发布、版本历史及跨日执行的外部行为。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @SpringBootTest
 @Import(SqlObservation.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class DayPlanContractTest {
+    /**
+     * MockMvc 同源请求使用的 Host。
+     */
     private static final String HOST = "127.0.0.1:18095";
+    /**
+     * 初始化测试规划空间的请求路径。
+     */
     private static final String SETUP = "/api/setup";
+    /**
+     * 选定固定业务日期的日计划请求路径。
+     */
     private static final String DAY = "/api/days/2026-11-20";
+    /**
+     * 该业务日期的草稿请求路径。
+     */
     private static final String DRAFT = DAY + "/draft";
+    /**
+     * 由 MCP 提交的不含计划项的初始草稿请求体。
+     */
     private static final String AI_EMPTY = """
             {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],"items":[]}
             """;
@@ -633,6 +654,12 @@ class DayPlanContractTest {
                 """.formatted(start, end);
     }
 
+    /**
+     * 单次日计划 HTTP 请求的状态码和 JSON 响应体，供快照提取。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record Reply(int status, JsonNode body) {
         JsonNode data() { return body.path("data"); }
     }

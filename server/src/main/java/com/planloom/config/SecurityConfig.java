@@ -31,9 +31,17 @@ import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * 轮换 MCP 令牌，按 Spring MVC 路由、调用渠道和同源规则配置本地请求防护。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Configuration
 public class SecurityConfig {
+    /** 保存已校验 MCP 渠道标志的请求属性名。 */
     private static final String MCP_CHANNEL = SecurityConfig.class.getName() + ".MCP";
+    /** 适用只读 Web 请求同源判断的 HTTP 方法。 */
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
     public static boolean isMcp(HttpServletRequest request) {
@@ -79,6 +87,12 @@ public class SecurityConfig {
         return List.copyOf(operations);
     }
 
+    /**
+     * 从 Spring MVC 提取的路由匹配条件与 Web、MCP 调用权限。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record Operation(Set<RequestMethod> methods, PathPattern pattern, boolean web, boolean mcp) {
         private boolean matches(RequestMethod method, PathContainer path) {
             boolean methodMatches = methods.isEmpty()
@@ -100,7 +114,14 @@ public class SecurityConfig {
         mapper.writeValue(response.getOutputStream(), problem);
     }
 
+    /**
+     * 在 CSRF 检查前校验本机请求来源、MCP 凭据、调用渠道与初始化状态。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private static final class LocalRequestFilter extends OncePerRequestFilter {
+        /** 初始化前可读取的辅助设置路由。 */
         private static final Set<String> BEFORE_SETUP = Set.of("/api/app-shell", "/api/time-zones");
         private final JsonMapper mapper;
         private final Set<String> allowedAuthorities;

@@ -6,6 +6,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * 保存规划空间的名称、初始化完成时刻和最近使用时刻。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 @NoArgsConstructor

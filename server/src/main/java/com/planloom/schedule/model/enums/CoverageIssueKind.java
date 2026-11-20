@@ -7,6 +7,12 @@ package com.planloom.schedule.model.enums;
  * @since 2026-11-20
  */
 public enum CoverageIssueKind {
+    /**
+     * 作息时段未覆盖的一段时间。
+     */
     GAP,
+    /**
+     * 多个作息时段重叠的一段时间。
+     */
     OVERLAP
 }

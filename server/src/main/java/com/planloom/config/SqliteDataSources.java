@@ -8,6 +8,12 @@ import java.sql.SQLException;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+/**
+ * 按读写用途创建 SQLite 数据源及 Hikari 连接池，统一外键、WAL 和忙锁设置。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public final class SqliteDataSources {
     private SqliteDataSources() {}
 
@@ -37,6 +43,12 @@ public final class SqliteDataSources {
         return new HikariDataSource(config);
     }
 
+    /**
+     * 在 SQLite 返回 SQLITE_BUSY 时淘汰连接，避免失效事务状态污染后续借用。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public static class EvictOnBusy implements SQLExceptionOverride {
         @java.lang.Override
         public Override adjudicate(SQLException e) {

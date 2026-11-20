@@ -7,7 +7,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
+/**
+ * 创建并包装 API 与请求过滤器共用的 RFC 9457 错误响应。
+ *
+ * @author silas
+ * @since 2026-11-18
+ */
 public final class Problems {
+    /** 错误响应使用的 RFC 9457 媒体类型。 */
     public static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;
 
     private Problems() {}

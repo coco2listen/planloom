@@ -6,6 +6,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * 保存已固化的业务日期、实际起止时刻、配置及正式计划发布标记。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 @NoArgsConstructor

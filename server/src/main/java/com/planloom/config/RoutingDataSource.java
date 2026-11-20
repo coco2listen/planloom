@@ -16,7 +16,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/**
+ * 初始化期间路由到线程私有数据库，其余请求在规划空间启用后按读写事务选池。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public class RoutingDataSource extends AbstractRoutingDataSource implements AutoCloseable {
+    /** 事务获取连接时使用的只读标记，事务管理器开始事务后清理。 */
     static final ThreadLocal<Boolean> BEGIN_READ_ONLY = new ThreadLocal<>();
     private final ThreadLocal<DataSource> initializationTarget = new ThreadLocal<>();
     private volatile HikariDataSource readPool;

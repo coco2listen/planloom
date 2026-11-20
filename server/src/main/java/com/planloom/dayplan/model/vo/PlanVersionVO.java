@@ -7,6 +7,12 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
+/**
+ * 正式计划指定版本的内容、变化及操作来源。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record PlanVersionVO(
     @NotNull @Valid LastChange change,
     @NotNull List<@Valid PlanVersionChangeVO> changes,

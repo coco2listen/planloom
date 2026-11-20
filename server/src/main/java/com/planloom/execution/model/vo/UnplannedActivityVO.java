@@ -11,6 +11,12 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * 计划外活动的名称、活动标签、执行记录和操作提示。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record UnplannedActivityVO(
     @NotNull @Valid ActivityTagRefVO activityTag,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) Integer actualSeconds,

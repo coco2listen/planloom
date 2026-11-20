@@ -11,6 +11,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 在同一事务中更新计划项执行层并读回完整计划项。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional

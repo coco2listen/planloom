@@ -55,10 +55,17 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
 
+/**
+ * 评估日界与时区变更对业务日期和作息例外的影响，并校验预览依据后安排生效。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsService {
+    /** 日界及时区更新使用的操作标识，参与幂等指纹与预览依据生成。 */
     private static final String UPDATE = "updateBusinessDaySettings";
     private final ReviewPassMapper passes;
     private final UnplannedActivityMapper activities;
@@ -108,6 +115,16 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         return preview(request.boundaryTime(), request.zoneId(), clock.instant());
     }
 
+    /**
+     * 选择晚于当前和已固化日期的生效候选日，并按候选配置重新解析过渡日及作息例外。
+     * 预览与提交共用这套计算，以便发现确认期间变化的业务事实。
+     *
+     * @param boundary 拟定的整点日界
+     * @param zoneId 拟定的业务时区标识
+     * @param now 此次请求采样的业务时刻
+     * @return 含生效候选、阻断原因和预览依据的变更预览
+     * @throws BusinessException 拟定设置不合法，或尚无可用于预览的当前配置
+     */
     private BusinessDayChangePreviewVO preview(String boundary, String zoneId, Instant now) {
         if (boundary == null || !boundary.matches("([01][0-9]|2[0-3]):00")
                 || !ZoneId.getAvailableZoneIds().contains(zoneId)) {

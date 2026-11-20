@@ -9,7 +9,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
-/** 版本冲突中按类型填写的字段值。 */
+/**
+ * 版本冲突中按类型填写的字段值。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 @RequiredArgsConstructor

@@ -7,5 +7,6 @@ package com.planloom.settings.model.enums;
  * @since 2026-11-20
  */
 public enum BusinessDaySettingsBlockReason {
+    /** 已有待生效变更，暂不能再提交一项。 */
     SCHEDULED_CHANGE_EXISTS
 }

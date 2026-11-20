@@ -30,15 +30,42 @@ import java.util.function.LongFunction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+/**
+ * 按业务日起止解析作息时段，并检查周模板和作息例外的覆盖范围。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Component
 @RequiredArgsConstructor
 class ScheduleSlots {
+    /**
+     * 作息时段本地端点的分钟精度格式。
+     */
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm");
+    /**
+     * 周模板钟面的一天分钟数，供循环切分使用。
+     */
     private static final int DAY = 1440;
+    /**
+     * 周模板钟面的每周循环长度，单位为分钟。
+     */
     private static final int WEEK = 7 * DAY;
     private final BusinessDayService businessDays;
 
+    /**
+     * 解析后的作息例外时段和覆盖诊断，供有效作息与日界变更校验使用。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     record Resolution(List<EffectiveSlotVO> slots, List<BusinessDayExceptionIssueVO> issues) {}
+    /**
+     * 已解析实际起止时刻、仍保留原始活动属性的作息例外时段。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     record ResolvedSlot(Instant start, Instant end, ScheduleExceptionSlot slot) {}
 
     Resolution resolveException(List<ScheduleExceptionSlot> slots, Day day, LongFunction<ActivityTagRefVO> tags) {

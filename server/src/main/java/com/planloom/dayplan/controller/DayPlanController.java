@@ -49,6 +49,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 提供日计划、草稿审核和计划版本历史的 HTTP 接口。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Validated
 @RestController
 @RequestMapping("/api")
@@ -58,6 +64,12 @@ public class DayPlanController {
     private final DayPlanService service;
     private final HttpServletRequest request;
 
+    /**
+     * 读取同一业务日期的作息、正式计划、草稿摘要和执行情况。
+     *
+     * @param date 目标业务日期
+     * @return 封装日计划页聚合数据的成功响应
+     */
     @McpTool("get_day_plan")
     @Operation(
         summary = "读取日计划页聚合数据",
@@ -71,6 +83,12 @@ public class DayPlanController {
         return Result.success(service.dayPlan(date, mcp()));
     }
 
+    /**
+     * 读取当前草稿以及与最近一次 AI 更新前基准修订相比的差异。
+     *
+     * @param date 目标业务日期
+     * @return 封装当前草稿的成功响应，没有活跃草稿时 {@code data} 为 {@code null}
+     */
     @McpTool("get_draft")
     @Operation(
         summary = "读取日计划草稿聚合数据",
@@ -84,6 +102,16 @@ public class DayPlanController {
         return Result.success(service.draft(date, mcp()));
     }
 
+    /**
+     * 按草稿倒序分页读取各草稿及其全部修订快照。
+     *
+     * @param date 目标业务日期
+     * @param status 草稿状态过滤条件，{@code null} 表示不限制状态
+     * @param before 上一页返回的排他游标，{@code null} 表示从最新记录开始
+     * @param limit 本页最多返回的记录数
+     * @return 封装草稿历史、本次筛选的总数和下一页游标的成功响应
+     * @throws BusinessException 游标无效时
+     */
     @McpTool("list_draft_revisions")
     @Operation(
         summary = "读取草稿与修订历史",
@@ -101,6 +129,15 @@ public class DayPlanController {
         return Result.success(service.draftHistory(date, status, before, limit));
     }
 
+    /**
+     * 按版本号倒序读取相邻版本差异和完整计划快照。
+     *
+     * @param date 目标业务日期
+     * @param before 上一页返回的排他游标，{@code null} 表示从最新记录开始
+     * @param limit 本页最多返回的记录数
+     * @return 封装版本历史和下一页游标的成功响应
+     * @throws BusinessException 调用渠道不允许、正式计划存在且游标无效时
+     */
     @Operation(
         summary = "读取计划版本历史",
         description = "Web only. Plan-layer versions newest first with changes against the previous version and"
@@ -116,6 +153,15 @@ public class DayPlanController {
         return Result.success(service.planHistory(date, before, limit));
     }
 
+    /**
+     * 在下一业务日期创建草稿，或整份替换活跃草稿并写入新的 AI 修订。
+     *
+     * @param date 目标业务日期
+     * @param key 客户端提交的幂等键
+     * @param input 草稿标识与基准版本、AI 摘要及整份排程内容
+     * @return 封装最新草稿的成功响应
+     * @throws BusinessException 调用渠道不允许、草稿身份或版本不符、日期不开放或排程有冲突时
+     */
     @McpTool(value = "replace_draft", mcpOnly = true)
     @Operation(
         summary = "创建或整份替换草稿（Plan Tomorrow）",
@@ -135,6 +181,15 @@ public class DayPlanController {
         return reply(service.replaceDraft(date, key, input));
     }
 
+    /**
+     * 增加草稿计划项并写入全量草稿修订，排程冲突随结果返回。
+     *
+     * @param draft 草稿标识
+     * @param key 客户端提交的幂等键
+     * @param input 草稿基准版本、新计划项类型、活动标签和时段
+     * @return 封装最新草稿的成功响应
+     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、基准版本不存在或计划项数据无效时
+     */
     @Operation(
         summary = "新增草稿计划项",
         description = "Web adds an item; a new whole-draft Web revision is written. Saved even with scheduling "
@@ -150,6 +205,16 @@ public class DayPlanController {
         return reply(service.createDraftItem(id(draft), key, input));
     }
 
+    /**
+     * 更新草稿计划项，按基准修订检测提交字段的并发变化。
+     *
+     * @param draft 草稿标识
+     * @param item 计划项标识
+     * @param key 客户端提交的幂等键
+     * @param input 草稿基准版本及要修改的计划项字段
+     * @return 封装最新草稿的成功响应
+     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、计划项无效或有字段冲突时
+     */
     @Operation(
         summary = "修改草稿计划项",
         description = "Changed fields since baseDraftVersion are computed by comparing revisions by planItemId "
@@ -166,6 +231,16 @@ public class DayPlanController {
         return reply(service.updateDraftItem(id(draft), id(item), key, input));
     }
 
+    /**
+     * 写入移除该项的草稿修订，基准中存在但已移除的项可直接返回当前草稿。
+     *
+     * @param draft 草稿标识
+     * @param item 计划项标识
+     * @param base 草稿基准版本
+     * @param key 客户端提交的幂等键
+     * @return 封装最新草稿的成功响应
+     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、该项在基准中不存在或已被修改时
+     */
     @Operation(
         summary = "删除草稿计划项",
         description = "Writes a revision without the item. If the item changed after baseDraftVersion, returns "
@@ -183,6 +258,15 @@ public class DayPlanController {
         return reply(service.deleteDraftItem(id(draft), id(item), base, key));
     }
 
+    /**
+     * 按草稿版本复核最新排程并发布，创建首个正式计划版本。
+     *
+     * @param draft 草稿标识
+     * @param key 客户端提交的幂等键
+     * @param input 审核时所见的草稿版本
+     * @return 封装正式计划概要的成功响应
+     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、作息未配置、已有正式计划或排程有冲突时
+     */
     @Operation(
         summary = "发布草稿为正式计划",
         description = "Conditioned on draftId and the whole draft version. In one transaction re-validates "
@@ -199,6 +283,15 @@ public class DayPlanController {
         return reply(service.publish(id(draft), key, input));
     }
 
+    /**
+     * 按草稿版本拒绝草稿并保留只读历史。
+     *
+     * @param draft 草稿标识
+     * @param key 客户端提交的幂等键
+     * @param input 审核时所见的草稿版本及拒绝理由，理由可明确提交 {@code null}
+     * @return 封装被拒绝草稿记录的成功响应
+     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期或未明确提交拒绝理由的取值时
+     */
     @Operation(
         summary = "拒绝草稿",
         description = "Conditioned on draftId and the whole draft version; the reason is optional. The rejected"
@@ -213,6 +306,15 @@ public class DayPlanController {
         return reply(service.reject(id(draft), key, input));
     }
 
+    /**
+     * 新增正式计划项、初始化执行层并保存新的计划版本。
+     *
+     * @param date 目标业务日期
+     * @param key 客户端提交的幂等键
+     * @param input 计划基准版本、新计划项类型、活动标签和时段
+     * @return 封装新增计划项的成功响应
+     * @throws BusinessException 调用渠道不允许、计划不存在、已冻结、基准版本不存在或计划项数据无效时
+     */
     @Operation(
         summary = "新增正式计划项",
         description = "Creates a new plan version (whole snapshot) with the item and its execution layer. Saved"
@@ -227,6 +329,15 @@ public class DayPlanController {
         return reply(service.createPlanItem(date, key, input));
     }
 
+    /**
+     * 按基准版本校验正式计划项时段，实际修改时保存新版本。
+     *
+     * @param item 计划项标识
+     * @param key 客户端提交的幂等键
+     * @param input 计划基准版本和新时段
+     * @return 封装计划项的成功响应
+     * @throws BusinessException 调用渠道不允许、计划项不存在、计划已冻结、基准版本冲突或时段无效时
+     */
     @Operation(
         summary = "修改正式计划项时段",
         description = "Plan-layer local adjustment; creates a new plan version. Conflicts are computed by "
@@ -241,6 +352,15 @@ public class DayPlanController {
         return reply(service.updatePlanItem(id(item), key, input));
     }
 
+    /**
+     * 从正式计划移除计划项并保存新版本，保留已有历史与执行记录。
+     *
+     * @param item 计划项标识
+     * @param base 计划层基准版本
+     * @param key 客户端提交的幂等键
+     * @return 封装正式计划概要的成功响应
+     * @throws BusinessException 调用渠道不允许、计划项不存在、计划已冻结、版本冲突或该项已有有效执行事实时
+     */
     @Operation(
         summary = "从正式计划删除计划项",
         description = "Creates a new plan version without the item; execution records are untouched. Rejected "

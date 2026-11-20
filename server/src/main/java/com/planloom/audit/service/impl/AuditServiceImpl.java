@@ -30,6 +30,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * 通过操作记录、字段修订与请求指纹实现变更追溯和幂等重放。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {

@@ -32,10 +32,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+/**
+ * 检查现有 SQLite 文件的兼容性，执行迁移、校验并激活可用数据库。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Component
 @RequiredArgsConstructor
 class WorkspaceDatabase {
+    /** 规划空间中 SQLite 主数据库的文件名。 */
     static final String DATABASE_NAME = "planloom.db";
+    /** 当前应用可直接接入的数据库结构版本。 */
     static final String SCHEMA_VERSION = "1";
     private final RoutingDataSource routing;
     private final PlatformTransactionManager transactions;
@@ -46,6 +54,12 @@ class WorkspaceDatabase {
     private final RepetitionSettingService repetition;
     private final SnapshotStateService snapshot;
 
+    /**
+     * 规划空间数据库的只读检查结果，含名称、使用时间与结构兼容性。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     record Inspection(String name, long completedAt, Long lastUsedAt, String version, SchemaCompatibility compatibility) {}
 
     Inspection inspect(Path file) throws SQLException {

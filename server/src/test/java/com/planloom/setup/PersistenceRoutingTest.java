@@ -37,6 +37,12 @@ import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 以真实 SQLite 验证读写事务路由、写锁竞争和连接池恢复。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @SpringBootTest
 @ActiveProfiles("test")
 class PersistenceRoutingTest {
@@ -190,8 +196,21 @@ class PersistenceRoutingTest {
         return -1;
     }
 
+    /**
+     * 允许抛出 SQLException 的 JDBC 写操作，用于在指定连接上制造或观测写锁竞争。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     @FunctionalInterface
     private interface SqlAction {
+        /**
+         * 在传入的连接上执行一次测试写操作。
+         *
+         * @param connection 用于执行写入的 JDBC 连接
+         * @return 写操作影响的行数
+         * @throws SQLException JDBC 写入失败时
+         */
         int execute(Connection connection) throws SQLException;
     }
 }

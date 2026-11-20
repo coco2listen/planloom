@@ -7,6 +7,8 @@ package com.planloom.settings.model.enums;
  * @since 2026-11-20
  */
 public enum BusinessDayChangeDelayReason {
+    /** 当前业务日已开始，最早从下一业务日期生效。 */
     CURRENT_DAY_STARTED,
+    /** 已有固化日期，生效日需延后到最后一个固化日期之后。 */
     BUSINESS_DAY_FIXED
 }

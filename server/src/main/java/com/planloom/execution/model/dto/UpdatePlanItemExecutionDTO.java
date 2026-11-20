@@ -9,6 +9,12 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
+/**
+ * 按基准版本局部修改计划项执行反馈的请求。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record UpdatePlanItemExecutionDTO(

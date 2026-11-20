@@ -10,6 +10,12 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
+/**
+ * 在已有正式计划中新增计划项的请求。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record CreatePlanItemDTO(

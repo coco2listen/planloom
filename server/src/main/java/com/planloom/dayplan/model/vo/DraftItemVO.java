@@ -11,6 +11,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
 
+/**
+ * 草稿计划项的排程内容、AI 理由及审核差异。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record DraftItemVO(
     @NotNull @Valid ActivityTagRefVO activityTag,
     List<@Valid DraftAdjudicationVO> adjudications,

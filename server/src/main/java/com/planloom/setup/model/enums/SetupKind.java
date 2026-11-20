@@ -7,6 +7,8 @@ package com.planloom.setup.model.enums;
  * @since 2026-11-20
  */
 public enum SetupKind {
+    /** 创建新的规划空间。 */
     CREATE,
+    /** 升级已有规划空间。 */
     UPGRADE_EXISTING
 }

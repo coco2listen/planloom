@@ -8,6 +8,12 @@ import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 记录实际执行的时间范围、归属、版本和作废状态。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 public class ExecutionSegment {

@@ -6,6 +6,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * 正式计划项在相邻版本间的时段差异及当前标题。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record PlanVersionChangeVO(
     @Valid TimeRange after,
     @Valid TimeRange before,

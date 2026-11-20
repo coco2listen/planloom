@@ -7,6 +7,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * 正式计划指定版本中的计划项完整内容。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record PlanVersionItemVO(
     @NotNull @Valid ActivityTagRefVO activityTag,
     @NotNull @Valid PlanItemKind kind,

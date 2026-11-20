@@ -12,6 +12,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
 
+/**
+ * 正式计划项的计划层内容、执行层现状和操作提示。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record DayPlanItemVO(
     @NotNull @Valid ActivityTagRefVO activityTag,
     @JsonInclude(JsonInclude.Include.ALWAYS) String aiReason,
