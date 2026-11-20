@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Planloom API
-  version: 1.1.0
+  version: 1.2.0
   summary: Planloom 本机服务的唯一权威契约（已冻结）
   description: |
     Planloom 本机服务的 HTTP 契约，供 Web、Spring Boot 与 MCP 共同生成代码与校验（ADR 0006）。
@@ -7175,8 +7175,12 @@ paths:
       tags:
       - schedule
       operationId: getEffectiveSchedule
-      summary: 读取有效作息与可分配预算
-      description: Effective schedule and allocatable budget per business date, inclusive from..to, at most 31 business dates (e.g. 11-01..12-01). Missing bound, bad format, from after to or a longer range is 400. Unpinned dates use the configuration history without writing (ADR 0001).
+      summary: 读取有效作息、可分配预算与当前作息设置
+      description: >-
+        Effective schedule and allocatable budget per business date, inclusive from..to, at most 31 business dates (e.g. 11-01..12-01).
+        Missing bound, bad format, from after to or a longer range is 400. Unpinned dates use the configuration history without writing (ADR 0001).
+        Return the current global schedule settings once, from the same read snapshot as the requested days.
+        The requested dates, including past dates and days without a configured schedule, do not change which settings are returned.
       x-mcp-tool: get_effective_schedule
       security:
       - {}
@@ -18342,11 +18346,25 @@ components:
       type: object
       required:
       - days
+      - focusMinutes
+      - restMinutes
+      - researchAdviceEnabled
       properties:
         days:
           type: array
           items:
             $ref: '#/components/schemas/EffectiveScheduleDayVO'
+        focusMinutes:
+          type: integer
+          minimum: 1
+          description: Current default focus duration in minutes for task plan items. Initialized to 50.
+        restMinutes:
+          type: integer
+          minimum: 0
+          description: Current required rest duration in minutes between adjacent task plan items. Initialized to 10.
+        researchAdviceEnabled:
+          type: boolean
+          description: Whether Plan Tomorrow may propose research-based advice. Initialized to false. The user still decides whether to adopt the advice.
     ScheduleExceptionVO:
       type: object
       required:
