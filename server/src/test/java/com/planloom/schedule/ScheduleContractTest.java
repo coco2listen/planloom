@@ -242,6 +242,47 @@ class ScheduleContractTest {
     }
 
     @Test
+    void schedulePatchesRetainOmittedFieldsAndRejectExplicitNull() throws Exception {
+        initialize();
+        Observation created = request(write(post(TAGS), "patch-baseline-tag", """
+                {"name":"散步","category":"LIFE","colorKey":"exercise","includeInPlan":true}
+                """));
+        String tag = TAGS + "/" + created.data().path("activityTagId").asString();
+        Observation updatedTag = request(write(patch(tag), "patch-omit-tag", """
+                {"baseVersion":0,"includeInPlan":false}
+                """));
+        Observation nullTag = request(write(patch(tag), "patch-null-tag", """
+                {"baseVersion":1,"name":null,"includeInPlan":true}
+                """));
+        String settings = "/api/schedule/settings";
+        Observation updatedSettings = request(write(patch(settings), "patch-omit-settings", """
+                {"baseVersion":0,"focusMinutes":40}
+                """));
+        Observation nullSettings = request(write(patch(settings), "patch-null-settings", """
+                {"baseVersion":1,"restMinutes":null,"focusMinutes":45}
+                """));
+        assertThat("""
+                tag: %d name=%s color=%s include=%b
+                tag null: %d %s %s
+                settings: %d focus=%d rest=%d advice=%b
+                settings null: %d %s %s
+                """.formatted(
+                updatedTag.status(), updatedTag.data().path("name").asString(),
+                updatedTag.data().path("colorKey").asString(), updatedTag.data().path("includeInPlan").asBoolean(),
+                nullTag.status(), nullTag.code(), nullTag.body().path("fieldErrors"),
+                updatedSettings.status(), updatedSettings.data().path("focusMinutes").asInt(),
+                updatedSettings.data().path("restMinutes").asInt(),
+                updatedSettings.data().path("researchAdviceEnabled").asBoolean(),
+                nullSettings.status(), nullSettings.code(), nullSettings.body().path("fieldErrors")))
+                .isEqualTo("""
+                        tag: 200 name=散步 color=exercise include=false
+                        tag null: 400 VALIDATION_FAILED [{"field":"name","message":"不允许为 null"}]
+                        settings: 200 focus=40 rest=10 advice=false
+                        settings null: 400 VALIDATION_FAILED [{"field":"restMinutes","message":"不允许为 null"}]
+                        """);
+    }
+
+    @Test
     void repeatedWallTimeAndFixedTomorrowControlBoundaryChanges() throws Exception {
         clock("2026-10-30T12:00:00Z");
         initialize();
