@@ -1,6 +1,6 @@
 # 前后端代码与接口契约解耦及代码规范整改
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
