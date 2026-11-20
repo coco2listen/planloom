@@ -25,6 +25,8 @@ import com.planloom.execution.model.entity.UnplannedActivity;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.generated.model.*;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Clock;
@@ -824,7 +826,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 date,
                 activity.getVersion(),
                 activity.getName(),
-                tag,
+                generatedTagReference(tag),
                 records.stream().map(segment -> segmentView(segment, activity.getName())).toList(),
                 actualSeconds(records),
                 null,
@@ -835,6 +837,11 @@ public class ExecutionServiceImpl implements ExecutionService {
                 blocked);
         result.note(noteView(activity.getNote(), activity.getNoteVoidedAt()));
         return result;
+    }
+
+    private static com.planloom.generated.model.ActivityTagRefVO generatedTagReference(ActivityTagRefVO tag) {
+        return new com.planloom.generated.model.ActivityTagRefVO(tag.activityTagId(), tag.name(),
+                ActivityTagCategory.valueOf(tag.category().name()), tag.builtinCode(), tag.colorKey());
     }
 
     private static ExecutionNoteVO noteView(String note, Long voidedAt) {
@@ -885,7 +892,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (field.equals("activityTagId") && value instanceof String id) {
             ActivityTagRefVO tag = schedule.tagRef(id);
             return new FieldValue(FieldValueType.REFERENCE)
-                    .setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG, id, tag.getName(), false));
+                    .setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG, id, tag.name(), false));
         }
         return switch (value) {
             case null -> null;
@@ -901,8 +908,8 @@ public class ExecutionServiceImpl implements ExecutionService {
     private Long enabledTag(String id) {
         try {
             ActivityTagVO tag = schedule.tag(id);
-            if (tag.getDisabledAt().orElse(null) == null) {
-                return Long.valueOf(tag.getActivityTagId());
+            if (tag.disabledAt() == null) {
+                return Long.valueOf(tag.activityTagId());
             }
         } catch (NumberFormatException invalidId) {
             throw unavailableTag();

@@ -35,6 +35,11 @@ import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.generated.model.*;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.schedule.model.enums.ActivityTagCategory;
+import com.planloom.schedule.model.enums.ColorKey;
+import com.planloom.schedule.model.vo.ActivityTagVO;
+import com.planloom.schedule.model.vo.EffectiveScheduleDayVO;
+import com.planloom.schedule.model.vo.EffectiveSlotVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.model.enums.DayRelation;
 import com.planloom.settings.model.vo.BusinessDayVO;
@@ -113,7 +118,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 counts.getOrDefault(ExecutionStatus.INCOMPLETE, 0),
                 views.size(),
                 views.size());
-        com.planloom.generated.model.BusinessDayVO responseDay = generatedBusinessDay(day, effective.getConfigured());
+        com.planloom.generated.model.BusinessDayVO responseDay = generatedBusinessDay(day, effective.configured());
         if (mcp) {
             responseDay.allowedActions(List.of()).blockedActions(List.of());
         } else if (plan != null && !responseDay.getPlanLayerFrozen()
@@ -122,9 +127,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             responseDay.blockedActions(responseDay.getBlockedActions().stream()
                     .filter(action -> action.getAction() != DayAction.CREATE_PLAN_ITEM).toList());
         }
-        List<ScheduleTrackSegmentVO> track = effective.getSlots().stream().map(slot -> new ScheduleTrackSegmentVO()
-                .activityTag(slot.getActivityTag()).timeRange(slot.getTimeRange())
-                .activityName(slot.getActivityName().orElse(null)).fixedOccupation(slot.getFixedOccupied())).toList();
+        List<ScheduleTrackSegmentVO> track = effective.slots().stream().map(slot -> new ScheduleTrackSegmentVO()
+                .activityTag(generatedTagReference(slot.activityTag())).timeRange(generatedTimeRange(slot.timeRange()))
+                .activityName(slot.activityName()).fixedOccupation(slot.fixedOccupied())).toList();
         DayPlanVO view = new DayPlanVO(
                 responseDay,
                 track,
@@ -270,8 +275,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             throw conflicts(HttpStatus.UNPROCESSABLE_ENTITY, SCHEDULING_CONFLICTS, conflicts);
         }
         long operationId = audit.operation(operation, true, now);
-        CapacityStatus capacity = effective.getConfigured() ? CapacityStatus.CONFIGURED : CapacityStatus.SCHEDULE_NOT_CONFIGURED;
-        Integer allocatable = effective.getBudget().getAllocatableMinutes().orElse(null);
+        CapacityStatus capacity = effective.configured() ? CapacityStatus.CONFIGURED : CapacityStatus.SCHEDULE_NOT_CONFIGURED;
+        Integer allocatable = effective.budget().allocatableMinutes();
         long revision = nextId();
         int revisionNo = current == null ? 1 : Math.toIntExact(current.getVersion() + 2);
         if (current != null) {
@@ -438,7 +443,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         Draft draft = active(id, request.getBaseDraftVersion());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(LocalDate.parse(draft.getBusinessDate()));
-        if (!effective.getConfigured()) {
+        if (!effective.configured()) {
             throw error(HttpStatus.CONFLICT, SCHEDULE_NOT_CONFIGURED, "请先配置作息");
         }
         if (mapper.plan(draft.getBusinessDate()) != null) {
@@ -765,7 +770,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             } else {
                 allowed.add(DraftAction.CREATE_ITEM);
                 allowed.add(DraftAction.REJECT);
-                if (!effective.getConfigured()) {
+                if (!effective.configured()) {
                     blocked.add(new DraftBlockedActionVO(DraftAction.PUBLISH, DraftBlockReason.SCHEDULE_NOT_CONFIGURED));
                 } else if (!conflicts.isEmpty()) {
                     blocked.add(new DraftBlockedActionVO(DraftAction.PUBLISH, DraftBlockReason.UNRESOLVED_CONFLICTS));
@@ -780,10 +785,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<DraftItemVO> views = items.stream().map(item -> draftItem(item, tags, itemActions)).toList();
         DraftVO view = new DraftVO(
                 text(draft.getId()),
-                effective.getBusinessDate(),
+                effective.businessDate(),
                 draft.getVersion(),
                 expired,
-                effective.getConfigured(),
+                effective.configured(),
                 views,
                 conflicts,
                 allowed,
@@ -1184,9 +1189,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (item == null) {
             return null;
         }
-        ActivityTagRefVO tag = schedule.tagRef(text(item.activityTagId()));
+        com.planloom.schedule.model.vo.ActivityTagRefVO tag = schedule.tagRef(text(item.activityTagId()));
         return new FieldValue(FieldValueType.REFERENCE).setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
-                tag.getActivityTagId(), tag.getName(), false));
+                tag.activityTagId(), tag.name(), false));
     }
 
     private static FieldValue timeField(Item item) {
@@ -1224,32 +1229,33 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
             active.add(item);
             ActivityTagVO tag = tags.get(item.activityTagId());
-            boolean tagEligible = tag != null && tag.getDisabledAt().orElse(null) == null && tag.getIncludeInPlan();
-            if (scheduleDay.getConfigured() && tagEligible && matchingSlot(
+            boolean tagEligible = tag != null && tag.disabledAt() == null && tag.includeInPlan();
+            if (scheduleDay.configured() && tagEligible && matchingSlot(
                     scheduleDay,
                     item.activityTagId(),
                     range(item)) != null) {
                 continue;
             }
-            EffectiveSlotVO conflictingSlot = scheduleDay.getSlots().stream()
-                    .filter(slot -> !slot.getActivityTag().getActivityTagId().equals(text(item.activityTagId())))
-                    .filter(slot -> millis(slot.getTimeRange().getEndAt()) > item.startAt()
-                            && millis(slot.getTimeRange().getStartAt()) < item.endAt())
-                    .filter(slot -> slot.getFixedOccupied() || slot.getActivityTag().getCategory() == ActivityTagCategory.LIFE)
+            EffectiveSlotVO conflictingSlot = scheduleDay.slots().stream()
+                    .filter(slot -> !slot.activityTag().activityTagId().equals(text(item.activityTagId())))
+                    .filter(slot -> millis(slot.timeRange().endAt()) > item.startAt()
+                            && millis(slot.timeRange().startAt()) < item.endAt())
+                    .filter(slot -> slot.fixedOccupied() || slot.activityTag().category() == ActivityTagCategory.LIFE)
                     .findFirst().orElse(null);
             if (conflictingSlot != null) {
-                SchedulingConflictType type = conflictingSlot.getFixedOccupied() ? SchedulingConflictType.FIXED_OCCUPATION
+                SchedulingConflictType type = conflictingSlot.fixedOccupied() ? SchedulingConflictType.FIXED_OCCUPATION
                         : SchedulingConflictType.SLEEP_OR_FREE_TIME;
                 result.add(new SchedulingConflictVO(type, List.of(text(item.planItemId())), at(item.startAt()))
-                        .occupation(new OccupationConflictDetailVO(conflictingSlot.getActivityTag(),
-                                conflictingSlot.getActivityName().orElse(null), conflictingSlot.getTimeRange())));
+                        .occupation(new OccupationConflictDetailVO(
+                                generatedTagReference(conflictingSlot.activityTag()),
+                                conflictingSlot.activityName(), generatedTimeRange(conflictingSlot.timeRange()))));
             } else {
                 result.add(new SchedulingConflictVO(SchedulingConflictType.CAPACITY_EXCEEDED,
                         List.of(text(item.planItemId())), at(item.startAt())).capacity(
                         new CapacityConflictDetailVO(
                                 minutes(item),
-                                scheduleDay.getConfigured() ? 0 : null,
-                                !scheduleDay.getConfigured())));
+                                scheduleDay.configured() ? 0 : null,
+                                !scheduleDay.configured())));
             }
         }
         return result;
@@ -1269,7 +1275,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         TimeRange range = resolve(input, day);
         return new Item(
                 id,
-                id(tag.getActivityTagId()),
+                id(tag.activityTagId()),
                 millis(range.getStartAt()),
                 millis(range.getEndAt()),
                 lifeTitle(tag, range, effective),
@@ -1290,24 +1296,24 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static ActivityTagVO availableTag(ActivityTagVO tag) {
-        if (tag == null || tag.getCategory() != ActivityTagCategory.LIFE || !tag.getIncludeInPlan()
-                || tag.getDisabledAt().orElse(null) != null) {
+        if (tag == null || tag.category() != ActivityTagCategory.LIFE || !tag.includeInPlan()
+                || tag.disabledAt() != null) {
             throw error(HttpStatus.UNPROCESSABLE_ENTITY, ACTIVITY_TAG_UNAVAILABLE, "活动标签不可用于生活计划");
         }
         return tag;
     }
 
     private static String lifeTitle(ActivityTagVO tag, TimeRange range, EffectiveScheduleDayVO effective) {
-        EffectiveSlotVO slot = matchingSlot(effective, id(tag.getActivityTagId()), range);
-        return slot == null || slot.getActivityName().orElse(null) == null ? tag.getName() : slot.getActivityName().orElseThrow();
+        EffectiveSlotVO slot = matchingSlot(effective, id(tag.activityTagId()), range);
+        return slot == null || slot.activityName() == null ? tag.name() : slot.activityName();
     }
 
     private static EffectiveSlotVO matchingSlot(EffectiveScheduleDayVO effective, long tag, TimeRange time) {
         Instant start = time.getStartAt().toInstant();
         Instant end = time.getEndAt().toInstant();
-        return effective.getSlots().stream().filter(slot -> slot.getActivityTag().getActivityTagId().equals(text(tag)))
-                .filter(slot -> !slot.getTimeRange().getStartAt().toInstant().isAfter(start)
-                        && !slot.getTimeRange().getEndAt().toInstant().isBefore(end))
+        return effective.slots().stream().filter(slot -> slot.activityTag().activityTagId().equals(text(tag)))
+                .filter(slot -> !slot.timeRange().startAt().toInstant().isAfter(start)
+                        && !slot.timeRange().endAt().toInstant().isBefore(end))
                 .findFirst().orElse(null);
     }
 
@@ -1332,10 +1338,21 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static Function<Long, ActivityTagRefVO> references(Map<Long, ActivityTagVO> tags) {
         return id -> {
             ActivityTagVO tag = tags.get(id);
-            ColorKey color = tag.getColorKey().orElse(null);
-            return new ActivityTagRefVO(tag.getActivityTagId(), tag.getName(), tag.getCategory(),
-                    tag.getBuiltinCode().orElse(null), color == null ? null : color.getValue());
+            ColorKey color = tag.colorKey();
+            return new ActivityTagRefVO(tag.activityTagId(), tag.name(),
+                    com.planloom.generated.model.ActivityTagCategory.valueOf(tag.category().name()),
+                    tag.builtinCode(), color == null ? null : color.wireValue());
         };
+    }
+
+    private static ActivityTagRefVO generatedTagReference(com.planloom.schedule.model.vo.ActivityTagRefVO tag) {
+        return new ActivityTagRefVO(tag.activityTagId(), tag.name(),
+                com.planloom.generated.model.ActivityTagCategory.valueOf(tag.category().name()),
+                tag.builtinCode(), tag.colorKey());
+    }
+
+    private static TimeRange generatedTimeRange(com.planloom.common.model.enums.TimeRange range) {
+        return new TimeRange(range.startAt(), range.endAt());
     }
 
     private static CapacitySnapshotVO capacity(Revision revision) {

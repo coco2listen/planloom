@@ -1,6 +1,6 @@
 package com.planloom.repetition.service.impl;
 
-import com.planloom.generated.model.RepetitionSettingsVO;
+import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import com.planloom.repetition.mapper.RepetitionSettingMapper;
 import com.planloom.repetition.model.entity.RepetitionSetting;
 import com.planloom.repetition.service.RepetitionSettingService;

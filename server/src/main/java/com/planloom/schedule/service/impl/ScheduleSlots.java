@@ -3,14 +3,14 @@ package com.planloom.schedule.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.generated.model.ActivityTagCategory;
-import com.planloom.generated.model.ActivityTagRefVO;
-import com.planloom.generated.model.CoverageIssueKind;
-import com.planloom.generated.model.CoverageIssueVO;
-import com.planloom.generated.model.CoverageVO;
-import com.planloom.generated.model.EffectiveSlotVO;
-import com.planloom.generated.model.TimeRange;
-import com.planloom.generated.model.WeekTemplateSlotVO;
+import com.planloom.schedule.model.enums.ActivityTagCategory;
+import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import com.planloom.schedule.model.enums.CoverageIssueKind;
+import com.planloom.schedule.model.vo.CoverageIssueVO;
+import com.planloom.schedule.model.vo.CoverageVO;
+import com.planloom.schedule.model.vo.EffectiveSlotVO;
+import com.planloom.common.model.enums.TimeRange;
+import com.planloom.schedule.model.vo.WeekTemplateSlotVO;
 import com.planloom.schedule.model.entity.ScheduleExceptionSlot;
 import com.planloom.schedule.model.entity.WeekTemplateSlot;
 import com.planloom.settings.model.enums.BusinessDayExceptionIssueKind;
@@ -137,7 +137,7 @@ class ScheduleSlots {
                 }
             }
         }
-        return resolved.stream().sorted(Comparator.comparing(slot -> slot.getTimeRange().getStartAt().toInstant())).toList();
+        return resolved.stream().sorted(Comparator.comparing(slot -> slot.timeRange().startAt().toInstant())).toList();
     }
 
     CoverageVO coverage(List<WeekTemplateSlot> slots) {
@@ -160,7 +160,7 @@ class ScheduleSlots {
             }
             if (kind != 0) {
                 issues.add(new CoverageIssueVO(kind < 0 ? CoverageIssueKind.GAP : CoverageIssueKind.OVERLAP,
-                        clockTime(start), clockTime(position)).weekday(start / DAY + 1));
+                        clockTime(start), clockTime(position), start / DAY + 1, null));
             }
         }
         return new CoverageVO(issues.isEmpty(), issues);
@@ -186,7 +186,7 @@ class ScheduleSlots {
     }
 
     static boolean allocatable(ActivityTagRefVO tag, boolean fixed) {
-        return tag.getCategory() == ActivityTagCategory.TASK && !fixed;
+        return tag.category() == ActivityTagCategory.TASK && !fixed;
     }
 
     private static Instant templateEndpoint(LocalDateTime time, ZoneId zone) {
