@@ -5,11 +5,15 @@ import { useForm } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
 import {
-  getGetBusinessDaySettingsQueryKey, previewBusinessDayChange,
-  updateBusinessDaySettings, useGetBusinessDaySettings, useGetHealth, useGetPlanningSpace,
-} from '../../../api/generated/endpoints';
-import { PreviewBusinessDayChangeBody, UpdateBusinessDaySettingsBody } from '../../../api/generated/validation';
-import type { BusinessDaySettingsVO, BusinessDayChangeBlockReason, LocalPath, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO } from '../../../api/generated/model';
+  businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
+} from '../api/settings';
+import { useGetHealth } from '../api/health';
+import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
+import type {
+  BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
+} from '../types/settings';
+import { useGetPlanningSpace } from '../../setup/api/setup';
+import type { LocalPath } from '../../setup/types/setup';
 import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -138,7 +142,7 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
   canChange: boolean; current: BusinessDaySettingsVO['current']; close: () => void; saved: () => void; readLatest: () => Promise<unknown>;
 }) {
   const fields = useForm<PreviewBusinessDayChangeDTO>({
-    resolver: zodResolver(PreviewBusinessDayChangeBody),
+    resolver: zodResolver(previewBusinessDayChangeSchema),
     defaultValues: { boundaryTime: current.boundaryTime, zoneId: current.zoneId },
   });
   const { boundaryTime, zoneId } = fields.watch();
@@ -148,10 +152,10 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
   const preview = useMutation({ mutationFn: (payload: PreviewBusinessDayChangeDTO) => previewBusinessDayChange(payload) });
   const confirm = useMutation({
     mutationFn: (payload: UpdateBusinessDaySettingsDTO) =>
-      updateBusinessDaySettings(UpdateBusinessDaySettingsBody.parse(payload), key.headers(payload)),
+      updateBusinessDaySettings(updateBusinessDaySettingsSchema.parse(payload), key.headers(payload).headers),
     onSuccess: async (response) => {
-      queryClient.setQueryData(getGetBusinessDaySettingsQueryKey(), response);
-      await queryClient.invalidateQueries({ queryKey: getGetBusinessDaySettingsQueryKey() });
+      queryClient.setQueryData(businessDaySettingsQueryKey, response);
+      await queryClient.invalidateQueries({ queryKey: businessDaySettingsQueryKey });
       saved();
     },
     onError: (error) => {
