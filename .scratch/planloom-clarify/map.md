@@ -88,6 +88,9 @@ Labels: wayfinder:map
 - [冻结契约变更：设计缺口补画提出的修订](issues/55-contract-change-from-gap-fill.md)：历史归属更正预览返回业务日期区间与原目标、新目标，新目标可空；两张待确认变更画板定稿，契约冻结为 `1.1.0`。
 - [冻结契约变更：明日规划读取作息设置](issues/56-contract-schedule-planning-settings.md)：现有 `get_effective_schedule` 返回当前专注、休息和研究建议设置，契约冻结为 `1.2.0`，Plan Tomorrow 新增开关关闭与开启两条评估场景。
 - [Skill 草稿与评估用例](issues/21-skill-drafts.md)：定稿 Goal Planning、Plan Tomorrow 与内部 Review Scheduler，以及 46 个 Codex 评估用例；明日规划读取契约 `1.2.0` 的作息设置，真实执行交实现阶段验收。
+- [自主实现规则与交付切片](issues/22-afk-rules-and-slices.md)：定稿冻结契约缺陷上报、视觉与主题校验、Codex 审批，以及五个集成交付切片和测试 seam 初案。需求澄清完成，交 `/to-spec` 细化。
+
+- [全站文案与布局精简](issues/57-frontend-copy-and-layout-refinement.md#answer)已由[全站重审第 07 票](../planloom-figma-ia/issues/07-verification-and-handoff.md#answer)接续定稿。正式设计共 420 张画板，双视口默认导出 28 张；各页当前信息层级、设置四分类及实现入口见[正式验收](../planloom-figma-ia/assets/acceptance.md#正式定稿与复验)。
 
 ## Not yet specified
 

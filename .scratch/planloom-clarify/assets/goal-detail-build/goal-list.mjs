@@ -63,9 +63,9 @@ function header() {
     'List page header',
     { gap: 16, pl: 4, items: 'end' },
     Frame(
-      { name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
+      { name: 'Title', flex: 'row', gap: 16, items: 'center', w: 'fill', h: 'hug' },
       T('目标', { size: '3xl', weight: 600, name: 'Page title' }),
-      T('目标由 Goal Planning 对话创建与维护；这里查看进度、处理待确认提议。', { size: 'sm', color: 'muted-foreground', name: 'Page note' }),
+      T('创建目标请前往 Goal Planning。', { size: 'sm', color: 'muted-foreground', name: 'Page note' }),
     ),
   )
 }
@@ -87,7 +87,7 @@ export function goalList({ width, height, name, st = {} }) {
   const goals = st.goals ?? GOALS
   return Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
-    Inst('Shell/TopBar', { Page: 'goals', Connection: st.connection ?? 'Connected', GoalCount: 'Shown', w: 'fill' }),
+    Inst('Shell/TopBar', { Page: 'goals', Connection: st.connection ?? 'Connected', GoalCount: st.emptyLibrary ? 'Hidden' : 'Shown', w: 'fill' }),
     Frame(
       { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
       header(),
@@ -105,7 +105,7 @@ export function goalList({ width, height, name, st = {} }) {
       ),
     ),
     st.toast ? Frame({ name: 'Toast layer', position: 'absolute', x: 0, y: 64, w: width, h: 40, flex: 'row', justify: 'center' }, st.toast) : null,
-    st.popover ? Frame({ name: 'Popover layer', position: 'absolute', x: st.popover.x, y: FILTER_TOP + 32 + POPOVER_GAP, w: 'hug', h: 'hug', flex: 'col' }, st.popover.content) : null,
+    st.popover ? Frame({ name: 'Popover layer', position: 'absolute', x: st.sortOpen ? width - 32 - OPTION_W : st.popover.x, y: FILTER_TOP + 32 + POPOVER_GAP, w: 'hug', h: 'hug', flex: 'col' }, st.popover.content) : null,
     st.overlay ? overlay(width, height, st.overlay) : null,
   )
 }
@@ -162,16 +162,16 @@ const VARIANT_LIST = [
   ['筛选浮层 优先级', { filters: { open: '优先级' }, popover: { x: PRIORITY_X, content: optionsBox('优先级', 'Multi', [['高'], ['中', false, 'Hover'], ['低']]) } }],
   ['筛选浮层 截止', { filters: { open: '截止' }, popover: { x: DEADLINE_X, content: optionsBox('截止', 'Single', [['不限'], ['已逾期'], ['7 天内到期'], ['无截止'], ['自定义区间']], caption('7 天内到期：含今天在内的连续 7 个业务日期，不含已逾期。')) } }],
   ['截止 自定义区间', { filters: { f: { ...DEFAULT_F, 截止: '11月16日–12月31日' }, open: '截止' }, goals: [G_['数据库专项']], count: '共 1 个', popover: { x: DEADLINE_X, content: optionsBox('截止', 'Single', [['不限'], ['已逾期'], ['7 天内到期'], ['无截止'], ['自定义区间', true]], input('Date', '2026-11-16'), input('Date', '2026-12-31', 'Focus'), caption('两个日期都填写后生效，包含首尾两天；无截止的目标不在结果中。')) } }],
-  ['排序菜单', { sortOpen: true, popover: { x: 1440 - 32 - OPTION_W, content: optionsBox('排序', 'Single', SORTS.map((l, i) => [l, i === 0, i === 2 ? 'Hover' : 'Default']), caption('同优先级按截止近到远、无截止在后，最后按目标 ID 稳定排序；缺少排序字段的目标排在最后。')) } }],
+  ['排序菜单', { sortOpen: true, popover: { content: optionsBox('排序', 'Single', SORTS.map((l, i) => [l, i === 0, i === 2 ? 'Hover' : 'Default']), caption('同优先级按截止近到远、无截止在后，最后按目标 ID 稳定排序；缺少排序字段的目标排在最后。')) } }],
   ['多条件筛选 换行', { width: 1366, height: 768, filters: { f: MULTI_F, archived: true }, goals: MULTI_GOALS, count: `共 ${MULTI_GOALS.length} 个` }],
   ['包含已归档', { filters: { f: { 状态: '已完成、已取消' }, archived: true }, goals: ARCHIVED, count: `共 ${ARCHIVED.length} 个` }],
   ['清除筛选后 全部未归档目标', { filters: { f: {} }, clear: false, goals: ALL, count: `共 ${ALL.length} 个` }],
   ['筛选无结果', { filters: { f: { ...DEFAULT_F, 优先级: '低' } }, count: '共 0 个', table: emptyTable('没有符合筛选条件的目标', '已归档的目标不在结果中；可以调整或清除筛选条件。', btn('Secondary', '清除筛选')) }],
-  ['没有任何目标', { count: '共 0 个', table: emptyTable('还没有目标', '目标由 Goal Planning 对话创建并维护；创建后会出现在这里。') }],
+  ['没有任何目标', { emptyLibrary: true, count: '共 0 个', table: emptyTable('还没有目标', '目标由 Goal Planning 对话创建并维护；创建后会出现在这里。') }],
   ['加载中', { count: '加载中…', table: loadingTable() }],
   ['服务不可用', { connection: 'Unavailable', offline: true, filters: { offline: true }, banner: alert('Danger', '无法连接本地服务。以下列表可能已过期，筛选与排序已暂停；连接恢复后会重新读取。') }],
   ['搜索命中', { search: 'Java', searchFocus: true, goals: [G_['Java 后端']], count: '共 1 个' }],
-  ['搜索无结果', { search: '区块链', searchFocus: true, count: '共 0 个', table: emptyTable('没有符合搜索与筛选条件的目标', '可以换个关键词，或调整、清除筛选条件。', btn('Secondary', '清除筛选')) }],
+  ['搜索无结果', { search: '区块链', searchFocus: true, count: '共 0 个', table: emptyTable('没有符合搜索与筛选条件的目标', '可移除状态筛选，继续搜索「区块链」。', btn('Secondary', '移除状态筛选')) }],
 ]
 
 // ---------- 局部状态汇总板 ----------

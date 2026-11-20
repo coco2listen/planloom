@@ -1,0 +1,385 @@
+[
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 筛选浮层 目标",
+    "id": "0:4559",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/目标",
+        "rect": [
+          260,
+          176,
+          228,
+          189
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 排序菜单",
+    "id": "0:4800",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/排序",
+        "rect": [
+          1180,
+          176,
+          228,
+          239
+        ]
+      }
+    ],
+    "overflow": [
+      [
+        "期限（近到远）",
+        [
+          1216,
+          185,
+          180,
+          22
+        ]
+      ],
+      [
+        "优先级（高到低）",
+        [
+          1216,
+          217,
+          180,
+          22
+        ]
+      ],
+      [
+        "最近执行（新到旧）",
+        [
+          1216,
+          249,
+          180,
+          22
+        ]
+      ],
+      [
+        "最近更新（新到旧）",
+        [
+          1216,
+          281,
+          180,
+          22
+        ]
+      ],
+      [
+        "名称",
+        [
+          1216,
+          313,
+          180,
+          22
+        ]
+      ],
+      [
+        "期限相同按优先级，再按任务 ID 稳定排序；缺少排序字段（如无期限、从未执行）的任务排在最后。",
+        [
+          1192,
+          353,
+          204,
+          54
+        ]
+      ]
+    ],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 多条件筛选 换行",
+    "id": "0:5092",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 不可排程说明 悬停",
+    "id": "0:5178",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 包含已归档",
+    "id": "0:5465",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 清除筛选后 全部未归档任务",
+    "id": "0:5601",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 筛选无结果",
+    "id": "0:5957",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 没有任何任务",
+    "id": "0:5977",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 加载中",
+    "id": "0:5996",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 服务不可用",
+    "id": "0:6046",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 新建独立任务",
+    "id": "0:6332",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/新建独立任务",
+        "rect": [
+          403,
+          129,
+          560,
+          510
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "完成标准",
+        [
+          423,
+          435,
+          53,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 新建 校验错误",
+    "id": "0:6641",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/新建独立任务",
+        "rect": [
+          403,
+          105,
+          560,
+          558
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "完成标准",
+        [
+          423,
+          459,
+          53,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 新建 提交中",
+    "id": "0:6952",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/新建独立任务",
+        "rect": [
+          403,
+          129,
+          560,
+          510
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "完成标准",
+        [
+          423,
+          435,
+          53,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 新建 保存失败",
+    "id": "0:7261",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/新建独立任务",
+        "rect": [
+          403,
+          95,
+          560,
+          578
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "完成标准",
+        [
+          423,
+          469,
+          53,
+          20
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 新建成功 行高亮",
+    "id": "0:7570",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 新建成功 不在当前筛选",
+    "id": "0:7875",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 搜索命中",
+    "id": "0:8093",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 搜索无结果",
+    "id": "0:8164",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "task-list / 变体 / 有待确认变更",
+    "id": "0:8186",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  }
+]

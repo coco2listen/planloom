@@ -1,0 +1,379 @@
+{
+  "boards": [
+    {
+      "name": "day-plan / 变体 / 补充A 今天没有正式计划",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:132774",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-plan / 变体 / 补充B 未来日期有待审核草稿",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:132900",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-plan / 变体 / 作息未配置",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:133010",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-draft / 变体 / 冲突已解决 可以发布",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:133083",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-draft / 变体 / 发布时草稿版本已变化",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:133332",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Dialog/发布 11月17日 的草稿？",
+          "x": 423,
+          "y": 197,
+          "w": 520,
+          "h": 374
+        }
+      ]
+    },
+    {
+      "name": "day-draft / 变体 / 作息未配置",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:133583",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-draft / 变体 / 过期草稿只读",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:133718",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-review / 变体 / 没有正式计划",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:133975",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "day-review / 变体 / 确认复盘弹窗",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:134071",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Dialog/确认今日复盘？",
+          "x": 423,
+          "y": 171,
+          "w": 520,
+          "h": 426
+        }
+      ]
+    },
+    {
+      "name": "day-versions / 变体 / 过去业务日 含删除",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:134397",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/版本历史",
+          "x": 894,
+          "y": 176,
+          "w": 440,
+          "h": 441
+        }
+      ]
+    },
+    {
+      "name": "day-versions / 变体 / 版本很多 Body 滚动",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:134653",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/版本历史",
+          "x": 894,
+          "y": 176,
+          "w": 440,
+          "h": 576
+        }
+      ]
+    },
+    {
+      "name": "goal-detail / 变体 / 变更历史浮层",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:134911",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/变更历史",
+          "x": 914,
+          "y": 251,
+          "w": 420,
+          "h": 501
+        }
+      ]
+    },
+    {
+      "name": "goal-detail / 变体 / 补充A 目标完成确认",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135044",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Dialog/确认完成「Java 后端」？",
+          "x": 423,
+          "y": 156,
+          "w": 520,
+          "h": 456
+        }
+      ]
+    },
+    {
+      "name": "goal-list / 变体 / 没有任何目标",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135177",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "goal-list / 变体 / 排序菜单",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135196",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/排序",
+          "x": 1106,
+          "y": 176,
+          "w": 228,
+          "h": 239
+        }
+      ]
+    },
+    {
+      "name": "task-detail / 变体 / 待确认变更 历史归属更正",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135288",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "task-list / 变体 / 没有任何任务",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135556",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "task-list / 变体 / 排序菜单",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135575",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/排序",
+          "x": 1106,
+          "y": 176,
+          "w": 228,
+          "h": 239
+        }
+      ]
+    },
+    {
+      "name": "schedule / 变体 / 未配置",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:135867",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "schedule / 变体 / 保存生效预览",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:136369",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Dialog/保存作息修改",
+          "x": 403,
+          "y": 130,
+          "w": 560,
+          "h": 509
+        }
+      ]
+    },
+    {
+      "name": "rules / 变体 / 新规则提议 尚无规则",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:136935",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "rules / 变体 / 变更历史",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:137115",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/变更历史",
+          "x": 894,
+          "y": 107,
+          "w": 440,
+          "h": 645
+        }
+      ]
+    },
+    {
+      "name": "stats / 变体 / 空状态",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:137447",
+      "violations": [],
+      "overlays": []
+    },
+    {
+      "name": "stats / 变体 / 范围筛选",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:137675",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Popover/范围",
+          "x": 1090,
+          "y": 196,
+          "w": 228,
+          "h": 168
+        }
+      ]
+    },
+    {
+      "name": "setup / 变体 / 位置非空且不是规划空间",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:138108",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Content",
+          "x": 323,
+          "y": 63,
+          "w": 720,
+          "h": 643
+        }
+      ]
+    },
+    {
+      "name": "setup / 变体 / 数据库升级失败",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:138160",
+      "violations": [],
+      "overlays": [
+        {
+          "name": "Content",
+          "x": 323,
+          "y": 96,
+          "w": 720,
+          "h": 577
+        }
+      ]
+    },
+    {
+      "name": "snapshot / 变体 / 不包含备注与反馈",
+      "size": [
+        1366,
+        768
+      ],
+      "id": "0:138231",
+      "violations": [],
+      "overlays": []
+    }
+  ],
+  "bad": []
+}

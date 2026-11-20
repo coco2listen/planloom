@@ -174,7 +174,7 @@ function iconButton() {
           ),
         )
       }
-  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。ChevronLeft / ChevronRight / CalendarDays 用于日计划的日期切换与日期选择（Hover 120ms、Pressed 80ms）。Pencil / Trash 用于草稿计划项的编辑与删除。', Set('IconButton', { w: 1180 }, kids))
+  return section('IconButton', '图标按钮：Outline 32×32 用于页头，Plain 28×28 用于行内（更多、编辑、关闭）。图标 16px、Lucide 线性。ChevronLeft / ChevronRight / CalendarDays 用于日计划的日期切换与日期选择（Hover 120ms、Pressed 80ms）。Pencil / Trash 用于草稿计划项的编辑与删除。名称含动作与对象，键盘聚焦显示 Focus 轮廓。', Set('IconButton', { w: 1180 }, kids))
 }
 
 function badge() {
@@ -198,7 +198,7 @@ function badge() {
           ),
         )
       }
-  return section('Badge', '状态徽标与提示标签。Sm 用于列表与卡片内，Md 用于页头；列表类页面用 Soft、对象详情页页头用 Solid（状态徽标规范）。语义：Info 进行中，Success 已完成/已达成，Neutral 未开始/未达成/已取消，Warning 待确认与提醒，Danger 失效与错误。Solid 的 Info 与 Success 底色用同族 foreground 令牌，保证白字对比度不低于 4.5:1；其余 Solid 底色本身已够深。', Set('Badge', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '状态' }], w: 1180 }, kids))
+  return section('Badge', '状态徽标与提示标签。Sm 用于列表与卡片内，Md 用于页头；列表用 Soft，详情页头用 Solid，已取消统一用 Neutral Soft。语义：Info 进行中，Success 已完成/已达成，Neutral 未开始/未达成/已取消，Warning 已暂停、待确认与提醒，Danger 失效与错误。Solid 的 Info 与 Success 底色用同族 foreground 令牌，保证白字对比度不低于 4.5:1；其余 Solid 底色本身已够深。', Set('Badge', { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '状态' }], w: 1180 }, kids))
 }
 
 
@@ -220,7 +220,7 @@ function input() {
   for (const kind of ['Input', 'Textarea', 'Select', 'Date']) for (const [st, l] of Object.entries(look)) kids.push(field(kind, st, l))
   return section(
     'Field/Input',
-    '表单控件：文本框、多行文本、下拉选择、日期（日历弹层为 shadcn Calendar，中文、周一开始）。高 32，多行 80；Focus 为主色描边加外轮廓，Error 为危险色描边。占位文字用 subtle-foreground。',
+    '表单控件：文本框、多行文本、下拉选择、日期（日历弹层为 shadcn Calendar，中文、周一开始）。高 32，多行 80；Focus 为主色描边加外轮廓，Error 为危险色描边。输入提示用 muted-foreground，禁用文字用 subtle-foreground。',
     Set('Field/Input', { properties: [{ id: 'value', name: 'Value', type: 'TEXT', defaultValue: '值' }], w: 1400 }, kids),
   )
 }
@@ -322,7 +322,7 @@ function dialogConfirm() {
   const slot = (name, p) => Frame({ name, flex: p.flex, gap: p.gap, w: p.w, h: p.h ?? 'hug', items: p.items }, T('插槽', { size: 'sm', color: 'subtle-foreground', name: 'Placeholder' }))
   return section(
     'Dialog/Confirm',
-    '居中确认弹窗（业务状态变化、取消与删除、需要确认操作后果的场景）：白底、radius/lg、1px 边框、内边距 24、模块间距 16；标题 16 Semibold，说明 13，辅助 12；高度随内容。先放需要确认的核心事实（Dialog/Fact），再放风险与关联影响（Dialog/Group 分组清单）。页脚左侧为可选说明（如「确认后可以撤销」「取消后不可恢复」），右侧 Actions 插槽：普通确认 = Secondary + Primary，危险确认 = Secondary + DangerSolid，仅告知 = Primary。遮罩 color/overlay（10%）。交互：打开 180ms 淡入并上移 4px，关闭 140ms 淡出；Esc 关闭；焦点锁定在弹窗内，初始焦点放在安全操作（取消/返回），关闭后回到触发元素；提交中主按钮为 Loading 并阻止重复提交，只有成功后才关闭，失败时保留内容并在 Body 内显示 Alert；内容超过视口时限制最大高度，只滚动 Body，标题与页脚保持可见。表单类弹窗（成果证明记录、编辑里程碑）不套用本结构。OpenPencil 0.16.0 的 Behaviours/Preview 未验证，以上交互为设计说明。',
+    '居中确认弹窗（业务状态变化、取消与删除、需要确认操作后果的场景）：白底、radius/lg、1px 边框、内边距 24、模块间距 16；标题 16 Semibold，说明 13，辅助 12；高度随内容。先放需要确认的核心事实（Dialog/Fact），再放风险与关联影响（Dialog/Group 分组清单）。页脚左侧为可选说明（如「确认后可以撤销」「取消后不可恢复」），右侧 Actions 插槽：普通确认 = Secondary + Primary，危险确认 = Secondary + DangerSolid，仅告知 = Primary。遮罩 color/overlay（10%）。交互：打开 180ms 淡入并上移 4px，关闭 140ms 淡出；Esc 关闭；焦点锁定在弹窗内，初始焦点放在安全操作（取消/返回），关闭后回到触发元素；提交中主按钮为 Loading 并阻止重复提交，只有成功后才关闭，失败时保留内容并在 Body 内显示 Alert；内容超过视口时限制最大高度，只滚动 Body，标题与页脚保持可见。表单类弹窗（成果证明记录、编辑里程碑）不套用本结构。',
     Set(
       'Dialog/Confirm',
       {
@@ -559,7 +559,7 @@ function topBar() {
     for (const gc of ['Shown', 'Hidden']) kids.push(variant({ key: 'rules' }, ck, gc, 'Hidden'))
   // 「任务」待确认数量（pendingTaskChangeCount，历史归属更正）：只在 tasks 页已连接时表达显示态（其余页面沿用隐藏态，实现阶段按数量动态显示）
   kids.push(variant({ key: 'tasks' }, 'Connected', 'Shown', 'Shown', 'Shown'))
-  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount；嵌套实例的属性覆盖在 0.16.0 中不保存，只能做成变体）。「规则与决策」徽标在待确认数量为 0 时隐藏，数量含尚未创建规则的新规则提议，还没有任何规则时也照常显示（RulesCount=Hidden，只给 rules 页做变体；其余页面的既有变体均为显示态，实现阶段按数量动态隐藏，规则同 Nav/Item 的 ShowCount）。「任务」徽标为历史归属更正的待确认数量，为 0 时隐藏（TaskCount=Shown，只给 tasks 页做显示态变体；其余变体为隐藏态，实现阶段按数量动态显示）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
+  return section('Shell/TopBar', '全局顶栏：左品牌、居中导航（绝对定位 + 水平居中约束，导航中心即页面中心）、右侧连接状态与设置。变体 = 当前页面 × 连接状态 × 「目标」待确认数量是否显示（GoalCount）。「规则与决策」徽标在待确认数量为 0 时隐藏，数量含尚未创建规则的新规则提议，还没有任何规则时也照常显示（RulesCount=Hidden，只给 rules 页做变体；其余页面的既有变体均为显示态，实现阶段按数量动态隐藏，规则同 Nav/Item 的 ShowCount）。「任务」徽标为历史归属更正的待确认数量，为 0 时隐藏（TaskCount=Shown，只给 tasks 页做显示态变体；其余变体为隐藏态，实现阶段按数量动态显示）。settings 页没有主导航选中项，右侧「设置」以 accent 胶囊表示选中。', Set('Shell/TopBar', { flex: 'col' }, kids))
 }
 
 const PHASE_STATUS = {
@@ -698,7 +698,7 @@ function historyItem() {
 function disclosure() {
   return section(
     'Disclosure',
-    '折叠入口：「查看全部属性」与「收起」两态切换。',
+    '按需详情。Label 指明对象，Collapsed / Expanded 对应 aria-expanded；折叠后焦点留在触发按钮。',
     Set(
       'Disclosure',
       { properties: [{ id: 'label', name: 'Label', type: 'TEXT', defaultValue: '查看全部属性' }] },
@@ -848,7 +848,7 @@ function alertInline() {
 function tooltip() {
   return section(
     'Tooltip',
-    '悬停说明：白底、radius/md、1px border-strong，无阴影；标题 13 Medium，说明 12。悬停 300ms 后出现，120–160ms 淡入，移开即消失，不承载可点击内容。用法：① 缩略时间轴的计划项块与作息时段，内容为名称、时间区间与类型；过窄的块用透明命中区域扩大到至少 8px 高，命中区域不与相邻块重叠；定位放在时间轴卡片右侧（不压时间刻度、当前时刻线与被悬停的块），纵向停在被悬停块的上方，不遮住对应的列表行。② 时间轴固定占用块悬停，说明斜线纹理语义（「固定占用 · 来自作息，计划项不可占用」）；day-review 实际轨的计划外活动块悬停，说明「计划外活动 · 不改变正式计划」，放在块下缘之下 4px。③ task-list「不可排程」徽标悬停或键盘聚焦时显示后端给出的原因。④ 日计划右栏任务名称悬停显示「打开任务详情 / 整页打开，返回后恢复本日的选中项」，名称加下划线，点击整页进入任务详情；同一规则适用于 day-review 详情标题与计划外活动详情的「关联任务」名称（ticket 33，只以规则表达）。OpenPencil 0.16.0 的 Behaviours/Preview 未验证：悬停出现、同步高亮与命中区域只是设计说明，未做成可运行的原型交互。',
+    '悬停说明：白底、radius/md、1px border-strong，无阴影；标题 13 Medium，说明 12。悬停 300ms 后出现，120–160ms 淡入，移开即消失，不承载可点击内容。用法：① 缩略时间轴的计划项块与作息时段，内容为名称、时间区间与类型；过窄的块用透明命中区域扩大到至少 8px 高，命中区域不与相邻块重叠；定位放在时间轴卡片右侧（不压时间刻度、当前时刻线与被悬停的块），纵向停在被悬停块的上方，不遮住对应的列表行。② 时间轴固定占用块悬停，说明斜线纹理语义（「固定占用 · 来自作息，计划项不可占用」）；day-review 实际轨的计划外活动块悬停，说明「计划外活动 · 不改变正式计划」，放在块下缘之下 4px。③ task-list「不可排程」徽标悬停或键盘聚焦时显示后端给出的原因。④ 日计划右栏任务名称悬停显示「打开任务详情 / 整页打开，返回后恢复本日的选中项」，名称加下划线，点击整页进入任务详情；同一规则适用于 day-review 详情标题与计划外活动详情的「关联任务」名称（ticket 33，只以规则表达）。',
     Set(
       'Tooltip',
       { properties: [{ id: 'title', name: 'Title', type: 'TEXT', defaultValue: '标题' }, { id: 'meta', name: 'Meta', type: 'TEXT', defaultValue: '说明' }] },
@@ -1095,9 +1095,6 @@ const SECTION_TITLES = {
   todayPill: 'Pill/Today', toggleSwitch: 'Switch', diffMarker: 'Diff/Marker', filterButton: 'Filter/Button', menuOption: 'Menu/Option', toastAction: 'Toast/Action',
 }
 export const SECTIONS = [
-  ['tokens-color', colorTokens],
-  ['tokens-type', typeTokens],
-  ['tokens-shape', shapeTokens],
   ['button', button],
   ['icon-button', iconButton],
   ['badge', badge],
@@ -1136,5 +1133,8 @@ export const SECTIONS = [
   ['toast-action', toastAction],
   ['chart-legend', chartLegend],
   ['chart-tooltip', chartTooltip],
+  ['tokens-color', colorTokens],
+  ['tokens-type', typeTokens],
+  ['tokens-shape', shapeTokens],
 ]
 for (const [, fn] of SECTIONS) fn.sectionName = `Section/${SECTION_TITLES[fn.name]}`

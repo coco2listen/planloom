@@ -57,7 +57,7 @@ function summary() {
   const n = (k) => items.filter((it) => it.status === k).length
   const life = items.filter((it) => it.life).length
   return row(
-    'Summary',
+    'Day plan summary',
     { gap: 12 },
     T(S.version ?? '正式计划 · 第 3 版', { size: 'sm', color: 'foreground-soft', name: 'Plan version' }),
     sep(),
@@ -202,8 +202,7 @@ function actual(it) {
     )
   return Frame(
     { name: 'Actual', flex: 'col', gap: 0, w: ACTUAL_W, h: 'hug' },
-    T(it.actual ?? '未记录耗时', { size: 'sm', color: it.actual ? 'foreground-soft' : 'muted-foreground', name: 'Value' }),
-    it.actual ? T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' }) : null,
+    T(it.actual ? `实耗 ${it.actual}` : '未记录耗时', { size: 'sm', color: it.actual ? 'foreground-soft' : 'muted-foreground', name: 'Value' }),
   )
 }
 
@@ -243,11 +242,11 @@ function planItem(it) {
           { gap: 6, wrap: true, rowGap: 4 },
           it.review ? badge('Neutral', it.review) : null,
           T(it.title, { size: 'base', weight: 500, name: 'Title' }),
-          (it.tags ?? []).map((t) => badge('Neutral', t)),
+          (it.tags ?? []).filter((tag) => !(it.id === S.selected && S.aside === undefined && (S.detail?.chips ?? DETAIL.chips).includes(tag))).map((tag) => badge('Neutral', tag)),
           it.due ? badge('Warning', '已到计划时间') : null,
           it.life ? badge('Neutral', '生活计划项') : null,
         ),
-        T(metaText(it), { size: 'xs', color: 'muted-foreground', name: 'Meta' }),
+        it.review && !it.goal && it.cat === '复习' ? null : T(metaText(it), { size: 'xs', color: 'muted-foreground', name: 'Meta' }),
       ),
       Frame({ name: 'Status group', flex: 'row', items: 'center', gap: 12, w: 'hug', h: 'hug' }, Inst('Exec/Status', { Status: it.status, State: S.offline || S.mode === 'future' ? 'Disabled' : 'Default' }), actual(it)),
       action(it),
@@ -264,6 +263,7 @@ function planList() {
     'Plan items',
     { gap: 8, px: 12, pb: 12, stroke: col('page-day-border') },
     row('List header', { gap: 8, pl: 4, h: 32 }, T('计划项', { size: 'lg', weight: 600 }), spacer(),
+      S.unplanned === null ? null : btn('Ghost', '记录计划外活动', S.offline ? 'Disabled' : 'Default'),
       S.mode === 'past' ? T('业务日已结束，计划已冻结', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
       : S.mode === 'review' ? T(S.planNote ?? REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
       : btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default')),
@@ -282,9 +282,8 @@ function unplanned() {
       'Unplanned header',
       { gap: 8, pl: 4, h: 32 },
       T('计划外活动', { size: 'lg', weight: 600 }),
-      T('不改变正式计划', { size: 'xs', color: 'muted-foreground' }),
       spacer(),
-      btn('Secondary', '记录计划外活动', S.offline ? 'Disabled' : 'Default'),
+      S.planList === undefined ? null : btn('Secondary', '记录计划外活动', S.offline ? 'Disabled' : 'Default'),
     ),
     (S.unplanned ?? UNPLANNED).map((u) => {
       // 选中（ticket 42）：与计划项相同，主色左侧细条加细描边，右栏显示计划外活动详情
@@ -381,6 +380,7 @@ function detail() {
   // 未来日期只开放备注（04 Q25）；断连时全部禁用
   const inp = (Kind, Value, p = {}, onlyNote) => Inst('Field/Input', { Kind, State: S.offline || (fut && !onlyNote) ? 'Disabled' : 'Default', Value, w: 'fill', ...p })
   const blank = (v) => (v ? v : '未填写')
+  const feedbackOpen = d.feedbackOpen || ['position', 'problem', 'disposition', 'dispositionField'].some((key) => d.slot[key])
   return card(
     'Plan item detail',
     { gap: 12, stroke: col('page-day-border') },
@@ -391,18 +391,6 @@ function detail() {
       row('Meta row', { gap: 8 }, it.goal ? T(it.goal, { size: 'sm', color: 'muted-foreground', name: 'Goal' }) : null, it.review ? T(it.review, { size: 'sm', color: 'muted-foreground', name: 'Review' }) : null, Inst('Tag/Category', { Category: CATEGORY[it.cat] })),
     ),
     slot('top'),
-    divider(),
-    group(
-      'Plan group',
-      '计划安排',
-      // 过去业务日计划层已冻结（03 Q10）、复盘页不修改计划层：不提供时段编辑与删除
-      fieldLine('时段', T(`${it.time} · ${it.dur}`, { size: 'base', name: 'Value' }), spacer(), past || review ? null : Inst('IconButton', { Icon: 'Pencil', Variant: 'Plain', State: S.offline ? 'Disabled' : 'Default' })),
-      past
-        ? T('业务日已结束，计划层已冻结；执行记录仍可补录与修正。', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
-        : review
-          ? T(S.planNote ?? REVIEW_PLAN_NOTE, { size: 'xs', color: 'muted-foreground', name: 'Plan layer note' })
-          : row('Delete', { gap: 8 }, btn('Link', '删除计划项', d.deleteNote || S.offline ? 'Disabled' : 'Default'), d.deleteNote ? T(d.deleteNote, { size: 'xs', color: 'muted-foreground' }) : null),
-    ),
     slot('review'),
     divider(),
     group(
@@ -413,12 +401,11 @@ function detail() {
       fieldLine('执行状态', Inst('Exec/Status', { Status: it.status, State: S.offline || fut ? 'Disabled' : 'Default' }), d.resume ? btn('Link', '恢复执行并计时', S.offline ? 'Disabled' : 'Default') : null),
       // 实际耗时与估计进度：浅中性信息区，数值为已记录的事实，估计进度为用户自评的选填值
       Frame(
-        { name: 'Summary', flex: 'row', gap: 0, w: 'fill', h: 'hug', bg: col('secondary'), rounded: rad('md') },
+        { name: 'Selected item effort', flex: 'row', gap: 0, w: 'fill', h: 'hug', bg: col('secondary'), rounded: rad('md') },
         Frame(
           { name: 'Actual', flex: 'col', gap: 2, w: 'fill', h: 'hug', px: 12, py: 10 },
           T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
           T(d.actual ?? '未记录', { size: 'xl', weight: 600, color: d.actual ? 'foreground' : 'muted-foreground', name: 'Value' }),
-          T(`计划 ${it.dur}`, { size: 'xs', color: 'muted-foreground', name: 'Planned' }),
         ),
         // 生活计划项不关联任务，没有估计进度（06 Q16.3）
         d.life ? null : Frame({ name: 'Divider', w: 1, h: 56, bg: col('border') }),
@@ -444,7 +431,12 @@ function detail() {
       ),
     ),
     divider(),
-    group(
+    review && !S.reviewEdit && !S.detail ? group(
+      'Review feedback facts', '执行反馈',
+      d.life ? null : T([d.chips.join('、'), d.position, d.problem, d.disposition].filter(Boolean).join(' · ') || '未填写', { size: 'sm', w: 'fill', name: 'Feedback facts' }),
+      d.note ? T(d.note, { size: 'sm', w: 'fill', name: 'Execution note' }) : null,
+      btn('Secondary', '修正执行反馈', S.offline ? 'Disabled' : 'Default'),
+    ) : group(
       'Feedback group',
       '执行反馈',
       d.life ? null : fieldLine('快捷反馈', row('Chips', { gap: 6, w: 'hug' }, ['时间不够', '时间太长', '暂时不想做'].map((l) => Inst('Chip/Toggle', { Selected: d.chips.includes(l) ? 'True' : 'False', State: S.offline || fut ? 'Disabled' : d.chipHover === l ? 'Hover' : 'Default', Label: l })))),
@@ -454,15 +446,32 @@ function detail() {
         ? row('Voided feedback', { gap: 8, pl: 76 }, T(`已作废：${d.voidedChips.join('、')}`, { size: 'xs', color: 'muted-foreground', name: 'Text' }), spacer(), btn('Link', '撤销作废'), btn('Link', '永久删除'))
         : null,
       slot('voidedChips'),
-      d.life ? null : fieldLine('执行位置', inp('Input', blank(d.position))),
-      slot('position'),
-      d.life ? null : fieldLine('问题', inp('Input', blank(d.problem))),
-      slot('problem'),
-      d.life ? null : slot('dispositionField') ?? fieldLine('处置意愿', inp('Select', blank(d.disposition), { w: 160 })),
-      slot('disposition'),
+      d.life ? null : Inst('Disclosure', {
+        State: feedbackOpen ? 'Expanded' : 'Collapsed', Label: feedbackOpen ? '收起反馈详情' : '位置、问题与处置意愿', w: 'fill',
+      }),
+      feedbackOpen ? [
+        fieldLine('执行位置', inp('Input', blank(d.position))),
+        slot('position'),
+        fieldLine('问题', inp('Input', blank(d.problem))),
+        slot('problem'),
+        slot('dispositionField') ?? fieldLine('处置意愿', inp('Select', blank(d.disposition), { w: 160 })),
+        slot('disposition'),
+      ] : null,
       // noteMore：备注的「⋯」（作废、撤销作废、永久删除，ticket 54 批次 4 入口方案）；noteVoided：备注已作废
       noteField(inp('Textarea', blank(d.note), { h: 56 }, true), d.note, { more: d.noteMore, voided: d.noteVoided, off: S.offline }),
       slot('note'),
+    ),
+    divider(),
+    group(
+      'Plan group',
+      '计划安排',
+      // 过去业务日计划层已冻结（03 Q10）、复盘页不修改计划层：不提供时段编辑与删除
+      fieldLine('时段', T(`${it.time} · ${it.dur}`, { size: 'base', name: 'Value' }), spacer(), past || review ? null : Inst('IconButton', { Icon: 'Pencil', Variant: 'Plain', State: S.offline ? 'Disabled' : 'Default' })),
+      past
+        ? T('业务日已结束，计划层已冻结；执行记录仍可补录与修正。', { size: 'xs', color: 'muted-foreground', name: 'Frozen' })
+        : review
+          ? null
+          : row('Delete', { gap: 8 }, btn('Link', '删除计划项', d.deleteNote || S.offline ? 'Disabled' : 'Default'), d.deleteNote ? T(d.deleteNote, { size: 'xs', color: 'muted-foreground' }) : null),
     ),
     d.reason
       ? [
@@ -511,7 +520,7 @@ export function unplannedDetail(u, o = {}) {
       'Execution group',
       '执行概况',
       Frame(
-        { name: 'Summary', flex: 'row', gap: 0, w: 'fill', h: 'hug', bg: col('secondary'), rounded: rad('md') },
+        { name: 'Selected item effort', flex: 'row', gap: 0, w: 'fill', h: 'hug', bg: col('secondary'), rounded: rad('md') },
         Frame(
           { name: 'Actual', flex: 'col', gap: 2, w: 'fill', h: 'hug', px: 12, py: 10 },
           T('实际耗时', { size: 'xs', color: 'muted-foreground', name: 'Caption' }),
@@ -555,7 +564,6 @@ export function unplannedDetail(u, o = {}) {
       slot('disposition'),
       noteField(inp('Textarea', o.note, { h: 56 }), o.note, { more: o.noteMore, voided: o.noteVoided, off }),
       slot('note'),
-      T('计划外活动不提供快捷反馈。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Hint' }),
     ),
     divider(),
     u.voided

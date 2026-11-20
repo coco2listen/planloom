@@ -16,7 +16,7 @@ const H = 900
 // 状态：active 生效中、expired 已过期（仍生效，派生）、disabled 用户停用、scope 目标范围清空后自动停用。
 // 全局规则 = 目标集合与日期区间都为空；长期规则 = 只有目标集合；临时规则 = 带日期区间（06 Q5）。
 export const RULES = [
-  ['Java 后端目标在 11月17日 只安排半天学习，优先保证项目实践。', ['Java 后端'], '2026-11-17', '2026-11-17', 'active', '11月15日 21:40', 'AI 提议，Web 确认', { proposal: true }],
+  ['只安排半天学习，优先保证项目实践。', ['Java 后端'], '2026-11-17', '2026-11-17', 'active', '11月15日 21:40', 'AI 提议，Web 确认', { proposal: true }],
   ['数据库专项在本周不安排新任务，只复习已完成内容。', ['数据库专项'], '2026-11-16', '2026-11-22', 'active', '11月14日 20:05', 'Web'],
   ['每天至少安排 2 小时学习，除非当日有已确认的休息安排。', [], null, null, 'active', '11月10日 09:12', 'AI 提议，Web 确认'],
   ['Java 学习优先项目实践，理论学习排在项目实践之后。', ['Java 后端'], null, null, 'active', '11月3日 21:30', 'AI 提议，Web 确认'],
@@ -85,7 +85,6 @@ function pageHeader() {
     Frame(
       { name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
       T('规则与决策', { size: '3xl', weight: 600, name: 'Page title' }),
-      S.loading ? sk(620) : T('规则由 Goal Planning 与 Plan Tomorrow 在对话中提出；这里可以修改正文、调整适用范围、停用与恢复，不能新建或永久删除。决策由规划对话记录，只读。', { size: 'sm', color: 'muted-foreground', name: 'Page note' }),
     ),
   )
 }
@@ -116,7 +115,7 @@ function scopeRow(r) {
   )
 }
 
-export function ruleCard(r, i) {
+export function ruleCard(r, i, inlineProposal = false) {
   const [tone, label] = STATUS[r[4]]
   const disabled = isDisabled(r)
   return card(
@@ -126,10 +125,11 @@ export function ruleCard(r, i) {
       'Rule header',
       { gap: 8, items: 'center' },
       badge(tone, label),
-      r[7]?.proposal && !hideRuleProposal() ? badge('Warning', '有待确认提议') : null,
+      r[7]?.proposal && !hideRuleProposal() && !inlineProposal ? badge('Warning', '有待确认提议') : null,
       spacer(),
       meta(`更新于 ${r[5]} · ${r[6]}`, 'Updated'),
     ),
+    S.moreActions && i === 0 ? row('Rule actions expanded', { gap: 8, justify: 'end' }, act('Ghost', '调整适用范围'), btn('Ghost', '变更历史'), act('Ghost', '停用')) : null,
     T(r[0], { size: 'lg', weight: 500, name: 'Rule body', w: 'fill' }),
     r[4] === 'scope'
       ? row(
@@ -146,17 +146,17 @@ export function ruleCard(r, i) {
       spacer(),
       disabled
         ? row('Actions', { gap: 4, w: 'hug' }, btn('Ghost', '变更历史'), act('Secondary', '恢复'))
-        : row('Actions', { gap: 4, w: 'hug' }, act('Ghost', '编辑正文'), act('Ghost', '调整适用范围'), btn('Ghost', '变更历史'), act('Ghost', '停用')),
+        : row('Actions', { gap: 4, w: 'hug' }, act('Ghost', '编辑正文'), btn('Secondary', '更多操作')),
     ),
   )
 }
 
 // 待确认提议就地显示在对应规则下；审核交互沿用 goal-detail 的待确认变更区（02 Q14）。
-function proposal(r) {
+function proposal() {
   return pendingChange({
     tag: '适用范围变更',
     meta: 'AI 经 MCP 提议 · 11月15日 21:40',
-    subject: `规则「${r[0]}」的适用范围`,
+    subject: '调整这条规则的日期范围',
     before: ['当前', '临时规则 · 目标 Java 后端 · 11月17日'],
     after: ['提议', '长期规则 · 目标 Java 后端 · 不限日期'],
     impact: '影响：从 11月18日 起，Java 后端的所有后续业务日期都按此规则规划；其他目标、已有正式计划与执行记录不变。确认后立即生效并记入变更历史。',
@@ -177,19 +177,16 @@ function newRuleProposal(status, i) {
     row(
       'Pending header',
       { gap: 8 },
-      Icon('clock', 18, 'warning'),
-      T('待确认变更', { size: 'lg', weight: 600 }),
-      badge('Warning', '新规则提议'),
-      invalid ? badge('Danger', '已失效') : null,
+      T(invalid ? '新规则提议已失效' : '待确认的新规则', { size: 'lg', weight: 600 }),
       spacer(),
       T('AI 经 MCP 提议 · 11月16日 09:20', { size: 'sm', color: 'muted-foreground' }),
     ),
     T(NEW_RULE[0], { size: 'lg', weight: 600, w: 'fill', name: 'Change subject' }),
     scopeRow(NEW_RULE),
-    T('确认后创建这条长期规则并立即生效，记入变更历史；拒绝或提议失效时不创建规则。', { size: 'base', color: 'foreground-soft', w: 'fill', name: 'Impact' }),
+    invalid ? null : T('确认后创建这条长期规则并立即生效，记入变更历史；拒绝或提议失效时不创建规则。', { size: 'base', color: 'foreground-soft', w: 'fill', name: 'Impact' }),
     row('AI explanation', { gap: 16, h: 36, px: 14, bg: col('muted'), rounded: rad('sm') }, T('AI 说明', { size: 'base', color: 'muted-foreground' }), T('你在 Goal Planning 中说「每周都要练一次面试」；提议记为 Java 后端的长期规则。', { size: 'base', color: 'foreground-soft', w: 'fill' })),
     invalid
-      ? alert('Danger', '确认未执行：这条提议已失效，没有创建规则。原因：提议后目标「Java 后端」有修改，提议时的校验依据不再成立。需要时请让 AI 重新提议。')
+      ? alert('Danger', '目标「Java 后端」已修改，原校验依据失效。未创建规则，可在规划对话中重新提议。')
       : row('Decision actions', { gap: 8 }, btn('Secondary', '重新校验', off ? 'Disabled' : 'Default'), spacer(), btn('Secondary', '拒绝', off ? 'Disabled' : 'Default'), btn('Primary', '确认执行', off ? 'Disabled' : 'Default')),
   )
 }
@@ -199,7 +196,7 @@ function newProposalsBlock() {
   if (!list.length) return null
   return Frame(
     { name: 'New rule proposals', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
-    row('New proposals header', { gap: 8, items: 'center' }, T('新规则提议', { size: 'base', weight: 600 }), T(`${list.length} 项 · 确认前不会生效`, { size: 'sm', color: 'muted-foreground', name: 'Proposal count' })),
+    row('New proposals header', { gap: 8, items: 'center' }, T('新规则提议', { size: 'base', weight: 600 }), T(`待确认 ${list.filter((item) => item === 'pending').length} 项`, { size: 'sm', color: 'muted-foreground', name: 'Proposal count' })),
     list.map((st, i) => newRuleProposal(st, i)),
   )
 }
@@ -252,7 +249,7 @@ function rulesSection() {
       { name: 'Rule list', flex: 'col', gap: 16, w: 'fill', h: 'hug' },
       shown.length
         ? shown.map((r, i) =>
-            Frame({ name: `Rule item/${i + 1}`, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, ruleCard(r, i), r[7]?.proposal && !hideRuleProposal() ? proposal(r) : null),
+            Frame({ name: `Rule item/${i + 1}`, flex: 'col', gap: 8, w: 'fill', h: 'hug' }, ruleCard(r, i, true), r[7]?.proposal && !hideRuleProposal() ? proposal() : null),
           )
         : rulesEmpty(),
     ),

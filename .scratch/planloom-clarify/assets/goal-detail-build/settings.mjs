@@ -1,84 +1,79 @@
-// settings 页面画板（settings 设计 ticket 39）。
-// 用户决定（2026-11-18）：两栏 912/440——主栏业务日界与时区、运行配置、HTML 快照；右栏规划空间信息、AI 集成；
-// 规划空间信息只读展示并可复制（13 Q4）；业务日界与时区修改走 Dialog 640 预览后确认（03 Q11、ADR 0001）。
-// 状态变体在本 ticket 内完成：业务日界修改预览/无法衔接、启动配置无法识别、非受管进程、启动方式切换失败、
-// 快照生成失败/残留警告、AI 集成冲突/安装失败、规划空间在云同步目录、加载中、服务不可用。
-// 设计缺口补画（ticket 54 批次 1）：快照文件名统一为 planloom-snapshot.html（G22）、残留说明不含名称且只在生成失败且旧文件无法移除时出现（G23）、
-// 待生效日界变更与配置历史（G24）、「复制日志目录」（G25）、服务异常（G26）、日界下拉只列整点（G30）、AI 集成状态无法确认与结果待核实（G31）、快照生成中与等待超时（G32）。
-// 示例数据为演示（不是需求事实）：业务日期 2026-11-16，规划空间 ~/Planloom，服务 127.0.0.1:7810。
-import { Frame, T, Inst, Icon, col, rad } from './lib.mjs'
+// 设置分类与既有五个读取区一一对应；数据与快照包含两个独立读取区。
+import { Frame, T, Inst, Icon, col, rad, hex } from './lib.mjs'
 import { card, row, spacer, divider, btn, badge, alert, overlay, dialog } from './page.mjs'
+import { confirmDialog, fact } from './variants.mjs'
 
-const W = 1440
-const H = 900
-
+const CATEGORIES = [
+  ['business', '业务日期'],
+  ['runtime', '本地服务'],
+  ['data', '数据与快照'],
+  ['ai', 'AI 集成'],
+]
+export const SETTINGS_NAV_WIDTH = 208
+export const SETTINGS_CONTENT_WIDTH = 1120
+export const SETTINGS_GAP = 40
+const PANEL_WIDTH = SETTINGS_CONTENT_WIDTH - SETTINGS_NAV_WIDTH - SETTINGS_GAP
 const SPACE = {
   home: '~/Planloom',
-  db: '~/Planloom/planloom.db',
   app: '~/Library/Application Support/Planloom/',
   logs: '~/Library/Logs/Planloom/',
   snapshot: '~/Planloom/snapshot/planloom-snapshot.html',
 }
 const CLOUD_HOME = '~/Library/Mobile Documents/com~apple~CloudDocs/Planloom'
-const SNAPSHOT = 'snapshot/planloom-snapshot.html'
-
-let S = {}
-const isOff = () => Boolean(S.offline)
-const state = (s = 'Default') => (isOff() ? 'Disabled' : s)
-const act = (Variant, Label, s = 'Default', p = {}) => btn(Variant, Label, state(s), p)
-const sk = (w, shape = 'Line', h) => Inst('Skeleton', { Shape: shape, w, ...(h ? { h } : {}) })
-const note = (text, color = 'muted-foreground', size = 'xs') => T(text, { size, color, w: 'fill', name: 'Note' })
-const dot = (tone) => Frame({ name: 'Dot', w: 8, h: 8, rounded: rad('full'), bg: col(tone) })
-const paths = () =>
-  S.cloud
-    ? { home: CLOUD_HOME, db: `${CLOUD_HOME}/planloom.db`, app: SPACE.app, logs: SPACE.logs, snapshot: `${CLOUD_HOME}/${SNAPSHOT}` }
-    : SPACE
-
-function cardHeader(title, action, extra) {
-  return row(
-    'Card header',
-    { gap: 8, items: 'center', w: 'fill', h: 'hug' },
-    T(title, { size: 'lg', weight: 600, name: 'Card title' }),
-    extra ?? null,
-    spacer(),
-    action ?? null,
-  )
+const muted = (text) => T(text, { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Detail' })
+const action = (st, variant, label, props) => btn(variant, label, st.offline ? 'Disabled' : 'Default', props)
+const disclosure = (label, expanded) =>
+  Inst('Disclosure', { Label: expanded ? `收起${label}` : `查看${label}`, State: expanded ? 'Expanded' : 'Collapsed', w: 'hug' })
+const LOADING_ROWS = {
+  business: [52, 52, 52, 52],
+  runtime: [52, 52, 52],
+  space: [52, 52],
+  snapshot: [52, 52, 78, 52],
+  ai: [52, 52, 78],
 }
 
-function pathRow(name, label, value) {
+function setting(name, label, value, control, detail) {
   return Frame(
-    { name, flex: 'col', gap: 2, w: 'fill', h: 'hug' },
-    T(label, { size: 'xs', color: 'muted-foreground', name: 'Label' }),
+    { name, flex: 'col', gap: 6, py: 10, w: 'fill', h: 'hug' },
     row(
-      'Path value',
-      { gap: 8, items: 'center', w: 'fill', h: 'hug' },
-      T(value, { size: 'sm', color: 'foreground-soft', name: 'Path', w: 'fill' }),
-      btn('Link', '复制', 'Default', { h: 24, name: 'Copy' }),
+      'Setting row',
+      { gap: 12, items: 'center', minH: 32 },
+      T(label, { size: 'base', weight: 500, w: 124, name: 'Label' }),
+      typeof value === 'string' ? T(value, { size: 'base', w: 'fill', name: 'Value' }) : value?.content ?? spacer(),
+      control,
     ),
+    detail,
   )
 }
 
-function statusBox(name, label, value, sub, tone = 'success') {
-  const look = {
-    success: ['circle-check', 'success-foreground', 'muted-foreground'],
-    warning: ['triangle-alert', 'warning', 'warning'],
-    danger: ['circle-x', 'destructive', 'destructive'],
-    info: ['loader-circle', 'info-foreground', 'info-foreground'],
-  }[tone]
-  return Frame(
-    { name, flex: 'col', gap: 2, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
-    row(
-      'Status label',
-      { gap: 4, items: 'center', w: 'fill' },
-      Icon(look[0], 12, look[1]),
-      T(label, { size: 'xs', color: look[2], name: 'Label' }),
-    ),
-    T(value, { size: 'base', weight: 500, name: 'Value' }),
-    T(sub, { size: 'xs', color: 'muted-foreground', name: 'Sub', w: 'fill' }),
+function pathRow(label, value) {
+  return setting(`Path/${label}`, label, value, btn('Link', '复制', 'Default', { name: `复制${label}` }))
+}
+
+function section(name, title, rows) {
+  return card(
+    name, { gap: 0, px: 24, py: 12 },
+    title ? row('Section header', { minH: 40 }, T(title, { size: 'lg', weight: 600 })) : null,
+    rows.flatMap((item, index) => index > 0 ? [divider(), item] : [item]),
   )
 }
 
-// 卡片内提示块：状态变体共用（警告/危险/信息），带可选操作行。
+function readState(name, title, st, key, message) {
+  if (st.offline && st.noCache) return section(name, title, [notice('No cached data', 'info', null, '恢复连接后读取。')])
+  if (st.loading || st.loadingRead === key) {
+    return section(name, title, LOADING_ROWS[key].map((h, i) =>
+      row(`Skeleton row ${i + 1}`, { gap: 28, h }, Inst('Skeleton', { Shape: 'Line', w: 96 }), Inst('Skeleton', { Shape: 'Line', w: 192 + i * 28 })),
+    ))
+  }
+  const databaseUnavailable = st.degraded && (key === 'business' || key === 'snapshot')
+  if (st.failedRead === key || databaseUnavailable) {
+    return section(name, title, [
+      notice('Read failed', 'danger', null, databaseUnavailable ? `数据库暂时不可用，${message}` : message, [action(st, 'Link', '重试')]),
+    ])
+  }
+  return null
+}
+
 function notice(name, tone, title, text, actions) {
   const look = {
     warning: ['warning-soft', 'warning', 'triangle-alert'],
@@ -97,11 +92,6 @@ function notice(name, tone, title, text, actions) {
   )
 }
 
-// 服务异常（DEGRADED）：依赖数据库的卡片只显示读取失败与重试，不显示上次读取的数据（G26）
-function unavailableCard(name, title, text) {
-  return card(name, { gap: 12 }, cardHeader(title), notice(`${title} unavailable`, 'danger', null, text, [btn('Link', '重试')]))
-}
-
 // 配置历史（G24）：BusinessDaySettingsVO.history 按生效日期升序，含当前与待生效配置；每项只有日界、时区与生效日期，
 // 区间终点由下一项推出，标记只区分当前与待生效。历史非整点配置照常显示（ticket 52 Q17）。界面按时间倒序列出
 const BOUNDARY_HISTORY = [
@@ -111,396 +101,207 @@ const BOUNDARY_HISTORY = [
   ['04:00 · Asia/Shanghai', '9月20日 – 9月30日'],
 ]
 
-function boundaryHistory() {
+function boundaryHistory(scheduled) {
   return Frame(
     { name: 'Config history', flex: 'col', gap: 6, w: 'fill', h: 'hug' },
-    T('配置历史', { size: 'sm', weight: 500, name: 'History label' }),
-    ...BOUNDARY_HISTORY.map(([config, range, tag]) =>
+    ...BOUNDARY_HISTORY.filter(([, , tag]) => scheduled || tag !== '待生效').map(([config, range, tag]) =>
       row(
         `History/${range}`,
         { gap: 8, items: 'center', w: 'fill' },
         T(config, { size: 'sm', color: 'foreground-soft', w: 180, name: 'Config' }),
-        T(range, { size: 'sm', color: 'muted-foreground', name: 'Range' }),
+        T(!scheduled && tag === '当前' ? '11月10日 起' : range, { size: 'sm', color: 'muted-foreground', name: 'Range' }),
         tag ? badge(tag === '待生效' ? 'Info' : 'Neutral', tag) : null,
       ),
     ),
   )
 }
 
-// ---------- 业务日界与时区 ----------
-function businessDayCard() {
-  if (S.loading)
-    return card(
-      'Card/Business day',
-      { gap: 12 },
-      cardHeader('业务日界与业务时区'),
-      row('Skeleton values', { gap: 12, items: 'stretch', w: 'fill' }, sk('fill', 'Block', 76), sk('fill', 'Block', 76)),
-      sk(340),
-      sk(620),
-    )
-  if (S.degraded) return unavailableCard('Card/Business day', '业务日界与业务时区', '无法读取业务日界与业务时区：数据库暂时不可用。已保存的配置不受影响，恢复后会重新读取。')
-  const scheduled = S.boundary === 'scheduled'
-  return card(
-    'Card/Business day',
-    { gap: 12 },
-    cardHeader('业务日界与业务时区', act('Ghost', '修改', scheduled ? 'Disabled' : 'Default')),
-    row(
-      'Config values',
-      { gap: 12, items: 'stretch', w: 'fill' },
-      Frame(
-        { name: 'Value/Day boundary', flex: 'col', gap: 2, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
-        T('日界', { size: 'xs', color: 'muted-foreground', name: 'Label' }),
-        T('04:00', { size: 'xl', weight: 600, name: 'Value' }),
-        T('00:00–03:59 归前一个业务日', { size: 'xs', color: 'muted-foreground', name: 'Sub' }),
-      ),
-      Frame(
-        { name: 'Value/Timezone', flex: 'col', gap: 2, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
-        T('业务时区', { size: 'xs', color: 'muted-foreground', name: 'Label' }),
-        T('Asia/Shanghai', { size: 'xl', weight: 600, name: 'Value' }),
-        T('UTC+08:00 · 中国标准时间', { size: 'xs', color: 'muted-foreground', name: 'Sub' }),
-      ),
-    ),
-    divider(),
-    row(
-      'Current business day',
-      { gap: 8, items: 'center', w: 'fill' },
-      Icon('calendar-clock', 14, 'muted-foreground'),
-      T('当前业务日 11月16日 04:00 – 11月17日 04:00', { size: 'sm', color: 'foreground-soft', name: 'Current business day' }),
-      spacer(),
-      T('自 11月10日 起生效', { size: 'xs', color: 'muted-foreground', name: 'Effective since' }),
-    ),
-    scheduled
-      ? notice('Scheduled change', 'info', '已安排修改：11月18日起改为 02:00 · Asia/Shanghai', '同一时间只能有一项待生效的修改，生效后才能再次修改；已安排的修改不能撤销。')
-      : null,
-    scheduled ? divider() : null,
-    scheduled ? boundaryHistory() : null,
-    note('修改只对未来生效；保存前会预览生效日期、过渡日的实际起止与时长，以及受影响的计划与作息。'),
-  )
+
+function businessPanel(st) {
+  const read = readState('Panel/Business day', null, st, 'business', '无法读取业务日期设置。')
+  if (read) return read
+  const scheduled = st.boundary === 'scheduled'
+  return section('Panel/Business day', null, [
+    setting('Day boundary', '日界', '04:00', btn('Secondary', '修改日界与时区', st.offline || scheduled ? 'Disabled' : 'Default')),
+    setting('Business time zone', '业务时区', 'Asia/Shanghai（UTC+08:00）'),
+    setting('Business day interval', '当前业务日', '11月16日 04:00 – 11月17日 04:00'),
+    scheduled ? notice('Scheduled change', 'info', '11月18日起改为 02:00 · Asia/Shanghai', '生效后可再次修改。已安排的修改无法撤销。') : null,
+    setting('Configuration history', '生效日期', '11月10日', disclosure('配置历史', st.history)),
+    st.history ? boundaryHistory(scheduled) : null,
+  ].filter(Boolean))
 }
 
-// ---------- 运行配置 ----------
-function runStatus() {
-  if (isOff())
-    return Frame(
-      { name: 'Run status', flex: 'col', gap: 4, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
-      row('Status line', { gap: 8, items: 'center', w: 'fill' }, dot('destructive'), T('运行状态无法确认', { size: 'base', weight: 500, name: 'Run state' }), spacer(), T('上次读取', { size: 'xs', color: 'muted-foreground', name: 'Last read' })),
-      T('无法连接本地服务；启动方式与运行状态来自上次读取，可能已过期。', { size: 'xs', color: 'muted-foreground', name: 'Run detail', w: 'fill' }),
-    )
-  if (S.runtime === 'unrecognized')
-    return Frame(
-      { name: 'Run status', flex: 'col', gap: 6, w: 'fill', h: 'hug', p: 12, bg: col('warning-soft'), rounded: rad('md') },
-      row(
-        'Status line',
-        { gap: 8, items: 'center', w: 'fill' },
-        Icon('triangle-alert', 16, 'warning'),
-        T('启动配置无法识别', { size: 'base', weight: 500, color: 'warning', name: 'Run state' }),
-        badge('Warning', '需处理'),
-        spacer(),
-        T('http://127.0.0.1:7810', { size: 'sm', color: 'warning', name: 'Service address' }),
-      ),
-      T('启动配置存在但内容无法解析，或与系统的已加载状态不一致；启动方式暂不可切换。', { size: 'xs', color: 'warning', name: 'Run detail', w: 'fill' }),
-    )
-  if (S.runtime === 'unmanaged')
-    return Frame(
-      { name: 'Run status', flex: 'col', gap: 4, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
-      row(
-        'Status line',
-        { gap: 8, items: 'center', w: 'fill' },
-        dot('warning-dot'),
-        T('运行中（非受管进程）', { size: 'base', weight: 500, name: 'Run state' }),
-        badge('Warning', '非受管'),
-        spacer(),
-        Icon('server', 14, 'muted-foreground'),
-        T('http://127.0.0.1:7810', { size: 'sm', color: 'foreground-soft', name: 'Service address' }),
-      ),
-      T('当前进程由 java -jar 等方式直接启动，不受 Planloom CLI 或 launchd 管理；planloom stop 不会终止它，退出原因也未知。', { size: 'xs', color: 'muted-foreground', name: 'Run detail', w: 'fill' }),
-    )
-  return Frame(
-    { name: 'Run status', flex: 'col', gap: 4, w: 'fill', h: 'hug', p: 12, bg: col('muted'), rounded: rad('md') },
-    row(
-      'Status line',
-      { gap: 8, items: 'center', w: 'fill' },
-      dot('online'),
-      T('运行中', { size: 'base', weight: 500, name: 'Run state' }),
-      badge('Info', '受管进程'),
-      spacer(),
-      Icon('server', 14, 'muted-foreground'),
-      T('http://127.0.0.1:7810', { size: 'sm', color: 'foreground-soft', name: 'Service address' }),
-    ),
-    T('由 launchd 按「手动启动」配置运行 · 启动于 11月17日 09:12 · 上次正常停止 11月16日 22:41', { size: 'xs', color: 'muted-foreground', name: 'Run detail', w: 'fill' }),
-  )
+function restoreLaunchMode(target) {
+  return confirmDialog({
+    title: `恢复为${target}？`,
+    body: [fact('启动方式', target), muted('确认后按所选方式重写系统启动配置。当前服务继续运行。')],
+    actions: [btn('Secondary', '取消', 'Focus'), btn('Primary', '确认恢复')],
+  })
 }
 
-function runtimeChoices(width) {
-  const choiceW = (width - 528 - 32 - 12) / 2
-  const choices = row(
-    'Startup choices',
-    { gap: 12, items: 'stretch', w: 'fill' },
-    Inst('Choice', { Checked: 'True', Label: '手动启动', Meta: '需要时用 planloom start 启动；登录时不加载', w: choiceW }),
-    Inst('Choice', { Checked: 'False', Label: '登录后自动启动', Meta: '登录 macOS 后由 launchd 启动；不自动重启', w: choiceW }),
-  )
-  return isOff() ? Frame({ name: 'Startup choices (disabled)', flex: 'col', gap: 4, w: 'fill', h: 'hug', opacity: 0.55 }, choices, note('服务不可用，启动方式暂不可修改。')) : choices
-}
-
-function runtimeCard(width) {
-  if (S.loading)
-    return card(
-      'Card/Runtime',
-      { gap: 12 },
-      cardHeader('运行配置'),
-      sk('fill', 'Block', 70),
-      divider(),
-      sk(260),
-      sk('fill', 'Block', 60),
-      sk(360),
-    )
-  const unrecognized = S.runtime === 'unrecognized'
-  return card(
-    'Card/Runtime',
-    { gap: 12 },
-    cardHeader('运行配置', act('Ghost', '刷新状态')),
-    runStatus(),
+function runtimePanel(st) {
+  const read = readState('Panel/Runtime', null, st, 'runtime', '无法读取运行配置。')
+  if (read) return read
+  const unrecognized = st.runtime === 'unrecognized'
+  const unmanaged = st.runtime === 'unmanaged'
+  const unconfirmed = st.runtime === 'unconfirmed'
+  const runStatus = st.offline ? badge('Neutral', '无法确认') : badge(unmanaged ? 'Warning' : 'Success', unmanaged ? '运行中（非受管进程）' : '运行中')
+  return section('Panel/Runtime', null, [
+    setting('Run status', '运行状态', { content: row('Status value', { gap: 8, w: 'fill' }, runStatus) }, action(st, 'Ghost', '刷新状态')),
+    disclosure('服务详情', st.runtimeDetails),
+    st.runtimeDetails ? Frame(
+      { name: 'Runtime details', flex: 'col', w: 'fill', h: 'hug', bg: col('muted'), rounded: rad('md'), px: 16 },
+      setting('Runtime check', '最近检查', '11月17日 09:15'),
+      setting('Service URL', '服务地址', 'http://127.0.0.1:7810'),
+      setting('Process origin', '进程来源', unmanaged ? '直接启动 · planloom stop 无法终止此进程' : 'launchd'),
+      setting('Start time', '最近启动', '11月17日 09:12'),
+      setting('Last graceful stop', '上次正常停止', '11月16日 22:41'),
+      unmanaged ? setting('Last exit', '退出原因', '未知') : null,
+      pathRow('日志目录', SPACE.logs),
+    ) : null,
     unrecognized
       ? Frame(
-          { name: 'Recovery', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
-          row(
-            'Recovery actions',
-            { gap: 8, items: 'center', w: 'fill' },
-            act('Secondary', '恢复为手动启动'),
-            act('Secondary', '恢复为登录后自动启动'),
-            spacer(),
-            T('恢复前会读取系统真实状态', { size: 'xs', color: 'muted-foreground', name: 'Recovery note' }),
-          ),
-          note('确认后重写启动配置；不会终止当前服务，也不改变已经发生的登录行为。'),
+          { name: 'Startup recovery', flex: 'col', gap: 8, py: 10, w: 'fill', h: 'hug' },
+          setting('Launch mode', '启动方式', { content: badge('Warning', '启动配置无法识别') }),
+          notice('Unrecognized startup', 'warning', null, '启动配置无法解析，或与 launchd 状态不符。恢复前会重新读取系统状态，恢复时当前服务继续运行。'),
+          row('Recovery actions', { gap: 8 }, action(st, 'Secondary', '恢复为手动启动'), action(st, 'Secondary', '恢复为登录后自动启动')),
         )
-      : null,
-    unrecognized ? null : divider(),
-    unrecognized ? null : row(
-      'Startup label',
-      { gap: 8, items: 'center', w: 'fill' },
-      T('启动方式', { size: 'sm', weight: 500, name: 'Startup label' }),
-      T('与运行状态分开；切换只影响之后的登录行为', { size: 'xs', color: 'muted-foreground', name: 'Startup note' }),
-    ),
-    unrecognized ? null : runtimeChoices(width),
-    S.runtime === 'switchFailed'
-      ? notice('Switch failed', 'danger', '切换失败', '无法写入 ~/Library/LaunchAgents/com.planloom.server.plist（权限被拒绝）。启动方式仍为「手动启动」，未保存任何修改。', [btn('Link', '复制日志目录'), btn('Link', '重试')])
-      : null,
-    note('「登录后自动启动」不是开机自启，也不在服务异常退出后自动重启。'),
-  )
-}
-
-// ---------- HTML 只读快照 ----------
-function snapshotCard() {
-  if (S.loading)
-    return card(
-      'Card/Snapshot',
-      { gap: 12 },
-      cardHeader('HTML 只读快照'),
-      sk(240),
-      row('Skeleton status', { gap: 12, items: 'stretch', w: 'fill' }, sk('fill', 'Block', 84), sk('fill', 'Block', 84)),
-      divider(),
-      sk(260),
-    )
-  const failed = S.snapshot === 'failed'
-  const residual = S.snapshot === 'residual'
-  const generating = S.snapshot === 'generating' || S.snapshot === 'busy'
-  if (S.degraded) return unavailableCard('Card/Snapshot', 'HTML 只读快照', '无法读取快照状态：数据库暂时不可用。快照文件不受影响，恢复后会重新读取。')
-  return card(
-    'Card/Snapshot',
-    { gap: 12 },
-    cardHeader('HTML 只读快照', generating ? btn('Secondary', '生成中…', 'Loading') : act('Secondary', '手动生成')),
-    residual
-      ? notice('Snapshot residual', 'warning', '旧快照可能仍包含已永久删除的内容', `永久删除后新快照生成失败（磁盘空间不足），旧快照也无法移除。可以重试；仍然失败时，可以在访达中手动删除 ${paths().snapshot}。你自行复制或备份的快照不会被清理。`, [btn('Link', '重试清理'), btn('Link', '复制路径')])
-      : S.snapshot === 'busy'
-        ? notice('Snapshot busy', 'info', '另一项快照生成仍在进行', '本次手动生成等待超时，没有开始；这不是生成失败，进行中的生成不受影响。可以稍后刷新状态，或再手动生成。', [btn('Link', '刷新状态')])
-        : null,
-    pathRow('Snapshot path', '文件', paths().snapshot),
-    row(
-      'Snapshot status',
-      { gap: 12, items: 'stretch', w: 'fill' },
-      statusBox('Snapshot success', '最近一次成功', '11月16日 22:41', '覆盖 7 个业务日与之后已有正式计划的日期'),
-      failed
-        ? statusBox('Snapshot failure', '最近一次失败', '刚刚', '原子替换失败：目标文件系统不支持；业务操作未回滚，修复后可重试', 'danger')
-        : residual
-          ? statusBox('Snapshot failure', '最近一次失败', '刚刚', '新快照生成失败：磁盘空间不足；旧快照无法移除：文件被占用', 'danger')
-          : generating
-            ? statusBox('Snapshot generating', '正在生成', '进行中', '完成前快照文件仍是上一次成功生成的版本', 'info')
-            : statusBox('Snapshot failure', '最近一次失败', '11月16日 22:39', '写入超时；重试后生成成功，业务操作未回滚', 'warning'),
-    ),
-    divider(),
-    row(
-      'Snapshot switch',
-      { gap: 12, items: 'center', w: 'fill' },
-      Inst('Switch', { Checked: 'True', State: state('Default'), Label: '包含备注与反馈' }),
-      T('关闭后重新生成时移除备注与反馈；旧快照按隐私规则处理。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Switch note' }),
-    ),
-    isOff() ? note('以下为上次读取的数据，可能已过期。', 'warning') : null,
-    row(
-      'Cloud hint',
-      { gap: 6, items: 'start', w: 'fill' },
-      Icon(S.cloud ? 'cloud' : 'cloud-off', 14, S.cloud ? 'warning' : 'muted-foreground'),
-      T(
-        S.cloud
-          ? '快照位于 iCloud Drive 中，会随规划空间同步；删除后可能残留云端副本。'
-          : '快照位于规划空间内；若规划空间在云同步目录中，快照文件也会被同步，删除后可能残留副本。',
-        { size: 'xs', color: S.cloud ? 'warning' : 'muted-foreground', w: 'fill', name: 'Cloud note' },
-      ),
-    ),
-  )
-}
-
-// ---------- 规划空间 ----------
-function planningSpaceCard() {
-  if (S.loading)
-    return card(
-      'Card/Planning space',
-      { gap: 10 },
-      cardHeader('规划空间', null, badge('Info', '仅本机')),
-      ...[1, 2, 3, 4].map((i) => Frame({ name: `Skeleton path/${i}`, flex: 'col', gap: 4, w: 'fill', h: 'hug' }, sk(80), sk('fill'))),
-      divider(),
-      sk(320),
-    )
-  const p = paths()
-  return card(
-    'Card/Planning space',
-    { gap: 10 },
-    cardHeader('规划空间', null, badge(S.cloud ? 'Warning' : 'Info', S.cloud ? '云同步目录' : '仅本机')),
-    S.cloud
-      ? notice('Cloud sync warning', 'warning', '规划空间位于 iCloud Drive', '数据库文件可能因同步冲突损坏，快照文件也会随规划空间同步；建议把规划空间移到本地目录。')
-      : null,
-    pathRow('Planning space path', '规划空间', p.home),
-    pathRow('Database path', '数据库文件', p.db),
-    pathRow('Application dir', '应用目录', p.app),
-    pathRow('Logs dir', '日志', p.logs),
-    divider(),
-    S.cloud
-      ? null
-      : row(
-          'Cloud sync',
-          { gap: 6, items: 'start', w: 'fill' },
-          Icon('cloud-off', 14, 'muted-foreground'),
-          T('未检测到云同步目录。若把规划空间放入 iCloud Drive 等目录，数据库文件可能因同步损坏。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Cloud state' }),
+      : Frame(
+          { name: 'Launch settings', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
+          setting('Launch mode', '启动方式',
+            unconfirmed ? { content: row('Launch mode value', {}, badge('Warning', '结果待核实')) } : st.offline ? '手动启动（上次读取）' : '手动启动',
+            btn('Secondary', st.changeMode ? '收起选项' : '更改启动方式', st.offline || unconfirmed ? 'Disabled' : 'Default')),
+          st.changeMode
+            ? row(
+                'Launch choices', { gap: 12, items: 'stretch', pb: 8 },
+                Inst('Choice', { Checked: 'True', Label: '手动启动', Meta: '需要时用 planloom start 启动', w: (PANEL_WIDTH - 48 - 12) / 2 }),
+                Inst('Choice', { Checked: 'False', Label: '登录后自动启动', Meta: '登录 macOS 后启动；异常退出后需手动重启', w: (PANEL_WIDTH - 48 - 12) / 2 }),
+              )
+            : null,
+          st.changeMode ? muted('切换只影响以后的登录，当前服务继续运行。') : null,
+          st.runtime === 'switchFailed'
+            ? notice('Switch failed', 'danger', '启动方式切换失败', '写入 ~/Library/LaunchAgents/com.planloom.server.plist 时权限被拒绝。已重新读取实际启动方式。', [btn('Link', '复制日志目录'), action(st, 'Link', '重试')])
+            : unconfirmed
+              ? notice('Switch result unconfirmed', 'warning', null, '切换请求结束后无法确认启动方式，请先刷新状态。', [action(st, 'Link', '刷新状态')])
+              : null,
         ),
-  )
+  ].filter(Boolean))
 }
 
-// ---------- AI 集成 ----------
-function clientStatus(name, label, value, installed, right, tone = 'success') {
-  const look = {
-    success: ['circle-check', 'success-foreground', 'foreground-soft'],
-    warning: ['triangle-alert', 'warning', 'warning'],
-    danger: ['circle-x', 'destructive', 'destructive'],
-    none: [null, null, 'muted-foreground'],
-  }[tone]
-  return row(
-    name,
-    { gap: 6, items: 'center', w: 'fill' },
-    look[0]
-      ? Icon(look[0], 14, look[1])
-      : Frame({ name: 'Empty circle', w: 8, h: 8, rounded: rad('full'), stroke: col('subtle-foreground'), strokeWidth: 1.5 }),
-    T(label, { size: 'sm', color: 'muted-foreground', w: 40, name: 'Label' }),
-    T(value, { size: 'sm', color: look[2], name: 'Value' }),
-    spacer(),
-    right ? T(right, { size: 'xs', color: look[1] ?? 'muted-foreground', name: 'Meta' }) : null,
-  )
+function planningSpaceSection(st) {
+  const read = readState('Panel/Planning space', '规划空间', st, 'space', '无法读取规划空间。')
+  if (read) return read
+  const home = st.home ?? (st.cloud ? CLOUD_HOME : SPACE.home)
+  return section('Panel/Planning space', '规划空间', [
+    pathRow('位置', home),
+    st.cloud
+      ? notice('Cloud sync warning', 'warning', '规划空间位于 iCloud Drive', '同步冲突可能损坏数据库。快照也会随目录同步，删除后仍可能有云端副本。')
+      : null,
+    disclosure('本地路径', st.spaceDetails),
+    st.spaceDetails ? Frame(
+      { name: 'Space path details', flex: 'col', w: 'fill', h: 'hug', bg: col('muted'), rounded: rad('md'), px: 16 },
+      setting('Cloud detection', '云同步检测', st.cloud ? '位于 iCloud Drive' : '未检测到已知同步目录'),
+      pathRow('数据库文件', `${home}/planloom.db`),
+      pathRow('应用目录', SPACE.app),
+      pathRow('日志目录', SPACE.logs),
+    ) : null,
+  ].filter(Boolean))
 }
 
-function codexCard() {
-  const conflict = S.ai === 'conflict'
-  const failed = S.ai === 'failed'
-  // G31：UNKNOWN（检查失败）与 UNCONFIRMED（安装结果无法确认）不显示为未安装或失败（ticket 52 Q11.7、Q13.3）
-  const unknown = S.ai === 'unknown'
-  const unconfirmed = S.ai === 'unconfirmed'
-  const badgeNode = conflict
-    ? badge('Warning', '有冲突')
-    : failed
-      ? badge('Warning', '安装失败')
-      : unknown
-        ? badge('Neutral', '状态无法确认')
-        : unconfirmed
-          ? badge('Warning', '结果待核实')
-          : badge('Success', '已安装')
-  return Frame(
-    { name: 'Client/Codex', flex: 'col', gap: 6, w: 'fill', h: 'hug', p: 10, bg: col('muted'), rounded: rad('md') },
-    row(
-      'Client header',
-      { gap: 8, items: 'center', w: 'fill' },
-      T('Codex', { size: 'base', weight: 600, name: 'Client name' }),
-      badgeNode,
-      spacer(),
-      act('Link', conflict ? '处理冲突' : failed ? '重试' : unknown || unconfirmed ? '重新检查' : '重新安装', 'Default', { name: 'Install client' }),
-    ),
-    conflict
-      ? clientStatus('Codex MCP', 'MCP', '冲突：名称已被占用', false, '其他程序', 'warning')
-      : failed
-        ? clientStatus('Codex MCP', 'MCP', '失败：codex 路径已失效', false, '路径失效', 'danger')
-        : unknown
-          ? clientStatus('Codex MCP', 'MCP', '无法确认', false, '检查失败', 'none')
-          : unconfirmed
-            ? clientStatus('Codex MCP', 'MCP', '安装结果无法确认', false, '待核实', 'warning')
-            : clientStatus('Codex MCP', 'MCP', '已注册', true, '用户级'),
-    unknown ? clientStatus('Codex Skill', 'Skill', '无法确认', false, '检查失败', 'none') : clientStatus('Codex Skill', 'Skill', '3 个已安装', true, '~/.agents/skills/'),
-    conflict
-      ? T('现有 MCP「planloom」指向 /opt/homebrew/bin/other-mcp；请先移除或改名后重试，安装不会覆盖。', { size: 'xs', color: 'warning', name: 'Client meta', w: 'fill' })
-      : failed
-        ? T('无法执行 ~/bin/codex（路径已失效）；请重新运行「安装 AI 集成.command」更新路径。', { size: 'xs', color: 'destructive', name: 'Client meta', w: 'fill' })
-        : unknown
-          ? T('读取 Codex 配置超时，无法确认 MCP 与 Skill 的安装状态；不代表未安装，可以重新检查。', { size: 'xs', color: 'muted-foreground', name: 'Client meta', w: 'fill' })
-          : unconfirmed
-            ? T('MCP 安装已执行，但重新读取配置未能确认结果；请重新检查。Skill 已安装。', { size: 'xs', color: 'warning', name: 'Client meta', w: 'fill' })
-            : T('最近检查 11月17日 09:20 · 验收基线', { size: 'xs', color: 'muted-foreground', name: 'Client meta' }),
-  )
+function snapshotSection(st) {
+  const read = readState('Panel/Snapshot', 'HTML 只读快照', st, 'snapshot', '无法读取快照状态。')
+  if (read) return read
+  const kind = st.snapshot
+  const empty = kind === 'empty'
+  const busy = kind === 'busy'
+  const generating = kind === 'generating'
+  const removed = kind === 'removed'
+  const notesResidual = kind === 'notesResidual'
+  const stale = kind === 'stale'
+  const unconfirmed = kind === 'unconfirmed' || stale
+  const failed = kind === 'failed' || kind === 'residual' || notesResidual || removed
+  const path = st.cloud || st.home ? `${st.home ?? CLOUD_HOME}/snapshot/planloom-snapshot.html` : SPACE.snapshot
+  const status = empty ? badge('Neutral', '尚未生成')
+    : unconfirmed ? badge('Warning', '清理结果待核实')
+    : busy || generating ? badge('Info', '生成中')
+      : failed ? badge('Warning', '生成失败') : badge('Success', '已生成')
+  return section('Panel/Snapshot', 'HTML 只读快照', [
+    setting('Snapshot state', '快照状态', { content: row('Snapshot status', { gap: 8, w: 'fill' }, status,
+      empty || unconfirmed ? null : T(failed || busy || generating ? '最近成功于 11月16日 22:41' : '11月16日 22:41', { size: 'sm', color: 'muted-foreground' })) },
+      busy || generating || unconfirmed ? btn('Secondary', '手动生成', 'Disabled') : action(st, 'Secondary', '手动生成')),
+    notesResidual
+      ? notice('Excluded notes residue', 'warning', '备注与反馈已关闭，旧文件仍可能含有私人内容', '旧快照未能移除，可能含备注及已删除的记录。复制下方路径后可手动删除；自行备份的文件需另行处理。', [action(st, 'Link', '重试清理')])
+      : removed
+        ? notice('Snapshot removed', 'info', '备注与反馈已关闭，旧文件已移除', '新快照生成失败。修复磁盘问题后可手动生成。')
+      : stale
+        ? notice('Excluded notes unverified', 'warning', '备注与反馈已关闭，旧文件状态待核实', '刷新快照状态后再决定是否清理。', [action(st, 'Link', '刷新状态')])
+      : kind === 'residual'
+      ? notice('Snapshot residual', 'warning', '旧快照可能仍包含已永久删除的内容', '磁盘空间不足，新快照生成失败。旧文件被占用，未能移除。可重试清理，或复制下方文件路径后在访达手动删除。自行备份的快照需另行清理。', [action(st, 'Link', '重试清理')])
+      : unconfirmed
+        ? notice('Snapshot cleanup unconfirmed', 'warning', null, '永久删除已完成。刷新快照状态后再决定是否需要清理旧文件。', [action(st, 'Link', '刷新状态')])
+      : busy
+        ? notice('Snapshot busy', 'info', '等待超时，本次生成未开始', '另一项生成仍在进行。', [action(st, 'Link', '刷新状态')])
+        : generating
+          ? muted('生成完成前，现有文件仍为上一次生成的版本。')
+          : failed
+            ? notice('Snapshot failure', 'danger', null, '目标文件系统不支持原子替换。业务修改已保存，修复文件系统后可重试。')
+            : null,
+    pathRow(empty || removed ? '生成位置' : '快照文件', path),
+    setting('Snapshot privacy', '快照内容', null,
+      Inst('Switch', { Checked: st.includeNotes === false ? 'False' : 'True', State: st.offline || unconfirmed ? 'Disabled' : 'Default', Label: '包含备注与反馈' }),
+      muted(st.includeNotes === false ? '新快照排除备注与反馈。任务名称等文本仍可能含私人信息。' : '关闭后将尝试重新生成快照，移除备注与反馈。')),
+    empty ? null : setting('Snapshot activity', '生成记录', null, disclosure('生成记录', st.snapshotDetails)),
+    st.snapshotDetails ? Frame(
+      { name: 'Snapshot activity details', flex: 'col', w: 'fill', h: 'hug', bg: col('muted'), rounded: rad('md'), px: 16 },
+      setting('Snapshot window', '包含日期', '生成时业务日期、之前 6 天，以及之后已有正式计划的业务日期'),
+      setting('Last success', '最近一次成功', '11月16日 22:41'),
+      setting('Last failure', '最近一次失败', kind === 'residual' ? '刚刚 · 磁盘空间不足' : failed ? '刚刚 · 原子替换失败' : '11月16日 22:39 · 写入超时，重试后已生成'),
+    ) : null,
+  ].filter(Boolean))
 }
 
-function claudeCard() {
-  return Frame(
-    { name: 'Client/Claude Code', flex: 'col', gap: 6, w: 'fill', h: 'hug', p: 10, bg: col('muted'), rounded: rad('md') },
-    row(
-      'Client header',
-      { gap: 8, items: 'center', w: 'fill' },
-      T('Claude Code', { size: 'base', weight: 600, name: 'Client name' }),
-      badge('Warning', '兼容性未验证'),
-      spacer(),
-      act('Link', '安装', 'Default', { name: 'Install client' }),
-    ),
-    clientStatus('Claude MCP', 'MCP', '未安装', false, '用户级', 'none'),
-    clientStatus('Claude Skill', 'Skill', '未安装', false, '~/.claude/skills/', 'none'),
-    T('保留安装支持，但未参与验收，不显示为已验收。', { size: 'xs', color: 'muted-foreground', name: 'Client meta', w: 'fill' }),
-  )
-}
-
-function aiCard() {
-  if (S.loading)
-    return card(
-      'Card/AI integrations',
-      { gap: 10 },
-      cardHeader('AI 集成'),
-      sk(320),
-      sk('fill', 'Block', 100),
-      sk('fill', 'Block', 100),
-      sk(300),
-    )
-  return card(
-    'Card/AI integrations',
-    { gap: 10 },
-    cardHeader('AI 集成', act('Secondary', '一键安装全部')),
-    note(isOff() ? '安装到用户级配置；安装前检查已有配置，同名 MCP 或 Skill 指向其他程序时拒绝覆盖。服务不可用，安装已暂停。' : '安装到用户级配置；安装前检查已有配置，同名 MCP 或 Skill 指向其他程序时拒绝覆盖。'),
-    S.ai === 'conflict'
-      ? notice('AI conflict', 'warning', '检测到 1 个冲突', 'MCP 名称「planloom」已被其他程序占用。安装不会覆盖现有配置，其他可安装项不受影响。')
-      : S.ai === 'failed'
-        ? notice('AI failed', 'danger', '安装未完成', '无法执行 codex mcp add（codex 路径已失效）。未覆盖任何现有配置，Skill 安装不受影响。')
-        : S.ai === 'unconfirmed'
-          ? notice('AI unconfirmed', 'warning', '安装结果无法确认', 'Codex MCP 的安装已执行，但无法确认是否生效，不按成功或失败处理；其他项按实际结果显示。重新检查后以真实配置为准。')
-          : null,
-    codexCard(),
-    claudeCard(),
-    row(
-      'Command hint',
-      { gap: 6, items: 'start', w: 'fill' },
-      Icon('terminal', 14, 'muted-foreground'),
-      T('安装包内另有可双击的「安装 AI 集成.command」，与页面共用同一套安装逻辑。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Command note' }),
-    ),
-  )
+function aiPanel(st) {
+  const read = readState('Panel/AI integrations', null, st, 'ai', '无法读取客户端安装状态。')
+  if (read) return read
+  const example = {
+    conflict: ['Warning', '有冲突', '处理冲突', '名称冲突', '「planloom」指向 /opt/homebrew/bin/other-mcp。请在客户端配置中移除或改名后重试。'],
+    failed: ['Danger', '部分安装失败', '重试', '安装失败', '无法执行 ~/bin/codex。请运行安装包内的「安装 AI 集成.command」更新路径。'],
+    unknown: ['Neutral', '状态无法确认', '重新检查', '无法确认', '读取 Codex 配置超时。'],
+    unconfirmed: ['Warning', '结果待核实', '重新检查', '结果待核实', '安装已执行，重新读取配置时未能确认结果。'],
+    installed: ['Success', '已安装', '重新安装', '已注册', null],
+  }[st.ai ?? 'installed']
+  const [tone, summary, verb, mcpStatus, detail] = example
+  const codexOpen = st.aiDetails === 'codex'
+  const claudeOpen = st.aiDetails === 'claude'
+  return section('Panel/AI integrations', null, [
+    st.bulkResult ? notice('Bulk install results', 'warning', '安装结果 · 3 项成功，1 项冲突',
+      'Codex MCP：名称冲突。Codex Skill、Claude Code MCP 和 Claude Code Skill 已安装。展开 Codex 详情查看占用目标。') : null,
+    setting('Codex client', 'Codex', { content: row('Client state', { gap: 8, w: 'fill' }, badge(tone, summary)) },
+      row('Client actions', { gap: 12, w: 'hug' }, disclosure('详情', codexOpen), action(st, 'Secondary', verb, { name: `${verb} Codex 集成` }))),
+    codexOpen ? Frame(
+      { name: 'Codex details', flex: 'col', w: 'fill', h: 'hug', px: 16, bg: col('muted'), rounded: rad('md') },
+      setting('Codex check', '最近检查', '11月17日 09:15'),
+      setting('Codex MCP', 'MCP', `${mcpStatus} · 用户级配置`, null,
+        detail ? notice('MCP result detail', tone === 'Danger' ? 'danger' : tone === 'Warning' ? 'warning' : 'info', null, detail) : null),
+      setting('Codex Skill', 'Skill', st.ai === 'unknown' ? '无法确认' : '已安装 3 个'),
+      pathRow('程序路径', st.ai === 'failed' ? '~/bin/codex' : '/opt/homebrew/bin/codex'),
+      pathRow('Skill 目录', '~/.agents/skills/'),
+    ) : null,
+    setting('Claude Code client', 'Claude Code',
+      { content: row('Client state', { gap: 8, w: 'fill' }, badge(st.bulkResult ? 'Success' : 'Neutral', st.bulkResult ? '已安装' : '未安装'), badge('Warning', '兼容性未验证')) },
+      row('Client actions', { gap: 12, w: 'hug' }, disclosure('详情', claudeOpen),
+        action(st, 'Secondary', st.bulkResult ? '重新安装' : '安装', { name: st.bulkResult ? '重新安装 Claude Code 集成' : '安装 Claude Code 集成' }))),
+    claudeOpen ? Frame(
+      { name: 'Claude Code details', flex: 'col', w: 'fill', h: 'hug', px: 16, bg: col('muted'), rounded: rad('md') },
+      setting('Claude check', '最近检查', '11月17日 09:15'),
+      setting('Claude Code MCP', 'MCP', st.bulkResult ? '已注册 · 用户级配置' : '未注册 · 用户级配置'),
+      setting('Claude Code Skill', 'Skill', st.bulkResult ? '已安装 3 个' : '未安装'),
+      pathRow('程序路径', '/opt/homebrew/bin/claude'),
+      pathRow('Skill 目录', '~/.claude/skills/'),
+    ) : null,
+    setting('Install all clients', '安装范围', '两个客户端的 MCP 与 Skill', action(st, 'Secondary', '安装全部'),
+      muted('安装到用户级配置，跳过指向其他程序的同名项。也可运行安装包内的「安装 AI 集成.command」。')),
+  ].filter(Boolean))
 }
 
 // ---------- 业务日界修改弹窗 ----------
@@ -569,90 +370,138 @@ function boundaryDialog(blocked = false, open = false) {
   return open ? `${d.slice(0, -'</Frame>'.length)}${boundaryOptions()}</Frame>` : d
 }
 
-// ---------- 页面 ----------
-function pageHeader() {
-  return row(
-    'Page header',
-    { gap: 16, pl: 4, items: 'end' },
-    Frame(
-      { name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
-      T('设置', { size: '3xl', weight: 600, name: 'Page title' }),
-      S.loading
-        ? sk(720)
-        : T('规划空间与本地服务的配置。业务日界、业务时区与启动方式的修改会展示影响与生效范围；AI 集成安装会修改用户级配置。', { size: 'sm', color: 'muted-foreground', name: 'Page note' }),
-    ),
+function categoryNav(selected, focus) {
+  return Frame(
+    { name: 'Settings navigation', flex: 'col', w: SETTINGS_NAV_WIDTH, h: 'hug', gap: 4 },
+    CATEGORIES.map(([key, label]) => {
+      const active = selected === key
+      return row(
+        `Category/${key}`,
+        {
+          h: 40, gap: 8, px: 12, rounded: rad('md'), bg: active ? col('accent') : undefined,
+          strokes: focus === key ? [{ color: hex('ring'), weight: 2, align: 'outside' }] : undefined,
+        },
+        T(label, { size: 'base', w: 'fill', weight: active ? 600 : 400, color: active ? 'accent-foreground' : 'foreground-soft' }),
+        active ? Icon('chevron-right', 16, 'accent-foreground') : null,
+      )
+    }),
   )
 }
 
-// st：loading、offline、connection、runtime、snapshot、ai、cloud、banner、overlay、toast
 export function settings({ width, height, name, st = {} }) {
-  S = st
-  const mainW = width - 528
-  const banner =
-    st.banner ??
-    (isOff()
-      ? alert('Danger', '无法连接本地服务。以下配置可能已过期；修改、生成与安装已暂停，连接恢复后会重新读取。')
-      : st.degraded
-        ? alert('Warning', '服务异常：本地服务在运行，但数据库暂时不可用。依赖数据库的配置无法读取与修改；运行配置与 AI 集成仍可使用。')
-        : null)
-  const page = Frame(
+  const category = st.category ?? 'business'
+  const label = CATEGORIES.find(([key]) => key === category)[1]
+  const banner = st.offline
+    ? alert('Danger', st.noCache ? '无法连接本地服务，尚无已读取的设置。' : '无法连接本地服务。当前值来自上次读取，暂不能修改。')
+    : st.degraded
+      ? alert('Warning', '数据库暂时不可用，依赖数据库的设置无法读取或修改。')
+      : null
+  const panel = {
+    business: businessPanel,
+    runtime: runtimePanel,
+    data: (state) => [planningSpaceSection(state), snapshotSection(state)],
+    ai: aiPanel,
+  }[category](st)
+  return Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },
-    Inst('Shell/TopBar', { Page: 'settings', Connection: st.connection ?? (isOff() ? 'Unavailable' : st.degraded ? 'Error' : 'Connected'), GoalCount: 'Shown', w: 'fill' }),
+    Inst('Shell/TopBar', { Page: 'settings', Connection: st.offline ? 'Unavailable' : st.degraded ? 'Error' : 'Connected', GoalCount: 'Shown', w: 'fill' }),
     Frame(
-      { name: 'Body', flex: 'col', gap: 16, w: 'fill', h: 'hug', px: 32, pt: 12, pb: 24 },
-      pageHeader(),
-      banner,
+      { name: 'Body', flex: 'col', items: 'center', w: 'fill', h: 'hug', pt: 32, pb: 32 },
       Frame(
-        { name: 'Workspace', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug' },
-        Frame({ name: 'Main column', flex: 'col', gap: 16, w: mainW, h: 'hug' }, businessDayCard(), runtimeCard(width), snapshotCard()),
-        Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, planningSpaceCard(), aiCard()),
+        { name: 'Settings workspace', flex: 'col', gap: 20, w: SETTINGS_CONTENT_WIDTH, h: 'hug' },
+        Frame({ name: 'Page header', flex: 'row', items: 'center', w: 'fill', h: 'hug' },
+          T('设置', { size: '3xl', weight: 600, name: 'Page title' })),
+        banner,
+        row(
+          'Category layout',
+          { items: 'start', gap: SETTINGS_GAP },
+          categoryNav(category, st.focus),
+          Frame(
+            { name: `Settings panel/${category}`, flex: 'col', gap: 12, w: PANEL_WIDTH, h: 'hug' },
+            T(label, { size: 'xl', weight: 600, name: 'Category title' }),
+            panel,
+          ),
+        ),
       ),
     ),
-    st.toast ? Frame({ name: 'Toast layer', position: 'absolute', x: 0, y: 64, w: width, h: 40, flex: 'row', justify: 'center' }, st.toast) : null,
     st.overlay ? overlay(width, height, st.overlay) : null,
   )
-  S = {}
-  return page
 }
 
+const VIEWPORTS = [[1440, 900], [1366, 768]]
+function boards(label, st, index) {
+  return VIEWPORTS.map(([width, height], i) => {
+    const name = label ? `settings / 变体 / ${label}${i ? ' / 1366×768' : ''}` : `settings / ${width}×${height}`
+    return {
+      name, width, category: st.category ?? 'business',
+      x: (index % 2) * 3200 + 1600 * i,
+      y: Math.floor(index / 2) * 1100,
+      jsx: () => settings({ width, height, name, st }),
+    }
+  })
+}
+
+const FULL_HEIGHT_NAME = 'settings / 1366 / 全高'
 export const SETTINGS_ARTBOARDS = [
-  { name: 'settings / 1440×900', width: 1440, x: 0, y: 0, jsx: () => settings({ width: 1440, height: 900, name: 'settings / 1440×900' }) },
-  { name: 'settings / 1366×768', width: 1366, x: 1600, y: 0, jsx: () => settings({ width: 1366, height: 768, name: 'settings / 1366×768' }) },
-  { name: 'settings / 1366 / 全高', width: 1366, x: 3126, y: 0, jsx: () => settings({ width: 1366, name: 'settings / 1366 / 全高' }) },
+  ...boards(null, {}, 0),
+  { name: FULL_HEIGHT_NAME, width: 1366, category: 'business', x: 3200, y: 0, jsx: () => settings({ width: 1366, name: FULL_HEIGHT_NAME }) },
 ]
 
-// 变体排布在默认画板下方；默认全高 1033，变体从 1400 开始，避免画板互相覆盖。
-const VARIANT_LIST = [
+const VARIANTS = [
+  ['本地服务', { category: 'runtime' }],
+  ['数据与快照', { category: 'data' }],
+  ['AI 集成', { category: 'ai' }],
+  ['分类键盘焦点', { category: 'data', focus: 'ai' }],
+  ['配置历史已展开', { history: true }],
   ['业务日界修改预览', { overlay: { kind: 'dialog', content: boundaryDialog() } }],
   ['业务日界修改无法衔接', { overlay: { kind: 'dialog', content: boundaryDialog(true) } }],
-  ['启动配置无法识别', { runtime: 'unrecognized' }],
-  ['运行中（非受管进程）', { runtime: 'unmanaged' }],
-  ['启动方式切换失败', { runtime: 'switchFailed' }],
-  ['快照生成失败', { snapshot: 'failed' }],
-  ['快照残留警告', { snapshot: 'residual' }],
-  ['AI 集成冲突', { ai: 'conflict' }],
-  ['AI 集成安装失败', { ai: 'failed' }],
-  ['规划空间位于云同步目录', { cloud: true }],
-  ['加载中', { loading: true }],
-  ['服务不可用', { offline: true }],
-  // 设计缺口补画（ticket 54 批次 1）
   ['业务日界修改 日界下拉', { overlay: { kind: 'dialog', content: boundaryDialog(false, true) } }],
-  ['业务日界已安排修改', { boundary: 'scheduled' }],
+  ['业务日界已安排修改', { boundary: 'scheduled', history: true }],
+  ['服务详情与启动方式', { category: 'runtime', runtimeDetails: true, changeMode: true }],
+  ['启动配置无法识别', { category: 'runtime', runtime: 'unrecognized' }],
+  ['运行中（非受管进程）', { category: 'runtime', runtime: 'unmanaged', runtimeDetails: true }],
+  ['启动方式切换失败', { category: 'runtime', runtime: 'switchFailed' }],
+  ['启动方式切换结果待核实', { category: 'runtime', runtime: 'unconfirmed' }],
+  ['生成记录已展开', { category: 'data', snapshotDetails: true }],
+  ['尚未生成快照', { category: 'data', snapshot: 'empty' }],
+  ['快照生成失败', { category: 'data', snapshot: 'failed' }],
+  ['快照残留警告', { category: 'data', snapshot: 'residual' }],
+  ['快照清理结果待核实', { category: 'data', snapshot: 'unconfirmed' }],
+  ['快照生成中', { category: 'data', snapshot: 'generating' }],
+  ['快照手动生成等待超时', { category: 'data', snapshot: 'busy' }],
+  ['规划空间位于云同步目录', { category: 'data', cloud: true, spaceDetails: true }],
+  ['AI 集成详情', { category: 'ai', aiDetails: 'claude' }],
+  ['AI 集成冲突', { category: 'ai', ai: 'conflict', aiDetails: 'codex' }],
+  ['AI 集成安装失败', { category: 'ai', ai: 'failed', aiDetails: 'codex' }],
+  ['批量安装部分成功', { category: 'ai', ai: 'conflict', bulkResult: true }],
+  ['AI 集成状态无法确认', { category: 'ai', ai: 'unknown', aiDetails: 'codex' }],
+  ['AI 集成安装结果待核实', { category: 'ai', ai: 'unconfirmed', aiDetails: 'codex' }],
+  ['加载中', { loading: true }],
+  ['本地服务加载中', { category: 'runtime', loadingRead: 'runtime' }],
+  ['规划空间加载中', { category: 'data', loadingRead: 'space' }],
+  ['快照加载中', { category: 'data', loadingRead: 'snapshot' }],
+  ['AI 集成加载中', { category: 'ai', loadingRead: 'ai' }],
+  ['业务日期读取失败', { failedRead: 'business' }],
+  ['本地服务读取失败', { category: 'runtime', failedRead: 'runtime' }],
+  ['规划空间读取失败', { category: 'data', failedRead: 'space' }],
+  ['快照读取失败', { category: 'data', failedRead: 'snapshot' }],
+  ['AI 集成读取失败', { category: 'ai', failedRead: 'ai' }],
+  ['服务不可用', { offline: true }],
+  ['服务不可用 本地服务', { category: 'runtime', offline: true }],
+  ['服务不可用 数据与快照', { category: 'data', offline: true }],
+  ['服务不可用 AI 集成', { category: 'ai', offline: true }],
   ['服务异常', { degraded: true }],
-  ['AI 集成状态无法确认', { ai: 'unknown' }],
-  ['AI 集成安装结果待核实', { ai: 'unconfirmed' }],
-  ['快照生成中', { snapshot: 'generating' }],
-  ['快照手动生成等待超时', { snapshot: 'busy' }],
+  ['服务异常 本地服务', { category: 'runtime', degraded: true }],
+  ['服务异常 数据与快照', { category: 'data', degraded: true }],
+  ['服务异常 AI 集成', { category: 'ai', degraded: true }],
+  ...['手动启动', '登录后自动启动'].map((target) => [
+    `恢复启动方式确认 ${target}`, { category: 'runtime', runtime: 'unrecognized', overlay: { kind: 'dialog', content: restoreLaunchMode(target) } },
+  ]),
+  ['备注关闭 已更新', { category: 'data', includeNotes: false }],
+  ['备注关闭 旧文件已移除', { category: 'data', includeNotes: false, snapshot: 'removed' }],
+  ['备注关闭 文件状态待核实', { category: 'data', includeNotes: false, snapshot: 'stale' }],
+  ['备注关闭与永久删除 旧文件残留', { category: 'data', includeNotes: false, snapshot: 'notesResidual' }],
+  ['本地路径详情', { category: 'data', spaceDetails: true, home: '~/Documents/长期规划与项目记录/学习资料与任务存档/本地工作空间/年度目标和执行记录/秋冬学期的阶段复盘与详细执行记录/计划归档/Planloom Workspace' }],
+  ['首次断连 尚无缓存', { category: 'data', offline: true, noCache: true }],
 ]
-
-const VY = 1400
-export const SETTINGS_VARIANTS = VARIANT_LIST.map(([name, st], i) => {
-  const full = `settings / 变体 / ${name}`
-  return {
-    name: full,
-    width: W,
-    x: (i % 4) * (W + 160),
-    y: VY + Math.floor(i / 4) * (H + 200),
-    jsx: () => settings({ width: W, height: H, name: full, st }),
-  }
-})
+export const SETTINGS_VARIANTS = VARIANTS.flatMap(([label, st], i) => boards(label, st, i + 2))

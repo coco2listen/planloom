@@ -223,7 +223,20 @@ const PERIODS = {
 let S = {}
 const isOff = () => Boolean(S.offline)
 const state = (s = 'Default') => (isOff() ? 'Disabled' : s)
-const d = () => PERIODS[S.period ?? 'month']
+// 两个日视图使用独立的已知样例事实。分类卡始终读取该日未筛选的分布。
+const d = () => {
+  const period = PERIODS[S.period ?? 'month']
+  if (!S.scope && !S.noExecution) return period
+  const actual = [[0, 0], [60, 0], [0, 30], [0, 0], [0, 0], [0, 0]]
+  const slots = period.slots.map((s, i) => ({
+    ...s, inPlan: S.noExecution ? 0 : actual[i][0], outPlan: S.noExecution ? 0 : actual[i][1],
+    planned: S.noExecution ? s.planned : (i === 1 ? 90 : 0),
+  }))
+  const trendSlots = period.trend.slots.map((s, i, all) => i === all.length - 1
+    ? { ...s, ...totals(slots) }
+    : S.scope ? { ...s, inPlan: Math.floor(s.inPlan / 3), outPlan: 0, planned: Math.floor(s.planned / 3) } : s)
+  return { ...period, slots, trend: { ...period.trend, slots: trendSlots } }
+}
 const dim = () => (S.dimension === 'category' ? 'category' : 'goal')
 const sk = (w, shape = 'Line', h) => Inst('Skeleton', { Shape: shape, w, ...(h ? { h } : {}) })
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -259,7 +272,6 @@ function pageHeader() {
     Frame(
       { name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
       T('统计', { size: '3xl', weight: 600, name: 'Page title' }),
-      S.loading ? sk(560) : T('按业务日期统计真实执行时长，跨午夜计入开始日期。计划预计时长只与计划内实际投入对比，计划外投入单独计入总投入与分类。', { size: 'sm', color: 'muted-foreground', name: 'Page note' }),
     ),
   )
 }
@@ -300,7 +312,7 @@ function filterBar(width) {
     nav,
     spacer(),
     S.loading ? sk(180, 'Block', 32) : segmented('Dimension', [['goal', '按目标'], ['category', '按活动类别']], dim(), 88),
-    S.loading ? sk(95, 'Block', 32) : Inst('Filter/Button', { Kind: 'Filter', Active: 'False', State: S.filterOpen ? 'Focus' : state('Default'), Label: scope }),
+    S.loading ? sk(95, 'Block', 32) : Inst('Filter/Button', { Kind: 'Filter', Active: S.scope ? 'True' : 'False', State: S.filterOpen ? 'Focus' : state('Default'), Label: scope }),
   )
 }
 
@@ -313,7 +325,7 @@ function kpiStrip() {
       { name: `KPI/${name}`, flex: 'col', gap: 4, w: 'fill', h: 'hug' },
       row('KPI label', { gap: 6, items: 'center', w: 'hug' }, Icon(icon, 14, tone), T(label, { size: 'sm', color: 'muted-foreground', name: 'Label' })),
       T(value, { size: '2xl', weight: 600, name: 'Value' }),
-      T(sub, { size: 'xs', color: 'muted-foreground', name: 'Sub' }),
+      sub && T(sub, { size: 'xs', color: 'muted-foreground', name: 'Sub' }),
     )
   const sep = () => Frame({ name: 'Divider', w: 1, h: 'fill', bg: col('divider') })
   if (S.loading)
@@ -333,13 +345,13 @@ function kpiStrip() {
     row(
       'KPI row',
       { items: 'stretch', gap: 20, w: 'fill' },
-      cell('Total', 'clock', 'muted-foreground', '总实际投入', hm(k.total), none ? '本期还没有执行记录' : `计划内 ${hm(k.inPlan)} · 计划外 ${hm(k.outPlan)}`),
+      cell('Total', 'clock', 'muted-foreground', '总实际投入', hm(k.total), null),
       sep(),
-      cell('Planned', 'calendar', 'muted-foreground', '计划预计时长', hm(k.planned), '按已发布的正式计划汇总'),
+      cell('Planned', 'calendar', 'muted-foreground', '计划预计时长', S.empty ? '—' : hm(k.planned), S.empty ? '没有正式计划' : null),
       sep(),
-      cell('InPlan', 'circle-check', 'muted-foreground', '计划内实际投入', hm(k.inPlan), none ? '本期还没有计划内投入' : `比预计少 ${hm(k.planned - k.inPlan)}`),
+      cell('InPlan', 'circle-check', 'muted-foreground', '计划内实际投入', hm(k.inPlan), none ? null : k.planned === k.inPlan ? '与预计相同' : `比预计${k.planned > k.inPlan ? '少' : '多'} ${hm(Math.abs(k.planned - k.inPlan))}`),
       sep(),
-      cell('OutPlan', 'chart-spline', 'muted-foreground', '计划外实际投入', hm(k.outPlan), none ? '本期还没有计划外投入' : '计入总投入与分类，不参与预计对比'),
+      cell('OutPlan', 'chart-spline', 'muted-foreground', '计划外实际投入', hm(k.outPlan), null),
     ),
   )
 }
@@ -538,11 +550,10 @@ function mainChart(width) {
             { name: 'Empty state', position: 'absolute', x: 0, y: 0, w: chartW, h: CHART_H, flex: 'col', items: 'center', justify: 'center', gap: 6 },
             Icon('chart-spline', 24, 'subtle-foreground'),
             T('本期还没有执行记录', { size: 'sm', weight: 500, color: 'foreground-soft', name: 'Empty title' }),
-            T('记录执行时段后，这里会显示投入与预计对比。', { size: 'xs', color: 'muted-foreground', name: 'Empty note' }),
           ),
         ),
       ),
-      T('预计时长取各业务日最后有效正式版本的计划项时长；计划外投入不计入预计对比。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Chart note' }),
+      T('预计取各业务日最后有效正式版本，仅与计划内投入比较。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Chart note' }),
     )
   }
   const k = kpiOf(p.slots)
@@ -557,9 +568,9 @@ function mainChart(width) {
     'Main chart',
     { gap: 12 },
     header(),
-    row('Chart summary', { gap: 20, items: 'center', w: 'fill' }, summaryChip('chart-spline', isDay ? `有记录 ${active.length} 个时段` : `有记录 ${active.length} 天`), summaryChip('clock', `最高 ${peak.label} ${hm(peak.inPlan + peak.outPlan)}`), summaryChip('flag-triangle-right', `计划内占比 ${share}%`)),
+    active.length ? row('Chart summary', { gap: 20, items: 'center', w: 'fill' }, summaryChip('chart-spline', isDay ? `有记录 ${active.length} 个时段` : `有记录 ${active.length} 天`), summaryChip('clock', `最高 ${peak.label} ${hm(peak.inPlan + peak.outPlan)}`), summaryChip('flag-triangle-right', `计划内占比 ${share}%`)) : T('已有正式计划，尚无执行记录。', { size: 'sm', name: 'Planned without execution' }),
     row('Chart body', { gap: GAP, items: 'start', w: 'fill' }, yAxis(p.max, p.ticks), plot('Main', p.slots, { max: p.max, ticks: p.ticks, w: chartW, average: avg, hover: S.hover })),
-    T('预计时长取各业务日最后有效正式版本的计划项时长；计划外投入不计入预计对比。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Chart note' }),
+    T('预计取各业务日最后有效正式版本，仅与计划内投入比较。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Chart note' }),
   )
 }
 
@@ -572,7 +583,7 @@ function donutCard(width) {
   const p = d()
   const rows = dim() === 'category' ? p.categories : S.shared ? NOV_GOALS_SHARED : p.goals
   const header = () =>
-    row('Breakdown header', { gap: 8, items: 'center' }, T('分类投入', { size: 'lg', weight: 600 }), spacer(), T(dim() === 'category' ? '按活动类别' : '按目标', { size: 'xs', color: 'muted-foreground', name: 'Dimension' }))
+    row('Breakdown header', { gap: 8, items: 'center' }, T('分类投入', { size: 'lg', weight: 600 }), spacer(), T(S.scope ? '全部目标 · 不受范围筛选影响' : dim() === 'category' ? '按活动类别' : '按目标', { size: 'xs', color: 'muted-foreground', name: 'Dimension' }))
   if (S.loading)
     return card(
       'Breakdown',
@@ -582,7 +593,7 @@ function donutCard(width) {
       sk('fill', 'Block', 6),
       sk(240),
     )
-  if (S.empty)
+  if (S.empty || S.noExecution)
     return card(
       'Breakdown',
       { gap: 12, w: 440 },
@@ -591,14 +602,13 @@ function donutCard(width) {
         { name: 'Empty breakdown', h: 168, w: 'fill', flex: 'col', items: 'center', justify: 'center', gap: 6 },
         Icon('chart-spline', 24, 'subtle-foreground'),
         T('本期还没有分类投入', { size: 'sm', weight: 500, color: 'foreground-soft', name: 'Empty title' }),
-        T('记录执行时段后，这里会按目标或活动类别汇总。', { size: 'xs', color: 'muted-foreground', w: 300, name: 'Empty note' }),
       ),
       T('按执行时段发生时的目标归属统计；多目标共享任务分别计入各目标，总量不重复。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Breakdown note' }),
     )
   // 环形图按各项实际投入之和画构成（distributionBasisPoints）；中心与占比的分母是去重后的总实际投入（totalActualSeconds），
   // 占比按原始值四舍五入到 0.1%，不为凑 100% 调整（ticket 51 Q3）；共享投入时目标维度合计超过 100%
   const total = sum(rows, (r) => r[1])
-  const k = kpiOf(p.slots)
+  const k = kpiOf(PERIODS[S.period ?? 'month'].slots)
   const dedup = k.total
   const overlap = total - dedup
   const inPlan = k.inPlan
@@ -678,7 +688,6 @@ function trendCard(width) {
       'Trend header',
       { gap: 8, items: 'center' },
       T(p.trend.title, { size: 'lg', weight: 600 }),
-      T('实际与计划预计', { size: 'xs', color: 'muted-foreground', name: 'Note' }),
       spacer(),
       showLegend ? legend('实际', C.inPlan, 'pill') : null,
       showLegend ? legend('预计', C.planned, 'dash') : null,
@@ -702,7 +711,6 @@ function trendCard(width) {
             { name: 'Empty state', position: 'absolute', x: 0, y: 0, w: chartW, h: CHART_H, flex: 'col', items: 'center', justify: 'center', gap: 6 },
             Icon('chart-spline', 24, 'subtle-foreground'),
             T('还没有可比较的周期', { size: 'sm', weight: 500, color: 'foreground-soft', name: 'Empty title' }),
-            T('记录执行时段后，这里会显示跨周期的实际与预计变化。', { size: 'xs', color: 'muted-foreground', name: 'Empty note' }),
           ),
         ),
       ),
@@ -747,7 +755,7 @@ function datePicker() {
     Frame({ name: `Weekday/${w}`, flex: 'row', items: 'center', justify: 'center', w: 'fill', h: 18 }, T(w, { size: 'xs', color: 'muted-foreground', name: 'Weekday' })),
   )
   return Frame(
-    { name: 'Popover/日期选择', position: 'absolute', x: 281, y: 196, w: 360, h: 'hug', p: 16, bg: col('card'), stroke: col('border'), rounded: rad('lg'), flex: 'col', gap: 12 },
+    { name: 'Popover/日期选择', position: 'absolute', x: 281, y: 172, w: 360, h: 'hug', p: 16, bg: col('card'), stroke: col('border'), rounded: rad('lg'), flex: 'col', gap: 12 },
     row('Picker head', { gap: 8, items: 'center' }, T('选择统计周期', { size: 'xs', color: 'muted-foreground' }), spacer(), Inst('IconButton', { Icon: 'Close', Variant: 'Plain', State: 'Default' })),
     row(
       'Month nav',
@@ -769,7 +777,7 @@ function datePicker() {
 function scopeMenu(width) {
   const labels = dim() === 'category' ? ['全部类别', '学习', '复习', '实践', '工作', '规划'] : ['全部目标', 'Java 后端', '数据库专项', 'DevOps', '未归属']
   return Frame(
-    { name: 'Popover/范围', position: 'absolute', x: width - 48 - 228, y: 196, w: 228, h: 'hug', p: 4, bg: col('card'), stroke: col('border'), rounded: rad('md'), flex: 'col', gap: 0 },
+    { name: 'Popover/范围', position: 'absolute', x: width - 48 - 228, y: 172, w: 228, h: 'hug', p: 4, bg: col('card'), stroke: col('border'), rounded: rad('md'), flex: 'col', gap: 0 },
     labels.map((label, i) => Inst('Menu/Option', { Kind: 'Single', Checked: i === 0 ? 'True' : 'False', State: 'Default', Label: label, w: 220 })),
   )
 }
@@ -787,14 +795,13 @@ export function stats({ width, height, name, st = {} }) {
       filterBar(width),
       st.banner ?? (isOff() ? alert('Danger', '无法连接本地服务。统计可能已过期；筛选与日期切换已暂停，连接恢复后会重新读取。') : null),
       kpiStrip(),
-      !S.empty && !S.loading && p.badge && !isOff() ? unfinishedNote() : null,
+      !S.empty && !S.noExecution && !S.loading && p.badge && !isOff() ? unfinishedNote() : null,
       mainChart(width),
       Frame(
         { name: 'Breakdown row', flex: 'row', items: 'stretch', gap: 24, w: 'fill', h: 'hug' },
         donutCard(width),
         trendCard(width),
       ),
-      T('统计按最新有效事实实时计算；作废或永久删除的执行记录不计入，未记录耗时与记录为 0 不同。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Page footnote' }),
     ),
     st.picker ? Frame({ name: 'Popover layer', position: 'absolute', x: 0, y: 0, w: width, h: height ?? 900 }, datePicker()) : null,
     st.filterOpen ? Frame({ name: 'Popover layer', position: 'absolute', x: 0, y: 0, w: width, h: height ?? 900 }, scopeMenu(width)) : null,

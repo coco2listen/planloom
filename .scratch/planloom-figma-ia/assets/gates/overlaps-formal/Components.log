@@ -1,0 +1,67 @@
+页面 Components：报告 3109 条；去掉删除线后消失 0 条
+画板 Components：报告 3109 条
+其余 3109 条（未豁免，按类别汇总）：
+  562× sibling-overlap major · path / path
+  539× sibling-overlap info · Spacer / path
+  294× sibling-overlap info · Spacer / Label
+  208× parent-overflow major · path / icon/git-fork
+  104× parent-overflow major · path / icon/calendar-clock
+  104× parent-overflow major · path / icon/chart-spline
+  69× sibling-overlap info · Spacer / Count
+  69× sibling-overlap info · Spacer / Count value
+  52× parent-overflow major · path / icon/flag-triangle-right
+  52× parent-overflow major · path / icon/list
+  52× parent-overflow major · path / icon/moon-star
+  49× parent-overflow critical · path / Mark
+  49× sibling-overlap major · Spacer / Nav
+  49× parent-overflow major · path / Mark
+  49× parent-overflow major · path / icon/sliders-horizontal
+  49× sibling-overlap info · Spacer / icon/calendar-clock
+  49× sibling-overlap info · Spacer / icon/flag-triangle-right
+  49× sibling-overlap info · Spacer / icon/list
+  49× sibling-overlap info · Spacer / icon/moon-star
+  49× sibling-overlap info · Spacer / icon/git-fork
+  49× sibling-overlap info · Spacer / icon/chart-spline
+  43× sibling-overlap minor · Spacer / Item=day, State=Default
+  41× sibling-overlap info · Spacer / Item=schedule, State=Default
+  41× sibling-overlap info · Spacer / Item=stats, State=Default
+  40× sibling-overlap info · Spacer / Item=tasks, State=Default
+  37× sibling-overlap minor · Spacer / Item=rules, State=Default
+  36× parent-overflow major · path / icon/calendar
+  30× parent-overflow major · path / icon/chevron-down
+  24× parent-overflow major · path / icon/ellipsis
+  24× parent-overflow major · path / icon/calendar-days
+  23× sibling-overlap minor · Spacer / Item=goals, State=Default
+  21× parent-overflow major · path / icon/x
+  20× sibling-overlap info · Spacer / Item=goals, State=Default
+  12× sibling-overlap minor · Spacer / Item=rules, State=Selected
+  10× parent-overflow major · path / icon/pencil
+  10× parent-overflow major · path / icon/circle-check
+  9× parent-overflow major · path / icon/check
+  8× parent-overflow major · path / icon/chevron-left
+  8× parent-overflow major · path / icon/chevron-right
+  8× parent-overflow major · path / icon/trash-2
+  6× parent-overflow major · path / icon/circle-x
+  6× sibling-overlap minor · Spacer / Item=day, State=Selected
+  6× sibling-overlap info · Spacer / Item=stats, State=Selected
+  6× sibling-overlap info · Spacer / Item=schedule, State=Selected
+  6× sibling-overlap info · Spacer / Item=tasks, State=Selected
+  4× parent-overflow major · path / icon/loader-circle
+  4× parent-overflow major · path / icon/info
+  3× parent-overflow major · path / icon/triangle-alert
+  3× sibling-overlap minor · Spacer / Item=goals, State=Selected
+  3× sibling-overlap info · Spacer / Item=goals, State=Selected
+  2× parent-overflow major · path / icon/lock
+  2× parent-overflow major · path / icon/play
+  2× parent-overflow major · path / icon/chevron-up
+  2× parent-overflow major · path / icon/circle-alert
+  2× parent-overflow major · path / icon/clock
+  2× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  2× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  2× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× parent-overflow major · Label / Variant=Link, State=Hover
+  1× parent-overflow major · path / icon/square
+  1× parent-overflow major · path / icon/plus
+  1× parent-overflow major · path / icon/minus
+  1× parent-overflow major · path / icon/arrow-left-right
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Selected

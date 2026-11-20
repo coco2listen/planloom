@@ -9,7 +9,7 @@ import { unplannedDetail, ITEMS, TL, WORKSPACE_TOP, TOOLTIP_H } from './day-plan
 import { dayReview, ITEMS_REVIEW, UNPLANNED, OVERVIEW, ATTENTION, attention, overview } from './day-review.mjs'
 import { dayPlan } from './day-plan.mjs'
 import {
-  note, input, sk, listCard, BLANK, NO_PLAN, UNPLANNED_A, conflictBox, fieldRow, retryRow,
+  note, input, sk, BLANK, NO_PLAN, UNPLANNED_A, conflictBox, fieldRow, retryRow,
   loadingTimeline, loadingList, loadingUnplanned, loadingAside, formFooter, pair, completionPreview, feedbackExtra, deleteResultDialog, noteMenu,
 } from './day-plan-variants.mjs'
 
@@ -160,7 +160,7 @@ const UPDATED_ITEMS = ITEMS_REVIEW.map((it) => (it.id === 7 ? { ...it, actual: '
 const UPDATED_OVERVIEW = {
   ...OVERVIEW,
   stats: [
-    ['计划预计时长', '6 小时 50 分', '当前正式计划第 3 版'],
+    ['计划预计时长', '6 小时 50 分', null],
     ['计划内实际投入', '6 小时 10 分', '6 项计划项有记录'],
     ['计划外实际投入', '1 小时', '2 条计划外活动'],
     ['总实际投入', '7 小时 10 分', '计划内与计划外之和'],
@@ -219,22 +219,13 @@ const NO_PLAN_UNPLANNED = [{ ...UNPLANNED_A[0], segs: [[10, 11 + 20 / 60]] }]
 const NO_PLAN_OVERVIEW = {
   ...OVERVIEW,
   stats: [
-    ['计划预计时长', '—', '该日没有正式计划'],
-    ['计划内实际投入', '—', '该日没有正式计划'],
+    ['计划预计时长', '—', null],
+    ['计划内实际投入', '—', null],
     ['计划外实际投入', '1 小时 20 分', '1 条计划外活动'],
     ['总实际投入', '1 小时 20 分', '只有计划外投入'],
   ],
-  note: '该日没有正式计划，只针对计划外活动复盘；计划外活动不参与预计与实际对比。',
+  note: '该日没有正式计划，只统计计划外活动。',
 }
-const noPlanList = () =>
-  listCard(
-    Frame(
-      { name: 'Empty state', flex: 'col', items: 'center', gap: 6, w: 'fill', h: 'hug', py: 28 },
-      Icon('calendar', 24, 'muted-foreground'),
-      T('该日没有正式计划', { size: 'md', weight: 600, name: 'Title' }),
-      T('可以只针对下方的计划外活动复盘。', { size: 'sm', color: 'muted-foreground', name: 'Text' }),
-    ),
-  )
 
 // ---------- 弹窗 ----------
 // 确认复盘（04 Q10、Q11.3）：一次性、不可撤销、只记录确认时间；有待核对事项时提示但不阻止
@@ -322,7 +313,8 @@ const REVIEW_TIP = {
 
 const VARIANT_LIST = [
   // 确认时间放在页面操作区，日期行只放状态徽标，避免把日期切换挤开
-  ['复盘已确认', { date: confirmedDate(), actions: [statusText('首次确认于 11月16日 22:25'), btn('Ghost', '返回日计划')] }],
+  ['修正执行反馈', { reviewEdit: true, detail: { feedbackOpen: true } }],
+  ['复盘已确认', { beforeList: [attention({ ...ATTENTION, confirmed: true }), overview(OVERVIEW)], date: confirmedDate(), actions: [statusText('首次确认于 11月16日 22:25'), btn('Ghost', '返回日计划')] }],
   [
     '确认后有更新',
     {
@@ -330,13 +322,13 @@ const VARIANT_LIST = [
       date: confirmedDate(badge('Neutral', '复盘确认后有更新', 'Soft', 'Md')),
       actions: [statusText('首次确认于 11月16日 22:25 · 最近更新 11月16日 22:40'), btn('Ghost', '返回日计划')],
       items: UPDATED_ITEMS,
-      beforeList: [attention(UPDATED_ATTENTION), overview(UPDATED_OVERVIEW)],
+      beforeList: [attention({ ...UPDATED_ATTENTION, confirmed: true }), overview(UPDATED_OVERVIEW)],
     },
   ],
   ['过去业务日', PAST],
   [
     '没有正式计划',
-    { selected: null, items: [], summary: row('Summary', { gap: 12 }, T('无正式计划', { size: 'sm', color: 'foreground-soft', name: 'Plan version' })), planList: noPlanList(), unplanned: NO_PLAN_UNPLANNED, beforeList: [overview(NO_PLAN_OVERVIEW)], aside: null },
+    { selected: null, items: [], summary: row('Summary', { gap: 12 }, T('无正式计划', { size: 'sm', color: 'foreground-soft', name: 'Plan version' })), planList: null, unplanned: NO_PLAN_UNPLANNED, beforeList: [overview(NO_PLAN_OVERVIEW)], aside: null },
   ],
   ['确认复盘弹窗', { overlay: { kind: 'dialog', content: confirmReview() } }],
   ['修正结束时刻', { overlay: { kind: 'dialog', content: fixEnd() } }],

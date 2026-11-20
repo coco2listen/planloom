@@ -1,0 +1,275 @@
+[
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 筛选浮层 状态",
+    "id": "0:4559",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/状态",
+        "rect": [
+          260,
+          176,
+          228,
+          189
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 筛选浮层 优先级",
+    "id": "0:4651",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/优先级",
+        "rect": [
+          472,
+          176,
+          228,
+          104
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 筛选浮层 截止",
+    "id": "0:4739",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/截止",
+        "rect": [
+          562,
+          176,
+          228,
+          221
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 截止 自定义区间",
+    "id": "0:4831",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/截止",
+        "rect": [
+          562,
+          176,
+          228,
+          301
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 排序菜单",
+    "id": "0:4886",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Popover/排序",
+        "rect": [
+          1180,
+          176,
+          228,
+          239
+        ]
+      }
+    ],
+    "overflow": [
+      [
+        "优先级（高到低）",
+        [
+          1216,
+          185,
+          180,
+          22
+        ]
+      ],
+      [
+        "截止（近到远）",
+        [
+          1216,
+          217,
+          180,
+          22
+        ]
+      ],
+      [
+        "最近更新（新到旧）",
+        [
+          1216,
+          249,
+          180,
+          22
+        ]
+      ],
+      [
+        "累计投入（高到低）",
+        [
+          1216,
+          281,
+          180,
+          22
+        ]
+      ],
+      [
+        "名称",
+        [
+          1216,
+          313,
+          180,
+          22
+        ]
+      ],
+      [
+        "同优先级按截止近到远、无截止在后，最后按目标 ID 稳定排序；缺少排序字段的目标排在最后。",
+        [
+          1192,
+          353,
+          204,
+          54
+        ]
+      ]
+    ],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 多条件筛选 换行",
+    "id": "0:4978",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 包含已归档",
+    "id": "0:5027",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 清除筛选后 全部未归档目标",
+    "id": "0:5129",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 筛选无结果",
+    "id": "0:5251",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 没有任何目标",
+    "id": "0:5271",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 加载中",
+    "id": "0:5290",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 服务不可用",
+    "id": "0:5332",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 搜索命中",
+    "id": "0:5418",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "goal-list / 变体 / 搜索无结果",
+    "id": "0:5469",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  }
+]

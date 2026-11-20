@@ -132,7 +132,7 @@ function notice() {
     Frame(
       { name: 'Body', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
       T('只反映生成时已保存的事实，可能已过期', { size: 'sm', weight: 600, color: 'warning', name: 'Title' }),
-      T('快照生成后不会再更新。需要在 Web 中查看或修改时，请在终端运行 planloom start 恢复服务，再打开 Planloom；以恢复后的数据为准。', { size: 'sm', color: 'warning', w: 'fill', name: 'Text' }),
+      T('需要查看最新数据或修改时，在终端运行 planloom start，再打开 Planloom。', { size: 'sm', color: 'warning', w: 'fill', name: 'Text' }),
     ),
   )
 }
@@ -144,8 +144,8 @@ function privacy() {
     Frame({ name: 'Icon wrap', flex: 'row', items: 'center', w: 16, h: 18 }, Icon('lock', 14, 'muted-foreground')),
     T(
       showNotes()
-        ? '快照是保存在本机的 HTML 文件，可直接用浏览器打开，也可能被他人读取；其中包含计划、备注等私人信息，请勿上传或分享。'
-        : '快照是保存在本机的 HTML 文件，可直接用浏览器打开，也可能被他人读取；其中包含任务名称、目标名称等文本，可能仍含私人信息，请勿上传或分享。',
+        ? '此本地 HTML 文件可直接读取，可能含计划、备注等私人信息，请勿上传或分享。'
+        : '此本地 HTML 文件可直接读取，任务和目标名称仍可能含私人信息，请勿上传或分享。',
       { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Text' },
     ),
   )
@@ -156,8 +156,7 @@ function documentHeader() {
     { name: 'Document header', flex: 'col', gap: 16, w: 'fill', h: 'hug' },
     Frame(
       { name: 'Title block', flex: 'col', gap: 10, w: 'fill', h: 'hug' },
-      row('Masthead', { gap: 10, items: 'center', w: 'fill' }, brandMark(28), T('Planloom', { size: '2xl', weight: 600, name: 'Brand name' }), spacer(), badge('Neutral', '只读 · 离线')),
-      T('日计划快照', { size: '3xl', weight: 600, name: 'Document title' }),
+      row('Masthead', { gap: 10, items: 'center', w: 'fill' }, brandMark(28), T('Planloom', { size: '2xl', weight: 600, name: 'Brand name' }), T('日计划快照', { size: '2xl', weight: 600, name: 'Document title' }), spacer(), badge('Neutral', '只读 · 离线')),
       row(
         'Generated',
         { gap: 10, items: 'center', wrap: true, rowGap: 4, w: 'fill' },
@@ -176,13 +175,7 @@ function documentHeader() {
 function dateIndex() {
   return Frame(
     { name: 'Date index', flex: 'col', gap: 10, w: 'fill', h: 'hug' },
-    row(
-      'Index header',
-      { gap: 8, items: 'center', w: 'fill' },
-      T('日期索引', { size: 'xs', weight: 600, color: 'muted-foreground', name: 'Index title' }),
-      spacer(),
-      T(`覆盖 ${DAYS[0].date}–${DAYS[DAYS.length - 1].date}，共 ${DAYS.length} 个业务日期`, { size: 'xs', color: 'muted-foreground', name: 'Index range' }),
-    ),
+    T('日期索引', { size: 'xs', weight: 600, color: 'muted-foreground', name: 'Index title' }),
     row(
       'Index tiles',
       { gap: 8, items: 'stretch', w: 'fill' },
@@ -234,7 +227,7 @@ function unplannedRow(u) {
 }
 
 function daySection(d) {
-  const planBadge = d.version ? badge('Info', `已发布 · 第 ${d.version} 版`, 'Soft', 'Md') : badge('Neutral', '未发布正式计划', 'Soft', 'Md')
+  const planBadge = d.version ? badge('Info', `已发布 · 第 ${d.version} 版`, 'Soft', 'Md') : null
   const reviewBadge = d.review.confirmed ? badge('Success', '复盘 · 已确认', 'Soft', 'Md') : badge('Neutral', '复盘 · 未确认', 'Soft', 'Md')
   return Frame(
     { name: `Day/${d.date}`, flex: 'col', gap: 12, w: 'fill', h: 'hug' },
@@ -248,10 +241,9 @@ function daySection(d) {
       reviewBadge,
       d.review.confirmed ? T(d.review.at, { size: 'xs', color: 'muted-foreground', name: 'Review time' }) : null,
     ),
-    d.version ? null : T('该业务日没有正式计划。', { size: 'sm', color: 'muted-foreground', name: 'No plan' }),
     d.items.length
       ? Frame({ name: 'Plan items', flex: 'col', w: 'fill', h: 'hug' }, d.items.flatMap((it, i) => [i ? divider() : null, itemRow(it)]))
-      : null,
+      : !d.version && T('该业务日没有正式计划。', { size: 'sm', color: 'muted-foreground', name: 'No formal plan' }),
     d.unplanned.length
       ? Frame(
           { name: 'Unplanned', flex: 'col', gap: 8, w: 'fill', h: 'hug', pt: 4 },
@@ -271,7 +263,6 @@ function paper() {
   return Frame(
     { name: 'Paper', flex: 'col', gap: 24, w: PAPER_W, h: 'hug', p: PAD, bg: col('card'), stroke: col('border'), rounded: rad('lg') },
     documentHeader(),
-    divider(),
     dateIndex(),
     divider(),
     days(),

@@ -55,7 +55,7 @@ export const TAGS = [
 ]
 
 const EXCEPTIONS = [
-  ['11月18日', '星期三', '明天', '19:30–20:30 用餐改为自由', '覆盖 1 个时段，其余同周模板'],
+  ['11月18日', '星期三', '2 天后', '19:30–20:30 用餐改为自由', '覆盖 1 个时段，其余同周模板'],
   ['11月21日', '星期六', '5 天后', '08:00–12:00 学习与复习改为自由', '覆盖 2 个时段，其余同周模板'],
   ['11月14日', '星期六', '已过期', '16:00–17:00 工作改为自由', '已过期的例外保留在配置历史中，只按当时配置解释', true],
 ]
@@ -107,9 +107,6 @@ function header() {
   const titleNode = ex
     ? row('Title row', { gap: 10, w: 'hug' }, T(title, { size: '3xl', weight: 600, name: 'Page title' }), badge('Info', '整日替换周模板'))
     : T(title, { size: '3xl', weight: 600, name: 'Page title' })
-  const noteText = ex
-    ? '只影响该业务日期，不修改周模板；保存后立即生效。'
-    : '规划空间唯一的一份个人时间配置；周模板与作息例外共同决定每个业务日的有效作息。作息只在 Web 修改，MCP 只读。'
   const actions = ex
     ? row('Page actions', { gap: 8, w: 'hug' }, act('Secondary', '取消'), act('Primary', '保存例外'))
     : S.unconfigured
@@ -120,7 +117,7 @@ function header() {
     : row(
         'Page header',
         { gap: 16, pl: 4, items: 'end' },
-        Frame({ name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' }, titleNode, T(noteText, { size: 'sm', color: 'muted-foreground', name: 'Page note' })),
+        Frame({ name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' }, titleNode, ex && T('只影响该业务日期，不修改周模板；保存后立即生效。', { size: 'sm', color: 'muted-foreground', name: 'Page note' })),
         actions,
       )
 }
@@ -131,15 +128,15 @@ function effectiveStrip() {
     return Frame({ name: 'Effective strip', flex: 'row', items: 'center', gap: 10, w: 'fill', h: 44, px: 14, bg: col('card'), stroke: col('border'), rounded: rad('md') }, sk(220), sk(1), sk(160), spacer(), sk(180))
   const sep = Frame({ name: 'Separator', w: 1, h: 16, bg: col('border-strong') })
   const left = S.unconfigured
-    ? [badge('Warning', '未配置'), T('尚未保存过周模板；可分配预算为零，草稿不能发布。', { size: 'sm', name: 'Configured state' })]
+    ? badge('Warning', '未配置')
     : S.exception
       ? [badge('Info', '例外编辑'), T(`正在编辑 ${S.exception.date} ${S.exception.weekday} 的整日例外`, { size: 'sm', name: 'Exception state' })]
       : [Icon('circle-check', 16, 'success-foreground'), T('当前作息自 2026-11-02 起生效', { size: 'sm', name: 'Effective since' })]
   const right = S.unconfigured
-    ? T('保存示例模板后生效', { size: 'xs', color: 'muted-foreground', name: 'Effective rule' })
+    ? null
     : S.exception
       ? T('保存后立即生效', { size: 'xs', color: 'muted-foreground', name: 'Effective rule' })
-      : S.saveFailed
+      : isOff() ? badge('Neutral', '上次读取') : S.partial ? badge('Warning', '部分未保存') : S.saveFailed
         ? row('Save failed', { gap: 6, w: 'hug' }, Inst('Status/Save', { State: 'Failed' }), btn('Link', '重试'))
         : S.dirty
           ? badge('Warning', '未保存')
@@ -151,9 +148,9 @@ function effectiveStrip() {
     left,
     sep,
     T('业务日 04:00–次日 04:00', { size: 'sm', color: 'foreground-soft', name: 'Business day' }),
-    T('日界在设置中修改', { size: 'xs', color: 'muted-foreground', name: 'Boundary note' }),
+
     spacer(),
-    !S.dirty && !S.saveFailed && !S.conflict && !S.unconfigured && !S.exception && !isOff() ? T('修改默认从下一个业务日起生效', { size: 'xs', color: 'muted-foreground', name: 'Effective rule' }) : null,
+    S.editWeek && !S.unconfigured ? T('周模板修改从下一个业务日起生效', { size: 'xs', color: 'muted-foreground', name: 'Effective rule' }) : null,
     right,
   )
 }
@@ -234,11 +231,9 @@ function weekTabs(contentW) {
 
 // 有效作息色带：横跨业务日 04:00–次日 04:00；固定占用叠斜线纹理；过窄的时段只留色块（名称在时段表中）。
 function band(contentW, segments) {
-  const xs = segments.map(([s]) => Math.round(((s - DAY_START) / 24) * contentW))
-  xs.push(Math.round(contentW))
-  const segs = segments.map(([s, e, cat, , fixed], i) => {
-    const x = xs[i]
-    const w = xs[i + 1] - x
+  const segs = segments.map(([s, e, cat, , fixed]) => {
+    const x = Math.round(((s - DAY_START) / 24) * contentW)
+    const w = Math.round(((e - DAY_START) / 24) * contentW) - x
     return Frame(
       { name: `Activity/${fmt(s)} ${cat}`, position: 'absolute', x, y: 0, w, h: BAND_H, bg: catBg(cat), overflow: 'hidden' },
       fixed ? hatch(w, BAND_H) : null,
@@ -346,7 +341,7 @@ function loadingWeek() {
   return card(
     'Week template',
     { gap: 12 },
-    row('Week header', { gap: 12, items: 'start' }, Frame({ name: 'Title', flex: 'col', gap: 2, w: 'fill', h: 'hug' }, T('周模板', { size: 'lg', weight: 600 }), sk(320)), sk(112)),
+    row('Week header', { gap: 12, items: 'center' }, T('周模板', { size: 'lg', weight: 600, w: 'fill' }), sk(112)),
     row('Weekdays', { justify: 'space-between', w: 'fill' }, DAYS.map((d) => sk(Math.floor((W - 560 - 48) / 7), 'Block', 32))),
     row('Band caption', { gap: 8, items: 'center' }, sk(80), sk(180), spacer(), sk(80)),
     sk('fill', 'Block', 40),
@@ -365,28 +360,28 @@ function weekTemplate(width) {
   const segments = effectiveFor(slots)
   const isException = Boolean(ex)
   const isUnconfigured = Boolean(S.unconfigured)
+  const editing = S.editWeek || S.dirty || S.unconfigured || isException
   const title = isException ? '当日时段' : isUnconfigured ? '周模板（示例）' : '周模板'
-  const badgeNode = isException ? badge('Info', '整日替换周模板') : isUnconfigured ? badge('Warning', '示例') : null
   const noteText = isException
-    ? `${ex.date} ${ex.weekday} · 复制自星期一周模板；保存后只影响该业务日。`
+    ? `复制自${ex.weekday}周模板。`
     : isUnconfigured
-      ? '示例只作编辑参考；保存后才生效，不会把大量清醒时间认定为学习时间。'
-      : '按星期分别配置；修改后默认从下一个业务日起生效。'
+      ? '可先编辑示例，再保存并启用。'
+      : null
   const action = isException
     ? act('Link', '恢复周模板')
     : isUnconfigured
       ? act('Primary', '保存并启用')
-      : act('Ghost', '复制到其他星期')
+      : editing ? act('Ghost', '复制到其他星期') : act('Secondary', '编辑周模板')
   return card(
     'Week template',
     { gap: 12 },
     row(
       'Week header',
-      { gap: 12, items: 'start' },
+      { gap: 12, items: 'center' },
       Frame(
         { name: 'Title', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
-        badgeNode ? row('Title row', { gap: 8, w: 'hug' }, T(title, { size: 'lg', weight: 600 }), badgeNode) : T(title, { size: 'lg', weight: 600 }),
-        T(noteText, { size: 'xs', color: 'muted-foreground', name: 'Note' }),
+        T(title, { size: 'lg', weight: 600 }),
+        noteText ? T(noteText, { size: 'xs', color: 'muted-foreground', name: 'Note' }) : null,
       ),
       action,
     ),
@@ -394,15 +389,15 @@ function weekTemplate(width) {
     bandCaption(),
     band(contentW, segments),
     ticks(),
-    note(
+    editing && note(
       isException
         ? '整日替换周模板；开头睡眠承接前一日 23:00–07:30；跨日时段按业务日 04:00 切分归属。'
         : isUnconfigured
           ? '示例模板；开头 04:00–07:30 的睡眠承接星期日 23:00–07:30；跨日时段按业务日 04:00 切分归属。'
           : '开头 04:00–07:30 的睡眠承接星期日 23:00–07:30；跨日时段按业务日 04:00 切分归属。',
     ),
-    slotTable(slots),
-    addSlot(),
+    editing ? slotTable(slots) : null,
+    editing ? addSlot() : null,
     coverage(slots),
   )
 }
@@ -542,21 +537,23 @@ function budget() {
       sk(220),
     )
   const ex = S.exception
-  const slots = ex ? S.slots : SLOTS
+  const slots = S.slots ?? SLOTS
   const rows = budgetRows(slots)
   const total = budgetTotal(slots)
   const date = ex ? '2026-11-18' : '2026-11-16'
   const dateNote = ex ? '星期三 · 例外' : '星期一 · 今天'
+  const fixedMinutes = slots.reduce((total, [start, end, , , fixed]) => total + (fixed ? (Math.min(end, DAY_END) - start) * 60 : 0), 0)
+  const fixedNote = `已排除固定占用 ${duration(fixedMinutes)}。`
   const notes = S.unconfigured
-    ? ['配置周模板后按有效作息计算；当前可分配预算为零。', '生活类时段不可分配；固定占用不计入。']
+    ? ['尚未配置周模板，目前没有可分配时段。']
     : ex
-      ? ['另：工作 1 小时为固定占用，不计入。', '按该业务日的作息例外计算；与周模板的差异只影响此日。']
-      : ['另：工作 1 小时为固定占用，不计入。', '生活类时段不可分配；作息例外会改变对应日期的预算。']
+      ? [fixedNote, '按该业务日的作息例外计算；与周模板的差异只影响此日。']
+      : [fixedNote, '生活类时段不可分配。']
   return card(
     'Budget',
     { gap: 10 },
     T('可分配预算', { size: 'lg', weight: 600 }),
-    T('按指定业务日的有效作息计算。', { size: 'xs', color: 'muted-foreground', name: 'Note' }),
+
     input('Date', date, S.unconfigured ? 'Disabled' : 'Default'),
     T(dateNote, { size: 'xs', color: 'muted-foreground', name: 'Date note' }),
     divider(),
@@ -587,9 +584,17 @@ function budget() {
   )
 }
 
+function preferenceSummary() {
+  return card('Schedule preferences', { gap: 8 },
+    row('Preference summary header', {}, T('规划偏好', { size: 'lg', weight: 600 }), spacer(), act('Ghost', '编辑偏好')),
+    note('专注 50 分钟 · 休息 10 分钟'),
+    note('复习间隔 1、3、7、14、30 天 · 研究建议已关闭'))
+}
+
 function focusRest() {
   if (S.loading)
     return card('Focus and rest', { gap: 12 }, T('专注与休息', { size: 'lg', weight: 600 }), sk(120), [0, 1].map(() => row('Config row', { gap: 12, items: 'center' }, sk(80), spacer(), sk(104, 'Block', 32))), sk(220))
+  if (!S.preferences && !S.conflict && !S.partial) return preferenceSummary()
   const conflict = S.conflict
   return card(
     'Focus and rest',
@@ -665,7 +670,7 @@ function research() {
 export function schedule({ width, height, name, st = {} }) {
   S = st
   const banner = st.banner ?? (S.unconfigured
-    ? alert('Warning', '作息未配置：可分配预算为零，草稿不能发布，Plan Tomorrow 不会生成具体排程。可先使用示例周模板作为起点，保存后才生效。')
+    ? alert('Warning', '保存周模板前，草稿无法发布，Plan Tomorrow 不会生成具体排程。')
     : S.offline
       ? alert('Danger', '无法连接本地服务。以下作息可能已过期；编辑、保存与新建已暂停，连接恢复后会重新读取。')
       : null)
@@ -680,8 +685,8 @@ export function schedule({ width, height, name, st = {} }) {
       dirtyBar(),
       Frame(
         { name: 'Workspace', flex: 'row', items: 'start', gap: 24, w: 'fill', h: 'hug' },
-        Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, weekTemplate(width), exceptions(), labels()),
-        Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, budget(), focusRest(), reviewIntervals(), research()),
+        Frame({ name: 'Main column', flex: 'col', gap: 16, w: 'fill', h: 'hug' }, weekTemplate(width), exceptions(), (S.labels || S.loading) ? labels() : row('Manage activity labels', {}, T('活动标签', { size: 'lg', weight: 600 }), spacer(), act('Secondary', '管理标签'))),
+        Frame({ name: 'Aside', flex: 'col', gap: 16, w: 440, h: 'hug' }, budget(), focusRest(), (S.preferences || S.partial || S.conflict || S.loading) && [reviewIntervals(), research()]),
       ),
     ),
     st.toast ? Frame({ name: 'Toast layer', position: 'absolute', x: 0, y: 64, w: width, h: 40, flex: 'row', justify: 'center' }, st.toast) : null,

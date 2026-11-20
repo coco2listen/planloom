@@ -22,13 +22,12 @@ export const sk = (w, shape = 'Line', h) => Inst('Skeleton', { Shape: shape, w, 
 
 // ---------- 补充 A：今天没有正式计划（03 Q12、04 Q9.2）----------
 // 不提供生成或新建整份计划的入口（03 Q12.1、06 Q31.5）；计划外活动照常记录；没有选中对象，不显示右栏
-export const emptyToday = (title, text) =>
+export const emptyPlanList = (title) =>
   listCard(
     Frame(
       { name: 'Empty state', flex: 'col', items: 'center', gap: 6, w: 'fill', h: 'hug', py: 28 },
       Icon('calendar', 24, 'muted-foreground'),
       T(title, { size: 'md', weight: 600, name: 'Title' }),
-      T(text, { size: 'sm', color: 'muted-foreground', name: 'Text' }),
     ),
   )
 export const UNPLANNED_A = [{ time: '10:00–11:20', dur: '1 小时 20 分', cat: '学习', title: '阅读 Spring 官方文档：事务管理', meta: '未关联任务', actual: '1 小时 20 分' }]
@@ -37,7 +36,7 @@ export const NO_PLAN = {
   items: [],
   summary: summaryText('无正式计划'),
   actions: [btn('Link', '编辑当日作息例外'), btn('Secondary', '开始复盘')],
-  planList: emptyToday('今天没有正式计划', '可以在下方记录今天实际进行的计划外活动。'),
+  planList: emptyPlanList('今天没有正式计划'),
   unplanned: UNPLANNED_A,
   aside: null,
 }
@@ -57,7 +56,6 @@ const draftEntry = () =>
       ),
       btn('Primary', '审阅草稿'),
     ),
-    Frame({ name: 'Empty note', flex: 'row', justify: 'center', w: 'fill', h: 'hug', py: 16 }, T('草稿发布后，这里显示正式计划', { size: 'sm', color: 'muted-foreground' })),
   )
 const FUTURE = { mode: 'future', date: ['17日', '星期二'], today: 'Default', now: null, schedule: SCHEDULE_1117, unplanned: null }
 
@@ -295,7 +293,7 @@ const VARIANT_LIST = [
   ],
   ['过去业务日 计划层冻结', PAST_DAY],
   ['未结束计时提醒', { now: 9 + 20 / 60, items: MORNING_ITEMS, selected: 1, banner: runningTimerNotice(), unplanned: [], detail: { ...BLANK, reason: '第 2 轮于 11月16日 到期。' } }],
-  ['作息未配置', { ...NO_PLAN, schedule: null, actions: [btn('Secondary', '开始复盘')], banner: row('Schedule notice', { gap: 8, items: 'start' }, alert('Warning', '作息未配置：时间轴不显示作息色带，Plan Tomorrow 不会生成具体排程。配置作息周模板后才能发布计划。'), btn('Secondary', '前往作息配置')) }],
+  ['作息未配置', { ...NO_PLAN, schedule: null, actions: [btn('Secondary', '开始复盘')], banner: row('Schedule notice', { gap: 8, items: 'start' }, alert('Warning', '作息未配置。配置周模板后，Plan Tomorrow 才能排程，草稿才能发布。'), btn('Secondary', '前往作息配置')) }],
   ['不可排程警告', { items: ITEMS.map((it) => (it.id === 7 ? { ...it, conflict: '排程冲突：不可排程（关联任务已取消）' } : it)) }],
   ['服务不可用', { connection: 'Unavailable', offline: true, banner: alert('Danger', '无法连接本地服务。以下数据可能已过期，提交已暂停；连接恢复后会重新读取。') }],
   ['服务异常', { connection: 'Error', offline: true, banner: alert('Warning', '本地服务返回异常。以下数据可能已过期，提交已暂停；恢复后会重新读取。') }],
@@ -499,8 +497,9 @@ const BATCH5_LIST = [
   ],
   ['永久删除结果 快照残留', { overlay: { kind: 'dialog', content: deleteResultDialog('已永久删除执行时段 11:58–12:06', true) } }],
   ['永久删除结果 快照状态未确认', { detail: { note: '' }, overlay: { kind: 'dialog', content: deleteResultDialog('已永久删除备注', false) } }],
+  ['执行反馈详情展开', { detail: { feedbackOpen: true } }],
 ]
-const BATCH5_FULL = new Set(['执行备注 已作废', '快捷反馈 撤销作废被拒绝'])
+const BATCH5_FULL = new Set(['执行反馈详情展开', '执行备注 已作废', '快捷反馈 撤销作废被拒绝'])
 
 // 位于批次 4 两行（y 13300、15000）之下
 export const DAY_PLAN_BATCH5_VARIANTS = BATCH5_LIST.map(([name, st], i) => {

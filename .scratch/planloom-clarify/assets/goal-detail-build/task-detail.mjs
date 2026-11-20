@@ -174,8 +174,7 @@ function header() {
       'Breadcrumb',
       { gap: 6 },
       crumbs.flatMap((c, i) => [i ? T('/', { size: 'sm', color: 'subtle-foreground' }) : null, T(c, { size: 'sm', color: 'muted-foreground', name: i ? 'Parent' : 'Source' })]),
-      T('/', { size: 'sm', color: 'subtle-foreground' }),
-      T(D.name, { size: 'sm', color: 'foreground-soft' }),
+
     ),
     row(
       'Title row',
@@ -192,7 +191,6 @@ function header() {
       Inst('Tag/Category', { Category: CATEGORY[D.cat] }),
       badge(D.priority === '高' ? 'Warning' : 'Neutral', `优先级 ${D.priority}`, 'Soft', 'Md'),
       row('Deadline', { gap: 6, w: 'hug' }, Icon('calendar', 16, 'foreground-soft'), T(`期限 ${D.due}`, { size: 'base', color: 'foreground-soft' })),
-      row('Estimate', { gap: 6, w: 'hug' }, Icon('clock', 16, 'foreground-soft'), T(`预计 ${D.estimate}`, { size: 'base', color: 'foreground-soft' })),
       T(S.started ?? D.started, { size: 'base', color: 'muted-foreground', name: 'Started' }),
     ),
   )
@@ -213,7 +211,8 @@ function details() {
       lock ? Icon('lock', 14, 'muted-foreground') : null,
       T(lock ?? '确认完成后锁定', { size: 'sm', color: 'muted-foreground', name: 'Lock note' }),
     ),
-    Frame({ name: 'Fields', flex: 'col', w: 'fill', h: 'hug' }, D.details.map(([l, v]) => field(l, v))),
+    Frame({ name: 'Fields', flex: 'col', w: 'fill', h: 'hug' }, D.details.slice(0, S.executionDetails ? undefined : 2).map(([l, v]) => field(l, v))),
+    D.details.length > 2 ? Inst('Disclosure', { State: S.executionDetails ? 'Expanded' : 'Collapsed', Label: S.executionDetails ? '收起资料与步骤' : '资料与执行步骤', w: 'fill' }) : null,
   )
 }
 
@@ -239,14 +238,14 @@ function structure() {
   return card(
     'Structure',
     { gap: 10, pb: 14 },
-    row('Card header', { gap: 8 }, T('子任务与依赖', { size: 'lg', weight: 600 }), spacer(), T('由 Goal Planning 对话维护，这里只读', { size: 'sm', color: 'muted-foreground', name: 'Readonly note' })),
+    row('Card header', { gap: 8 }, T('子任务与依赖', { size: 'lg', weight: 600 }), spacer(), T('在 Goal Planning 维护关系', { size: 'sm', color: 'muted-foreground', name: 'Readonly note' })),
     D.parent ? [subHead('父任务', '目标归属沿用根任务'), taskList(D.parent)] : null,
     subHead('子任务', D.subtasks.length ? D.subMeta : null),
     taskList(D.subtasks.map(([tone, label, name, time]) => [name, badge(tone, label), time, time === '未记录耗时' ? 'muted-foreground' : 'foreground-soft']), '没有子任务'),
-    subHead('前置任务', before.length ? '本任务依赖它们完成' : null),
+    subHead('前置任务'),
     taskList(before, '没有前置任务'),
     S.depNote ?? null,
-    subHead('后续任务', D.after.length ? '依赖本任务完成' : null),
+    subHead('后续任务'),
     taskList(S.after ?? D.after, '没有后续任务'),
   )
 }
@@ -326,7 +325,7 @@ function investment() {
       ? Frame(
           { name: 'Latest progress', flex: 'col', gap: 2, w: 'fill', h: 'hug', px: 12, py: 8, bg: col('secondary'), rounded: rad('md') },
           row('Progress line', { gap: 8 }, T('最近一次估计进度', { size: 'sm', color: 'foreground-soft' }), T(D.progress[0], { size: 'sm', weight: 600, name: 'Value' }), spacer(), T(D.progress[1], { size: 'sm', color: 'muted-foreground', name: 'Date' })),
-          T('用户自评，不累加；达到 100% 也不等于确认完成。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Hint' }),
+          T('进度为单次自评。100% 后仍须确认完成。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Hint' }),
         )
       : null,
   )
@@ -343,7 +342,7 @@ function attribution() {
   return card(
     'Goal links',
     { gap: 8, pb: 12 },
-    row('Card header', { gap: 8 }, T('目标归属', { size: 'lg', weight: 600 }), spacer(), T(D.inherited ? '沿用根任务的归属' : '由 Goal Planning 对话维护', { size: 'sm', color: 'muted-foreground', name: 'Readonly note' })),
+    row('Card header', { gap: 8 }, T('目标归属', { size: 'lg', weight: 600 }), spacer(), D.inherited ? T('沿用根任务的归属', { size: 'sm', color: 'muted-foreground', name: 'Readonly note' }) : null),
     D.inherited ? T(`子任务的目标归属沿用根任务「${D.inherited}」，不单独配置。`, { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Inherited' }) : null,
     links
       ? Frame(
@@ -357,7 +356,7 @@ function attribution() {
     row('Schedulable', { gap: 8, px: 10, py: 8, bg: col(bg), rounded: rad('md') }, Icon(icon, 16, fg), T(text, { size: 'sm', color: fg, w: 'fill', name: 'Text' })),
     D.noCorrection
       ? null
-      : [divider(), row('Correction', { gap: 8 }, T('历史投入按执行时段发生时的归属统计', { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Hint' }), btn('Link', '更正历史归属'))],
+      : [divider(), row('Correction', { gap: 8 }, T('历史投入按执行时段发生时的归属统计', { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Hint' }), btn('Link', '更正历史归属', S.offline ? 'Disabled' : 'Default'))],
   )
 }
 
@@ -394,14 +393,18 @@ function review() {
     { gap: 6, pb: 12 },
     T('复习', { size: 'lg', weight: 600 }),
     field('需要复习', r.needs),
-    r.hint ? T(r.hint, { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Hint' }) : null,
+    r.hint === REVIEW_HINT ? [
+      T('确认任务完成后开启复习序列，并锁定「需要复习」。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Review start' }),
+      Inst('Disclosure', { State: S.reviewDetails ? 'Expanded' : 'Collapsed', Label: S.reviewDetails ? '收起复习间隔' : '查看复习间隔', w: 'fill' }),
+    ] : null,
+    r.hint && (r.hint !== REVIEW_HINT || S.reviewDetails) ? T(r.hint, { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Review interval details' }) : null,
     r.seq ? sequence(r.seq) : null,
     r.extra ?? null,
   )
 }
 
 function attributes() {
-  return card('Task attributes', { gap: 6, pb: 8 }, T('任务属性', { size: 'lg', weight: 600 }), Frame({ name: 'Fields', flex: 'col', w: 'fill', h: 'hug' }, D.attrs.map(([l, v]) => field(l, v))))
+  return card('Task attributes', { gap: 6, pb: 8 }, Inst('Disclosure', { State: S.attributesOpen ? 'Expanded' : 'Collapsed', Label: '任务属性与编辑', w: 'fill' }), S.attributesOpen ? Frame({ name: 'Fields', flex: 'col', w: 'fill', h: 'hug' }, D.attrs.map(([l, v]) => field(l, v))) : null)
 }
 
 function changeHistory() {
@@ -514,7 +517,7 @@ const deletePreviewDialog = () =>
     title: '永久删除任务「整理电脑文件」？',
     desc: '该任务没有执行记录、计划或草稿引用、子任务、依赖或成果证明引用，可以永久删除。',
     note: '永久删除不能撤销；只保留不含被删内容的操作记录。',
-    body: [groups([['将删除', ['任务「整理电脑文件」及其完成标准与执行详情']], ['不受影响', ['没有目标归属、子任务或依赖']]], { counts: false })],
+    body: [groups([['将删除', ['任务「整理电脑文件」及其完成标准与执行详情']], ['不受影响', ['没有目标归属、子任务或依赖']], ['可能保留的文字引用', ['按当前任务名未找到匹配，旧名或简称可能仍出现在备注中。']]], { counts: false })],
     actions: [btn('Secondary', '取消', 'Focus'), btn('DangerSolid', '永久删除')],
   })
 
@@ -642,6 +645,9 @@ const DELETED_SUB_CHANGES = [
 const PAUSED_BANNER = alert('Warning', '任务已暂停：本任务及其子任务不参与排程，已有计划项与执行记录不变；完成标准与执行详情仍可修改。')
 const CANCELLED_CHANGE = ['Neutral', '11月16日 22:44 · Web', '取消任务']
 const VARIANT_LIST = [
+  ['任务属性展开', { attributesOpen: true }],
+  ['资料与执行步骤', { executionDetails: true }],
+  ['复习间隔展开', { reviewDetails: true }],
   ['已暂停', { status: 'paused', banner: PAUSED_BANNER, schedulable: ['neutral', '不可排程：任务已暂停'], changes: [['Neutral', '11月16日 21:30 · Web', '暂停任务'], CHANGES[0]] }],
   ['已完成 复习序列进行中', { task: INDEX, banner: alert('Success', '已于 11月12日 确认完成。完成标准与执行详情已锁定，修改需要先撤销完成确认。') }],
   ['撤销完成确认', { task: INDEX, overlay: { kind: 'dialog', content: undoDialog() } }],

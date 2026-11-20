@@ -64,15 +64,16 @@ export function pendingChange(o = {}) {
       spacer(),
       T(meta, { size: 'sm', color: 'muted-foreground' }),
     ),
-    T(subject, { size: 'lg', weight: 600, name: 'Change subject' }),
+    tag === '里程碑延期' && !body ? null : T(subject, { size: 'lg', weight: 600, name: 'Change subject' }),
     // body：没有「变更前 → 变更后」字段的提议（如历史归属更正）用自定义内容替代对照与影响说明
     body ?? [
       row(
         'Value diff',
-        { gap: 20 },
-        Inst('Change/Value', { Tone: 'Before', Label: before[0], Value: before[1], w: 'fill' }),
+        { gap: 12 },
+        tag === '里程碑延期' ? T(subject, { size: 'lg', weight: 600, name: 'Change subject', w: 'fill' }) : null,
+        Inst('Change/Value', { Tone: 'Before', Label: before[0], Value: before[1], w: tag === '里程碑延期' ? 136 : 'fill' }),
         Icon('arrow-right', 18, 'muted-foreground'),
-        Inst('Change/Value', { Tone: 'After', Label: after[0], Value: after[1], w: 'fill' }),
+        Inst('Change/Value', { Tone: 'After', Label: after[0], Value: after[1], w: tag === '里程碑延期' ? 136 : 'fill' }),
       ),
       T(impact, { size: 'base', color: 'foreground-soft', name: 'Impact', w: 'fill' }),
     ],
@@ -135,7 +136,7 @@ function milestones(cols) {
   return card(
     'Milestones',
     { gap: 4, pt: 10, pb: 6 },
-    row('Milestones header', {}, T('里程碑', { size: 'lg', weight: 600 }), spacer(), T('已达成 1 / 共 3', { size: 'sm', color: 'foreground-soft' })),
+    row('Milestones header', {}, T('里程碑', { size: 'lg', weight: 600 })),
     Frame(
       { name: 'Milestone list', flex: 'col', w: 'fill', h: 'hug' },
       Frame(
@@ -173,10 +174,8 @@ function milestones(cols) {
 // 次级表面统一灰底无边框（2026-11-17 审查优化批次 3 用户决定）：与执行概况、AI 说明、容量等同层级信息块一致，不再盒中盒描边
 function progressBox(name, label, value, bar) {
   return Frame(
-    { name, flex: 'col', gap: 0, w: 'fill', h: 'hug', p: 10, bg: col('muted'), rounded: rad('md') },
-    T(label, { size: 'sm', weight: 600 }),
-    T(value, { size: 'sm', color: 'foreground-soft', name: 'Value' }),
-    Frame({ name: 'Spacer', w: 'fill', h: 6 }),
+    { name, flex: 'col', gap: 4, w: 'fill', h: 'hug', py: 4 },
+    row('Progress summary', { gap: 12 }, T(label, { size: 'sm', weight: 600 }), spacer(), T(value, { size: 'sm', color: 'foreground-soft', name: 'Value' })),
     bar,
   )
 }
@@ -258,7 +257,7 @@ export const cols1440 = COLS[1440]
 export function goalDetail({ width, height, name, st = {} }) {
   S = st
   const head = st.header ?? pageHeader()
-  const main = st.main ?? [st.banner, st.pending === null ? null : st.pending ?? pendingChange(), phaseRoute(), milestones(COLS[width])]
+  const main = st.main ?? [st.banner, st.pending === null ? null : st.pending ?? pendingChange(), milestones(COLS[width]), phaseRoute()]
   const aside = st.aside ?? [progress(), attributes(), history()]
   const page = Frame(
     { name, flex: 'col', w: width, h: height ?? 'hug', bg: col('background'), overflow: height ? 'hidden' : undefined },

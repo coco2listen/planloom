@@ -220,6 +220,7 @@ const deletedGoalHistoryPanel = () =>
 
 // ---------- 变体 ----------
 const VARIANT_LIST = [
+  ['规则更多操作', { moreActions: true }],
   ['编辑正文', { overlay: { kind: 'dialog', content: editBody() } }],
   ['编辑正文 校验错误', { overlay: { kind: 'dialog', content: editBody('Error') } }],
   ['编辑正文 保存失败', { overlay: { kind: 'dialog', content: editBody('Failed') } }],

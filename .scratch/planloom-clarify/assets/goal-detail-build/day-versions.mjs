@@ -18,7 +18,7 @@ const without = (id) => (it) => it.id !== id
 // 默认：第 2 版新增第 7 项；第 3 版把第 3 项从 11:00–11:50 移到 11:10–12:00。第 1 版即为发布时的 6 项
 export const VERSIONS = [
   { no: 3, date: '11月16日', meta: '11:05 · Web', items: ITEMS, changes: [{ kind: 'Moved', title: '刷 MySQL 面试题', was: '11:00–11:50', now: '11:10–12:00 · 50 分钟', id: 3 }] },
-  { no: 2, date: '11月16日', meta: '08:12 · Web', items: ITEMS, changes: [{ kind: 'Added', title: '算法练习：二叉树遍历', now: '19:00–20:30 · 1 小时 30 分', id: 7 }] },
+  { no: 2, date: '11月16日', meta: '08:12 · Web', items: ITEMS.map(at(3, '11:00–11:50')), changes: [{ kind: 'Added', title: '算法练习：二叉树遍历', now: '19:00–20:30 · 1 小时 30 分', id: 7 }] },
   { no: 1, date: '11月15日', meta: '22:40 · Web 发布', items: ITEMS.filter(without(7)).map(at(3, '11:00–11:50')), publish: '草稿由 AI 经 MCP 生成，发布前有 Web 修改' },
 ]
 
@@ -47,7 +47,6 @@ const MANY = [
 ]
 
 const KIND = { Added: '新增', Removed: '删除', Moved: '移动', Changed: '字段变化' }
-const INTRO = '计划层的每次保存产生一个版本，这里列出它与上一版本相比的改动；执行状态、耗时、备注等执行记录不产生版本。'
 
 // ---------- 浮层内容 ----------
 // 一条改动：Diff/Marker（只写类型，来源已在版本行）+ 计划项名称 + 原值（删除线）→ 新值；仍在当前版本中的计划项可定位，
@@ -103,7 +102,7 @@ function version(v, expanded, latest) {
         )
       : v.changes.map((c) => change(c, latest)),
     expanded ? snapshot(v) : null,
-    row('Toggle', { gap: 4, w: 'hug' }, btn('Link', expanded ? '收起完整内容' : `查看该版本完整内容（${v.items.length} 项）`), Icon(expanded ? 'chevron-up' : 'chevron-down', 14, 'primary')),
+    Inst('Disclosure', { State: expanded ? 'Expanded' : 'Collapsed', Label: expanded ? '收起完整计划' : v.publish ? '查看完整计划' : `查看完整计划（${v.items.length} 项）`, w: 'fill', name: `Version snapshot toggle/${v.no}` }),
   )
 }
 
@@ -138,9 +137,8 @@ export function versionsPanel(o = {}) {
   if (o.failed) return sidePanel({ title: '版本历史', w: 440, body: [row('Failed', { gap: 8, items: 'start' }, alert('Danger', o.failed), btn('Secondary', '重试'))] })
   const head = [
     `共 ${versions.length} 版。`,
-    o.frozen ? `该业务日已结束，计划层已冻结，第 ${versions[0].no} 版是该日最终有效的计划版本。` : '',
-    versions.length === 1 ? '发布后还没有计划层修改。' : '',
-    INTRO,
+    o.frozen ? '该日计划已冻结。' : '',
+    versions.length > 1 ? '各版与上一版比较。' : '发布后尚无计划改动。',
   ].join('')
   const kids = [T(head, { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Intro' }), versionList(versions, o.expand, latest)]
   return sidePanel({ title: '版本历史', w: 440, body: o.scroll ? [scrollArea(o.scroll, kids)] : kids })
@@ -152,7 +150,7 @@ export function versionsPanel(o = {}) {
 const BANNER_SHIFT = 52
 export function dayVersions({ width, height = 900, name, host = {}, panel }) {
   const top = WORKSPACE_TOP + (host.banner ? BANNER_SHIFT : 0)
-  return dayPlan({ width, height, name, st: { ...host, aside: [], overlay: { kind: 'popover', top, content: versionsPanel(panel) } } })
+  return dayPlan({ width, height, name, st: { ...host, aside: [], overlay: { kind: 'popover', top, content: versionsPanel(panel?.scroll || panel?.expand ? { ...panel, scroll: height - top - 16 - 92 } : panel) } } })
 }
 
 const W = 1440
@@ -162,9 +160,10 @@ const VARIANTS = [
   ['展开第 1 版完整内容', {}, { expand: 1 }],
   ['过去业务日 含删除', PAST_DAY, { versions: PAST_VERSIONS, frozen: true }],
   ['只有第 1 版', { version: '正式计划 · 第 1 版' }, { versions: ONLY_FIRST }],
-  ['版本很多 Body 滚动', { version: '正式计划 · 第 7 版' }, { versions: MANY, scroll: 616 }],
+  ['版本很多 Body 滚动', { version: '正式计划 · 第 7 版' }, { versions: MANY, scroll: true }],
   ['加载中', {}, { state: 'Loading' }],
   ['服务不可用', OFFLINE, { failed: '无法读取版本历史：无法连接本地服务。连接恢复后会自动重新读取，也可以手动重试。' }],
+  ['展开第 2 版完整内容', {}, { expand: 2 }],
 ]
 
 export const DAY_VERSIONS_ARTBOARDS = [

@@ -83,16 +83,16 @@ function brandRow() {
 }
 
 const HEADER = {
-  empty: ['初始化规划空间', '建立本地规划空间，保存目标、任务、日计划与执行历史。初始化只在本机进行，不会启动 AI 规划。'],
-  existing: ['检测到已有规划空间', '该位置已经是一个 Planloom 规划空间。继续使用不会修改或覆盖已有数据；也可以换一个位置新建。'],
-  resume: ['初始化尚未完成', '检测到未完成的初始化。已完成的步骤与文件会保留，可以从中断处继续。'],
+  empty: ['初始化规划空间', '初始化在本机进行，不会启动 AI 规划，也不会预置目标或任务。'],
+  existing: ['检测到已有规划空间', '继续使用会保留已有数据。'],
+  resume: ['初始化尚未完成'],
   progress: ['正在初始化规划空间', '正在 ~/Planloom 创建规划空间；完成后会自动进入今日日计划。'],
-  upgrade: ['已有规划空间需要升级', '该位置的规划空间由旧版本 Planloom 创建，升级数据库后才能使用。升级前会先生成临时备份。'],
+  upgrade: ['已有规划空间需要升级'],
   newer: ['规划空间版本过新', '该位置的规划空间由更新版本的 Planloom 创建，当前程序无法使用。'],
   unreadable: ['无法读取已有规划空间', '该位置有 Planloom 数据库，但无法确认它的版本。'],
   upgrading: ['正在升级规划空间', '正在升级 ~/Planloom 的数据库；完成后会自动进入今日日计划。'],
-  upgradeFailed: ['升级未完成', '升级 ~/Planloom 的数据库时遇到问题。原数据库没有被覆盖，可以重试。'],
-  backupLeft: ['临时备份尚未清理', '数据库已升级成功，但临时备份还没有移除。清理完成前规划空间暂不可用。'],
+  upgradeFailed: ['升级未完成'],
+  backupLeft: ['临时备份尚未清理', '数据库已升级成功。清理完成前，规划空间暂不可用。'],
   failed: ['初始化未完成', '在 ~/Planloom 初始化时遇到问题。已完成的步骤与文件会保留，可以重试。'],
 }
 
@@ -101,7 +101,7 @@ function pageHeader() {
   return Frame(
     { name: 'Page header', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
     T(title, { size: '3xl', weight: 600, name: 'Page title' }),
-    T(text, { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Page note' }),
+    text ? T(text, { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Page note' }) : null,
   )
 }
 
@@ -135,7 +135,7 @@ function positionCheck() {
     { name: 'Position check', flex: 'row', items: 'center', gap: 8, w: 'fill', h: 'hug', p: 10, bg: col('success-soft'), rounded: rad('md') },
     Icon('circle-check', 14, 'success-foreground'),
     T('该位置为空，将新建规划空间', { size: 'sm', color: 'success-foreground', w: 'fill', name: 'Check result' }),
-    T('planloom.db 将创建在此目录', { size: 'xs', color: 'success-foreground', name: 'Check meta' }),
+
   )
   if (!isCloud()) return empty
   // G28：云同步只作风险提示，不阻止合法目录（ticket 52 Q19、ticket 13 第一轮第 4 条）
@@ -161,8 +161,6 @@ function spaceCard() {
       'Card header',
       { gap: 8, items: 'center', w: 'fill' },
       T('规划空间', { size: 'lg', weight: 600, name: 'Card title' }),
-      spacer(),
-      T('数据保存在本机', { size: 'xs', color: 'muted-foreground', name: 'Card note' }),
     ),
     row(
       'Space fields',
@@ -170,12 +168,11 @@ function spaceCard() {
       field('名称', input('Input', SPACE.name), 180),
       field(
         '位置',
-        row('Path input', { gap: 12, items: 'center', w: 'fill' }, input('Input', badPath ? CONFLICT_PATH : isCloud() ? CLOUD_PATH : SPACE.path, badPath ? 'Error' : 'Default'), btn('Link', '使用默认位置', 'Default', { name: 'Use default' })),
+        row('Path input', { gap: 12, items: 'center', w: 'fill' }, input('Input', badPath ? CONFLICT_PATH : isCloud() ? CLOUD_PATH : SPACE.path, badPath ? 'Error' : 'Default'), (badPath || isCloud()) && btn('Link', '使用默认位置', 'Default', { name: 'Use default' })),
         INNER_W - 180 - 12,
       ),
     ),
     positionCheck(),
-    badPath ? null : note('不会覆盖已有资料；位置非空且不是 Planloom 规划空间时会拒绝创建。'),
   )
 }
 
@@ -202,7 +199,6 @@ function preferencesCard() {
       { gap: 8, items: 'center', w: 'fill' },
       T('基本偏好', { size: 'lg', weight: 600, name: 'Card title' }),
       spacer(),
-      T('之后可在设置中修改', { size: 'xs', color: 'muted-foreground', name: 'Card note' }),
     ),
     row(
       'Preference fields',
@@ -234,7 +230,7 @@ function existingCard() {
     infoRow('数据库', SPACE.db),
     infoRow('最近使用', SPACE.lastUsed),
     divider(),
-    note('继续使用会进入今日日计划；不会重新执行初始化，也不会启动 AI 规划。'),
+    note('继续后进入今日日计划。'),
   )
 }
 
@@ -339,8 +335,8 @@ function upgradeCard() {
             name: 'Failure',
             tone: 'warning',
             icon: 'triangle-alert',
-            title: '数据库已升级成功，临时备份尚未清理',
-            text: '无法移除临时备份：文件被其他程序占用。临时备份包含升级前的全部数据，清理完成前规划空间暂不可用。可以关闭占用它的程序后重试；也可以在访达中手动删除该文件，再点「重试」核实。',
+            title: '无法移除临时备份',
+            text: '文件被其他程序占用。临时备份包含升级前的全部数据。可以关闭占用它的程序后重试，或在访达中手动删除文件，再点「重试」核实。',
           }),
     s === 'upgrading' ? null : recovery,
   )
@@ -450,16 +446,14 @@ function actions() {
   if (s === 'existing')
     return row(
       'Actions',
-      { gap: 16, items: 'center', w: 'fill' },
-      T('选择「更换位置」可改用其他目录。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      { gap: 16, items: 'center', justify: 'end', w: 'fill' },
       btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
       btn('Primary', '继续使用', 'Default', { name: 'Continue' }),
     )
   if (s === 'resume')
     return row(
       'Actions',
-      { gap: 16, items: 'center', w: 'fill' },
-      T('选择「更换位置」可改用其他目录。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      { gap: 16, items: 'center', justify: 'end', w: 'fill' },
       btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
       btn('Primary', '继续初始化', 'Default', { name: 'Resume' }),
     )
@@ -475,16 +469,14 @@ function actions() {
   if (s === 'upgrade')
     return row(
       'Actions',
-      { gap: 16, items: 'center', w: 'fill' },
-      T('确认后立即开始升级。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      { gap: 16, items: 'center', justify: 'end', w: 'fill' },
       btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
       btn('Primary', '确认升级并使用', 'Default', { name: 'Confirm upgrade' }),
     )
   if (s === 'newer' || s === 'unreadable')
     return row(
       'Actions',
-      { gap: 16, items: 'center', w: 'fill' },
-      T('该位置不能使用，请更换位置。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
+      { gap: 16, items: 'center', justify: 'end', w: 'fill' },
       btn('Secondary', '更换位置', 'Default', { name: 'Change location' }),
       btn('Primary', '继续使用', 'Disabled', { name: 'Continue' }),
     )
@@ -503,18 +495,10 @@ function actions() {
       T('重试只继续清理临时备份，不重复升级。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
       btn('Primary', '重试', 'Default', { name: 'Retry' }),
     )
-  if (isChecking() || isConflict() || isUnreachable())
-    return row(
-      'Actions',
-      { gap: 16, items: 'center', w: 'fill' },
-      T(isConflict() ? '请先更换到可用的位置。' : isUnreachable() ? '请先更换到可访问的位置。' : '检查通过后才能创建。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
-      btn('Primary', '确认创建', 'Disabled', { name: 'Create' }),
-    )
   return row(
     'Actions',
-    { gap: 16, items: 'center', w: 'fill' },
-    T('确认创建即开始初始化；不会预置目标或任务。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }),
-    btn('Primary', '确认创建', 'Default', { name: 'Create' }),
+    { items: 'center', justify: 'end', w: 'fill' },
+    btn('Primary', '确认创建', isChecking() || isConflict() || isUnreachable() ? 'Disabled' : 'Default', { name: 'Create' }),
   )
 }
 

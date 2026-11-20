@@ -37,7 +37,6 @@ const publishDialog = () =>
 const publishStaleDialog = () =>
   confirmDialog({
     title: '发布 11月17日 的草稿？',
-    note: '草稿没有发布',
     body: [...publishFacts(), alert('Warning', '未发布：你审阅期间草稿已被修改（AI 更新于 11月16日 22:52）。请重新审核差异与排程冲突后再发布。')],
     actions: [btn('Secondary', '关闭'), btn('Primary', '重新审核', 'Focus')],
   })
@@ -64,7 +63,6 @@ const EXPIRED = {
   blocker: null,
   banner: alert('Neutral', '草稿的业务日期已过，只读保留：不能编辑、发布或拒绝。'),
   conflictBadge: ['Neutral', '过期时未解决 1 项'],
-  conflictNote: '草稿已过期，不能修改或发布；以上为过期时仍未解决的冲突。',
 }
 
 // ---------- 草稿从未被 AI 更新（03 Q13.1、ticket 27 用户决定）----------
@@ -74,7 +72,7 @@ const NEVER_UPDATED = {
   diffAvailable: false,
   items: NEVER_UPDATED_ITEMS,
   revision: 'AI 生成于 11月16日 21:10 · 之后有 Web 修改',
-  reasons: { source: '来自 AI 生成 · 11月16日 21:10', capacityTitle: '容量（AI 生成时）' },
+  reasons: { capacityTitle: '容量（AI 生成时）' },
 }
 
 // ---------- 「不可排程」冲突（06 Q22）----------
@@ -100,12 +98,10 @@ const NO_SCHEDULE = {
   items: NO_SCHEDULE_ITEMS,
   schedule: null,
   revision: 'AI 生成于 11月16日 21:10 · 之后有 Web 修改',
-  conflicts: [{ type: '容量超出 · 作息未配置', detail: '当前草稿已安排 2 小时 20 分。作息未配置时没有可分配时间，配置作息周模板后重新计算可分配时间与排程冲突。' }],
-  conflictNote: '作息未配置时不能发布；发布时重新校验作息状态与排程。',
+  conflicts: [{ type: '容量超出 · 作息未配置', detail: '草稿已安排 2 小时 20 分。配置周模板后重新计算可分配时间与排程冲突。' }],
   blocker: row('Publish blocker', { gap: 6, w: 'hug' }, Icon('triangle-alert', 14, 'warning'), T('作息未配置，配置后才能发布', { size: 'sm', color: 'warning', name: 'Text' })),
-  banner: row('Schedule notice', { gap: 8, items: 'start' }, alert('Warning', '作息未配置：时间轴不显示作息色带，无法计算可分配时间。草稿可以保存，但不能发布。'), btn('Secondary', '前往作息配置')),
+  banner: row('Schedule notice', { gap: 8, items: 'start' }, alert('Warning', '仍可保存草稿。配置周模板后才能计算可分配时间。'), btn('Secondary', '前往作息配置')),
   reasons: {
-    source: '来自 AI 生成 · 11月16日 21:10',
     capacityTitle: '容量（AI 生成时）',
     capacity: [['任务类可分配', '作息未配置'], ['已安排', '0 分钟'], ['剩余', '—']],
     unscheduled: [['实现订单查询接口', NO_SCHEDULE_WHY], ['刷 MySQL 面试题', NO_SCHEDULE_WHY], ['编写订单服务单元测试', NO_SCHEDULE_WHY]],
@@ -146,7 +142,7 @@ const editDialog = () => dialog('编辑计划项', editFields('19:00', '20:00', 
 // 保存失败与结果待核实（07 Q8.3、Q8.5）：保留输入，只由用户手动重试；重试沿用原请求标识
 const saveFailedDialog = () => dialog('编辑计划项', [...editFields('19:00', '20:00'), alert('Danger', '保存失败：服务返回错误，修改没有保存，你的输入已保留。')], formFooter('重试'))
 const unverifiedDialog = () =>
-  dialog('编辑计划项', [...editFields('19:00', '20:00'), alert('Warning', '结果待核实：请求可能已保存，但没有收到结果。重新读取草稿后会核对；重试沿用原请求标识，不会重复保存。')], formFooter('重试'))
+  dialog('编辑计划项', [...editFields('19:00', '20:00'), alert('Warning', '结果待核实：请求可能已保存，但没有收到结果。重新读取草稿后会核对；重试沿用原请求标识，不会重复保存。')], formFooter('重试', true, 'Default', '正在等待核实保存结果'))
 
 // 同字段冲突（02 Q3、用户决定 3）：AI 于 22:52 更新草稿时改了同一计划项的时段；Web 提交的时段与之相交，在字段旁二选一
 const conflictDialog = () =>
@@ -211,6 +207,8 @@ const VARIANT_LIST = [
   ['保存失败', { save: 'Failed', overlay: { kind: 'dialog', content: saveFailedDialog() } }],
   ['结果待核实', { save: 'Unverified', overlay: { kind: 'dialog', content: unverifiedDialog() } }],
   ['加载中', LOADING],
+  ['逐项安排理由', { itemReasons: true }],
+  ['未安排的任务展开', { unscheduledOpen: true }],
 ]
 
 export const DAY_DRAFT_VARIANTS = VARIANT_LIST.map(([name, st], i) => {

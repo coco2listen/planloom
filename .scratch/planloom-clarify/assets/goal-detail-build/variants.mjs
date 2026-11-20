@@ -209,6 +209,7 @@ const phaseEditPopover = (dirty = false) =>
 
 // ---------- 右栏替换 ----------
 // 目标属性展开 + 修改截止日期后的影响提示（05 Q12）+ 字段悬停
+const UPDATED_GOAL_DEADLINE = '2027-04-30'
 const attributesExpanded = () =>
   card(
     'Goal attributes',
@@ -218,7 +219,7 @@ const attributesExpanded = () =>
       { name: 'Fields', flex: 'col', w: 'fill', h: 'hug' },
       ATTRS.slice(0, 3).map(([l, v]) => field(l, v)),
       field('当前水平', '熟悉 Java 基础，做过课程项目', 'Hover'),
-      field('截止日期', '2027-04-30'),
+      field('截止日期', UPDATED_GOAL_DEADLINE),
       alert('Info', '已保存。截止日期变更可能影响未达成的里程碑 2 个、待办任务 7 个；阶段路线和其他对象的状态不会自动改变。', { w: 'fill' }),
       ATTRS.slice(5).map(([l, v]) => field(l, v)),
     ),
@@ -441,7 +442,7 @@ const VARIANT_LIST = [
   ['阶段详情浮层 编辑名称与说明', { phaseHover: true, overlay: { kind: 'popover', top: 495, content: phaseEditPopover() } }],
   ['阶段详情浮层 编辑 有未保存修改', { phaseHover: true, overlay: { kind: 'popover', top: 495, content: phaseEditPopover(true) } }],
   ['补充A 待办任务展开', { overlay: { kind: 'dialog', content: completeDialog('Expanded') } }],
-  ['目标属性展开与影响提示', { attributes: attributesExpanded() }],
+  ['目标属性展开与影响提示', { deadline: `截止 ${UPDATED_GOAL_DEADLINE}`, attributes: attributesExpanded() }],
   ['加载中', { header: loadingHeader(), main: loadingMain(), aside: loadingAside() }],
   [
     '服务不可用',

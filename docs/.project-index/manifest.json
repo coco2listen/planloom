@@ -162,10 +162,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/assets/implementation-acceptance.md": {
-      "description": "澄清阶段各 ticket 交给实现切片验证的场景，按渠道、幂等、预览依据、跨模块事务、统计历史与初始化快照分组，列来源、前置条件、预期结果与验证状态。",
+      "description": "逐场景登记 S1–S5 的交付和最终联验，覆盖澄清验收项与切片决策票 Comments，保留运行时验证状态和证据。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "d3a6109b76e6ef5fdb28422f554819480410035268e874f28719750ba153dbca",
+      "sha256": "bfe818fcb0683fcdaa85dbaae577cfcc971f0c2e915018904977813895c8cfda",
       "title": "实现阶段验收清单",
       "type": "md"
     },
@@ -181,7 +181,7 @@
       "description": "Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "5989f257f63e555577d76ad75ee16e540db356d089a3bf84bc8ce88fc2b14636",
+      "sha256": "be61080e8081d41d2ba00f5d993b073062fc6b5317d1552969a959bb144fc18c",
       "title": "Planloom 页面清单与 sitemap",
       "type": "md"
     },
@@ -354,10 +354,10 @@
       "type": "md"
     },
     ".scratch/planloom-clarify/issues/22-afk-rules-and-slices.md": {
-      "description": "确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。",
+      "description": "定稿冻结契约缺陷上报、截图容差与溢出、主题令牌校验、Codex 审批规则，以及五个交付切片和测试 seam 初案。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "c7f25968fe623f69c1e3535c2145973bd624464345f9bb26064bce4a64447e66",
+      "sha256": "52b8edceb1c1d71fdfe62e8c8a904240c9dc721440fb6985eb04d091cfae0b16",
       "title": "22: 自主实现规则与交付切片",
       "type": "md"
     },
@@ -633,12 +633,340 @@
       "title": "56: 冻结契约变更：明日规划读取作息设置",
       "type": "md"
     },
+    ".scratch/planloom-clarify/issues/57-frontend-copy-and-layout-refinement.md": {
+      "description": "记录全站文案与布局精简、设置四分类的历史候选，以及接续定稿后对 S1–S5 实现验收的交接。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "af892f58e4da1b0243f8610cbec775aa4d37529a4c178a1f68e134808246d561",
+      "title": "57: 精简全站界面文案与布局",
+      "type": "md"
+    },
     ".scratch/planloom-clarify/map.md": {
       "description": "需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "03be5b9808bd42285816321a578abd49c214fe54820bab3e69de64342508b008",
+      "sha256": "08470b388f29b13056b2f49f52d725d3a6decd881b27d2e8e6e336df31974f8f",
       "title": "Planloom 需求澄清",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/acceptance.md": {
+      "description": "核对正式重建与确认候选的全量像素、默认导出、文字、重叠与令牌，记录两项逐页审查和实现阶段验收。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d9e987094bbb77440ab1834830d49dda08fbad65b854cdeac6b9eead6bb8169d",
+      "title": "Planloom 全站设计定稿与验收",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-Components.md": {
+      "description": "记录 planloom 中 Components 的实测画板及组件分区、状态、用法与令牌查阅，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "626e047662a41014c413d536e57d1ffaf0fb5e4126b2bb611dbe5672f5a9b76a",
+      "title": "planloom · Components 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-Internal-Only-Canvas.md": {
+      "description": "记录 planloom 中 Internal-Only-Canvas 的实测画板及内部空画布的节点清单与双项审查适用性，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "2e63bbc31f65740b43dda5d62861ccacc61b43751135da3ee359eb2f85e79999",
+      "title": "planloom · Internal-Only-Canvas 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-day-draft.md": {
+      "description": "记录 planloom 中 day-draft 的实测画板及草稿差异、冲突和 AI 取舍原因，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "2e79104a36783dfb9bdf157873e126f6edd36c26e23de2218154481dc038ac67",
+      "title": "planloom · day-draft 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-day-plan.md": {
+      "description": "记录 planloom 中 day-plan 的实测画板及执行计时、计划外补录和反馈字段，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "bfdd60d2d17ce75035162c2cda66a01b87ac24ab5007e6b9f155897fe5e44864",
+      "title": "planloom · day-plan 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-day-review.md": {
+      "description": "记录 planloom 中 day-review 的实测画板及确认复盘、核对投入和修正执行事实，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e54a76c09275f8cd83cd16c75e94926e427a53e7d5ec31c417a9a2e8ef1b929e",
+      "title": "planloom · day-review 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-day-versions.md": {
+      "description": "记录 planloom 中 day-versions 的实测画板及逐版差异、来源和完整版本，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3e0b19a580af8b8c2cbac8a5d3eb6db0569bb114dbc3abc408c4715e60af537c",
+      "title": "planloom · day-versions 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-goal-detail.md": {
+      "description": "记录 planloom 中 goal-detail 的实测画板及延期提议、里程碑证明及进度，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "ccb5df2e319c448f18436f56fbf6237a2bd3b0b94c3dd2f164ed1d5dd39d6813",
+      "title": "planloom · goal-detail 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-goal-list.md": {
+      "description": "记录 planloom 中 goal-list 的实测画板及目标比较、创建渠道和搜索筛选，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "2af9d850241f29e12bbdd7585f1e5426cb91522b89c90416211ab0755bee161d",
+      "title": "planloom · goal-list 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-rules.md": {
+      "description": "记录 planloom 中 rules 的实测画板及规则范围、提议审核与决策分组，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "01f4c9d917778bd57f3bdc78698438712403bd5af6d1570fde885909e0921cc8",
+      "title": "planloom · rules 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-schedule.md": {
+      "description": "记录 planloom 中 schedule 的实测画板及周模板、预算、作息例外和配置，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "5bbfc43716e9312cf139f605535120905ab8408276a308547c0c25f06ca550c6",
+      "title": "planloom · schedule 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-settings.md": {
+      "description": "记录 planloom 中 settings 的实测画板及分类设置、服务恢复、隐私和安装结果，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "09ae638d19a4873dfaa08d75ef9044527849f37f5d4777f6970679c01df22794",
+      "title": "planloom · settings 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-setup.md": {
+      "description": "记录 planloom 中 setup 的实测画板及初始化表单、已有空间与升级恢复，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "8b489fcd743569ea34327bc7f18046a16b2662b7d32e92c7ff18c98c413c4940",
+      "title": "planloom · setup 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-snapshot.md": {
+      "description": "记录 planloom 中 snapshot 的实测画板及离线文档时效、隐私和日期导航，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "88d936976f30d0f31ea5a1114e5c5303c6dbc20f1d9b7eca17cf6e84ac0d6552",
+      "title": "planloom · snapshot 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-stats.md": {
+      "description": "记录 planloom 中 stats 的实测画板及四项投入口径、周期和范围对比，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "c93bcb42c40629a6bd88214b465a0d438951f777b496e885efe2cc8fcccc37c9",
+      "title": "planloom · stats 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-task-detail.md": {
+      "description": "记录 planloom 中 task-detail 的实测画板及完成标准、投入、归属、复习与依赖，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e589a6a37d4b6dbfb0b4ff65cb79841a12a8b7aaee70868e8f059b266ba1ec01",
+      "title": "planloom · task-detail 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/planloom-task-list.md": {
+      "description": "记录 planloom 中 task-list 的实测画板及独立任务、筛选、归档和排序，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "97b0f9231d18ef79b6fe310cbc9b69132c6c53c67b7077067eb633fab3047fcb",
+      "title": "planloom · task-list 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/snapshot-v3-Components.md": {
+      "description": "记录 snapshot-v3 中 Components 的实测画板及组件分区、状态、用法与令牌查阅，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b5dd0297ffd10480707f664777643f3b17ff7dd2de6990e592c5e581054dc8db",
+      "title": "snapshot-v3 · Components 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/snapshot-v3-Internal-Only-Canvas.md": {
+      "description": "记录 snapshot-v3 中 Internal-Only-Canvas 的实测画板及内部空画布的节点清单与双项审查适用性，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "f9239e55e7049b3e942269f713cc9c4a3cc58ed625ba63409a0a3d49756347e2",
+      "title": "snapshot-v3 · Internal-Only-Canvas 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/snapshot-v3-snapshot.md": {
+      "description": "记录 snapshot-v3 中 snapshot 的实测画板及离线文档时效、隐私和日期导航，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "fa9f4f17e755ea45fa7bf07c43097745c452afbc70fec932332137b810abb434",
+      "title": "snapshot-v3 · snapshot 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/snapshot-v4-Components.md": {
+      "description": "记录 snapshot-v4 中 Components 的实测画板及组件分区、状态、用法与令牌查阅，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "adb7638825f823ef935ccdf39877f5e3ee05761f48bd1bb16b05e41c85e66ac9",
+      "title": "snapshot-v4 · Components 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/snapshot-v4-Internal-Only-Canvas.md": {
+      "description": "记录 snapshot-v4 中 Internal-Only-Canvas 的实测画板及内部空画布的节点清单与双项审查适用性，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "1ddcb6e98e3f14f2df6a12ad2d05b0318d58e66ae597db241a469be1f98cac59",
+      "title": "snapshot-v4 · Internal-Only-Canvas 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/audits/snapshot-v4-snapshot.md": {
+      "description": "记录 snapshot-v4 中 snapshot 的实测画板及离线文档时效、隐私和日期导航，分别审查冗余内容和默认密度。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "7a3bf157c4e7d46fdfe223f50e1e435981af237b8dba7554fe6923ee5e3f8328",
+      "title": "snapshot-v4 · snapshot 逐页审查",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/baseline/worktree-at-start.txt": {
+      "description": "保存接续第 57 票时工作区已有修改和未跟踪项目的 Git 状态清单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b1d6f350beb27d8c17efab472eaaaeb53ce911b2e4c988f2c65ee687cb4a7eed",
+      "title": "M .scratch/planloom-clarify/assets/goal-detail-build/build.mjs",
+      "type": "txt"
+    },
+    ".scratch/planloom-figma-ia/assets/coverage.md": {
+      "description": "核对三份原始 Figma 的 Page、画板、双基线、独立审查和实施归属，提供正式重建的画板清单。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "d9e38850ed12fdc95c074ddfe6fb4ad997214132dedf6ff4179e38dd5c09ea85",
+      "title": "文件、Page 与画板覆盖表",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/assets/decisions.md": {
+      "description": "记录主 Agent 逐页作出的清理和层级决定、操作入口变化、保留理由及组件引用面。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "a145f18fa80ab310b7a3696115d2105d769a32a8c76719a675ba8eb4ba9a62d2",
+      "title": "逐页取舍与操作路径",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/01-inventory-and-baseline.md": {
+      "description": "从实际设计建立文件、Page 和画板覆盖表，并留存正式设计和当前构建源的可复查基线。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "a032659b65e543046b702d1244e4fa2cd7c0c58fb26bddaa528af7d4fe108107",
+      "title": "01 盘点 Figma 并保存设计基线",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/02-page-audit-and-decisions.md": {
+      "description": "安排每个 Figma Page 的独立只读审查，汇总跨页设计决定、能力对照和实施归属。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3205769d2a3f606506304920b56151da4370290f28d4b320fac1d8e3e308338d",
+      "title": "02 逐 Page 独立审查并确定跨页方案",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/03-shared-components.md": {
+      "description": "从构建源收敛导航与公共反馈等复用组件、命名和状态规则，并回验引用页面。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "06f845fca3fa13b2dba423f009d1a6fdeaa2cd8d259b15310e9bc3c05f0c6c33",
+      "title": "03 收敛共享组件与跨页交互表达",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/04-daily-planning-and-review.md": {
+      "description": "按执行、草稿发布、复盘和版本比较的核心任务重组画板，并验证必要入口和状态。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "51e35b5450656767bbcc00c2aa32bab2da4ca0a7926572aba9439f8962c65ecb",
+      "title": "04 重构日计划、草稿、复盘与版本历史",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/05-goals-tasks-rules-stats.md": {
+      "description": "重组对象列表与详情、规则决策及统计解读的首屏信息和操作层级。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "53e955ae9afae1ec64b68cb577dd54ef03fa70aec731d5d8934bd0b0489f0d1e",
+      "title": "05 重构目标、任务、规则与统计",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/06-workspace-and-snapshots.md": {
+      "description": "重构作息、设置、初始化及离线快照，处理历史设计证据和额外发现的 Page。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "6b82958f627e599368cd34ae6dc065d95e3a1aaedfb40af4563df7315a86463b",
+      "title": "06 重构作息、设置、初始化与快照",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/issues/07-verification-and-handoff.md": {
+      "description": "记录全站双项审查、视觉确认、正式重建和静态复验结果，关联设计交付、实现验收与第 57 票结案。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b76c369dcca333f85f1fe6f0da45d394b981ca3d6b182a656418ef6150a3c008",
+      "title": "07 全站联验、集中评审与设计定稿",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/prompts.md": {
+      "description": "提供整组票据的启动提示词、七步单票提示词及由统筹 Agent 填写的逐页审查模板。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "b7cfc9b3d5d768db788fd7bcdfb1956acbb46ff8fce33600cac6cbf35c2f09b4",
+      "title": "Planloom 全站 Figma 重审执行提示词",
+      "type": "md"
+    },
+    ".scratch/planloom-figma-ia/spec.md": {
+      "description": "规定全站 Figma 信息架构重审的范围、设计边界、七张票据及最终评审和旧票接续方式。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e98b6647a67e2649ded76c4ed29043f01679227b7668188a2642c9adde478f0c",
+      "title": "Planloom 全站 Figma 信息架构重审",
+      "type": "md"
+    },
+    ".scratch/planloom-s1-core-loop/spec.md": {
+      "description": "规定初始化和同版本接入、业务日期与作息、生活计划项从草稿到计时的交付结果和测试入口。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "1eb74890365ed9057f049efc21d479c2a9b7f9540a77700a3c8154b20882f2f3",
+      "title": "S1 核心闭环",
+      "type": "md"
+    },
+    ".scratch/planloom-s2-goals-tasks-rules/spec.md": {
+      "description": "规定目标路线、任务归属、规则和决策、待确认变更、任务计划项与复习序列开启或作废的交付和验收。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "76389b43fc7c049fe3798d66bf5b1d04c1af19395a8fd68403fb3860ef5c2354",
+      "title": "S2 目标、任务、规则与决策",
+      "type": "md"
+    },
+    ".scratch/planloom-s3-review-stats/spec.md": {
+      "description": "规定日复盘、复习计划项和达标、任务执行历史、统计与跨模块变更历史读取的交付和联验。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "82baf9cbe64f19d0d8f31e36f08290703ea7ff8008813b791047bcac92d4829b",
+      "title": "S3 复盘、复习与统计",
+      "type": "md"
+    },
+    ".scratch/planloom-s4-mcp-skills/spec.md": {
+      "description": "规定 51 个 stdio MCP 工具、两个主 Skill 与内部复习子流程、共用 AI 安装器和隔离的真实 Codex 验收。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "bbcf0937b304ee159ab82aa151074ad2aed465aed632db093953212924d3e7b3",
+      "title": "S4 MCP 与 Skill",
+      "type": "md"
+    },
+    ".scratch/planloom-s5-local-release/spec.md": {
+      "description": "规定 HTML 只读快照、相关永久删除、macOS 正式安装与启动、升级恢复和前四片的最终联验。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "7de7fa1531c5d4dd9d9c98a0ec37bea273178793cb15a15a19c30444f48b1c4a",
+      "title": "S5 快照、本地服务与全局验收",
       "type": "md"
     },
     "GLOSSARY.md": {
@@ -821,7 +1149,7 @@
       "description": "全部 Web 页面的跨页滚动规则：整页自然滚动、顶部导航不固定，多栏页面非主栏吸附（短侧栏吸顶、长侧栏双向吸附），以及对应的 Playwright 验收条件。",
       "index": "docs/design/frontend/INDEX.md",
       "parsed": true,
-      "sha256": "15ac3baf766cd96db186a1730f0c2fefc30d7affab36d9e984c4ff6e3c438be8",
+      "sha256": "55fdca0bc44a75bfabefdc789fcdad4b1e72ec90e2953782627f5e5a09b61f9c",
       "title": "页面布局与滚动规范",
       "type": "md"
     },

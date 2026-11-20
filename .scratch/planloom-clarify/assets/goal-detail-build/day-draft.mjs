@@ -176,7 +176,7 @@ function planItem(it) {
             ? row('Decision', { gap: 4, items: 'start' }, Frame({ name: 'Icon wrap', flex: 'row', items: 'center', w: 12, h: 18 }, Icon('history', 12, 'muted-foreground')), T(it.decision, { size: 'xs', color: 'muted-foreground', name: 'Decision' }))
             : null,
           // 用户手动添加的计划项没有 AI 理由，不显示这一行（02 Q5）
-          it.reason ? T(`AI 理由：${it.reason}`, { size: 'xs', color: 'foreground-soft', w: 'fill', name: 'Reason' }) : null,
+          S.itemReasons && it.reason ? T(it.reason, { size: 'xs', color: 'foreground-soft', w: 'fill', name: 'Reason' }) : null,
         ),
         diffCell(it),
         S.readonly
@@ -202,6 +202,7 @@ function planList() {
       'List header',
       { gap: 12, pl: 4, h: 32 },
       T('计划项', { size: 'lg', weight: 600 }),
+      Inst('Disclosure', { State: S.itemReasons ? 'Expanded' : 'Collapsed', Label: '逐项安排理由', w: 124 }),
       showDiff() ? T(diffSummary(items()), { size: 'sm', color: 'muted-foreground', name: 'Diff summary' }) : null,
       spacer(),
       S.readonly ? null : btn('Secondary', '新增计划项', S.offline ? 'Disabled' : 'Default'),
@@ -220,26 +221,21 @@ function conflicts() {
     { gap: 12, stroke: col('page-day-border') },
     // conflictBadge：[Tone, Label] 覆盖徽标（过期草稿不暗示仍可处理后发布）
     row('Header', { gap: 8 }, T('排程冲突', { size: 'lg', weight: 600 }), spacer(), S.conflictBadge ? badge(...S.conflictBadge) : list.length ? badge('Warning', `${list.length} 项未解决`) : badge('Success', '没有冲突')),
-    list.length
-      ? list.map((c) =>
-          Frame(
-            { name: 'Conflict', flex: 'col', gap: 6, w: 'fill', h: 'hug', px: 12, py: 10, rounded: rad('md'), bg: col('warning-soft') },
-            row('Type', { gap: 6 }, Icon('triangle-alert', 14, 'warning'), T(c.type, { size: 'sm', weight: 500, color: 'warning', name: 'Type' }), spacer(), c.at ? T(c.at, { size: 'xs', color: 'warning', name: 'At' }) : null),
-            T(c.detail, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Detail' }),
-            btn('Link', '定位到计划项'),
-          ),
-        )
-      : row('Resolved', { gap: 8 }, Icon('circle-check', 16, 'success-foreground'), T('当前没有排程冲突，可以发布', { size: 'sm', color: 'foreground-soft', name: 'Text' })),
-    T(S.conflictNote ?? '冲突未解决时不能发布；发布时按最新业务状态重新校验。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Note' }),
+    list.map((c) =>
+      Frame(
+        { name: 'Conflict', flex: 'col', gap: 6, w: 'fill', h: 'hug', px: 12, py: 10, rounded: rad('md'), bg: col('warning-soft') },
+        row('Type', { gap: 6 }, Icon('triangle-alert', 14, 'warning'), T(c.type, { size: 'sm', weight: 500, color: 'warning', name: 'Type' }), spacer(), c.at ? T(c.at, { size: 'xs', color: 'warning', name: 'At' }) : null),
+        T(c.detail, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Detail' }),
+        btn('Link', '定位到计划项'),
+      ),
+    ),
   )
 }
 
 function reasons() {
   // 容量是 AI 写入理由时持久化的快照（02 Q5.1），不随之后的 Web 编辑重算；标题按快照来源写「AI 更新时 / AI 生成时」（ticket 29 用户决定）
   const r = {
-    source: '来自 AI 更新 · 11月16日 22:35',
     capacityTitle: '容量（AI 更新时）',
-    capacityNote: 'AI 写入理由时保存的数字，之后的修改不重新计算；当前排程见「排程冲突」。',
     capacity: [['任务类可分配', '8 小时 30 分'], ['已安排', '6 小时 30 分'], ['剩余', '2 小时']],
     unscheduled: UNSCHEDULED,
     ...S.reasons,
@@ -249,14 +245,12 @@ function reasons() {
     { gap: 12, stroke: col('page-day-border') },
     Frame(
       { name: 'Header', flex: 'col', gap: 2, w: 'fill', h: 'hug' },
-      row('Title row', { gap: 8 }, T('AI 取舍理由', { size: 'lg', weight: 600 }), spacer(), row('Readonly', { gap: 4, w: 'hug' }, Icon('lock', 12, 'muted-foreground'), T('只读', { size: 'xs', color: 'muted-foreground' }))),
-      T(r.source, { size: 'xs', color: 'muted-foreground', name: 'Source' }),
+      T('AI 取舍理由', { size: 'lg', weight: 600 }),
     ),
     divider(),
     Frame(
       { name: 'Capacity', flex: 'col', gap: 8, w: 'fill', h: 'hug' },
       sectionTitle(r.capacityTitle),
-      T(r.capacityNote, { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Capacity note' }),
       Frame(
         { name: 'Capacity box', flex: 'row', w: 'fill', h: 'hug', bg: col('muted'), rounded: rad('md') },
         r.capacity.map(([l, v], i) =>
@@ -267,17 +261,15 @@ function reasons() {
     divider(),
     Frame(
       { name: 'Unscheduled', flex: 'col', gap: 10, w: 'fill', h: 'hug' },
-      row('Title', { gap: 6 }, sectionTitle('未安排的任务'), T(String(r.unscheduled.length), { size: 'sm', color: 'muted-foreground', name: 'Count' })),
-      r.unscheduled.map(([task, why]) => Frame({ name: 'Task', flex: 'col', gap: 2, w: 'fill', h: 'hug' }, T(task, { size: 'sm', weight: 500, name: 'Task' }), T(why, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Why' }))),
+      Inst('Disclosure', { State: S.unscheduledOpen ? 'Expanded' : 'Collapsed', Label: `未安排的任务（${r.unscheduled.length}）`, w: 'fill' }),
+      S.unscheduledOpen && r.unscheduled.map(([task, why]) => Frame({ name: 'Task', flex: 'col', gap: 2, w: 'fill', h: 'hug' }, T(task, { size: 'sm', weight: 500, name: 'Task' }), T(why, { size: 'sm', color: 'foreground-soft', w: 'fill', name: 'Why' }))),
     ),
-    divider(),
-    T('各计划项的安排理由显示在计划项下方；用户新增的计划项没有 AI 理由。', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Note' }),
   )
 }
 
 // ---------- 画板 ----------
 // st：diff（显示差异，默认打开；关闭时只隐藏差异标记、原值与删除项，不改变草稿数据）。
-// 状态变体（ticket 29）另用：diffAvailable（false 为草稿从未被 AI 更新，不显示差异开关）、items、conflicts、conflictNote、blocker、
+// 状态变体（ticket 29）另用：diffAvailable（false 为草稿从未被 AI 更新，不显示差异开关）、items、conflicts、blocker、
 // badge（[Tone, Label]，null 时用 badgeNode）、date、revision、save（null 为不显示保存状态）、savePending、readonly（过期草稿）、offline、connection、
 // actions、summary、banner、schedule（null 为作息未配置）、reasons、timelineNode、planList、aside、overlay
 export function dayDraft({ width, height, name, st = {} }) {

@@ -52,7 +52,6 @@ const savePreview = () =>
   dialog(
     '保存作息修改',
     [
-      T('修改会保存为新的周模板版本；生效日期默认为下一个业务日。', { size: 'sm', color: 'muted-foreground', w: 'fill', name: 'Dialog note' }),
       row(
         'Effective field',
         { gap: 12, items: 'center' },
@@ -61,13 +60,12 @@ const savePreview = () =>
         spacer(),
         T('下一个业务日', { size: 'xs', color: 'muted-foreground', name: 'Hint' }),
       ),
-      small('默认为下一个业务日；也可以选择更晚的日期；今天的临时变化请用作息例外。'),
+      small('可选择更晚的日期。今天的临时变化请用作息例外。'),
       divider(),
       T('本次修改', { size: 'sm', weight: 600 }),
       fact('周模板 · 星期一', '17:00–19:30 学习 → 实践'),
-      fact('首次生效', '2026-11-23（星期一）'),
+      fact('星期一时段首次生效', '2026-11-23'),
       fact('可分配预算变化', '学习 −2 小时 30 分 · 实践 +2 小时 30 分；总可分配时长不变'),
-      small('版本自 11-17 起生效；星期一的时段从下一个星期一起按新配置解释。'),
       alert('Info', '已有草稿、正式计划与执行记录不会改写；生效后重新判定排程冲突。'),
     ],
     [T('保存后从 2026-11-17 起生效', { size: 'xs', color: 'muted-foreground', w: 'fill', name: 'Footer note' }), btn('Secondary', '取消'), btn('Primary', '保存修改')],
@@ -94,7 +92,7 @@ const deleteExceptionDialog = () =>
     desc: '该业务日恢复使用周模板。',
     note: '删除后不能撤销；已有草稿、正式计划与执行记录不受影响。',
     size: 'Compact',
-    body: [fact('业务日期', '11月18日 星期三'), T('删除后该业务日恢复使用周模板；生效后重新判定受影响计划的排程冲突。', { size: 'sm', color: 'foreground-soft', w: 'fill' })],
+    body: [fact('业务日期', '11月18日 星期三'), T('删除后会重新判定受影响计划的排程冲突。', { size: 'sm', color: 'foreground-soft', w: 'fill' })],
     actions: [btn('Secondary', '取消', 'Focus'), btn('DangerSolid', '删除例外')],
   })
 
@@ -286,15 +284,19 @@ const VARIANTS = [
   ['新建作息例外', { overlay: { kind: 'dialog', content: newExceptionDialog() } }],
   ['编辑作息例外', { exception: { date: '11月18日', weekday: '星期三', iso: '2026-11-18' }, slots: EXCEPTION_SLOTS }],
   ['删除作息例外', { overlay: { kind: 'dialog', content: deleteExceptionDialog() } }],
-  ['新建活动标签', { overlay: { kind: 'dialog', content: newLabelDialog() } }],
-  ['停用活动标签', { overlay: { kind: 'dialog', content: stopLabelDialog() } }],
-  ['复制到其他星期', { popover: copyWeekdaysPopover() }],
+  ['新建活动标签', { labels: true, overlay: { kind: 'dialog', content: newLabelDialog() } }],
+  ['停用活动标签', { labels: true, overlay: { kind: 'dialog', content: stopLabelDialog() } }],
+  ['复制到其他星期', { editWeek: true, popover: copyWeekdaysPopover() }],
   ['配置历史', { overlay: { kind: 'popover', top: 96, content: configHistoryPanel() } }],
   ['同字段冲突', { conflict: true }],
   ['周模板缺口', { dirty: true, gap: true, slots: GAP }],
   // ticket 54：G15 恢复启用活动标签（含同名冲突），G16 三个独立写入的部分保存结果
-  ['恢复启用活动标签', { overlay: { kind: 'dialog', content: enableLabelDialog() } }],
-  ['恢复启用活动标签 同名冲突', { overlay: { kind: 'dialog', content: enableLabelDialog(true) } }],
+  ['恢复启用活动标签', { labels: true, overlay: { kind: 'dialog', content: enableLabelDialog() } }],
+  ['恢复启用活动标签 同名冲突', { labels: true, overlay: { kind: 'dialog', content: enableLabelDialog(true) } }],
+  ['编辑周模板', { editWeek: true }],
+  ['管理活动标签', { labels: true }],
+  ['编辑规划偏好', { preferences: true }],
+  ['已配置零预算', { slots: SLOTS.map(([start, end, cat, label, fixed]) => [start, end, cat, label, fixed || ['学习', '复习', '实践'].includes(cat)]) }],
   ['保存部分成功', { dirty: true, saveFailed: true, partial: true, slots: CHANGED }],
 ]
 

@@ -1,0 +1,458 @@
+[
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 业务日界修改预览",
+    "id": "0:4559",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/修改业务日界与业务时区",
+        "rect": [
+          363,
+          148,
+          640,
+          473
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 业务日界修改无法衔接",
+    "id": "0:4748",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/修改业务日界与业务时区",
+        "rect": [
+          363,
+          148,
+          640,
+          473
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 启动配置无法识别",
+    "id": "0:4938",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 运行中（非受管进程）",
+    "id": "0:5090",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 启动方式切换失败",
+    "id": "0:5245",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 快照生成失败",
+    "id": "0:5408",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 快照残留警告",
+    "id": "0:5564",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / AI 集成冲突",
+    "id": "0:5727",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / AI 集成安装失败",
+    "id": "0:5887",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 规划空间位于云同步目录",
+    "id": "0:6049",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 加载中",
+    "id": "0:6206",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": []
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 服务不可用",
+    "id": "0:6243",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          470,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 业务日界修改 日界下拉",
+    "id": "0:6397",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [
+      {
+        "name": "Dialog/修改业务日界与业务时区",
+        "rect": [
+          363,
+          148,
+          640,
+          473
+        ]
+      },
+      {
+        "name": "Popover/日界选项",
+        "rect": [
+          383,
+          274,
+          292,
+          264
+        ]
+      }
+    ],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 业务日界已安排修改",
+    "id": "0:6590",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          647,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 服务异常",
+    "id": "0:6767",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          369,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / AI 集成状态无法确认",
+    "id": "0:6891",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / AI 集成安装结果待核实",
+    "id": "0:7042",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 快照生成中",
+    "id": "0:7202",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ]
+    ]
+  },
+  {
+    "page": "Narrow Review",
+    "name": "settings / 变体 / 快照手动生成等待超时",
+    "id": "0:7357",
+    "size": [
+      1366,
+      768
+    ],
+    "overlay": [],
+    "overflow": [],
+    "actions": [
+      [
+        "刷新状态",
+        [
+          784,
+          418,
+          56,
+          22
+        ]
+      ],
+      [
+        "刷新状态",
+        [
+          86,
+          826,
+          53,
+          20
+        ]
+      ]
+    ]
+  }
+]

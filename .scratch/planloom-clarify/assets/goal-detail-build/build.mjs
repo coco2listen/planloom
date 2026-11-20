@@ -29,7 +29,7 @@ import { RULES_ARTBOARDS } from './rules.mjs'
 import { RULES_VARIANTS } from './rules-variants.mjs'
 import { STATS_ARTBOARDS } from './stats.mjs'
 import { STATS_VARIANTS } from './stats-variants.mjs'
-import { SETTINGS_ARTBOARDS, SETTINGS_VARIANTS } from './settings.mjs'
+import { SETTINGS_ARTBOARDS, SETTINGS_VARIANTS, SETTINGS_CONTENT_WIDTH, SETTINGS_GAP, SETTINGS_NAV_WIDTH } from './settings.mjs'
 import { SETUP_ARTBOARDS, SETUP_VARIANTS, NOT_INITIALIZED_DAY_PLAN_BOARD } from './setup.mjs'
 import { SNAPSHOT_ARTBOARDS, SNAPSHOT_VARIANTS } from './snapshot.mjs'
 
@@ -446,13 +446,16 @@ const rulesCode = `figma.root.children.filter(p => p.name === "rules").flatMap(p
 // 15. （ticket 38）stats 单栏：Body、筛选条、KPI、主图、分类行 x 32、宽为画板宽 − 64；
 //     分类卡 440，趋势卡为主栏剩余宽度；两卡等高；主图绘图区宽 = 画板宽 − 152，趋势绘图区宽 = 趋势卡内容宽 − 48 − 8
 const STATS_BOARDS = only([...STATS_ARTBOARDS, ...STATS_VARIANTS])
-// 16.（ticket 39）settings 两栏：页头横跨内容宽；主栏 x 32、宽 = 画板宽 − 528（1366 下 838），右栏宽 440、x = 主栏右缘 + 24，两栏顶端对齐；
-//     主栏三张卡与右栏两张卡分别与所在栏同宽
+// 16. settings 分类导航与当前分类对齐，工作区居中，仅读取当前分类所对应的内容节点。
 const SETTINGS_BOARDS = only([...SETTINGS_ARTBOARDS, ...SETTINGS_VARIANTS])
 const settingsCode = `figma.root.children.filter(p => p.name === "settings").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
   const o = ab.absoluteBoundingBox;
   const b = (n) => { if (!n) return null; const r = n.absoluteBoundingBox; return [Math.round(r.x - o.x), Math.round(r.y - o.y), Math.round(r.width), Math.round(r.height)] };
-  return [ab.name, o.width, b(ab.findOne(n => n.name === "Page header")), b(ab.findOne(n => n.name === "Main column")), b(ab.findOne(n => n.name === "Aside")), b(ab.findOne(n => n.name === "Card/Business day")), b(ab.findOne(n => n.name === "Card/Runtime")), b(ab.findOne(n => n.name === "Card/Snapshot")), b(ab.findOne(n => n.name === "Card/Planning space")), b(ab.findOne(n => n.name === "Card/AI integrations"))];
+  const header = ab.findOne(n => n.name === "Page header");
+  const nav = ab.findOne(n => n.name === "Settings navigation");
+  const panels = ab.findAll(n => n.name.startsWith("Settings panel/"));
+  const sections = panels.flatMap(p => p.children.filter(n => n.name.startsWith("Panel/")));
+  return [ab.name, o.width, b(header), b(nav), panels.map(n => [n.name, b(n)]), sections.map(n => [n.name, b(n)])];
 })`
 const statsCode = `figma.root.children.filter(p => p.name === "stats").flatMap(p => p.children).filter(ab => ab.type === "FRAME").map(ab => {
   const o = ab.absoluteBoundingBox;
@@ -600,7 +603,8 @@ for (const [name, w, main, aside, header, strip, band, headCells, nRows, nTabs, 
   } else if (gap) {
     if (nTabs !== 7 || tabW.some((x) => Math.abs(x - tabW[0]) > 1) || nRows !== SCHEDULE_SLOT_COUNT - 1 || headCells.length !== 5 || badRows.length) throw new Error(`${name}：缺口态 ${JSON.stringify({ nTabs, tabW, nRows, headCells, badRows })}`)
   } else {
-    if (nTabs !== 7 || tabW.some((x) => Math.abs(x - tabW[0]) > 1) || nRows !== SCHEDULE_SLOT_COUNT || headCells.length !== 5 || badRows.length) throw new Error(`${name}：时段表 ${JSON.stringify({ nTabs, tabW, nRows, headCells, badRows })}`)
+    const editing = /编辑周模板|未保存修改|保存生效预览|保存失败|未配置|复制到其他星期|保存部分成功/.test(name)
+    if (nTabs !== 7 || tabW.some((x) => Math.abs(x - tabW[0]) > 1) || nRows !== (editing ? SCHEDULE_SLOT_COUNT : 0) || headCells.length !== (editing ? 5 : 0) || badRows.length) throw new Error(`${name}：时段表 ${JSON.stringify({ nTabs, tabW, nRows, headCells, badRows })}`)
   }
   if (!gap && bandBad.length) throw new Error(`${name}：有效作息带 ${bandBad.join('；')}`)
   if (!workHatch) throw new Error(`${name}：工作固定占用段缺少斜线纹理`)
@@ -631,16 +635,30 @@ if (statsMeasured.length) log('stats 单栏：' + statsMeasured.map(([n, w, , , 
 
 if (rulePages.length) log('rules 单栏：' + rulePages.map(([n, , c, cards, t]) => `${n} Content x ${c[0]} 宽 ${c[2]}，${cards.length} 张卡同宽，开关右缘 ${t ? t[0] + t[2] : '—'}`).join('；'))
 
-if (settingsPages.length !== SETTINGS_BOARDS.length) throw new Error(`settings 两栏实测只找到 ${settingsPages.length} 张画板`)
-for (const [name, w, header, main, aside, bd, rt, sn, ps, ai] of settingsPages) {
-  const mainW = w - 528
-  if (!header || header[0] !== 32 || header[2] !== w - 64) throw new Error(`${name}：页头 ${JSON.stringify(header)}`)
-  if (!main || main[0] !== 32 || main[2] !== mainW || !aside || aside[0] !== 32 + mainW + 24 || aside[2] !== 440 || main[1] !== aside[1]) throw new Error(`${name}：主栏 ${JSON.stringify(main)}，右栏 ${JSON.stringify(aside)}，画板宽 ${w}`)
-  if (header[1] >= main[1]) throw new Error(`${name}：页头 ${header[1]} 未在主栏 ${main[1]} 之上`)
-  for (const [label, c] of [['业务日界与时区', bd], ['运行配置', rt], ['快照', sn]]) if (!c || c[0] !== 32 || c[2] !== mainW) throw new Error(`${name}：${label}卡 ${JSON.stringify(c)}，主栏宽 ${mainW}`)
-  for (const [label, c] of [['规划空间', ps], ['AI 集成', ai]]) if (!c || c[0] !== aside[0] || c[2] !== 440) throw new Error(`${name}：${label}卡 ${JSON.stringify(c)}，右栏 x ${aside[0]}`)
+if (settingsPages.length !== SETTINGS_BOARDS.length) throw new Error(`settings 分类布局只找到 ${settingsPages.length} 张画板`)
+const settingsSections = {
+  business: ['Panel/Business day'],
+  runtime: ['Panel/Runtime'],
+  data: ['Panel/Planning space', 'Panel/Snapshot'],
+  ai: ['Panel/AI integrations'],
 }
-if (settingsPages.length) log('settings 两栏：' + settingsPages.map(([n, , , m, a]) => `${n} 主栏 ${m[2]}、右栏 ${a[2]}`).join('；'))
+for (const [name, w, header, nav, panels, sections] of settingsPages) {
+  const { category } = SETTINGS_BOARDS.find(board => board.name === name)
+  const x = (w - SETTINGS_CONTENT_WIDTH) / 2
+  const panelX = x + SETTINGS_NAV_WIDTH + SETTINGS_GAP
+  const panelW = SETTINGS_CONTENT_WIDTH - SETTINGS_NAV_WIDTH - SETTINGS_GAP
+  const [[panelName, panel] = []] = panels
+  if (!header || header[0] !== x || header[2] !== SETTINGS_CONTENT_WIDTH) throw new Error(`${name}：页头 ${JSON.stringify(header)}`)
+  if (!nav || nav[0] !== x || nav[2] !== SETTINGS_NAV_WIDTH || nav[1] <= header[1]) throw new Error(`${name}：分类导航 ${JSON.stringify(nav)}`)
+  if (panels.length !== 1 || panelName !== `Settings panel/${category}` || panel[0] !== panelX || panel[1] !== nav[1] || panel[2] !== panelW) {
+    throw new Error(`${name}：分类面板 ${JSON.stringify(panels)}`)
+  }
+  const sectionNames = JSON.stringify(sections.map(([label]) => label))
+  if (sectionNames !== JSON.stringify(settingsSections[category]) || sections.some(([, bounds]) => bounds[0] !== panelX || bounds[2] !== panelW)) {
+    throw new Error(`${name}：读取区布局 ${JSON.stringify(sections)}`)
+  }
+}
+if (settingsPages.length) log(`settings 分类布局：${settingsPages.length} 张，左侧导航 ${SETTINGS_NAV_WIDTH}、右侧为当前分类`)
 
 if (setupPages.length !== SETUP_BOARDS.length) throw new Error(`setup 版面实测只找到 ${setupPages.length} 张画板`)
 const SETUP_DEFAULTS = only(SETUP_ARTBOARDS).map((a) => a.name)

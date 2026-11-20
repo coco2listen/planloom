@@ -20,6 +20,8 @@ export const STATS_VARIANTS = [
   board('stats / 变体 / 加载中', 0, Y + (H + GAP) * 2, { loading: true }),
   board('stats / 变体 / 服务不可用', W + GAP, Y + (H + GAP) * 2, { offline: true }),
   board('stats / 变体 / 空状态', (W + GAP) * 2, Y + (H + GAP) * 2, { empty: true }),
+  board('stats / 变体 / 目标范围已选', W + GAP, Y + (H + GAP) * 3, { period: 'day', scope: 'Java 后端' }),
+  board('stats / 变体 / 有计划尚无执行', (W + GAP) * 2, Y + (H + GAP) * 3, { period: 'day', noExecution: true }),
   // ticket 54 G19：目标维度有共享投入（overlapSeconds > 0）时的说明；分类卡在首屏之外，画板取全高
   { name: 'stats / 变体 / 共享投入', width: W, x: 0, y: Y + (H + GAP) * 3, jsx: () => stats({ width: W, name: 'stats / 变体 / 共享投入', st: { shared: true } }) },
 ]

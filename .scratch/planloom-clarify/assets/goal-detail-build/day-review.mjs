@@ -88,7 +88,7 @@ export function reviewTimeline({ items, unplanned, now, selected, selectedUnplan
 // ---------- 待核对提醒（04 Q14.2）----------
 // 该日仍在运行的计时与仍为进行中的计划项；不阻止复盘确认（确认只代表当时的记录情况，04 Q11.3）
 // off：断连时禁用提交操作（修正结束时刻、现在停止），页内定位不受影响
-export function attention({ timers, inProgress, off }) {
+export function attention({ timers, inProgress, off, confirmed }) {
   const line = (text, ...acts) => row('Line', { gap: 8 }, T(text, { size: 'sm', color: 'foreground', w: 'fill', name: 'Text' }), ...acts)
   return Frame(
     { name: 'Attention', flex: 'row', items: 'start', gap: 10, w: 'fill', h: 'hug', px: 14, py: 12, rounded: rad('md'), bg: col('warning-soft') },
@@ -98,7 +98,7 @@ export function attention({ timers, inProgress, off }) {
       T(`${timers.length + inProgress.length} 项待核对`, { size: 'base', weight: 500, color: 'warning', name: 'Title' }),
       timers.map(([title, from]) => line(`「${title}」的计时仍在运行，开始于 ${from}`, btn('Link', '修正结束时刻', off ? 'Disabled' : 'Default'), btn('Secondary', '现在停止', off ? 'Disabled' : 'Default'))),
       inProgress.map(([title, last]) => line(`「${title}」仍为进行中，最近执行时段 ${last}`, btn('Link', '定位到计划项'))),
-      T('计时不会自动停止，执行状态也不会自动改变。确认复盘不要求先处理这些项。', { size: 'xs', color: 'foreground-soft', w: 'fill', name: 'Note' }),
+      confirmed ? null : T('可先确认复盘，计时和执行状态不会自动改变。', { size: 'xs', color: 'foreground-soft', w: 'fill', name: 'Note' }),
     ),
   )
 }
@@ -119,7 +119,7 @@ export function overview(o) {
           { name: `Stat/${l}`, flex: 'col', gap: 2, w: 'fill', h: 'hug', px: 14, py: 10, strokeWeights: i ? { top: 0, right: 0, bottom: 0, left: 1 } : undefined, stroke: i ? col('border') : undefined },
           T(l, { size: 'xs', color: 'muted-foreground', name: 'Label' }),
           T(v, { size: 'xl', weight: 600, name: 'Value' }),
-          T(sub, { size: 'xs', color: 'muted-foreground', name: 'Sub' }),
+          sub ? T(sub, { size: 'xs', color: 'muted-foreground', name: 'Sub' }) : null,
         ),
       ),
     ),
@@ -128,12 +128,12 @@ export function overview(o) {
 }
 
 export const OVERVIEW = {
-  caption: '业务日至次日 04:00 结束，数字随记录更新',
+  caption: '业务日至次日 04:00 结束',
   stats: [
-    ['计划预计时长', '6 小时 50 分', '当前正式计划第 3 版'],
+    ['计划预计时长', '6 小时 50 分', null],
     ['计划内实际投入', '4 小时 40 分', '5 项计划项有记录'],
     ['计划外实际投入', '1 小时', '2 条计划外活动'],
-    ['总实际投入', '5 小时 40 分', '计划内与计划外之和'],
+    ['总实际投入', '5 小时 40 分', null],
   ],
   note: '计划预计时长以业务日结束时最后有效的正式版本为准；1 个未结束的执行时段（19:05 起）尚未计入实际投入。',
 }

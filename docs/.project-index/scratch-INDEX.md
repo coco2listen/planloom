@@ -12,7 +12,7 @@
 
 ## `.scratch/planloom-clarify/assets/`
 
-- [实现阶段验收清单](../../.scratch/planloom-clarify/assets/implementation-acceptance.md)：澄清阶段各 ticket 交给实现切片验证的场景，按渠道、幂等、预览依据、跨模块事务、统计历史与初始化快照分组，列来源、前置条件、预期结果与验证状态。
+- [实现阶段验收清单](../../.scratch/planloom-clarify/assets/implementation-acceptance.md)：逐场景登记 S1–S5 的交付和最终联验，覆盖澄清验收项与切片决策票 Comments，保留运行时验证状态和证据。
 - [Planloom 需求事实清单](../../.scratch/planloom-clarify/assets/requirements-inventory.md)：从需求原文梳理的 Web 操作、候选页面、MCP 读写与禁止事项、Skill、核心实体及 20 个需求疑点，附原文行号。
 - [Planloom 页面清单与 sitemap](../../.scratch/planloom-clarify/assets/sitemap.md)：Web 各页面的路由、设计画板与一句话职责，以及主导航、默认入口、离线 HTML 快照与三个核心页面。
 
@@ -57,7 +57,7 @@
 - [19: 跨页一致性收口](../../.scratch/planloom-clarify/issues/19-full-replica.md)：跨页一致性收口（已确认关闭）：page-day 令牌保持共存的决定、Components 审查与 Switch/Tooltip/Chart-Legend 对齐、TopBar 规则徽标隐藏变体、goal-detail 快照残留画板、覆盖与全量检查结论。
 - [20: 契约对账与冻结](../../.scratch/planloom-clarify/issues/20-contract-freeze.md)：逐页核对 API 覆盖页面需求，解决前后端冲突并冻结 openapi.yaml。
 - [21: Skill 草稿与评估用例](../../.scratch/planloom-clarify/issues/21-skill-drafts.md)：确认 Goal Planning、Plan Tomorrow 与内部 Review Scheduler 的草稿、Codex 评估用例、断言和触发边界。
-- [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：确定契约缺陷上报、截图容差与溢出断言等 AFK 规则，划定交付切片与测试 seam 初案。
+- [22: 自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)：定稿冻结契约缺陷上报、截图容差与溢出、主题令牌校验、Codex 审批规则，以及五个交付切片和测试 seam 初案。
 - [23: MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md)：用最小探针验证 Codex 是否限制 stdio MCP 进程访问本机 Spring Boot，结论交给技术选型确认。
 - [24: 前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md)：确认组件库与底座、主题 token 链路、图标、日期选择器、界面字体及日计划缩略时间轴实现等直接影响核心页面效果图的前端选型。
 - [25: MyBatis-Plus 动态初始化与 Java 25 组合探针](../../.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)：已完成的 AFK 探针：用真实 SQLite 与 Flyway 验证 MyBatis-Plus 在 Java 25、Spring Boot 4.1 下的动态初始化、乐观锁、事务、只读事务路由与 SQLITE_BUSY 处理，含 Verified/Failed/Unverified 结论。
@@ -92,4 +92,75 @@
 - [54: 设计缺口补画](../../.scratch/planloom-clarify/issues/54-design-gap-fill.md)：已结案：契约冻结后分 5 批修正与补画 planloom.fig 的 36 项设计缺口，含缺口清单、各批决定、评审图与定稿回查结果。
 - [55: 冻结契约变更：设计缺口补画提出的修订](../../.scratch/planloom-clarify/issues/55-contract-change-from-gap-fill.md)：记录历史归属更正预览新增业务日期与目标字段的契约 v1.1.0 冻结、两张 task-detail 画板验收和兼容性验证。
 - [56: 冻结契约变更：明日规划读取作息设置](../../.scratch/planloom-clarify/issues/56-contract-schedule-planning-settings.md)：确认明日规划读取三项当前作息设置的契约，记录 1.2.0 冻结、兼容性证据及评估场景。
+- [57: 精简全站界面文案与布局](../../.scratch/planloom-clarify/issues/57-frontend-copy-and-layout-refinement.md)：记录全站文案与布局精简、设置四分类的历史候选，以及接续定稿后对 S1–S5 实现验收的交接。
+
+## `.scratch/planloom-figma-ia/`
+
+- [Planloom 全站 Figma 重审执行提示词](../../.scratch/planloom-figma-ia/prompts.md)：提供整组票据的启动提示词、七步单票提示词及由统筹 Agent 填写的逐页审查模板。
+- [Planloom 全站 Figma 信息架构重审](../../.scratch/planloom-figma-ia/spec.md)：规定全站 Figma 信息架构重审的范围、设计边界、七张票据及最终评审和旧票接续方式。
+
+## `.scratch/planloom-figma-ia/assets/`
+
+- [Planloom 全站设计定稿与验收](../../.scratch/planloom-figma-ia/assets/acceptance.md)：核对正式重建与确认候选的全量像素、默认导出、文字、重叠与令牌，记录两项逐页审查和实现阶段验收。
+- [文件、Page 与画板覆盖表](../../.scratch/planloom-figma-ia/assets/coverage.md)：核对三份原始 Figma 的 Page、画板、双基线、独立审查和实施归属，提供正式重建的画板清单。
+- [逐页取舍与操作路径](../../.scratch/planloom-figma-ia/assets/decisions.md)：记录主 Agent 逐页作出的清理和层级决定、操作入口变化、保留理由及组件引用面。
+
+## `.scratch/planloom-figma-ia/assets/audits/`
+
+- [planloom · Components 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-Components.md)：记录 planloom 中 Components 的实测画板及组件分区、状态、用法与令牌查阅，分别审查冗余内容和默认密度。
+- [planloom · Internal-Only-Canvas 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-Internal-Only-Canvas.md)：记录 planloom 中 Internal-Only-Canvas 的实测画板及内部空画布的节点清单与双项审查适用性，分别审查冗余内容和默认密度。
+- [planloom · day-draft 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-day-draft.md)：记录 planloom 中 day-draft 的实测画板及草稿差异、冲突和 AI 取舍原因，分别审查冗余内容和默认密度。
+- [planloom · day-plan 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-day-plan.md)：记录 planloom 中 day-plan 的实测画板及执行计时、计划外补录和反馈字段，分别审查冗余内容和默认密度。
+- [planloom · day-review 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-day-review.md)：记录 planloom 中 day-review 的实测画板及确认复盘、核对投入和修正执行事实，分别审查冗余内容和默认密度。
+- [planloom · day-versions 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-day-versions.md)：记录 planloom 中 day-versions 的实测画板及逐版差异、来源和完整版本，分别审查冗余内容和默认密度。
+- [planloom · goal-detail 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-goal-detail.md)：记录 planloom 中 goal-detail 的实测画板及延期提议、里程碑证明及进度，分别审查冗余内容和默认密度。
+- [planloom · goal-list 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-goal-list.md)：记录 planloom 中 goal-list 的实测画板及目标比较、创建渠道和搜索筛选，分别审查冗余内容和默认密度。
+- [planloom · rules 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-rules.md)：记录 planloom 中 rules 的实测画板及规则范围、提议审核与决策分组，分别审查冗余内容和默认密度。
+- [planloom · schedule 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-schedule.md)：记录 planloom 中 schedule 的实测画板及周模板、预算、作息例外和配置，分别审查冗余内容和默认密度。
+- [planloom · settings 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-settings.md)：记录 planloom 中 settings 的实测画板及分类设置、服务恢复、隐私和安装结果，分别审查冗余内容和默认密度。
+- [planloom · setup 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-setup.md)：记录 planloom 中 setup 的实测画板及初始化表单、已有空间与升级恢复，分别审查冗余内容和默认密度。
+- [planloom · snapshot 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-snapshot.md)：记录 planloom 中 snapshot 的实测画板及离线文档时效、隐私和日期导航，分别审查冗余内容和默认密度。
+- [planloom · stats 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-stats.md)：记录 planloom 中 stats 的实测画板及四项投入口径、周期和范围对比，分别审查冗余内容和默认密度。
+- [planloom · task-detail 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-task-detail.md)：记录 planloom 中 task-detail 的实测画板及完成标准、投入、归属、复习与依赖，分别审查冗余内容和默认密度。
+- [planloom · task-list 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/planloom-task-list.md)：记录 planloom 中 task-list 的实测画板及独立任务、筛选、归档和排序，分别审查冗余内容和默认密度。
+- [snapshot-v3 · Components 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/snapshot-v3-Components.md)：记录 snapshot-v3 中 Components 的实测画板及组件分区、状态、用法与令牌查阅，分别审查冗余内容和默认密度。
+- [snapshot-v3 · Internal-Only-Canvas 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/snapshot-v3-Internal-Only-Canvas.md)：记录 snapshot-v3 中 Internal-Only-Canvas 的实测画板及内部空画布的节点清单与双项审查适用性，分别审查冗余内容和默认密度。
+- [snapshot-v3 · snapshot 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/snapshot-v3-snapshot.md)：记录 snapshot-v3 中 snapshot 的实测画板及离线文档时效、隐私和日期导航，分别审查冗余内容和默认密度。
+- [snapshot-v4 · Components 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/snapshot-v4-Components.md)：记录 snapshot-v4 中 Components 的实测画板及组件分区、状态、用法与令牌查阅，分别审查冗余内容和默认密度。
+- [snapshot-v4 · Internal-Only-Canvas 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/snapshot-v4-Internal-Only-Canvas.md)：记录 snapshot-v4 中 Internal-Only-Canvas 的实测画板及内部空画布的节点清单与双项审查适用性，分别审查冗余内容和默认密度。
+- [snapshot-v4 · snapshot 逐页审查](../../.scratch/planloom-figma-ia/assets/audits/snapshot-v4-snapshot.md)：记录 snapshot-v4 中 snapshot 的实测画板及离线文档时效、隐私和日期导航，分别审查冗余内容和默认密度。
+
+## `.scratch/planloom-figma-ia/assets/baseline/`
+
+- [M .scratch/planloom-clarify/assets/goal-detail-build/build.mjs](../../.scratch/planloom-figma-ia/assets/baseline/worktree-at-start.txt)（TXT）：保存接续第 57 票时工作区已有修改和未跟踪项目的 Git 状态清单。
+
+## `.scratch/planloom-figma-ia/issues/`
+
+- [01 盘点 Figma 并保存设计基线](../../.scratch/planloom-figma-ia/issues/01-inventory-and-baseline.md)：从实际设计建立文件、Page 和画板覆盖表，并留存正式设计和当前构建源的可复查基线。
+- [02 逐 Page 独立审查并确定跨页方案](../../.scratch/planloom-figma-ia/issues/02-page-audit-and-decisions.md)：安排每个 Figma Page 的独立只读审查，汇总跨页设计决定、能力对照和实施归属。
+- [03 收敛共享组件与跨页交互表达](../../.scratch/planloom-figma-ia/issues/03-shared-components.md)：从构建源收敛导航与公共反馈等复用组件、命名和状态规则，并回验引用页面。
+- [04 重构日计划、草稿、复盘与版本历史](../../.scratch/planloom-figma-ia/issues/04-daily-planning-and-review.md)：按执行、草稿发布、复盘和版本比较的核心任务重组画板，并验证必要入口和状态。
+- [05 重构目标、任务、规则与统计](../../.scratch/planloom-figma-ia/issues/05-goals-tasks-rules-stats.md)：重组对象列表与详情、规则决策及统计解读的首屏信息和操作层级。
+- [06 重构作息、设置、初始化与快照](../../.scratch/planloom-figma-ia/issues/06-workspace-and-snapshots.md)：重构作息、设置、初始化及离线快照，处理历史设计证据和额外发现的 Page。
+- [07 全站联验、集中评审与设计定稿](../../.scratch/planloom-figma-ia/issues/07-verification-and-handoff.md)：记录全站双项审查、视觉确认、正式重建和静态复验结果，关联设计交付、实现验收与第 57 票结案。
+
+## `.scratch/planloom-s1-core-loop/`
+
+- [S1 核心闭环](../../.scratch/planloom-s1-core-loop/spec.md)：规定初始化和同版本接入、业务日期与作息、生活计划项从草稿到计时的交付结果和测试入口。
+
+## `.scratch/planloom-s2-goals-tasks-rules/`
+
+- [S2 目标、任务、规则与决策](../../.scratch/planloom-s2-goals-tasks-rules/spec.md)：规定目标路线、任务归属、规则和决策、待确认变更、任务计划项与复习序列开启或作废的交付和验收。
+
+## `.scratch/planloom-s3-review-stats/`
+
+- [S3 复盘、复习与统计](../../.scratch/planloom-s3-review-stats/spec.md)：规定日复盘、复习计划项和达标、任务执行历史、统计与跨模块变更历史读取的交付和联验。
+
+## `.scratch/planloom-s4-mcp-skills/`
+
+- [S4 MCP 与 Skill](../../.scratch/planloom-s4-mcp-skills/spec.md)：规定 51 个 stdio MCP 工具、两个主 Skill 与内部复习子流程、共用 AI 安装器和隔离的真实 Codex 验收。
+
+## `.scratch/planloom-s5-local-release/`
+
+- [S5 快照、本地服务与全局验收](../../.scratch/planloom-s5-local-release/spec.md)：规定 HTML 只读快照、相关永久删除、macOS 正式安装与启动、升级恢复和前四片的最终联验。
 <!-- project-index:end -->

@@ -107,7 +107,7 @@ function taskRow([name, parent, status, started, goals, cat, priority, due, dueN
       [Inst('Tag/Category', { Category: CATEGORY[cat] })],
       [line(priority, { color: pColor, weight: pWeight })],
       due ? [line(due), dueNote ? sub(dueNote[0], dueNote[1]) : null] : [line('无期限', { color: 'muted-foreground' })],
-      [spent ? line(spent) : line('未记录耗时', { color: 'muted-foreground' }), sub(estimate ? `预计 ${estimate}` : '未填写预计')],
+      [spent ? line(spent) : line('未记录耗时', { color: 'muted-foreground' }), sub(estimate ?? '未填写预计')],
     ],
   }
 }
@@ -125,9 +125,8 @@ function header(st = {}) {
     'List page header',
     { gap: 16, pl: 4, items: 'end' },
     Frame(
-      { name: 'Title', flex: 'col', gap: 4, w: 'fill', h: 'hug' },
+      { name: 'Title', flex: 'row', gap: 16, items: 'center', w: 'fill', h: 'hug' },
       T('任务', { size: '3xl', weight: 600, name: 'Page title' }),
-      T('目标归属、子任务与依赖由 Goal Planning 对话维护；这里可以新建不归属目标的独立任务。', { size: 'sm', color: 'muted-foreground', name: 'Page note' }),
     ),
     btn('Primary', '新建独立任务', st.offline ? 'Disabled' : 'Default'),
   )
@@ -169,7 +168,7 @@ export function taskList({ width, height, name, st = {} }) {
       ),
     ),
     st.toast ? Frame({ name: 'Toast layer', position: 'absolute', x: 0, y: 64, w: width, h: 40, flex: 'row', justify: 'center' }, st.toast) : null,
-    st.popover ? Frame({ name: 'Popover layer', position: 'absolute', x: st.popover.x, y: FILTER_TOP + 32 + POPOVER_GAP, w: 'hug', h: 'hug', flex: 'col' }, st.popover.content) : null,
+    st.popover ? Frame({ name: 'Popover layer', position: 'absolute', x: st.sortOpen ? width - 32 - OPTION_W : st.popover.x, y: FILTER_TOP + 32 + POPOVER_GAP, w: 'hug', h: 'hug', flex: 'col' }, st.popover.content) : null,
     st.overlay ? overlay(width, height, st.overlay) : null,
   )
 }
@@ -182,7 +181,7 @@ export const TASK_LIST_ARTBOARDS = [
 
 // ---------- 状态变体（ticket 34 检查点 1 后用户决定在本 ticket 内完成）----------
 // 筛选栏按钮顶端在默认版面中的 y（顶部导航 56 + 页头），浮层在触发按钮下方 POPOVER_GAP；构建实测核对两者
-export const FILTER_TOP = 140
+export const FILTER_TOP = 116
 export const POPOVER_GAP = 4
 const OPTION_W = 228
 
@@ -269,7 +268,7 @@ const ARCHIVED = [DONE.基础语法, DONE.JVM, DONE.评审纪要, DONE.索引原
 const MULTI = { 目标: 'Java 后端、数据库专项', 类型: '学习、复习', 期限: '7 天内到期', 状态: '待办、已暂停', 开始情况: '未开始' }
 const VARIANT_LIST = [
   ['筛选浮层 目标', { filters: { f: { ...DEFAULT_F, 目标: 'Java 后端、数据库专项' }, open: '目标' }, tasks: pick(inGoals(['Java 后端', '数据库专项'])), popover: { x: 32 + SEARCH_W + 8, content: goalBox() } }],
-  ['排序菜单', { sortOpen: true, popover: { x: 1440 - 32 - OPTION_W, content: sortBox() } }],
+  ['排序菜单', { sortOpen: true, popover: { content: sortBox() } }],
   ['多条件筛选 换行', { width: 1366, height: 768, filters: { f: MULTI }, tasks: [T_['整理面试笔记'], T_['算法练习：二叉树遍历'], T_['复习 Java 集合框架']] }],
   ['不可排程说明 悬停', { tasks: TASKS.map((t) => (t[11] ? [...t, { tip: 'hover', p: { bg: col('secondary') } }] : t)) }],
   ['包含已归档', { filters: { f: { 状态: '已完成、已取消' }, archived: true }, tasks: ARCHIVED }],
@@ -285,7 +284,7 @@ const VARIANT_LIST = [
   ['新建成功 行高亮', { tasks: withNew({ bg: col('accent') }), toast: Inst('Toast', { Tone: 'Success', Text: '已新建「备份笔记库」' }) }],
   ['新建成功 不在当前筛选', { filters: { f: { ...DEFAULT_F, 目标: 'Java 后端' } }, tasks: pick(inGoals(['Java 后端'])), toast: Inst('Toast/Action', { Tone: 'Success', Text: '已新建「备份笔记库」，不在当前筛选结果中', Action: '查看' }) }],
   ['搜索命中', { search: 'MySQL', searchFocus: true, tasks: pick((t) => t[0].includes('MySQL')), count: '共 2 项' }],
-  ['搜索无结果', { search: '区块链', searchFocus: true, count: '共 0 项', table: emptyTable('没有符合搜索与筛选条件的任务', '可以换个关键词，或调整、清除筛选条件。', btn('Secondary', '清除筛选')) }],
+  ['搜索无结果', { search: '区块链', searchFocus: true, count: '共 0 项', table: emptyTable('没有符合搜索与筛选条件的任务', '清除关键词后保留当前筛选。', btn('Secondary', '清除搜索')) }],
   // ticket 54 G11（追加在末尾）：任务有待确认的历史归属更正时，行内标记与顶栏「任务」徽标对应
   ['有待确认变更', { taskCount: true, tasks: TASKS.map((t) => (t[0] === '刷 MySQL 面试题' ? [...t, null, { pending: true }].slice(0, 13) : t)) }],
 ]

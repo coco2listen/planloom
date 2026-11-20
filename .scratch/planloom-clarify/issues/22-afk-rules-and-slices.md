@@ -1,7 +1,7 @@
 # 22: 自主实现规则与交付切片
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 20, 21, 53, 54, 55
 
 ## Question
@@ -94,3 +94,31 @@ Blocked by: 20, 21, 53, 54, 55
   5. 判定（第一轮 Q3、第三轮 Q12、Q14）：确定性投影与期望快照比对；核对非预期写入及副作用，读取 API 无法观察的副作用记为验证盲区；区分契约工具清单、MCP 实际暴露与 Codex 实际发现的工具，无完整发现证据时如实记录边界。
 - 来自 [设计缺口补画](54-design-gap-fill.md) 批次 1（2026-11-19 用户决定）：settings「服务异常」（`DEGRADED`）照常显示规划空间路径，因此 `getPlanningSpace` 在数据库不可用时不得依赖数据库，路径从应用配置读取；未初始化时业务路由（含 `/settings`）进入 `/setup`，已打开的页面收到 409 `NOT_INITIALIZED` 时整页提示「规划空间尚未初始化」（无顶栏）。
 - 来自 [设计缺口补画](54-design-gap-fill.md) 批次 2（2026-11-19 用户决定）：stats 分类占比由 `shareBasisPoints` 四舍五入到 0.1% 显示，不为凑 100% 调整，环形图按各项 `actualSeconds` 之和画构成，中心与计划内/计划外构成用去重总量，`overlapSeconds > 0` 时显示共享投入说明；日视图用 `recordedBucketCount`，不画记录日均线。作息页保存按周模板、作息设置、复习默认间隔分别记录结果，重试只提交失败的对象。`confirmPendingChange` 返回 200 时按 `data.status` 显示，`INVALIDATED` 不提示成功；rules 页的新规则提议来自 `RuleListVO.newRuleProposals`，显示在规则列表上方单独分区。已停用活动标签在行内提供「恢复启用」（`enableActivityTag`），409 同名冲突时不合并、不改名。
+
+## Answer
+
+2026-11-19 用户确认第一轮 Q1–Q5 和第二轮 Q6–Q8。
+
+### 自主实现规则
+
+1. **冻结契约缺陷（Q2）**：在本地实现票跟踪器新建 `Status: needs-triage` 的票，记录冻结版本、operation、最小复现、预期与实际结果、受影响的验收项及依赖。暂停依赖该决定的工作，继续可独立推进的票。实现偏离有效契约时修正实现并复验。确认是冻结契约缺陷时，保持契约、生成模型与业务语义一致，等待现有 HITL 契约变更流程。契约生成与验证沿用 [ADR 0006](../../../docs/adr/0006-openapi-contract-and-toolchain.md)、[ADR 0012](../../../docs/adr/0012-result-wrapper-and-api-model-naming.md) 和 [契约生成探针](47-contract-codegen-probe.md) 的必需配置。
+2. **实现约束**：沿用 [代码结构与复用规范](../../../docs/engineering/code-structure.md)、[技术选型确认](13-tech-selection.md) 和 `AGENTS.md` 的强制条款。新建 `server/`、`web/` 下的目录、文件或类型前先读结构规范。业务写入随功能实现适用的权限、版本、幂等、事务及审计，业务时刻取注入的 `Clock`。`code-review` 的基线为集成分支起点，Standards 轴核对已定规范，Spec 轴核对切片 spec 与票据。
+3. **截图容差与溢出（Q3）**：前端首片在固定 macOS、锁定版 Playwright Chromium、PingFang SC 字体和已验证字重、DPR、视口及测试数据的条件下，以已确认的 OpenPencil 导出 PNG 为参考。用重复截图和已知布局偏移校准 `pixelmatch`，保留差异图、环境与阈值，证明门槛能捕捉用于校准的偏移。数值由实测决定。同一 Playwright 页面用例在 `1440×900`、`1366×768` 各自独立保存 `document.documentElement.scrollWidth - document.documentElement.clientWidth`，两个期望快照均为 `0`。侧栏吸附等行为按[页面布局与滚动规范](../../../docs/design/frontend/page-layout.md)单独核验可观察输出。
+4. **主题令牌一致性（Q4）**：`planloom.fig` 或 `tokens/theme.css` 变更时及最终集成验收时，用锁定版 OpenPencil 重新导出到临时输出，与受版本控制的 `theme.css` 逐字节比较。当前用 OpenPencil `0.16.0` 运行 `openpencil tokens docs/design/frontend/planloom.fig --format tailwind` 并对照文件，差异为空。视觉门槛和页面运行时检查留待实现实测。
+5. **Codex 审批（Q5）**：隔离的非交互评估仅对临时注册的 Planloom MCP 设置 `default_tools_approval_mode="approve"`，按探针要求关闭 `codex exec` 的 stdin。正式安装器沿用客户端官方 CLI 并保留用户原有的审批设置，以正常审批流程验证调用。真实环境安装仍需按 [ADR 0009](../../../docs/adr/0009-skill-and-mcp-distribution.md) 单独授权，缺授权的验收记为 Unverified。Claude Code 保留安装支持，兼容性记为 Unverified。
+
+### 交付切片与测试 seam 初案（Q1、Q6–Q8）
+
+五片均为有可观察结果的集成里程碑。表中的依赖描述整片验收的前置条件，`/to-tickets` 再按实际依赖划出可独立推进的实现票。完整产品在 S5 做正式安装和全局验收。
+
+| 切片 | 交付边界与整片验收前置 | 测试 seam 初案 |
+|---|---|---|
+| S1 核心闭环 | 首片。Web 初始化规划空间，初始化后动态激活数据源与 MyBatis-Plus，接入同版本已有空间，使用正式 Flyway、业务时钟和请求防护。配置作息并启用生活标签的「纳入计划与记录」，测试以 MCP Bearer 经真实 HTTP `replaceDraft` 创建含生活计划项的草稿，在 Web 审核、发布为正式计划，推进到对应业务日期后开始、停止计时并读取结果。覆盖首片的日计划、草稿、计划版本、执行及作息能力。`TASK` 计划项随 S2 验收，`REVIEW` 计划项随 S3 验收。 | `/setup` 后不重启即可读写；生成契约与 MSW 兼容；真实 HTTP 渠道、认证和请求防护（含无效令牌的 `401 MCP_TOKEN_INVALID`）；MockMvc 加真实 SQLite 验证日界、作息、发布事务、草稿版本与幂等、时段重叠和并发计时；打包 JAR 的 Playwright 验收首条完整路径、视觉与保存反馈。 |
+| S2 目标、任务、规则与决策 | 依赖 S1 的运行与日计划基础。交付目标、阶段、里程碑、任务、规则、决策和待确认变更，接通任务可排程、归属和任务计划项。任务完成确认、撤销完成、复习默认间隔与相应复习序列的开启或作废、`completePlanItemWithTask` 同片验收。 | 经真实 HTTP／MockMvc 校验归属、图约束、预览依据、提议生效或失效、同字段冲突、组合完成和复习序列的事务回滚。Playwright 验收任务及目标入口、规则、决策、提议审核和完成确认。 |
+| S3 复盘、复习与统计 | 依赖 S1 的日计划与执行事实、S2 的目标归属与复习序列。交付 `day-review`、复盘确认、复习可排程与达标／撤销、复习计划项，以及历史查询与统计。审计记录在各业务写入所在切片落地。S3 验收跨片读取，涉及 S5 才开放的永久删除场景在 S5 联验。 | 真实 SQLite 上经 API 验证复盘仅记录确认、轮次顺序与幂等、跨业务日与归属口径、统计去重、未记录与零、变更历史分页与性能。Playwright 验收复盘和统计页及关联操作。 |
+| S4 MCP 与 Skill | 真实业务评估依赖 S1–S3 的 API。交付 TypeScript stdio MCP、Goal Planning、Plan Tomorrow 与内部 Review Scheduler、共用 AI 安装器及隔离验收。覆盖冻结契约的 51 个工具、已确认的 46 个 Skill 用例、工具发现、异常与触发用例；真实环境正式安装版另在 S5 联验。 | 正式 API 构建隔离种子，真实 Codex → MCP → HTTP → Planloom。比对 JSONL、回答与服务端结果的确定性投影；核对实际工具暴露与发现范围，验证续接和异常环境。隔离环境走安装器正常入口，验证路径、冲突、重复执行及安装后核验。 |
+| S5 快照、本地服务与全局验收 | 依赖前四片已集成。交付 HTML 只读快照、正式安装包和两个 `.command`、`planloom start`／`stop`／`status`、启动方式切换、已有规划空间的升级与恢复。完成跨片快照触发、连接状态、正式安装版及全局回归，包含从 launchd 启动的正式安装版经 Web 安装 AI 集成的联合验收。 | 从打包与 CLI／Web 正式入口验证 macOS 运行、升级备份及恢复、路径与权限。验证快照内容转义、禁用备注、并发和中断恢复、失效与残留、服务停止后直接打开文件。通过最终集成检查全部页面、渠道和真实业务链路。 |
+
+**永久删除与快照（Q7）**。按 [数据库设计的 `snapshot_state` 触发表](../../../docs/design/database/schema.md#snapshot_state) 将会标记快照失效的永久删除对应的预览（契约有定义时）、执行、同事务失效标记、提交后刷新和残留提示一起交付到 S5。作废、恢复及无需触发快照的删除随各业务切片交付。正式计划发布、计划层修改与复盘确认先在各自切片验收业务结果，在 S5 联验对应的快照刷新行为。触发清单以数据库设计原表为准。
+
+**测试与交接（Q8）**。用 Expect Test 比较确定性、可观察的结果与版本控制中的期望，审阅期望变动。事务、版本与幂等优先经 MockMvc、真实 SQLite 与正式 Flyway 验证。渠道与请求防护用真实 HTTP。跨层与浏览器行为用打包后的 JAR、独立规划空间和 Playwright。各片按 `PLANLOOM_HOME` 等已定边界隔离测试数据和服务。`/to-spec` 确认具体测试 seam，并把[实现阶段验收清单](../assets/implementation-acceptance.md)与本票 Comments 的必测项逐项落到切片，跨片项登记交付与联验位置。`/to-tickets` 再确认实现票及依赖。运行结果在对应切片记 Verified、Failed 或 Unverified，并附证据或具体缺口。

@@ -1,0 +1,2839 @@
+页面 settings：报告 4680 条；去掉删除线后消失 0 条
+画板 settings / 1440×900：报告 78 条
+其余 78 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 1366×768：报告 73 条
+其余 73 条（未豁免，按类别汇总）：
+  15× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 1366 / 全高：报告 79 条
+其余 79 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/cloud-off
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 业务日界修改预览：报告 936 条
+其余 936 条（未豁免，按类别汇总）：
+  37× sibling-overlap major · Dialog layer / Label
+  28× sibling-overlap major · Dialog layer / path
+  16× sibling-overlap major · path / path
+  14× sibling-overlap major · Dialog layer / Spacer
+  12× sibling-overlap info · Spacer / path
+  8× sibling-overlap major · Dialog/修改业务日界与业务时区 / Label
+  8× sibling-overlap major · Dialog layer / Value
+  8× sibling-overlap major · Dialog/修改业务日界与业务时区 / path
+  6× sibling-overlap major · Dialog layer / Meta
+  6× sibling-overlap major · Body / Label
+  6× sibling-overlap major · Workspace / Label
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Dialog layer / Card header
+  5× sibling-overlap major · Dialog layer / Path value
+  5× sibling-overlap major · Dialog layer / Path
+  5× sibling-overlap major · Dialog layer / Card title
+  5× sibling-overlap major · Main column / Label
+  5× sibling-overlap major · Dialog layer / Copy
+  5× sibling-overlap major · Body / path
+  5× sibling-overlap major · Workspace / path
+  5× sibling-overlap minor · Label / path
+  4× sibling-overlap major · Body / Value
+  4× sibling-overlap major · Workspace / Value
+  4× sibling-overlap major · Main column / Value
+  4× sibling-overlap major · Dialog body / Label
+  4× sibling-overlap major · Dialog layer / Sub
+  4× sibling-overlap major · Dialog layer / Divider
+  4× sibling-overlap major · Dialog body / path
+  4× sibling-overlap major · Effective preview / path
+  4× sibling-overlap major · Dialog footer / path
+  4× sibling-overlap major · Variant=Primary, State=Default / path
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Path value
+  4× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Path
+  3× sibling-overlap major · Dialog layer / Note
+  3× sibling-overlap major · Card/Runtime / Label
+  3× sibling-overlap major · Spacer / Dialog/修改业务日界与业务时区
+  3× sibling-overlap major · Spacer / Dialog body
+  3× sibling-overlap major · Main column / path
+  3× sibling-overlap major · Dialog layer / icon/circle-check
+  3× sibling-overlap major · Dialog layer / Dot
+  3× parent-overflow major · path / icon/server
+  3× sibling-overlap minor · Transition day / path
+  3× sibling-overlap minor · Value / path
+  2× sibling-overlap major · Dialog layer / Current business day
+  2× sibling-overlap major · Dialog layer / Startup label
+  2× sibling-overlap major · Dialog layer / Body
+  2× sibling-overlap major · Note / Dialog/修改业务日界与业务时区
+  2× sibling-overlap major · Body / Kind=Select, State=Default
+  2× sibling-overlap major · Workspace / Kind=Select, State=Default
+  2× sibling-overlap major · Main column / Kind=Select, State=Default
+  2× sibling-overlap major · Card/Business day / Kind=Select, State=Default
+  2× sibling-overlap major · Dialog layer / Client header
+  2× sibling-overlap major · Card/Runtime / Value
+  2× sibling-overlap major · Dialog layer / Status label
+  2× sibling-overlap major · Dialog layer / Client meta
+  2× sibling-overlap major · Card/Business day / Value
+  2× sibling-overlap major · Current business day / Value
+  2× sibling-overlap major · Dialog layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Dialog layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Dialog layer / Client name
+  2× sibling-overlap major · Dialog layer / Install client
+  2× sibling-overlap major · Dialog layer / Tone=Info, Style=Soft, Size=Sm
+  2× sibling-overlap major · Card/Business day / Label
+  2× sibling-overlap major · Config values / Label
+  2× sibling-overlap major · Dialog layer / Radio wrap
+  2× sibling-overlap major · Divider / Dialog/修改业务日界与业务时区
+  2× sibling-overlap major · Divider / Dialog body
+  2× sibling-overlap major · Spacer / Effective preview
+  2× sibling-overlap major · Dialog layer / icon/calendar-clock
+  2× sibling-overlap major · Dialog layer / Count
+  2× sibling-overlap major · Card/Runtime / path
+  2× sibling-overlap major · Aside / path
+  2× sibling-overlap major · Card/Planning space / path
+  2× sibling-overlap major · Body / icon/chevron-down
+  2× sibling-overlap major · Dialog layer / Radio
+  2× sibling-overlap major · Workspace / icon/chevron-down
+  2× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/circle-check
+  2× sibling-overlap major · Dialog footer / icon/circle-check
+  2× sibling-overlap major · Variant=Primary, State=Default / icon/circle-check
+  2× sibling-overlap major · Dialog layer / Count value
+  2× sibling-overlap major · Dialog layer / Empty circle
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/triangle-alert
+  2× parent-overflow major · path / icon/chevron-down
+  2× sibling-overlap minor · Dialog body / Path value
+  2× sibling-overlap minor · Value / Aside
+  2× sibling-overlap minor · Dialog body / Path
+  2× sibling-overlap minor · Dialog footer / Label
+  2× sibling-overlap minor · Variant=Primary, State=Default / Label
+  2× sibling-overlap minor · Label / icon/circle-check
+  2× sibling-overlap info · Config fields / Path value
+  2× sibling-overlap info · Field/业务时区 / Path value
+  2× sibling-overlap info · Config fields / Path
+  2× sibling-overlap info · Field/业务时区 / Path
+  2× sibling-overlap info · Value / Card/Planning space
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Dialog layer
+  1× sibling-overlap major · Dialog layer / Workspace
+  1× sibling-overlap major · Dialog layer / Main column
+  1× sibling-overlap major · Dialog layer / Aside
+  1× sibling-overlap major · Body / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Workspace / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Runtime
+  1× sibling-overlap major · Main column / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Business day
+  1× sibling-overlap major · Body / Dialog body
+  1× sibling-overlap major · Workspace / Dialog body
+  1× sibling-overlap major · Dialog layer / Card/AI integrations
+  1× sibling-overlap major · Dialog layer / Card/Snapshot
+  1× sibling-overlap major · Main column / Dialog body
+  1× sibling-overlap major · Card/Runtime / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Planning space
+  1× sibling-overlap major · Card/Runtime / Dialog body
+  1× sibling-overlap major · Dialog layer / Config values
+  1× sibling-overlap major · Dialog layer / Page header
+  1× sibling-overlap major · Dialog layer / Title
+  1× sibling-overlap major · Dialog layer / Snapshot status
+  1× sibling-overlap major · Dialog layer / Run status
+  1× sibling-overlap major · Body / Effective preview
+  1× sibling-overlap major · Workspace / Effective preview
+  1× sibling-overlap major · Body / Boundary impact
+  1× sibling-overlap major · Dialog layer / Startup choices
+  1× sibling-overlap major · Workspace / Boundary impact
+  1× sibling-overlap major · Main column / Effective preview
+  1× sibling-overlap major · Dialog layer / Client/Codex
+  1× sibling-overlap major · Dialog layer / Client/Claude Code
+  1× sibling-overlap major · Card/Runtime / Effective preview
+  1× sibling-overlap major · Main column / Boundary impact
+  1× sibling-overlap major · Card/Runtime / Boundary impact
+  1× sibling-overlap major · Config values / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Value/Day boundary
+  1× sibling-overlap major · Dialog layer / Value/Timezone
+  1× sibling-overlap major · Dialog layer / Snapshot path
+  1× sibling-overlap major · Run status / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Body / Notice body
+  1× sibling-overlap major · Workspace / Notice body
+  1× sibling-overlap major · Body / Config fields
+  1× sibling-overlap major · Workspace / Config fields
+  1× sibling-overlap major · Dialog layer / Snapshot success
+  1× sibling-overlap major · Dialog layer / Snapshot failure
+  1× sibling-overlap major · Run status / Dialog body
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Value/Timezone
+  1× sibling-overlap major · Startup choices / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Main column / Notice body
+  1× sibling-overlap major · Card/Runtime / Notice body
+  1× sibling-overlap major · Dialog layer / Nav
+  1× sibling-overlap major · Main column / Config fields
+  1× sibling-overlap major · Card/Business day / Config fields
+  1× sibling-overlap major · Dialog layer / Checked=True
+  1× sibling-overlap major · Dialog layer / Checked=False
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Checked=False
+  1× sibling-overlap major · Body / Notice text
+  1× sibling-overlap major · Workspace / Notice text
+  1× sibling-overlap major · Main column / Notice text
+  1× sibling-overlap major · Card/Runtime / Notice text
+  1× sibling-overlap major · Body / Dialog footer
+  1× sibling-overlap major · Workspace / Dialog footer
+  1× sibling-overlap major · Dialog layer / Status line
+  1× sibling-overlap major · Dialog layer / Planning space path
+  1× sibling-overlap major · Dialog layer / Database path
+  1× sibling-overlap major · Dialog layer / Application dir
+  1× sibling-overlap major · Dialog layer / Logs dir
+  1× sibling-overlap major · Body / Field/日界
+  1× sibling-overlap major · Body / Field/业务时区
+  1× sibling-overlap major · Workspace / Field/日界
+  1× sibling-overlap major · Workspace / Field/业务时区
+  1× sibling-overlap major · Main column / Field/日界
+  1× sibling-overlap major · Card/Business day / Field/日界
+  1× sibling-overlap major · Card header / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Body / Dialog header
+  1× sibling-overlap major · Workspace / Dialog header
+  1× sibling-overlap major · Main column / Dialog footer
+  1× sibling-overlap major · Card/Runtime / Dialog footer
+  1× sibling-overlap major · Card header / Dialog body
+  1× sibling-overlap major · Card header / Effective preview
+  1× sibling-overlap major · Dialog body / Checked=False
+  1× sibling-overlap major · Dialog layer / Run detail
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Body
+  1× sibling-overlap major · Dialog layer / Cloud sync
+  1× sibling-overlap major · Dialog layer / Command hint
+  1× sibling-overlap major · Main column / Dialog header
+  1× sibling-overlap major · Card/Business day / Dialog header
+  1× sibling-overlap major · Body / Title
+  1× sibling-overlap major · Workspace / Title
+  1× sibling-overlap major · Dialog layer / Page note
+  1× sibling-overlap major · Config values / Dialog header
+  1× sibling-overlap major · Dialog layer / Cloud state
+  1× sibling-overlap major · Dialog layer / Command note
+  1× sibling-overlap major · Main column / Title
+  1× sibling-overlap major · Card/Business day / Title
+  1× sibling-overlap major · Config values / Title
+  1× sibling-overlap major · Main column / Field/业务时区
+  1× sibling-overlap major · Card/Business day / Field/业务时区
+  1× sibling-overlap major · Dialog header / Value/Timezone
+  1× sibling-overlap major · Body / Config change
+  1× sibling-overlap major · Body / Effective date
+  1× sibling-overlap major · Body / Transition day
+  1× sibling-overlap major · Workspace / Config change
+  1× sibling-overlap major · Workspace / Effective date
+  1× sibling-overlap major · Workspace / Transition day
+  1× sibling-overlap major · Status line / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Title / Value/Timezone
+  1× sibling-overlap major · Body / Notice title
+  1× sibling-overlap major · Workspace / Notice title
+  1× sibling-overlap major · Status line / Dialog body
+  1× sibling-overlap major · Body / Dialog note
+  1× sibling-overlap major · Workspace / Dialog note
+  1× sibling-overlap major · Current business day / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Startup label / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Main column / Config change
+  1× sibling-overlap major · Main column / Effective date
+  1× sibling-overlap major · Main column / Transition day
+  1× sibling-overlap major · Card/Runtime / Config change
+  1× sibling-overlap major · Card/Runtime / Effective date
+  1× sibling-overlap major · Card/Runtime / Transition day
+  1× sibling-overlap major · Current business day / Dialog body
+  1× sibling-overlap major · Current business day / Config fields
+  1× sibling-overlap major · Startup label / Dialog body
+  1× sibling-overlap major · Startup label / Boundary impact
+  1× sibling-overlap major · Dialog body / Body
+  1× sibling-overlap major · Main column / Notice title
+  1× sibling-overlap major · Card/Runtime / Notice title
+  1× sibling-overlap major · Run status / Transition day
+  1× sibling-overlap major · Status line / Effective preview
+  1× sibling-overlap major · Startup label / Notice body
+  1× sibling-overlap major · Startup label / Notice text
+  1× sibling-overlap major · Main column / Dialog note
+  1× sibling-overlap major · Card/Runtime / Dialog note
+  1× sibling-overlap major · Run detail / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Note / Dialog body
+  1× sibling-overlap major · Startup choices / Dialog note
+  1× sibling-overlap major · Run detail / Dialog body
+  1× sibling-overlap major · Run status / Value
+  1× sibling-overlap major · Dialog note / Checked=False
+  1× sibling-overlap major · Dialog layer / Codex MCP
+  1× sibling-overlap major · Dialog layer / Codex Skill
+  1× sibling-overlap major · Dialog layer / Claude MCP
+  1× sibling-overlap major · Dialog layer / Claude Skill
+  1× sibling-overlap major · Card header / Effective date
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Meta
+  1× sibling-overlap major · Dialog note / Body
+  1× sibling-overlap major · Card header / Value
+  1× sibling-overlap major · Run status / Notice title
+  1× sibling-overlap major · Current business day / Kind=Select, State=Default
+  1× sibling-overlap major · Dialog layer / Right
+  1× sibling-overlap major · Dialog layer / Item=rules, State=Default
+  1× sibling-overlap major · Dialog note / Label
+  1× sibling-overlap major · Dialog layer / Startup note
+  1× sibling-overlap major · Dialog layer / Item=goals, State=Default
+  1× sibling-overlap major · Dialog layer / Brand
+  1× sibling-overlap major · Dialog layer / Item=day, State=Default
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Value
+  1× sibling-overlap major · Dialog header / Value
+  1× sibling-overlap major · Title / Value
+  1× sibling-overlap major · Dialog layer / Item=tasks, State=Default
+  1× sibling-overlap major · Dialog layer / Item=schedule, State=Default
+  1× sibling-overlap major · Dialog layer / Item=stats, State=Default
+  1× sibling-overlap major · Body / New config
+  1× sibling-overlap major · Workspace / New config
+  1× sibling-overlap major · Main column / New config
+  1× sibling-overlap major · Card/Runtime / New config
+  1× sibling-overlap major · Body / Current config
+  1× sibling-overlap major · Workspace / Current config
+  1× sibling-overlap major · Main column / Current config
+  1× sibling-overlap major · Card/Runtime / Current config
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Sub
+  1× sibling-overlap major · Body / Variant=Primary, State=Default
+  1× sibling-overlap major · Workspace / Variant=Primary, State=Default
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Variant=Ghost, State=Default
+  1× sibling-overlap major · Dialog body / Variant=Ghost, State=Default
+  1× sibling-overlap major · Effective preview / Variant=Ghost, State=Default
+  1× sibling-overlap major · Dialog layer / Service address
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Service address
+  1× sibling-overlap major · Dialog body / Service address
+  1× sibling-overlap major · Dialog layer / Brand name
+  1× sibling-overlap major · Dialog layer / Settings
+  1× sibling-overlap major · Effective preview / Service address
+  1× sibling-overlap major · Dialog layer / State=Connected
+  1× sibling-overlap major · Dialog layer / Effective since
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Effective since
+  1× sibling-overlap major · Dialog body / Effective since
+  1× sibling-overlap major · Config fields / Effective since
+  1× sibling-overlap major · Field/业务时区 / Effective since
+  1× sibling-overlap major · Kind=Select, State=Default / Effective since
+  1× sibling-overlap major · Body / Variant=Secondary, State=Default
+  1× sibling-overlap major · Workspace / Variant=Secondary, State=Default
+  1× sibling-overlap major · Main column / Variant=Secondary, State=Default
+  1× sibling-overlap major · Card/Runtime / Variant=Secondary, State=Default
+  1× sibling-overlap major · Dialog layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Variant=Primary, State=Default / Aside
+  1× sibling-overlap major · Variant=Primary, State=Default / Card/AI integrations
+  1× sibling-overlap major · Card header / New config
+  1× sibling-overlap major · Card header / Current config
+  1× sibling-overlap major · Dialog layer / Page title
+  1× sibling-overlap major · Value / Effective since
+  1× sibling-overlap major · Run status / Label
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Card title
+  1× sibling-overlap major · Effective preview / Label
+  1× sibling-overlap major · Body / Preview label
+  1× sibling-overlap major · Dialog layer / Tone=Success, Style=Soft, Size=Sm
+  1× sibling-overlap major · Workspace / Preview label
+  1× sibling-overlap major · Main column / Preview label
+  1× sibling-overlap major · Card/Business day / Preview label
+  1× sibling-overlap major · Card header / Label
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Client name
+  1× sibling-overlap major · Dialog layer / Run state
+  1× sibling-overlap major · Dialog body / Card title
+  1× sibling-overlap major · Boundary impact / Card title
+  1× sibling-overlap major · Label / Aside
+  1× sibling-overlap major · Label / Card/AI integrations
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Dialog layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Aside / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Card/Planning space / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Dialog layer / 设置
+  1× sibling-overlap major · Body / New label
+  1× sibling-overlap major · Workspace / New label
+  1× sibling-overlap major · Main column / New label
+  1× sibling-overlap major · Card/Runtime / New label
+  1× sibling-overlap major · Value/Timezone / Label
+  1× sibling-overlap major · Config fields / Label
+  1× sibling-overlap major · Field/业务时区 / Label
+  1× sibling-overlap major · Dialog header / Label
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Workspace / Divider
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Radio wrap
+  1× sibling-overlap major · Dialog body / Radio wrap
+  1× sibling-overlap major · Main column / Divider
+  1× sibling-overlap major · Card/Business day / Divider
+  1× sibling-overlap major · Divider / Config fields
+  1× sibling-overlap major · Note / Divider
+  1× sibling-overlap major · Divider / Boundary impact
+  1× sibling-overlap major · Database path / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Label / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Dialog body / Client name
+  1× sibling-overlap major · Divider / Notice body
+  1× sibling-overlap major · Divider / Notice text
+  1× sibling-overlap major · Body / Current label
+  1× sibling-overlap major · Workspace / Current label
+  1× sibling-overlap major · Main column / Current label
+  1× sibling-overlap major · Card/Runtime / Current label
+  1× sibling-overlap major · Kind=Select, State=Default / Label
+  1× sibling-overlap major · Spacer / Config fields
+  1× sibling-overlap major · Card header / New label
+  1× sibling-overlap major · Dialog note / Radio wrap
+  1× sibling-overlap major · Value/Day boundary / Label
+  1× sibling-overlap major · Dialog layer / icon/flag-triangle-right
+  1× sibling-overlap major · Dialog layer / icon/list
+  1× sibling-overlap major · Dialog layer / icon/moon-star
+  1× sibling-overlap major · Dialog layer / icon/git-fork
+  1× sibling-overlap major · Dialog layer / icon/chart-spline
+  1× sibling-overlap major · Dialog layer / icon/sliders-horizontal
+  1× sibling-overlap major · Card/Business day / path
+  1× sibling-overlap major · Application dir / path
+  1× sibling-overlap major · Spacer / Field/日界
+  1× sibling-overlap major · Spacer / Kind=Select, State=Default
+  1× sibling-overlap major · Card header / Current label
+  1× sibling-overlap major · Body / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Workspace / icon/triangle-alert
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Main column / icon/triangle-alert
+  1× sibling-overlap major · Main column / icon/chevron-down
+  1× sibling-overlap major · Card/Business day / icon/chevron-down
+  1× sibling-overlap major · Card/Runtime / icon/triangle-alert
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Radio
+  1× sibling-overlap major · Dialog body / Radio
+  1× sibling-overlap major · Aside / icon/chevron-down
+  1× sibling-overlap major · Aside / icon/x
+  1× sibling-overlap major · Card/Planning space / icon/chevron-down
+  1× sibling-overlap major · Card/Planning space / icon/x
+  1× sibling-overlap major · Application dir / icon/chevron-down
+  1× sibling-overlap major · Spacer / Value
+  1× sibling-overlap major · Current business day / path
+  1× sibling-overlap major · Run status / path
+  1× sibling-overlap major · Database path / path
+  1× sibling-overlap major · Label / path
+  1× sibling-overlap major · Current business day / icon/chevron-down
+  1× sibling-overlap major · Run status / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Dialog layer / icon/server
+  1× sibling-overlap major · Dialog layer / icon/cloud-off
+  1× sibling-overlap major · Dialog layer / icon/terminal
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× sibling-overlap major · Main column / icon/arrow-right
+  1× sibling-overlap major · Card/Runtime / icon/arrow-right
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/server
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/cloud-off
+  1× sibling-overlap major · Dialog body / icon/server
+  1× sibling-overlap major · Dialog body / icon/cloud-off
+  1× sibling-overlap major · Effective preview / icon/server
+  1× sibling-overlap major · Effective preview / icon/cloud-off
+  1× sibling-overlap major · Dialog note / Radio
+  1× sibling-overlap major · Database path / icon/x
+  1× sibling-overlap major · Label / icon/x
+  1× sibling-overlap major · Path value / path
+  1× sibling-overlap major · Path value / icon/chevron-down
+  1× sibling-overlap major · Dialog layer / icon/triangle-alert
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Card header / path
+  1× sibling-overlap major · Config change / path
+  1× sibling-overlap major · Card header / icon/arrow-right
+  1× sibling-overlap major · Config change / icon/cloud-off
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/arrow-right
+  1× sibling-overlap minor · Card/Business day / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Card/Business day / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Aside
+  1× sibling-overlap minor · Startup choices / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Card/Planning space
+  1× sibling-overlap minor · Dialog body / Aside
+  1× sibling-overlap minor · Run status / Effective preview
+  1× sibling-overlap minor · Run status / Boundary impact
+  1× sibling-overlap minor · Config values / Dialog body
+  1× sibling-overlap minor · Config values / Config fields
+  1× sibling-overlap minor · Note / Dialog footer
+  1× sibling-overlap minor · Value/Day boundary / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Run detail / Boundary impact
+  1× sibling-overlap minor · Run status / Notice body
+  1× sibling-overlap minor · Current business day / Field/日界
+  1× sibling-overlap minor · Card header / Config change
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Client/Codex
+  1× sibling-overlap minor · Dialog body / Value/Timezone
+  1× sibling-overlap minor · Config fields / Value/Timezone
+  1× sibling-overlap minor · Effective preview / Aside
+  1× sibling-overlap minor · Checked=True / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Boundary impact / Aside
+  1× sibling-overlap minor · Boundary impact / Card/AI integrations
+  1× sibling-overlap minor · Current business day / Field/业务时区
+  1× sibling-overlap minor · Current business day / Kind=Select, State=Default
+  1× sibling-overlap minor · Startup choices / Dialog footer
+  1× sibling-overlap minor · Config values / Field/日界
+  1× sibling-overlap minor · Status line / Transition day
+  1× sibling-overlap minor · Dialog footer / Checked=False
+  1× sibling-overlap minor · Status line / Value
+  1× sibling-overlap minor · Config fields / Aside
+  1× sibling-overlap minor · Config fields / Card/Planning space
+  1× sibling-overlap minor · Field/业务时区 / Aside
+  1× sibling-overlap minor · Field/业务时区 / Card/Planning space
+  1× sibling-overlap minor · Body / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Boundary impact / Checked=False
+  1× sibling-overlap minor · Field/日界 / Value/Timezone
+  1× sibling-overlap minor · Config values / Field/业务时区
+  1× sibling-overlap minor · Value/Timezone / Field/业务时区
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Database path
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Application dir
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Logs dir
+  1× sibling-overlap minor · Checked=True / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Cloud sync
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Note
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Card header
+  1× sibling-overlap minor · Value/Day boundary / Dialog header
+  1× sibling-overlap minor · Dialog body / Meta
+  1× sibling-overlap minor · Dialog note / Meta
+  1× sibling-overlap minor · Dialog footer / Aside
+  1× sibling-overlap minor · Dialog footer / Card/AI integrations
+  1× sibling-overlap minor · Kind=Select, State=Default / Aside
+  1× sibling-overlap minor · Kind=Select, State=Default / Card/Planning space
+  1× sibling-overlap minor · Value/Day boundary / Title
+  1× sibling-overlap minor · Label / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Dialog body / Application dir
+  1× sibling-overlap minor · Dialog body / Logs dir
+  1× sibling-overlap minor · Dialog header / Aside
+  1× sibling-overlap minor · Dialog header / Card/Planning space
+  1× sibling-overlap minor · Body / Dialog body
+  1× sibling-overlap minor · Meta / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Cloud state
+  1× sibling-overlap minor · Dialog body / Cloud sync
+  1× sibling-overlap minor · Dialog body / Note
+  1× sibling-overlap minor · Effective preview / Cloud sync
+  1× sibling-overlap minor · Boundary impact / Note
+  1× sibling-overlap minor · Effective date / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Value / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Dialog body / Card header
+  1× sibling-overlap minor · Boundary impact / Card header
+  1× sibling-overlap minor · Kind=Select, State=Default / Application dir
+  1× sibling-overlap minor · Variant=Primary, State=Default / Client/Codex
+  1× sibling-overlap minor · Label / Dialog body
+  1× sibling-overlap minor · Checked=True / Dialog note
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Client header
+  1× sibling-overlap minor · Config change / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Body / Dialog note
+  1× sibling-overlap minor · Dialog note / Aside
+  1× sibling-overlap minor · Dialog note / Card/AI integrations
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Codex MCP
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Codex Skill
+  1× sibling-overlap minor · Transition day / Service address
+  1× sibling-overlap minor · Value / Service address
+  1× sibling-overlap minor · Value / Card/Planning space
+  1× sibling-overlap minor · Label / Dialog note
+  1× sibling-overlap minor · Note / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Effective date / Label
+  1× sibling-overlap minor · Value / Label
+  1× sibling-overlap minor · Label / Client/Codex
+  1× sibling-overlap minor · Status line / Label
+  1× sibling-overlap minor · Dialog note / Client name
+  1× sibling-overlap minor · Startup choices / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Checked=False / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Notice body / Card title
+  1× sibling-overlap minor · Notice title / Card title
+  1× sibling-overlap minor · Variant=Primary, State=Default / Codex MCP
+  1× sibling-overlap minor · Config change / Label
+  1× sibling-overlap minor · Variant=Primary, State=Default / Codex Skill
+  1× sibling-overlap minor · Divider / Field/日界
+  1× sibling-overlap minor · Main column / Variant=Primary, State=Default
+  1× sibling-overlap minor · Card/Runtime / Variant=Primary, State=Default
+  1× sibling-overlap minor · Note / Preview label
+  1× sibling-overlap minor · Dialog header / Sub
+  1× sibling-overlap minor · Note / Label
+  1× sibling-overlap minor · Divider / Field/业务时区
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Path / path
+  1× sibling-overlap minor · Path / icon/chevron-down
+  1× sibling-overlap minor · Label / Codex MCP
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Field/业务时区
+  1× sibling-overlap minor · Spacer / Kind=Select, State=Default
+  1× sibling-overlap minor · Spacer / Value
+  1× sibling-overlap minor · Label / icon/chevron-down
+  1× sibling-overlap minor · Startup choices / Label
+  1× sibling-overlap minor · Checked=False / Label
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Divider
+  1× sibling-overlap minor · Divider / Aside
+  1× sibling-overlap minor · Divider / Card/Planning space
+  1× sibling-overlap minor · Transition day / icon/server
+  1× sibling-overlap minor · Value / icon/server
+  1× sibling-overlap minor · Dialog body / Divider
+  1× sibling-overlap minor · Effective preview / Divider
+  1× overlay info · Dialog layer / Page=settings, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Card/AI integrations
+  1× sibling-overlap info · Dialog body / Card/Planning space
+  1× sibling-overlap info · Dialog body / Card/AI integrations
+  1× sibling-overlap info · Effective preview / Card/Planning space
+  1× sibling-overlap info · Startup choices / Boundary impact
+  1× sibling-overlap info · Notice body / Aside
+  1× sibling-overlap info · Notice body / Card/AI integrations
+  1× sibling-overlap info · Notice text / Aside
+  1× sibling-overlap info · Notice text / Card/AI integrations
+  1× sibling-overlap info · Config fields / Application dir
+  1× sibling-overlap info · Field/业务时区 / Application dir
+  1× sibling-overlap info · Dialog footer / Client/Codex
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Planning space path
+  1× sibling-overlap info · Dialog body / Client/Codex
+  1× sibling-overlap info · Notice body / Note
+  1× sibling-overlap info · Notice text / Note
+  1× sibling-overlap info · Config change / Aside
+  1× sibling-overlap info · Config change / Card/Planning space
+  1× sibling-overlap info · Effective date / Aside
+  1× sibling-overlap info · Effective date / Card/Planning space
+  1× sibling-overlap info · Transition day / Aside
+  1× sibling-overlap info · Notice title / Aside
+  1× sibling-overlap info · Notice title / Card/AI integrations
+  1× sibling-overlap info · Value/Day boundary / Dialog body
+  1× sibling-overlap info · Value/Day boundary / Config fields
+  1× sibling-overlap info · Value/Day boundary / Field/日界
+  1× sibling-overlap info · Dialog note / Client/Codex
+  1× sibling-overlap info · Dialog header / Database path
+  1× sibling-overlap info · Kind=Select, State=Default / Path value
+  1× sibling-overlap info · Dialog body / Cloud state
+  1× sibling-overlap info · Effective preview / Cloud state
+  1× sibling-overlap info · Kind=Select, State=Default / Path
+  1× sibling-overlap info · Dialog body / Client header
+  1× sibling-overlap info · Transition day / Card/Planning space
+  1× sibling-overlap info · Notice body / Card header
+  1× sibling-overlap info · Effective date / Cloud sync
+  1× sibling-overlap info · Notice title / Card header
+  1× sibling-overlap info · Value / Cloud sync
+  1× sibling-overlap info · Dialog note / Client header
+  1× sibling-overlap info · Checked=True / Dialog footer
+  1× sibling-overlap info · Checked=True / Boundary impact
+  1× sibling-overlap info · Value / Aside
+  1× sibling-overlap info · Dialog body / Database path
+  1× sibling-overlap info · Dialog body / Path value
+  1× sibling-overlap info · Config fields / Database path
+  1× sibling-overlap info · Field/业务时区 / Database path
+  1× sibling-overlap info · Dialog footer / Codex MCP
+  1× sibling-overlap info · Title / Aside
+  1× sibling-overlap info · Title / Card/Planning space
+  1× sibling-overlap info · Dialog body / Path
+  1× sibling-overlap info · Dialog footer / Codex Skill
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Client meta
+  1× sibling-overlap info · Meta / Dialog body
+  1× sibling-overlap info · Meta / Dialog note
+  1× sibling-overlap info · Run detail / Notice body
+  1× sibling-overlap info · Run detail / Notice title
+  1× sibling-overlap info · Effective preview / Card/AI integrations
+  1× sibling-overlap info · Config change / Cloud sync
+  1× sibling-overlap info · Effective preview / Logs dir
+  1× sibling-overlap info · Effective preview / Path value
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Effective date / Cloud state
+  1× sibling-overlap info · Value / Cloud state
+  1× sibling-overlap info · Label / Codex Skill
+  1× sibling-overlap info · Dialog body / Sub
+  1× sibling-overlap info · Config fields / Sub
+  1× sibling-overlap info · Field/日界 / Sub
+  1× sibling-overlap info · Effective preview / Path
+  1× sibling-overlap info · Value / Application dir
+  1× sibling-overlap info · Config change / Cloud state
+  1× sibling-overlap info · Value / Path value
+  1× sibling-overlap info · Config change / Divider
+  1× sibling-overlap info · Value / Path
+  1× sibling-overlap info · Run detail / path
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Dialog header / Planning space path
+  1× sibling-overlap info · Dialog header / Path value
+  1× sibling-overlap info · Spacer / icon/chevron-down
+  1× sibling-overlap info · Effective date / path
+  1× sibling-overlap info · Value / path
+  1× sibling-overlap info · Value / Label
+  1× sibling-overlap info · Planning space path / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap info · Path value / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap info · Run detail / icon/triangle-alert
+  1× sibling-overlap info · Effective date / icon/cloud-off
+  1× sibling-overlap info · Value / icon/cloud-off
+画板 settings / 变体 / 业务日界修改无法衔接：报告 944 条
+其余 944 条（未豁免，按类别汇总）：
+  37× sibling-overlap major · Dialog layer / Label
+  28× sibling-overlap major · Dialog layer / path
+  17× sibling-overlap major · path / path
+  14× sibling-overlap major · Dialog layer / Spacer
+  12× sibling-overlap info · Spacer / path
+  8× sibling-overlap major · Dialog/修改业务日界与业务时区 / Label
+  8× sibling-overlap major · Dialog layer / Value
+  8× sibling-overlap major · Dialog/修改业务日界与业务时区 / path
+  6× sibling-overlap major · Dialog layer / Meta
+  6× sibling-overlap major · Body / Label
+  6× sibling-overlap major · Workspace / Label
+  6× sibling-overlap major · Body / path
+  6× sibling-overlap major · Workspace / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Dialog layer / Card header
+  5× sibling-overlap major · Dialog layer / Path value
+  5× sibling-overlap major · Dialog layer / Path
+  5× sibling-overlap major · Dialog layer / Card title
+  5× sibling-overlap major · Main column / Label
+  5× sibling-overlap major · Dialog layer / Copy
+  5× sibling-overlap minor · Label / path
+  4× sibling-overlap major · Body / Value
+  4× sibling-overlap major · Workspace / Value
+  4× sibling-overlap major · Main column / Value
+  4× sibling-overlap major · Dialog body / Label
+  4× sibling-overlap major · Dialog layer / Sub
+  4× sibling-overlap major · Dialog layer / Divider
+  4× sibling-overlap major · Main column / path
+  4× sibling-overlap major · Dialog body / path
+  4× sibling-overlap major · Effective preview / path
+  4× sibling-overlap major · Dialog footer / path
+  4× sibling-overlap major · Variant=Primary, State=Disabled / path
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Path value
+  4× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Path
+  3× sibling-overlap major · Dialog layer / Note
+  3× sibling-overlap major · Card/Runtime / Label
+  3× sibling-overlap major · Spacer / Dialog/修改业务日界与业务时区
+  3× sibling-overlap major · Spacer / Dialog body
+  3× sibling-overlap major · Card/Runtime / path
+  3× sibling-overlap major · Dialog layer / icon/circle-check
+  3× sibling-overlap major · Dialog layer / Dot
+  3× parent-overflow major · path / icon/server
+  3× sibling-overlap minor · Transition day / path
+  3× sibling-overlap minor · Value / path
+  2× sibling-overlap major · Dialog layer / Current business day
+  2× sibling-overlap major · Dialog layer / Startup label
+  2× sibling-overlap major · Dialog layer / Body
+  2× sibling-overlap major · Note / Dialog/修改业务日界与业务时区
+  2× sibling-overlap major · Dialog layer / Client header
+  2× sibling-overlap major · Card/Runtime / Value
+  2× sibling-overlap major · Dialog layer / Status label
+  2× sibling-overlap major · Dialog layer / Client meta
+  2× sibling-overlap major · Card/Business day / Value
+  2× sibling-overlap major · Current business day / Value
+  2× sibling-overlap major · Dialog layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Dialog layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Dialog layer / Client name
+  2× sibling-overlap major · Dialog layer / Install client
+  2× sibling-overlap major · Dialog layer / Tone=Info, Style=Soft, Size=Sm
+  2× sibling-overlap major · Card/Business day / Label
+  2× sibling-overlap major · Config values / Label
+  2× sibling-overlap major · Dialog layer / Radio wrap
+  2× sibling-overlap major · Divider / Dialog/修改业务日界与业务时区
+  2× sibling-overlap major · Divider / Dialog body
+  2× sibling-overlap major · Spacer / Effective preview
+  2× sibling-overlap major · Dialog layer / icon/calendar-clock
+  2× sibling-overlap major · Dialog layer / Count
+  2× sibling-overlap major · Aside / path
+  2× sibling-overlap major · Card/Planning space / path
+  2× sibling-overlap major · Body / icon/chevron-down
+  2× sibling-overlap major · Dialog layer / Radio
+  2× sibling-overlap major · Workspace / icon/chevron-down
+  2× sibling-overlap major · Run status / path
+  2× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/circle-check
+  2× sibling-overlap major · Dialog footer / icon/circle-check
+  2× sibling-overlap major · Variant=Primary, State=Disabled / icon/circle-check
+  2× sibling-overlap major · Dialog layer / Count value
+  2× sibling-overlap major · Dialog layer / Empty circle
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/circle-x
+  2× parent-overflow major · path / icon/chevron-down
+  2× sibling-overlap minor · Dialog body / Path value
+  2× sibling-overlap minor · Value / Aside
+  2× sibling-overlap minor · Dialog body / Path
+  2× sibling-overlap minor · Dialog footer / Label
+  2× sibling-overlap minor · Variant=Primary, State=Disabled / Label
+  2× sibling-overlap minor · Label / icon/circle-check
+  2× sibling-overlap info · Config fields / Path value
+  2× sibling-overlap info · Field/业务时区 / Path value
+  2× sibling-overlap info · Config fields / Path
+  2× sibling-overlap info · Field/业务时区 / Path
+  2× sibling-overlap info · Value / Card/Planning space
+  2× sibling-overlap info · Run detail / path
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Dialog layer
+  1× sibling-overlap major · Dialog layer / Workspace
+  1× sibling-overlap major · Dialog layer / Main column
+  1× sibling-overlap major · Dialog layer / Aside
+  1× sibling-overlap major · Body / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Workspace / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Runtime
+  1× sibling-overlap major · Main column / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Business day
+  1× sibling-overlap major · Body / Dialog body
+  1× sibling-overlap major · Workspace / Dialog body
+  1× sibling-overlap major · Dialog layer / Card/AI integrations
+  1× sibling-overlap major · Dialog layer / Card/Snapshot
+  1× sibling-overlap major · Main column / Dialog body
+  1× sibling-overlap major · Card/Runtime / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Planning space
+  1× sibling-overlap major · Card/Runtime / Dialog body
+  1× sibling-overlap major · Dialog layer / Config values
+  1× sibling-overlap major · Dialog layer / Page header
+  1× sibling-overlap major · Dialog layer / Title
+  1× sibling-overlap major · Dialog layer / Snapshot status
+  1× sibling-overlap major · Dialog layer / Run status
+  1× sibling-overlap major · Body / Effective preview
+  1× sibling-overlap major · Workspace / Effective preview
+  1× sibling-overlap major · Body / Boundary blocked
+  1× sibling-overlap major · Dialog layer / Startup choices
+  1× sibling-overlap major · Workspace / Boundary blocked
+  1× sibling-overlap major · Main column / Effective preview
+  1× sibling-overlap major · Dialog layer / Client/Codex
+  1× sibling-overlap major · Dialog layer / Client/Claude Code
+  1× sibling-overlap major · Card/Runtime / Effective preview
+  1× sibling-overlap major · Main column / Boundary blocked
+  1× sibling-overlap major · Card/Runtime / Boundary blocked
+  1× sibling-overlap major · Config values / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Value/Day boundary
+  1× sibling-overlap major · Dialog layer / Value/Timezone
+  1× sibling-overlap major · Dialog layer / Snapshot path
+  1× sibling-overlap major · Run status / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Body / Notice body
+  1× sibling-overlap major · Workspace / Notice body
+  1× sibling-overlap major · Body / Config fields
+  1× sibling-overlap major · Workspace / Config fields
+  1× sibling-overlap major · Dialog layer / Snapshot success
+  1× sibling-overlap major · Dialog layer / Snapshot failure
+  1× sibling-overlap major · Run status / Dialog body
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Value/Timezone
+  1× sibling-overlap major · Startup choices / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Main column / Notice body
+  1× sibling-overlap major · Card/Runtime / Notice body
+  1× sibling-overlap major · Dialog layer / Nav
+  1× sibling-overlap major · Main column / Config fields
+  1× sibling-overlap major · Card/Business day / Config fields
+  1× sibling-overlap major · Dialog layer / Checked=True
+  1× sibling-overlap major · Dialog layer / Checked=False
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Checked=False
+  1× sibling-overlap major · Body / Notice text
+  1× sibling-overlap major · Workspace / Notice text
+  1× sibling-overlap major · Main column / Notice text
+  1× sibling-overlap major · Card/Runtime / Notice text
+  1× sibling-overlap major · Body / Dialog footer
+  1× sibling-overlap major · Workspace / Dialog footer
+  1× sibling-overlap major · Dialog layer / Status line
+  1× sibling-overlap major · Dialog layer / Planning space path
+  1× sibling-overlap major · Dialog layer / Database path
+  1× sibling-overlap major · Dialog layer / Application dir
+  1× sibling-overlap major · Dialog layer / Logs dir
+  1× sibling-overlap major · Body / Field/日界
+  1× sibling-overlap major · Body / Field/业务时区
+  1× sibling-overlap major · Workspace / Field/日界
+  1× sibling-overlap major · Workspace / Field/业务时区
+  1× sibling-overlap major · Main column / Field/日界
+  1× sibling-overlap major · Card/Business day / Field/日界
+  1× sibling-overlap major · Card header / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Body / Dialog header
+  1× sibling-overlap major · Workspace / Dialog header
+  1× sibling-overlap major · Main column / Dialog footer
+  1× sibling-overlap major · Card/Runtime / Dialog footer
+  1× sibling-overlap major · Card header / Dialog body
+  1× sibling-overlap major · Card header / Effective preview
+  1× sibling-overlap major · Dialog body / Checked=False
+  1× sibling-overlap major · Dialog layer / Run detail
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Body
+  1× sibling-overlap major · Dialog layer / Cloud sync
+  1× sibling-overlap major · Dialog layer / Command hint
+  1× sibling-overlap major · Main column / Dialog header
+  1× sibling-overlap major · Card/Business day / Dialog header
+  1× sibling-overlap major · Body / Title
+  1× sibling-overlap major · Workspace / Title
+  1× sibling-overlap major · Dialog layer / Page note
+  1× sibling-overlap major · Config values / Dialog header
+  1× sibling-overlap major · Dialog layer / Cloud state
+  1× sibling-overlap major · Dialog layer / Command note
+  1× sibling-overlap major · Main column / Title
+  1× sibling-overlap major · Card/Business day / Title
+  1× sibling-overlap major · Config values / Title
+  1× sibling-overlap major · Main column / Field/业务时区
+  1× sibling-overlap major · Card/Business day / Field/业务时区
+  1× sibling-overlap major · Dialog header / Value/Timezone
+  1× sibling-overlap major · Body / Config change
+  1× sibling-overlap major · Body / Effective date
+  1× sibling-overlap major · Body / Transition day
+  1× sibling-overlap major · Workspace / Config change
+  1× sibling-overlap major · Workspace / Effective date
+  1× sibling-overlap major · Workspace / Transition day
+  1× sibling-overlap major · Status line / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Title / Value/Timezone
+  1× sibling-overlap major · Body / Notice title
+  1× sibling-overlap major · Workspace / Notice title
+  1× sibling-overlap major · Status line / Dialog body
+  1× sibling-overlap major · Body / Dialog note
+  1× sibling-overlap major · Workspace / Dialog note
+  1× sibling-overlap major · Current business day / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Startup label / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Main column / Config change
+  1× sibling-overlap major · Main column / Effective date
+  1× sibling-overlap major · Main column / Transition day
+  1× sibling-overlap major · Card/Runtime / Config change
+  1× sibling-overlap major · Card/Runtime / Effective date
+  1× sibling-overlap major · Card/Runtime / Transition day
+  1× sibling-overlap major · Current business day / Dialog body
+  1× sibling-overlap major · Current business day / Config fields
+  1× sibling-overlap major · Startup label / Dialog body
+  1× sibling-overlap major · Startup label / Boundary blocked
+  1× sibling-overlap major · Dialog body / Body
+  1× sibling-overlap major · Main column / Notice title
+  1× sibling-overlap major · Card/Runtime / Notice title
+  1× sibling-overlap major · Run status / Transition day
+  1× sibling-overlap major · Status line / Effective preview
+  1× sibling-overlap major · Startup label / Notice body
+  1× sibling-overlap major · Startup label / Notice text
+  1× sibling-overlap major · Main column / Dialog note
+  1× sibling-overlap major · Card/Runtime / Dialog note
+  1× sibling-overlap major · Body / Kind=Select, State=Error
+  1× sibling-overlap major · Body / Kind=Select, State=Default
+  1× sibling-overlap major · Workspace / Kind=Select, State=Error
+  1× sibling-overlap major · Workspace / Kind=Select, State=Default
+  1× sibling-overlap major · Main column / Kind=Select, State=Error
+  1× sibling-overlap major · Card/Business day / Kind=Select, State=Error
+  1× sibling-overlap major · Run detail / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Note / Dialog body
+  1× sibling-overlap major · Startup choices / Dialog note
+  1× sibling-overlap major · Run detail / Dialog body
+  1× sibling-overlap major · Run status / Value
+  1× sibling-overlap major · Dialog note / Checked=False
+  1× sibling-overlap major · Dialog layer / Codex MCP
+  1× sibling-overlap major · Dialog layer / Codex Skill
+  1× sibling-overlap major · Dialog layer / Claude MCP
+  1× sibling-overlap major · Dialog layer / Claude Skill
+  1× sibling-overlap major · Card header / Effective date
+  1× sibling-overlap major · Main column / Kind=Select, State=Default
+  1× sibling-overlap major · Card/Business day / Kind=Select, State=Default
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Meta
+  1× sibling-overlap major · Dialog note / Body
+  1× sibling-overlap major · Card header / Value
+  1× sibling-overlap major · Run status / Notice title
+  1× sibling-overlap major · Current business day / Kind=Select, State=Error
+  1× sibling-overlap major · Dialog layer / Right
+  1× sibling-overlap major · Dialog layer / Item=rules, State=Default
+  1× sibling-overlap major · Dialog note / Label
+  1× sibling-overlap major · Dialog layer / Startup note
+  1× sibling-overlap major · Dialog layer / Item=goals, State=Default
+  1× sibling-overlap major · Dialog layer / Brand
+  1× sibling-overlap major · Dialog layer / Item=day, State=Default
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Value
+  1× sibling-overlap major · Dialog header / Value
+  1× sibling-overlap major · Title / Value
+  1× sibling-overlap major · Dialog layer / Item=tasks, State=Default
+  1× sibling-overlap major · Dialog layer / Item=schedule, State=Default
+  1× sibling-overlap major · Dialog layer / Item=stats, State=Default
+  1× sibling-overlap major · Body / New config
+  1× sibling-overlap major · Workspace / New config
+  1× sibling-overlap major · Main column / New config
+  1× sibling-overlap major · Card/Runtime / New config
+  1× sibling-overlap major · Body / Current config
+  1× sibling-overlap major · Workspace / Current config
+  1× sibling-overlap major · Main column / Current config
+  1× sibling-overlap major · Card/Runtime / Current config
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Sub
+  1× sibling-overlap major · Body / Variant=Primary, State=Disabled
+  1× sibling-overlap major · Workspace / Variant=Primary, State=Disabled
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Variant=Ghost, State=Default
+  1× sibling-overlap major · Dialog body / Variant=Ghost, State=Default
+  1× sibling-overlap major · Effective preview / Variant=Ghost, State=Default
+  1× sibling-overlap major · Dialog layer / Service address
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Service address
+  1× sibling-overlap major · Dialog body / Service address
+  1× sibling-overlap major · Dialog layer / Brand name
+  1× sibling-overlap major · Dialog layer / Settings
+  1× sibling-overlap major · Effective preview / Service address
+  1× sibling-overlap major · Dialog layer / State=Connected
+  1× sibling-overlap major · Dialog layer / Effective since
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Effective since
+  1× sibling-overlap major · Dialog body / Effective since
+  1× sibling-overlap major · Config fields / Effective since
+  1× sibling-overlap major · Field/业务时区 / Effective since
+  1× sibling-overlap major · Kind=Select, State=Default / Effective since
+  1× sibling-overlap major · Body / Variant=Secondary, State=Default
+  1× sibling-overlap major · Workspace / Variant=Secondary, State=Default
+  1× sibling-overlap major · Main column / Variant=Secondary, State=Default
+  1× sibling-overlap major · Card/Runtime / Variant=Secondary, State=Default
+  1× sibling-overlap major · Dialog layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Variant=Primary, State=Disabled / Aside
+  1× sibling-overlap major · Variant=Primary, State=Disabled / Card/AI integrations
+  1× sibling-overlap major · Card header / New config
+  1× sibling-overlap major · Card header / Current config
+  1× sibling-overlap major · Dialog layer / Page title
+  1× sibling-overlap major · Value / Effective since
+  1× sibling-overlap major · Run status / Label
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Card title
+  1× sibling-overlap major · Effective preview / Label
+  1× sibling-overlap major · Body / Preview label
+  1× sibling-overlap major · Dialog layer / Tone=Success, Style=Soft, Size=Sm
+  1× sibling-overlap major · Workspace / Preview label
+  1× sibling-overlap major · Main column / Preview label
+  1× sibling-overlap major · Card/Business day / Preview label
+  1× sibling-overlap major · Card header / Label
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Client name
+  1× sibling-overlap major · Dialog layer / Run state
+  1× sibling-overlap major · Dialog body / Card title
+  1× sibling-overlap major · Boundary blocked / Card title
+  1× sibling-overlap major · Label / Aside
+  1× sibling-overlap major · Label / Card/AI integrations
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Dialog layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Aside / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Card/Planning space / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Dialog layer / 设置
+  1× sibling-overlap major · Body / New label
+  1× sibling-overlap major · Workspace / New label
+  1× sibling-overlap major · Main column / New label
+  1× sibling-overlap major · Card/Runtime / New label
+  1× sibling-overlap major · Value/Timezone / Label
+  1× sibling-overlap major · Config fields / Label
+  1× sibling-overlap major · Field/业务时区 / Label
+  1× sibling-overlap major · Dialog header / Label
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Workspace / Divider
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Radio wrap
+  1× sibling-overlap major · Dialog body / Radio wrap
+  1× sibling-overlap major · Main column / Divider
+  1× sibling-overlap major · Card/Business day / Divider
+  1× sibling-overlap major · Divider / Config fields
+  1× sibling-overlap major · Note / Divider
+  1× sibling-overlap major · Divider / Boundary blocked
+  1× sibling-overlap major · Database path / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Label / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Dialog body / Client name
+  1× sibling-overlap major · Divider / Notice body
+  1× sibling-overlap major · Divider / Notice text
+  1× sibling-overlap major · Body / Current label
+  1× sibling-overlap major · Workspace / Current label
+  1× sibling-overlap major · Main column / Current label
+  1× sibling-overlap major · Card/Runtime / Current label
+  1× sibling-overlap major · Kind=Select, State=Default / Label
+  1× sibling-overlap major · Spacer / Config fields
+  1× sibling-overlap major · Card header / New label
+  1× sibling-overlap major · Dialog note / Radio wrap
+  1× sibling-overlap major · Value/Day boundary / Label
+  1× sibling-overlap major · Dialog layer / icon/flag-triangle-right
+  1× sibling-overlap major · Dialog layer / icon/list
+  1× sibling-overlap major · Dialog layer / icon/moon-star
+  1× sibling-overlap major · Dialog layer / icon/git-fork
+  1× sibling-overlap major · Dialog layer / icon/chart-spline
+  1× sibling-overlap major · Dialog layer / icon/sliders-horizontal
+  1× sibling-overlap major · Card/Business day / path
+  1× sibling-overlap major · Application dir / path
+  1× sibling-overlap major · Spacer / Field/日界
+  1× sibling-overlap major · Spacer / Kind=Select, State=Error
+  1× sibling-overlap major · Card header / Current label
+  1× sibling-overlap major · Body / icon/circle-x
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Workspace / icon/circle-x
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Main column / icon/circle-x
+  1× sibling-overlap major · Main column / icon/chevron-down
+  1× sibling-overlap major · Card/Business day / icon/chevron-down
+  1× sibling-overlap major · Card/Runtime / icon/circle-x
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Radio
+  1× sibling-overlap major · Dialog body / Radio
+  1× sibling-overlap major · Aside / icon/chevron-down
+  1× sibling-overlap major · Aside / icon/x
+  1× sibling-overlap major · Card/Planning space / icon/chevron-down
+  1× sibling-overlap major · Card/Planning space / icon/x
+  1× sibling-overlap major · Application dir / icon/chevron-down
+  1× sibling-overlap major · Spacer / Value
+  1× sibling-overlap major · Current business day / path
+  1× sibling-overlap major · Database path / path
+  1× sibling-overlap major · Label / path
+  1× sibling-overlap major · Current business day / icon/chevron-down
+  1× sibling-overlap major · Run status / icon/circle-x
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Dialog layer / icon/server
+  1× sibling-overlap major · Dialog layer / icon/cloud-off
+  1× sibling-overlap major · Dialog layer / icon/terminal
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× sibling-overlap major · Main column / icon/arrow-right
+  1× sibling-overlap major · Card/Runtime / icon/arrow-right
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/server
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/cloud-off
+  1× sibling-overlap major · Dialog body / icon/server
+  1× sibling-overlap major · Dialog body / icon/cloud-off
+  1× sibling-overlap major · Effective preview / icon/server
+  1× sibling-overlap major · Effective preview / icon/cloud-off
+  1× sibling-overlap major · Dialog note / Radio
+  1× sibling-overlap major · Database path / icon/x
+  1× sibling-overlap major · Label / icon/x
+  1× sibling-overlap major · Path value / path
+  1× sibling-overlap major · Path value / icon/chevron-down
+  1× sibling-overlap major · Dialog layer / icon/triangle-alert
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Card header / path
+  1× sibling-overlap major · Config change / path
+  1× sibling-overlap major · Card header / icon/arrow-right
+  1× sibling-overlap major · Config change / icon/cloud-off
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/arrow-right
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap minor · Card/Business day / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Card/Business day / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Aside
+  1× sibling-overlap minor · Startup choices / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Card/Planning space
+  1× sibling-overlap minor · Dialog body / Aside
+  1× sibling-overlap minor · Run status / Effective preview
+  1× sibling-overlap minor · Run status / Boundary blocked
+  1× sibling-overlap minor · Config values / Dialog body
+  1× sibling-overlap minor · Config values / Config fields
+  1× sibling-overlap minor · Note / Dialog footer
+  1× sibling-overlap minor · Value/Day boundary / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Run detail / Boundary blocked
+  1× sibling-overlap minor · Run status / Notice body
+  1× sibling-overlap minor · Current business day / Field/日界
+  1× sibling-overlap minor · Card header / Config change
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Client/Codex
+  1× sibling-overlap minor · Dialog body / Value/Timezone
+  1× sibling-overlap minor · Config fields / Value/Timezone
+  1× sibling-overlap minor · Effective preview / Aside
+  1× sibling-overlap minor · Checked=True / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Boundary blocked / Aside
+  1× sibling-overlap minor · Boundary blocked / Card/AI integrations
+  1× sibling-overlap minor · Current business day / Field/业务时区
+  1× sibling-overlap minor · Current business day / Kind=Select, State=Default
+  1× sibling-overlap minor · Startup choices / Dialog footer
+  1× sibling-overlap minor · Config values / Field/日界
+  1× sibling-overlap minor · Status line / Transition day
+  1× sibling-overlap minor · Dialog footer / Checked=False
+  1× sibling-overlap minor · Status line / Value
+  1× sibling-overlap minor · Config fields / Aside
+  1× sibling-overlap minor · Config fields / Card/Planning space
+  1× sibling-overlap minor · Field/业务时区 / Aside
+  1× sibling-overlap minor · Field/业务时区 / Card/Planning space
+  1× sibling-overlap minor · Body / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Boundary blocked / Checked=False
+  1× sibling-overlap minor · Field/日界 / Value/Timezone
+  1× sibling-overlap minor · Config values / Field/业务时区
+  1× sibling-overlap minor · Value/Timezone / Field/业务时区
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Database path
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Application dir
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Logs dir
+  1× sibling-overlap minor · Checked=True / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Cloud sync
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Note
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Card header
+  1× sibling-overlap minor · Value/Day boundary / Dialog header
+  1× sibling-overlap minor · Dialog body / Meta
+  1× sibling-overlap minor · Dialog note / Meta
+  1× sibling-overlap minor · Dialog footer / Aside
+  1× sibling-overlap minor · Dialog footer / Card/AI integrations
+  1× sibling-overlap minor · Kind=Select, State=Default / Aside
+  1× sibling-overlap minor · Kind=Select, State=Default / Card/Planning space
+  1× sibling-overlap minor · Value/Day boundary / Title
+  1× sibling-overlap minor · Label / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Dialog body / Application dir
+  1× sibling-overlap minor · Dialog body / Logs dir
+  1× sibling-overlap minor · Dialog header / Aside
+  1× sibling-overlap minor · Dialog header / Card/Planning space
+  1× sibling-overlap minor · Body / Dialog body
+  1× sibling-overlap minor · Meta / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Cloud state
+  1× sibling-overlap minor · Dialog body / Cloud sync
+  1× sibling-overlap minor · Dialog body / Note
+  1× sibling-overlap minor · Effective preview / Cloud sync
+  1× sibling-overlap minor · Boundary blocked / Note
+  1× sibling-overlap minor · Effective date / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Value / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Dialog body / Card header
+  1× sibling-overlap minor · Boundary blocked / Card header
+  1× sibling-overlap minor · Kind=Select, State=Default / Application dir
+  1× sibling-overlap minor · Variant=Primary, State=Disabled / Client/Codex
+  1× sibling-overlap minor · Label / Dialog body
+  1× sibling-overlap minor · Checked=True / Dialog note
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Client header
+  1× sibling-overlap minor · Config change / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Body / Dialog note
+  1× sibling-overlap minor · Dialog note / Aside
+  1× sibling-overlap minor · Dialog note / Card/AI integrations
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Codex MCP
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Codex Skill
+  1× sibling-overlap minor · Transition day / Service address
+  1× sibling-overlap minor · Value / Service address
+  1× sibling-overlap minor · Value / Card/Planning space
+  1× sibling-overlap minor · Label / Dialog note
+  1× sibling-overlap minor · Note / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Effective date / Label
+  1× sibling-overlap minor · Value / Label
+  1× sibling-overlap minor · Label / Client/Codex
+  1× sibling-overlap minor · Status line / Label
+  1× sibling-overlap minor · Dialog note / Client name
+  1× sibling-overlap minor · Startup choices / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Checked=False / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Notice body / Card title
+  1× sibling-overlap minor · Notice title / Card title
+  1× sibling-overlap minor · Variant=Primary, State=Disabled / Codex MCP
+  1× sibling-overlap minor · Config change / Label
+  1× sibling-overlap minor · Variant=Primary, State=Disabled / Codex Skill
+  1× sibling-overlap minor · Divider / Field/日界
+  1× sibling-overlap minor · Main column / Variant=Primary, State=Disabled
+  1× sibling-overlap minor · Card/Runtime / Variant=Primary, State=Disabled
+  1× sibling-overlap minor · Note / Preview label
+  1× sibling-overlap minor · Dialog header / Sub
+  1× sibling-overlap minor · Note / Label
+  1× sibling-overlap minor · Divider / Field/业务时区
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Path / path
+  1× sibling-overlap minor · Path / icon/chevron-down
+  1× sibling-overlap minor · Label / Codex MCP
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Field/业务时区
+  1× sibling-overlap minor · Spacer / Kind=Select, State=Default
+  1× sibling-overlap minor · Spacer / Value
+  1× sibling-overlap minor · Label / icon/chevron-down
+  1× sibling-overlap minor · Startup choices / Label
+  1× sibling-overlap minor · Checked=False / Label
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Divider
+  1× sibling-overlap minor · Divider / Aside
+  1× sibling-overlap minor · Divider / Card/Planning space
+  1× sibling-overlap minor · Transition day / icon/server
+  1× sibling-overlap minor · Value / icon/server
+  1× sibling-overlap minor · Dialog body / Divider
+  1× sibling-overlap minor · Effective preview / Divider
+  1× overlay info · Dialog layer / Page=settings, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Card/AI integrations
+  1× sibling-overlap info · Dialog body / Card/Planning space
+  1× sibling-overlap info · Dialog body / Card/AI integrations
+  1× sibling-overlap info · Effective preview / Card/Planning space
+  1× sibling-overlap info · Startup choices / Boundary blocked
+  1× sibling-overlap info · Notice body / Aside
+  1× sibling-overlap info · Notice body / Card/AI integrations
+  1× sibling-overlap info · Notice text / Aside
+  1× sibling-overlap info · Notice text / Card/AI integrations
+  1× sibling-overlap info · Config fields / Application dir
+  1× sibling-overlap info · Field/业务时区 / Application dir
+  1× sibling-overlap info · Dialog footer / Client/Codex
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Planning space path
+  1× sibling-overlap info · Dialog body / Client/Codex
+  1× sibling-overlap info · Notice body / Note
+  1× sibling-overlap info · Notice text / Note
+  1× sibling-overlap info · Config change / Aside
+  1× sibling-overlap info · Config change / Card/Planning space
+  1× sibling-overlap info · Effective date / Aside
+  1× sibling-overlap info · Effective date / Card/Planning space
+  1× sibling-overlap info · Transition day / Aside
+  1× sibling-overlap info · Notice title / Aside
+  1× sibling-overlap info · Notice title / Card/AI integrations
+  1× sibling-overlap info · Value/Day boundary / Dialog body
+  1× sibling-overlap info · Value/Day boundary / Config fields
+  1× sibling-overlap info · Value/Day boundary / Field/日界
+  1× sibling-overlap info · Dialog note / Client/Codex
+  1× sibling-overlap info · Dialog header / Database path
+  1× sibling-overlap info · Kind=Select, State=Default / Path value
+  1× sibling-overlap info · Dialog body / Cloud state
+  1× sibling-overlap info · Effective preview / Cloud state
+  1× sibling-overlap info · Kind=Select, State=Default / Path
+  1× sibling-overlap info · Dialog body / Client header
+  1× sibling-overlap info · Transition day / Card/Planning space
+  1× sibling-overlap info · Notice body / Card header
+  1× sibling-overlap info · Effective date / Cloud sync
+  1× sibling-overlap info · Notice title / Card header
+  1× sibling-overlap info · Value / Cloud sync
+  1× sibling-overlap info · Dialog note / Client header
+  1× sibling-overlap info · Checked=True / Dialog footer
+  1× sibling-overlap info · Checked=True / Boundary blocked
+  1× sibling-overlap info · Value / Aside
+  1× sibling-overlap info · Dialog body / Database path
+  1× sibling-overlap info · Dialog body / Path value
+  1× sibling-overlap info · Config fields / Database path
+  1× sibling-overlap info · Field/业务时区 / Database path
+  1× sibling-overlap info · Dialog footer / Codex MCP
+  1× sibling-overlap info · Title / Aside
+  1× sibling-overlap info · Title / Card/Planning space
+  1× sibling-overlap info · Dialog body / Path
+  1× sibling-overlap info · Dialog footer / Codex Skill
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Client meta
+  1× sibling-overlap info · Meta / Dialog body
+  1× sibling-overlap info · Meta / Dialog note
+  1× sibling-overlap info · Run detail / Notice body
+  1× sibling-overlap info · Run detail / Notice title
+  1× sibling-overlap info · Effective preview / Card/AI integrations
+  1× sibling-overlap info · Config change / Cloud sync
+  1× sibling-overlap info · Effective preview / Logs dir
+  1× sibling-overlap info · Effective preview / Path value
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Effective date / Cloud state
+  1× sibling-overlap info · Value / Cloud state
+  1× sibling-overlap info · Label / Codex Skill
+  1× sibling-overlap info · Dialog body / Sub
+  1× sibling-overlap info · Config fields / Sub
+  1× sibling-overlap info · Field/日界 / Sub
+  1× sibling-overlap info · Effective preview / Path
+  1× sibling-overlap info · Value / Application dir
+  1× sibling-overlap info · Config change / Cloud state
+  1× sibling-overlap info · Value / Path value
+  1× sibling-overlap info · Config change / Divider
+  1× sibling-overlap info · Value / Path
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Dialog header / Planning space path
+  1× sibling-overlap info · Dialog header / Path value
+  1× sibling-overlap info · Spacer / icon/chevron-down
+  1× sibling-overlap info · Effective date / path
+  1× sibling-overlap info · Value / path
+  1× sibling-overlap info · Value / Label
+  1× sibling-overlap info · Planning space path / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap info · Path value / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap info · Run detail / icon/circle-x
+  1× sibling-overlap info · Effective date / icon/cloud-off
+  1× sibling-overlap info · Value / icon/cloud-off
+画板 settings / 变体 / 启动配置无法识别：报告 73 条
+其余 73 条（未豁免，按类别汇总）：
+  13× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/triangle-alert
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 运行中（非受管进程）：报告 78 条
+其余 78 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 启动方式切换失败：报告 77 条
+其余 77 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/circle-x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 快照生成失败：报告 80 条
+其余 80 条（未豁免，按类别汇总）：
+  17× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/circle-x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 快照残留警告：报告 75 条
+其余 75 条（未豁免，按类别汇总）：
+  15× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/triangle-alert
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / AI 集成冲突：报告 76 条
+其余 76 条（未豁免，按类别汇总）：
+  15× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/triangle-alert
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / AI 集成安装失败：报告 80 条
+其余 80 条（未豁免，按类别汇总）：
+  17× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-x
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 规划空间位于云同步目录：报告 77 条
+其余 77 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/triangle-alert
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 加载中：报告 57 条
+其余 57 条（未豁免，按类别汇总）：
+  11× sibling-overlap info · Spacer / path
+  9× sibling-overlap major · path / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 服务不可用：报告 70 条
+其余 70 条（未豁免，按类别汇总）：
+  13× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/circle-x
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Item=tasks, State=Default
+  1× sibling-overlap minor · Spacer / Item=schedule, State=Default
+  1× sibling-overlap minor · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 业务日界修改 日界下拉：报告 1368 条
+其余 1368 条（未豁免，按类别汇总）：
+  37× sibling-overlap major · Dialog layer / Label
+  28× sibling-overlap major · Dialog layer / path
+  16× sibling-overlap major · path / path
+  14× sibling-overlap major · Body / Label
+  14× sibling-overlap major · Workspace / Label
+  14× sibling-overlap major · Dialog layer / Spacer
+  13× sibling-overlap major · Main column / Label
+  13× sibling-overlap info · Spacer / path
+  12× sibling-overlap major · Dialog body / Label
+  9× sibling-overlap major · Card/Runtime / Label
+  8× sibling-overlap major · Dialog/修改业务日界与业务时区 / Label
+  8× sibling-overlap major · Dialog layer / Value
+  8× sibling-overlap major · Body / Check
+  8× sibling-overlap major · Workspace / Check
+  8× sibling-overlap major · Main column / Check
+  8× sibling-overlap major · Dialog body / Check
+  8× sibling-overlap major · Dialog/修改业务日界与业务时区 / path
+  6× sibling-overlap major · Body / Kind=Single, Checked=False, State=Default
+  6× sibling-overlap major · Workspace / Kind=Single, Checked=False, State=Default
+  6× sibling-overlap major · Main column / Kind=Single, Checked=False, State=Default
+  6× sibling-overlap major · Dialog body / Kind=Single, Checked=False, State=Default
+  6× sibling-overlap major · Dialog layer / Meta
+  6× sibling-overlap major · Body / path
+  6× sibling-overlap major · Workspace / path
+  6× sibling-overlap major · Card/Runtime / Check
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  5× sibling-overlap major · Dialog layer / Card header
+  5× sibling-overlap major · Dialog layer / Path value
+  5× sibling-overlap major · Dialog layer / Path
+  5× sibling-overlap major · Dialog layer / Card title
+  5× sibling-overlap major · Dialog layer / Copy
+  5× sibling-overlap major · Dialog body / path
+  5× sibling-overlap major · Effective preview / path
+  5× sibling-overlap minor · Label / path
+  4× sibling-overlap major · Body / Value
+  4× sibling-overlap major · Workspace / Value
+  4× sibling-overlap major · Card/Runtime / Kind=Single, Checked=False, State=Default
+  4× sibling-overlap major · Main column / Value
+  4× sibling-overlap major · Dialog layer / Sub
+  4× sibling-overlap major · Effective preview / Label
+  4× sibling-overlap major · Dialog layer / Divider
+  4× sibling-overlap major · Main column / path
+  4× sibling-overlap major · Dialog footer / path
+  4× sibling-overlap major · Variant=Primary, State=Default / path
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Path value
+  4× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Path
+  3× sibling-overlap major · Dialog layer / Note
+  3× sibling-overlap major · Boundary impact / Kind=Single, Checked=False, State=Default
+  3× sibling-overlap major · Card/Business day / Label
+  3× sibling-overlap major · Run status / Label
+  3× sibling-overlap major · Boundary impact / Label
+  3× sibling-overlap major · Spacer / Dialog/修改业务日界与业务时区
+  3× sibling-overlap major · Spacer / Dialog body
+  3× sibling-overlap major · Card/Runtime / path
+  3× sibling-overlap major · Effective preview / Check
+  3× sibling-overlap major · Boundary impact / Check
+  3× sibling-overlap major · Dialog layer / icon/circle-check
+  3× sibling-overlap major · Dialog layer / Dot
+  3× parent-overflow major · path / icon/server
+  3× sibling-overlap minor · Label / Value
+  3× sibling-overlap minor · Effective date / Label
+  3× sibling-overlap minor · Label / Label
+  3× sibling-overlap minor · Transition day / path
+  3× sibling-overlap minor · Value / path
+  2× sibling-overlap major · Dialog layer / Current business day
+  2× sibling-overlap major · Dialog layer / Startup label
+  2× sibling-overlap major · Dialog layer / Body
+  2× sibling-overlap major · Note / Dialog/修改业务日界与业务时区
+  2× sibling-overlap major · Dialog layer / Client header
+  2× sibling-overlap major · Run status / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap major · Card/Runtime / Value
+  2× sibling-overlap major · Kind=Single, Checked=False, State=Default / Notice body
+  2× sibling-overlap major · Dialog layer / Status label
+  2× sibling-overlap major · Dialog layer / Client meta
+  2× sibling-overlap major · Card/Business day / Value
+  2× sibling-overlap major · Notice body / Label
+  2× sibling-overlap major · Card header / Label
+  2× sibling-overlap major · Current business day / Value
+  2× sibling-overlap major · Dialog layer / Variant=Secondary, State=Default
+  2× sibling-overlap major · Dialog layer / Variant=Ghost, State=Default
+  2× sibling-overlap major · Dialog layer / Client name
+  2× sibling-overlap major · Dialog layer / Install client
+  2× sibling-overlap major · Dialog layer / Tone=Info, Style=Soft, Size=Sm
+  2× sibling-overlap major · Popover/日界选项 / Label
+  2× sibling-overlap major · Options / Label
+  2× sibling-overlap major · Kind=Single, Checked=False, State=Hover / Label
+  2× sibling-overlap major · Config values / Label
+  2× sibling-overlap major · Dialog layer / Radio wrap
+  2× sibling-overlap major · Divider / Dialog/修改业务日界与业务时区
+  2× sibling-overlap major · Divider / Dialog body
+  2× sibling-overlap major · Spacer / Effective preview
+  2× sibling-overlap major · Dialog layer / icon/calendar-clock
+  2× sibling-overlap major · Dialog layer / Count
+  2× sibling-overlap major · Card header / path
+  2× sibling-overlap major · Popover/日界选项 / path
+  2× sibling-overlap major · Options / path
+  2× sibling-overlap major · Aside / path
+  2× sibling-overlap major · Card/Planning space / path
+  2× sibling-overlap major · Body / icon/chevron-down
+  2× sibling-overlap major · Dialog layer / Radio
+  2× sibling-overlap major · Workspace / icon/chevron-down
+  2× sibling-overlap major · Run status / Check
+  2× sibling-overlap major · Label / path
+  2× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/circle-check
+  2× sibling-overlap major · Dialog footer / icon/circle-check
+  2× sibling-overlap major · Variant=Primary, State=Default / icon/circle-check
+  2× sibling-overlap major · Dialog layer / Count value
+  2× sibling-overlap major · Dialog layer / Empty circle
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/triangle-alert
+  2× parent-overflow major · path / icon/chevron-down
+  2× sibling-overlap minor · Popover/日界选项 / Value
+  2× sibling-overlap minor · Options / Value
+  2× sibling-overlap minor · Kind=Single, Checked=False, State=Hover / Value
+  2× sibling-overlap minor · Run detail / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Label
+  2× sibling-overlap minor · Run detail / Label
+  2× sibling-overlap minor · Dialog body / Path value
+  2× sibling-overlap minor · Value / Aside
+  2× sibling-overlap minor · Dialog body / Path
+  2× sibling-overlap minor · Divider / Popover/日界选项
+  2× sibling-overlap minor · Divider / Options
+  2× sibling-overlap minor · Divider / Kind=Single, Checked=False, State=Default
+  2× sibling-overlap minor · Spacer / Options
+  2× sibling-overlap minor · Spacer / Label
+  2× sibling-overlap minor · Label / Check
+  2× sibling-overlap minor · Dialog footer / Label
+  2× sibling-overlap minor · Variant=Primary, State=Default / Label
+  2× sibling-overlap minor · Label / icon/circle-check
+  2× sibling-overlap info · Config fields / Path value
+  2× sibling-overlap info · Field/业务时区 / Path value
+  2× sibling-overlap info · Config fields / Path
+  2× sibling-overlap info · Field/业务时区 / Path
+  2× sibling-overlap info · Value / Card/Planning space
+  2× sibling-overlap info · Label / Label
+  2× sibling-overlap info · Value / Scrollbar
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Check
+  2× sibling-overlap info · Spacer / Count value
+  2× sibling-overlap info · Divider / Scrollbar
+  2× sibling-overlap info · Spacer / Scrollbar
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Body / Dialog layer
+  1× sibling-overlap major · Dialog layer / Workspace
+  1× sibling-overlap major · Dialog layer / Main column
+  1× sibling-overlap major · Dialog layer / Aside
+  1× sibling-overlap major · Body / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Workspace / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Runtime
+  1× sibling-overlap major · Main column / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Business day
+  1× sibling-overlap major · Body / Dialog body
+  1× sibling-overlap major · Workspace / Dialog body
+  1× sibling-overlap major · Dialog layer / Card/AI integrations
+  1× sibling-overlap major · Dialog layer / Card/Snapshot
+  1× sibling-overlap major · Main column / Dialog body
+  1× sibling-overlap major · Card/Runtime / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Card/Planning space
+  1× sibling-overlap major · Card/Runtime / Dialog body
+  1× sibling-overlap major · Dialog layer / Config values
+  1× sibling-overlap major · Body / Popover/日界选项
+  1× sibling-overlap major · Workspace / Popover/日界选项
+  1× sibling-overlap major · Main column / Popover/日界选项
+  1× sibling-overlap major · Dialog body / Popover/日界选项
+  1× sibling-overlap major · Dialog layer / Page header
+  1× sibling-overlap major · Dialog layer / Title
+  1× sibling-overlap major · Body / Options
+  1× sibling-overlap major · Workspace / Options
+  1× sibling-overlap major · Main column / Options
+  1× sibling-overlap major · Dialog body / Options
+  1× sibling-overlap major · Dialog layer / Snapshot status
+  1× sibling-overlap major · Card/Runtime / Popover/日界选项
+  1× sibling-overlap major · Dialog layer / Run status
+  1× sibling-overlap major · Body / Effective preview
+  1× sibling-overlap major · Workspace / Effective preview
+  1× sibling-overlap major · Card/Runtime / Options
+  1× sibling-overlap major · Body / Boundary impact
+  1× sibling-overlap major · Dialog layer / Startup choices
+  1× sibling-overlap major · Workspace / Boundary impact
+  1× sibling-overlap major · Main column / Effective preview
+  1× sibling-overlap major · Dialog layer / Client/Codex
+  1× sibling-overlap major · Dialog layer / Client/Claude Code
+  1× sibling-overlap major · Card/Runtime / Effective preview
+  1× sibling-overlap major · Main column / Boundary impact
+  1× sibling-overlap major · Card/Runtime / Boundary impact
+  1× sibling-overlap major · Config values / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Dialog layer / Value/Day boundary
+  1× sibling-overlap major · Dialog layer / Value/Timezone
+  1× sibling-overlap major · Dialog layer / Snapshot path
+  1× sibling-overlap major · Run status / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Body / Notice body
+  1× sibling-overlap major · Workspace / Notice body
+  1× sibling-overlap major · Body / Config fields
+  1× sibling-overlap major · Workspace / Config fields
+  1× sibling-overlap major · Dialog layer / Snapshot success
+  1× sibling-overlap major · Dialog layer / Snapshot failure
+  1× sibling-overlap major · Run status / Dialog body
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Value/Timezone
+  1× sibling-overlap major · Startup choices / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Main column / Notice body
+  1× sibling-overlap major · Card/Runtime / Notice body
+  1× sibling-overlap major · Dialog layer / Nav
+  1× sibling-overlap major · Main column / Config fields
+  1× sibling-overlap major · Card/Business day / Config fields
+  1× sibling-overlap major · Dialog layer / Checked=True
+  1× sibling-overlap major · Dialog layer / Checked=False
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Checked=False
+  1× sibling-overlap major · Body / Notice text
+  1× sibling-overlap major · Workspace / Notice text
+  1× sibling-overlap major · Main column / Notice text
+  1× sibling-overlap major · Card/Runtime / Notice text
+  1× sibling-overlap major · Body / Dialog footer
+  1× sibling-overlap major · Workspace / Dialog footer
+  1× sibling-overlap major · Dialog layer / Status line
+  1× sibling-overlap major · Dialog layer / Planning space path
+  1× sibling-overlap major · Dialog layer / Database path
+  1× sibling-overlap major · Dialog layer / Application dir
+  1× sibling-overlap major · Dialog layer / Logs dir
+  1× sibling-overlap major · Body / Field/日界
+  1× sibling-overlap major · Body / Field/业务时区
+  1× sibling-overlap major · Workspace / Field/日界
+  1× sibling-overlap major · Workspace / Field/业务时区
+  1× sibling-overlap major · Main column / Field/日界
+  1× sibling-overlap major · Card/Business day / Field/日界
+  1× sibling-overlap major · Card header / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Body / Dialog header
+  1× sibling-overlap major · Workspace / Dialog header
+  1× sibling-overlap major · Main column / Dialog footer
+  1× sibling-overlap major · Card/Runtime / Dialog footer
+  1× sibling-overlap major · Card header / Dialog body
+  1× sibling-overlap major · Card header / Effective preview
+  1× sibling-overlap major · Dialog body / Checked=False
+  1× sibling-overlap major · Dialog layer / Run detail
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Body
+  1× sibling-overlap major · Dialog layer / Cloud sync
+  1× sibling-overlap major · Dialog layer / Command hint
+  1× sibling-overlap major · Main column / Dialog header
+  1× sibling-overlap major · Card/Business day / Dialog header
+  1× sibling-overlap major · Body / Title
+  1× sibling-overlap major · Workspace / Title
+  1× sibling-overlap major · Dialog layer / Page note
+  1× sibling-overlap major · Config values / Dialog header
+  1× sibling-overlap major · Dialog layer / Cloud state
+  1× sibling-overlap major · Dialog layer / Command note
+  1× sibling-overlap major · Main column / Title
+  1× sibling-overlap major · Card/Business day / Title
+  1× sibling-overlap major · Config values / Title
+  1× sibling-overlap major · Main column / Field/业务时区
+  1× sibling-overlap major · Card/Business day / Field/业务时区
+  1× sibling-overlap major · Dialog header / Value/Timezone
+  1× sibling-overlap major · Body / Config change
+  1× sibling-overlap major · Body / Effective date
+  1× sibling-overlap major · Body / Transition day
+  1× sibling-overlap major · Workspace / Config change
+  1× sibling-overlap major · Workspace / Effective date
+  1× sibling-overlap major · Workspace / Transition day
+  1× sibling-overlap major · Status line / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Title / Value/Timezone
+  1× sibling-overlap major · Body / Notice title
+  1× sibling-overlap major · Workspace / Notice title
+  1× sibling-overlap major · Status line / Dialog body
+  1× sibling-overlap major · Body / Dialog note
+  1× sibling-overlap major · Workspace / Dialog note
+  1× sibling-overlap major · Body / Kind=Select, State=Focus
+  1× sibling-overlap major · Workspace / Kind=Select, State=Focus
+  1× sibling-overlap major · Main column / Kind=Select, State=Focus
+  1× sibling-overlap major · Card/Business day / Kind=Select, State=Focus
+  1× sibling-overlap major · Current business day / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Startup label / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Main column / Config change
+  1× sibling-overlap major · Main column / Effective date
+  1× sibling-overlap major · Main column / Transition day
+  1× sibling-overlap major · Card/Runtime / Config change
+  1× sibling-overlap major · Card/Runtime / Effective date
+  1× sibling-overlap major · Card/Runtime / Transition day
+  1× sibling-overlap major · Current business day / Dialog body
+  1× sibling-overlap major · Current business day / Config fields
+  1× sibling-overlap major · Startup label / Dialog body
+  1× sibling-overlap major · Startup label / Boundary impact
+  1× sibling-overlap major · Dialog body / Body
+  1× sibling-overlap major · Main column / Notice title
+  1× sibling-overlap major · Card/Runtime / Notice title
+  1× sibling-overlap major · Run status / Transition day
+  1× sibling-overlap major · Status line / Effective preview
+  1× sibling-overlap major · Startup label / Notice body
+  1× sibling-overlap major · Startup label / Notice text
+  1× sibling-overlap major · Main column / Dialog note
+  1× sibling-overlap major · Card/Runtime / Dialog note
+  1× sibling-overlap major · Body / Kind=Select, State=Default
+  1× sibling-overlap major · Workspace / Kind=Select, State=Default
+  1× sibling-overlap major · Run detail / Dialog/修改业务日界与业务时区
+  1× sibling-overlap major · Note / Dialog body
+  1× sibling-overlap major · Startup choices / Dialog note
+  1× sibling-overlap major · Body / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Body / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Workspace / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Workspace / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Main column / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Main column / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Card/Business day / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Card/Runtime / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Card/Runtime / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Dialog body / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Dialog body / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Effective preview / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Effective preview / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap major · Run detail / Dialog body
+  1× sibling-overlap major · Run status / Value
+  1× sibling-overlap major · Dialog note / Checked=False
+  1× sibling-overlap major · Dialog layer / Codex MCP
+  1× sibling-overlap major · Dialog layer / Codex Skill
+  1× sibling-overlap major · Dialog layer / Claude MCP
+  1× sibling-overlap major · Dialog layer / Claude Skill
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / Notice text
+  1× sibling-overlap major · Card header / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap major · Card header / Effective date
+  1× sibling-overlap major · Main column / Kind=Select, State=Default
+  1× sibling-overlap major · Card/Business day / Kind=Select, State=Default
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Meta
+  1× sibling-overlap major · Dialog note / Body
+  1× sibling-overlap major · Card header / Value
+  1× sibling-overlap major · Current business day / Kind=Select, State=Focus
+  1× sibling-overlap major · Run status / Notice title
+  1× sibling-overlap major · Dialog layer / Right
+  1× sibling-overlap major · Dialog layer / Item=rules, State=Default
+  1× sibling-overlap major · Status line / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Notice text / Label
+  1× sibling-overlap major · Dialog note / Label
+  1× sibling-overlap major · Note / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / Notice title
+  1× sibling-overlap major · Startup label / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Startup choices / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Effective preview / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / Config change
+  1× sibling-overlap major · Dialog layer / Startup note
+  1× sibling-overlap major · Notice title / Label
+  1× sibling-overlap major · Note / Label
+  1× sibling-overlap major · Dialog layer / Item=goals, State=Default
+  1× sibling-overlap major · Dialog layer / Brand
+  1× sibling-overlap major · Dialog layer / Item=day, State=Default
+  1× sibling-overlap major · Status line / Label
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Value
+  1× sibling-overlap major · Dialog header / Value
+  1× sibling-overlap major · Title / Value
+  1× sibling-overlap major · Startup label / Label
+  1× sibling-overlap major · Startup choices / Label
+  1× sibling-overlap major · Dialog layer / Item=tasks, State=Default
+  1× sibling-overlap major · Dialog layer / Item=schedule, State=Default
+  1× sibling-overlap major · Dialog layer / Item=stats, State=Default
+  1× sibling-overlap major · Config change / Label
+  1× sibling-overlap major · Body / New config
+  1× sibling-overlap major · Workspace / New config
+  1× sibling-overlap major · Main column / New config
+  1× sibling-overlap major · Card/Runtime / New config
+  1× sibling-overlap major · Body / Current config
+  1× sibling-overlap major · Workspace / Current config
+  1× sibling-overlap major · Main column / Current config
+  1× sibling-overlap major · Card/Runtime / Current config
+  1× sibling-overlap major · Popover/日界选项 / Current config
+  1× sibling-overlap major · Options / Current config
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Sub
+  1× sibling-overlap major · Body / Variant=Primary, State=Default
+  1× sibling-overlap major · Workspace / Variant=Primary, State=Default
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Variant=Ghost, State=Default
+  1× sibling-overlap major · Dialog body / Variant=Ghost, State=Default
+  1× sibling-overlap major · Effective preview / Variant=Ghost, State=Default
+  1× sibling-overlap major · Dialog layer / Service address
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Service address
+  1× sibling-overlap major · Dialog body / Service address
+  1× sibling-overlap major · Dialog layer / Brand name
+  1× sibling-overlap major · Dialog layer / Settings
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / Current config
+  1× sibling-overlap major · Effective preview / Service address
+  1× sibling-overlap major · Dialog layer / State=Connected
+  1× sibling-overlap major · Dialog layer / Effective since
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Effective since
+  1× sibling-overlap major · Dialog body / Effective since
+  1× sibling-overlap major · Config fields / Effective since
+  1× sibling-overlap major · Field/业务时区 / Effective since
+  1× sibling-overlap major · Kind=Select, State=Default / Effective since
+  1× sibling-overlap major · Body / Variant=Secondary, State=Default
+  1× sibling-overlap major · Workspace / Variant=Secondary, State=Default
+  1× sibling-overlap major · Main column / Variant=Secondary, State=Default
+  1× sibling-overlap major · Card/Runtime / Variant=Secondary, State=Default
+  1× sibling-overlap major · Dialog layer / Tone=Warning, Style=Soft, Size=Sm
+  1× sibling-overlap major · Variant=Primary, State=Default / Aside
+  1× sibling-overlap major · Variant=Primary, State=Default / Card/AI integrations
+  1× sibling-overlap major · Label / Current config
+  1× sibling-overlap major · Card header / New config
+  1× sibling-overlap major · Card header / Current config
+  1× sibling-overlap major · Dialog layer / Page title
+  1× sibling-overlap major · Value / Effective since
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Card title
+  1× sibling-overlap major · Body / Preview label
+  1× sibling-overlap major · Dialog layer / Tone=Success, Style=Soft, Size=Sm
+  1× sibling-overlap major · Workspace / Preview label
+  1× sibling-overlap major · Main column / Preview label
+  1× sibling-overlap major · Card/Business day / Preview label
+  1× sibling-overlap major · Preview label / Popover/日界选项
+  1× sibling-overlap major · Body / Scrollbar
+  1× sibling-overlap major · Workspace / Scrollbar
+  1× sibling-overlap major · Main column / Scrollbar
+  1× sibling-overlap major · Dialog body / Scrollbar
+  1× sibling-overlap major · Preview label / Options
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Client name
+  1× sibling-overlap major · Dialog layer / Run state
+  1× sibling-overlap major · Dialog body / Card title
+  1× sibling-overlap major · Boundary impact / Card title
+  1× sibling-overlap major · Label / Aside
+  1× sibling-overlap major · Label / Card/AI integrations
+  1× sibling-overlap major · Card/Runtime / Scrollbar
+  1× sibling-overlap major · Body / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Dialog layer / Mark
+  1× sibling-overlap major · Workspace / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Aside / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Card/Planning space / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Preview label / Kind=Single, Checked=False, State=Default
+  1× parent-overflow major · Kind=Select, State=Focus / Field/日界
+  1× sibling-overlap major · Spacer / Nav
+  1× sibling-overlap major · Dialog layer / 设置
+  1× sibling-overlap major · Body / New label
+  1× sibling-overlap major · Workspace / New label
+  1× sibling-overlap major · Main column / New label
+  1× sibling-overlap major · Card/Runtime / New label
+  1× sibling-overlap major · Popover/日界选项 / New label
+  1× sibling-overlap major · Options / New label
+  1× sibling-overlap major · Value/Timezone / Label
+  1× sibling-overlap major · Config fields / Label
+  1× sibling-overlap major · Field/业务时区 / Label
+  1× sibling-overlap major · Dialog header / Label
+  1× sibling-overlap major · Body / Divider
+  1× sibling-overlap major · Workspace / Divider
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / New label
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Radio wrap
+  1× sibling-overlap major · Dialog body / Radio wrap
+  1× sibling-overlap major · Main column / Divider
+  1× sibling-overlap major · Card/Business day / Divider
+  1× sibling-overlap major · Divider / Config fields
+  1× sibling-overlap major · Note / Divider
+  1× sibling-overlap major · Divider / Boundary impact
+  1× sibling-overlap major · Database path / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Label / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap major · Dialog body / Client name
+  1× sibling-overlap major · Divider / Notice body
+  1× sibling-overlap major · Divider / Notice text
+  1× sibling-overlap major · Body / Current label
+  1× sibling-overlap major · Workspace / Current label
+  1× sibling-overlap major · Main column / Current label
+  1× sibling-overlap major · Card/Runtime / Current label
+  1× sibling-overlap major · Popover/日界选项 / Current label
+  1× sibling-overlap major · Options / Current label
+  1× sibling-overlap major · Kind=Select, State=Default / Label
+  1× sibling-overlap major · Label / New label
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / Current label
+  1× sibling-overlap major · Spacer / Config fields
+  1× sibling-overlap major · Card header / New label
+  1× sibling-overlap major · Dialog note / Radio wrap
+  1× sibling-overlap major · Value/Day boundary / Label
+  1× sibling-overlap major · Dialog layer / icon/flag-triangle-right
+  1× sibling-overlap major · Dialog layer / icon/list
+  1× sibling-overlap major · Dialog layer / icon/moon-star
+  1× sibling-overlap major · Dialog layer / icon/git-fork
+  1× sibling-overlap major · Dialog layer / icon/chart-spline
+  1× sibling-overlap major · Dialog layer / icon/sliders-horizontal
+  1× sibling-overlap major · Body / Thumb
+  1× sibling-overlap major · Workspace / Thumb
+  1× sibling-overlap major · Main column / Thumb
+  1× sibling-overlap major · Dialog body / Thumb
+  1× sibling-overlap major · Card/Business day / path
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / path
+  1× sibling-overlap major · Application dir / path
+  1× sibling-overlap major · Spacer / Kind=Select, State=Focus
+  1× sibling-overlap major · Spacer / Popover/日界选项
+  1× sibling-overlap major · Spacer / Field/日界
+  1× sibling-overlap major · Card header / Current label
+  1× sibling-overlap major · Body / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/check
+  1× sibling-overlap major · Body / icon/x
+  1× sibling-overlap major · Workspace / icon/triangle-alert
+  1× sibling-overlap major · Workspace / icon/check
+  1× sibling-overlap major · Workspace / icon/x
+  1× sibling-overlap major · Main column / icon/triangle-alert
+  1× sibling-overlap major · Main column / icon/check
+  1× sibling-overlap major · Main column / icon/chevron-down
+  1× sibling-overlap major · Card/Business day / Check
+  1× sibling-overlap major · Card/Business day / icon/chevron-down
+  1× sibling-overlap major · Card/Runtime / icon/triangle-alert
+  1× sibling-overlap major · Card/Runtime / icon/check
+  1× sibling-overlap major · Card header / Check
+  1× sibling-overlap major · Card header / icon/check
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / Radio
+  1× sibling-overlap major · Dialog body / icon/check
+  1× sibling-overlap major · Dialog body / Radio
+  1× sibling-overlap major · Effective preview / icon/check
+  1× sibling-overlap major · Popover/日界选项 / icon/triangle-alert
+  1× sibling-overlap major · Options / icon/triangle-alert
+  1× sibling-overlap major · Kind=Single, Checked=False, State=Default / icon/triangle-alert
+  1× sibling-overlap major · Aside / icon/chevron-down
+  1× sibling-overlap major · Aside / icon/x
+  1× sibling-overlap major · Card/Planning space / icon/chevron-down
+  1× sibling-overlap major · Card/Planning space / icon/x
+  1× sibling-overlap major · Application dir / icon/chevron-down
+  1× sibling-overlap major · path / Check
+  1× sibling-overlap major · Spacer / Value
+  1× sibling-overlap major · icon/triangle-alert / Check
+  1× sibling-overlap major · Current business day / path
+  1× sibling-overlap major · Run status / path
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / path
+  1× sibling-overlap major · Note / Check
+  1× sibling-overlap major · Database path / path
+  1× sibling-overlap major · Current business day / icon/chevron-down
+  1× sibling-overlap major · Run status / icon/triangle-alert
+  1× sibling-overlap major · Body / icon/arrow-right
+  1× sibling-overlap major · Dialog layer / icon/server
+  1× sibling-overlap major · Dialog layer / icon/cloud-off
+  1× sibling-overlap major · Dialog layer / icon/terminal
+  1× sibling-overlap major · Workspace / icon/arrow-right
+  1× sibling-overlap major · Main column / icon/arrow-right
+  1× sibling-overlap major · Card/Runtime / icon/arrow-right
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/server
+  1× sibling-overlap major · Dialog/修改业务日界与业务时区 / icon/cloud-off
+  1× sibling-overlap major · Dialog body / icon/server
+  1× sibling-overlap major · Dialog body / icon/cloud-off
+  1× sibling-overlap major · Effective preview / icon/server
+  1× sibling-overlap major · Effective preview / icon/cloud-off
+  1× sibling-overlap major · Popover/日界选项 / icon/arrow-right
+  1× sibling-overlap major · Options / icon/arrow-right
+  1× sibling-overlap major · Kind=Single, Checked=True, State=Default / icon/arrow-right
+  1× sibling-overlap major · Status line / Check
+  1× sibling-overlap major · Dialog note / Radio
+  1× sibling-overlap major · Database path / icon/x
+  1× sibling-overlap major · Label / icon/x
+  1× sibling-overlap major · Path value / path
+  1× sibling-overlap major · path / Config change
+  1× sibling-overlap major · Startup label / Check
+  1× sibling-overlap major · Startup choices / Check
+  1× sibling-overlap major · Checked=True / Check
+  1× sibling-overlap major · Path value / icon/chevron-down
+  1× sibling-overlap major · Dialog layer / icon/triangle-alert
+  1× sibling-overlap major · Config change / Check
+  1× sibling-overlap major · Config change / icon/check
+  1× parent-overflow major · path / Mark
+  1× sibling-overlap major · Label / icon/arrow-right
+  1× sibling-overlap major · Config change / path
+  1× sibling-overlap major · Card header / icon/arrow-right
+  1× sibling-overlap major · Config change / icon/cloud-off
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/x
+  1× parent-overflow major · path / icon/check
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/arrow-right
+  1× sibling-overlap minor · Card/Business day / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Card/Business day / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Aside
+  1× sibling-overlap minor · Effective preview / Popover/日界选项
+  1× sibling-overlap minor · Effective preview / Options
+  1× sibling-overlap minor · Boundary impact / Popover/日界选项
+  1× sibling-overlap minor · Boundary impact / Options
+  1× sibling-overlap minor · Run status / Popover/日界选项
+  1× sibling-overlap minor · Run status / Options
+  1× sibling-overlap minor · Startup choices / Dialog body
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Card/Planning space
+  1× sibling-overlap minor · Dialog body / Aside
+  1× sibling-overlap minor · Popover/日界选项 / Notice body
+  1× sibling-overlap minor · Run status / Effective preview
+  1× sibling-overlap minor · Options / Notice body
+  1× sibling-overlap minor · Run status / Boundary impact
+  1× sibling-overlap minor · Card/Business day / Popover/日界选项
+  1× sibling-overlap minor · Card/Business day / Options
+  1× sibling-overlap minor · Popover/日界选项 / Notice text
+  1× sibling-overlap minor · Options / Notice text
+  1× sibling-overlap minor · Card header / Popover/日界选项
+  1× sibling-overlap minor · Card header / Options
+  1× sibling-overlap minor · Status line / Popover/日界选项
+  1× sibling-overlap minor · Config values / Dialog body
+  1× sibling-overlap minor · Config values / Config fields
+  1× sibling-overlap minor · Note / Dialog footer
+  1× sibling-overlap minor · Startup choices / Popover/日界选项
+  1× sibling-overlap minor · Value/Day boundary / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Run detail / Boundary impact
+  1× sibling-overlap minor · Status line / Options
+  1× sibling-overlap minor · Run status / Notice body
+  1× sibling-overlap minor · Current business day / Field/日界
+  1× sibling-overlap minor · Startup label / Popover/日界选项
+  1× sibling-overlap minor · Card header / Config change
+  1× sibling-overlap minor · Startup label / Options
+  1× sibling-overlap minor · Popover/日界选项 / Config change
+  1× sibling-overlap minor · Popover/日界选项 / Effective date
+  1× sibling-overlap minor · Popover/日界选项 / Transition day
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Client/Codex
+  1× sibling-overlap minor · Options / Config change
+  1× sibling-overlap minor · Options / Effective date
+  1× sibling-overlap minor · Options / Transition day
+  1× sibling-overlap minor · Dialog body / Value/Timezone
+  1× sibling-overlap minor · Config fields / Value/Timezone
+  1× sibling-overlap minor · Note / Popover/日界选项
+  1× sibling-overlap minor · Run detail / Popover/日界选项
+  1× sibling-overlap minor · Popover/日界选项 / Notice title
+  1× sibling-overlap minor · Note / Options
+  1× sibling-overlap minor · Run detail / Options
+  1× sibling-overlap minor · Effective preview / Aside
+  1× sibling-overlap minor · Options / Notice title
+  1× sibling-overlap minor · Checked=True / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Startup choices / Options
+  1× sibling-overlap minor · Popover/日界选项 / Checked=False
+  1× sibling-overlap minor · Boundary impact / Aside
+  1× sibling-overlap minor · Boundary impact / Card/AI integrations
+  1× sibling-overlap minor · Effective preview / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Hover / Transition day
+  1× sibling-overlap minor · Run status / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap minor · Current business day / Field/业务时区
+  1× sibling-overlap minor · Current business day / Kind=Select, State=Default
+  1× sibling-overlap minor · Startup choices / Dialog footer
+  1× sibling-overlap minor · Options / Checked=False
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Checked=False
+  1× sibling-overlap minor · Config values / Field/日界
+  1× sibling-overlap minor · Status line / Transition day
+  1× sibling-overlap minor · Dialog footer / Checked=False
+  1× sibling-overlap minor · Status line / Value
+  1× sibling-overlap minor · Config fields / Aside
+  1× sibling-overlap minor · Config fields / Card/Planning space
+  1× sibling-overlap minor · Field/业务时区 / Aside
+  1× sibling-overlap minor · Field/业务时区 / Card/Planning space
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Hover / Effective date
+  1× sibling-overlap minor · Card/Runtime / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Body / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Boundary impact / Checked=False
+  1× sibling-overlap minor · Field/日界 / Value/Timezone
+  1× sibling-overlap minor · Label / Checked=False
+  1× sibling-overlap minor · Config values / Field/业务时区
+  1× sibling-overlap minor · Value/Timezone / Field/业务时区
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Database path
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Application dir
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Logs dir
+  1× sibling-overlap minor · Kind=Single, Checked=True, State=Default / Effective date
+  1× sibling-overlap minor · Effective preview / Label
+  1× sibling-overlap minor · Transition day / Label
+  1× sibling-overlap minor · Run status / Label
+  1× sibling-overlap minor · Checked=True / Dialog body
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Notice body
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Notice text
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Cloud sync
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Note
+  1× sibling-overlap minor · Popover/日界选项 / Body
+  1× sibling-overlap minor · Popover/日界选项 / Label
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Card header
+  1× sibling-overlap minor · Value/Day boundary / Dialog header
+  1× sibling-overlap minor · Kind=Single, Checked=True, State=Default / Value
+  1× sibling-overlap minor · Dialog body / Meta
+  1× sibling-overlap minor · Dialog note / Meta
+  1× sibling-overlap minor · Dialog footer / Aside
+  1× sibling-overlap minor · Dialog footer / Card/AI integrations
+  1× sibling-overlap minor · Kind=Select, State=Default / Aside
+  1× sibling-overlap minor · Kind=Select, State=Default / Card/Planning space
+  1× sibling-overlap minor · Value/Day boundary / Title
+  1× sibling-overlap minor · Label / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Dialog body / Application dir
+  1× sibling-overlap minor · Dialog body / Logs dir
+  1× sibling-overlap minor · Card/Business day / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Card header / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap minor · Dialog header / Aside
+  1× sibling-overlap minor · Dialog header / Card/Planning space
+  1× sibling-overlap minor · Body / Dialog body
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Transition day
+  1× sibling-overlap minor · Card/Runtime / Label
+  1× sibling-overlap minor · Meta / Dialog/修改业务日界与业务时区
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Cloud state
+  1× sibling-overlap minor · Dialog body / Cloud sync
+  1× sibling-overlap minor · Dialog body / Note
+  1× sibling-overlap minor · Effective preview / Cloud sync
+  1× sibling-overlap minor · Boundary impact / Note
+  1× sibling-overlap minor · Options / Body
+  1× sibling-overlap minor · Options / Label
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Body
+  1× sibling-overlap minor · Effective date / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Value / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Dialog body / Card header
+  1× sibling-overlap minor · Boundary impact / Card header
+  1× sibling-overlap minor · Kind=Select, State=Default / Application dir
+  1× sibling-overlap minor · Variant=Primary, State=Default / Client/Codex
+  1× sibling-overlap minor · Label / Dialog body
+  1× sibling-overlap minor · Checked=True / Dialog note
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Client header
+  1× sibling-overlap minor · Checked=True / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Config change / Variant=Ghost, State=Default
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Value
+  1× sibling-overlap minor · Notice body / Label
+  1× sibling-overlap minor · Notice text / Label
+  1× sibling-overlap minor · Body / Dialog note
+  1× sibling-overlap minor · Dialog note / Aside
+  1× sibling-overlap minor · Dialog note / Card/AI integrations
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Codex MCP
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Codex Skill
+  1× sibling-overlap minor · Dialog note / Popover/日界选项
+  1× sibling-overlap minor · Boundary impact / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Config change
+  1× sibling-overlap minor · Transition day / Service address
+  1× sibling-overlap minor · Value / Service address
+  1× sibling-overlap minor · Value / Card/Planning space
+  1× sibling-overlap minor · Label / Dialog note
+  1× sibling-overlap minor · Note / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Popover/日界选项 / New config
+  1× sibling-overlap minor · Kind=Single, Checked=True, State=Default / Label
+  1× sibling-overlap minor · Value / Label
+  1× sibling-overlap minor · Options / New config
+  1× sibling-overlap minor · Label / Client/Codex
+  1× sibling-overlap minor · Status line / Label
+  1× sibling-overlap minor · Dialog note / Client name
+  1× sibling-overlap minor · Kind=Single, Checked=True, State=Default / New config
+  1× sibling-overlap minor · Startup choices / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Checked=False / Variant=Secondary, State=Default
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Current config
+  1× sibling-overlap minor · Notice body / Card title
+  1× sibling-overlap minor · Notice title / Card title
+  1× sibling-overlap minor · Effective preview / Scrollbar
+  1× sibling-overlap minor · Variant=Primary, State=Default / Codex MCP
+  1× sibling-overlap minor · Config change / Label
+  1× sibling-overlap minor · Boundary impact / Scrollbar
+  1× sibling-overlap minor · Variant=Primary, State=Default / Codex Skill
+  1× sibling-overlap minor · Divider / Kind=Select, State=Focus
+  1× sibling-overlap minor · Divider / Field/日界
+  1× sibling-overlap minor · Spacer / Popover/日界选项
+  1× sibling-overlap minor · Spacer / Kind=Single, Checked=True, State=Default
+  1× sibling-overlap minor · Spacer / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Popover/日界选项 / Radio wrap
+  1× sibling-overlap minor · Run status / Scrollbar
+  1× sibling-overlap minor · Main column / Variant=Primary, State=Default
+  1× sibling-overlap minor · Card/Runtime / Variant=Primary, State=Default
+  1× sibling-overlap minor · Notice body / Scrollbar
+  1× sibling-overlap minor · Preview label / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap minor · Note / Preview label
+  1× sibling-overlap minor · Dialog header / Sub
+  1× sibling-overlap minor · Note / Label
+  1× sibling-overlap minor · Divider / Field/业务时区
+  1× sibling-overlap minor · Options / Radio wrap
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Radio wrap
+  1× sibling-overlap minor · Preview label / Label
+  1× sibling-overlap minor · Notice text / Scrollbar
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Card/Business day / Scrollbar
+  1× sibling-overlap minor · Card/Business day / Thumb
+  1× sibling-overlap minor · path / Current label
+  1× sibling-overlap minor · Path / path
+  1× sibling-overlap minor · Card header / Scrollbar
+  1× sibling-overlap minor · Current label / Check
+  1× sibling-overlap minor · Current label / icon/check
+  1× sibling-overlap minor · Effective preview / Thumb
+  1× sibling-overlap minor · Popover/日界选项 / Radio
+  1× sibling-overlap minor · Path / icon/chevron-down
+  1× sibling-overlap minor · Label / Codex MCP
+  1× sibling-overlap minor · Preview label / Check
+  1× sibling-overlap minor · Effective preview / Check
+  1× sibling-overlap minor · Transition day / Check
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Card/Runtime / Thumb
+  1× sibling-overlap minor · Run status / Check
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap minor · Spacer / Field/业务时区
+  1× sibling-overlap minor · Spacer / Kind=Select, State=Default
+  1× sibling-overlap minor · Status line / Scrollbar
+  1× sibling-overlap minor · Spacer / Value
+  1× sibling-overlap minor · Config change / Thumb
+  1× sibling-overlap minor · New config / Thumb
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / New label
+  1× sibling-overlap minor · Note / Thumb
+  1× sibling-overlap minor · Label / icon/chevron-down
+  1× sibling-overlap minor · Startup choices / Label
+  1× sibling-overlap minor · Checked=False / Label
+  1× sibling-overlap minor · Label / Radio wrap
+  1× sibling-overlap minor · Dialog/修改业务日界与业务时区 / Divider
+  1× sibling-overlap minor · Options / Radio
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Radio
+  1× sibling-overlap minor · Divider / Aside
+  1× sibling-overlap minor · Divider / Card/Planning space
+  1× sibling-overlap minor · Kind=Single, Checked=False, State=Default / Current label
+  1× sibling-overlap minor · Transition day / icon/server
+  1× sibling-overlap minor · Value / icon/server
+  1× sibling-overlap minor · Effective date / Check
+  1× sibling-overlap minor · Card header / Thumb
+  1× sibling-overlap minor · Card/Runtime / Check
+  1× sibling-overlap minor · Dialog body / Divider
+  1× sibling-overlap minor · Effective preview / Divider
+  1× sibling-overlap minor · path / Effective date
+  1× sibling-overlap minor · Run detail / Check
+  1× overlay info · Dialog layer / Page=settings, Connection=Connected, GoalCount=Shown
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Card/AI integrations
+  1× sibling-overlap info · Dialog body / Card/Planning space
+  1× sibling-overlap info · Dialog body / Card/AI integrations
+  1× sibling-overlap info · Effective preview / Card/Planning space
+  1× sibling-overlap info · Startup choices / Boundary impact
+  1× sibling-overlap info · Notice body / Aside
+  1× sibling-overlap info · Notice body / Card/AI integrations
+  1× sibling-overlap info · Notice text / Aside
+  1× sibling-overlap info · Notice text / Card/AI integrations
+  1× sibling-overlap info · Config fields / Application dir
+  1× sibling-overlap info · Field/业务时区 / Application dir
+  1× sibling-overlap info · Checked=True / Popover/日界选项
+  1× sibling-overlap info · Dialog footer / Client/Codex
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Planning space path
+  1× sibling-overlap info · Dialog body / Client/Codex
+  1× sibling-overlap info · Checked=True / Options
+  1× sibling-overlap info · Notice body / Note
+  1× sibling-overlap info · Notice text / Note
+  1× sibling-overlap info · Config change / Aside
+  1× sibling-overlap info · Config change / Card/Planning space
+  1× sibling-overlap info · Effective date / Aside
+  1× sibling-overlap info · Effective date / Card/Planning space
+  1× sibling-overlap info · Transition day / Aside
+  1× sibling-overlap info · Notice title / Aside
+  1× sibling-overlap info · Notice title / Card/AI integrations
+  1× sibling-overlap info · Value/Day boundary / Dialog body
+  1× sibling-overlap info · Value/Day boundary / Config fields
+  1× sibling-overlap info · Value/Day boundary / Field/日界
+  1× sibling-overlap info · Startup label / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Status line / Kind=Single, Checked=False, State=Hover
+  1× sibling-overlap info · Dialog note / Client/Codex
+  1× sibling-overlap info · Dialog header / Database path
+  1× sibling-overlap info · Kind=Select, State=Default / Path value
+  1× sibling-overlap info · Body / Popover/日界选项
+  1× sibling-overlap info · Label / Popover/日界选项
+  1× sibling-overlap info · Dialog body / Cloud state
+  1× sibling-overlap info · Effective preview / Cloud state
+  1× sibling-overlap info · Kind=Select, State=Default / Path
+  1× sibling-overlap info · Dialog body / Client header
+  1× sibling-overlap info · Transition day / Card/Planning space
+  1× sibling-overlap info · Notice body / Card header
+  1× sibling-overlap info · Effective date / Cloud sync
+  1× sibling-overlap info · Notice title / Card header
+  1× sibling-overlap info · Value / Cloud sync
+  1× sibling-overlap info · Dialog note / Client header
+  1× sibling-overlap info · Checked=True / Dialog footer
+  1× sibling-overlap info · Checked=True / Boundary impact
+  1× sibling-overlap info · Value / Aside
+  1× sibling-overlap info · Label / Body
+  1× sibling-overlap info · Dialog body / Database path
+  1× sibling-overlap info · Dialog body / Path value
+  1× sibling-overlap info · Config fields / Database path
+  1× sibling-overlap info · Field/业务时区 / Database path
+  1× sibling-overlap info · Dialog footer / Codex MCP
+  1× sibling-overlap info · Body / Options
+  1× sibling-overlap info · Body / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Label / Options
+  1× sibling-overlap info · Label / Kind=Single, Checked=False, State=Default
+  1× sibling-overlap info · Checked=True / Label
+  1× sibling-overlap info · Title / Aside
+  1× sibling-overlap info · Title / Card/Planning space
+  1× sibling-overlap info · Dialog body / Path
+  1× sibling-overlap info · Dialog footer / Codex Skill
+  1× sibling-overlap info · Dialog/修改业务日界与业务时区 / Client meta
+  1× sibling-overlap info · Meta / Dialog body
+  1× sibling-overlap info · Meta / Dialog note
+  1× sibling-overlap info · Run detail / Notice body
+  1× sibling-overlap info · Run detail / Notice title
+  1× sibling-overlap info · Label / New config
+  1× sibling-overlap info · Effective preview / Card/AI integrations
+  1× sibling-overlap info · Config change / Cloud sync
+  1× sibling-overlap info · Effective preview / Logs dir
+  1× sibling-overlap info · Effective preview / Path value
+  1× sibling-overlap info · Card/Business day / Label
+  1× sibling-overlap info · Card header / Label
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Startup label / Scrollbar
+  1× sibling-overlap info · Config change / Scrollbar
+  1× sibling-overlap info · Effective date / Scrollbar
+  1× sibling-overlap info · Effective date / Cloud state
+  1× sibling-overlap info · Transition day / Scrollbar
+  1× sibling-overlap info · Notice title / Scrollbar
+  1× sibling-overlap info · Value / Cloud state
+  1× sibling-overlap info · New config / Scrollbar
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / New config
+  1× sibling-overlap info · Label / Codex Skill
+  1× sibling-overlap info · Dialog body / Sub
+  1× sibling-overlap info · Config fields / Sub
+  1× sibling-overlap info · Field/日界 / Sub
+  1× sibling-overlap info · Note / Scrollbar
+  1× sibling-overlap info · Run detail / Scrollbar
+  1× sibling-overlap info · Startup choices / Scrollbar
+  1× sibling-overlap info · Checked=False / Scrollbar
+  1× sibling-overlap info · Effective preview / Path
+  1× sibling-overlap info · Value / Application dir
+  1× sibling-overlap info · Body / Label
+  1× sibling-overlap info · Config change / Cloud state
+  1× sibling-overlap info · Body / Scrollbar
+  1× sibling-overlap info · Label / Scrollbar
+  1× sibling-overlap info · Value / Path value
+  1× sibling-overlap info · Config change / Divider
+  1× sibling-overlap info · Value / Path
+  1× sibling-overlap info · Run detail / path
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+  1× sibling-overlap info · Dialog header / Planning space path
+  1× sibling-overlap info · Dialog header / Path value
+  1× sibling-overlap info · Spacer / icon/check
+  1× sibling-overlap info · Spacer / icon/chevron-down
+  1× sibling-overlap info · Effective date / Check
+  1× sibling-overlap info · Effective date / icon/check
+  1× sibling-overlap info · Effective date / path
+  1× sibling-overlap info · Value / path
+  1× sibling-overlap info · Value / Label
+  1× sibling-overlap info · Planning space path / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap info · Path value / Icon=Close, Variant=Plain, State=Default
+  1× sibling-overlap info · path / Label
+  1× sibling-overlap info · Current label / Label
+  1× sibling-overlap info · Kind=Single, Checked=False, State=Default / path
+  1× sibling-overlap info · Run detail / icon/triangle-alert
+  1× sibling-overlap info · Run detail / Check
+  1× sibling-overlap info · Effective date / icon/cloud-off
+  1× sibling-overlap info · Value / icon/cloud-off
+  1× sibling-overlap info · Divider / Thumb
+画板 settings / 变体 / 业务日界已安排修改：报告 77 条
+其余 77 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/info
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 服务异常：报告 77 条
+其余 77 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-x
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/calendar-clock
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/triangle-alert
+  1× parent-overflow major · path / icon/cloud-off
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / AI 集成状态无法确认：报告 72 条
+其余 72 条（未豁免，按类别汇总）：
+  14× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/circle-check
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× parent-overflow major · path / icon/triangle-alert
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / AI 集成安装结果待核实：报告 76 条
+其余 76 条（未豁免，按类别汇总）：
+  15× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/triangle-alert
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 快照生成中：报告 79 条
+其余 79 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× parent-overflow major · path / icon/circle-check
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/loader-circle
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
+画板 settings / 变体 / 快照手动生成等待超时：报告 78 条
+其余 78 条（未豁免，按类别汇总）：
+  16× sibling-overlap major · path / path
+  11× sibling-overlap info · Spacer / path
+  6× sibling-overlap info · Spacer / Label
+  4× parent-overflow major · path / icon/calendar-clock
+  4× parent-overflow major · path / icon/git-fork
+  4× parent-overflow major · path / icon/circle-check
+  3× parent-overflow major · path / icon/server
+  2× parent-overflow major · path / icon/chart-spline
+  2× parent-overflow major · path / icon/info
+  2× sibling-overlap info · Spacer / Count
+  2× sibling-overlap info · Spacer / Count value
+  1× parent-overflow critical · path / Mark
+  1× sibling-overlap major · Spacer / Nav
+  1× parent-overflow major · path / Mark
+  1× parent-overflow major · path / icon/flag-triangle-right
+  1× parent-overflow major · path / icon/list
+  1× parent-overflow major · path / icon/moon-star
+  1× parent-overflow major · path / icon/sliders-horizontal
+  1× parent-overflow major · path / icon/loader-circle
+  1× parent-overflow major · path / icon/cloud-off
+  1× parent-overflow major · path / icon/terminal
+  1× sibling-overlap minor · Spacer / Item=rules, State=Default
+  1× sibling-overlap minor · Spacer / Item=goals, State=Default
+  1× sibling-overlap minor · Spacer / Item=day, State=Default
+  1× sibling-overlap info · Spacer / Item=tasks, State=Default
+  1× sibling-overlap info · Spacer / Item=schedule, State=Default
+  1× sibling-overlap info · Spacer / Item=stats, State=Default
+  1× sibling-overlap info · Spacer / icon/calendar-clock
+  1× sibling-overlap info · Spacer / icon/flag-triangle-right
+  1× sibling-overlap info · Spacer / icon/list
+  1× sibling-overlap info · Spacer / icon/moon-star
+  1× sibling-overlap info · Spacer / icon/git-fork
+  1× sibling-overlap info · Spacer / icon/chart-spline
