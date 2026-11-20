@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, MoonStar, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useGetHealth } from '../api/generated/endpoints';
+import { useGetHealth } from '../features/settings/api/health';
 import { queryClient } from '../app/providers';
 import { initializationLost } from '../lib/http';
 import { Brand } from '../components/common/Brand';
@@ -10,7 +10,7 @@ import { Feedback } from '../components/common/Feedback';
 export function MainLayout() {
   const { pathname } = useLocation();
   const router = useRouter();
-  const health = useGetHealth({ query: { refetchInterval: 3000 } });
+  const health = useGetHealth(3000);
   const [admitted, setAdmitted] = useState(false);
   const [lost, setLost] = useState(false);
   const setupRoute = pathname === '/setup';

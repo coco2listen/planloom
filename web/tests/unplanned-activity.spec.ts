@@ -1,5 +1,6 @@
 import { expect, type Page, type Request } from '@playwright/test';
-import type { DayPlanVO, Problem, UnplannedActivityVO } from '../src/api/generated/model';
+import type { DayPlanVO, UnplannedActivityVO } from '../src/api/generated/model';
+import type { Problem } from '../src/types/api';
 import { test } from './isolated-server';
 
 const date = '2026-11-19';
