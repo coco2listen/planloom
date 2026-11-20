@@ -1,7 +1,21 @@
 package com.planloom.dayplan.service;
 
 import com.planloom.audit.service.AuditService.Replay;
-import com.planloom.generated.model.*;
+import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
+import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
+import com.planloom.dayplan.model.dto.PublishDraftDTO;
+import com.planloom.dayplan.model.dto.RejectDraftDTO;
+import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
+import com.planloom.dayplan.model.dto.UpdateDraftItemDTO;
+import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
+import com.planloom.dayplan.model.enums.DraftStatus;
+import com.planloom.dayplan.model.vo.DayPlanItemVO;
+import com.planloom.dayplan.model.vo.DayPlanVO;
+import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
+import com.planloom.dayplan.model.vo.DraftRecordVO;
+import com.planloom.dayplan.model.vo.DraftVO;
+import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import java.time.LocalDate;
 
 public interface DayPlanService {

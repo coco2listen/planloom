@@ -1,0 +1,21 @@
+package com.planloom.execution.model.vo;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.planloom.execution.model.enums.ExecutionStatus;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
+
+public record PlanItemExecutionVO(
+    @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) Integer actualSeconds,
+    @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String issue,
+    @Valid ExecutionNoteVO note,
+    @NotNull List<@Valid QuickFeedbackVO> quickFeedback,
+    @NotNull List<@Valid ExecutionSegmentVO> segments,
+    @NotNull @Valid ExecutionStatus status,
+    @NotNull @Min(0L) Long version) {
+}
