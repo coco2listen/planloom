@@ -1097,6 +1097,70 @@
       "title": "S5 快照、本地服务与全局验收",
       "type": "md"
     },
+    ".scratch/s1-backend-conventions/issues/01-maven-versions.md": {
+      "description": "维护者可以直接审阅依赖、插件及其版本，并从干净工作目录构建 S1 后端。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "e2c739081d8972ec7fab35c0f367f0c1c9615fbf65eeb55a03c969f9cccd0d63",
+      "title": "01: 整理 Maven 配置与版本声明",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/issues/02-workspace-setup.md": {
+      "description": "用户可以查询初始化状态、创建规划空间并接续已有空间，获得与迁移前一致的状态与响应。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "7f2e98ebf3d38e4992564bd12735d2af1f1974538c4e1c1a4e942618cc9ef6f6",
+      "title": "02: 初始化及接续规划空间",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/issues/03-business-day.md": {
+      "description": "用户调整日界或查看业务日期时，仍能得到准确的模板生效状态和日期引用信息。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "3291753efa2a450d2a9aaf06fea70bef0ba964c6e05876c05c7fa9ad4517b157",
+      "title": "03: 查询业务日期及调整日界",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/issues/04-schedule.md": {
+      "description": "用户可以维护周模板、覆盖或恢复指定日期的作息，并查看活动标签引用情况。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "6fbc21d1010290133f119ef577a515c7ba940084fecc9a71527141550dcb63f3",
+      "title": "04: 管理周模板、作息例外和活动标签",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/issues/05-day-plan.md": {
+      "description": "用户可以编辑、发布或拒绝草稿，修改正式计划条目，并按原有顺序浏览修订和计划版本。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "43ca723df803648293cbba8987bbc063b91878fce630ec3f6b9ff0cced3b1cf5",
+      "title": "05: 编辑草稿、发布日计划并查看版本",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/issues/06-execution.md": {
+      "description": "用户可以为计划条目和计划外活动计时、补录、更正执行时段，以及作废和恢复记录。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "2cafb3466e8096c355d2ece36949d6e37b42d12ba2e35d43ce405c6abed5ab5f",
+      "title": "06: 记录执行时段及计划外活动",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/issues/07-integration.md": {
+      "description": "维护者可以从干净工作区生成模型、构建并验证整个 S1 后端，依据更新后的规范继续开发。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "025b47de589d7c7ec41e43c58853b77e7bc79a8008a1b5e968a47505a3d9c68a",
+      "title": "07: 收尾生成配置、工程规范与全量验收",
+      "type": "md"
+    },
+    ".scratch/s1-backend-conventions/spec.md": {
+      "description": "约定 Controller 路由、业务响应、Service 分层、MyBatis-Plus 查询与两表上限、Java 和 Maven 风格及回归验收。",
+      "index": "docs/.project-index/scratch-INDEX.md",
+      "parsed": true,
+      "sha256": "9b639aa5e14123039cd888e9373c2487e8b5c55983ce79aead9b575e916a75bb",
+      "title": "S1 后端代码规范整改",
+      "type": "md"
+    },
     "GLOSSARY.md": {
       "description": "日计划、计划版本、业务日期、排程冲突、执行状态、执行时段、处置意愿、计划外活动、复盘确认、复习达标，目标、阶段、里程碑、任务归属、任务状态、成果证明、可排程，作息、周模板、作息例外、活动标签、可分配预算、规则适用范围、决策、复习序列、复习可排程，规划空间、初始化、初始化接续，重大操作、重大路线变更、历史归属更正、待确认变更，统计周期、不完整周期、计划预计时长、计划内 / 计划外实际投入、总实际投入、未归属，变更历史、修订历史、版本历史、执行历史、配置历史，以及 HTML 只读快照、日期索引、快照窗口、启动方式、启动配置、非受管进程、连接状态、结果待核实、Web 专属操作等领域术语的规范定义与应避免的叫法。",
       "index": "docs/INDEX.md",
