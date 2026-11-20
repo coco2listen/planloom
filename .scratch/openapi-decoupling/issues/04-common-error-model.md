@@ -4,7 +4,16 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 后端不再引用生成包中的 `Problem`、`ProblemCode` 及其细节模型
-- [ ] Contract Test 的行为断言与契约校验全部通过，基线无差异
+- [x] 后端不再引用生成包中的 `Problem`、`ProblemCode` 及其细节模型
+- [x] Contract Test 的行为断言与契约校验全部通过，基线无差异
+
+## Comments
+
+2026-11-20 验收通过。
+
+- 在 `common.exception` 手写 `Problem`、`ProblemCode` 和当前由后端产出的专用错误详情。使用 `jdeps` 检查编译产物，确认手写代码已无对这批生成类型的引用。已实现接口共用的 settings、setup、schedule、dayplan 与 audit 类型，随 05–07 的所属模块迁移。
+- 以 spec 确认的 HTTP 边界验证。JDK 25 下运行 `mvn -f server/pom.xml test`，11 个测试全部通过，保留原契约校验和快照。额外逐字核对 9 个真实 MockMvc 错误响应，覆盖请求体解析、Bean Validation、参数绑定、路由缺失、CSRF 和无效 MCP 令牌。状态、`Content-Type`、完整 JSON 以及令牌拒绝的 `WWW-Authenticate` 一致。
+- 保留现有输出中的显式 `null`，例如周模板版本、字段冲突的当前值与请求清空。对于删除操作，冲突响应仍省略 `proposedValue`。
+- 核对全部现有错误详情写入点。契约中从未由当前后端写入的字段暂不加入手写模型，包括 `conflictingQuickFeedback`、`dayReviewConfirmedAt`、`routeChangeFields`、`currentStatus`、`goalStatus`、`missingConditions`、`deletionBlockers`、`existingPendingChangeId`、`graphViolation`、`reviewPassConfirmedAt`、`actualLaunchMode`、`launchModeFailure` 与 `snapshotFailure`。对应功能落地时再按设计补充。

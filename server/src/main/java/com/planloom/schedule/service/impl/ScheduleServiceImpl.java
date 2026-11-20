@@ -6,6 +6,17 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldError;
+import com.planloom.common.exception.FieldValue;
+import com.planloom.common.exception.FieldValueType;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.ProblemActivityTagReferences;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.common.exception.ProblemWeekTemplateChanged;
+import com.planloom.common.exception.RefTargetType;
+import com.planloom.common.exception.SlotValue;
+import com.planloom.common.exception.VersionConflict;
+import com.planloom.common.exception.VersionConflictField;
 import com.planloom.generated.model.*;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.schedule.mapper.*;
@@ -35,10 +46,11 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import static com.planloom.generated.model.ProblemCode.*;
+import static com.planloom.common.exception.ProblemCode.*;
 import static org.springframework.http.HttpStatus.*;
 
 @Service
@@ -273,7 +285,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         if (!locked.isEmpty()) {
             throw new BusinessException(CONFLICT, FIELD_LOCKED, "内置活动标签的名称和颜色不可修改",
-                    problem -> problem.lockedFields(locked));
+                    problem -> problem.setLockedFields(locked));
         }
         ArrayList<Change> fields = new ArrayList<>();
         propose(fields, "name", row.getName(), name);
@@ -353,7 +365,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                     CONFLICT,
                     ACTIVITY_TAG_IN_USE,
                     "活动标签仍被作息引用",
-                    problem -> problem.activityTagReferences(new ProblemActivityTagReferences(current, pending, dates)));
+                    problem -> problem.setActivityTagReferences(new ProblemActivityTagReferences(current, pending, dates)));
         }
     }
 
@@ -447,30 +459,28 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         ArrayList<VersionConflictField> conflicts = new ArrayList<>();
         for (Change change : changes) {
-            audit.source(type, id, change.field(), base).ifPresent(source -> {
-                VersionConflictField field = new VersionConflictField(
-                        change.field(),
-                        fieldValue(change.field(), change.before()),
-                        source);
-                if (operation == VersionConflict.OperationEnum.MODIFY) {
-                    field.proposedValue(fieldValue(change.field(), change.after()));
-                }
-                conflicts.add(field);
-            });
+            audit.source(type, id, change.field(), base).ifPresent(source ->
+                    conflicts.add(new VersionConflictField(
+                            change.field(),
+                            fieldValue(change.field(), change.before()),
+                            operation == VersionConflict.OperationEnum.MODIFY
+                                    ? JsonNullable.of(fieldValue(change.field(), change.after()))
+                                    : JsonNullable.undefined(),
+                            source)));
         }
         if (!conflicts.isEmpty()) {
             throw new BusinessException(CONFLICT, VERSION_CONFLICT, "修改字段已有更新",
-                    problem -> problem.versionConflict(new VersionConflict(current, operation, conflicts)));
+                    problem -> problem.setVersionConflict(new VersionConflict(current, operation, conflicts)));
         }
     }
 
     private static FieldValue fieldValue(String field, Object value) {
         return switch (value) {
             case null -> null;
-            case Boolean bool -> new FieldValue(FieldValueType.BOOLEAN)._boolean(bool);
-            case Integer number -> new FieldValue(FieldValueType.INTEGER).integer(number.longValue());
-            case String text when field.equals("colorKey") -> new FieldValue(FieldValueType.ENUM).enumValue(text);
-            case String text -> new FieldValue(FieldValueType.TEXT).text(text);
+            case Boolean bool -> new FieldValue(FieldValueType.BOOLEAN).setBooleanValue(bool);
+            case Integer number -> new FieldValue(FieldValueType.INTEGER).setInteger(number.longValue());
+            case String text when field.equals("colorKey") -> new FieldValue(FieldValueType.ENUM).setEnumValue(text);
+            case String text -> new FieldValue(FieldValueType.TEXT).setText(text);
             default -> throw new IllegalArgumentException("Unsupported schedule field");
         };
     }
@@ -842,7 +852,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                 || ObjectUtil.notEqual(request.getBasePendingVersionId().orElse(null), versionId(pending))
                 || ObjectUtil.notEqual(request.getBasePendingVersion().orElse(null), pendingVersion)) {
             throw new BusinessException(CONFLICT, WEEK_TEMPLATE_CHANGED, "周模板编辑基准已变化", problem ->
-                    problem.weekTemplateChanged(new ProblemWeekTemplateChanged(
+                    problem.setWeekTemplateChanged(new ProblemWeekTemplateChanged(
                             versionId(current),
                             versionId(pending),
                             pendingVersion)));
@@ -970,7 +980,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         ScheduleException existing = exceptionAt(date);
         if (existing != null) {
             throw new BusinessException(CONFLICT, SCHEDULE_EXCEPTION_EXISTS, "该业务日期已有作息例外",
-                    problem -> problem.existingScheduleExceptionId(existing.getId().toString()));
+                    problem -> problem.setExistingScheduleExceptionId(existing.getId().toString()));
         }
         List<ScheduleExceptionSlot> draft = exceptionDraft(request.getSlots());
         List<WeekTemplateSlot> week = weekSlots(template);
@@ -1058,12 +1068,13 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "无效的编辑版本");
         }
         audit.source(EXCEPTION, row.getId(), "slots", base).ifPresent(source -> {
-            VersionConflictField field = new VersionConflictField("slots", slotValue(current), source);
-            if (proposed != null) {
-                field.proposedValue(slotValue(proposed));
-            }
+            VersionConflictField field = new VersionConflictField(
+                    "slots",
+                    slotValue(current),
+                    proposed == null ? JsonNullable.undefined() : JsonNullable.of(slotValue(proposed)),
+                    source);
             throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息例外时段已有更新",
-                    problem -> problem.versionConflict(new VersionConflict(
+                    problem -> problem.setVersionConflict(new VersionConflict(
                             row.getVersion(),
                             operation,
                             List.of(field))));
@@ -1071,7 +1082,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     private static FieldValue slotValue(List<EffectiveSlotVO> slots) {
-        return new FieldValue(FieldValueType.SCHEDULE_SLOTS).slots(slots.stream().map(slot ->
+        return new FieldValue(FieldValueType.SCHEDULE_SLOTS).setSlots(slots.stream().map(slot ->
                 new SlotValue(slot.getStartLocal(), slot.getEndLocal(), slot.getAnchoredStart(),
                         slot.getAnchoredEnd(), new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
                                 slot.getActivityTag().getActivityTagId(), slot.getActivityTag().getName(), false))).toList());
@@ -1146,7 +1157,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     private static BusinessException coverageFailure(List<CoverageIssueVO> issues) {
         return new BusinessException(UNPROCESSABLE_ENTITY, SCHEDULE_COVERAGE_INVALID, "作息时段须连续覆盖全天",
-                problem -> problem.coverageIssues(issues));
+                problem -> problem.setCoverageIssues(issues));
     }
 
     private static void checkExceptionDate(LocalDate date, LocalDate today) {

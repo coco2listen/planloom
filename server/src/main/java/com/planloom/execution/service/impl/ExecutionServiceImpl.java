@@ -5,6 +5,15 @@ import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldError;
+import com.planloom.common.exception.FieldValue;
+import com.planloom.common.exception.FieldValueType;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.common.exception.RefTargetType;
+import com.planloom.common.exception.SegmentConflict;
+import com.planloom.common.exception.VersionConflict;
+import com.planloom.common.exception.VersionConflictField;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
@@ -38,10 +47,11 @@ import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.generated.model.ExecutionStatus.*;
-import static com.planloom.generated.model.ProblemCode.*;
+import static com.planloom.common.exception.ProblemCode.*;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.GONE;
@@ -740,12 +750,12 @@ public class ExecutionServiceImpl implements ExecutionService {
                         view.getOwnerId(),
                         view.getOwnerName(),
                         view.getBusinessDate(),
-                        view.getStartedAt())
-                        .endedAt(view.getEndedAt().orElse(null)))
+                        view.getStartedAt(),
+                        view.getEndedAt().orElse(null)))
                 .distinct()
                 .sorted(Comparator.comparing((SegmentConflict conflict) ->
-                                conflict.getState() != SegmentConflict.StateEnum.RUNNING)
-                        .thenComparing(SegmentConflict::getStartedAt).thenComparing(SegmentConflict::getSegmentId))
+                                conflict.state() != SegmentConflict.StateEnum.RUNNING)
+                        .thenComparing(SegmentConflict::startedAt).thenComparing(SegmentConflict::segmentId))
                 .toList();
     }
 
@@ -847,8 +857,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                     fields.add(new VersionConflictField(
                             change.field(),
                             fieldValue(change.field(), change.before()),
-                            source)
-                            .proposedValue(fieldValue(change.field(), change.after()))));
+                            JsonNullable.of(fieldValue(change.field(), change.after())),
+                            source)));
         }
         if (exact || baseVersion > version || !fields.isEmpty()) {
             throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
@@ -874,15 +884,15 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (field.equals("activityTagId") && value instanceof String id) {
             ActivityTagRefVO tag = schedule.tagRef(id);
             return new FieldValue(FieldValueType.REFERENCE)
-                    .reference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG, id, tag.getName(), false));
+                    .setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG, id, tag.getName(), false));
         }
         return switch (value) {
             case null -> null;
-            case ExecutionStatus status -> new FieldValue(FieldValueType.ENUM).enumValue(status.name());
-            case Boolean flag -> new FieldValue(FieldValueType.BOOLEAN)._boolean(flag);
-            case OffsetDateTime time -> new FieldValue(FieldValueType.INSTANT).instant(time);
-            case TimeRange range -> new FieldValue(FieldValueType.TIME_RANGE).timeRange(range);
-            case String text -> new FieldValue(FieldValueType.TEXT).text(text);
+            case ExecutionStatus status -> new FieldValue(FieldValueType.ENUM).setEnumValue(status.name());
+            case Boolean flag -> new FieldValue(FieldValueType.BOOLEAN).setBooleanValue(flag);
+            case OffsetDateTime time -> new FieldValue(FieldValueType.INSTANT).setInstant(time);
+            case TimeRange range -> new FieldValue(FieldValueType.TIME_RANGE).setTimeRange(range);
+            case String text -> new FieldValue(FieldValueType.TEXT).setText(text);
             default -> throw new IllegalArgumentException("Unsupported execution field value");
         };
     }

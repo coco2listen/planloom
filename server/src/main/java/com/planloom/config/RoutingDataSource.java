@@ -1,7 +1,7 @@
 package com.planloom.config;
 
 import com.planloom.common.exception.BusinessException;
-import com.planloom.generated.model.ProblemCode;
+import com.planloom.common.exception.ProblemCode;
 import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;

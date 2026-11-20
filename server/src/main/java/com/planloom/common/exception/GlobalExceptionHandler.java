@@ -1,8 +1,5 @@
 package com.planloom.common.exception;
 
-import com.planloom.generated.model.FieldError;
-import com.planloom.generated.model.Problem;
-import com.planloom.generated.model.ProblemCode;
 import java.sql.SQLException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -99,13 +96,13 @@ public class GlobalExceptionHandler {
             return conflict(ProblemCode.RECORD_VOIDED);
         }
         if (message.endsWith("(SEGMENT_OVERLAP)")) {
-            return conflict(ProblemCode.SEGMENT_OVERLAP).segmentConflicts(List.of());
+            return conflict(ProblemCode.SEGMENT_OVERLAP).setSegmentConflicts(List.of());
         }
         if (message.endsWith("(UNIQUE constraint failed: activity_tag.name)")) {
             return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);
         }
         for (ProblemCode code : List.of(ProblemCode.PLAN_ALREADY_PUBLISHED, ProblemCode.DAY_REVIEW_ALREADY_CONFIRMED)) {
-            if (message.endsWith("(" + code.getValue() + ")")) {
+            if (message.endsWith("(" + code.name() + ")")) {
                 return conflict(code);
             }
         }
