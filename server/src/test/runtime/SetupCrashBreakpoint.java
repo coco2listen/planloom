@@ -12,6 +12,12 @@ import com.sun.jdi.request.EventRequest;
 import com.sun.jdi.request.MethodEntryRequest;
 import java.util.Map;
 
+/**
+ * 为打包版初始化和业务时钟测试挂起目标进程中的指定操作。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 class SetupCrashBreakpoint {
     public static void main(String... arguments) throws Exception {
         String mode = arguments[1];
@@ -51,7 +57,8 @@ class SetupCrashBreakpoint {
                 if (mode.equals("MIGRATION")) {
                     checkpoint = false;
                     if (method.equals("executeStatement")) {
-                        ObjectReference statement = (ObjectReference) entered.thread().frame(0).getArgumentValues().get(2);
+                        ObjectReference statement =
+                                (ObjectReference) entered.thread().frame(0).getArgumentValues().get(2);
                         Field field = statement.referenceType().fieldByName("sql");
                         if (field != null && statement.getValue(field) instanceof StringReference sql) {
                             checkpoint = sql.value().contains("CREATE TABLE field_revision");

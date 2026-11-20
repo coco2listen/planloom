@@ -151,9 +151,9 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
 
         LocalDate effectiveDate = today.plusDays(1);
         LocalDate lastDate = businessDays.lastFixedDate();
-        BusinessDayChangeDelayVO delay = delay(effectiveDate, lastDate);
-        LocalDate delayedFrom = delay.lastFixedDate();
+        LocalDate delayedFrom = lastDate != null && !lastDate.isBefore(effectiveDate) ? lastDate : null;
         LocalDate candidate = delayedFrom == null ? effectiveDate : delayedFrom.plusDays(1);
+        BusinessDayChangeDelayVO delay = delay(delayedFrom);
 
         ProposedBusinessDayConfigVO proposed = new ProposedBusinessDayConfigVO(boundary, display(zoneId, now), zoneId);
         DayBoundarySetting row = new DayBoundarySetting();
@@ -201,8 +201,8 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             basis, proposed, applicable ? transition : null);
     }
 
-    private BusinessDayChangeDelayVO delay(LocalDate effectiveDate, LocalDate lastDate) {
-        if (lastDate == null || lastDate.isBefore(effectiveDate)) {
+    private BusinessDayChangeDelayVO delay(LocalDate lastDate) {
+        if (lastDate == null) {
             return new BusinessDayChangeDelayVO(null, null, BusinessDayChangeDelayReason.CURRENT_DAY_STARTED);
         }
         String date = lastDate.toString();
