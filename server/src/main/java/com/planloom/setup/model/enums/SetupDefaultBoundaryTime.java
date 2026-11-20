@@ -10,6 +10,5 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public enum SetupDefaultBoundaryTime {
     /** 凌晨 04:00。 */
-    @JsonProperty("04:00")
-    DEFAULT
+    @JsonProperty("04:00") DEFAULT
 }

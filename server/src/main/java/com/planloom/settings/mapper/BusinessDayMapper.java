@@ -11,5 +11,4 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026-11-20
  */
 @Mapper
-public interface BusinessDayMapper extends BaseMapper<BusinessDay> {
-}
+public interface BusinessDayMapper extends BaseMapper<BusinessDay> {}

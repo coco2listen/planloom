@@ -1,5 +1,6 @@
 package com.planloom.common.exception;
 
+import java.io.Serial;
 import java.util.function.Consumer;
 import org.springframework.http.HttpStatus;
 
@@ -10,12 +11,19 @@ import org.springframework.http.HttpStatus;
  * @since 2026-11-20
  */
 public class BusinessException extends RuntimeException {
+    /** 异常类型的 Java 序列化版本。 */
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     private final HttpStatus status;
     private final ProblemCode code;
+    /** 仅在当前进程中延迟生成 HTTP 错误详情的回调。 */
+    @SuppressWarnings("serial")
     private final Consumer<Problem> details;
 
     public BusinessException(HttpStatus status, ProblemCode code, String detail) {
-        this(status, code, detail, problem -> {});
+        this(status, code, detail, problem -> {
+        });
     }
 
     public BusinessException(HttpStatus status, ProblemCode code, String detail, Consumer<Problem> details) {

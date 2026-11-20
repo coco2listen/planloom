@@ -26,11 +26,11 @@ public class JacksonConfig {
     @Bean
     JsonMapperBuilderCustomizer strictRequests() {
         return builder -> builder
-                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                // 生成的便捷构造器接收解包后的值。通过 setter 反序列化以保留 JsonNullable 三态。
-                .constructorDetector(ConstructorDetector.DEFAULT.withRequireAnnotation(true))
-                .changeDefaultNullHandling(nulls -> JsonSetter.Value.construct(Nulls.FAIL, Nulls.FAIL))
-                .withConfigOverride(JsonNullable.class, override ->
-                        override.setNullHandling(JsonSetter.Value.construct(Nulls.SET, Nulls.FAIL)));
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            // 生成的便捷构造器接收解包后的值。通过 setter 反序列化以保留 JsonNullable 三态。
+            .constructorDetector(ConstructorDetector.DEFAULT.withRequireAnnotation(true))
+            .changeDefaultNullHandling(nulls -> JsonSetter.Value.construct(Nulls.FAIL, Nulls.FAIL))
+            .withConfigOverride(JsonNullable.class,
+                override -> override.setNullHandling(JsonSetter.Value.construct(Nulls.SET, Nulls.FAIL)));
     }
 }

@@ -26,16 +26,16 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
     public RepetitionSettingsVO defaults() {
         RepetitionSetting row = settings.selectById(1L);
         return new RepetitionSettingsVO(
-                row.getVersion(),
-                row.getRound1Days(),
-                row.getRound2Days(),
-                row.getRound3Days(),
-                row.getRound4Days(),
-                row.getRound5Days());
+            row.getVersion(),
+            row.getRound1Days(),
+            row.getRound2Days(),
+            row.getRound3Days(),
+            row.getRound4Days(),
+            row.getRound5Days());
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void initializeDefaults(Instant now) {
         RepetitionSetting row = new RepetitionSetting();
         row.setId(1L);

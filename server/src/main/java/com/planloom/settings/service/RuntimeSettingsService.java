@@ -17,12 +17,14 @@ public interface RuntimeSettingsService {
      * @return 服务标识、进程标识、初始化状态和健康状态
      */
     public HealthVO health();
+
     /**
      * 读取 Web 页面的公共顶栏状态。
      *
      * @return 初始化状态、可用时的当前业务日期及顶栏计数
      */
     public AppShellVO appShell();
+
     /**
      * 以当前业务时刻查询可选时区偏移，并为各时区生成中文显示名。
      *

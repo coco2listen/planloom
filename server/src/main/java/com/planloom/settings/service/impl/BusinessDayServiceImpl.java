@@ -38,7 +38,7 @@ import static com.planloom.common.exception.ProblemCode.PLAN_ALREADY_PUBLISHED;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
-import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
 /**
  * 根据已固化区间与日界配置历史解析业务日期，并保证过渡日与相邻区间衔接。
@@ -64,7 +64,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     public LocalDate currentDate(Instant now) {
         long instant = now.toEpochMilli();
         BusinessDay existing = days.selectOne(Wrappers.<BusinessDay>query()
-                .le("start_at", instant).gt("end_at", instant));
+            .le("start_at", instant).gt("end_at", instant));
         if (existing != null) {
             return LocalDate.parse(existing.getBusinessDate());
         }
@@ -101,29 +101,29 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             return Map.of();
         }
         Map<LocalDate, BusinessDay> fixed = days.selectList(Wrappers.<BusinessDay>query()
-                        .in("business_date", dates.stream().map(LocalDate::toString).toList())).stream()
-                .collect(Collectors.toMap(row -> LocalDate.parse(row.getBusinessDate()), Function.identity()));
+            .in("business_date", dates.stream().map(LocalDate::toString).toList())).stream()
+            .collect(Collectors.toMap(row -> LocalDate.parse(row.getBusinessDate()), Function.identity()));
         List<DayBoundarySetting> configs = configurations();
-        return dates.stream().collect(Collectors.toMap(Function.identity(), date ->
-                fixed.containsKey(date) ? stored(fixed.get(date)) : calculated(date, configs)));
+        return dates.stream().collect(Collectors.toMap(Function.identity(),
+            date -> fixed.containsKey(date) ? stored(fixed.get(date)) : calculated(date, configs)));
     }
 
     private static Day stored(BusinessDay row) {
         return new Day(
-                LocalDate.parse(row.getBusinessDate()),
-                Instant.ofEpochMilli(row.getStartAt()),
-                Instant.ofEpochMilli(row.getEndAt()),
-                ZoneId.of(row.getZoneId()),
-                row.getBoundaryTime(),
-                row.getDayBoundarySettingId(),
-                row.getPublishedAt() != null);
+            LocalDate.parse(row.getBusinessDate()),
+            Instant.ofEpochMilli(row.getStartAt()),
+            Instant.ofEpochMilli(row.getEndAt()),
+            ZoneId.of(row.getZoneId()),
+            row.getBoundaryTime(),
+            row.getDayBoundarySettingId(),
+            row.getPublishedAt() != null);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = RuntimeException.class)
     public Day fix(LocalDate date) {
         BusinessDay first = days.selectOne(Wrappers.<BusinessDay>query()
-                .select("business_date").orderByAsc("business_date").last("LIMIT 1"));
+            .select("business_date").orderByAsc("business_date").last("LIMIT 1"));
         if (first == null) {
             return insert(calculated(date, configurations()));
         }
@@ -143,12 +143,12 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = RuntimeException.class)
     public void markPublished(LocalDate date, Instant now) {
         int written = days.update(Wrappers.<BusinessDay>update()
-                .eq("business_date", date.toString())
-                .isNull("published_at")
-                .set("published_at", now.toEpochMilli()));
+            .eq("business_date", date.toString())
+            .isNull("published_at")
+            .set("published_at", now.toEpochMilli()));
         if (written == 0) {
             throw new BusinessException(CONFLICT, PLAN_ALREADY_PUBLISHED, "该业务日期已有发布标记");
         }
@@ -160,7 +160,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = RuntimeException.class)
     public BusinessDayVO freeze(LocalDate date) {
         return view(fix(date));
     }
@@ -171,20 +171,20 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             LocalDateTime dateTime = LocalDateTime.parse(local);
             List<ZoneOffset> offsets = zone.getRules().getValidOffsets(dateTime);
             ZoneOffset offset = offsetMinutes == null ? (offsets.isEmpty() ? null : offsets.getFirst())
-                    : ZoneOffset.ofTotalSeconds(offsetMinutes * 60);
+                : ZoneOffset.ofTotalSeconds(offsetMinutes * 60);
             if (offset != null && offsets.contains(offset)) {
                 return dateTime.toInstant(offset);
             }
         } catch (DateTimeException failure) {
-            throw new BusinessException(UNPROCESSABLE_ENTITY, INVALID_LOCAL_TIME, "无效的本地时间");
+            throw new BusinessException(UNPROCESSABLE_CONTENT, INVALID_LOCAL_TIME, "无效的本地时间");
         }
-        throw new BusinessException(UNPROCESSABLE_ENTITY, INVALID_LOCAL_TIME, "本地时间或偏移不适用于业务时区");
+        throw new BusinessException(UNPROCESSABLE_CONTENT, INVALID_LOCAL_TIME, "本地时间或偏移不适用于业务时区");
     }
 
     private BusinessDayVO view(Day day) {
         Instant now = clock.instant();
         DayRelation relation = now.isBefore(day.start()) ? DayRelation.FUTURE
-                : now.isBefore(day.end()) ? DayRelation.TODAY : DayRelation.PAST;
+            : now.isBefore(day.end()) ? DayRelation.TODAY : DayRelation.PAST;
         ArrayList<DayAction> allowed = new ArrayList<>();
         ArrayList<DayBlockedActionVO> blocked = new ArrayList<>();
         if (relation == DayRelation.FUTURE) {
@@ -200,16 +200,16 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             allowed.add(DayAction.CREATE_PLAN_ITEM);
         }
         return new BusinessDayVO(
-                allowed,
-                blocked,
-                day.date(),
-                day.end().atZone(day.zone()).toOffsetDateTime(),
-                relation == DayRelation.PAST,
-                relation,
-                versions.exists(Wrappers.<WeekTemplateVersion>query()
-                        .le("effective_from_date", day.date().toString())),
-                day.start().atZone(day.zone()).toOffsetDateTime(),
-                day.zone().getId());
+            allowed,
+            blocked,
+            day.date(),
+            day.end().atZone(day.zone()).toOffsetDateTime(),
+            relation == DayRelation.PAST,
+            relation,
+            versions.exists(Wrappers.<WeekTemplateVersion>query()
+                .le("effective_from_date", day.date().toString())),
+            day.start().atZone(day.zone()).toOffsetDateTime(),
+            day.zone().getId());
     }
 
     private Day insert(Day day) {
@@ -226,13 +226,13 @@ public class BusinessDayServiceImpl implements BusinessDayService {
 
     LocalDate lastFixedDate() {
         BusinessDay last = days.selectOne(Wrappers.<BusinessDay>query()
-                .select("business_date").orderByDesc("business_date").last("LIMIT 1"));
+            .select("business_date").orderByDesc("business_date").last("LIMIT 1"));
         return last == null ? null : LocalDate.parse(last.getBusinessDate());
     }
 
     List<DayBoundarySetting> configurations() {
         List<DayBoundarySetting> configs = settings.selectList(Wrappers.<DayBoundarySetting>query()
-                .orderByAsc("effective_from_date"));
+            .orderByAsc("effective_from_date"));
         if (configs.isEmpty()) {
             throw new BusinessException(CONFLICT, NOT_INITIALIZED, "规划空间尚未初始化");
         }
@@ -244,7 +244,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
         DayBoundarySetting current = configuration(date, configs);
         ZoneId zone = ZoneId.of(current.getZoneId());
         Instant start = date.atTime(LocalTime.parse(previous.getBoundaryTime()))
-                .atZone(ZoneId.of(previous.getZoneId())).toInstant();
+            .atZone(ZoneId.of(previous.getZoneId())).toInstant();
         Instant end = date.plusDays(1).atTime(LocalTime.parse(current.getBoundaryTime())).atZone(zone).toInstant();
         if (!end.isAfter(start)) {
             throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "业务日区间无效");

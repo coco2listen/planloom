@@ -53,7 +53,7 @@ import static com.planloom.common.exception.ProblemCode.PREVIEW_OUTDATED;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
-import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
 /**
  * 评估日界与时区变更对业务日期和作息例外的影响，并校验预览依据后安排生效。
@@ -73,6 +73,13 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     private final DayPlanMapper plans;
     private final DraftMapper drafts;
     private final Clock clock;
+    /** 业务日界接受的 24 小时制整点格式。 */
+    private static final String WHOLE_HOUR = "([01][0-9]|2[0-3]):00";
+    /** 固化业务日期的持久化列。 */
+    private static final String BUSINESS_DATE_COLUMN = "business_date";
+    /** 复习通过记录的完成业务日期列。 */
+    private static final String COMPLETION_BUSINESS_DATE_COLUMN = "completion_business_date";
+
     private final BusinessDayServiceImpl businessDays;
     private final DayBoundarySettingMapper settings;
 
@@ -80,7 +87,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     private final AuditService audit;
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void initializeDefaults(ZoneId zone, LocalTime boundary, long operationId, Instant now) {
         LocalDate day = now.atZone(zone).toLocalDate();
         if (now.isBefore(day.atTime(boundary).atZone(zone).toInstant())) {
@@ -100,14 +107,14 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
         DayBoundarySetting scheduled = scheduled(today, configs);
         List<BusinessDaySettingsAction> allowed = !mcp && scheduled == null ? List.of(BusinessDaySettingsAction.CHANGE)
-                : List.<BusinessDaySettingsAction>of();
+            : List.<BusinessDaySettingsAction>of();
         List<BusinessDaySettingsBlockedActionVO> blocked = !mcp && scheduled != null
-                ? List.of(new BusinessDaySettingsBlockedActionVO(
-                        BusinessDaySettingsAction.CHANGE, BusinessDaySettingsBlockReason.SCHEDULED_CHANGE_EXISTS))
-                : List.<BusinessDaySettingsBlockedActionVO>of();
+            ? List.of(new BusinessDaySettingsBlockedActionVO(
+                BusinessDaySettingsAction.CHANGE, BusinessDaySettingsBlockReason.SCHEDULED_CHANGE_EXISTS))
+            : List.<BusinessDaySettingsBlockedActionVO>of();
         return new BusinessDaySettingsVO(allowed, blocked, view(current, now),
-                interval(businessDays.day(today)), configs.stream().map(config -> view(config, now)).toList(),
-                interval(businessDays.day(today.plusDays(1))), scheduled == null ? null : view(scheduled, now));
+            interval(businessDays.day(today)), configs.stream().map(config -> view(config, now)).toList(),
+            interval(businessDays.day(today.plusDays(1))), scheduled == null ? null : view(scheduled, now));
     }
 
     @Override
@@ -116,8 +123,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     }
 
     /**
-     * 选择晚于当前和已固化日期的生效候选日，并按候选配置重新解析过渡日及作息例外。
-     * 预览与提交共用这套计算，以便发现确认期间变化的业务事实。
+     * 选择晚于当前和已固化日期的生效候选日，并按候选配置重新解析过渡日及作息例外。 预览与提交共用这套计算，以便发现确认期间变化的业务事实。
      *
      * @param boundary 拟定的整点日界
      * @param zoneId 拟定的业务时区标识
@@ -126,8 +132,8 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
      * @throws BusinessException 拟定设置不合法，或尚无可用于预览的当前配置
      */
     private BusinessDayChangePreviewVO preview(String boundary, String zoneId, Instant now) {
-        if (boundary == null || !boundary.matches("([01][0-9]|2[0-3]):00")
-                || !ZoneId.getAvailableZoneIds().contains(zoneId)) {
+        if (boundary == null || !boundary.matches(WHOLE_HOUR)
+            || !ZoneId.getAvailableZoneIds().contains(zoneId)) {
             throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "请选择有效的业务时区与整点日界");
         }
         LocalDate today = businessDays.currentDate(now);
@@ -144,39 +150,19 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
 
         LocalDate effectiveDate = today.plusDays(1);
-        BusinessDayChangeDelayVO delay = new BusinessDayChangeDelayVO(null, null, BusinessDayChangeDelayReason.CURRENT_DAY_STARTED);
         LocalDate lastDate = businessDays.lastFixedDate();
-        if (lastDate != null && !lastDate.isBefore(effectiveDate)) {
-            effectiveDate = lastDate.plusDays(1);
-            String date = lastDate.toString();
-            List<BusinessDayFixingKind> kinds = new ArrayList<>();
-            if (drafts.exists(Wrappers.<Draft>query().eq("business_date", date))) {
-                kinds.add(BusinessDayFixingKind.DRAFT);
-            }
-            if (plans.exists(Wrappers.<DayPlan>query().eq("business_date", date))) {
-                kinds.add(BusinessDayFixingKind.FORMAL_PLAN);
-            }
-            if (segments.exists(Wrappers.<ExecutionSegment>query().eq("business_date", date))) {
-                kinds.add(BusinessDayFixingKind.EXECUTION_SEGMENT);
-            }
-            if (activities.exists(Wrappers.<UnplannedActivity>query().eq("business_date", date))) {
-                kinds.add(BusinessDayFixingKind.UNPLANNED_ACTIVITY);
-            }
-            if (passes.exists(Wrappers.<ReviewPass>query().eq("completion_business_date", date))) {
-                kinds.add(BusinessDayFixingKind.REVIEW_PASS);
-            }
-            delay = new BusinessDayChangeDelayVO(kinds, lastDate, BusinessDayChangeDelayReason.BUSINESS_DAY_FIXED);
-        }
+        LocalDate delayedFrom = lastDate != null && !lastDate.isBefore(effectiveDate) ? lastDate : null;
+        LocalDate candidate = delayedFrom == null ? effectiveDate : delayedFrom.plusDays(1);
+        BusinessDayChangeDelayVO delay = delay(delayedFrom);
 
         ProposedBusinessDayConfigVO proposed = new ProposedBusinessDayConfigVO(boundary, display(zoneId, now), zoneId);
         DayBoundarySetting row = new DayBoundarySetting();
         row.setId(0L);
         row.setBoundaryTime(boundary);
         row.setZoneId(zoneId);
-        LocalDate candidate = effectiveDate;
         row.setEffectiveFromDate(candidate.toString());
-        ArrayList<DayBoundarySetting> proposedSettings = new ArrayList<>(configs.stream().filter(config ->
-                config.getEffectiveFromDate().compareTo(candidate.toString()) < 0).toList());
+        ArrayList<DayBoundarySetting> proposedSettings = new ArrayList<>(configs.stream()
+            .filter(config -> config.getEffectiveFromDate().compareTo(candidate.toString()) < 0).toList());
         proposedSettings.add(row);
         BusinessDayIntervalVO transition = null;
         List<AffectedScheduleExceptionVO> affected = List.of();
@@ -187,7 +173,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 reasons.add(BusinessDayChangeBlockReason.INVALID_INTERVAL);
             }
             ScheduleService.ExceptionImpact evaluated = schedule.previewExceptions(candidate,
-                    date -> BusinessDayServiceImpl.calculated(date, proposedSettings));
+                date -> BusinessDayServiceImpl.calculated(date, proposedSettings));
             affected = evaluated.exceptions();
             exceptionBasis = evaluated.basis();
         } catch (BusinessException invalid) {
@@ -201,25 +187,50 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         boolean applicable = reasons.isEmpty();
         // 业务当前时刻仅用于派生日期，不参与预览依据。
         String basis = audit.previewBasis(UPDATE, List.of(
-                boundary,
-                zoneId,
-                current.getId(),
-                today,
-                candidate,
-                delay,
-                reasons,
-                exceptionBasis,
-                transition == null ? "" : transition));
+            boundary,
+            zoneId,
+            current.getId(),
+            today,
+            candidate,
+            delay,
+            reasons,
+            exceptionBasis,
+            transition == null ? "" : transition));
         return new BusinessDayChangePreviewVO(
-                affected, applicable, reasons, currentVO, delay, applicable ? candidate : null,
-                basis, proposed, applicable ? transition : null);
+            affected, applicable, reasons, currentVO, delay, applicable ? candidate : null,
+            basis, proposed, applicable ? transition : null);
+    }
+
+    private BusinessDayChangeDelayVO delay(LocalDate lastDate) {
+        if (lastDate == null) {
+            return new BusinessDayChangeDelayVO(null, null, BusinessDayChangeDelayReason.CURRENT_DAY_STARTED);
+        }
+        String date = lastDate.toString();
+        List<BusinessDayFixingKind> kinds = new ArrayList<>();
+        if (drafts.exists(Wrappers.<Draft>query().eq(BUSINESS_DATE_COLUMN, date))) {
+            kinds.add(BusinessDayFixingKind.DRAFT);
+        }
+        if (plans.exists(Wrappers.<DayPlan>query().eq(BUSINESS_DATE_COLUMN, date))) {
+            kinds.add(BusinessDayFixingKind.FORMAL_PLAN);
+        }
+        if (segments.exists(Wrappers.<ExecutionSegment>query().eq(BUSINESS_DATE_COLUMN, date))) {
+            kinds.add(BusinessDayFixingKind.EXECUTION_SEGMENT);
+        }
+        if (activities.exists(Wrappers.<UnplannedActivity>query().eq(BUSINESS_DATE_COLUMN, date))) {
+            kinds.add(BusinessDayFixingKind.UNPLANNED_ACTIVITY);
+        }
+        if (passes.exists(Wrappers.<ReviewPass>query().eq(COMPLETION_BUSINESS_DATE_COLUMN, date))) {
+            kinds.add(BusinessDayFixingKind.REVIEW_PASS);
+        }
+        return new BusinessDayChangeDelayVO(kinds, lastDate, BusinessDayChangeDelayReason.BUSINESS_DAY_FIXED);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = RuntimeException.class)
     public BusinessDaySettingsVO update(String key, UpdateBusinessDaySettingsDTO request) {
         Instant now = clock.instant();
-        AuditService.Replay<BusinessDaySettingsVO> replay = audit.replay(key, UPDATE, false, request, null, record -> read(false, now));
+        AuditService.Replay<BusinessDaySettingsVO> replay =
+            audit.replay(key, UPDATE, false, request, null, record -> read(false, now));
         if (replay != null) {
             return replay.body();
         }
@@ -227,19 +238,19 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         BusinessDayConfigVO scheduled = current.scheduled();
         if (scheduled != null) {
             throw new BusinessException(CONFLICT, BUSINESS_DAY_CHANGE_SCHEDULED, "已有待生效的业务日期设置",
-                    problem -> problem.setScheduledBusinessDayConfig(scheduled));
+                problem -> problem.setScheduledBusinessDayConfig(scheduled));
         }
         BusinessDayChangePreviewVO preview = preview(request.boundaryTime(), request.zoneId(), now);
         if (!preview.previewBasis().equals(request.previewBasis())) {
             throw new BusinessException(CONFLICT, PREVIEW_OUTDATED, "请重新预览业务日期设置");
         }
         if (!preview.applicable()) {
-            throw new BusinessException(UNPROCESSABLE_ENTITY, BUSINESS_DAY_CHANGE_INVALID, "无法应用业务日期设置",
-                    problem -> problem.setBusinessDayChangeBlockingReasons(preview.blockingReasons()));
+            throw new BusinessException(UNPROCESSABLE_CONTENT, BUSINESS_DAY_CHANGE_INVALID, "无法应用业务日期设置",
+                problem -> problem.setBusinessDayChangeBlockingReasons(preview.blockingReasons()));
         }
         long operation = audit.operation(UPDATE, false, now);
         long setting = insertSetting(preview.effectiveFromDate(), request.zoneId(),
-                request.boundaryTime(), operation, now);
+            request.boundaryTime(), operation, now);
         audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", setting, operation, now);
         return read(false, now);
     }
@@ -257,23 +268,24 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
 
     private static DayBoundarySetting scheduled(LocalDate date, List<DayBoundarySetting> configs) {
         return configs.stream().filter(config -> config.getEffectiveFromDate().compareTo(date.toString()) > 0)
-                .findFirst().orElse(null);
+            .findFirst().orElse(null);
     }
 
     private static BusinessDayIntervalVO interval(Day day) {
-        return new BusinessDayIntervalVO(day.date(), Math.toIntExact(Duration.between(day.start(), day.end()).toMinutes()),
-                day.end().atZone(day.zone()).toOffsetDateTime(), day.start().atZone(day.zone()).toOffsetDateTime());
+        return new BusinessDayIntervalVO(day.date(),
+            Math.toIntExact(Duration.between(day.start(), day.end()).toMinutes()),
+            day.end().atZone(day.zone()).toOffsetDateTime(), day.start().atZone(day.zone()).toOffsetDateTime());
     }
 
     private static BusinessDayConfigVO view(DayBoundarySetting row, Instant now) {
         return new BusinessDayConfigVO(row.getBoundaryTime(), LocalDate.parse(row.getEffectiveFromDate()),
-                display(row.getZoneId(), now), row.getZoneId());
+            display(row.getZoneId(), now), row.getZoneId());
     }
 
     private static String display(String id, Instant now) {
         ZoneId zone = ZoneId.of(id);
         String offset = zone.getRules().getOffset(now).getId();
         return "UTC" + (offset.equals("Z") ? "+00:00" : offset) + " · "
-                + zone.getDisplayName(TextStyle.FULL, Locale.SIMPLIFIED_CHINESE);
+            + zone.getDisplayName(TextStyle.FULL, Locale.SIMPLIFIED_CHINESE);
     }
 }

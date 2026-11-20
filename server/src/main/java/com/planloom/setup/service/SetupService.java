@@ -19,6 +19,7 @@ public interface SetupService {
      * @return 状态、进度及可用的失败详情
      */
     public SetupStateVO state();
+
     /**
      * 规范化路径并只读检查其内容与数据结构兼容性。
      *
@@ -27,6 +28,7 @@ public interface SetupService {
      * @throws com.planloom.common.exception.BusinessException 规划空间已启用或路径不合法
      */
     public SetupLocationCheckVO check(String input);
+
     /**
      * 重新检查位置并启动创建任务，相同参数的并发重试返回当前进度。
      *
@@ -35,6 +37,7 @@ public interface SetupService {
      * @throws com.planloom.common.exception.BusinessException 初始化已完成、参数无效、位置变化、另有任务运行或本地参数保存失败
      */
     public SetupStateVO start(StartSetupDTO request);
+
     /**
      * 复核选定位置，使用已保存的参数接续初始化或接入已完成的同版本空间。
      *
@@ -43,6 +46,7 @@ public interface SetupService {
      * @throws com.planloom.common.exception.BusinessException 位置不合法或不可接续、已有冲突任务、已完成初始化或接入失败
      */
     public SetupStateVO resume(String input);
+
     /**
      * 重新检查位置并接入已初始化且数据结构与应用相同的规划空间。
      *
@@ -51,6 +55,7 @@ public interface SetupService {
      * @throws com.planloom.common.exception.BusinessException 位置变化、结构不兼容、另有初始化任务、规划空间已启用或无法接入
      */
     public SetupStateVO useExisting(UseExistingPlanningSpaceDTO request);
+
     /**
      * 读取当前启用的规划空间与本地运行路径。
      *

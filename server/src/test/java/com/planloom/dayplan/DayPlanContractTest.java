@@ -16,8 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,14 +79,32 @@ class DayPlanContractTest {
      * 由 MCP 提交的不含计划项的初始草稿请求体。
      */
     private static final String AI_EMPTY = """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],"items":[]}
-            """;
+        {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],"items":[]}
+        """;
 
-    @TempDir static Path home;
-    @Autowired MockMvc mvc;
-    @Autowired JsonMapper json;
-    @Autowired SqlObservation queries;
-    @Autowired Environment environment;
+    /**
+     * 读取活动标签列表使用的请求路径。
+     */
+    private static final String ACTIVITY_TAGS = "/api/activity-tags";
+    /**
+     * 列表响应中保存条目的字段。
+     */
+    private static final String ITEMS = "items";
+    /**
+     * 发布、新增、移动和移除生成的计划版本数。
+     */
+    private static final int PLAN_HISTORY_VERSION_COUNT = 4;
+
+    @TempDir
+    static Path home;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JsonMapper json;
+    @Autowired
+    SqlObservation queries;
+    @Autowired
+    Environment environment;
     private Cookie csrf;
     private String bearer;
 
@@ -103,96 +122,73 @@ class DayPlanContractTest {
 
         Reply emptyDraft = write(put(DRAFT), "initial", AI_EMPTY, true);
         String rejectedId = emptyDraft.data().path("draftId").asString();
-        observations.add("initial draft: " + emptyDraft.status() + "/" + emptyDraft.data().path("draftVersion").asInt());
+        observations
+            .add("initial draft: " + emptyDraft.status() + "/" + emptyDraft.data().path("draftVersion").asInt());
         Reply rejected = write(post("/api/drafts/" + rejectedId + "/reject"), "reject",
-                "{\"baseDraftVersion\":0,\"reason\":\"请重新安排\"}", false);
+            "{\"baseDraftVersion\":0,\"reason\":\"请重新安排\"}", false);
         observations.add("reject: " + rejected.status() + "/" + rejected.data().path("status").asString());
 
         String tag = enableAndConfigure();
         String proposal = """
-                {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],
-                 "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
-                """.formatted(tag, range("10:00", "11:00"));
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],
+             "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
+            """.formatted(tag, range("10:00", "11:00"));
         Reply created = write(put(DRAFT), "replacement", proposal, true);
         String activeId = created.data().path("draftId").asString();
         observations.add("new draft: " + created.status() + "/" + created.data().path("draftVersion").asInt());
         Reply stale = write(post("/api/drafts/" + rejectedId + "/publish"), "stale", "{\"baseDraftVersion\":0}", false);
         JsonNode details = stale.body().path("draftChanged");
         observations.add("stale publish: " + stale.status() + "/" + stale.body().path("code").asString()
-                + " requested=" + rejectedId.equals(details.path("requestedDraftId").asString())
-                + " active=" + activeId.equals(details.path("currentDraftId").asString()));
+            + " requested=" + rejectedId.equals(details.path("requestedDraftId").asString())
+            + " active=" + activeId.equals(details.path("currentDraftId").asString()));
         String single = measureDraftRead();
         write(post("/api/drafts/" + activeId + "/items"), "append",
-                "{\"baseDraftVersion\":0,\"kind\":\"LIFE\",\"activityTagId\":\"" + tag + "\",\"timeRange\":"
-                        + range("08:00", "09:00") + "}", false);
+            "{\"baseDraftVersion\":0,\"kind\":\"LIFE\",\"activityTagId\":\"" + tag + "\",\"timeRange\":"
+                + range("08:00", "09:00") + "}",
+            false);
         String multiple = measureDraftRead();
         observations.add("draft aggregate growth: " + single + " -> " + multiple);
 
-        String draftItem = created.data().path("items").path(0).path("planItemId").asString();
+        String draftItem = created.data().path(ITEMS).path(0).path("planItemId").asString();
         String draftItemPath = "/api/drafts/" + activeId + "/items/" + draftItem;
         Reply edited = write(patch(draftItemPath), "web-edit",
-                "{\"baseDraftVersion\":0,\"timeRange\":" + range("10:15", "11:00") + "}", false);
+            "{\"baseDraftVersion\":0,\"timeRange\":" + range("10:15", "11:00") + "}", false);
         String aiEdit = """
-                {"draftId":"%s","baseDraftVersion":2,"aiSummary":null,"unscheduledTasks":[],
-                 "items":[{"planItemId":"%s","kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
-                """.formatted(activeId, draftItem, tag, range("10:30", "11:00"));
+            {"draftId":"%s","baseDraftVersion":2,"aiSummary":null,"unscheduledTasks":[],
+             "items":[{"planItemId":"%s","kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
+            """.formatted(activeId, draftItem, tag, range("10:30", "11:00"));
         Reply aiUpdated = write(put(DRAFT), "ai-update", aiEdit, true);
         Reply staleField = write(patch(draftItemPath), "web-conflict",
-                "{\"baseDraftVersion\":2,\"timeRange\":" + range("10:15", "11:15") + "}", false);
-        JsonNode diff = aiUpdated.data().path("items").path(0);
+            "{\"baseDraftVersion\":2,\"timeRange\":" + range("10:15", "11:15") + "}", false);
+        JsonNode diff = aiUpdated.data().path(ITEMS).path(0);
         observations.add("draft edits: " + edited.status() + "/" + aiUpdated.status() + "/" + staleField.status()
-                + " diff=" + diff.path("changes").path(0).path("sources").path(0).asString()
-                + " adjudication=" + diff.path("adjudications").path(0).path("outcome").asString()
-                + " conflict source=" + staleField.body().path("versionConflict").path("fields").path(0)
-                        .path("lastChange").path("channel").asString());
+            + " diff=" + diff.path("changes").path(0).path("sources").path(0).asString()
+            + " adjudication=" + diff.path("adjudications").path(0).path("outcome").asString()
+            + " conflict source=" + staleField.body().path("versionConflict").path("fields").path(0)
+                .path("lastChange").path("channel").asString());
         String publishPath = "/api/drafts/" + activeId + "/publish";
         Reply published = write(post(publishPath), "publish", "{\"baseDraftVersion\":3}", false);
         Reply replayed = write(post(publishPath), "publish", "{\"baseDraftVersion\":3}", false);
         observations.add("published: " + published.status() + "/" + replayed.status()
-                + " version=" + replayed.data().path("versionNo").asInt() + " items=" + replayed.data().path("itemCount").asInt());
+            + " version=" + replayed.data().path("versionNo").asInt() + " items="
+            + replayed.data().path("itemCount").asInt());
 
-        JsonNode preview = write(post("/api/settings/business-day/preview"), "preview-day",
-                "{\"boundaryTime\":\"05:00\",\"zoneId\":\"UTC\"}", false).data();
-        observations.add("fixed by: " + preview.path("delay").path("fixedBy"));
-        JsonNode plan = read(get(DAY)).data();
-        JsonNode item = plan.path("items").path(0);
-        String itemId = item.path("planItemId").asString();
-        observations.add("published item: " + item.path("title").asString() + "/" + item.path("execution").path("status").asString());
-        String itemPath = "/api/plan-items/" + itemId;
-        Reply moved = write(patch(itemPath), "move", "{\"basePlanVersion\":0,\"timeRange\":" + range("11:00", "12:00") + "}", false);
-        Reply noop = write(patch(itemPath), "noop", "{\"basePlanVersion\":1,\"timeRange\":" + range("11:00", "12:00") + "}", false);
-        Reply conflict = write(patch(itemPath), "concurrent", "{\"basePlanVersion\":0,\"timeRange\":" + range("12:00", "13:00") + "}", false);
-        JsonNode field = conflict.body().path("versionConflict").path("fields").path(0);
-        observations.add("plan writes: " + moved.status() + "/" + noop.status() + "/" + conflict.status()
-                + " field=" + field.path("field").asString() + "/" + field.path("lastChange").path("channel").asString());
-
-        clock(caseHome(), "2026-11-21T12:00:00Z");
-        Reply frozen = write(patch(itemPath), "frozen", "{\"basePlanVersion\":1,\"timeRange\":" + range("12:00", "13:00") + "}", false);
-        JsonNode versions = read(get(DAY + "/plan-versions")).data();
-        JsonNode latest = versions.path("items").path(0);
-        JsonNode first = versions.path("items").path(1);
-        observations.add("frozen: " + frozen.status() + "/" + frozen.body().path("code").asString()
-                + " total=" + versions.path("total").asInt() + " final=" + latest.path("isFinal").asBoolean()
-                + " change=" + latest.path("changes").path(0).path("kind").asString()
-                + " first=" + first.path("origin").asString());
-        JsonNode history = read(get(DAY + "/draft-revisions")).data();
-        observations.add("draft history: " + history.path("total").asInt() + " rejected="
-                + history.path("items").path(1).path("draft").path("rejectedReason").asString());
+        observePublishedPlanAndHistory(observations);
 
         assertThat(String.join("\n", observations) + "\n").isEqualTo("""
-                initial draft: 201/0
-                reject: 200/REJECTED
-                new draft: 201/0
-                stale publish: 409/DRAFT_CHANGED requested=true active=true
-                draft aggregate growth: items=1 queries=8 -> items=2 queries=8
-                draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
-                published: 201/201 version=1 items=1
-                fixed by: ["DRAFT","FORMAL_PLAN"]
-                published item: 生活时段/NOT_STARTED
-                plan writes: 200/200/409 field=timeRange/WEB
-                frozen: 409/PLAN_LAYER_FROZEN total=2 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
-                draft history: 2 rejected=请重新安排
-                """);
+            initial draft: 201/0
+            reject: 200/REJECTED
+            new draft: 201/0
+            stale publish: 409/DRAFT_CHANGED requested=true active=true
+            draft aggregate growth: items=1 queries=8 -> items=2 queries=8
+            draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
+            published: 201/201 version=1 items=1
+            fixed by: ["DRAFT","FORMAL_PLAN"]
+            published item: 生活时段/NOT_STARTED
+            plan writes: 200/200/409 field=timeRange/WEB
+            frozen: 409/PLAN_LAYER_FROZEN total=2 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
+            draft history: 2 rejected=请重新安排
+            """);
     }
 
     @Test
@@ -204,21 +200,22 @@ class DayPlanContractTest {
 
         String freeTag = tagId("FREE");
         JsonNode exception = write(post("/api/schedule/exceptions"), "replace-effective-schedule", """
-                {"businessDate":"2026-11-20","slots":[{"start":null,"end":null,
-                  "activityTagId":"%s","fixedOccupied":false}]}
-                """.formatted(freeTag), false).data();
+            {"businessDate":"2026-11-20","slots":[{"start":null,"end":null,
+              "activityTagId":"%s","fixedOccupied":false}]}
+            """.formatted(freeTag), false).data();
         Reply guard = write(post(publishPath), "schedule-conflict", input, false);
         List<Long> initialFacts = publishFacts();
         String exceptionPath = "/api/schedule/exceptions/" + exception.path("exceptionId").asString();
         send(delete(exceptionPath).param("baseVersion", exception.path("version").asString())
-                .header("Idempotency-Key", "restore-effective-schedule").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+            .header("Idempotency-Key", "restore-effective-schedule").cookie(csrf)
+            .header("X-XSRF-TOKEN", csrf.getValue()));
 
         Reply failed;
         try (Connection connection = workspaceConnection(); Statement statement = connection.createStatement()) {
             statement.execute("""
-                    CREATE TRIGGER test_abort_publish BEFORE INSERT ON plan_version_item
-                    BEGIN SELECT RAISE(ABORT, 'TEST_ABORT_PUBLISH'); END
-                    """);
+                CREATE TRIGGER test_abort_publish BEFORE INSERT ON plan_version_item
+                BEGIN SELECT RAISE(ABORT, 'TEST_ABORT_PUBLISH'); END
+                """);
             try {
                 failed = write(post(publishPath), "publish", input, false);
             } finally {
@@ -230,7 +227,9 @@ class DayPlanContractTest {
 
         List<Reply> concurrent;
         CyclicBarrier start = new CyclicBarrier(2);
-        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+        try (ExecutorService threads =
+            new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(),
+                Thread.ofPlatform().name("publish-race-", 0).factory())) {
             Future<Reply> first = threads.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
                 return write(post(publishPath), "publish", input, false);
@@ -242,17 +241,17 @@ class DayPlanContractTest {
             concurrent = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
         }
 
-        JsonNode history = read(get(DAY + "/draft-revisions")).data().path("items").path(0);
+        JsonNode history = read(get(DAY + "/draft-revisions")).data().path(ITEMS).path(0);
         assertThat(String.join("\n",
-                "latest schedule: " + guard.status() + "/" + guard.body().path("code").asString() + " rows=" + initialFacts,
-                "failed: " + failed.status() + "/" + failed.body().path("code").asString(),
-                "active after failure: " + draftId.equals(draftAfterFailure.path("draftId").asString())
-                        + "/" + draftAfterFailure.path("draftVersion").asInt(),
-                "publication rows after failure: " + failedRows,
-                "concurrent: " + concurrent.stream().map(Reply::status).toList()
-                        + " versions=" + concurrent.stream().map(reply -> reply.data().path("versionNo").asInt()).toList(),
-                "publication rows after retry: " + publishFacts(),
-                "draft status: " + history.path("draft").path("status").asString()) + "\n").isEqualTo("""
+            "latest schedule: " + guard.status() + "/" + guard.body().path("code").asString() + " rows=" + initialFacts,
+            "failed: " + failed.status() + "/" + failed.body().path("code").asString(),
+            "active after failure: " + draftId.equals(draftAfterFailure.path("draftId").asString())
+                + "/" + draftAfterFailure.path("draftVersion").asInt(),
+            "publication rows after failure: " + failedRows,
+            "concurrent: " + concurrent.stream().map(Reply::status).toList()
+                + " versions=" + concurrent.stream().map(reply -> reply.data().path("versionNo").asInt()).toList(),
+            "publication rows after retry: " + publishFacts(),
+            "draft status: " + history.path("draft").path("status").asString()) + "\n").isEqualTo("""
                 latest schedule: 409/SCHEDULING_CONFLICTS_UNRESOLVED rows=[0, 0, 0, 0, 0, 0]
                 failed: 500/INTERNAL_ERROR
                 active after failure: true/0
@@ -268,77 +267,51 @@ class DayPlanContractTest {
         String tag = enableAndConfigure();
         JsonNode draft = lifeDraft(tag);
         String draftId = draft.path("draftId").asString();
-        String item = draft.path("items").path(0).path("planItemId").asString();
+        String item = draft.path(ITEMS).path(0).path("planItemId").asString();
         String itemPath = "/api/plan-items/" + item;
         write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
 
         Reply renamed = write(post("/api/schedule/exceptions"), "rename-schedule", """
-                {"businessDate":"2026-11-20","slots":[{"start":null,"end":null,
-                 "activityTagId":"%s","activityName":"例外新名称","fixedOccupied":false}]}
-                """.formatted(tag), false);
+            {"businessDate":"2026-11-20","slots":[{"start":null,"end":null,
+             "activityTagId":"%s","activityName":"例外新名称","fixedOccupied":false}]}
+            """.formatted(tag), false);
         String singleRead = measurePlanRead();
         Reply newItem = write(post(DAY + "/plan-items"), "new-plan-item", """
-                {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
-                """.formatted(tag, range("08:00", "09:00")), false);
+            {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+            """.formatted(tag, range("08:00", "09:00")), false);
         String multipleRead = measurePlanRead();
         assertThat(singleRead + " -> " + multipleRead).isEqualTo("1/2/1 -> 2/2/1");
         Reply moved = write(patch(itemPath), "move-original", """
-                {"basePlanVersion":0,"timeRange":%s}
-                """.formatted(range("11:00", "12:00")), false);
+            {"basePlanVersion":0,"timeRange":%s}
+            """.formatted(range("11:00", "12:00")), false);
 
         Reply note = write(patch(itemPath + "/execution"), "execution-note",
-                "{\"baseVersion\":0,\"note\":\"保留原记录\"}", false);
+            "{\"baseVersion\":0,\"note\":\"保留原记录\"}", false);
         Reply refused = send(delete(itemPath).param("basePlanVersion", "2")
-                .header("Idempotency-Key", "refused-remove").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+            .header("Idempotency-Key", "refused-remove").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
         Reply voided = write(post(itemPath + "/execution/note/void"), "void-note", "{\"baseVersion\":1}", false);
         Reply removed = send(delete(itemPath).param("basePlanVersion", "2")
-                .header("Idempotency-Key", "allowed-remove").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+            .header("Idempotency-Key", "allowed-remove").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
         JsonNode history = read(get(DAY + "/plan-versions")).data();
-        JsonNode latest = history.path("items").path(0);
+        JsonNode latest = history.path(ITEMS).path(0);
         JsonNode removedChange = latest.path("changes").path(0);
-        JsonNode first = history.path("items").path(3);
+        JsonNode first = history.path(ITEMS).path(3);
         JsonNode current = read(get(DAY)).data();
-        String retainedNote;
-        try (Connection connection = workspaceConnection();
-             PreparedStatement statement = connection.prepareStatement("""
-                     SELECT e.note, e.note_voided_at FROM plan_item_execution e
-                     JOIN plan_item i ON i.id = e.plan_item_id WHERE i.id = ?
-                     """)) {
-            statement.setLong(1, Long.parseLong(item));
-            try (ResultSet rows = statement.executeQuery()) {
-                retainedNote = rows.next() ? rows.getString(1) + "/" + (rows.getObject(2) != null) : "missing";
-            }
-        }
+        String retainedNote = retainedExecutionNote(item);
 
-        ArrayList<String> pageAnchors = new ArrayList<>();
-        ArrayList<Integer> counts = new ArrayList<>();
-        String next = null;
-        for (int number = 4; number > 0; number--) {
-            MockHttpServletRequestBuilder request = get(DAY + "/plan-versions").param("limit", "1");
-            if (next != null) {
-                request.param("before", next);
-            }
-            JsonNode page = read(request).data();
-            JsonNode entry = page.path("items").path(0);
-            pageAnchors.add(entry.path("versionNo").asInt() + ":"
-                    + entry.path("changes").path(0).path("kind").asString(entry.path("origin").asString()));
-            counts.add(page.path("total").asInt());
-            next = page.path("nextCursor").asString(null);
-        }
-        assertThat(pageAnchors + " totals=" + counts + " finalCursor=" + next).isEqualTo(
-                "[4:REMOVED, 3:MOVED, 2:ADDED, 1:PUBLISHED_FROM_DRAFT] totals=[4, 4, 4, 4] finalCursor=null");
+        assertVersionPagination();
 
         assertThat(String.join("\n",
-                "schedule rename: " + renamed.status(),
-                "new title: " + newItem.status() + "/" + newItem.data().path("title").asString(),
-                "moved original: " + moved.status() + "/" + moved.data().path("title").asString(),
-                "note: " + note.status() + " planVersion=" + note.data().path("planVersion").asInt(),
-                "remove with facts: " + refused.status() + "/" + refused.body().path("executionFacts").path(0).asString(),
-                "void then remove: " + voided.status() + "/" + removed.status() + " items=" + current.path("items").size(),
-                "versions: " + history.path("total").asInt() + " latest=" + removedChange.path("kind").asString()
-                        + "/" + removedChange.path("inCurrentPlan").asBoolean()
-                        + " initial title=" + first.path("items").path(0).path("title").asString(),
-                "retained execution: " + retainedNote) + "\n").isEqualTo("""
+            "schedule rename: " + renamed.status(),
+            "new title: " + newItem.status() + "/" + newItem.data().path("title").asString(),
+            "moved original: " + moved.status() + "/" + moved.data().path("title").asString(),
+            "note: " + note.status() + " planVersion=" + note.data().path("planVersion").asInt(),
+            "remove with facts: " + refused.status() + "/" + refused.body().path("executionFacts").path(0).asString(),
+            "void then remove: " + voided.status() + "/" + removed.status() + " items=" + current.path(ITEMS).size(),
+            "versions: " + history.path("total").asInt() + " latest=" + removedChange.path("kind").asString()
+                + "/" + removedChange.path("inCurrentPlan").asBoolean()
+                + " initial title=" + first.path(ITEMS).path(0).path("title").asString(),
+            "retained execution: " + retainedNote) + "\n").isEqualTo("""
                 schedule rename: 201
                 new title: 201/例外新名称
                 moved original: 200/生活时段
@@ -354,92 +327,33 @@ class DayPlanContractTest {
     void lifeExecutionPersistsAcrossBusinessDaysWithoutChangingPlanVersion() throws Exception {
         JsonNode draft = lifeDraft(enableAndConfigure());
         Reply published = write(post("/api/drafts/" + draft.path("draftId").asString() + "/publish"),
-                "life-publish", "{\"baseDraftVersion\":0}", false);
-        String itemId = read(get(DAY)).data().path("items").path(0).path("planItemId").asString();
+            "life-publish", "{\"baseDraftVersion\":0}", false);
+        String itemId = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         String item = "/api/plan-items/" + itemId;
-        Reply futureNote = write(patch(item + "/execution"), "future-note",
-                "{\"baseVersion\":0,\"note\":\"未来备注\"}", false);
-        Reply illegalPatch = write(patch(item + "/execution"), "illegal-status-patch",
-                "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
-        Reply futureStatus = write(post(item + "/execution/status"), "future-status",
-                "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
-        Reply futureStart = write(post(item + "/timer"), "future-start", "{\"baseVersion\":1}", false);
-
-        clock(caseHome(), "2026-11-20T10:00:00Z");
-        JsonNode atStart = read(get(DAY)).data().path("items").path(0);
-        Reply started = write(post(item + "/timer"), "life-start", "{\"baseVersion\":1}", false);
-        String runningId = started.data().path("segmentId").asString();
-        Reply inconsistent = write(post(item + "/execution/status"), "inconsistent",
-                "{\"baseVersion\":2,\"status\":\"NOT_STARTED\"}", false);
-        clock(caseHome(), "2026-11-20T10:01:00Z");
-        Reply completionUnbound = write(post(item + "/execution/status"), "complete-unbound",
-                "{\"baseVersion\":2,\"status\":\"COMPLETED\"}", false);
-        Reply completed = write(post(item + "/execution/status"), "complete-bound", """
-                {"baseVersion":2,"status":"COMPLETED","stopRunningSegmentId":"%s"}
-                """.formatted(runningId), false);
-        Reply mustResume = write(post(item + "/timer"), "no-resume", "{\"baseVersion\":3}", false);
-        Reply resumed = write(post(item + "/timer"), "resume", "{\"baseVersion\":3,\"resumeExecution\":true}", false);
-        String resumedId = resumed.data().path("segmentId").asString();
-
-        clock(caseHome(), "2026-11-21T05:00:00Z");
-        JsonNode nextDay = read(get("/api/days/2026-11-21")).data();
-        JsonNode activePastItem = read(get(DAY)).data().path("items").path(0);
-        Reply stopped = write(post("/api/execution-segments/" + resumedId + "/stop"), "late-stop", """
-                {"baseVersion":0,"endedAt":{"local":"2026-11-20T10:10"}}
-                """, false);
-        JsonNode finalDay = read(get(DAY)).data();
-        JsonNode execution = finalDay.path("items").path(0).path("execution");
-        String previousSegment = "/api/execution-segments/" + runningId;
-        String resumedSegment = "/api/execution-segments/" + resumedId;
-        write(post(previousSegment + "/void"), "void-first", "{\"baseVersion\":1}", false);
-        write(post(resumedSegment + "/void"), "void-resumed", "{\"baseVersion\":1}", false);
-        Reply reset = write(post(item + "/execution/status"), "reset",
-                "{\"baseVersion\":4,\"status\":\"NOT_STARTED\"}", false);
-        Reply restored = write(post(resumedSegment + "/restore"), "restore-resumed", "{\"baseVersion\":2}", false);
-        JsonNode restoredDay = read(get(DAY)).data();
-        JsonNode afterRestore = restoredDay.path("items").path(0).path("execution");
         LinkedHashMap<String, Object> expectation = new LinkedHashMap<>();
         expectation.put("published", published.status());
-        expectation.put("futureNote", List.of(futureNote.status(), futureNote.data().path("execution").path("note").path("text").asString()));
-        expectation.put("illegalPatch", List.of(illegalPatch.status(), illegalPatch.body().path("code").asString()));
-        expectation.put("futureStatus", List.of(futureStatus.status(), futureStatus.body().path("code").asString()));
-        expectation.put("futureStart", List.of(futureStart.status(), futureStart.body().path("code").asString()));
-        expectation.put("atPlannedStart", List.of(atStart.path("execution").path("status").asString(), atStart.path("hints").path("reachedPlannedTime").asBoolean()));
-        expectation.put("started", started.status());
-        expectation.put("inconsistent", List.of(inconsistent.status(), inconsistent.body().path("code").asString()));
-        expectation.put("completionUnbound", List.of(completionUnbound.status(), completionUnbound.body().path("code").asString()));
-        expectation.put("completed", List.of(completed.status(), completed.data().path("execution").path("status").asString()));
-        expectation.put("requiresResume", List.of(mustResume.status(), mustResume.body().path("code").asString()));
-        expectation.put("resume", resumed.status());
-        expectation.put("liveOverrun", List.of(activePastItem.path("hints").path("overPlannedDuration").asBoolean(),
-                activePastItem.path("execution").path("actualSeconds").asInt()));
-        expectation.put("crossDay", List.of(nextDay.path("runningTimer").path("segmentId").asString().equals(resumedId),
-                nextDay.path("runningTimer").path("businessDate").asString(), stopped.status()));
-        expectation.put("final", List.of(execution.path("status").asString(), execution.path("actualSeconds").asInt(),
-                finalDay.path("formalPlan").path("versionNo").asInt(), finalDay.path("runningTimer").isMissingNode()));
-        expectation.put("restoredAfterReset", List.of(reset.status(), restored.status(), afterRestore.path("status").asString(),
-                afterRestore.path("version").asInt(), afterRestore.path("actualSeconds").asInt(),
-                restoredDay.path("formalPlan").path("versionNo").asInt()));
+        TimerSegments timers = observeExecutionThroughResume(item, expectation);
+        observeExecutionAfterBusinessDay(item, timers, expectation);
         assertThat(json.readTree(json.writeValueAsString(expectation))).isEqualTo(json.readTree("""
-                {
-                  "published":201,
-                  "futureNote":[200,"未来备注"],
-                  "illegalPatch":[400,"VALIDATION_FAILED"],
-                  "futureStatus":[422,"DATE_NOT_OPEN"],
-                  "futureStart":[422,"START_OUTSIDE_BUSINESS_DATE"],
-                  "atPlannedStart":["NOT_STARTED",true],
-                  "started":201,
-                  "inconsistent":[409,"EXECUTION_STATUS_INCONSISTENT"],
-                  "completionUnbound":[409,"TIMER_RUNNING"],
-                  "completed":[200,"COMPLETED"],
-                  "requiresResume":[409,"EXECUTION_NOT_RESUMED"],
-                  "resume":201,
-                  "liveOverrun":[true,60],
-                  "crossDay":[true,"2026-11-20",200],
-                  "final":["IN_PROGRESS",600,1,true],
-                  "restoredAfterReset":[200,200,"IN_PROGRESS",6,540,1]
-                }
-                """));
+            {
+              "published":201,
+              "futureNote":[200,"未来备注"],
+              "illegalPatch":[400,"VALIDATION_FAILED"],
+              "futureStatus":[422,"DATE_NOT_OPEN"],
+              "futureStart":[422,"START_OUTSIDE_BUSINESS_DATE"],
+              "atPlannedStart":["NOT_STARTED",true],
+              "started":201,
+              "inconsistent":[409,"EXECUTION_STATUS_INCONSISTENT"],
+              "completionUnbound":[409,"TIMER_RUNNING"],
+              "completed":[200,"COMPLETED"],
+              "requiresResume":[409,"EXECUTION_NOT_RESUMED"],
+              "resume":201,
+              "liveOverrun":[true,60],
+              "crossDay":[true,"2026-11-20",200],
+              "final":["IN_PROGRESS",600,1,true],
+              "restoredAfterReset":[200,200,"IN_PROGRESS",6,540,1]
+            }
+            """));
     }
 
     @Test
@@ -447,15 +361,15 @@ class DayPlanContractTest {
         String tag = enableAndConfigure();
         JsonNode draft = lifeDraft(tag);
         String draftPath = "/api/drafts/" + draft.path("draftId").asString();
-        JsonNode draftItem = draft.path("items").path(0);
+        JsonNode draftItem = draft.path(ITEMS).path(0);
         String draftItemPath = draftPath + "/items/" + draftItem.path("planItemId").asString();
         String draftRange = range("10:15", "11:00");
         Reply draftNull = write(patch(draftItemPath), "draft-null",
-                """
+            """
                 {"baseDraftVersion":0,"timeRange":%s,"activityTagId":null}
                 """.formatted(draftRange), false);
         Reply draftOmitted = write(patch(draftItemPath), "draft-omitted",
-                """
+            """
                 {"baseDraftVersion":0,"timeRange":%s}
                 """.formatted(draftRange), false);
         write(post(draftPath + "/publish"), "patch-publish", "{\"baseDraftVersion\":1}", false);
@@ -467,42 +381,43 @@ class DayPlanContractTest {
         write(patch(executionPath), "note-set", "{\"baseVersion\":0,\"note\":\"当前备注\"}", false);
         Reply executionOmitted = write(patch(executionPath), "execution-omitted", "{\"baseVersion\":1}", false);
         Reply executionNull = write(patch(executionPath), "execution-null",
-                "{\"baseVersion\":1,\"note\":null}", false);
+            "{\"baseVersion\":1,\"note\":null}", false);
 
         String activities = "/api/days/2026-11-19/unplanned-activities";
         JsonNode activity = write(post(activities), "patch-activity", """
-                {"name":"计划外","activityTagId":"%s","note":"活动备注","timeRange":{
-                  "start":{"local":"2026-11-19T09:00"},"end":{"local":"2026-11-19T10:00"}}}
-                """.formatted(tag), false).data();
+            {"name":"计划外","activityTagId":"%s","note":"活动备注","timeRange":{
+              "start":{"local":"2026-11-19T09:00"},"end":{"local":"2026-11-19T10:00"}}}
+            """.formatted(tag), false).data();
         String activityPath = "/api/unplanned-activities/" + activity.path("unplannedActivityId").asString();
         Reply activityOmitted = write(patch(activityPath), "activity-omitted",
-                "{\"baseVersion\":0,\"name\":\"更改活动\"}", false);
+            "{\"baseVersion\":0,\"name\":\"更改活动\"}", false);
         Reply activityNull = write(patch(activityPath), "activity-null",
-                "{\"baseVersion\":1,\"note\":null}", false);
+            "{\"baseVersion\":1,\"note\":null}", false);
         Reply invalidReview = write(patch(activityPath), "activity-invalid-review",
-                "{\"baseVersion\":2,\"review\":{\"reviewSequenceId\":\"bogus\",\"round\":1}}", false);
+            "{\"baseVersion\":2,\"review\":{\"reviewSequenceId\":\"bogus\",\"round\":1}}", false);
 
-        String segmentPath = "/api/execution-segments/" + activity.path("segments").path(0).path("segmentId").asString();
+        String segmentPath =
+            "/api/execution-segments/" + activity.path("segments").path(0).path("segmentId").asString();
         Reply segmentOmitted = write(patch(segmentPath), "segment-omitted", "{\"baseVersion\":0}", false);
         Reply segmentNull = write(patch(segmentPath), "segment-null", "{\"baseVersion\":0,\"timeRange\":null}", false);
 
-        JsonNode revisedItem = draftOmitted.data().path("items").path(0);
+        JsonNode revisedItem = draftOmitted.data().path(ITEMS).path(0);
         assertThat(String.join("\n",
-                "draft null: " + patchError(draftNull),
-                "draft omitted: " + draftOmitted.status() + "/"
-                        + revisedItem.path("activityTag").path("activityTagId")
-                                .equals(draftItem.path("activityTag").path("activityTagId")),
-                "plan omitted: " + patchError(planOmitted),
-                "plan null: " + patchError(planNull),
-                "execution omitted: " + patchError(executionOmitted),
-                "execution null: " + executionNull.status() + "/"
-                        + executionNull.data().path("execution").path("note").isMissingNode(),
-                "activity omitted: " + activityOmitted.status() + "/"
-                        + activityOmitted.data().path("note").path("text").asString(),
-                "activity null: " + activityNull.status() + "/" + activityNull.data().path("note").isMissingNode(),
-                "nested validation: " + patchError(invalidReview),
-                "segment omitted: " + patchError(segmentOmitted),
-                "segment null: " + patchError(segmentNull)) + "\n").isEqualTo("""
+            "draft null: " + patchError(draftNull),
+            "draft omitted: " + draftOmitted.status() + "/"
+                + revisedItem.path("activityTag").path("activityTagId")
+                    .equals(draftItem.path("activityTag").path("activityTagId")),
+            "plan omitted: " + patchError(planOmitted),
+            "plan null: " + patchError(planNull),
+            "execution omitted: " + patchError(executionOmitted),
+            "execution null: " + executionNull.status() + "/"
+                + executionNull.data().path("execution").path("note").isMissingNode(),
+            "activity omitted: " + activityOmitted.status() + "/"
+                + activityOmitted.data().path("note").path("text").asString(),
+            "activity null: " + activityNull.status() + "/" + activityNull.data().path("note").isMissingNode(),
+            "nested validation: " + patchError(invalidReview),
+            "segment omitted: " + patchError(segmentOmitted),
+            "segment null: " + patchError(segmentNull)) + "\n").isEqualTo("""
                 draft null: 400/VALIDATION_FAILED/activityTagId/不允许为 null
                 draft omitted: 200/true
                 plan omitted: 400/VALIDATION_FAILED/timeRange/字段不合法
@@ -517,14 +432,158 @@ class DayPlanContractTest {
                 """);
     }
 
+    private void observePublishedPlanAndHistory(List<String> observations) throws Exception {
+        JsonNode preview = write(post("/api/settings/business-day/preview"), "preview-day",
+            "{\"boundaryTime\":\"05:00\",\"zoneId\":\"UTC\"}", false).data();
+        observations.add("fixed by: " + preview.path("delay").path("fixedBy"));
+        JsonNode plan = read(get(DAY)).data();
+        JsonNode item = plan.path(ITEMS).path(0);
+        String itemId = item.path("planItemId").asString();
+        observations.add("published item: " + item.path("title").asString() + "/"
+            + item.path("execution").path("status").asString());
+        String itemPath = "/api/plan-items/" + itemId;
+        Reply moved = write(patch(itemPath), "move",
+            "{\"basePlanVersion\":0,\"timeRange\":" + range("11:00", "12:00") + "}", false);
+        Reply noop = write(patch(itemPath), "noop",
+            "{\"basePlanVersion\":1,\"timeRange\":" + range("11:00", "12:00") + "}", false);
+        Reply conflict = write(patch(itemPath), "concurrent",
+            "{\"basePlanVersion\":0,\"timeRange\":" + range("12:00", "13:00") + "}", false);
+        JsonNode field = conflict.body().path("versionConflict").path("fields").path(0);
+        observations.add("plan writes: " + moved.status() + "/" + noop.status() + "/" + conflict.status()
+            + " field=" + field.path("field").asString() + "/" + field.path("lastChange").path("channel").asString());
+
+        clock(caseHome(), "2026-11-21T12:00:00Z");
+        Reply frozen = write(patch(itemPath), "frozen",
+            "{\"basePlanVersion\":1,\"timeRange\":" + range("12:00", "13:00") + "}", false);
+        JsonNode versions = read(get(DAY + "/plan-versions")).data();
+        JsonNode latest = versions.path(ITEMS).path(0);
+        JsonNode first = versions.path(ITEMS).path(1);
+        observations.add("frozen: " + frozen.status() + "/" + frozen.body().path("code").asString()
+            + " total=" + versions.path("total").asInt() + " final=" + latest.path("isFinal").asBoolean()
+            + " change=" + latest.path("changes").path(0).path("kind").asString()
+            + " first=" + first.path("origin").asString());
+        JsonNode history = read(get(DAY + "/draft-revisions")).data();
+        observations.add("draft history: " + history.path("total").asInt() + " rejected="
+            + history.path(ITEMS).path(1).path("draft").path("rejectedReason").asString());
+    }
+
+    private String retainedExecutionNote(String item) throws Exception {
+        try (Connection connection = workspaceConnection();
+            PreparedStatement statement = connection.prepareStatement("""
+                SELECT e.note, e.note_voided_at FROM plan_item_execution e
+                JOIN plan_item i ON i.id = e.plan_item_id WHERE i.id = ?
+                """)) {
+            statement.setLong(1, Long.parseLong(item));
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? rows.getString(1) + "/" + (rows.getObject(2) != null) : "missing";
+            }
+        }
+    }
+
+    private void assertVersionPagination() throws Exception {
+        ArrayList<String> pageAnchors = new ArrayList<>();
+        ArrayList<Integer> counts = new ArrayList<>();
+        String next = null;
+        for (int number = PLAN_HISTORY_VERSION_COUNT; number > 0; number--) {
+            MockHttpServletRequestBuilder request = get(DAY + "/plan-versions").param("limit", "1");
+            if (next != null) {
+                request.param("before", next);
+            }
+            JsonNode page = read(request).data();
+            JsonNode entry = page.path(ITEMS).path(0);
+            pageAnchors.add(entry.path("versionNo").asInt() + ":"
+                + entry.path("changes").path(0).path("kind").asString(entry.path("origin").asString()));
+            counts.add(page.path("total").asInt());
+            next = page.path("nextCursor").asString(null);
+        }
+        assertThat(pageAnchors + " totals=" + counts + " finalCursor=" + next).isEqualTo(
+            "[4:REMOVED, 3:MOVED, 2:ADDED, 1:PUBLISHED_FROM_DRAFT] totals=[4, 4, 4, 4] finalCursor=null");
+    }
+
+    private TimerSegments observeExecutionThroughResume(String item, Map<String, Object> expectation) throws Exception {
+        Reply futureNote = write(patch(item + "/execution"), "future-note",
+            "{\"baseVersion\":0,\"note\":\"未来备注\"}", false);
+        Reply illegalPatch = write(patch(item + "/execution"), "illegal-status-patch",
+            "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
+        Reply futureStatus = write(post(item + "/execution/status"), "future-status",
+            "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
+        Reply futureStart = write(post(item + "/timer"), "future-start", "{\"baseVersion\":1}", false);
+
+        clock(caseHome(), "2026-11-20T10:00:00Z");
+        JsonNode atStart = read(get(DAY)).data().path("items").path(0);
+        Reply started = write(post(item + "/timer"), "life-start", "{\"baseVersion\":1}", false);
+        String runningId = started.data().path("segmentId").asString();
+        Reply inconsistent = write(post(item + "/execution/status"), "inconsistent",
+            "{\"baseVersion\":2,\"status\":\"NOT_STARTED\"}", false);
+        clock(caseHome(), "2026-11-20T10:01:00Z");
+        Reply completionUnbound = write(post(item + "/execution/status"), "complete-unbound",
+            "{\"baseVersion\":2,\"status\":\"COMPLETED\"}", false);
+        Reply completed = write(post(item + "/execution/status"), "complete-bound", """
+            {"baseVersion":2,"status":"COMPLETED","stopRunningSegmentId":"%s"}
+            """.formatted(runningId), false);
+        Reply mustResume = write(post(item + "/timer"), "no-resume", "{\"baseVersion\":3}", false);
+        Reply resumed = write(post(item + "/timer"), "resume", "{\"baseVersion\":3,\"resumeExecution\":true}", false);
+
+        expectation.put("futureNote",
+            List.of(futureNote.status(), futureNote.data().path("execution").path("note").path("text").asString()));
+        expectation.put("illegalPatch", List.of(illegalPatch.status(), illegalPatch.body().path("code").asString()));
+        expectation.put("futureStatus", List.of(futureStatus.status(), futureStatus.body().path("code").asString()));
+        expectation.put("futureStart", List.of(futureStart.status(), futureStart.body().path("code").asString()));
+        expectation.put("atPlannedStart", List.of(atStart.path("execution").path("status").asString(),
+            atStart.path("hints").path("reachedPlannedTime").asBoolean()));
+        expectation.put("started", started.status());
+        expectation.put("inconsistent", List.of(inconsistent.status(), inconsistent.body().path("code").asString()));
+        expectation.put("completionUnbound",
+            List.of(completionUnbound.status(), completionUnbound.body().path("code").asString()));
+        expectation.put("completed",
+            List.of(completed.status(), completed.data().path("execution").path("status").asString()));
+        expectation.put("requiresResume", List.of(mustResume.status(), mustResume.body().path("code").asString()));
+        expectation.put("resume", resumed.status());
+        return new TimerSegments(runningId, resumed.data().path("segmentId").asString());
+    }
+
+    private void observeExecutionAfterBusinessDay(String item, TimerSegments timers, Map<String, Object> expectation)
+        throws Exception {
+        String runningId = timers.initial();
+        String resumedId = timers.resumed();
+        clock(caseHome(), "2026-11-21T05:00:00Z");
+        JsonNode nextDay = read(get("/api/days/2026-11-21")).data();
+        JsonNode activePastItem = read(get(DAY)).data().path("items").path(0);
+        Reply stopped = write(post("/api/execution-segments/" + resumedId + "/stop"), "late-stop", """
+            {"baseVersion":0,"endedAt":{"local":"2026-11-20T10:10"}}
+            """, false);
+        JsonNode finalDay = read(get(DAY)).data();
+        JsonNode execution = finalDay.path("items").path(0).path("execution");
+        String previousSegment = "/api/execution-segments/" + runningId;
+        String resumedSegment = "/api/execution-segments/" + resumedId;
+        write(post(previousSegment + "/void"), "void-first", "{\"baseVersion\":1}", false);
+        write(post(resumedSegment + "/void"), "void-resumed", "{\"baseVersion\":1}", false);
+        Reply reset = write(post(item + "/execution/status"), "reset",
+            "{\"baseVersion\":4,\"status\":\"NOT_STARTED\"}", false);
+        Reply restored = write(post(resumedSegment + "/restore"), "restore-resumed", "{\"baseVersion\":2}", false);
+        JsonNode restoredDay = read(get(DAY)).data();
+        JsonNode afterRestore = restoredDay.path("items").path(0).path("execution");
+
+        expectation.put("liveOverrun", List.of(activePastItem.path("hints").path("overPlannedDuration").asBoolean(),
+            activePastItem.path("execution").path("actualSeconds").asInt()));
+        expectation.put("crossDay", List.of(nextDay.path("runningTimer").path("segmentId").asString().equals(resumedId),
+            nextDay.path("runningTimer").path("businessDate").asString(), stopped.status()));
+        expectation.put("final", List.of(execution.path("status").asString(), execution.path("actualSeconds").asInt(),
+            finalDay.path("formalPlan").path("versionNo").asInt(), finalDay.path("runningTimer").isMissingNode()));
+        expectation.put("restoredAfterReset",
+            List.of(reset.status(), restored.status(), afterRestore.path("status").asString(),
+                afterRestore.path("version").asInt(), afterRestore.path("actualSeconds").asInt(),
+                restoredDay.path("formalPlan").path("versionNo").asInt()));
+    }
+
     private static String patchError(Reply reply) {
         JsonNode error = reply.body().path("fieldErrors").path(0);
         return reply.status() + "/" + reply.body().path("code").asString() + "/"
-                + error.path("field").asString() + "/" + error.path("message").asString();
+            + error.path("field").asString() + "/" + error.path("message").asString();
     }
 
     private String tagId(String builtinCode) throws Exception {
-        for (JsonNode tag : read(get("/api/activity-tags")).data().path("items")) {
+        for (JsonNode tag : read(get(ACTIVITY_TAGS)).data().path(ITEMS)) {
             if (builtinCode.equals(tag.path("builtinCode").asString())) {
                 return tag.path("activityTagId").asString();
             }
@@ -534,9 +593,9 @@ class DayPlanContractTest {
 
     private JsonNode lifeDraft(String tag) throws Exception {
         return write(put(DRAFT), "life-draft", """
-                {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],
-                 "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
-                """.formatted(tag, range("10:00", "11:00")), true).data();
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],
+             "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
+            """.formatted(tag, range("10:00", "11:00")), true).data();
     }
 
     private Connection workspaceConnection() throws Exception {
@@ -545,41 +604,42 @@ class DayPlanContractTest {
 
     private List<Long> publishFacts() throws Exception {
         try (Connection connection = workspaceConnection();
-             Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery("""
-                     SELECT (SELECT count(*) FROM business_day WHERE published_at IS NOT NULL),
-                            (SELECT count(*) FROM day_plan),
-                            (SELECT count(*) FROM plan_version),
-                            (SELECT count(*) FROM plan_item_execution),
-                            (SELECT count(*) FROM operation_record WHERE operation_type = 'PUBLISH_DRAFT'),
-                            (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'publish')
-                     """)) {
+            Statement statement = connection.createStatement();
+            ResultSet result = statement.executeQuery("""
+                SELECT (SELECT count(*) FROM business_day WHERE published_at IS NOT NULL),
+                       (SELECT count(*) FROM day_plan),
+                       (SELECT count(*) FROM plan_version),
+                       (SELECT count(*) FROM plan_item_execution),
+                       (SELECT count(*) FROM operation_record WHERE operation_type = 'PUBLISH_DRAFT'),
+                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'publish')
+                """)) {
             result.next();
             return List.of(result.getLong(1), result.getLong(2), result.getLong(3),
-                    result.getLong(4), result.getLong(5), result.getLong(6));
+                result.getLong(4), result.getLong(5), result.getLong(6));
         }
     }
 
     private String measurePlanRead() throws Exception {
         SqlObservation.Sample<Reply> sample = queries.measure(() -> read(get(DAY)),
-                sql -> sql.contains("from plan_version_item") || sql.contains("from draft_revision_item"));
-        return sample.response().data().path("items").size() + "/" + sample.statements() + "/" + sample.connections();
+            sql -> sql.contains("from plan_version_item") || sql.contains("from draft_revision_item"));
+        return sample.response().data().path(ITEMS).size() + "/" + sample.statements() + "/" + sample.connections();
     }
 
     private String measureDraftRead() throws Exception {
         SqlObservation.Sample<Reply> sample = queries.measure(() -> read(get(DRAFT)), sql -> true);
-        return "items=" + sample.response().data().path("items").size() + " queries=" + sample.statements();
+        return "items=" + sample.response().data().path(ITEMS).size() + " queries=" + sample.statements();
     }
 
     @BeforeEach
     void initialize() throws Exception {
-        MvcResult result = mvc.perform(get(SETUP).servletPath(SETUP).header("Host", HOST).header("Origin", "http://" + HOST))
+        MvcResult result =
+            mvc.perform(get(SETUP).servletPath(SETUP).header("Host", HOST).header("Origin", "http://" + HOST))
                 .andReturn();
         csrf = result.getResponse().getCookie("XSRF-TOKEN");
         bearer = Files.readString(caseHome().resolve("mcp-token")).strip();
         Path workspace = Files.createDirectory(caseHome().resolve("space"));
         String setup = json.writeValueAsString(Map.of("name", "日计划联验", "location", workspace.toString(),
-                "zoneId", "UTC", "boundaryTime", "04:00"));
+            "zoneId", "UTC", "boundaryTime", "04:00"));
         write(post(SETUP), "setup", setup, false);
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         while (System.nanoTime() < deadline) {
@@ -592,7 +652,7 @@ class DayPlanContractTest {
     }
 
     private String enableAndConfigure() throws Exception {
-        JsonNode tags = read(get("/api/activity-tags")).data().path("items");
+        JsonNode tags = read(get(ACTIVITY_TAGS)).data().path(ITEMS);
         String tag = null;
         for (JsonNode candidate : tags) {
             if ("LIFE".equals(candidate.path("category").asString())) {
@@ -605,10 +665,11 @@ class DayPlanContractTest {
         }
         write(patch("/api/activity-tags/" + tag), "enable", "{\"baseVersion\":0,\"includeInPlan\":true}", false);
         String id = tag;
-        List<? extends Map<String, ?>> slots = IntStream.rangeClosed(1, 7).mapToObj(weekday -> Map.of("weekday", weekday, "start", "04:00",
+        List<? extends Map<String, ?>> slots =
+            IntStream.rangeClosed(1, 7).mapToObj(weekday -> Map.of("weekday", weekday, "start", "04:00",
                 "end", "04:00", "activityTagId", id, "activityName", "生活时段", "fixedOccupied", false)).toList();
         ObjectNode template = json.createObjectNode().putNull("baseCurrentVersionId").putNull("basePendingVersionId")
-                .putNull("basePendingVersion").put("effectiveFromDate", "2026-11-20");
+            .putNull("basePendingVersion").put("effectiveFromDate", "2026-11-20");
         template.set("slots", json.valueToTree(slots));
         String templatePath = "/api/schedule/week-template";
         Reply preview = write(post(templatePath + "/preview"), "preview", json.writeValueAsString(template), false);
@@ -633,10 +694,10 @@ class DayPlanContractTest {
 
     private Reply send(MockHttpServletRequestBuilder request) throws Exception {
         MvcResult result = mvc.perform(request.header("Host", HOST).header("Origin", "http://" + HOST)
-                .with(servlet -> {
-                    servlet.setServletPath(servlet.getRequestURI());
-                    return servlet;
-                })).andReturn();
+            .with(servlet -> {
+                servlet.setServletPath(servlet.getRequestURI());
+                return servlet;
+            })).andReturn();
         return new Reply(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
     }
 
@@ -650,8 +711,17 @@ class DayPlanContractTest {
 
     private static String range(String start, String end) {
         return """
-                {"start":{"local":"2026-11-20T%s"},"end":{"local":"2026-11-20T%s"}}
-                """.formatted(start, end);
+            {"start":{"local":"2026-11-20T%s"},"end":{"local":"2026-11-20T%s"}}
+            """.formatted(start, end);
+    }
+
+    /**
+     * 同一计划项首次启动和恢复后启动所产生的执行时段标识。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    private record TimerSegments(String initial, String resumed) {
     }
 
     /**
@@ -661,6 +731,8 @@ class DayPlanContractTest {
      * @since 2026-11-20
      */
     private record Reply(int status, JsonNode body) {
-        JsonNode data() { return body.path("data"); }
+        JsonNode data() {
+            return body.path("data");
+        }
     }
 }

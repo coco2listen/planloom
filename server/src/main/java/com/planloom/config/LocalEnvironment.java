@@ -25,6 +25,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 public class LocalEnvironment implements WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> {
+    /** TCP 端口的最大有效值。 */
+    private static final int MAX_PORT = 65535;
+
     private final Path home;
     private final boolean isolated;
     private final JsonMapper mapper;
@@ -35,15 +38,15 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         String override = environment.getProperty("PLANLOOM_HOME");
         isolated = override != null;
         Path userHome = Path.of(System.getProperty("user.home"));
-        if (isolated) {
-            if (override.isBlank() || !Path.of(override).isAbsolute() || !Files.isDirectory(Path.of(override))
-                    || !Files.isReadable(Path.of(override)) || !Files.isWritable(Path.of(override))) {
+        if (override != null) {
+            Path configuredHome = override.isBlank() ? null : Path.of(override);
+            if (configuredHome == null || !configuredHome.isAbsolute() || !accessibleDirectory(configuredHome)) {
                 throw new IllegalStateException("PLANLOOM_HOME 必须为可访问且已存在的绝对目录");
             }
-            home = Path.of(override).toRealPath();
+            home = configuredHome.toRealPath();
         } else {
             home = Files.createDirectories(userHome.resolve("Library/Application Support/Planloom"),
-                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         }
         Path config = home.resolve("config.json");
         if (isolated || Files.exists(config)) {
@@ -53,11 +56,23 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         } else {
             settings = new Settings(18080, null, null);
         }
-        if (settings == null || settings.port() < 1 || settings.port() > 65535
-                || (settings.workspace() == null) != (settings.name() == null)
-                || settings.workspace() != null && !Path.of(settings.workspace()).isAbsolute()) {
+        if (!valid(settings)) {
             throw new IllegalStateException("Planloom 本地配置无效");
         }
+    }
+
+    private static boolean accessibleDirectory(Path path) {
+        return Files.isDirectory(path) && Files.isReadable(path) && Files.isWritable(path);
+    }
+
+    private static boolean valid(Settings settings) {
+        if (settings == null || settings.port() < 1 || settings.port() > MAX_PORT) {
+            return false;
+        }
+        String workspace = settings.workspace();
+        boolean hasWorkspace = workspace != null;
+        boolean hasName = settings.name() != null;
+        return hasWorkspace == hasName && (workspace == null || Path.of(workspace).isAbsolute());
     }
 
     @Override
@@ -74,11 +89,25 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         }
     }
 
-    public Path home() { return home; }
-    public Path logDirectory() { return isolated ? home.resolve("logs") : Path.of(System.getProperty("user.home"), "Library/Logs/Planloom"); }
-    public boolean isolated() { return isolated; }
-    public int port() { return settings.port(); }
-    public Settings settings() { return settings; }
+    public Path home() {
+        return home;
+    }
+
+    public Path logDirectory() {
+        return isolated ? home.resolve("logs") : Path.of(System.getProperty("user.home"), "Library/Logs/Planloom");
+    }
+
+    public boolean isolated() {
+        return isolated;
+    }
+
+    public int port() {
+        return settings.port();
+    }
+
+    public Settings settings() {
+        return settings;
+    }
 
     public synchronized void remember(Path location, String name) throws IOException {
         Settings next = new Settings(port(), location.toString(), name);
@@ -88,9 +117,10 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
 
     public static void writeAtomically(Path destination, byte[] data) throws IOException {
         Path temporary = Files.createTempFile(destination.getParent(), ".planloom-", ".tmp",
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
-            try (FileChannel channel = java.nio.channels.FileChannel.open(temporary, java.nio.file.StandardOpenOption.WRITE)) {
+            try (FileChannel channel =
+                java.nio.channels.FileChannel.open(temporary, java.nio.file.StandardOpenOption.WRITE)) {
                 ByteBuffer buffer = java.nio.ByteBuffer.wrap(data);
                 while (buffer.hasRemaining()) {
                     channel.write(buffer);
@@ -110,5 +140,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
      * @since 2026-11-20
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Settings(int port, @JsonSetter(nulls = Nulls.SET) String workspace, @JsonSetter(nulls = Nulls.SET) String name) {}
+    public record Settings(int port, @JsonSetter(nulls = Nulls.SET) String workspace,
+        @JsonSetter(nulls = Nulls.SET) String name) {
+    }
 }

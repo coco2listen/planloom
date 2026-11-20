@@ -17,7 +17,8 @@ public interface AuditMapper {
      * @author silas
      * @since 2026-11-20
      */
-    public record Change(String channel, String clientLabel, long occurredAt) {}
+    public record Change(String channel, String clientLabel, long occurredAt) {
+    }
 
     /**
      * 查找实体指定字段在基准版本之后的最近变更来源。
@@ -29,5 +30,5 @@ public interface AuditMapper {
      * @return 最近的变更来源，无后续修订时为 {@code null}
      */
     public Change source(@Param("type") String type, @Param("id") long id,
-                  @Param("field") String field, @Param("baseVersion") long baseVersion);
+        @Param("field") String field, @Param("baseVersion") long baseVersion);
 }

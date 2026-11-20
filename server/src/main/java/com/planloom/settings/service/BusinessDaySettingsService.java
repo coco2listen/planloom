@@ -24,6 +24,7 @@ public interface BusinessDaySettingsService {
      * @param now 初始化发生的实际时刻
      */
     public void initializeDefaults(ZoneId zone, LocalTime boundary, long operationId, Instant now);
+
     /**
      * 读取日界配置历史、当前和下一业务日区间以及当前渠道的操作权限。
      *
@@ -32,6 +33,7 @@ public interface BusinessDaySettingsService {
      * @throws com.planloom.common.exception.BusinessException 缺少业务日期设置或业务日区间无效
      */
     public BusinessDaySettingsVO read(boolean mcp);
+
     /**
      * 计算日界变更的生效候选日期、过渡日区间、作息例外影响与阻断原因。
      *
@@ -40,6 +42,7 @@ public interface BusinessDaySettingsService {
      * @throws com.planloom.common.exception.BusinessException 日界或时区输入无效，或缺少现行配置
      */
     public BusinessDayChangePreviewVO preview(PreviewBusinessDayChangeDTO request);
+
     /**
      * 在写事务中重新校验预览，安排新配置生效并保存幂等记录。
      *

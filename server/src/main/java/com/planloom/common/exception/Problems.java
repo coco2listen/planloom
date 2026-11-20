@@ -21,16 +21,16 @@ public final class Problems {
 
     public static Problem of(HttpStatus status, ProblemCode code, String detail) {
         return new Problem(
-                URI.create("urn:planloom:problem:" + code.name().toLowerCase(Locale.ROOT).replace('_', '-')),
-                switch (status) {
-                    case BAD_REQUEST -> "请求参数不合法";
-                    case UNAUTHORIZED -> "身份校验失败";
-                    case FORBIDDEN -> "请求被拒绝";
-                    case NOT_FOUND -> "未找到资源";
-                    case CONFLICT -> "请求发生冲突";
-                    case UNPROCESSABLE_ENTITY -> "无法处理请求";
-                    default -> "服务内部错误";
-                }, status.value(), detail, code);
+            URI.create("urn:planloom:problem:" + code.name().toLowerCase(Locale.ROOT).replace('_', '-')),
+            switch (status) {
+                case BAD_REQUEST -> "请求参数不合法";
+                case UNAUTHORIZED -> "身份校验失败";
+                case FORBIDDEN -> "请求被拒绝";
+                case NOT_FOUND -> "未找到资源";
+                case CONFLICT -> "请求发生冲突";
+                case UNPROCESSABLE_CONTENT -> "无法处理请求";
+                default -> "服务内部错误";
+            }, status.value(), detail, code);
     }
 
     public static Problem validation(List<FieldError> errors) {

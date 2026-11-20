@@ -77,8 +77,15 @@ public class BusinessClockConfig {
             this.zone = zone;
         }
 
-        @Override public ZoneId getZone() { return zone; }
-        @Override public Clock withZone(ZoneId zone) { return new RequestClock(source, zone); }
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new RequestClock(source, zone);
+        }
 
         @Override
         public Instant instant() {
@@ -102,6 +109,8 @@ public class BusinessClockConfig {
      * @since 2026-11-20
      */
     private static final class FileClock implements Supplier<Instant> {
+        /** 测试时钟控制文件中声明走时模式的字段。 */
+        private static final String MODE = "mode";
         private final Path path;
         private final ObjectMapper json;
         private final Clock system;
@@ -127,17 +136,17 @@ public class BusinessClockConfig {
                 if (next.equals(configuration)) {
                     return effective(tick);
                 }
-                String mode = next.path("mode").asText();
+                String mode = next.path(MODE).asString();
                 String key = switch (mode) {
                     case "FIXED" -> "instant";
                     case "RUNNING" -> "from";
                     default -> throw new IllegalArgumentException("Invalid test clock mode");
                 };
-                if (!next.isObject() || !next.propertyNames().equals(Set.of("mode", key))
-                        || !next.path(key).isString()) {
+                if (!next.isObject() || !next.propertyNames().equals(Set.of(MODE, key))
+                    || !next.path(key).isString()) {
                     throw new IllegalArgumentException("Invalid test clock file");
                 }
-                Instant proposed = Instant.parse(next.path(key).asText());
+                Instant proposed = Instant.parse(next.path(key).asString());
                 if (configuration != null && proposed.isBefore(effective(tick))) {
                     throw new IllegalArgumentException("Test clock cannot move backwards");
                 }

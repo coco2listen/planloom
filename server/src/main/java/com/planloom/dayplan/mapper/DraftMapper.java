@@ -23,7 +23,7 @@ public interface DraftMapper extends BaseMapper<Draft> {
      */
     public default Draft active(String date) {
         return selectOne(Wrappers.<Draft>query()
-                .eq("business_date", date).eq("status", "ACTIVE"));
+            .eq("business_date", date).eq("status", "ACTIVE"));
     }
 
     /**
@@ -37,8 +37,8 @@ public interface DraftMapper extends BaseMapper<Draft> {
      */
     public default List<Draft> page(String date, String status, Long before, int limit) {
         return selectPage(new Page<Draft>(1, limit, false), Wrappers.<Draft>query()
-                .eq("business_date", date).eq(status != null, "status", status)
-                .lt(before != null, "id", before).orderByDesc("id")).getRecords();
+            .eq("business_date", date).eq(status != null, "status", status)
+            .lt(before != null, "id", before).orderByDesc("id")).getRecords();
     }
 
     /**
@@ -51,6 +51,6 @@ public interface DraftMapper extends BaseMapper<Draft> {
      */
     public default int count(String date, String status) {
         return Math.toIntExact(selectCount(Wrappers.<Draft>query()
-                .eq("business_date", date).eq(status != null, "status", status)));
+            .eq("business_date", date).eq(status != null, "status", status)));
     }
 }

@@ -47,9 +47,9 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     public TimeZoneListVO timeZones() {
         Instant now = clock.instant();
         List<TimeZoneVO> items = ZoneId.getAvailableZoneIds().stream().sorted().map(ZoneId::of)
-                .map(zone -> new TimeZoneVO(zone.getDisplayName(TextStyle.FULL, Locale.SIMPLIFIED_CHINESE),
-                        zone.getRules().getOffset(now).getTotalSeconds() / 60, zone.getId()))
-                .toList();
+            .map(zone -> new TimeZoneVO(zone.getDisplayName(TextStyle.FULL, Locale.SIMPLIFIED_CHINESE),
+                zone.getRules().getOffset(now).getTotalSeconds() / 60, zone.getId()))
+            .toList();
         return new TimeZoneListVO(items, items.size());
     }
 }

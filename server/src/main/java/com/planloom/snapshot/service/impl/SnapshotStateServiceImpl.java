@@ -21,7 +21,7 @@ public class SnapshotStateServiceImpl implements SnapshotStateService {
     private final SnapshotStateMapper settings;
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void initializeDefaults(Instant now) {
         SnapshotState row = new SnapshotState();
         row.setId(1L);

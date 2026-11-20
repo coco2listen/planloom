@@ -21,6 +21,7 @@
     <lombok.version>1.18.48</lombok.version>
     <java.version>25</java.version>
     <maven.compiler.release>25</maven.compiler.release>
+    <maven.compiler.failOnWarning>true</maven.compiler.failOnWarning>
   </properties>
   <dependencies>
     <dependency>
@@ -111,6 +112,8 @@
         <configuration>
           <compilerArgs>
             <arg>-Xlint:all</arg>
+            <!-- 运行时框架注解无需由 Lombok 处理，保留其他 javac 警告。 -->
+            <arg>-Xlint:-processing</arg>
           </compilerArgs>
           <annotationProcessorPaths>
             <path>
@@ -140,30 +143,13 @@
             </eclipse>
           </java>
         </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>exec-maven-plugin</artifactId>
-        <version>3.6.4</version>
         <executions>
           <execution>
-            <id>spotless-report</id>
+            <id>spotless-check</id>
             <phase>verify</phase>
             <goals>
-              <goal>exec</goal>
+              <goal>check</goal>
             </goals>
-            <configuration>
-              <!-- Spotless check 没有只报告模式，待格式整理后直接绑定 check。 -->
-              <executable>${maven.home}/bin/mvn</executable>
-              <arguments>
-                <argument>--batch-mode</argument>
-                <argument>spotless:check</argument>
-              </arguments>
-              <successCodes>
-                <successCode>0</successCode>
-                <successCode>1</successCode>
-              </successCodes>
-            </configuration>
           </execution>
         </executions>
       </plugin>
@@ -182,7 +168,7 @@
           <rulesets>
             <ruleset>${project.basedir}/.mvn/p3c-ruleset.xml</ruleset>
           </rulesets>
-          <failOnViolation>false</failOnViolation>
+          <failOnViolation>true</failOnViolation>
           <printFailingErrors>true</printFailingErrors>
           <skipPmdError>false</skipPmdError>
         </configuration>

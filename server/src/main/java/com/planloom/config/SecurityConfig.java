@@ -50,26 +50,26 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain chain(
-            HttpSecurity http,
-            JsonMapper mapper,
-            LocalEnvironment environment,
-            RoutingDataSource routing,
-            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings
-    ) throws Exception {
+        HttpSecurity http,
+        JsonMapper mapper,
+        LocalEnvironment environment,
+        RoutingDataSource routing,
+        @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings) throws Exception {
         byte[] randomBytes = new byte[32];
         new SecureRandom().nextBytes(randomBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
-        LocalEnvironment.writeAtomically(environment.home().resolve("mcp-token"), (token + "\n").getBytes(StandardCharsets.US_ASCII));
+        LocalEnvironment.writeAtomically(environment.home().resolve("mcp-token"),
+            (token + "\n").getBytes(StandardCharsets.US_ASCII));
 
         return http
-                .csrf(c -> c.spa().ignoringRequestMatchers(SecurityConfig::isMcp))
-                .requestCache(c -> c.disable())
-                .addFilterBefore(
-                        new LocalRequestFilter(mapper, environment.port(), token, operations(mappings), routing),
-                        CsrfFilter.class)
-                .exceptionHandling(e -> e.accessDeniedHandler((req, res, ex) -> reject(mapper, res)))
-                .authorizeHttpRequests(a -> a.anyRequest().permitAll())
-                .build();
+            .csrf(c -> c.spa().ignoringRequestMatchers(SecurityConfig::isMcp))
+            .requestCache(c -> c.disable())
+            .addFilterBefore(
+                new LocalRequestFilter(mapper, environment.port(), token, operations(mappings), routing),
+                CsrfFilter.class)
+            .exceptionHandling(e -> e.accessDeniedHandler((req, res, ex) -> reject(mapper, res)))
+            .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+            .build();
     }
 
     private static List<Operation> operations(RequestMappingHandlerMapping mappings) {
@@ -96,9 +96,9 @@ public class SecurityConfig {
     private record Operation(Set<RequestMethod> methods, PathPattern pattern, boolean web, boolean mcp) {
         private boolean matches(RequestMethod method, PathContainer path) {
             boolean methodMatches = methods.isEmpty()
-                    ? method != RequestMethod.OPTIONS
-                    : method != null && (methods.contains(method)
-                            || method == RequestMethod.HEAD && methods.contains(RequestMethod.GET));
+                ? method != RequestMethod.OPTIONS
+                : method != null && (methods.contains(method)
+                    || method == RequestMethod.HEAD && methods.contains(RequestMethod.GET));
             return methodMatches && pattern.matches(path);
         }
     }
@@ -123,16 +123,19 @@ public class SecurityConfig {
     private static final class LocalRequestFilter extends OncePerRequestFilter {
         /** 初始化前可读取的辅助设置路由。 */
         private static final Set<String> BEFORE_SETUP = Set.of("/api/app-shell", "/api/time-zones");
+        /** 浏览器直接导航时可提交的 Fetch Metadata 来源值。 */
+        private static final String DIRECT_NAVIGATION = "none";
         private final JsonMapper mapper;
         private final Set<String> allowedAuthorities;
         private final byte[] authorization;
         private final List<Operation> operations;
         private final RoutingDataSource routing;
 
-        LocalRequestFilter(JsonMapper mapper, int port, String token, List<Operation> operations, RoutingDataSource routing) {
+        LocalRequestFilter(JsonMapper mapper, int port, String token, List<Operation> operations,
+            RoutingDataSource routing) {
             this.mapper = mapper;
             allowedAuthorities = port == 80 ? Set.of("localhost", "127.0.0.1", "localhost:80", "127.0.0.1:80")
-                    : Set.of("localhost:" + port, "127.0.0.1:" + port);
+                : Set.of("localhost:" + port, "127.0.0.1:" + port);
             authorization = ("Bearer " + token).getBytes(StandardCharsets.US_ASCII);
             this.operations = operations;
             this.routing = routing;
@@ -140,7 +143,7 @@ public class SecurityConfig {
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filter)
-                throws ServletException, IOException {
+            throws ServletException, IOException {
             String host = request.getHeader("Host");
             if (host == null || !allowedAuthorities.contains(host.toLowerCase(java.util.Locale.ROOT))) {
                 reject(mapper, response);
@@ -148,12 +151,12 @@ public class SecurityConfig {
             }
             String auth = request.getHeader("Authorization");
             boolean mcp = auth != null;
-            if (mcp && !MessageDigest.isEqual(authorization, auth.getBytes(StandardCharsets.UTF_8))) {
+            if (auth != null && !MessageDigest.isEqual(authorization, auth.getBytes(StandardCharsets.UTF_8))) {
                 response.setHeader("WWW-Authenticate", "Bearer");
                 write(
-                        mapper,
-                        response,
-                        Problems.of(HttpStatus.UNAUTHORIZED, ProblemCode.MCP_TOKEN_INVALID, "MCP 令牌无效"));
+                    mapper,
+                    response,
+                    Problems.of(HttpStatus.UNAUTHORIZED, ProblemCode.MCP_TOKEN_INVALID, "MCP 令牌无效"));
                 return;
             }
             request.setAttribute(MCP_CHANNEL, mcp);
@@ -166,8 +169,12 @@ public class SecurityConfig {
             String site = request.getHeader("Sec-Fetch-Site");
             boolean sameOrigin = ("http://" + host).equalsIgnoreCase(origin);
             boolean sameSiteHeader = "same-origin".equals(site);
-            if (!healthRead && (origin != null && !sameOrigin || site != null && !sameSiteHeader && !"none".equals(site)
-                    || api && !mcp && (!SAFE_METHODS.contains(method) ? !sameOrigin : !sameOrigin && !sameSiteHeader))) {
+            boolean foreignOrigin = origin != null && !sameOrigin;
+            boolean foreignSite = site != null && !sameSiteHeader && !DIRECT_NAVIGATION.equals(site);
+            boolean requiresOrigin = api && !mcp && !SAFE_METHODS.contains(method);
+            boolean missingOrigin = api && !mcp && !sameOrigin && (requiresOrigin || !sameSiteHeader);
+            boolean rejectedOrigin = foreignOrigin || foreignSite || missingOrigin;
+            if (!healthRead && rejectedOrigin) {
                 reject(mapper, response);
                 return;
             }
@@ -175,21 +182,22 @@ public class SecurityConfig {
                 PathContainer path = PathContainer.parsePath(uri);
                 RequestMethod requestMethod = RequestMethod.resolve(method);
                 Optional<Operation> operation = operations.stream()
-                        .filter(o -> o.matches(requestMethod, path))
-                        .max((left, right) -> -PathPattern.SPECIFICITY_COMPARATOR.compare(left.pattern(), right.pattern()));
+                    .filter(o -> o.matches(requestMethod, path))
+                    .max((left, right) -> -PathPattern.SPECIFICITY_COMPARATOR.compare(left.pattern(), right.pattern()));
                 if (operation.isPresent() && (mcp ? !operation.get().mcp() : !operation.get().web())) {
                     write(
-                            mapper,
-                            response,
-                            Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
+                        mapper,
+                        response,
+                        Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
                     return;
                 }
-                if (!healthRead && !routing.isReady() && !BEFORE_SETUP.contains(uri)
-                        && !uri.equals("/api/setup") && !uri.startsWith("/api/setup/")) {
+                boolean setupRoute = uri.equals("/api/setup") || uri.startsWith("/api/setup/");
+                boolean beforeSetup = BEFORE_SETUP.contains(uri) || setupRoute;
+                if (!healthRead && !beforeSetup && !routing.isReady()) {
                     write(
-                            mapper,
-                            response,
-                            Problems.of(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间"));
+                        mapper,
+                        response,
+                        Problems.of(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间"));
                     return;
                 }
             }

@@ -11,4 +11,5 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 @JsonPropertyOrder({"currentVersionId", "pendingVersion", "pendingVersionId"})
-public record ProblemWeekTemplateChanged(String currentVersionId, String pendingVersionId, Long pendingVersion) {}
+public record ProblemWeekTemplateChanged(String currentVersionId, String pendingVersionId, Long pendingVersion) {
+}
