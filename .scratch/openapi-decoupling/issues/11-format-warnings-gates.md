@@ -41,3 +41,7 @@
 - `ScheduleSlots.java`（2 条）。排序输入是解析流程构造的 `ResolvedSlot` 实例。`103 ResolvedSlot::start`、`103 ResolvedSlot::end`。
 - `BusinessDayServiceImpl.java`（1 条）。调用方从已解析的业务日期及变更涉及日期构建查询键集合。`104 LocalDate::toString`。
 - `DayPlanContractTest.java`（1 条）。并发响应通过 `List.of` 构造，列表元素均非空。`251 Reply::status`。
+
+2026-11-20 审查复核。`server/lombok.config` 增补技术选型 Q23 约定的作用域和生成代码标记。修复 `UNPROCESSABLE_CONTENT` 与旧 422 枚举归并后产生的标题回归。执行服务原先已使用 `UNPROCESSABLE_CONTENT` 的 8 个分支保留「服务内部错误」，从旧枚举迁移的其他 422 链路继续使用「无法处理请求」。新增标题观测在修复前捕获到错误差异，修复后通过。Java 25 严格 `clean verify` 通过，13 个测试通过，p3c 无新增违规，306 个 Java 文件均不超过 120 列。迁移前 JAR 的 43 个 HTTP 媒体类型回放场景逐条一致。
+
+两条 ECJ 命令复跑结果与前次统计一致。共享配置报 0 条警告和 1 条 INFO，另开启未检查空值转换时报 65 条该类警告和同一条 INFO。

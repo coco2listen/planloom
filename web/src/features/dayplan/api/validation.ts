@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { localDateTimeSchema } from '../../../lib/business-time-validation';
+import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
 
-export const snowflakeIdSchema = z.string().regex(/^[0-9]{1,19}$/);
 export const planItemKindSchema = z.enum(['TASK', 'REVIEW', 'LIFE']);
 export const reviewRefSchema = z.object({
   reviewSequenceId: snowflakeIdSchema,

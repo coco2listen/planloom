@@ -11,7 +11,6 @@ import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
-import lombok.experimental.Accessors;
 
 /**
  * RFC 9457 错误响应及当前业务使用的类型化细节。
@@ -22,7 +21,6 @@ import lombok.experimental.Accessors;
 @Getter
 @Setter
 @RequiredArgsConstructor
-@Accessors(chain = true)
 public final class Problem {
     private final URI type;
     private final String title;

@@ -8,7 +8,6 @@ import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.FieldValue;
-import com.planloom.common.exception.FieldValueType;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemActivityTagReferences;
 import com.planloom.common.exception.ProblemCode;
@@ -592,10 +591,10 @@ public class ScheduleServiceImpl implements ScheduleService {
     private static FieldValue fieldValue(String field, Object value) {
         return switch (value) {
             case null -> null;
-            case Boolean bool -> new FieldValue(FieldValueType.BOOLEAN).setBooleanValue(bool);
-            case Integer number -> new FieldValue(FieldValueType.INTEGER).setInteger(number.longValue());
-            case String text when field.equals("colorKey") -> new FieldValue(FieldValueType.ENUM).setEnumValue(text);
-            case String text -> new FieldValue(FieldValueType.TEXT).setText(text);
+            case Boolean bool -> FieldValue.bool(bool);
+            case Integer number -> FieldValue.integer(number.longValue());
+            case String text when field.equals("colorKey") -> FieldValue.enumValue(text);
+            case String text -> FieldValue.text(text);
             default -> throw new IllegalArgumentException("Unsupported schedule field");
         };
     }
@@ -1213,7 +1212,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     private static FieldValue slotValue(List<EffectiveSlotVO> slots) {
-        return new FieldValue(FieldValueType.SCHEDULE_SLOTS).setSlots(slots.stream()
+        return FieldValue.scheduleSlots(slots.stream()
             .map(slot -> new SlotValue(slot.startLocal(), slot.endLocal(), slot.anchoredStart(),
                 slot.anchoredEnd(), new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
                     slot.activityTag().activityTagId(), slot.activityTag().name(), false)))

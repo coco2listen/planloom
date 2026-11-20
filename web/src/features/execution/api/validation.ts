@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { localDateTimeSchema } from '../../../lib/business-time-validation';
-import { reviewRefSchema, snowflakeIdSchema, timeRangeSchema } from '../../dayplan/api/validation';
+import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
+import { reviewRefSchema, timeRangeSchema } from '../../dayplan/api/validation';
 
 export const activityNameMax = 200;
 export const executionNoteMax = 4000;

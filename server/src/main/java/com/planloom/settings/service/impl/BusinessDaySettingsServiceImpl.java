@@ -77,7 +77,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     private static final String WHOLE_HOUR = "([01][0-9]|2[0-3]):00";
     /** 固化业务日期的持久化列。 */
     private static final String BUSINESS_DATE_COLUMN = "business_date";
-    /** 复习通过记录的完成业务日期列。 */
+    /** 复习达标记录的完成业务日期列。 */
     private static final String COMPLETION_BUSINESS_DATE_COLUMN = "completion_business_date";
 
     private final BusinessDayServiceImpl businessDays;
