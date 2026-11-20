@@ -5,7 +5,12 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.planloom.audit.model.enums.LastChange;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/** 冲突字段的当前值、请求值和该字段最后一次真实变更。 */
+/**
+ * 冲突字段的当前值、请求值和该字段最后一次真实变更。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @JsonPropertyOrder({"currentValue", "field", "lastChange", "proposedValue"})
 public record VersionConflictField(
         String field,

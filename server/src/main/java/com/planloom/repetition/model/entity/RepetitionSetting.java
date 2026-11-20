@@ -7,6 +7,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * 持久化五轮复习的默认间隔及配置版本。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 @NoArgsConstructor

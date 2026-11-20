@@ -10,6 +10,12 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.cfg.ConstructorDetector;
 
+/**
+ * 配置请求 JSON 的严格反序列化，并保留 JsonNullable 的未传、null 与有值三态。
+ *
+ * @author silas
+ * @since 2026-11-18
+ */
 @Configuration
 public class JacksonConfig {
     @Bean

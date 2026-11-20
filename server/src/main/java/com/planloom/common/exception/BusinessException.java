@@ -3,6 +3,12 @@ package com.planloom.common.exception;
 import java.util.function.Consumer;
 import org.springframework.http.HttpStatus;
 
+/**
+ * 携带 HTTP 状态、业务错误码和类型化细节，可转换为统一的错误响应。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public class BusinessException extends RuntimeException {
     private final HttpStatus status;
     private final ProblemCode code;

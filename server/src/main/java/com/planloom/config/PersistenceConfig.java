@@ -11,6 +11,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 
+/**
+ * 配置事务感知的数据源路由、主键生成及 MyBatis-Plus 分页与乐观锁。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Configuration
 public class PersistenceConfig {
     @Bean

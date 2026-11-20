@@ -7,5 +7,6 @@ package com.planloom.settings.model.enums;
  * @since 2026-11-20
  */
 public enum BusinessDaySettingsAction {
+    /** 预览并提交业务日界或业务时区变更。 */
     CHANGE
 }

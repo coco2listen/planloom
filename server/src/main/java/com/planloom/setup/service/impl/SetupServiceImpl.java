@@ -55,11 +55,20 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * 持久化初始化参数、协调后台建库及恢复，并在数据库通过检查后启用规划空间。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 public class SetupServiceImpl implements SetupService {
+    /** 创建规划空间时的固定步骤顺序。 */
     private static final List<SetupStep> CREATE_STEPS = List.of(SetupStep.CHECK_LOCATION,
             SetupStep.CREATE_SPACE, SetupStep.MIGRATE_SCHEMA, SetupStep.WRITE_INITIAL_CONFIG);
+    /** 规划空间内用于保存可接续初始化参数的文件名。 */
     private static final String ATTEMPT_FILE = "planloom-setup.json";
+    /** 用于解释家目录简写并构造默认规划空间路径。 */
     private static final Path USER_HOME = userHome();
 
     private final LocalEnvironment environment;
@@ -292,6 +301,13 @@ public class SetupServiceImpl implements SetupService {
         return accepted;
     }
 
+    /**
+     * 后台任务根据目录标记与数据库实况恢复进度，确认已完成迁移时跳过该步骤。
+     *
+     * @param path 需要初始化的规划空间路径
+     * @param parameters 已记录的初始化参数
+     * @param resume 是否允许接续与原参数匹配的中断任务
+     */
     private void run(Path path, Attempt parameters, boolean resume) {
         try {
             SetupLocationCheckVO location = inspect(path);
@@ -548,10 +564,22 @@ public class SetupServiceImpl implements SetupService {
         return new BusinessException(HttpStatus.CONFLICT, code, message, problem -> problem.setLocationCheck(check));
     }
 
+    /**
+     * 持久化初始化参数和尝试时刻，供请求重试或进程重启后接续。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record Attempt(String location, String name, String zoneId, String boundaryTime, Instant startedAt, Instant lastAttemptAt) {
         boolean sameParameters(Path path, String requestedName, String zone, String boundary) {
             return location.equals(path.toString()) && name.equals(requestedName) && zoneId.equals(zone) && boundaryTime.equals(boundary);
         }
     }
+    /**
+     * 后台复核发现初始化位置发生变化时，用于标记对应的失败原因。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private static class LocationChanged extends RuntimeException {}
 }

@@ -16,11 +16,15 @@ import java.lang.annotation.Target;
 public @interface McpTool {
 
     /**
+     * 将当前路由关联到一个 MCP 工具。
+     *
      * @return 对应的 MCP 工具名
      */
     String value();
 
     /**
+     * 指定该路由是否对 Web 渠道开放。
+     *
      * @return 是否仅允许 MCP 渠道调用
      */
     boolean mcpOnly() default false;

@@ -7,26 +7,119 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
+/**
+ * 记录业务操作和字段修订，并为写入提供幂等重放与预览依据。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public interface AuditService {
+    /**
+     * 重复提交时恢复的原 HTTP 状态码与重新读取的响应数据。
+     *
+     * @param <T> 业务响应的数据类型
+     * @author silas
+     * @since 2026-11-20
+     */
     public record Replay<T>(int status, T body) {}
+    /**
+     * 重放时用于定位原操作及受影响资源的标识。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record ReplayRecord(String resourceType, long resourceId, long operationId) {}
 
+    /**
+     * 创建操作记录，将接口操作名转换为持久化的操作类型。
+     *
+     * @param operationId 接口操作标识
+     * @param mcp 调用渠道是否为 MCP
+     * @param now 操作发生时刻
+     * @return 新操作记录的标识
+     */
     public long operation(String operationId, boolean mcp, Instant now);
 
+    /**
+     * 校验幂等请求是否与原请求一致，并回读受影响资源生成响应。
+     *
+     * @param <T> 响应数据类型
+     * @param key 客户端提交的幂等键
+     * @param operationId 接口操作标识
+     * @param mcp 调用渠道是否为 MCP
+     * @param request 用于计算指纹的请求数据
+     * @param scope 用于区分请求目标的附加范围，可为空
+     * @param readBack 按原操作记录回读响应数据的函数
+     * @return 原 HTTP 状态与回读结果，首次提交时为 {@code null}
+     * @throws com.planloom.common.exception.BusinessException 幂等键已用于不同渠道或不同请求
+     */
     public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,
                                 Object scope, Function<ReplayRecord, T> readBack);
 
+    /**
+     * 在业务写入的同一事务内保存原响应状态及重复提交时所需的资源标识。
+     *
+     * @param key 客户端提交的幂等键
+     * @param operationId 接口操作标识
+     * @param mcp 调用渠道是否为 MCP
+     * @param request 用于计算指纹的请求数据
+     * @param scope 用于区分请求目标的附加范围，可为空
+     * @param status 本次写入的 HTTP 状态码
+     * @param resourceType 供重放回读的资源类型
+     * @param resourceId 供重放回读的资源标识
+     * @param recordId 已写入的操作记录标识
+     * @param now 操作发生时刻
+     */
     public void record(String key, String operationId, boolean mcp, Object request, Object scope,
                        int status, String resourceType, long resourceId, long recordId, Instant now);
 
+    /**
+     * 在业务写入的同一事务内保存单个字段的前后值。
+     *
+     * @param operationId 对应的操作记录标识
+     * @param entityType 被变更的实体类型
+     * @param entityId 被变更的实体标识
+     * @param version 变更后的实体版本
+     * @param field 发生变化的业务字段名
+     * @param before 变更前的值，可为空
+     * @param after 变更后的值，可为空
+     */
     public void revision(long operationId, String entityType, long entityId, long version,
                          String field, Object before, Object after);
 
+    /**
+     * 读取某个字段在基准版本之后最近一次修订的来源。
+     *
+     * @param entityType 实体类型
+     * @param id 实体标识
+     * @param field 业务字段名
+     * @param baseVersion 请求据以编辑的实体版本
+     * @return 最近的修订来源，字段未发生后续变更时为空
+     */
     public Optional<LastChange> source(String entityType, long id, String field, long baseVersion);
 
+    /**
+     * 批量读取操作来源。
+     *
+     * @param ids 操作记录标识集合
+     * @return 按操作记录标识索引的变更来源，仅包含查得的记录
+     */
     public Map<Long, LastChange> sources(Set<Long> ids);
 
+    /**
+     * 读取已存在操作记录的来源。
+     *
+     * @param operationId 已存在的操作记录标识
+     * @return 发生时刻、渠道与客户端标签
+     */
     public LastChange source(long operationId);
 
+    /**
+     * 将操作与影响预览的事实生成稳定的依据，供提交时重新计算并比较。
+     *
+     * @param operationId 接口操作标识
+     * @param facts 影响本次预览的事实
+     * @return 带版本前缀的预览依据
+     */
     public String previewBasis(String operationId, Object facts);
 }

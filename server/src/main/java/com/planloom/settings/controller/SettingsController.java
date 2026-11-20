@@ -27,6 +27,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 提供健康检查、顶栏与时区查询，以及业务日界和业务时区的读取与变更。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Validated
 @RestController
 @RequestMapping("/api")
@@ -36,6 +42,11 @@ public class SettingsController {
     private final BusinessDaySettingsService settings;
     private final HttpServletRequest request;
 
+    /**
+     * 检查本地服务身份和已经启用的数据库是否可用。
+     *
+     * @return 进程标识、初始化状态与健康状态
+     */
     @McpTool("get_health")
     @Operation(
         summary = "健康检查",
@@ -52,6 +63,11 @@ public class SettingsController {
         return Result.success(runtime.health());
     }
 
+    /**
+     * 读取 Web 顶栏使用的初始化状态和当前业务日期。
+     *
+     * @return 顶栏状态，初始化前业务日期为空
+     */
     @Operation(
         summary = "读取顶栏状态",
         description = "Shared shell state for every Web page header. Works before initialization without "
@@ -62,6 +78,11 @@ public class SettingsController {
         return Result.success(runtime.appShell());
     }
 
+    /**
+     * 列出初始化和设置表单可选的业务时区。
+     *
+     * @return 时区标识、中文显示名称及查询时刻的偏移
+     */
     @Operation(
         summary = "列出业务时区候选",
         description = "Time zone candidates for setup and the business day settings dialog, from java.time "
@@ -75,6 +96,12 @@ public class SettingsController {
         return Result.success(runtime.timeZones());
     }
 
+    /**
+     * 读取当前、待生效与历史日界配置，并按调用渠道返回操作权限。
+     *
+     * @return 日界配置、相邻业务日区间与可用操作
+     * @throws com.planloom.common.exception.BusinessException 规划空间尚未初始化或业务日区间无效
+     */
     @McpTool("get_business_day_settings")
     @Operation(
         summary = "读取业务日界与业务时区",
@@ -89,6 +116,13 @@ public class SettingsController {
         return Result.success(settings.read(SecurityConfig.isMcp(request)));
     }
 
+    /**
+     * 估算日界或时区变更的生效时间和对作息例外的影响。
+     *
+     * @param body 拟定的业务时区和日界
+     * @return 生效预览及提交时用于校验的预览依据
+     * @throws com.planloom.common.exception.BusinessException 拟定设置无效或规划空间尚未初始化
+     */
     @Operation(
         summary = "预览业务日界与业务时区修改",
         description = "Web only and side-effect free: no write, no revision, no Idempotency-Key. Returns the "
@@ -104,6 +138,14 @@ public class SettingsController {
         return Result.success(settings.preview(body));
     }
 
+    /**
+     * 验证提交所依据的预览，并安排业务日界或时区变更。
+     *
+     * @param idempotencyKey 客户端提交的幂等键
+     * @param body 拟定配置及确认的预览依据
+     * @return 写入后的业务日期设置
+     * @throws com.planloom.common.exception.BusinessException 变更冲突、预览过期、日界调整无法应用或幂等键冲突
+     */
     @Operation(
         summary = "修改业务日界与业务时区",
         description = "Web only. Writes a new immutable day_boundary_setting row effective from the date the "
