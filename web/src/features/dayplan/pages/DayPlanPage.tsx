@@ -1,11 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import { Calendar, CircleCheck, FileText, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
-import * as api from '../../../api/generated/endpoints';
-import { CreatePlanItemDTO, StopTimerDTO, UpdatePlanItemDTO } from '../../../api/generated/validation';
-import type { DayPlanItemVO, ExecutionSegmentVO, UnplannedActivityVO } from '../../../api/generated/model';
+import * as api from '../api/dayplan';
+import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
+import { stopTimer } from '../../execution/api/execution';
+import { stopTimerSchema } from '../../execution/api/validation';
+import type { DayPlanItemVO } from '../types/dayplan';
+import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, statusLabels, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
+import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders, TagField, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { PlanVersions } from '../components/PlanVersions';
@@ -36,9 +39,7 @@ function displayDraftTime(instant: string, zone: string) {
 export function DayPlanPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
-  const timerOrigin = api.useGetDayPlan(timerDate, {
-    query: { select: (response) => response.data.data, enabled: timerDate !== date },
-  });
+  const timerOrigin = api.useGetDayPlan(timerDate, { enabled: timerDate !== date });
   const [selection, setSelection] = useState<Selection>();
   const [forms, setForms] = useState<DayForm[]>([]);
   const [showVersions, setShowVersions] = useState(false);
@@ -100,8 +101,8 @@ export function DayPlanPage({ date }: { date: string }) {
       </>,
       submit: (input, key) => {
         const timeRange = readRange(input, item?.timeRange, zone);
-        return item ? api.updatePlanItem(item.planItemId, UpdatePlanItemDTO.parse({ basePlanVersion, timeRange }), requestOptions(key))
-          : api.createPlanItem(date, CreatePlanItemDTO.parse({ basePlanVersion, timeRange, activityTagId: input.activityTagId, kind: 'LIFE' }), requestOptions(key));
+        return item ? api.updatePlanItem(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), idempotencyHeaders(key))
+          : api.createPlanItem(date, createPlanItemSchema.parse({ basePlanVersion, timeRange, activityTagId: input.activityTagId, kind: 'LIFE' }), idempotencyHeaders(key));
       },
       resolveConflict: async (problem) => {
         await refresh();
@@ -115,14 +116,14 @@ export function DayPlanPage({ date }: { date: string }) {
   function planRemove(item: DayPlanItemVO) {
     openForm({
       title: '删除计划项', submitLabel: '确认删除', danger: true, content: <p>从正式计划移除「{item.title}」。</p>,
-      submit: (_, key) => api.deletePlanItem(item.planItemId, { basePlanVersion: item.planVersion }, requestOptions(key)),
+      submit: (_, key) => api.deletePlanItem(item.planItemId, item.planVersion, idempotencyHeaders(key)),
     });
   }
 
   function stopNow(segment: ExecutionSegmentVO) {
     void run({
       title: '停止计时', submitLabel: '现在停止',
-      submit: (_, key) => api.stopTimer(segment.segmentId, StopTimerDTO.parse({ baseVersion: segment.version }), requestOptions(key)),
+      submit: (_, key) => stopTimer(segment.segmentId, stopTimerSchema.parse({ baseVersion: segment.version }), idempotencyHeaders(key)),
     });
   }
 

@@ -1,5 +1,6 @@
 import { expect, type Page, type Request } from '@playwright/test';
-import type { DayPlanVO, UnplannedActivityVO } from '../src/api/generated/model';
+import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
+import type { UnplannedActivityVO } from '../src/features/execution/types/execution';
 import type { Problem } from '../src/types/api';
 import { test } from './isolated-server';
 

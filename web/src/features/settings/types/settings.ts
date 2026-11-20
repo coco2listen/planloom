@@ -1,3 +1,11 @@
+export interface AppShellVO {
+  initialized: boolean;
+  currentBusinessDate?: string;
+  pendingGoalChangeCount: number;
+  pendingTaskChangeCount: number;
+  pendingRuleChangeCount: number;
+}
+
 export interface TimeZoneListVO {
   items: { zoneId: string; offsetMinutes: number; displayName: string }[];
   total: number;
