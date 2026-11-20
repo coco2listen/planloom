@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test as base } from '@playwright/test'
-import type { HealthVO, PlanningSpaceVO } from '../src/api/generated/model'
+import type { HealthVO } from '../src/features/settings/types/health'
+import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
 
 type Service = {
   url: string

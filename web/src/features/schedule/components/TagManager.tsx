@@ -6,7 +6,7 @@ import {
   createActivityTag, disableActivityTag, enableActivityTag, updateActivityTag, useListActivityTags,
 } from '../../../api/generated/endpoints';
 import type {
-  ActivityTagVO, ColorKey, CreateActivityTagDTO, Problem, UpdateActivityTagDTO,
+  ActivityTagVO, ColorKey, CreateActivityTagDTO, UpdateActivityTagDTO,
 } from '../../../api/generated/model';
 import { CreateActivityTagBody, UpdateActivityTagBody, createActivityTagDTONameMax } from '../../../api/generated/validation';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -16,6 +16,7 @@ import { Label } from '../../../components/ui/label';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError } from '../../../lib/http';
+import type { Problem } from '../../../types/api';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { colors, tagColor } from './schedulePresentation';
