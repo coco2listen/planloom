@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import type { ScheduleExceptionVO } from '../src/api/generated/model'
+import type { ScheduleExceptionVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
 
 test.use({ initialClock: '2026-10-30T16:00:00Z' });
