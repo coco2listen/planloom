@@ -8,30 +8,27 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.PathContainer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
@@ -44,8 +41,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, JsonMapper mapper, LocalEnvironment environment,
-                              RoutingDataSource routing) throws Exception {
+    SecurityFilterChain chain(
+            HttpSecurity http,
+            JsonMapper mapper,
+            LocalEnvironment environment,
+            RoutingDataSource routing,
+            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings
+    ) throws Exception {
         byte[] randomBytes = new byte[32];
         new SecureRandom().nextBytes(randomBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
@@ -54,36 +56,38 @@ public class SecurityConfig {
         return http
                 .csrf(c -> c.spa().ignoringRequestMatchers(SecurityConfig::isMcp))
                 .requestCache(c -> c.disable())
-                .addFilterBefore(new LocalRequestFilter(mapper, environment.port(), token, operations(), routing), CsrfFilter.class)
+                .addFilterBefore(
+                        new LocalRequestFilter(mapper, environment.port(), token, operations(mappings), routing),
+                        CsrfFilter.class)
                 .exceptionHandling(e -> e.accessDeniedHandler((req, res, ex) -> reject(mapper, res)))
                 .authorizeHttpRequests(a -> a.anyRequest().permitAll())
                 .build();
     }
 
-    private static List<Operation> operations() throws IOException {
-        Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
-        try (InputStream input = new ClassPathResource("openapi.yaml").getInputStream()) {
-            Map<?, ?> contract = yaml.load(input);
-            ArrayList<Operation> operations = new ArrayList<>();
-            ((Map<?, ?>) contract.get("paths")).forEach((path, methods) -> {
-                PathPattern pattern = PathPatternParser.defaultInstance.parse(path.toString());
-                ((Map<?, ?>) methods).forEach((method, spec) -> {
-                    if (spec instanceof Map<?, ?> entry && entry.get("security") instanceof List<?> security) {
-                        boolean mcp = security.stream().anyMatch(channel -> ((Map<?, ?>) channel).containsKey("mcpBearer"));
-                        boolean web = security.stream().anyMatch(channel -> ((Map<?, ?>) channel).isEmpty() || ((Map<?, ?>) channel).containsKey("csrfHeader"));
-                        operations.add(new Operation(
-                                method.toString().toUpperCase(java.util.Locale.ROOT),
-                                pattern,
-                                web,
-                                mcp));
-                    }
-                });
-            });
-            return List.copyOf(operations);
-        }
+    private static List<Operation> operations(RequestMappingHandlerMapping mappings) {
+        List<Operation> operations = new ArrayList<>();
+        mappings.getHandlerMethods().forEach((mapping, handler) -> {
+            McpTool tool = handler.getMethodAnnotation(McpTool.class);
+            boolean web = tool == null || !tool.mcpOnly();
+            boolean mcp = tool != null;
+            Set<RequestMethod> methods = mapping.getMethodsCondition().getMethods();
+            for (String path : mapping.getPatternValues()) {
+                PathPattern pattern = PathPatternParser.defaultInstance.parse(path);
+                operations.add(new Operation(methods, pattern, web, mcp));
+            }
+        });
+        return List.copyOf(operations);
     }
 
-    private record Operation(String method, PathPattern pattern, boolean web, boolean mcp) {}
+    private record Operation(Set<RequestMethod> methods, PathPattern pattern, boolean web, boolean mcp) {
+        private boolean matches(RequestMethod method, PathContainer path) {
+            boolean methodMatches = methods.isEmpty()
+                    ? method != RequestMethod.OPTIONS
+                    : method != null && (methods.contains(method)
+                            || method == RequestMethod.HEAD && methods.contains(RequestMethod.GET));
+            return methodMatches && pattern.matches(path);
+        }
+    }
 
     private static void reject(JsonMapper mapper, HttpServletResponse response) throws IOException {
         write(mapper, response, Problems.of(HttpStatus.FORBIDDEN, ProblemCode.REQUEST_REJECTED, "请求来源或凭据校验失败"));
@@ -135,25 +139,22 @@ public class SecurityConfig {
 
             String uri = request.getServletPath();
             String method = request.getMethod();
-            if (uri.equals("/api/health") && (method.equals("GET") || method.equals("HEAD"))) {
-                filter.doFilter(request, response);
-                return;
-            }
+            boolean healthRead = uri.equals("/api/health") && (method.equals("GET") || method.equals("HEAD"));
             boolean api = uri.startsWith("/api/");
             String origin = request.getHeader("Origin");
             String site = request.getHeader("Sec-Fetch-Site");
             boolean sameOrigin = ("http://" + host).equalsIgnoreCase(origin);
             boolean sameSiteHeader = "same-origin".equals(site);
-            if (origin != null && !sameOrigin || site != null && !sameSiteHeader && !"none".equals(site)
-                    || api && !mcp && (!SAFE_METHODS.contains(method) ? !sameOrigin : !sameOrigin && !sameSiteHeader)) {
+            if (!healthRead && (origin != null && !sameOrigin || site != null && !sameSiteHeader && !"none".equals(site)
+                    || api && !mcp && (!SAFE_METHODS.contains(method) ? !sameOrigin : !sameOrigin && !sameSiteHeader))) {
                 reject(mapper, response);
                 return;
             }
             if (api) {
                 PathContainer path = PathContainer.parsePath(uri);
+                RequestMethod requestMethod = RequestMethod.resolve(method);
                 Optional<Operation> operation = operations.stream()
-                        .filter(o -> (o.method().equals(method) || method.equals("HEAD") && o.method().equals("GET"))
-                                && o.pattern().matches(path))
+                        .filter(o -> o.matches(requestMethod, path))
                         .max((left, right) -> -PathPattern.SPECIFICITY_COMPARATOR.compare(left.pattern(), right.pattern()));
                 if (operation.isPresent() && (mcp ? !operation.get().mcp() : !operation.get().web())) {
                     write(
@@ -162,7 +163,8 @@ public class SecurityConfig {
                             Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
                     return;
                 }
-                if (!routing.isReady() && !BEFORE_SETUP.contains(uri) && !uri.equals("/api/setup") && !uri.startsWith("/api/setup/")) {
+                if (!healthRead && !routing.isReady() && !BEFORE_SETUP.contains(uri)
+                        && !uri.equals("/api/setup") && !uri.startsWith("/api/setup/")) {
                     write(
                             mapper,
                             response,

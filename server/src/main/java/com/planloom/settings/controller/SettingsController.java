@@ -1,6 +1,7 @@
 package com.planloom.settings.controller;
 
 import com.planloom.common.result.Result;
+import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.generated.model.AppShellVO;
 import com.planloom.generated.model.BusinessDayChangePreviewVO;
@@ -27,6 +28,7 @@ public class SettingsController {
     private final BusinessDaySettingsService settings;
     private final HttpServletRequest request;
 
+    @McpTool("get_health")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/health",
@@ -54,6 +56,7 @@ public class SettingsController {
         return Result.success(runtime.timeZones());
     }
 
+    @McpTool("get_business_day_settings")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/settings/business-day",
