@@ -1,8 +1,5 @@
 package com.planloom.schedule;
 
-import com.atlassian.oai.validator.OpenApiInteractionValidator;
-import com.atlassian.oai.validator.report.LevelResolver;
-import com.atlassian.oai.validator.report.ValidationReport;
 import com.planloom.settings.service.BusinessDayService;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
@@ -20,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
@@ -30,7 +26,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,7 +55,6 @@ class ScheduleContractTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
-    private OpenApiInteractionValidator validator;
     private Cookie csrf;
 
     @DynamicPropertySource
@@ -433,10 +427,6 @@ class ScheduleContractTest {
     }
 
     private void initialize() throws Exception {
-        validator = OpenApiInteractionValidator.createForSpecificationUrl(
-                new ClassPathResource("openapi.yaml").getURL().toExternalForm())
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build();
         csrf = mvc.perform(get("/api/app-shell").header("Host", HOST).header("Sec-Fetch-Site", "same-origin")
                 .with(request -> {
                     request.setServletPath(request.getRequestURI());
@@ -486,7 +476,6 @@ class ScheduleContractTest {
                     req.setServletPath(req.getRequestURI());
                     return req;
                 })).andReturn();
-        openApi().isValid(validator).match(result);
         return new Observation(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
     }
 

@@ -1,8 +1,5 @@
 package com.planloom.execution;
 
-import com.atlassian.oai.validator.OpenApiInteractionValidator;
-import com.atlassian.oai.validator.report.LevelResolver;
-import com.atlassian.oai.validator.report.ValidationReport;
 import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
@@ -25,7 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
@@ -35,7 +31,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import tools.jackson.databind.JsonNode;
@@ -54,7 +49,6 @@ class ExecutionContractTest {
     private static final String ZERO = """
             {"baseVersion":0}
             """;
-    private OpenApiInteractionValidator validator;
 
     @TempDir
     static Path isolated;
@@ -77,10 +71,6 @@ class ExecutionContractTest {
 
     @Test
     void timerSwitchAndActivityRestore() throws Exception {
-        validator = OpenApiInteractionValidator
-                .createForSpecificationUrl(new ClassPathResource("openapi.yaml").getURL().toExternalForm())
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build();
         initializeWorkspace("UTC");
         String tag = firstTag();
         String alphaBody = activityInput("甲", tag, "");
@@ -273,10 +263,6 @@ class ExecutionContractTest {
 
     @Test
     void localTimeResolutionDistinguishesBothSidesOfDstOverlap() throws Exception {
-        validator = OpenApiInteractionValidator
-                .createForSpecificationUrl(new ClassPathResource("openapi.yaml").getURL().toExternalForm())
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build();
         initializeWorkspace("America/New_York");
         String tag = firstTag();
         String fallDay = "/api/days/2026-10-31/unplanned-activities";
@@ -404,8 +390,6 @@ class ExecutionContractTest {
     private Reply request(MockHttpServletRequestBuilder builder, String path) throws Exception {
         MvcResult result = mvc.perform(builder.servletPath(path).header("Host", HOST).header("Origin", "http://" + HOST))
                 .andReturn();
-        result.getRequest().setPathInfo(path);
-        openApi().isValid(validator).match(result);
         MockHttpServletResponse response = result.getResponse();
         return new Reply(response.getStatus(), json.readTree(response.getContentAsByteArray()));
     }

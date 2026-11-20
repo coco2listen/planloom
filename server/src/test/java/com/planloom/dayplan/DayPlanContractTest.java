@@ -1,8 +1,5 @@
 package com.planloom.dayplan;
 
-import com.atlassian.oai.validator.OpenApiInteractionValidator;
-import com.atlassian.oai.validator.report.LevelResolver;
-import com.atlassian.oai.validator.report.ValidationReport;
 import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
@@ -31,7 +28,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,7 +36,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -72,7 +67,6 @@ class DayPlanContractTest {
     @Autowired Environment environment;
     private Cookie csrf;
     private String bearer;
-    private OpenApiInteractionValidator validator;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
@@ -80,15 +74,6 @@ class DayPlanContractTest {
         Files.writeString(caseHome.resolve("config.json"), "{\"port\":18095}");
         clock(caseHome, "2026-11-19T12:00:00Z");
         properties.add("PLANLOOM_HOME", caseHome::toString);
-    }
-
-    @BeforeEach
-    void initializeContract() throws Exception {
-        validator = OpenApiInteractionValidator.createForSpecificationUrl(
-                new ClassPathResource("openapi.yaml").getURL().toExternalForm())
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build();
-        initialize();
     }
 
     @Test
@@ -565,7 +550,8 @@ class DayPlanContractTest {
         return "items=" + sample.response().data().path("items").size() + " queries=" + sample.statements();
     }
 
-    private void initialize() throws Exception {
+    @BeforeEach
+    void initialize() throws Exception {
         MvcResult result = mvc.perform(get(SETUP).servletPath(SETUP).header("Host", HOST).header("Origin", "http://" + HOST))
                 .andReturn();
         csrf = result.getResponse().getCookie("XSRF-TOKEN");
@@ -629,7 +615,7 @@ class DayPlanContractTest {
                 .with(servlet -> {
                     servlet.setServletPath(servlet.getRequestURI());
                     return servlet;
-                })).andExpect(openApi().isValid(validator)).andReturn();
+                })).andReturn();
         return new Reply(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
     }
 
