@@ -5,6 +5,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * 保存全局专注时长、休息时长和深度研究建议设置。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Getter
 @Setter
 @NoArgsConstructor

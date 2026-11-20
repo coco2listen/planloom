@@ -36,18 +36,45 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+/**
+ * 通过 MockMvc 验证周模板生效与写入竞争、作息例外锚定、PATCH 语义和日界切换。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ScheduleContractTest {
     @Autowired BusinessDayService businessDays;
+    /**
+     * MockMvc 同源请求使用的 Host。
+     */
     private static final String HOST = "127.0.0.1:18094";
+    /**
+     * 夏令时切换测试采用的模板生效业务日期。
+     */
     private static final String DATE = "2026-03-08";
+    /**
+     * 业务日界配置请求路径。
+     */
     private static final String SETTINGS = "/api/settings/business-day";
+    /**
+     * 有效作息请求路径。
+     */
     private static final String EFFECTIVE = "/api/schedule/effective";
+    /**
+     * 周模板保存路径。
+     */
     private static final String TEMPLATE = "/api/schedule/week-template";
+    /**
+     * 作息例外集合请求路径。
+     */
     private static final String EXCEPTIONS = "/api/schedule/exceptions";
+    /**
+     * 活动标签集合请求路径。
+     */
     private static final String TAGS = "/api/activity-tags";
 
     @TempDir static Path testDirectory;
@@ -479,6 +506,12 @@ class ScheduleContractTest {
         return new Observation(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
     }
 
+    /**
+     * 作息请求的 HTTP 状态码与 JSON 响应体，并提供成功响应的数据访问。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record Observation(int status, JsonNode body) {
         JsonNode data() { return body.path("data"); }
         String code() { return body.path("code").asString(); }

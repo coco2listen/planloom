@@ -4,5 +4,11 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.schedule.model.entity.WeekTemplateVersion;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 读写周模板的生效日期与版本记录。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Mapper
 public interface WeekTemplateVersionMapper extends BaseMapper<WeekTemplateVersion> {}

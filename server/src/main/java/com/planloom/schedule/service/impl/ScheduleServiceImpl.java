@@ -100,13 +100,31 @@ import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.*;
 import static org.springframework.http.HttpStatus.*;
 
+/**
+ * 在作息读写事务中解析生效配置，并校验覆盖、处理幂等重放和记录修订。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class ScheduleServiceImpl implements ScheduleService {
+    /**
+     * 活动标签的修订实体类型。
+     */
     private static final String TAG = "ACTIVITY_TAG";
+    /**
+     * 作息例外的修订实体类型。
+     */
     private static final String EXCEPTION = "SCHEDULE_EXCEPTION";
+    /**
+     * 作息设置的修订实体类型。
+     */
     private static final String SETTINGS = "SCHEDULE_SETTING";
+    /**
+     * 保存周模板的幂等操作名称。
+     */
     private static final String SAVE_TEMPLATE = "saveWeekTemplate";
 
     private final Clock clock;
@@ -240,6 +258,12 @@ public class ScheduleServiceImpl implements ScheduleService {
         return new ExceptionImpact(output, audit.previewBasis("businessDayExceptionImpact", facts));
     }
 
+    /**
+     * 计算作息例外影响预览基准所用的标识、拟议业务日与原始时段。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record ExceptionPreviewFacts(long id, Day day, List<ExceptionSlotRevision> slots) {}
 
     @Override
@@ -472,6 +496,12 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
     }
 
+    /**
+     * 用于检测字段冲突和写入修订的候选字段及其前后值。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record Change(String field, Object before, Object after) {}
 
     private static void propose(List<Change> fields, String field, Object before, Object after) {
@@ -1138,6 +1168,12 @@ public class ScheduleServiceImpl implements ScheduleService {
                                 slot.activityTag().activityTagId(), slot.activityTag().name(), false))).toList());
     }
 
+    /**
+     * 写入修订历史和预览基准的作息例外时段值，保留原始本地端点与偏移。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record ExceptionSlotRevision(String startLocal, Integer startOffsetMinutes, String endLocal,
                                          Integer endOffsetMinutes, String activityTagId, String activityName,
                                          boolean fixedOccupied) {}
@@ -1282,16 +1318,52 @@ public class ScheduleServiceImpl implements ScheduleService {
                 !date.isBefore(today));
     }
 
+    /**
+     * 规划空间初始化时写入的内置活动标签及其类别。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private enum BuiltinTag {
+        /**
+         * 学习任务标签。
+         */
         STUDY("学习", "TASK"),
+        /**
+         * 复习任务标签。
+         */
         REVIEW("复习", "TASK"),
+        /**
+         * 实践任务标签。
+         */
         PRACTICE("实践", "TASK"),
+        /**
+         * 工作任务标签。
+         */
         WORK("工作", "TASK"),
+        /**
+         * 规划任务标签。
+         */
         PLANNING("规划", "TASK"),
+        /**
+         * 用餐生活标签。
+         */
         MEAL("用餐", "LIFE"),
+        /**
+         * 运动生活标签。
+         */
         EXERCISE("运动", "LIFE"),
+        /**
+         * 睡眠生活标签。
+         */
         SLEEP("睡眠", "LIFE"),
+        /**
+         * 休息生活标签。
+         */
         REST("休息", "LIFE"),
+        /**
+         * 自由活动标签，归于生活类。
+         */
         FREE("自由", "LIFE");
 
         private final String label;

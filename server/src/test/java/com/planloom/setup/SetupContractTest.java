@@ -29,12 +29,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * 通过 MockMvc 验证初始化流程及初始化后无需重启即可读取配置。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class SetupContractTest {
+    /**
+     * MockMvc 同源请求使用的 Host。
+     */
     private static final String HOST = "127.0.0.1:18081";
+    /**
+     * 查询和执行初始化的请求路径。
+     */
     private static final String SETUP = "/api/setup";
+    /**
+     * 预检规划空间位置的请求路径。
+     */
     private static final String CHECK = SETUP + "/location-check";
 
     @TempDir static Path directory;

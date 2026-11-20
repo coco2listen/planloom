@@ -7,5 +7,8 @@ package com.planloom.schedule.model.enums;
  * @since 2026-11-20
  */
 public enum ScheduleBlockReason {
+    /**
+     * 作息未配置，无法为该业务日期创建作息例外。
+     */
     SCHEDULE_NOT_CONFIGURED
 }

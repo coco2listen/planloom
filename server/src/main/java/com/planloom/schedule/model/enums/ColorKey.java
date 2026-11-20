@@ -10,15 +10,45 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * @since 2026-11-20
  */
 public enum ColorKey {
+    /**
+     * 学习配色。
+     */
     STUDY("study"),
+    /**
+     * 复习配色。
+     */
     REVIEW("review"),
+    /**
+     * 实践配色。
+     */
     PRACTICE("practice"),
+    /**
+     * 工作配色。
+     */
     WORK("work"),
+    /**
+     * 规划配色。
+     */
     PLANNING("planning"),
+    /**
+     * 用餐配色。
+     */
     MEAL("meal"),
+    /**
+     * 运动配色。
+     */
     EXERCISE("exercise"),
+    /**
+     * 睡眠配色。
+     */
     SLEEP("sleep"),
+    /**
+     * 休息配色。
+     */
     REST("rest"),
+    /**
+     * 自由活动配色。
+     */
     FREE("free");
 
     private final String wireValue;

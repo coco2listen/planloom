@@ -36,16 +36,37 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * 通过 MockMvc 验证计时切换、计划外活动恢复及执行时段在夏令时重叠中的时间解析。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @SpringBootTest
 @Import(SqlObservation.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ExecutionContractTest {
+    /**
+     * MockMvc 同源请求使用的 Host。
+     */
     private static final String HOST = "127.0.0.1:18094";
+    /**
+     * 执行测试选定业务日期的日计划路径。
+     */
     private static final String DAY = "/api/days/2026-11-19";
+    /**
+     * 拼接活动标识和操作的计划外活动路径前缀。
+     */
     private static final String ACTIVITY = "/api/unplanned-activities/";
+    /**
+     * 拼接时段标识和操作的执行时段路径前缀。
+     */
     private static final String SEGMENT = "/api/execution-segments/";
+    /**
+     * 包含初始编辑版本的操作请求体。
+     */
     private static final String ZERO = """
             {"baseVersion":0}
             """;
@@ -394,5 +415,11 @@ class ExecutionContractTest {
         return new Reply(response.getStatus(), json.readTree(response.getContentAsByteArray()));
     }
 
+    /**
+     * 单次执行请求的 HTTP 状态码与解析后的 JSON 响应体。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record Reply(int status, JsonNode body) {}
 }
