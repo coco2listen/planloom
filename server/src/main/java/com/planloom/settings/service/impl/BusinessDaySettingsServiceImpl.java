@@ -35,6 +35,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -55,6 +57,16 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     private final BusinessDayMapper days;
     private final ScheduleService schedule;
     private final AuditService audit;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void initializeDefaults(ZoneId zone, LocalTime boundary, long operationId, Instant now) {
+        var day = now.atZone(zone).toLocalDate();
+        if (now.isBefore(day.atTime(boundary).atZone(zone).toInstant())) {
+            day = day.minusDays(1);
+        }
+        insertSetting(day, zone.getId(), boundary.toString(), operationId, now);
+    }
 
     @Override
     public BusinessDaySettingsVO read(boolean mcp) {
@@ -178,15 +190,21 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                     problem -> problem.businessDayChangeBlockingReasons(preview.getBlockingReasons()));
         }
         long operation = audit.operation(UPDATE, false, now);
+        long setting = insertSetting(preview.getEffectiveFromDate().orElseThrow(), request.getZoneId(),
+                request.getBoundaryTime(), operation, now);
+        audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", setting, operation, now);
+        return read(false, now);
+    }
+
+    private long insertSetting(LocalDate date, String zoneId, String boundaryTime, long operationId, Instant now) {
         var row = new DayBoundarySetting();
-        row.setEffectiveFromDate(preview.getEffectiveFromDate().orElseThrow().toString());
-        row.setBoundaryTime(request.getBoundaryTime());
-        row.setZoneId(request.getZoneId());
-        row.setOperationId(operation);
+        row.setEffectiveFromDate(date.toString());
+        row.setBoundaryTime(boundaryTime);
+        row.setZoneId(zoneId);
+        row.setOperationId(operationId);
         row.setCreatedAt(now.toEpochMilli());
         settings.insert(row);
-        audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", row.getId(), operation, now);
-        return read(false, now);
+        return row.getId();
     }
 
     private static DayBoundarySetting scheduled(LocalDate date, List<DayBoundarySetting> configs) {

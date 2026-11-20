@@ -295,6 +295,24 @@ class DayPlanContractTest {
             }
         }
 
+        var pageAnchors = new ArrayList<String>();
+        var counts = new ArrayList<Integer>();
+        String next = null;
+        for (int number = 4; number > 0; number--) {
+            var request = get(DAY + "/plan-versions").param("limit", "1");
+            if (next != null) {
+                request.param("before", next);
+            }
+            JsonNode page = read(request).data();
+            JsonNode entry = page.path("items").path(0);
+            pageAnchors.add(entry.path("versionNo").asInt() + ":"
+                    + entry.path("changes").path(0).path("kind").asString(entry.path("origin").asString()));
+            counts.add(page.path("total").asInt());
+            next = page.path("nextCursor").asString(null);
+        }
+        assertThat(pageAnchors + " totals=" + counts + " finalCursor=" + next).isEqualTo(
+                "[4:REMOVED, 3:MOVED, 2:ADDED, 1:PUBLISHED_FROM_DRAFT] totals=[4, 4, 4, 4] finalCursor=null");
+
         assertThat(String.join("\n",
                 "schedule rename: " + renamed.status(),
                 "new title: " + newItem.status() + "/" + newItem.data().path("title").asString(),

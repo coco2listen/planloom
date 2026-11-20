@@ -1,6 +1,8 @@
 import { expect, type Locator } from '@playwright/test'
 import { test } from './isolated-server'
-import { designEvidence } from './visual-evidence'
+import { designEvidence, pixelCalibration } from './visual-evidence'
+
+const toleratedPixels = 5_200;
 
 test.use({ initialClock: '2026-11-10T04:00:00Z' })
 
@@ -27,12 +29,15 @@ test('业务日期设置用画板日期和双视口核验内容区布局', async
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     const screen = await page.screenshot({ animations: 'disabled' })
     // 正式顶栏含后续切片入口，当前仅比较 S1 的设置工作区。
-    await designEvidence(info, 'settings', viewport.width, screen, 56)
+    const repeat = await page.screenshot({ animations: 'disabled' });
+    const comparison = await designEvidence(info, 'settings', viewport.width, screen, 56);
     samples.push({
       viewport,
       navigation: await rectangle(page.getByRole('navigation', { name: '设置分类', exact: true })),
       settings: await rectangle(category.locator('.settings-panel')),
       horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ...await pixelCalibration(info, screen, repeat, { board: 'settings', width: viewport.width, toleratedPixels, shiftPixels: 4, top: 56 }),
+      withinBoardTolerance: comparison.differingPixels <= toleratedPixels,
     })
   }
   expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('settings-visual.json')

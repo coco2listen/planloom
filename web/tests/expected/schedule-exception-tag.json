@@ -3,6 +3,11 @@
     "readOnlyInputs": 0,
     "fridayCustomized": 1
   },
+  "dateControl": {
+    "typedDate": "2026-11-20",
+    "calendarFocus": true,
+    "calendarDate": "2026-11-19"
+  },
   "window": "2026-11-20",
   "exception": [
     201,

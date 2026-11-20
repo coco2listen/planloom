@@ -16,7 +16,10 @@
       872,
       235
     ],
-    "horizontalOverflow": 0
+    "horizontalOverflow": 0,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
+    "withinBoardTolerance": true
   },
   {
     "viewport": {
@@ -35,6 +38,9 @@
       872,
       235
     ],
-    "horizontalOverflow": 0
+    "horizontalOverflow": 0,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
+    "withinBoardTolerance": true
   }
 ]

@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
+import { formatUtcOffset } from '../../lib/business-time';
 import { Input } from '../ui/input';
 import { useListTimeZones } from '../../api/generated/endpoints';
 
@@ -26,12 +27,12 @@ export function BusinessDateFields({ zoneId, boundaryTime, onZone, onBoundary, d
         <div className="business-zone-input">
           <Input aria-label="业务时区" aria-invalid={invalidZone} required value={zoneId} list={id}
             onChange={(event) => onZone(event.target.value)} disabled={disabled} />
-          {offset !== undefined && <span className="business-zone-offset" aria-hidden="true">{zoneId}（{formatOffset(offset)}）</span>}
+          {offset !== undefined && <span className="business-zone-offset" aria-hidden="true">{zoneId}（{formatUtcOffset(offset)}）</span>}
           <ChevronDown className="business-field-chevron" size={14} aria-hidden="true" />
         </div>
         <datalist id={id}>
           {items.map(({ zoneId: id, displayName, offsetMinutes }) =>
-            <option key={id} value={id}>{displayName} · {formatOffset(offsetMinutes)}</option>)}
+            <option key={id} value={id}>{displayName} · {formatUtcOffset(offsetMinutes)}</option>)}
         </datalist>
       </label>
       <label className="field">
@@ -43,12 +44,4 @@ export function BusinessDateFields({ zoneId, boundaryTime, onZone, onBoundary, d
       </label>
     </div>
   );
-}
-
-
-function formatOffset(minutes: number) {
-  const absolute = Math.abs(minutes);
-  const hours = String(Math.floor(absolute / 60)).padStart(2, '0');
-  const rest = String(absolute % 60).padStart(2, '0');
-  return `UTC${minutes < 0 ? '−' : '+'}${hours}:${rest}`;
 }

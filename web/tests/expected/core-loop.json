@@ -28,6 +28,13 @@
   },
   "execution": {
     "businessDate": "2026-11-20",
+    "hints": {
+      "reachedBeforeTimer": true,
+      "notStartedBeforeTimer": 1,
+      "overtimeWhileRunning": true,
+      "reachedWhileRunning": false,
+      "overtimeAfterStop": false
+    },
     "segments": [
       {
         "state": "ENDED",

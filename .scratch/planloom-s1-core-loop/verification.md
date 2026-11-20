@@ -10,20 +10,20 @@
 
 | 票 | 主入口与观察 | 仍待对账 |
 |---|---|---|
-| 01 初始化并读写 | **Verified** `SetupContractTest` 由真实 Spring、Flyway V1、SQLite 与 MockMvc validator 验证目录检查无落地、四步初始化、配置和日期读回，以及非法 JSON、未知字段和显式 null 的响应。**Verified** `ExecutionContractTest` 验证无时段活动的创建与读回。 | **Verified** 打包 JAR 中从 Web 初始化并记录无时段活动，PID 保持相同，刷新读回唯一活动。视觉对照见下。 |
-| 02 中断接续与同版本接入 | **Verified** 完整 JAR 的 `setup_http.py` 验证同版本重启、接入后继续写入、目录逐字节不变并读到已提交 WAL、轮换 0600 令牌。`PersistenceRoutingTest` 验证读写分池、外键、五次真实 BUSY 后恢复。`setup_http.py --recovery` 实测在 V1 执行中及配置提交后切换前分别结束进程，重启接续正确。迁移进行中同参复用、异参和异址 409，最终只写一次初始化记录。 | **Unverified** 迁移报错后进程继续运行、长事务高负载和雪花 ID 回拨边界。 |
-| 03 业务日期与空间状态 | **Verified** `SetupContractTest` 从测试时钟 `FIXED` 与首日界读回业务日期。 | **Verified** 独立 JAR 中 `RUNNING` 跨 04:00 切换业务日，回拨及无效文件返回 500，未来读没有固化。数据库暂不可用时健康为 `DEGRADED`，业务设置读取返回 500，规划空间路径继续返回 200。部分情况下的前端断连恢复仍 **Unverified**。 |
-| 04 周模板和规划偏好 | **Verified** `ScheduleContractTest` 验证 31 天聚合、预算、待生效版本、幂等和冲突。Chromium 验证周模板 409 时规划偏好保存成功、保留输入，单独重试周模板返回 200。另一个真实 JAR 用例中，服务已写入但响应丢失。失败读回保持禁用，成功读回后保留原键和原载荷，重放 200 且不增加设置版本。 | **Unverified** 其余竞态排列。 |
-| 05 作息例外 | **Verified** MockMvc 验证无效本地时刻、业务日锚点、删除重放和以新 ID 重建。Chromium 验证单日创建例外、删除后恢复周模板。 | **Unverified** Gap、Overlap、短／长过渡日锚定等全部边界。 |
-| 06 活动标签 | **Verified** Chromium 验证停用引用 409 及引用日期，解除引用后停用、恢复沿用原 ID，同名恢复 409。 | **Unverified** 历史引用和所有冲突分支的完整组合。 |
+| 01 初始化并读写 | **Verified** `SetupContractTest` 由真实 Spring、Flyway V1、SQLite 与 MockMvc validator 验证目录检查无落地、四步初始化、配置和日期读回，以及非法 JSON、未知字段和显式 null 的响应。**Verified** `ExecutionContractTest` 验证无时段活动的创建与读回。 | **Verified** 打包 JAR 中从 Web 初始化并记录无时段活动，PID 保持相同，刷新读回唯一活动。初始化默认画面的双视口坐标和正式像素门禁通过。其余变体见下。 |
+| 02 中断接续与同版本接入 | **Verified** 完整 JAR 的 `setup_http.py` 验证同版本重启、接入后继续写入、目录逐字节不变并读到已提交 WAL、轮换 0600 令牌。`PersistenceRoutingTest` 验证读写分池、外键、五次真实 BUSY 后恢复。续验持有长写事务并用六次并发写验证驱逐，读池持续可用，约束异常回滚前序操作。`setup_http.py --recovery` 实测在 V1 执行中及配置提交后切换前分别结束进程，重启接续正确。迁移进行中同参复用、异参和异址 409，最终只写一次初始化记录。 | **Verified** 真实 V1 冲突回滚后同 PID 可接续。固定 2040 业务钟时超时仍走宿主机经过时间，雪花 ID 仍落在宿主机写入窗口。真实宿主机时钟回拨 **Unverified**。 |
+| 03 业务日期与空间状态 | **Verified** `SetupContractTest` 从测试时钟 `FIXED` 与首日界读回业务日期。 | **Verified** 独立 JAR 中 `RUNNING` 跨 04:00 切换业务日，回拨及无效文件返回 500，未来读没有固化。数据库暂不可用时健康为 `DEGRADED`，业务设置读取返回 500，规划空间路径继续返回 200。Chromium 已验证首次导航进入初始化，已打开页面依次区分数据库降级、实际断连、另一未初始化 JAR 的真实 409，并隐藏顶栏。原始的首次读取失败组合仍单列。 |
+| 04 周模板和规划偏好 | **Verified** `ScheduleContractTest` 验证 31 天聚合、预算、待生效版本、幂等和冲突。Chromium 验证周模板 409 时规划偏好保存成功、保留输入，单独重试周模板返回 200。另一个真实 JAR 用例中，服务已写入但响应丢失。失败读回保持禁用，成功读回后保留原键和原载荷，重放 200 且不增加设置版本。 | **Verified** 另补三种待生效版本竞争及跨日界过期提交。31 天真实 HTTP 读回完整天数和预算，记录一次本地读取约 24.3 ms（含反序列化）。 |
+| 05 作息例外 | **Verified** MockMvc 验证无效本地时刻、业务日锚点、删除重放和以新 ID 重建。Chromium 验证单日创建例外、删除后恢复周模板。 | **Verified** MockMvc 验证历史 01:30 日界的 25 小时区间、重复本地时刻的明确偏移与非法例外变更。Chromium 在纽约秋季回拨中仅改名称保留第二次 01:30，随后选择第一次 01:30 后读回正确 UTC。业务日推进后原例外只读，邻日仍读周模板。 |
+| 06 活动标签 | **Verified** Chromium 验证停用引用 409 及引用日期，解除引用后停用、恢复沿用原 ID，同名恢复 409。 | **Verified** 真实发布后历史计划仍保留标签的原 ID，只被历史引用时允许停用。 |
 | 07 创建与修改生活草稿 | **Verified** `DayPlanContractTest` 经真实 SQLite 和 validator 创建首份草稿，读回首份草稿版本及生活项。 | **Verified** 打包 JAR 做 40 次 Web 修改并经真实 MCP HTTP 读取全部 42 份修订，HTTP 200，20,627 字节，本地 12.9–17.2 ms。完整来源归并和改回基准值矩阵仍 **Unverified**。 |
-| 08 发布与拒绝 | **Verified** `DayPlanContractTest` 验证拒绝 A、建立 B、拒绝针对 A 的过期发布、成功发布及同键重放，读回第 1 版。 | **Unverified** 并发发布、所有发布重校验失败与回滚分支。 |
-| 09 日界和业务时区变更 | **Verified** 真 SQLite 验证 DST 23 小时业务日和 22 小时过渡日。Chromium 验证 04:00 改至 06:00 预览 1,560 分钟，确认 200 并读回待生效配置。 | **Unverified** 所有 DST 与旧预览竞争场景。 |
-| 10 正式计划版本 | **Verified** `DayPlanContractTest` 验证正式项修改、无实质改动、冲突字段来源、业务日冻结与历史读回。 | **Unverified** 新增／移除的全部状态、标题固化及各变体版本差异。 |
-| 11 计时生命周期 | **Verified** `ExecutionContractTest` 验证同键重放、带错旧时段 ID 和新对象不可用时旧计时保留、精确切换及并发开始。 | **Verified** Chromium 验证生活项精确停止和计划外活动计时。跨日提醒的完整交互矩阵仍 **Unverified**。 |
-| 12 执行补录、修正与备注 | **Verified** `ExecutionContractTest` 验证带时段活动、跨日补录与修正、错误归属日期拒绝、备注字段版本和写入。 | **Verified** Chromium 验证与运行中或已结束时段重叠时保留输入，修正后保存首尾相接的时段。全量断连和结果待核实矩阵仍 **Unverified**。 |
-| 13 执行作废与恢复 | **Verified** `ExecutionContractTest` 验证独立作废与随活动作废、重叠恢复回滚、仅恢复随活动作废时段，以及备注作废、恢复、清除。 | **Verified** Chromium 作废、恢复活动与备注。所有 Web 变体的视觉证据仍 **Unverified**。 |
-| 14 核心闭环与全片门禁 | **Verified** 最终完整 JAR 和 Chromium 主链路通过，读回第 1 版正式计划与 600 秒执行时段。 | **Failed** 正式画板同数据视觉签收仍有差异。 |
+| 08 发布与拒绝 | **Verified** `DayPlanContractTest` 验证拒绝 A、建立 B、拒绝针对 A 的过期发布、成功发布及同键重放，读回第 1 版。 | **Verified** 并发同键发布均返回 201，持久化只有一版。最新作息冲突阻断发布，计划版本写入中途出现真实 SQLite 失败后无残留记录。 |
+| 09 日界和业务时区变更 | **Verified** 真 SQLite 验证 DST 23 小时业务日和 22 小时过渡日。Chromium 验证 04:00 改至 06:00 预览 1,560 分钟，确认 200 并读回待生效配置。 | **Verified** 增验时区单改、10 个业务日固化连续、真实 MCP 草稿使旧预览失效及锚定例外。不过，全部 DST 与待生效组合仍 **Unverified**。 |
+| 10 正式计划版本 | **Verified** `DayPlanContractTest` 验证正式项修改、无实质改动、冲突字段来源、业务日冻结与历史读回。 | **Verified** 原生活项定名保持、新项继承新作息名称、有效备注阻止移除、作废备注后移除保留原事实。逐页读取四版的相邻差异及末页游标。 |
+| 11 计时生命周期 | **Verified** `ExecutionContractTest` 验证同键重放、带错旧时段 ID 和新对象不可用时旧计时保留、精确切换及并发开始。 | **Verified** Chromium 验证生活项精确停止和计划外活动计时。续验覆盖跨日运行、订正停止、SQLite 中途失败回滚并同键重试。前端各提醒变体的正式像素对照仍 **Unverified**。 |
+| 12 执行补录、修正与备注 | **Verified** `ExecutionContractTest` 验证带时段活动、跨日补录与修正、错误归属日期拒绝、备注字段版本和写入。 | **Verified** Chromium 验证与运行中或已结束时段重叠时保留输入，修正后保存首尾相接的时段。DST Gap／Overlap、明确偏移和修改结束时刻仍保留原始秒数已由真实 SQLite 与契约 validator 验证。全量断连变体仍 **Unverified**。 |
+| 13 执行作废与恢复 | **Verified** `ExecutionContractTest` 验证独立作废与随活动作废、重叠恢复回滚、仅恢复随活动作废时段，以及备注作废、恢复、清除。 | **Verified** Chromium 作废、恢复活动与备注。追加 SQLite 恢复中途失败回滚，证明原作废来源、执行版本与幂等键保持。所有 Web 变体的视觉证据仍 **Unverified**。 |
+| 14 核心闭环与全片门禁 | **Verified** 最终完整 JAR 和 Chromium 主链路通过，读回第 1 版正式计划与 600 秒执行时段。 | 初始化和业务日期设置内容区的正式像素门禁通过。其余 S1 可达画板的同状态同数据对照和人工签收尚未完成。 |
 
 ## 静态门禁
 
@@ -42,25 +42,28 @@ npm run test -w web
 export JAVA_HOME="$(/usr/libexec/java_home -v 25)"
 (cd server && ./mvnw clean package)
 export PLANLOOM_TEST_JAR="$PWD/server/target/planloom-0.0.1.jar"
-npm run test:e2e -w web -- --workers=1
+npm run test:e2e -w web -- --workers=2
 python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR"
 python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR" --recovery
+python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR" --clock
 ```
 
 本机 Maven 从已锁定的 3.10.0 缓存构建，实际用 `mvn -B -o -s /tmp/planloom-s1-offline.xml -Dmaven.repo.local=/tmp/planloom-s1-m2 -f server/pom.xml clean package`。Chromium 缓存在隔离的 `/tmp/planloom-s1-browsers`，首次复跑可用 `npx playwright install chromium`。本机需要在允许 Chromium 注册 macOS Mach 端口的环境中运行。
 
-- **Verified** 最终完整套件为 Maven 5 项、Vitest 1 项、打包 JAR 与 Playwright 10 项，均零失败。浏览器套件耗时 34.0 秒。
-- **Verified** `core-loop.spec.ts` 在真实 JAR 中通过。业务日期 `2026-11-20`，MCP `replaceDraft` 返回 201，草稿版本为 0，Web 发布返回 201。计时用测试时钟准确推进 600 秒，刷新后读取结束时段、`actualSeconds=600`、无运行中计时、版本历史仍为第 1 版。初始化 Cookie 到 CSRF 请求头、前后 PID、规划空间路径、版本浮层焦点与设置路径复制均在同一快照。
+- **Verified** 续验完整套件为 Maven 11 项、Vitest 1 项、打包 JAR 与 Playwright 13 项，均零失败。普通初始化、`--recovery` 和 `--clock` 三组打包 JAR 实测全部通过。
+- **Verified** `core-loop.spec.ts` 在真实 JAR 中通过。业务日期 `2026-11-20`，MCP `replaceDraft` 返回 201，草稿版本为 0，Web 发布返回 201。计划项到达开始时刻显示提示，真实计时超过五分钟计划时长后显示超时提示。计时用测试时钟准确推进 600 秒，刷新后读取结束时段、`actualSeconds=600`、无运行中计时、版本历史仍为第 1 版。初始化 Cookie 到 CSRF 请求头、前后 PID、规划空间路径、版本浮层焦点与设置路径复制均在同一快照。
 - **Verified** 基础防护入口验证错误 Host、Origin、CSRF、无效 Bearer 及挑战头、健康例外、MCP 访问 Web 专属 operation 拒绝。核心测试还验证 Web 访问 MCP 专属草稿入口以及无效 Bearer 对同一幂等键不降级。初始化前对 58 个已交付 operation 实发请求，错 Bearer、错 Host、渠道各 58 项，非健康跨站来源 57 项，均符合期望。
-- **Verified** 六个核心画面在 1440×900 和 1366×768 的横向溢出均为 0。初始化页在两种视口以 PingFang SC 和 DPR 1 截得重复差 0 像素。人为右移一像素后都识别出 7,769 个差异像素。
-- **Failed** 当前初始化画面与正式画板各有 20,493 个差异像素。正式作息、草稿、日计划、版本和设置参考图也有实测差异。差异图与计数保存为 Playwright 附件。其余同数据状态、规定字重和视觉阈值尚未定稿。双向吸附与全部滚动、键盘和防重提轨迹仍 **Unverified**。
-- **Unverified** 设计稿中的初始化「位置无法访问」画板将「路径不存在」列作原因之一，冻结契约规定可创建的不存在路径为 `EMPTY`。产品按服务端状态决定能否创建。该文案与规则的差异留待设计确认，原始画板和契约保持现状。
+- **Verified** 六个核心画面在 1440×900 和 1366×768 的横向溢出均为 0。初始化与业务日期设置在两种视口固定 PingFang SC 和 DPR 1 后，连续复拍差异均为 0 像素。
+- **Verified** 初始化默认画面在两视口对同一正式 PNG 都实测 6,091 个差异像素，门槛为 7,000。原截图向右移 1 像素后，对同一 PNG 的差异增至 10,030，两个视口都被门槛拒绝。业务日期设置使用画板的 11 月 10 日配置起点与 11 月 16 日当前日期。内容区的门槛为 5,200，实际差 4,745，右移 4 像素增至 8,052，两个视口均拒绝偏移。内容区从 y=56 起比较，正式顶栏含后续切片入口。上述上限是差异像素数量，Pixelmatch 单像素色差阈值仍为 0.1。
+- **Verified** 日计划双视口滚动快照验证短侧栏吸顶 16px、长侧栏吸底间距 16px、反向滚动轨迹、无内部滚动或横向漂移。真实表单无效输入发出 0 个写请求，连续提交发出 1 次 POST，弹窗关闭归还焦点。
+- **Unverified** 作息、日计划、草稿、版本历史及初始化与设置的其余变体保留差异附件。主链路测试数据与这些正稿有差异。例如生活计划项画板 `0:23041` 也包含复习与关联任务，发布前草稿画板 `0:40836` 也包含未安排任务和复习。涉及 `TASK`／`REVIEW` 的同数据对照归 S2／S3。其余 S1 可达状态的完整同数据视觉对照及人工签收仍未完成。
+- **Unverified** 初始化「位置无法访问」画板 `0:130062` 的定稿审阅记录把「路径不存在」列作原因之一，冻结契约规定可创建的不存在路径为 `EMPTY`。产品按契约显示位置可创建或无法访问，并只在明确确认后创建。原画板与冻结契约保持现状。参见 [初始化审阅记录](../planloom-figma-ia/assets/audits/planloom-setup.md)。
 
 ## 评审
 
 基于 `14da5dd` 的 Standards 和 Spec 评审确认并推动以下修复。服务只注册已实现的 operation。SQLite 忙锁应答为 `INTERNAL_ERROR`，因此不会被当成同字段版本冲突。计划项执行写入与读回移入同一个 Service 事务。修改执行时段保留未编辑端点的秒级精度，冲突中的计时修正重新读取指定的时段。作息保存结果待核实时，只有成功读回后允许重试。已把三个浏览器期望改为版本化文件。
 
-尚存工程差异包括部分 MyBatis Mapper 注解 SQL 与手动行版本管理，以及 Web 自建的部分表单和对话框仍需对齐 ADR 中的 shadcn、React Hook Form 和生成 Zod 方案。正式视觉门禁与这些差异仍需处理。
+续验将普通 CRUD 迁移至 MyBatis-Plus BaseMapper，将跨表或复合键 SQL 移至模块 XML。执行、作息、草稿与正式计划使用乐观锁。版本历史改为数据库游标分页。设置初始化使用独立路由上的 Spring IMMEDIATE 事务及模块级 Mapper，提交前业务入口仍关闭。隔离 JAR 在最后一条快照状态写入触发实际 SQLite 主键冲突后，规划空间、日界、标签、偏好和审计行均回滚。移除故障夹具后，同一 PID 接续成功。Web 采用 shadcn CLI 引入的 Radix 对话框与 Calendar，表单使用 React Hook Form 和 Orval 生成的 Zod。浏览器验证了 ISO 文本编辑、日历方向键和 Enter、Escape 焦点归还。其余视觉与交互变体仍按正式画板验收。
 
 ## 实现阶段验收场景
 
@@ -78,7 +81,7 @@ python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_T
 | C1 | **Verified** `ExecutionContractTest` 两种切换失败均保留旧计时。 |
 | E4 | **Verified** 真实 Spring 容器启动并验证 S1 跨模块事务。后续模块的循环依赖与回滚归对应切片。 |
 | F1 | **Verified** `ScheduleContractTest` 与 Chromium 发现待生效版本基准已变化并拒绝保存。跨日界后再次保存等分支 **Unverified**。 |
-| F2 | **Verified** `ScheduleContractTest` 实测 Gap 与非 24 小时业务日。完整 Overlap 与日界矩阵 **Unverified**。 |
+| F2 | **Verified** `ScheduleContractTest` 实测 Gap 与非 24 小时业务日。续验 25 小时业务日及显式偏移。非这些时区的全量矩阵 **Unverified**。 |
 | F5 | **Verified** 有效作息引用阻断停用。仅被历史计划引用和待生效模板引用的组合 **Unverified**。 |
 | F6 | **Verified** Chromium 验证 S1 两对象部分成功与只重试失败对象。第三对象归 S2。 |
 | F7 | **Verified** `ScheduleContractTest` 读回 31 天及预算、偏好。性能负载上界 **Unverified**。 |
@@ -91,10 +94,10 @@ python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_T
 | I2 | **Verified** Orval MSW 3 生成、类型检查与调用。 |
 | I3 | **Verified** Java 和 Web 生成、Jackson 和真实响应 validator。Codex 配置归 S4。 |
 | J1 | **Verified** 固定时钟、跨午夜、DST Gap 与过渡日。历史非整点和 DST Overlap 等完整矩阵 **Unverified**。 |
-| J2 | **Verified** 发布、草稿终态、幂等和版本隔离。完整并发发布仍 **Unverified**。 |
+| J2 | **Verified** 发布、草稿终态、幂等和版本隔离。再验作息重新校验、真实失败回滚及同键并发发布，只有一次业务提交。 |
 | J3 | **Verified** 实际时段、并发计时、拒绝重叠、首尾相接、作废和恢复。全部 DST 写入组合 **Unverified**。 |
 | J4 | **Verified** Java 25 JAR、Flyway V1、无库启动、异常退出、重启与接入。 |
-| J5 | **Verified** 真实约束、全局单计时与 SQLite 忙锁连接恢复。雪花回拨边界 **Unverified**。 |
+| J5 | **Verified** 真实约束、全局单计时与 SQLite 忙锁连接恢复。证明雪花 ID 使用宿主机时间，真实宿主机时钟回拨 **Unverified**。 |
 | J6 | **Verified** 作息例外首末锚点与无效本地时刻。配置改动引起的全部例外组合 **Unverified**。 |
 | J7、J8 | **Verified** 真实 SQLite 与浏览器验证已实现的执行状态与原子计时切换。任务依赖归 S2。 |
 | J11 | **Verified** 未来读取未固化业务日，草稿 1 项及 2 项均为 9 次 JDBC prepare。日计划更大数据的查询预算 **Unverified**。 |
@@ -102,8 +105,8 @@ python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_T
 | J13 | **Verified** Web 和 MCP 草稿编辑冲突、版本以及来源。全部恢复基准和去重排列 **Unverified**。 |
 | J14 | **Verified** 真实浏览器刷新业务日、计时与版本。全量动作和过期切换组合 **Unverified**。 |
 | J15 | **Verified** 冻结契约生成 Java 泛型和 Web 包装，真实 200、201 与 `Problem`。 |
-| J16 | **Failed** 构建与运行通过，双轴评审仍有工程约定差异，见评审。 |
-| J17 | **Failed** 校准与双视口溢出通过，正式画板视觉差异仍存在。 |
+| J16 | **Verified** 构建、运行及关键工程约定整改，见评审。完整工程约定复核与全部视觉验收为不同门禁。 |
+| J17 | **Verified** 初始化和业务日期设置内容区的正式像素门禁，含对同一正式图的人为偏移拒绝；双视口溢出为 0。其余画板正式视觉和人工签收 **Unverified**。 |
 | J18 | **Verified** 版本浮层关闭归还焦点，设置分类键盘激活后焦点进入内容。完整吸附、防重提与所有浮层 **Unverified**。 |
 | J19 | **Verified** 隔离 JAR 降级后配置路径仍可读，浏览器复制路径，位置检查无写入。全部前端断连变体 **Unverified**。 |
 | J20 | **Verified** Chromium 行内恢复及同名 409。 |

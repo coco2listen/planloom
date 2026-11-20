@@ -60,7 +60,22 @@ test('例外覆盖单日，解除活动标签引用，再停用并处理同名�
   const original = await readData<ActivityTagVO>(created);
   await manage.getByRole('button', { name: '关闭' }).click();
 
-  await page.getByLabel('业务日期', { exact: true }).fill(targetDate);
+  const dateInput = page.getByLabel('业务日期', { exact: true });
+  await dateInput.fill(targetDate);
+  await page.waitForURL((url) => url.searchParams.get('date') === targetDate);
+  const typedDate = await dateInput.inputValue();
+  const calendarButton = page.getByRole('button', { name: '打开日期选择器' });
+  await calendarButton.focus();
+  await calendarButton.press('Enter');
+  const calendar = page.getByRole('dialog', { name: '选择业务日期' });
+  await calendar.waitFor();
+  const calendarFocus = await calendar.evaluate((element) => element.contains(document.activeElement));
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await calendar.waitFor({ state: 'hidden' });
+  await page.waitForURL((url) => url.searchParams.get('date') === '2026-11-19');
+  const calendarDate = await dateInput.inputValue();
+  await dateInput.fill(targetDate);
   await page.getByRole('button', { name: '新建作息例外' }).click();
   const createException = page.getByRole('dialog', { name: '新建作息例外' });
   await createException.getByLabel('例外时段 1 活动标签').selectOption(original.activityTagId);
@@ -106,6 +121,7 @@ test('例外覆盖单日，解除活动标签引用，再停用并处理同名�
   }, targetDate);
   const projection = {
     versionView,
+    dateControl: { typedDate, calendarFocus, calendarDate },
     window: targetDate,
     exception: [covered.status(), exception.businessDate, exception.slots[0].activityTag.name],
     referenced: [denied.status(), denial.code, denial.activityTagReferences?.exceptionDates],

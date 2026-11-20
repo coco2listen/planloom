@@ -1,7 +1,9 @@
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { BusinessDayVO, ScheduleTrackSegmentVO, TimeRange } from '../../../api/generated/model';
+import { useGetBusinessDaySettings } from '../../../api/generated/endpoints';
+import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { DaySidebar } from './DaySidebar';
 import './day.css';
 
@@ -42,6 +44,8 @@ export function DateBar({ day, badge, summary, controls }: {
 }) {
   const navigate = useNavigate();
   const date = day.businessDate;
+  const businessSettings = useGetBusinessDaySettings();
+  const today = day.relation === 'TODAY' ? date : businessSettings.data?.data.data.currentBusinessDay.businessDate;
   function go(next: string) {
     if (next) void navigate({ to: '/day/$date', params: { date: next } });
   }
@@ -56,10 +60,7 @@ export function DateBar({ day, badge, summary, controls }: {
         <button className="button-secondary day-icon" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}><ChevronLeft aria-hidden size={16} /></button>
         <button className="button-secondary day-icon" aria-label="后一天" onClick={() => go(shiftDate(date, 1))}><ChevronRight aria-hidden size={16} /></button>
         <button className={day.relation === 'TODAY' ? 'day-today' : 'button-secondary'} onClick={() => void navigate({ to: '/day' })}>今天</button>
-        <label className="day-date-picker button-secondary day-icon" title="选择日期">
-          <CalendarDays aria-hidden size={16} />
-          <input aria-label="选择日期" type="date" value={date} onChange={(event) => go(event.currentTarget.value)} />
-        </label>
+        <BusinessDatePicker label="选择日期" value={date} today={today} onChange={go} />
       </nav>
       <div className="day-actions day-header-controls">{controls}</div>
     </div>

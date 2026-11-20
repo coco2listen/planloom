@@ -1053,7 +1053,7 @@
       "description": "按票据与实现验收场景记录打包 JAR、真实 HTTP、Chromium、持久化和契约实测结果，以及视觉和工程差异。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "da1f163c787591e8241ed8c2bcc5fbf5188b52dfe1c337b768c1833402a83a69",
+      "sha256": "1ca93cc216f439977c3ffa261137fffbd62d4304057f948ab62cc9a582d2e211",
       "title": "S1 核心闭环验收记录",
       "type": "md"
     },

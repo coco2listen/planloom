@@ -24,15 +24,4 @@ public interface DraftMapper extends BaseMapper<Draft> {
         return Math.toIntExact(selectCount(Wrappers.lambdaQuery(Draft.class)
                 .eq(Draft::getBusinessDate, date).eq(status != null, Draft::getStatus, status)));
     }
-
-    default void advance(long id, long now) {
-        update(Wrappers.lambdaUpdate(Draft.class).eq(Draft::getId, id)
-                .setIncrBy(Draft::getVersion, 1).set(Draft::getUpdatedAt, now));
-    }
-
-    default void resolve(long id, String status, String reason, long now) {
-        update(Wrappers.lambdaUpdate(Draft.class).eq(Draft::getId, id)
-                .set(Draft::getStatus, status).set(Draft::getRejectedReason, reason)
-                .set(Draft::getResolvedAt, now).set(Draft::getUpdatedAt, now).setIncrBy(Draft::getVersion, 1));
-    }
 }

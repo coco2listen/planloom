@@ -21,18 +21,15 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
         }
     }
     record Current(long id, String businessDate, String lifeTitle) {}
+    record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {}
 
     default DayPlan plan(String date) {
         return selectOne(Wrappers.lambdaQuery(DayPlan.class).eq(DayPlan::getBusinessDate, date));
     }
 
-    default void advance(long id, long now) {
-        update(Wrappers.lambdaUpdate(DayPlan.class).eq(DayPlan::getId, id)
-                .setIncrBy(DayPlan::getVersion, 1).setIncrBy(DayPlan::getCurrentVersionNo, 1)
-                .set(DayPlan::getUpdatedAt, now));
-    }
-
     List<Revision> revisions(@Param("draftId") long draftId);
+    List<Revision> recentRevisions(@Param("draftId") long draftId);
+    DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
     List<Item> draftItems(@Param("revision") long revision);
     List<DraftSnapshot> snapshots(@Param("draft") long draft, @Param("from") int from);
     List<Long> draftItemIdentities(@Param("draft") long draft);

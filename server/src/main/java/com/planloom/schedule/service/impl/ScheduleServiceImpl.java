@@ -5,6 +5,7 @@ import static com.planloom.generated.model.ProblemCode.*;
 import static org.springframework.http.HttpStatus.*;
 
 import com.planloom.audit.service.AuditService;
+import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.generated.model.*;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -51,8 +53,39 @@ public class ScheduleServiceImpl implements ScheduleService {
     private final ScheduleExceptionMapper exceptions;
     private final ScheduleExceptionSlotMapper exceptionSlots;
     private final ScheduleSettingMapper preferences;
+    private final RepetitionSettingService repetition;
     private final ScheduleSlots slots;
     private final AuditService audit;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void initializeDefaults(long operationId, Instant now) {
+        long at = now.toEpochMilli();
+        for (var builtin : BuiltinTag.values()) {
+            var tag = new ActivityTag();
+            tag.setName(builtin.label);
+            tag.setCategory(builtin.category);
+            tag.setBuiltinCode(builtin.name());
+            tag.setIncludeInPlan(false);
+            tag.setVersion(0L);
+            tag.setCreatedAt(at);
+            tag.setUpdatedAt(at);
+            tags.insert(tag);
+            audit.revision(operationId, TAG, tag.getId(), 0, "name", null, tag.getName());
+            audit.revision(operationId, TAG, tag.getId(), 0, "category", null, tag.getCategory());
+            audit.revision(operationId, TAG, tag.getId(), 0, "builtinCode", null, tag.getBuiltinCode());
+            audit.revision(operationId, TAG, tag.getId(), 0, "includeInPlan", null, false);
+        }
+
+        var settings = new ScheduleSetting();
+        settings.setId(1L);
+        settings.setFocusMinutes(50);
+        settings.setRestMinutes(10);
+        settings.setResearchAdviceEnabled(false);
+        settings.setVersion(0L);
+        settings.setUpdatedAt(at);
+        preferences.insert(settings);
+    }
 
     @Override
     public EffectiveScheduleDayVO effectiveDay(LocalDate date) {
@@ -517,7 +550,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                 example, current == null && example == null ? "示例所需的内置活动标签不可用" : null,
                 selectedDay, new ScheduleExceptionsVO(upcoming, expired),
                 allTags.stream().map(ScheduleServiceImpl::tagView).toList(),
-                settingsView(preferences.selectById(1)), preferences.repetitionDefaults(), actions, blocked);
+                settingsView(preferences.selectById(1)), repetition.defaults(), actions, blocked);
     }
 
     public WeekTemplateVO version(String id) {
@@ -1000,5 +1033,26 @@ public class ScheduleServiceImpl implements ScheduleService {
                 .map(entry -> entry.getStartLocal().substring(11) + "–" + entry.getEndLocal().substring(11)
                         + " " + entry.getActivityTag().getName()).toList();
         return new ScheduleExceptionVO(row.getId().toString(), row.getVersion(), date, entries, summary, !date.isBefore(today));
+    }
+
+    private enum BuiltinTag {
+        STUDY("学习", "TASK"),
+        REVIEW("复习", "TASK"),
+        PRACTICE("实践", "TASK"),
+        WORK("工作", "TASK"),
+        PLANNING("规划", "TASK"),
+        MEAL("用餐", "LIFE"),
+        EXERCISE("运动", "LIFE"),
+        SLEEP("睡眠", "LIFE"),
+        REST("休息", "LIFE"),
+        FREE("自由", "LIFE");
+
+        private final String label;
+        private final String category;
+
+        BuiltinTag(String label, String category) {
+            this.label = label;
+            this.category = category;
+        }
     }
 }

@@ -2,7 +2,7 @@ import { expect, type Locator } from '@playwright/test'
 import { test } from './isolated-server'
 import { designEvidence, pixelCalibration } from './visual-evidence'
 
-// 双视口实测画板差异约 6,100 像素，已知一像素偏移超过 7,800。
+// 像素总量门槛独立于 pixelmatch 的单像素色差门槛。
 const toleratedPixels = 7_000;
 
 async function rectangle(locator: Locator) {
@@ -42,7 +42,7 @@ test('初始化页双视口与画板布局对齐，校准能够捕捉一个像�
     };
     samples.push({
       viewport, ...display,
-      ...await pixelCalibration(info, first, repeat, viewport.width, toleratedPixels),
+      ...await pixelCalibration(info, first, repeat, { board: 'setup', width: viewport.width, toleratedPixels, shiftPixels: 1 }),
       boardGeometry,
       withinBoardTolerance: comparison.differingPixels <= toleratedPixels,
     })

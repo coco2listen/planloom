@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheck } from 'lucide-react';
+import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { useMutation } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import {
 } from '../../../api/generated/endpoints';
 import type { EffectiveScheduleDayVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../../../api/generated/model';
 import { queryClient } from '../../../app/providers';
+import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
@@ -129,11 +130,8 @@ export function SchedulePage() {
         <aside className="stack sticky-sidebar">
           <section className="panel stack">
             <h2 className="section-title">可分配预算</h2>
-            <label className="schedule-budget-date">
-              <input type="date" aria-label="业务日期" value={selected.businessDate}
-                onChange={(event) => { if (event.target.value) selectDate(event.target.value); }} />
-              <span aria-hidden="true">{selected.businessDate.replaceAll('-', '–')}<CalendarDays size={16} /></span>
-            </label>
+            <BusinessDatePicker label="业务日期" value={selected.businessDate} today={current}
+              onChange={selectDate} fullWidth />
             <div className="row between schedule-caption">
               <span>{weekdays[weekdayOf(selected.businessDate) - 1]}{selected.businessDate === current ? ' · 今天' : ''}</span>
               {selected.businessDate !== current && <button type="button" className="schedule-text-button" onClick={() => selectDate()}>回到今天</button>}
@@ -172,7 +170,7 @@ export function SchedulePage() {
         openWeek={() => openPanel('week')} openException={(target) => { setPanel(undefined); selectDate(target, true); }} />}
       {panel === 'preferences' && <Preferences value={data.settings} close={() => setPanel(undefined)} saved={savedAndClose} reload={reload} readLatest={readLatest} />}
       {editException && selected.businessDate === date && editAllowed && <ExceptionEditor
-        key={selected.businessDate} day={selected} existing={upcoming} tags={data.activityTags}
+        key={selected.businessDate} day={selected} zone={data.dayBoundary.timezone} existing={upcoming} tags={data.activityTags}
         close={() => selectDate(selected.businessDate)} reload={reload} readLatest={readLatest} />}
     </>}
     {panel === 'history' && <ScheduleHistory close={() => setPanel(undefined)} />}

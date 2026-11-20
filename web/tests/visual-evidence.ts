@@ -29,10 +29,14 @@ function belowTopBar(image: Image, top: number) {
   return clipped;
 }
 
+async function loadBoard(board: string, width: number) {
+  const file = new URL('../../docs/design/frontend/exports/' + board + '-' + width + '.png', import.meta.url);
+  return PNG.sync.read(await readFile(fileURLToPath(file)));
+}
+
 export async function designEvidence(info: TestInfo, board: string, width: number, actual: Buffer, top = 0) {
   const label = board + '-' + width
-  const file = new URL('../../docs/design/frontend/exports/' + label + '.png', import.meta.url)
-  const reference = belowTopBar(PNG.sync.read(await readFile(fileURLToPath(file))), top)
+  const reference = belowTopBar(await loadBoard(board, width), top)
   const result = compare(belowTopBar(PNG.sync.read(actual), top), reference)
   await info.attach(label + '-差异', { body: result.image, contentType: 'image/png' })
   const measurement = { differingPixels: result.pixels, totalPixels: reference.width * reference.height }
@@ -43,22 +47,28 @@ export async function designEvidence(info: TestInfo, board: string, width: numbe
   return measurement
 }
 
-export async function pixelCalibration(info: TestInfo, original: Buffer, repeat: Buffer, width: number, toleratedPixels: number) {
-  const first = PNG.sync.read(original)
-  const shifted = new PNG(first)
-  const bytesPerRow = first.width * 4
+export async function pixelCalibration(info: TestInfo, original: Buffer, repeat: Buffer, options: {
+  board: string; width: number; toleratedPixels: number; shiftPixels: number; top?: number;
+}) {
+  const { board, width, toleratedPixels, shiftPixels, top = 0 } = options;
+  const label = board + '-' + width;
+  const first = belowTopBar(PNG.sync.read(original), top);
+  const reference = belowTopBar(await loadBoard(board, width), top);
+  const shifted = new PNG(first);
+  const bytesPerRow = first.width * 4;
+  const shiftBytes = shiftPixels * 4;
   for (let row = 0; row < first.height; row++) {
-    const offset = row * bytesPerRow
-    first.data.copy(shifted.data, offset, offset, offset + 4)
-    first.data.copy(shifted.data, offset + 4, offset, offset + bytesPerRow - 4)
+    const offset = row * bytesPerRow;
+    for (let pixel = 0; pixel < shiftBytes; pixel += 4) first.data.copy(shifted.data, offset + pixel, offset, offset + 4);
+    first.data.copy(shifted.data, offset + shiftBytes, offset, offset + bytesPerRow - shiftBytes);
   }
-  const repeated = compare(first, PNG.sync.read(repeat))
-  const shiftedResult = compare(first, shifted)
-  await info.attach('setup-' + width + '-重复', { body: repeat, contentType: 'image/png' })
-  await info.attach('setup-' + width + '-偏移差异', { body: shiftedResult.image, contentType: 'image/png' })
-  await info.attach('setup-' + width + '-校准计数', {
-    body: JSON.stringify({ repeat: repeated.pixels, shifted: shiftedResult.pixels }),
+  const repeated = compare(first, belowTopBar(PNG.sync.read(repeat), top));
+  const shiftedAgainstBoard = compare(reference, shifted);
+  await info.attach(label + '-重复', { body: repeat, contentType: 'image/png' });
+  await info.attach(label + '-偏移后与正式图差异', { body: shiftedAgainstBoard.image, contentType: 'image/png' });
+  await info.attach(label + '-校准计数', {
+    body: JSON.stringify({ repeat: repeated.pixels, shiftedAgainstBoard: shiftedAgainstBoard.pixels, shiftPixels, toleratedPixels }),
     contentType: 'application/json',
-  })
-  return { repeatedPixels: repeated.pixels, onePixelShiftDetected: shiftedResult.pixels > toleratedPixels }
+  });
+  return { repeatedPixels: repeated.pixels, deliberateShiftRejected: shiftedAgainstBoard.pixels > toleratedPixels };
 }

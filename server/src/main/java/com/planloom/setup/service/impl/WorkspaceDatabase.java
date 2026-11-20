@@ -1,9 +1,15 @@
 package com.planloom.setup.service.impl;
 
-import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.planloom.audit.service.AuditService;
 import com.planloom.config.RoutingDataSource;
 import com.planloom.config.SqliteDataSources;
 import com.planloom.generated.model.SchemaCompatibility;
+import com.planloom.repetition.service.RepetitionSettingService;
+import com.planloom.schedule.service.ScheduleService;
+import com.planloom.settings.service.BusinessDaySettingsService;
+import com.planloom.setup.mapper.PlanningSpaceMapper;
+import com.planloom.setup.model.entity.PlanningSpace;
+import com.planloom.snapshot.service.SnapshotStateService;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -13,24 +19,26 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.Flyway;
 import org.sqlite.SQLiteConfig;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
+@RequiredArgsConstructor
 class WorkspaceDatabase {
     static final String DATABASE_NAME = "planloom.db";
     static final String SCHEMA_VERSION = "1";
     private final RoutingDataSource routing;
-    private final IdentifierGenerator identifiers;
-    private final JsonMapper json;
-
-    WorkspaceDatabase(RoutingDataSource routing, IdentifierGenerator identifiers, JsonMapper json) {
-        this.routing = routing;
-        this.identifiers = identifiers;
-        this.json = json;
-    }
+    private final PlatformTransactionManager transactions;
+    private final PlanningSpaceMapper spaces;
+    private final AuditService audit;
+    private final BusinessDaySettingsService businessDaySettings;
+    private final ScheduleService schedules;
+    private final RepetitionSettingService repetition;
+    private final SnapshotStateService snapshot;
 
     record Inspection(String name, long completedAt, Long lastUsedAt, String version, SchemaCompatibility compatibility) {}
 
@@ -128,66 +136,35 @@ class WorkspaceDatabase {
         return Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load();
     }
 
-    void initialize(Path file, String name, ZoneId zone, LocalTime boundary, Instant now, boolean resuming) throws SQLException {
-        try (var connection = SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.IMMEDIATE).getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                try (var query = connection.createStatement();
-                     var existing = query.executeQuery("SELECT setup_completed_at FROM planning_space WHERE id=1")) {
-                    if (existing.next() && existing.getObject(1) != null) {
-                        connection.commit();
-                        return;
-                    }
-                }
-                long at = now.toEpochMilli();
-                long operation = id();
-                var local = now.atZone(zone);
-                var day = local.toLocalDate();
-                if (local.toInstant().isBefore(day.atTime(boundary).atZone(zone).toInstant())) {
-                    day = day.minusDays(1);
-                }
-                write(connection, "INSERT INTO operation_record (id, channel, operation_type, occurred_at) VALUES (?, 'WEB', ?, ?)",
-                        operation, resuming ? "RESUME_SETUP" : "START_SETUP", at);
-                write(connection, """
-                    INSERT INTO planning_space (id, name, setup_completed_at, created_at, updated_at)
-                    VALUES (1, ?, ?, ?, ?)
-                    ON CONFLICT (id) DO UPDATE SET name=excluded.name, setup_completed_at=excluded.setup_completed_at, updated_at=excluded.updated_at
-                    """, name, at, at, at);
-                write(connection, """
-                    INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """, id(), day.toString(), boundary.toString(), zone.getId(), operation, at);
-                for (var tag : BuiltinTag.values()) {
-                    long tagId = id();
-                    write(connection, """
-                        INSERT INTO activity_tag (id, name, category, builtin_code, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """, tagId, tag.label, tag.category, tag.name(), at, at);
-                    addRevision(connection, operation, tagId, "name", tag.label);
-                    addRevision(connection, operation, tagId, "category", tag.category);
-                    addRevision(connection, operation, tagId, "builtinCode", tag.name());
-                    addRevision(connection, operation, tagId, "includeInPlan", false);
-                }
-                write(connection, "INSERT INTO schedule_setting (id, focus_minutes, rest_minutes, updated_at) VALUES (1, 50, 10, ?)", at);
-                write(connection, "INSERT INTO repetition_setting (id, updated_at) VALUES (1, ?)", at);
-                write(connection, "INSERT INTO snapshot_state (id, updated_at) VALUES (1, ?)", at);
-                connection.commit();
-            } catch (RuntimeException | SQLException e) {
-                connection.rollback();
-                throw e;
+    void initialize(Path file, String name, ZoneId zone, LocalTime boundary, Instant now, boolean resuming) {
+        var source = SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.IMMEDIATE);
+        routing.initializeWith(source, () -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            var existing = spaces.selectById(1L);
+            if (existing != null && existing.getSetupCompletedAt() != null) {
+                return;
             }
+            long operation = audit.operation(resuming ? "resumeSetup" : "startSetup", false, now);
+            savePlanningSpace(existing, name, now.toEpochMilli());
+            businessDaySettings.initializeDefaults(zone, boundary, operation, now);
+            schedules.initializeDefaults(operation, now);
+            repetition.initializeDefaults(now);
+            snapshot.initializeDefaults(now);
+        }));
+    }
+
+    private void savePlanningSpace(PlanningSpace existing, String name, long at) {
+        var row = existing == null ? new PlanningSpace() : existing;
+        row.setId(1L);
+        row.setName(name);
+        row.setSetupCompletedAt(at);
+        row.setUpdatedAt(at);
+        if (existing == null) {
+            row.setCreatedAt(at);
+            row.setVersion(0L);
+            spaces.insert(row);
+        } else {
+            spaces.updateById(row);
         }
-    }
-
-    private void addRevision(Connection connection, long operation, long tag, String field, Object value) throws SQLException {
-        write(connection, """
-            INSERT INTO field_revision (id, operation_id, entity_type, entity_id, entity_version, field_name, new_value)
-            VALUES (?, ?, 'ACTIVITY_TAG', ?, 0, ?, ?)
-            """, id(), operation, tag, field, json.writeValueAsString(value));
-    }
-
-    private long id() {
-        return identifiers.nextId(this).longValue();
     }
 
     void activate(Path database) throws SQLException {
@@ -214,33 +191,4 @@ class WorkspaceDatabase {
         }
     }
 
-    private static void write(Connection connection, String sql, Object... parameters) throws SQLException {
-        try (var statement = connection.prepareStatement(sql)) {
-            for (int index = 0; index < parameters.length; index++) {
-                statement.setObject(index + 1, parameters[index]);
-            }
-            statement.executeUpdate();
-        }
-    }
-
-    private enum BuiltinTag {
-        STUDY("学习", "TASK"),
-        REVIEW("复习", "TASK"),
-        PRACTICE("实践", "TASK"),
-        WORK("工作", "TASK"),
-        PLANNING("规划", "TASK"),
-        MEAL("用餐", "LIFE"),
-        EXERCISE("运动", "LIFE"),
-        SLEEP("睡眠", "LIFE"),
-        REST("休息", "LIFE"),
-        FREE("自由", "LIFE");
-
-        private final String label;
-        private final String category;
-
-        BuiltinTag(String label, String category) {
-            this.label = label;
-            this.category = category;
-        }
-    }
 }

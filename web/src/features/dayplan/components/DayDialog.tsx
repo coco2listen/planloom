@@ -1,3 +1,4 @@
+import { localPointForInstant } from '../../../lib/business-time';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { ZodError } from 'zod';
@@ -220,8 +221,7 @@ export function RangeFields({ start, end, required = true }: { start?: string; e
 
 function timeInput(local: string, instant?: string, zone?: string): LocalDateTimeDTO {
   if (!instant || !zone || local !== formatLocal(instant, zone)) return { local };
-  const offsetMinutes = Date.parse(local + ':00Z') / 60_000 - Math.floor(Date.parse(instant) / 60_000);
-  return { local, offsetMinutes };
+  return localPointForInstant(local, instant);
 }
 
 export function readRange(data: DayFields, original?: TimeRange, zone?: string): TimeRangeDTO {

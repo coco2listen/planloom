@@ -1,13 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.dayplan.mapper.DayPlanMapper">
-    <select id="revisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
+    <sql id="revisionWithSource">
         SELECT r.id, r.revision_no, r.ai_summary, r.capacity_status, r.capacity_allocatable_minutes,
                r.capacity_scheduled_minutes, r.operation_id, o.channel, o.client_label, r.created_at
         FROM draft_revision r
         JOIN operation_record o ON o.id = r.operation_id
+    </sql>
+
+    <select id="revisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
+        <include refid="revisionWithSource"/>
         WHERE r.draft_id = #{draftId}
         ORDER BY r.revision_no
+    </select>
+
+    <select id="recentRevisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
+        WITH latest AS (
+            SELECT id FROM draft_revision
+            WHERE draft_id = #{draftId} ORDER BY revision_no DESC LIMIT 1
+        ), latest_ai AS (
+            SELECT r.id FROM draft_revision r
+            JOIN operation_record o ON o.id = r.operation_id
+            WHERE r.draft_id = #{draftId} AND o.channel = 'MCP'
+            ORDER BY r.revision_no DESC LIMIT 1
+        )
+        <include refid="revisionWithSource"/>
+        WHERE r.id IN (SELECT id FROM latest UNION SELECT id FROM latest_ai)
+        ORDER BY r.revision_no
+    </select>
+
+    <select id="draftOrigin" resultType="com.planloom.dayplan.mapper.DayPlanMapper$DraftOrigin">
+        SELECT coalesce(max(o.channel = 'MCP'), 0) AS ai_generated,
+               coalesce(max(o.channel = 'WEB'), 0) AS web_edited_before_publish
+        FROM draft_revision published
+        JOIN draft_revision r ON r.draft_id = published.draft_id AND r.revision_no &lt;= published.revision_no
+        JOIN operation_record o ON o.id = r.operation_id
+        WHERE published.id = #{publishedRevision}
     </select>
 
     <select id="draftItems" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Item">

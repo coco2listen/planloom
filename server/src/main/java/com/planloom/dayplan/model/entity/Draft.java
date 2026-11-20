@@ -2,6 +2,7 @@ package com.planloom.dayplan.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.Version;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,6 +19,7 @@ public class Draft {
     private String status;
     private String rejectedReason;
     private Long resolvedAt;
+    @Version
     private Long version;
     private Long createdAt;
     private Long updatedAt;

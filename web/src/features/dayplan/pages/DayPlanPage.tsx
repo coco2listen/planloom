@@ -191,12 +191,16 @@ export function DayPlanPage({ date }: { date: string }) {
             <div>
               <button type="button" className="day-item-title" onClick={() => selectItem(item.planItemId)}>{item.title}</button>
               <small>{item.activityTag.name}</small>
+              {day.relation === 'TODAY' && item.execution.status === 'NOT_STARTED' && item.hints.reachedPlannedTime
+                && <span className="day-badge day-reached-time">已到计划时间</span>}
               <SchedulingConflicts conflicts={item.schedulingConflicts} zone={zone} />
             </div>
             <div className="day-actions">
               <span className="day-badge" data-status={item.execution.status}>{statusLabels[item.execution.status]}</span>
-              <small>{runningTimer?.ownerId === item.planItemId ? <span className="day-timing">计时中 · {formatLocal(runningTimer.startedAt, zone).slice(11)} 开始</span>
-                : item.execution.actualSeconds == null ? displayDuration(null) : `实耗 ${displayDuration(item.execution.actualSeconds)}`}</small>
+              <small>{runningTimer?.ownerType === 'PLAN_ITEM' && runningTimer.ownerId === item.planItemId ? <>
+                <span className="day-timing">计时中 · {formatLocal(runningTimer.startedAt, zone).slice(11)} 开始</span>
+                {item.hints.overPlannedDuration && <span className="day-over-duration">已超出计划时长</span>}
+              </> : item.execution.actualSeconds == null ? displayDuration(null) : `实耗 ${displayDuration(item.execution.actualSeconds)}`}</small>
               <TimerButtons item={item} running={runningTimer} commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>

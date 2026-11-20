@@ -8,12 +8,14 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Map;
+import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 public class RoutingDataSource extends AbstractRoutingDataSource implements AutoCloseable {
     static final ThreadLocal<Boolean> BEGIN_READ_ONLY = new ThreadLocal<>();
+    private final ThreadLocal<DataSource> initializationTarget = new ThreadLocal<>();
     private volatile HikariDataSource readPool;
     private HikariDataSource writePool;
     private Path databasePath;
@@ -21,6 +23,26 @@ public class RoutingDataSource extends AbstractRoutingDataSource implements Auto
     public RoutingDataSource() {
         setTargetDataSources(Map.of());
         setLenientFallback(false);
+    }
+
+    public void initializeWith(DataSource target, Runnable transaction) {
+        if (isReady() || initializationTarget.get() != null
+                || TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("Initialization requires a private database and a new transaction");
+        }
+        initializationTarget.set(target);
+        try {
+            transaction.run();
+        } finally {
+            initializationTarget.remove();
+        }
+    }
+
+    @Override
+    protected DataSource determineTargetDataSource() {
+        DataSource target = initializationTarget.get();
+        // 初始化线程可与 Spring 事务共享待激活连接，其他线程仍按正常就绪状态访问。
+        return target == null ? super.determineTargetDataSource() : target;
     }
 
     @Override

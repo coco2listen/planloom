@@ -3,6 +3,7 @@ package com.planloom.schedule.service;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.generated.model.*;
 import com.planloom.settings.service.BusinessDayService.Day;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 public interface ScheduleService {
+    void initializeDefaults(long operationId, Instant now);
     EffectiveScheduleDayVO effectiveDay(LocalDate date);
     ActivityTagVO tag(String id);
     Map<Long, ActivityTagVO> tags(Set<Long> ids);

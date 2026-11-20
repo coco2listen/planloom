@@ -77,10 +77,6 @@
 
 .day-page.page-frame { max-width: 1440px; padding-block-start: 16px; }
 .day-date h1 small { margin-inline-start: 6px; }
-.day-date-picker { position: relative; }
-.day-date-picker:focus-within { outline: 2px solid var(--color-ring); outline-offset: 3px; }
-.day-date-picker input[type=date] { position: absolute; inset: 0; width: 100%; opacity: 0; padding: 0; }
-.day-date-picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; inline-size: auto; block-size: auto; cursor: pointer; }
 .day-icon.button-secondary { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; }
 .day-icon.day-stop { color: var(--color-primary); border-color: var(--color-primary); background: var(--color-accent); }
 .day-item-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; border-radius: var(--radius-sm); list-style: none; }
@@ -92,3 +88,5 @@
 .day-dialog-form[data-segment-overlap=true] input[name=start],
 .day-dialog-form[data-segment-overlap=true] input[name=end] { border-color: var(--color-destructive); }
 .day-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.day-reached-time { background: var(--color-warning-soft); color: var(--color-warning); }
+.day-over-duration { display: block; color: var(--color-warning); }

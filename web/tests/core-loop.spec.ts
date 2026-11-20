@@ -91,6 +91,9 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   const schedule = effective.days[0]
   const slot = schedule?.slots.find(candidate => candidate.activityTag.category === 'LIFE' && candidate.activityTag.name === '用餐')
   if (!slot) throw new Error('下一业务日期的示例周模板缺少用餐时段')
+  const startLocal = slot.startLocal.slice(0, 16)
+  const fiveMinutesLater = new Date(Date.parse(startLocal + ':00Z') + 300_000).toISOString().slice(0, 16)
+  const endLocal = [fiveMinutesLater, slot.endLocal.slice(0, 16)].sort()[0]
   const input: ReplaceDraftDTO = {
     draftId: null,
     baseDraftVersion: null,
@@ -99,7 +102,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
     items: [{
       kind: 'LIFE',
       activityTagId: slot.activityTag.activityTagId,
-      timeRange: { start: { local: slot.startLocal.slice(0, 16) }, end: { local: slot.endLocal.slice(0, 16) } },
+      timeRange: { start: { local: startLocal }, end: { local: endLocal } },
       aiReason: '沿用已启用的用餐时段。',
     }],
   }
@@ -149,10 +152,19 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   const formal = await data<DayPlanVO>(await request.get(planUrl, web))
   await service.setClock(new Date(slot.timeRange.startAt).toISOString())
   await page.goto(target)
+  const reachedHint = page.getByText('已到计划时间', { exact: true })
+  const overtimeHint = page.getByText('已超出计划时长', { exact: true })
+  await page.getByRole('button', { name: '开始计时' }).waitFor()
+  const reachedBeforeTimer = await reachedHint.isVisible()
+  const notStartedBeforeTimer = await page.locator('.day-item [data-status="NOT_STARTED"]').count()
   const start = writes(page, 'POST', /\/api\/plan-items\/\d+\/timer$/)
   await page.getByRole('button', { name: '开始计时' }).click()
   await data(await start)
   await service.setClock(new Date(Date.parse(slot.timeRange.startAt) + 600_000).toISOString())
+  await page.reload()
+  await page.getByRole('button', { name: '现在停止' }).waitFor()
+  const overtimeWhileRunning = await overtimeHint.isVisible()
+  const reachedWhileRunning = await reachedHint.isVisible()
   const stop = writes(page, 'POST', /\/api\/execution-segments\/\d+\/stop$/)
   await page.getByRole('button', { name: '现在停止' }).click()
   await data(await stop)
@@ -160,6 +172,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   await page.reload()
   await page.getByRole('button', { name: /开始计时|继续计时/ }).waitFor({ state: 'visible' })
   await measure('日计划', 'day-plan')
+  const overtimeAfterStop = await overtimeHint.isVisible()
   const final = await data<DayPlanVO>(await request.get(planUrl, web))
   const versionsResponse = writes(page, 'GET', /\/api\/days\/[^/]+\/plan-versions$/)
   await page.getByRole('button', { name: '版本历史' }).click()
@@ -209,6 +222,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
     },
     execution: {
       businessDate: final.day.businessDate,
+      hints: { reachedBeforeTimer, notStartedBeforeTimer, overtimeWhileRunning, reachedWhileRunning, overtimeAfterStop },
       segments: final.items[0]?.execution.segments.map(segment => ({
         state: segment.state,
         startOffsetSeconds: (Date.parse(segment.startedAt) - Date.parse(slot.timeRange.startAt)) / 1000,

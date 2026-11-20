@@ -8,7 +8,7 @@
     "overflow": 0,
     "hasPingFang": true,
     "repeatedPixels": 0,
-    "onePixelShiftDetected": true,
+    "deliberateShiftRejected": true,
     "boardGeometry": {
       "planningSpace": [
         360,
@@ -40,7 +40,7 @@
     "overflow": 0,
     "hasPingFang": true,
     "repeatedPixels": 0,
-    "onePixelShiftDetected": true,
+    "deliberateShiftRejected": true,
     "boardGeometry": {
       "planningSpace": [
         323,

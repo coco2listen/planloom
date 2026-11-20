@@ -1,0 +1,25 @@
+package com.planloom.snapshot.service.impl;
+
+import com.planloom.snapshot.mapper.SnapshotStateMapper;
+import com.planloom.snapshot.model.entity.SnapshotState;
+import com.planloom.snapshot.service.SnapshotStateService;
+import java.time.Instant;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class SnapshotStateServiceImpl implements SnapshotStateService {
+    private final SnapshotStateMapper settings;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void initializeDefaults(Instant now) {
+        var row = new SnapshotState();
+        row.setId(1L);
+        row.setUpdatedAt(now.toEpochMilli());
+        settings.insert(row);
+    }
+}
