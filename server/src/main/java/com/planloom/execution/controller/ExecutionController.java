@@ -2,14 +2,13 @@ package com.planloom.execution.controller;
 
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
-import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.PlanItemExecutionWriteService;
 import com.planloom.generated.api.ExecutionApi;
 import com.planloom.generated.model.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
@@ -19,7 +18,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ExecutionController implements ExecutionApi {
     private final ExecutionService execution;
-    private final DayPlanService plans;
+    private final PlanItemExecutionWriteService planItemExecution;
 
     @Override
     public ResponseEntity<Result<UnplannedActivityVO>> createUnplannedActivity(
@@ -58,39 +57,27 @@ public class ExecutionController implements ExecutionApi {
     }
 
     @Override
-    @Transactional
     public ResponseEntity<Result<DayPlanItemVO>> updatePlanItemExecution(
             String planItemId, String key, UpdatePlanItemExecutionDTO request) {
-        long id = id(planItemId);
-        execution.updatePlanItemExecution(id, key, request);
-        return ok(plans.item(id));
+        return ok(planItemExecution.updateNote(id(planItemId), key, request));
     }
 
     @Override
-    @Transactional
     public ResponseEntity<Result<DayPlanItemVO>> updatePlanItemExecutionStatus(
             String planItemId, String key, UpdateExecutionStatusDTO request) {
-        long id = id(planItemId);
-        execution.updatePlanItemStatus(id, key, request);
-        return ok(plans.item(id));
+        return ok(planItemExecution.updateStatus(id(planItemId), key, request));
     }
 
     @Override
-    @Transactional
     public ResponseEntity<Result<DayPlanItemVO>> voidPlanItemNote(
             String planItemId, String key, VersionedActionDTO request) {
-        long id = id(planItemId);
-        execution.setPlanItemNoteVoided(id, key, request, true);
-        return ok(plans.item(id));
+        return ok(planItemExecution.setNoteVoided(id(planItemId), key, request, true));
     }
 
     @Override
-    @Transactional
     public ResponseEntity<Result<DayPlanItemVO>> restorePlanItemNote(
             String planItemId, String key, VersionedActionDTO request) {
-        long id = id(planItemId);
-        execution.setPlanItemNoteVoided(id, key, request, false);
-        return ok(plans.item(id));
+        return ok(planItemExecution.setNoteVoided(id(planItemId), key, request, false));
     }
 
     @Override

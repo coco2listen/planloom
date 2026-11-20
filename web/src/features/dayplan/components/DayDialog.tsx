@@ -30,7 +30,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   close: () => void;
   refresh: (throwOnError?: boolean) => Promise<unknown>;
   zone: string;
-  correctTimer?: (segmentId: string) => void;
+  correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
@@ -42,6 +42,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const [dirty, setDirty] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [readBack, setReadBack] = useState(false);
+  const [timerReadMessage, setTimerReadMessage] = useState('');
   const [error, setError] = useState<unknown>(action.initialError ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
@@ -69,6 +70,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     busy.current = true;
     setSaving(true);
     setError(null);
+    setTimerReadMessage('');
     try {
       await action.submit(request.data, request.key);
       await refresh();
@@ -105,6 +107,21 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     }
   }
 
+  async function openTimerCorrection(segmentId: string) {
+    if (busy.current || !correctTimer) return;
+    busy.current = true;
+    setSaving(true);
+    setTimerReadMessage('');
+    try {
+      if (!(await correctTimer(segmentId))) setTimerReadMessage('该计时已结束，请重新提交本次修改以核对重叠时段。');
+    } catch (cause) {
+      setTimerReadMessage(errorMessage(cause));
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
   const uncertain = error instanceof TransportError && error.uncertain;
   const draftChanged = problem?.code === 'DRAFT_CHANGED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
@@ -119,9 +136,10 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           {segment.state === 'RUNNING'
             ? `「${segment.ownerName}」的计时从 ${formatLocal(segment.startedAt, zone).replace('T', ' ')} 起仍在运行，与本次记录的时段重叠。`
             : `与${segment.ownerType === 'PLAN_ITEM' ? '计划项' : '计划外活动'}「${segment.ownerName}」的执行时段 ${displayTime(segment.startedAt, zone)}—${segment.endedAt ? displayTime(segment.endedAt, zone) : ''} 重叠。首尾相接不算重叠。`}
-          {segment.state === 'RUNNING' && correctTimer && <button type="button" className="day-link"
-            onClick={() => correctTimer(segment.segmentId)}>修正结束时刻</button>}
+          {segmentOverlap && segment.state === 'RUNNING' && correctTimer && <button type="button" className="day-link" disabled={saving}
+            onClick={() => void openTimerCorrection(segment.segmentId)}>修正结束时刻</button>}
         </li>)}</ul>}
+        {timerReadMessage && <p role="status">{timerReadMessage}</p>}
         {problem?.versionConflict?.fields.map((field) => <p key={field.field}>
           {field.field} · 当前值 {JSON.stringify(field.currentValue)} · 提交值 {JSON.stringify(field.proposedValue)}
           {field.lastChange && ` · ${field.lastChange.clientLabel ?? field.lastChange.channel}`}
@@ -169,7 +187,7 @@ export function RangeFields({ start, end, required = true }: { start?: string; e
 
 function timeInput(local: string, instant?: string, zone?: string): LocalDateTimeDTO {
   if (!instant || !zone || local !== formatLocal(instant, zone)) return { local };
-  const offsetMinutes = Math.round((Date.parse(local + ':00Z') - Date.parse(instant)) / 60_000);
+  const offsetMinutes = Date.parse(local + ':00Z') / 60_000 - Math.floor(Date.parse(instant) / 60_000);
   return { local, offsetMinutes };
 }
 

@@ -55,7 +55,7 @@ test('例外覆盖单日，解除活动标签引用，再停用并处理同名�
   let manage = page.getByRole('dialog', { name: '管理标签' });
   await manage.getByRole('button', { name: '新建活动标签' }).click();
   await manage.getByLabel('名称', { exact: true }).fill('通勤');
-  await manage.getByLabel('颜色', { exact: true }).selectOption('exercise');
+  await manage.getByRole('combobox', { name: '颜色', exact: true }).selectOption('exercise');
   let created = await waitWrite(page, 'POST', /\/activity-tags$/, () => manage.getByRole('button', { name: '新建', exact: true }).click());
   const original = await readData<ActivityTagVO>(created);
   await manage.getByRole('button', { name: '关闭' }).click();
@@ -133,12 +133,13 @@ test('设置先预览业务日变更，再读回已安排的配置', async ({ pa
     dialog.getByRole('button', { name: '确认安排修改' }).click());
   const after = await confirmed.json();
   await page.getByText(/已安排修改。/).waitFor();
-  expect({
+  const projection = {
     preview: [previewResponse.status(), preview.applicable, preview.current.boundaryTime, preview.proposed.boundaryTime,
       preview.effectiveFromDate, preview.transitionDay?.durationMinutes],
     confirmed: [confirmed.status(), after.data?.current.boundaryTime, after.data?.scheduled?.boundaryTime, after.data?.scheduled?.effectiveFromDate],
     visible: await page.getByText(/已安排修改。/).textContent(),
-  }).toMatchInlineSnapshot();
+  };
+  expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('business-day-change.json');
 });
 
 test('周模板编辑基准改变时，仅重试尚未保存的周模板', async ({ page, context, service }) => {
@@ -184,9 +185,62 @@ test('周模板编辑基准改变时，仅重试尚未保存的周模板', async
   await readData(retried);
   await editor.waitFor({ state: 'hidden' });
   const after = await page.evaluate(async () => (await (await fetch('/api/schedule')).json()).data as SchedulePageVO);
-  expect({
+  const projection = {
     firstCommit: [weekConflict.status(), conflict.code, settings.status(), preferences.focusMinutes],
     retained,
     retry: [retried.status(), retrySettings, after.settings.focusMinutes, after.template?.slots.some((slot) => slot.activityName === retained)],
-  }).toMatchInlineSnapshot();
+  };
+  expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('schedule-partial-save.json');
+});
+
+test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同键重放', async ({ page, service }) => {
+  await initialize(page, service.url, service.workspace);
+  await page.getByRole('link', { name: '作息', exact: true }).click();
+  await page.getByRole('button', { name: '编辑规划偏好' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑规划偏好' });
+  await editor.getByLabel('默认专注时长（分钟）').fill('42');
+
+  const attempts: { key: string | undefined; body: string | null }[] = [];
+  let firstStatus = 0;
+  let firstVersion: number | undefined;
+  let lostConnection = false;
+  await page.route('**/api/schedule/settings', async (route) => {
+    const request = route.request();
+    attempts.push({ key: (await request.allHeaders())['idempotency-key'], body: request.postData() });
+    if (attempts.length !== 1) {
+      await route.continue();
+      return;
+    }
+    const committed = await route.fetch({ maxRetries: 0 });
+    firstStatus = committed.status();
+    firstVersion = (await committed.json()).data?.version;
+    lostConnection = true;
+    await route.abort('failed');
+  });
+  await page.route('**/api/schedule', (route) => lostConnection ? route.abort('failed') : route.continue());
+
+  await editor.getByRole('button', { name: '保存规划偏好' }).click();
+  const readBack = editor.getByRole('button', { name: '读回规划偏好' });
+  const retry = editor.getByRole('button', { name: '按原请求重试' });
+  await readBack.click();
+  await editor.getByText(/读回失败。/).waitFor();
+  const failedReadBack = {
+    retryDisabled: await retry.isDisabled(),
+    input: await editor.getByLabel('默认专注时长（分钟）').inputValue(),
+  };
+  lostConnection = false;
+  await readBack.click();
+  const replay = await waitWrite(page, 'PATCH', /\/api\/schedule\/settings$/, () => retry.click());
+  const data = await readData<ScheduleSettingsVO>(replay);
+  await editor.waitFor({ state: 'hidden' });
+
+  expect(JSON.stringify({
+    failedReadBack, firstStatus,
+    attempts: attempts.length,
+    preservedKey: !!attempts[0].key && attempts[0].key === attempts[1].key,
+    preservedBody: attempts[0].body === attempts[1].body,
+    replayStatus: replay.status(),
+    sameVersion: firstVersion === data.version,
+    savedFocusMinutes: data.focusMinutes,
+  }, null, 2) + '\n').toMatchSnapshot('schedule-uncertain-save.json');
 });

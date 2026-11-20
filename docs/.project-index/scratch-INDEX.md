@@ -147,6 +147,7 @@
 ## `.scratch/planloom-s1-core-loop/`
 
 - [S1 核心闭环](../../.scratch/planloom-s1-core-loop/spec.md)：规定初始化和同版本接入、业务日期与作息、生活计划项从草稿到计时的交付结果和测试入口。
+- [S1 核心闭环验收记录](../../.scratch/planloom-s1-core-loop/verification.md)：按票据与实现验收场景记录打包 JAR、真实 HTTP、Chromium、持久化和契约实测结果，以及视觉和工程差异。
 
 ## `.scratch/planloom-s1-core-loop/issues/`
 

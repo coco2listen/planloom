@@ -22,6 +22,8 @@ export function DayPlanPage({ date }: { date: string }) {
   const [forms, setForms] = useState<DayForm[]>([]);
   const [showVersions, setShowVersions] = useState(false);
   const [commandPending, setCommandPending] = useState(false);
+  const [timerReadPending, setTimerReadPending] = useState(false);
+  const [timerReadError, setTimerReadError] = useState('');
   const commandRunning = useRef(false);
   const data = plan.data;
   if (!data) return <div className="day-page page-frame">
@@ -103,8 +105,30 @@ export function DayPlanPage({ date }: { date: string }) {
     });
   }
 
-  function correctTimer(segmentId: string) {
-    if (runningTimer?.segmentId === segmentId && timerZone) openForm(stopTimerForm(runningTimer, timerZone));
+  async function correctTimer(segmentId: string) {
+    const latest = (await plan.refetch({ throwOnError: true })).data;
+    const timer = latest?.runningTimer;
+    if (!timer || timer.segmentId !== segmentId) return false;
+    if (timer.businessDate === date) {
+      openForm(stopTimerForm(timer, latest.day.zoneId));
+      return true;
+    }
+    const origin = (await api.getDayPlan(timer.businessDate)).data.data;
+    if (origin.runningTimer?.segmentId !== segmentId) return false;
+    openForm(stopTimerForm(origin.runningTimer, origin.day.zoneId));
+    return true;
+  }
+
+  async function correctReminder(segmentId: string) {
+    setTimerReadPending(true);
+    setTimerReadError('');
+    try {
+      if (!(await correctTimer(segmentId))) setTimerReadError('该计时已结束，日计划已刷新。');
+    } catch (cause) {
+      setTimerReadError(errorMessage(cause));
+    } finally {
+      setTimerReadPending(false);
+    }
   }
 
   const hasUnplannedCreate = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
@@ -141,9 +165,10 @@ export function DayPlanPage({ date }: { date: string }) {
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>
       <Link to="/day/$date" params={{ date: runningTimer.businessDate }} className="day-link">查看原业务日期</Link>
       <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => stopNow(runningTimer)}>现在停止</button>
-      <button type="button" className="day-link" disabled={commandsDisabled || !timerZone}
-        onClick={() => correctTimer(runningTimer.segmentId)}>修正结束时刻</button>
+      <button type="button" className="day-link" disabled={commandsDisabled || timerReadPending}
+        onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
     </section>}
+    {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
     <div className="day-grid">
       <Timeline day={day} slots={scheduleTrack} items={items} activeId={selectedItem?.planItemId} select={selectItem} />
       <div className="day-main">
@@ -218,6 +243,6 @@ export function DayPlanPage({ date }: { date: string }) {
       </DaySidebar>
     </div>
     {forms.map((form, index) => <DayDialog key={index} action={form} close={closeForm} refresh={refresh} zone={zone}
-      correctTimer={index === 0 && timerZone ? correctTimer : undefined} />)}
+      correctTimer={index === 0 ? correctTimer : undefined} />)}
   </div>;
 }

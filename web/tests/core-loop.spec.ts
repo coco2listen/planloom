@@ -70,7 +70,9 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   await page.getByRole('button', { name: '预览生效' }).click()
   await page.getByRole('button', { name: '确认保存' }).click()
   await page.getByRole('button', { name: '管理标签' }).click()
-  await page.getByRole('checkbox', { name: /用餐.*纳入计划与记录/ }).check()
+  const enableTag = writes(page, 'PATCH', /\/api\/activity-tags\/\d+$/)
+  await page.getByRole('checkbox', { name: /用餐.*纳入计划与记录/ }).click()
+  await data(await enableTag)
   await page.getByRole('button', { name: '关闭', exact: true }).click()
   await measure('作息', 'schedule')
 

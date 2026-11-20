@@ -5,13 +5,14 @@ import {
   getGetBusinessDaySettingsQueryKey, previewBusinessDayChange,
   updateBusinessDaySettings, useGetBusinessDaySettings, useGetPlanningSpace,
 } from '../../../api/generated/endpoints';
-import type { BusinessDaySettingsVO, BusinessDayChangeBlockReason, LocalPath, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO } from '../../../api/generated/model';
+import type { BusinessDaySettingsVO, BusinessDayChangeBlockReason, LocalPath, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO } from '../../../api/generated/model';
 import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { ProblemError, TransportError } from '../../../lib/http';
+import { ProblemError } from '../../../lib/http';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Route, type SettingsCategory } from '../../../routes/settings';
 
 const categories: Record<SettingsCategory, string> = {
@@ -78,7 +79,7 @@ function BusinessDayPanel() {
           data.scheduled?.effectiveFromDate === data.nextBusinessDay.businessDate ? data.scheduled.zoneId : data.current.zoneId)}</p>
         <ul>{data.history.map((entry) => <li key={entry.effectiveFromDate}>{entry.effectiveFromDate} 起生效 · {entry.zoneId} · {entry.boundaryTime}</li>)}</ul>
       </details>
-      {changing && <BusinessDayDialog current={data.current} close={() => setChanging(false)} saved={() => {
+      {changing && <BusinessDayDialog current={data.current} readLatest={() => read.refetch({ throwOnError: true, cancelRefetch: false })} close={() => setChanging(false)} saved={() => {
         setChanging(false);
         setSaved(true);
       }} />}
@@ -87,20 +88,17 @@ function BusinessDayPanel() {
   </>;
 }
 
-function BusinessDayDialog({ current, close, saved }: {
-  current: BusinessDaySettingsVO['current']; close: () => void; saved: () => void;
+function BusinessDayDialog({ current, close, saved, readLatest }: {
+  current: BusinessDaySettingsVO['current']; close: () => void; saved: () => void; readLatest: () => Promise<unknown>;
 }) {
   const [boundaryTime, setBoundaryTime] = useState(current.boundaryTime);
   const [zoneId, setZoneId] = useState(current.zoneId);
   const [mustPreview, setMustPreview] = useState(false);
-  const [readBack, setReadBack] = useState(false);
+  const recovery = useWriteReadBack(readLatest);
   const key = useIdempotencyKey();
   const preview = useMutation({ mutationFn: (payload: PreviewBusinessDayChangeDTO) => previewBusinessDayChange(payload) });
   const confirm = useMutation({
-    mutationFn: (basis: string) => {
-      const payload = { boundaryTime, zoneId, previewBasis: basis };
-      return updateBusinessDaySettings(payload, key.headers(payload));
-    },
+    mutationFn: (payload: UpdateBusinessDaySettingsDTO) => updateBusinessDaySettings(payload, key.headers(payload)),
     onSuccess: async (response) => {
       queryClient.setQueryData(getGetBusinessDaySettingsQueryKey(), response);
       await queryClient.invalidateQueries({ queryKey: getGetBusinessDaySettingsQueryKey() });
@@ -108,19 +106,19 @@ function BusinessDayDialog({ current, close, saved }: {
     },
     onError: (error) => {
       if (error instanceof ProblemError && error.problem.code === 'PREVIEW_OUTDATED') setMustPreview(true);
-      if (error instanceof TransportError && error.uncertain) setReadBack(true);
+      recovery.requireFor(error);
     },
   });
   const result = preview.data?.data.data;
-  const busy = preview.isPending || confirm.isPending;
+  const retry = isUncertainWrite(confirm.error) ? confirm.variables : undefined;
+  const busy = preview.isPending || confirm.isPending || recovery.reading;
   function changed() {
     preview.reset();
     confirm.reset();
     setMustPreview(false);
-    setReadBack(false);
   }
   return <Dialog title="修改业务日界与业务时区" close={close} busy={busy}>
-    <BusinessDateFields zoneId={zoneId} boundaryTime={boundaryTime} disabled={busy || readBack}
+    <BusinessDateFields zoneId={zoneId} boundaryTime={boundaryTime} disabled={busy || !!retry}
       onZone={(value) => { setZoneId(value); changed(); }}
       onBoundary={(value) => { setBoundaryTime(value); changed(); }} />
     {result && <div className="stack">
@@ -137,19 +135,20 @@ function BusinessDayDialog({ current, close, saved }: {
       </ul></div>}
     </div>}
     <Feedback error={preview.error ?? confirm.error} />
-    {readBack && <button className="button-secondary" onClick={async () => {
-      await queryClient.invalidateQueries({ queryKey: getGetBusinessDaySettingsQueryKey() });
-      const currentData = queryClient.getQueryState(getGetBusinessDaySettingsQueryKey());
-      if (currentData?.status === 'success') setReadBack(false);
-    }}>读回当前配置</button>}
+    <Feedback error={recovery.error} />
+    {recovery.required && <button className="button-secondary" disabled={recovery.reading}
+      onClick={() => void recovery.read()}>读回当前配置</button>}
     <div className="row justify-end">
       <button className="button-secondary" disabled={busy} onClick={close}>取消</button>
-      <button className="button-secondary" disabled={busy || readBack || !zoneId || !boundaryTime.endsWith(':00')}
+      <button className="button-secondary" disabled={busy || !!retry || !zoneId || !boundaryTime.endsWith(':00')}
         onClick={() => { confirm.reset(); setMustPreview(false); preview.mutate({ zoneId, boundaryTime }); }}>
         {result ? '重新预览' : '预览生效'}
       </button>
-      <button className="button-primary" disabled={busy || readBack || mustPreview || !result?.applicable}
-        onClick={() => { if (result) confirm.mutate(result.previewBasis); }}>确认安排修改</button>
+      <button className="button-primary" disabled={busy || recovery.required || mustPreview || (!retry && !result?.applicable)}
+        onClick={() => {
+          if (retry) confirm.mutate(retry);
+          else if (result) confirm.mutate({ boundaryTime, zoneId, previewBasis: result.previewBasis });
+        }}>{retry ? '按原请求重试' : '确认安排修改'}</button>
     </div>
   </Dialog>;
 }

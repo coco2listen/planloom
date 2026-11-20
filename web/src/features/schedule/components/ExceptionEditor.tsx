@@ -1,19 +1,25 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { createScheduleException, deleteScheduleException, updateScheduleException } from '../../../api/generated/endpoints';
-import type { ActivityTagVO, EffectiveScheduleDayVO, ExceptionSlotDTO, ScheduleExceptionVO } from '../../../api/generated/model';
+import type { ActivityTagVO, CreateScheduleExceptionDTO, DeleteScheduleExceptionParams, EffectiveScheduleDayVO, ExceptionSlotDTO, ScheduleExceptionVO, UpdateScheduleExceptionDTO } from '../../../api/generated/model';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { TransportError } from '../../../lib/http';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 
-export function ExceptionEditor({ day, existing, tags, close, reload }: {
+type ExceptionChange =
+  | { kind: 'create'; payload: CreateScheduleExceptionDTO }
+  | { kind: 'update'; id: string; payload: UpdateScheduleExceptionDTO }
+  | { kind: 'delete'; id: string; payload: DeleteScheduleExceptionParams };
+
+export function ExceptionEditor({ day, existing, tags, close, reload, readLatest }: {
   day: EffectiveScheduleDayVO; existing?: ScheduleExceptionVO; tags: ActivityTagVO[];
-  close: () => void; reload: () => Promise<void>;
+  close: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>;
 }) {
   const availableTags = tags.filter((tag) => !tag.disabledAt);
   const [deleting, setDeleting] = useState(false);
-  const [mustRead, setMustRead] = useState(false);
+  const [original] = useState(existing);
+  const recovery = useWriteReadBack(readLatest);
   const [slots, setSlots] = useState<ExceptionSlotDTO[]>(() => day.slots.map((slot, index) => ({
     start: slot.anchoredStart || index === 0 ? null : { local: slot.startLocal.slice(0, 16) },
     end: slot.anchoredEnd || index === day.slots.length - 1 ? null : { local: slot.endLocal.slice(0, 16) },
@@ -21,29 +27,38 @@ export function ExceptionEditor({ day, existing, tags, close, reload }: {
   })));
   const idempotency = useIdempotencyKey();
   const save = useMutation({
-    mutationFn: async () => {
-      if (deleting && existing) {
-        const version = { baseVersion: existing.version };
-        await deleteScheduleException(existing.exceptionId, version, idempotency.headers(['delete', version]));
-      } else if (existing) {
-        const payload = { baseVersion: existing.version, slots };
-        await updateScheduleException(existing.exceptionId, payload, idempotency.headers(payload));
-      } else {
-        const payload = { businessDate: day.businessDate, slots };
-        await createScheduleException(payload, idempotency.headers(payload));
+    mutationFn: async (change: ExceptionChange) => {
+      const headers = idempotency.headers(change);
+      switch (change.kind) {
+        case 'create': await createScheduleException(change.payload, headers); break;
+        case 'update': await updateScheduleException(change.id, change.payload, headers); break;
+        case 'delete': await deleteScheduleException(change.id, change.payload, headers); break;
       }
     },
     onSuccess: async () => { await reload(); close(); },
-    onError: (error) => { if (error instanceof TransportError && error.uncertain) setMustRead(true); },
+    onError: recovery.requireFor,
   });
+  const retry = isUncertainWrite(save.error) ? save.variables : undefined;
+
+  function submit() {
+    if (retry) return save.mutate(retry);
+    if (deleting && original) {
+      save.mutate({ kind: 'delete', id: original.exceptionId, payload: { baseVersion: original.version } });
+    } else if (original) {
+      save.mutate({ kind: 'update', id: original.exceptionId, payload: { baseVersion: original.version, slots } });
+    } else {
+      save.mutate({ kind: 'create', payload: { businessDate: day.businessDate, slots } });
+    }
+  }
+
   function edit(index: number, update: Partial<ExceptionSlotDTO>) {
     setSlots((current) => current.map((slot, offset) => offset === index ? { ...slot, ...update } : slot));
     save.reset();
   }
-  return <Dialog title={deleting ? `删除 ${day.businessDate} 作息例外？` : existing ? '编辑作息例外' : '新建作息例外'}
-    close={close} busy={save.isPending}>
+  return <Dialog title={deleting ? `删除 ${day.businessDate} 作息例外？` : original ? '编辑作息例外' : '新建作息例外'}
+    close={close} busy={save.isPending || recovery.reading}>
     <p>{day.businessDate} · {deleting ? '删除后，该业务日期恢复使用周模板。' : '从该日有效作息编辑整日例外。'}</p>
-    {!deleting && <fieldset disabled={save.isPending || mustRead} className="stack">
+    {!deleting && <fieldset disabled={save.isPending || !!retry} className="stack">
       {slots.map((slot, index) => <div className="schedule-slot-form" key={index}>
         <label className="field"><span>开始</span>{slot.start === null && index === 0 ? <span>业务日起点</span> :
           <input aria-label={`例外时段 ${index + 1} 开始`} type="datetime-local" value={slot.start?.local ?? ''}
@@ -75,13 +90,15 @@ export function ExceptionEditor({ day, existing, tags, close, reload }: {
       }}>新增时段</button></div>
     </fieldset>}
     <Feedback error={save.error} />
-    {mustRead && <button className="button-secondary" onClick={async () => { await reload(); setMustRead(false); }}>读回日期作息</button>}
+    <Feedback error={recovery.error} />
+    {recovery.required && <button className="button-secondary" disabled={recovery.reading}
+      onClick={() => void recovery.read()}>读回日期作息</button>}
     <div className="row justify-end">
-      {existing && !deleting && <button className="button-danger mr-auto" disabled={save.isPending || mustRead}
+      {original && !deleting && <button className="button-danger mr-auto" disabled={save.isPending || !!retry}
         onClick={() => { setDeleting(true); save.reset(); }}>删除作息例外</button>}
-      <button className="button-secondary" onClick={deleting ? () => { setDeleting(false); save.reset(); } : close} disabled={save.isPending}>取消</button>
-      <button className={deleting ? 'button-danger' : 'button-primary'} disabled={!slots.length || save.isPending || mustRead}
-        onClick={() => save.mutate()}>{deleting ? '确认删除' : '保存例外'}</button>
+      <button className="button-secondary" onClick={deleting && !retry ? () => { setDeleting(false); save.reset(); } : close} disabled={save.isPending}>取消</button>
+      <button className={deleting ? 'button-danger' : 'button-primary'} disabled={!slots.length || save.isPending || recovery.required}
+        onClick={submit}>{retry ? '按原请求重试' : deleting ? '确认删除' : '保存例外'}</button>
     </div>
   </Dialog>;
 }

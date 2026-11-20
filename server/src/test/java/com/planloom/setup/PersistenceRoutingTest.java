@@ -87,7 +87,7 @@ class PersistenceRoutingTest {
         observed.put("recovery.focus_minutes", read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
         String projection = observed.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue())
                 .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
-        try (var expected = new ClassPathResource("expect/persistence-routing.txt").getInputStream()) {
+        try (var expected = new ClassPathResource("expect/persistence-routing.snap").getInputStream()) {
             assertThat(projection).isEqualTo(new String(expected.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
         }
     }

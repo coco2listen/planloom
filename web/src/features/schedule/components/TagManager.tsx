@@ -8,7 +8,8 @@ import type {
 } from '../../../api/generated/model';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { ProblemError, TransportError } from '../../../lib/http';
+import { ProblemError } from '../../../lib/http';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { colors, tagColor } from './schedulePresentation';
 
@@ -25,7 +26,7 @@ export function TagManager({ close, reload, openWeek, openException }: {
   const [edit, setEdit] = useState<ActivityTagVO | 'create'>();
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
   const [submitted, setSubmitted] = useState<TagAction>();
-  const [mustRead, setMustRead] = useState(false);
+  const recovery = useWriteReadBack(() => list.refetch({ throwOnError: true, cancelRefetch: false }));
   const requestKey = useIdempotencyKey();
   const save = useMutation({
     mutationFn: async (change: TagAction) => {
@@ -43,8 +44,9 @@ export function TagManager({ close, reload, openWeek, openException }: {
       requestKey.clear();
       await Promise.all([list.refetch(), reload()]);
     },
-    onError: (error) => { if (error instanceof TransportError && error.uncertain) setMustRead(true); },
+    onError: recovery.requireFor,
   });
+  const retry = isUncertainWrite(save.error) ? submitted : undefined;
   const problem: Problem | undefined = save.error instanceof ProblemError ? save.error.problem : undefined;
   const blocked = problem?.activityTagReferences;
   function mutate(change: TagAction) {
@@ -57,9 +59,9 @@ export function TagManager({ close, reload, openWeek, openException }: {
     save.reset();
   }
 
-  return <Dialog title="管理标签" close={close} busy={save.isPending || mustRead}>
+  return <Dialog title="管理标签" close={close} busy={save.isPending || recovery.reading}>
     <Feedback error={list.error} retry={list.isError ? () => void list.refetch() : undefined} />
-    <fieldset disabled={save.isPending || mustRead} className="stack">
+    <fieldset disabled={save.isPending || !!retry} className="stack">
       {tags.map((tag) => <div key={tag.activityTagId} className="stack border-b border-divider pb-3">
         <div className="row between">
           <div className="row">
@@ -81,7 +83,7 @@ export function TagManager({ close, reload, openWeek, openException }: {
               }} aria-label={(kind === 'disable' ? '停用' : '恢复启用') + tag.name}>{kind === 'disable' ? '停用' : '恢复启用'}</button>)}
           </div>
         </div>
-        {save.error && submitted?.kind !== 'create' && submitted?.tagId === tag.activityTagId && <Feedback error={save.error} />}
+        {save.isError && submitted?.kind !== 'create' && submitted?.tagId === tag.activityTagId && <Feedback error={save.error} />}
       </div>)}
       {edit && <TagForm key={edit === 'create' ? edit : edit.activityTagId} value={edit} tags={tags}
         cancel={() => updateForm(undefined)} submit={mutate} />}
@@ -105,16 +107,14 @@ export function TagManager({ close, reload, openWeek, openException }: {
       </section>}
       {!edit && <div><button className="button-primary" onClick={() => updateForm('create')}>新建活动标签</button></div>}
     </fieldset>
-    {save.error && submitted?.kind === 'create' && <Feedback error={save.error} />}
-    {mustRead && <div className="row">
-      <button className="button-secondary" onClick={async () => {
-        const result = await list.refetch();
-        if (result.isSuccess) setMustRead(false);
-      }}>读回活动标签</button>
+    {save.isError && submitted?.kind === 'create' && <Feedback error={save.error} />}
+    <Feedback error={recovery.error} />
+    {recovery.required && <div className="row">
+      <button className="button-secondary" disabled={recovery.reading} onClick={() => void recovery.read()}>读回活动标签</button>
     </div>}
-    {!mustRead && save.error instanceof TransportError && submitted &&
-      <button className="button-secondary" onClick={() => save.mutate(submitted)}>按原请求重试</button>}
-    <div className="row justify-end"><button className="button-secondary" onClick={close} disabled={save.isPending || mustRead}>关闭</button></div>
+    {!recovery.required && retry &&
+      <button className="button-secondary" onClick={() => save.mutate(retry)}>按原请求重试</button>}
+    <div className="row justify-end"><button className="button-secondary" onClick={close} disabled={save.isPending || recovery.reading}>关闭</button></div>
   </Dialog>;
 }
 

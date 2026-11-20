@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -458,7 +459,12 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (record.getEndedAt() == null) {
                 throw timerConflict(TIMER_RUNNING, record);
             }
-            var range = resolve(request.getTimeRange(), days.day(LocalDate.parse(record.getBusinessDate())), now);
+            var day = days.day(LocalDate.parse(record.getBusinessDate()));
+            Instant start = keepOriginalPrecision(days.resolve(request.getTimeRange().getStart(), day.zone()),
+                    record.getStartedAt());
+            Instant end = keepOriginalPrecision(days.resolve(request.getTimeRange().getEnd(), day.zone()),
+                    record.getEndedAt());
+            var range = validateRange(start, end, day, now);
             var change = new Change("timeRange",
                     new TimeRange(offset(record.getStartedAt()), offset(record.getEndedAt())),
                     new TimeRange(offset(range.start().toEpochMilli()), offset(range.end().toEpochMilli())));
@@ -868,11 +874,18 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private SegmentRange resolve(TimeRangeDTO request, Day day, Instant now) {
-        Instant start = days.resolve(request.getStart(), day.zone());
+        return validateRange(days.resolve(request.getStart(), day.zone()), days.resolve(request.getEnd(), day.zone()), day, now);
+    }
+
+    private static Instant keepOriginalPrecision(Instant submitted, long originalMillis) {
+        Instant original = Instant.ofEpochMilli(originalMillis);
+        return submitted.equals(original.truncatedTo(ChronoUnit.MINUTES)) ? original : submitted;
+    }
+
+    private static SegmentRange validateRange(Instant start, Instant end, Day day, Instant now) {
         if (start.isBefore(day.start()) || !start.isBefore(day.end())) {
             throw new BusinessException(UNPROCESSABLE_CONTENT, START_OUTSIDE_BUSINESS_DATE, "开始时刻须属于记录的业务日期");
         }
-        Instant end = days.resolve(request.getEnd(), day.zone());
         checkEnd(start, end, now);
         return new SegmentRange(start, end);
     }

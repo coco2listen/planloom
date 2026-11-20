@@ -10,3 +10,4 @@ step: MIGRATE_SCHEMA DONE
 step: WRITE_INITIAL_CONFIG DONE
 space: 200 联验空间
 current date: 2026-11-19
+later slice route: 404 NOT_FOUND

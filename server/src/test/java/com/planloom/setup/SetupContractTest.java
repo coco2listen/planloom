@@ -111,7 +111,9 @@ class SetupContractTest {
         var day = validate(get("/api/app-shell"), validator);
         observations.add("current date: " + body(day).path("data").path("currentBusinessDate").asText());
 
-        try (var expectation = new ClassPathResource("expect/setup-contract.txt").getInputStream()) {
+        observeProblem("later slice route", perform(get("/api/settings/runtime")), observations);
+
+        try (var expectation = new ClassPathResource("expect/setup-contract.snap").getInputStream()) {
             assertThat(String.join("\n", observations) + "\n").isEqualTo(new String(expectation.readAllBytes(), StandardCharsets.UTF_8));
         }
     }
@@ -122,15 +124,19 @@ class SetupContractTest {
     }
 
     private MvcResult validate(MockHttpServletRequestBuilder request, OpenApiInteractionValidator validator) throws Exception {
-        var result = mvc.perform(request
+        var result = perform(request);
+        openApi().isValid(validator).match(result);
+        return result;
+    }
+
+    private MvcResult perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request
                 .header("Host", HOST)
                 .header("Sec-Fetch-Site", "same-origin")
                 .with(servletRequest -> {
                     servletRequest.setServletPath(servletRequest.getRequestURI());
                     return servletRequest;
                 })).andReturn();
-        openApi().isValid(validator).match(result);
-        return result;
     }
 
     private JsonNode body(MvcResult result) {

@@ -9,7 +9,7 @@ import type { EffectiveScheduleDayVO, ScheduleSettingsVO, UpdateScheduleSettings
 import { queryClient } from '../../../app/providers';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { TransportError } from '../../../lib/http';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { Route } from '../../../routes/schedule';
 import { ExceptionEditor } from '../components/ExceptionEditor';
@@ -54,6 +54,9 @@ export function SchedulePage() {
       queryClient.invalidateQueries({ queryKey: getGetSchedulePageQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getListScheduleVersionsQueryKey() }),
     ]);
+  }
+  function readLatest() {
+    return schedule.refetch({ throwOnError: true, cancelRefetch: false });
   }
   function savedAndClose() {
     setPanel(undefined);
@@ -151,13 +154,13 @@ export function SchedulePage() {
         </aside>
       </div>
       {panel === 'week' && next && <WeekEditor page={data} nextDate={next} close={() => setPanel(undefined)}
-        reload={reload} saved={savedAndClose} />}
+        reload={reload} readLatest={readLatest} saved={savedAndClose} />}
       {panel === 'tags' && <TagManager close={() => setPanel(undefined)} reload={reload}
         openWeek={() => openPanel('week')} openException={(target) => { setPanel(undefined); selectDate(target, true); }} />}
-      {panel === 'preferences' && <Preferences value={data.settings} close={() => setPanel(undefined)} saved={savedAndClose} reload={reload} />}
+      {panel === 'preferences' && <Preferences value={data.settings} close={() => setPanel(undefined)} saved={savedAndClose} reload={reload} readLatest={readLatest} />}
       {editException && selected.businessDate === date && editAllowed && <ExceptionEditor
         key={selected.businessDate} day={selected} existing={upcoming} tags={data.activityTags}
-        close={() => selectDate(selected.businessDate)} reload={reload} />}
+        close={() => selectDate(selected.businessDate)} reload={reload} readLatest={readLatest} />}
     </>}
     {panel === 'history' && <ScheduleHistory close={() => setPanel(undefined)} />}
   </main>;
@@ -218,33 +221,41 @@ function ScheduleHistory({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-function Preferences({ value, close, saved, reload }: {
-  value: ScheduleSettingsVO; close: () => void; saved: () => void; reload: () => Promise<void>;
+function Preferences({ value, close, saved, reload, readLatest }: {
+  value: ScheduleSettingsVO; close: () => void; saved: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>;
 }) {
   const [initial] = useState(value);
   const [form, setForm] = useState(value);
-  const [mustRead, setMustRead] = useState(false);
+  const recovery = useWriteReadBack(readLatest);
   const key = useIdempotencyKey();
   const mutation = useMutation({
     mutationFn: (payload: UpdateScheduleSettingsDTO) => updateScheduleSettings(payload, key.headers(payload)),
     onSuccess: async () => { await reload(); saved(); },
-    onError: (error) => { if (error instanceof TransportError && error.uncertain) setMustRead(true); },
+    onError: recovery.requireFor,
   });
-  return <Dialog title="编辑规划偏好" close={close} busy={mutation.isPending}>
+  const retry = isUncertainWrite(mutation.error) ? mutation.variables : undefined;
+  return <Dialog title="编辑规划偏好" close={close} busy={mutation.isPending || recovery.reading}>
     <form className="stack" onSubmit={(event) => {
       event.preventDefault();
-      if (mustRead || mutation.isPending) return;
+      if (recovery.required || mutation.isPending) return;
+      if (retry) {
+        mutation.mutate(retry);
+        return;
+      }
       const patch: UpdateScheduleSettingsDTO = { baseVersion: initial.version };
       if (form.focusMinutes !== initial.focusMinutes) patch.focusMinutes = form.focusMinutes;
       if (form.restMinutes !== initial.restMinutes) patch.restMinutes = form.restMinutes;
       if (form.researchAdviceEnabled !== initial.researchAdviceEnabled) patch.researchAdviceEnabled = form.researchAdviceEnabled;
       if (Object.keys(patch).length > 1) mutation.mutate(patch);
     }}>
-      <PreferenceFields value={form} onChange={setForm} disabled={mutation.isPending || mustRead} />
+      <PreferenceFields value={form} onChange={setForm} disabled={mutation.isPending || !!retry} />
       <Feedback error={mutation.error} />
-      {mustRead && <button type="button" className="button-secondary" onClick={async () => { await reload(); setMustRead(false); }}>读回规划偏好</button>}
+      <Feedback error={recovery.error} />
+      {recovery.required && <button type="button" className="button-secondary" disabled={recovery.reading}
+        onClick={() => void recovery.read()}>读回规划偏好</button>}
       <div className="row justify-end"><button type="button" className="button-secondary" onClick={close} disabled={mutation.isPending}>取消</button>
-        <button className="button-primary" disabled={mutation.isPending || mustRead}>保存规划偏好</button></div>
+        <button className="button-primary" disabled={mutation.isPending || recovery.required}>
+          {retry ? '按原请求重试' : '保存规划偏好'}</button></div>
     </form>
   </Dialog>;
 }

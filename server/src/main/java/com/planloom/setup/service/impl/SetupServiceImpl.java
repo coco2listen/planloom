@@ -3,7 +3,31 @@ package com.planloom.setup.service.impl;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.config.LocalEnvironment;
 import com.planloom.config.RoutingDataSource;
-import com.planloom.generated.model.*;
+import com.planloom.generated.model.CloudSyncProvider;
+import com.planloom.generated.model.CloudSyncState;
+import com.planloom.generated.model.CloudSyncVO;
+import com.planloom.generated.model.ExistingPlanningSpaceVO;
+import com.planloom.generated.model.FieldError;
+import com.planloom.generated.model.InterruptedSetupVO;
+import com.planloom.generated.model.LocalPath;
+import com.planloom.generated.model.PlanningSpaceVO;
+import com.planloom.generated.model.ProblemCode;
+import com.planloom.generated.model.SchemaCompatibility;
+import com.planloom.generated.model.SetupDefaultsVO;
+import com.planloom.generated.model.SetupFailureCode;
+import com.planloom.generated.model.SetupFailureVO;
+import com.planloom.generated.model.SetupKind;
+import com.planloom.generated.model.SetupLocationCheckVO;
+import com.planloom.generated.model.SetupLocationInaccessibleReason;
+import com.planloom.generated.model.SetupLocationStatus;
+import com.planloom.generated.model.SetupStateVO;
+import com.planloom.generated.model.SetupStatus;
+import com.planloom.generated.model.SetupStep;
+import com.planloom.generated.model.SetupStepState;
+import com.planloom.generated.model.SetupStepVO;
+import com.planloom.generated.model.StartSetupDTO;
+import com.planloom.generated.model.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.service.SetupService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -29,11 +53,11 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
-public class SetupServiceImpl implements com.planloom.setup.service.SetupService {
+public class SetupServiceImpl implements SetupService {
     private static final List<SetupStep> CREATE_STEPS = List.of(SetupStep.CHECK_LOCATION,
             SetupStep.CREATE_SPACE, SetupStep.MIGRATE_SCHEMA, SetupStep.WRITE_INITIAL_CONFIG);
     private static final String ATTEMPT_FILE = "planloom-setup.json";
-    private static final Path USER_HOME = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
+    private static final Path USER_HOME = userHome();
 
     private final LocalEnvironment environment;
     private final RoutingDataSource routing;
@@ -89,7 +113,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
                 stepIndex = CREATE_STEPS.size();
             } else if (attempt != null) {
                 status = SetupStatus.INTERRUPTED;
-                stepIndex = progress(workspace, attempt);
+                stepIndex = progress(workspace);
             } else {
                 status = SetupStatus.FAILED;
                 stepIndex = 2;
@@ -115,6 +139,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         }
     }
 
+    @Override
     public synchronized SetupStateVO state() {
         var defaults = new SetupDefaultsVO(localPath(USER_HOME.resolve("Planloom")), ZoneId.systemDefault().getId(),
                 SetupDefaultsVO.BoundaryTimeEnum._04_00);
@@ -129,26 +154,28 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         return state.failure(failure);
     }
 
+    @Override
     public synchronized SetupLocationCheckVO check(String input) {
         ensureNotInitialized();
         return inspect(normalize(input));
     }
 
+    @Override
     public synchronized SetupStateVO start(StartSetupDTO request) {
         ensureNotInitialized();
         Path path = normalize(request.getLocation());
         String name = request.getName().strip();
         if (name.isEmpty()) {
-            throw invalid("规划空间名称不能为空");
+            throw invalid("name", "规划空间名称不能为空");
         }
         ZoneId zone;
         try {
             zone = ZoneId.of(request.getZoneId());
             if (!ZoneId.getAvailableZoneIds().contains(zone.getId())) {
-                throw invalid("请选择有效的业务时区");
+                throw invalid("zoneId", "请选择有效的业务时区");
             }
         } catch (DateTimeException e) {
-            throw invalid("请选择有效的业务时区");
+            throw invalid("zoneId", "请选择有效的业务时区");
         }
         if (status == SetupStatus.IN_PROGRESS) {
             if (attempt.sameParameters(path, name, zone.getId(), request.getBoundaryTime())) {
@@ -164,6 +191,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         return launch(path, new Attempt(path.toString(), name, zone.getId(), request.getBoundaryTime(), now, now), false);
     }
 
+    @Override
     public synchronized SetupStateVO resume(String input) {
         ensureNotInitialized();
         Path path = normalize(input);
@@ -189,6 +217,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
                 recorded.startedAt(), clock.instant()), true);
     }
 
+    @Override
     public synchronized SetupStateVO useExisting(UseExistingPlanningSpaceDTO request) {
         ensureNotInitialized();
         if (status == SetupStatus.IN_PROGRESS) {
@@ -222,6 +251,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         }
     }
 
+    @Override
     public synchronized PlanningSpaceVO planningSpace() {
         if (!routing.isReady() || workspace == null) {
             throw conflict(ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
@@ -337,7 +367,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         var stored = tryReadAttempt(path);
         if (stored != null && stored.location().equals(path.toString())) {
             return view.status(SetupLocationStatus.INTERRUPTED_SETUP).interruptedSetup(new InterruptedSetupVO(stored.name(),
-                    SetupKind.CREATE, steps(SetupStatus.INTERRUPTED, progress(path, stored)), utc(stored.lastAttemptAt())));
+                    SetupKind.CREATE, steps(SetupStatus.INTERRUPTED, progress(path)), utc(stored.lastAttemptAt())));
         }
         return view.status(SetupLocationStatus.NOT_PLANNING_SPACE).suggestedSubdirectory(localPath(path.resolve("Planloom")));
     }
@@ -350,7 +380,7 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         }
     }
 
-    private int progress(Path path, Attempt stored) {
+    private int progress(Path path) {
         if (!Files.isDirectory(path) || !Files.isRegularFile(path.resolve(ATTEMPT_FILE), LinkOption.NOFOLLOW_LINKS)) {
             return 1;
         }
@@ -400,15 +430,24 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
         }
     }
 
+    private static Path userHome() {
+        var path = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
+        try {
+            return path.toRealPath();
+        } catch (IOException ignored) {
+            return path;
+        }
+    }
+
     private static Path normalize(String input) {
         try {
             Path requested = input.equals("~") ? USER_HOME
                     : input.startsWith("~/") ? USER_HOME.resolve(input.substring(2)) : Path.of(input);
             if (!requested.isAbsolute()) {
-                throw invalid("请输入绝对路径或以 ~/ 开头的位置");
+                throw invalid("location", "请输入绝对路径或以 ~/ 开头的位置");
             }
             var missing = new ArrayDeque<Path>();
-            Path existing = requested.normalize();
+            Path existing = requested;
             while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
                 missing.push(existing.getFileName());
                 existing = existing.getParent();
@@ -420,9 +459,9 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
             while (!missing.isEmpty()) {
                 resolved = resolved.resolve(missing.pop());
             }
-            return resolved;
+            return resolved.normalize();
         } catch (java.nio.file.InvalidPathException e) {
-            throw invalid("规划空间位置无效");
+            throw invalid("location", "规划空间位置无效");
         } catch (IOException e) {
             return Path.of(input.startsWith("~/") ? USER_HOME.resolve(input.substring(2)).toString() : input).normalize();
         }
@@ -460,8 +499,9 @@ public class SetupServiceImpl implements com.planloom.setup.service.SetupService
     }
 
     private static OffsetDateTime utc(Instant instant) { return instant.atOffset(ZoneOffset.UTC); }
-    private static BusinessException invalid(String message) {
-        return new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message);
+    private static BusinessException invalid(String field, String message) {
+        return new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED,
+                message, problem -> problem.setFieldErrors(List.of(new FieldError(field, message))));
     }
     private static BusinessException conflict(ProblemCode code, String message) {
         return new BusinessException(HttpStatus.CONFLICT, code, message);

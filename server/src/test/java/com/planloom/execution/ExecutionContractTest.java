@@ -81,6 +81,7 @@ class ExecutionContractTest {
         String betaId = betaData.path("unplannedActivityId").asString();
         String earlier = betaData.path("segments").path(0).path("segmentId").asString();
 
+        clock("12:00:37");
         var started = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
         var startReplay = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
         String alphaTimer = started.body().path("data").path("segmentId").asString();
@@ -97,6 +98,12 @@ class ExecutionContractTest {
         clock("14:00:00");
         var stopped = send(post(SEGMENT + betaTimer + "/stop"), SEGMENT + betaTimer + "/stop", "stop", ZERO);
         var alphaAfter = findActivity(day(), alphaId);
+        String alphaSegmentPath = SEGMENT + alphaTimer;
+        var shortened = send(patch(alphaSegmentPath), alphaSegmentPath, "shorten", """
+                {"baseVersion":1,"timeRange":{
+                  "start":{"local":"2026-11-19T12:00"},"end":{"local":"2026-11-19T12:59"}
+                }}
+                """);
         var independentlyVoided = send(post(SEGMENT + earlier + "/void"), SEGMENT + earlier + "/void", "self-void", ZERO);
         var activityVoided = send(post(ACTIVITY + betaId + "/void"), ACTIVITY + betaId + "/void", "activity-void", ZERO);
 
@@ -176,6 +183,9 @@ class ExecutionContractTest {
         projection.put("successfulSwitch", List.of(switched.status(), stopped.status(),
                 alphaAfter.path("segments").path(0).path("endedAt").asString().equals(switched.body().path("data").path("startedAt").asString()),
                 alphaAfter.path("actualSeconds").asInt()));
+        projection.put("preciseEndpoint", List.of(shortened.status(),
+                shortened.body().path("data").path("startedAt").asString(),
+                shortened.body().path("data").path("endedAt").asString()));
         projection.put("void", List.of(independentlyVoided.status(), activityVoided.status(),
                 sources(activityVoided.body().path("data"))));
         projection.put("failedRestore", List.of(restoreFailed.status(), restoreFailed.body().path("code").asString(),
@@ -207,7 +217,8 @@ class ExecutionContractTest {
                   "start":[201,201,true],
                   "rejectedSwitch":[409,"RUNNING_TIMER_CHANGED",true],
                   "missingTarget":[404,"NOT_FOUND"],
-                  "successfulSwitch":[201,200,true,3600],
+                  "successfulSwitch":[201,200,true,3563],
+                  "preciseEndpoint":[200,"2026-11-19T12:00:37Z","2026-11-19T12:59:00Z"],
                   "void":[200,200,["SELF","ACTIVITY"]],
                   "failedRestore":[409,"SEGMENT_OVERLAP","丙",["SELF","ACTIVITY"],true],
                   "restored":[200,["SELF","ACTIVE"],3600],

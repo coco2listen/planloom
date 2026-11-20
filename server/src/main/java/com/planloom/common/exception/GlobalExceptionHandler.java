@@ -14,6 +14,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.exc.InvalidNullException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
@@ -56,6 +58,11 @@ public class GlobalExceptionHandler {
         return Problems.response(Problems.validation(List.of(new FieldError(field, "请求参数不合法"))));
     }
 
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    ResponseEntity<Problem> missingRoute() {
+        return Problems.response(Problems.of(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到该操作"));
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<Problem> unexpected(Exception e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
@@ -76,7 +83,7 @@ public class GlobalExceptionHandler {
     private static Problem sqlite(SQLException error) {
         int baseCode = error.getErrorCode() & 0xff;
         if (baseCode == 5 || baseCode == 6) {
-            return Problems.of(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "数据库正在处理其他写入，请刷新后重试");
+            return Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "数据库繁忙，请刷新后重试");
         }
         if (baseCode != 19 || error.getMessage() == null) {
             return null;

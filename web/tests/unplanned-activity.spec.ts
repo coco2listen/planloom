@@ -65,6 +65,7 @@ test('初始化后记录计划外活动，处理运行中冲突并恢复作废�
   const firstResponse = await first;
   const initialActivity = await readActivity(page, '临时工作');
 
+  await service.setClock('2026-11-19T04:00:45Z');
   const start = write(page, 'POST', /\/unplanned-activities\/\d+\/timer$/);
   await page.getByRole('button', { name: '开始计时', exact: true }).click();
   const startResponse = await start;
@@ -87,6 +88,7 @@ test('初始化后记录计划外活动，处理运行中冲突并恢复作废�
   await correction.getByLabel('结束时刻', { exact: true }).fill(date + 'T12:05');
   await correction.getByRole('button', { name: '停止计时', exact: true }).click();
   const stopResponse = await stop;
+  const stoppedActivity = await readActivity(page, '临时工作');
   await correction.waitFor({ state: 'hidden' });
   const preserved = {
     name: await original.getByLabel('活动名称', { exact: true }).inputValue(),
@@ -104,6 +106,18 @@ test('初始化后记录计划外活动，处理运行中冲突并恢复作废�
   await submitActivity();
   const adjacentResponse = await adjacent;
   await original.waitFor({ state: 'hidden' });
+
+  await page.getByRole('button', { name: '临时工作', exact: true }).click();
+  await page.getByLabel('执行时段操作', { exact: true }).click();
+  await page.getByRole('button', { name: '修改时段', exact: true }).click();
+  const edit = dialog(page, '修改执行时段');
+  await edit.getByLabel('结束时刻', { exact: true }).fill(date + 'T12:04');
+  const updatedSegment = write(page, 'PATCH', /\/execution-segments\/\d+$/);
+  await edit.getByRole('button', { name: '保存', exact: true }).click();
+  const updatedResponse = await updatedSegment;
+  await edit.waitFor({ state: 'hidden' });
+  const editedActivity = await readActivity(page, '临时工作');
+
   await page.getByRole('button', { name: '临时会议', exact: true }).click();
   const adjacentActivity = await readActivity(page, '临时会议');
 
@@ -136,7 +150,12 @@ test('初始化后记录计划外活动，处理运行中冲突并恢复作废�
   const projection = {
     process: { initialized: after.initialized, samePid: before.pid === after.pid && after.pid === service.pid },
     initial: { status: firstResponse.status(), activity: project(initialActivity) },
-    timer: { start: startResponse.status(), stop: stopResponse.status(), activity: project(await readActivity(page, '临时工作')) },
+    timer: { start: startResponse.status(), stop: stopResponse.status(), activity: project(stoppedActivity) },
+    secondsPreserved: {
+      status: updatedResponse.status(),
+      startInput: updatedResponse.request().postDataJSON().timeRange.start,
+      activity: project(editedActivity),
+    },
     conflicts: {
       running: { status: runningResponse.status(), code: runningProblem.code, states: runningProblem.segmentConflicts?.map((entry) => entry.state) },
       preserved,

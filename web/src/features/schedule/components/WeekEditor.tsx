@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { previewWeekTemplate, saveWeekTemplate, updateScheduleSettings } from '../../../api/generated/endpoints';
 import type {
-  SchedulePageVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO, WeekTemplateSlotDTO,
+  SaveWeekTemplateDTO, SchedulePageVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO, WeekTemplateSlotDTO,
 } from '../../../api/generated/model';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { ProblemError, TransportError } from '../../../lib/http';
+import { ProblemError } from '../../../lib/http';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { weekdayOf, weekdays } from './schedulePresentation';
 
-export function WeekEditor({ page, nextDate, close, reload, saved }: {
-  page: SchedulePageVO; nextDate: string; close: () => void; reload: () => Promise<void>; saved: () => void;
+export function WeekEditor({ page, nextDate, close, reload, readLatest, saved }: {
+  page: SchedulePageVO; nextDate: string; close: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>; saved: () => void;
 }) {
   const template = page.template ?? page.exampleTemplate;
   const [day, setDay] = useState(weekdayOf(page.selectedDay.businessDate));
@@ -27,18 +28,16 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
   const [preferencesSaved, setPreferencesSaved] = useState(false);
   const [copyTargets, setCopyTargets] = useState<number[]>([]);
   const [mustPreview, setMustPreview] = useState(false);
-  const [mustRead, setMustRead] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const recovery = useWriteReadBack(readLatest);
   const weekKey = useIdempotencyKey();
   const preferencesKey = useIdempotencyKey();
   const preview = useMutation({ mutationFn: (data: WeekTemplateDraftDTO) => previewWeekTemplate(data) });
   const weekSave = useMutation({
-    mutationFn: (basis: string) => {
-      const payload = { ...draft, previewBasis: basis };
-      return saveWeekTemplate(payload, weekKey.headers(payload));
-    },
+    mutationFn: (payload: SaveWeekTemplateDTO) => saveWeekTemplate(payload, weekKey.headers(payload)),
     onError: (error) => {
       if (error instanceof ProblemError && ['WEEK_TEMPLATE_CHANGED', 'PREVIEW_OUTDATED'].includes(error.problem.code)) setMustPreview(true);
-      if (error instanceof TransportError && error.uncertain) setMustRead(true);
+      recovery.requireFor(error);
     },
   });
   const settingsSave = useMutation({
@@ -47,9 +46,12 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
       setPreferences(response.data.data);
       setPreferencesSaved(true);
     },
-    onError: (error) => { if (error instanceof TransportError && error.uncertain) setMustRead(true); },
+    onError: recovery.requireFor,
   });
-  const busy = preview.isPending || weekSave.isPending || settingsSave.isPending;
+  const weekRetry = isUncertainWrite(weekSave.error) ? weekSave.variables : undefined;
+  const preferencesRetry = isUncertainWrite(settingsSave.error) ? settingsSave.variables : undefined;
+  const retrying = !!weekRetry || !!preferencesRetry;
+  const busy = saving || preview.isPending || recovery.reading;
   const previewData = preview.data?.data.data;
   const tags = page.activityTags.filter((tag) => !tag.disabledAt);
   const sameSettings = ['focusMinutes', 'restMinutes', 'researchAdviceEnabled'].every((field) =>
@@ -69,18 +71,31 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
   const visibleSlots = draft.slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.weekday === day);
   const pendingHeader = preferencesSaved ? '规划偏好已保存' : null;
   async function save() {
-    if (!previewData || busy || mustRead) return;
-    const alreadySavedTemplate = weekSave.isSuccess;
-    const writes = [];
-    if (!alreadySavedTemplate) writes.push(weekSave.mutateAsync(previewData.previewBasis));
-    if (!sameSettings && !preferencesSaved) writes.push(settingsSave.mutateAsync({
-      baseVersion: preferences.version, focusMinutes: preferences.focusMinutes, restMinutes: preferences.restMinutes,
-      researchAdviceEnabled: preferences.researchAdviceEnabled,
-    }));
-    const results = await Promise.allSettled(writes);
-    await reload();
-    if (results.every((result) => result.status === 'fulfilled')) saved();
-    else if (results.length === 2 && results[0].status === 'rejected' && results[1].status === 'fulfilled') preview.reset();
+    if (busy || recovery.required || (!previewData && !retrying)) return;
+    setSaving(true);
+    try {
+      const weekRequest = weekRetry ?? (!retrying && !weekSave.isSuccess && previewData
+        ? { ...draft, previewBasis: previewData.previewBasis } : undefined);
+      const settingsRequest = preferencesRetry ?? (!retrying && !sameSettings && !preferencesSaved ? {
+        baseVersion: preferences.version, focusMinutes: preferences.focusMinutes, restMinutes: preferences.restMinutes,
+        researchAdviceEnabled: preferences.researchAdviceEnabled,
+      } : undefined);
+      const [weekResult, settingsResult] = await Promise.allSettled([
+        weekRequest && weekSave.mutateAsync(weekRequest),
+        settingsRequest && settingsSave.mutateAsync(settingsRequest),
+      ]);
+      await reload();
+      const weekFailed = weekResult.status === 'rejected' || (!weekRequest && weekSave.isError);
+      const settingsFailed = settingsResult.status === 'rejected' || (!settingsRequest && settingsSave.isError);
+      if (!weekFailed && !settingsFailed) {
+        saved();
+      } else if (settingsRequest && settingsResult.status === 'fulfilled' && weekFailed
+        && !(weekResult.status === 'rejected' && isUncertainWrite(weekResult.reason))) {
+        preview.reset();
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <Dialog title="编辑周模板" close={close} busy={busy}>
@@ -89,7 +104,7 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
       {weekdays.map((name, index) => <button className={day === index + 1 ? 'button-primary' : 'button-secondary'}
         aria-pressed={day === index + 1} key={name} onClick={() => setDay(index + 1)}>{name}</button>)}
     </div>
-    <fieldset className="stack" disabled={busy || mustRead || weekSave.isSuccess}>
+    <fieldset className="stack" disabled={busy || retrying || weekSave.isSuccess}>
       {visibleSlots.map(({ slot, index }, position) => <div className="schedule-slot-form" key={index}>
         <label className="field"><span>开始</span><input aria-label={`时段 ${position + 1} 开始`} type="time" value={slot.start}
           onChange={(event) => editSlot(index, { start: event.target.value })} /></label>
@@ -137,7 +152,7 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
         setPreferencesSaved(false);
         settingsSave.reset();
         if (!weekSave.isSuccess) preview.reset();
-      }} disabled={busy || mustRead} />
+      }} disabled={busy || retrying} />
     </details>
     {pendingHeader && <p role="status">{pendingHeader}</p>}
     {weekSave.isSuccess && <p role="status">周模板已保存</p>}
@@ -153,10 +168,12 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
     </section>}
     <Feedback error={preview.error ?? weekSave.error} />
     <Feedback error={settingsSave.error} />
-    {mustRead && <button className="button-secondary" onClick={async () => { await reload(); setMustRead(false); }}>读回作息配置</button>}
+    <Feedback error={recovery.error} />
+    {recovery.required && <button className="button-secondary" disabled={recovery.reading}
+      onClick={() => void recovery.read()}>读回作息配置</button>}
     <div className="row justify-end">
       <button className="button-secondary" onClick={close} disabled={busy}>取消</button>
-      <button className="button-secondary" disabled={busy || mustRead || !draft.effectiveFromDate || !draft.slots.length || weekSave.isSuccess}
+      <button className="button-secondary" disabled={busy || retrying || !draft.effectiveFromDate || !draft.slots.length || weekSave.isSuccess}
         onClick={() => {
           if (mustPreview) {
             setDraft({ ...draft, baseCurrentVersionId: page.currentVersion?.versionId ?? null,
@@ -168,8 +185,8 @@ export function WeekEditor({ page, nextDate, close, reload, saved }: {
           }
           preview.mutate(draft);
         }}>{mustPreview ? '采用最新版本作为编辑依据' : '预览生效'}</button>
-      <button className="button-primary" disabled={busy || mustRead || mustPreview || !previewData?.coverage.complete}
-        onClick={() => void save()}>确认保存</button>
+      <button className="button-primary" disabled={busy || recovery.required || (!retrying && (mustPreview || !previewData?.coverage.complete))}
+        onClick={() => void save()}>{retrying ? '按原请求重试' : '确认保存'}</button>
     </div>
   </Dialog>;
 }

@@ -1,5 +1,6 @@
 import argparse
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 import hashlib
 import json
@@ -17,20 +18,24 @@ from urllib.error import HTTPError
 parser = argparse.ArgumentParser()
 parser.add_argument("java")
 parser.add_argument("jar")
+parser.add_argument("--recovery", action="store_true")
 args = parser.parse_args()
 artifact_dir = tempfile.TemporaryDirectory(prefix="planloom-setup-http-")
 root = Path(artifact_dir.name)
 children = []
 logs = []
 
-def start(app_home, port, fixed):
+def start(app_home, port, fixed, debug_port=None):
     app_home.mkdir(exist_ok=True)
     if not (app_home / "config.json").is_file():
         (app_home / "config.json").write_text(json.dumps({"port": port}))
     (app_home / "test-clock.json").write_text(json.dumps({"mode": "FIXED", "instant": fixed}))
     log = (root / f"service-{len(logs)}.log").open("w")
     logs.append(log)
-    child = subprocess.Popen([args.java, "--enable-native-access=ALL-UNNAMED", "-jar", args.jar],
+    java = [args.java, "--enable-native-access=ALL-UNNAMED"]
+    if debug_port is not None:
+        java.append(f"-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{debug_port}")
+    child = subprocess.Popen([*java, "-jar", args.jar],
         stdout=log, stderr=subprocess.STDOUT,
         env={**os.environ,"PLANLOOM_HOME": str(app_home), "SPRING_PROFILES_ACTIVE": "test"})
     children.append(child)
@@ -48,7 +53,7 @@ def start(app_home, port, fixed):
         time.sleep(0.1)
     raise RuntimeError(f"No health from JAR. See {log.name}.")
 
-def call(port, path, body=None, **headers):
+def call(port, path, body=None, *, timeout=3, **headers):
     host = f"127.0.0.1:{port}"
     request_headers = {"Sec-Fetch-Site": "same-origin", **headers}
     if body is not None:
@@ -57,7 +62,7 @@ def call(port, path, body=None, **headers):
         body = json.dumps(body).encode()
     request = urllib.request.Request(f"http://{host}{path}", data=body, headers=request_headers)
     try:
-        with urllib.request.urlopen(request, timeout=3) as result:
+        with urllib.request.urlopen(request, timeout=timeout) as result:
             return result.status, json.loads(result.read()), result.headers
     except HTTPError as error:
         return error.code, json.loads(error.read()), error.headers
@@ -93,7 +98,16 @@ def portnum():
 def digest(path):
     return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in path.iterdir() if f.is_file()}
 
-try:
+def assert_expected(outcome, expectation):
+    actual = json.dumps(outcome, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    expected = Path(__file__).with_name(expectation).read_text()
+    if actual != expected:
+        raise SystemExit("".join(difflib.unified_diff(expected.splitlines(keepends=True),
+            actual.splitlines(keepends=True), fromfile="expected", tofile="actual")))
+    print(actual, end="")
+
+
+def verify_setup():
     workspace = root / "workspace"
     sandbox_home = root / "application"
     port = portnum()
@@ -190,12 +204,73 @@ try:
     outcome["adoptedWriteReadback"] = [adopted_activity[0], sorted(
         entry["name"] for entry in after_adopt_write["unplannedActivities"]
     )]
-    actual = json.dumps(outcome, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    expected = Path(__file__).with_suffix(".expected.json").read_text()
-    if actual != expected:
-        raise SystemExit("".join(difflib.unified_diff(expected.splitlines(keepends=True),
-            actual.splitlines(keepends=True), fromfile="expected", tofile="actual")))
-    print(actual, end="")
+    return outcome
+
+
+def verify_recovery():
+    details = {}
+    debugger = Path(__file__).with_name("SetupCrashBreakpoint.java")
+    for mode in ["MIGRATION", "ACTIVATE", "CONCURRENT"]:
+        workspace = root / mode
+        app = root / f"{mode}-app"
+        port, debug = portnum(), portnum()
+        child, _ = start(app, port, "2026-11-20T05:00:00Z", debug)
+        headers = csrf(port)
+        listener = subprocess.Popen([args.java, "--add-modules", "jdk.jdi", str(debugger), str(debug), mode],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            if listener.stdout.readline().strip() != "ARMED":
+                raise RuntimeError("Could not arm setup breakpoint")
+            # 回放三处可观察边界。并发场景只挂起迁移线程以便继续接收真实 HTTP。
+            body = {"name": mode, "location": str(workspace), "zoneId": "UTC", "boundaryTime": "04:00"}
+            with ThreadPoolExecutor() as requests:
+                original = requests.submit(call, port, "/api/setup", body, timeout=45, **headers)
+                paused = listener.stdout.readline().strip()
+                if paused != "PAUSED " + mode:
+                    raise RuntimeError("Could not stop setup at " + mode)
+                if mode == "CONCURRENT":
+                    first = original.result(timeout=5)
+                    duplicate = call(port, "/api/setup", body, **headers)
+                    changed = call(port, "/api/setup", {**body, "name": "不同名称"}, **headers)
+                    alternative = root / "alternative"
+                    moved = call(port, "/api/setup", {**body, "location": str(alternative)}, **headers)
+                    same_attempt = first[1]["data"]["startedAt"] == duplicate[1]["data"]["startedAt"]
+                    details[mode] = [compact(first), compact(duplicate), same_attempt, compact(changed), compact(moved),
+                                     not alternative.exists()]
+                else:
+                    child.kill()
+                    child.wait(timeout=10)
+            listener.stdin.close()
+            listener.wait(timeout=5)
+        finally:
+            if listener.poll() is None:
+                listener.kill()
+                listener.wait()
+        if mode == "CONCURRENT":
+            details[mode].append(compact(wait_setup(port)))
+            with closing(sqlite3.connect(f"{(workspace / 'planloom.db').as_uri()}?mode=ro&readonly_shm=1", uri=True)) as db:
+                details[mode].append(db.execute("SELECT COUNT(*) FROM operation_record").fetchone()[0])
+            stop(child)
+            continue
+        child, health = start(app, port, "2026-11-20T05:00:00Z")
+        setup = call(port, "/api/setup")[1]["data"]
+        details[mode] = ["before", setup["status"], health[1]["data"]["initialized"],
+                         [(step["step"], step["state"]) for step in setup["steps"]]]
+        if setup["status"] != "COMPLETED":
+            result = call(port, "/api/setup/resume", {"location": str(workspace)}, **csrf(port))
+            details[mode].extend(["resume", compact(result), compact(wait_setup(port))])
+        with closing(sqlite3.connect(f"{(workspace / 'planloom.db').as_uri()}?mode=ro&readonly_shm=1", uri=True)) as db:
+            details[mode].append(db.execute("SELECT operation_type FROM operation_record").fetchall())
+            details[mode].append(db.execute("SELECT COUNT(*) FROM flyway_schema_history WHERE success").fetchone()[0])
+        stop(child)
+    return details
+
+
+try:
+    if args.recovery:
+        assert_expected(verify_recovery(), "setup_recovery.expected.json")
+    else:
+        assert_expected(verify_setup(), "setup_http.expected.json")
 except Exception:
     for opened_log in logs:
         with Path(opened_log.name).open() as log_file:
