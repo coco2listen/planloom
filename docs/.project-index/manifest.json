@@ -1133,7 +1133,7 @@
       "description": "用户可以编辑、发布或拒绝草稿，修改正式计划条目，并按原有顺序浏览修订和计划版本。",
       "index": "docs/.project-index/scratch-INDEX.md",
       "parsed": true,
-      "sha256": "40f252a935f1b09a7f4b00d21e592fd8e0c8607384a22600824a48f26541d661",
+      "sha256": "e00daf75ebd2ffc99c5bda79a9daa793a3186988f2bcaeab0bcec466c2b87276",
       "title": "05: 编辑草稿、发布日计划并查看版本",
       "type": "md"
     },

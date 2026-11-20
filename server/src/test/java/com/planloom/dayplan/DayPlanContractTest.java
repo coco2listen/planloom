@@ -178,7 +178,7 @@ class DayPlanContractTest {
                 reject: 200/REJECTED
                 new draft: 201/0
                 stale publish: 409/DRAFT_CHANGED requested=true active=true
-                draft aggregate growth: items=1 queries=9 -> items=2 queries=9
+                draft aggregate growth: items=1 queries=8 -> items=2 queries=8
                 draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
                 published: 201/201 version=1 items=1
                 fixed by: ["DRAFT","FORMAL_PLAN"]
