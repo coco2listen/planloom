@@ -1,5 +1,6 @@
 import { expect, type Page, type Response } from '@playwright/test';
-import type { ActivityTagVO, BusinessDayChangePreviewVO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO, WeekTemplatePreviewVO } from '../src/api/generated/model';
+import type { ActivityTagVO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule';
+import type { BusinessDayChangePreviewVO } from '../src/features/settings/types/settings';
 import { test } from './isolated-server';
 
 async function waitWrite(page: Page, method: string, path: RegExp, action: () => Promise<void>) {

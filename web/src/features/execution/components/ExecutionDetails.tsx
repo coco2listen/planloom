@@ -1,15 +1,14 @@
 import { Ellipsis, Play, Square } from 'lucide-react';
-import * as api from '../../../api/generated/endpoints';
+import * as api from '../api/execution';
 import {
-  CreatePlanItemSegmentDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
-  createUnplannedActivityDTONameMax, createUnplannedActivityDTONoteMax,
-  StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
-  UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
-  updatePlanItemExecutionDTONoteMax, UpdateUnplannedActivityDTO, updateUnplannedActivityDTONameMax,
-  VersionedActionDTO,
-} from '../../../api/generated/validation';
-import type { ActivityTagVO, DayPlanItemVO, ExecutionSegmentVO, ExecutionStatus, UnplannedActivityVO } from '../../../api/generated/model';
-import { DayInput, DayTextarea, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../../dayplan/components/DayDialog';
+  activityNameMax, createPlanItemSegmentSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
+  executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
+  updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateUnplannedActivitySchema, versionedActionSchema,
+} from '../api/validation';
+import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
+import type { ActivityTagVO } from '../../schedule/types/schedule';
+import type { ExecutionSegmentVO, ExecutionStatus, UnplannedActivityVO } from '../types/execution';
+import { DayInput, DayTextarea, RangeFields, readRange, idempotencyHeaders, TagField, type DayForm } from '../../dayplan/components/DayDialog';
 import { displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 
 export const statusLabels: Record<ExecutionStatus, string> = {
@@ -19,7 +18,7 @@ export const statusLabels: Record<ExecutionStatus, string> = {
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
 
 function actionVersion(baseVersion: number) {
-  return VersionedActionDTO.parse({ baseVersion });
+  return versionedActionSchema.parse({ baseVersion });
 }
 
 export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, defaultEnd?: string): DayForm {
@@ -29,9 +28,9 @@ export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, default
       <label>开始时刻 <input readOnly value={formatLocal(segment.startedAt, zone).replace('T', ' ')} /></label>
       <DayInput label="结束时刻" name="end" type="datetime-local" required defaultValue={defaultEnd} />
     </>,
-    submit: (data, key) => api.stopTimer(segment.segmentId, StopTimerDTO.parse({
+    submit: (data, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({
       baseVersion: segment.version, endedAt: { local: data.end },
-    }), requestOptions(key)),
+    }), idempotencyHeaders(key)),
   };
 }
 
@@ -39,18 +38,18 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
   return {
     title: '记录计划外活动', submitLabel: '保存',
     content: <>
-      <DayInput label="活动名称" name="name" required maxLength={createUnplannedActivityDTONameMax} />
+      <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
       <TagField tags={tags} />
       <RangeFields required={false} />
-      <DayTextarea label="备注（选填）" name="note" maxLength={createUnplannedActivityDTONoteMax} />
+      <DayTextarea label="备注（选填）" name="note" maxLength={executionNoteMax} />
     </>,
     submit: (data, key) => {
       const note = data.note?.trim();
-      return api.createUnplannedActivity(date, CreateUnplannedActivityDTO.parse({
+      return api.createUnplannedActivity(date, createUnplannedActivitySchema.parse({
         name: data.name?.trim(), activityTagId: data.activityTagId,
         ...(data.start || data.end ? { timeRange: readRange(data) } : {}),
         ...(note ? { note } : {}),
-      }), requestOptions(key));
+      }), idempotencyHeaders(key));
     },
   };
 }
@@ -79,8 +78,8 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
         : resume ? <p>将「{item?.title}」恢复为进行中，并开始计时。</p> : undefined,
       submit: (_, key) => {
         const payload = { baseVersion: version, ...(running ? { stopRunningSegmentId: running.segmentId } : {}) };
-        return item ? api.startPlanItemTimer(item.planItemId, StartPlanItemTimerDTO.parse({ ...payload, ...(resume ? { resumeExecution: true } : {}) }), requestOptions(key))
-          : api.startUnplannedActivityTimer(activity!.unplannedActivityId, StartUnplannedActivityTimerDTO.parse(payload), requestOptions(key));
+        return item ? api.startPlanItemTimer(item.planItemId, startPlanItemTimerSchema.parse({ ...payload, ...(resume ? { resumeExecution: true } : {}) }), idempotencyHeaders(key))
+          : api.startUnplannedActivityTimer(activity!.unplannedActivityId, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key));
       },
     };
     if (running || resume) openForm(form);
@@ -89,7 +88,7 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
   if (actions.includes('STOP_TIMER') && running && running.ownerId === ownerId) {
     return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run({
       title: '停止计时', submitLabel: '现在停止',
-      submit: (_, key) => api.stopTimer(running.segmentId, StopTimerDTO.parse({ baseVersion: running.version }), requestOptions(key)),
+      submit: (_, key) => api.stopTimer(running.segmentId, stopTimerSchema.parse({ baseVersion: running.version }), idempotencyHeaders(key)),
     })}><Square aria-hidden size={15} /></button>;
   }
   if (!actions.includes('START_TIMER') && !startBlock) return null;
@@ -126,10 +125,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     let baseVersion = version;
     openForm({
       title: '编辑执行备注', submitLabel: '保存',
-      content: <DayTextarea label="备注" name="note" defaultValue={note?.text} maxLength={updatePlanItemExecutionDTONoteMax} />,
+      content: <DayTextarea label="备注" name="note" defaultValue={note?.text} maxLength={executionNoteMax} />,
       submit: (data, key) => {
         const payload = { baseVersion, note: data.note?.trim() || null };
-        return item ? api.updatePlanItemExecution(id, UpdatePlanItemExecutionDTO.parse(payload), requestOptions(key)) : api.updateUnplannedActivity(id, UpdateUnplannedActivityDTO.parse(payload), requestOptions(key));
+        return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), idempotencyHeaders(key)) : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), idempotencyHeaders(key));
       },
       resolveConflict: async (problem) => {
         if (!problem.versionConflict) return false;
@@ -144,7 +143,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     run({
       title: restore ? '撤销备注作废' : '作废备注', submitLabel: restore ? '撤销作废' : '作废备注',
       submit: (_, key) => {
-        const request = requestOptions(key);
+        const request = idempotencyHeaders(key);
         const payload = actionVersion(version);
         if (item) return restore ? api.restorePlanItemNote(id, payload, request) : api.voidPlanItemNote(id, payload, request);
         return restore ? api.restoreUnplannedActivityNote(id, payload, request) : api.voidUnplannedActivityNote(id, payload, request);
@@ -157,12 +156,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     openForm({
       title: '编辑计划外活动', submitLabel: '保存',
       content: <>
-        <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={updateUnplannedActivityDTONameMax} />
+        <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={activityNameMax} />
         <TagField tags={tags} value={activity.activityTag.activityTagId} />
       </>,
-      submit: (data, key) => api.updateUnplannedActivity(id, UpdateUnplannedActivityDTO.parse({
+      submit: (data, key) => api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
         baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
-      }), requestOptions(key)),
+      }), idempotencyHeaders(key)),
     });
   }
 
@@ -174,9 +173,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       submit: (data, key) => {
         const original = segment?.endedAt ? { startAt: segment.startedAt, endAt: segment.endedAt } : undefined;
         const timeRange = readRange(data, original, zone);
-        if (segment) return api.updateExecutionSegment(segment.segmentId, UpdateExecutionSegmentDTO.parse({ baseVersion: segment.version, timeRange }), requestOptions(key));
-        return item ? api.createPlanItemExecutionSegment(id, CreatePlanItemSegmentDTO.parse({ baseVersion: version, timeRange }), requestOptions(key))
-          : api.createUnplannedActivityExecutionSegment(id, CreateUnplannedActivitySegmentDTO.parse({ timeRange }), requestOptions(key));
+        if (segment) return api.updateExecutionSegment(segment.segmentId, updateExecutionSegmentSchema.parse({ baseVersion: segment.version, timeRange }), idempotencyHeaders(key));
+        return item ? api.createPlanItemExecutionSegment(id, createPlanItemSegmentSchema.parse({ baseVersion: version, timeRange }), idempotencyHeaders(key))
+          : api.createUnplannedActivityExecutionSegment(id, createUnplannedActivitySegmentSchema.parse({ timeRange }), idempotencyHeaders(key));
       },
     });
   }
@@ -187,8 +186,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       title: restore ? '撤销执行时段作废' : '作废执行时段', submitLabel: restore ? '确认撤销作废' : '确认作废',
       danger: !restore,
       content: <p>{ownerName} · {displayTime(segment.startedAt, zone)}—{segment.endedAt ? displayTime(segment.endedAt, zone) : '计时中'}</p>,
-      submit: (_, key) => restore ? api.restoreExecutionSegment(segment.segmentId, actionVersion(segment.version), requestOptions(key))
-        : api.voidExecutionSegment(segment.segmentId, actionVersion(segment.version), requestOptions(key)),
+      submit: (_, key) => restore ? api.restoreExecutionSegment(segment.segmentId, actionVersion(segment.version), idempotencyHeaders(key))
+        : api.voidExecutionSegment(segment.segmentId, actionVersion(segment.version), idempotencyHeaders(key)),
     });
   }
 
@@ -197,8 +196,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       title: isVoid ? '撤销活动作废' : '作废计划外活动', submitLabel: isVoid ? '确认撤销作废' : '确认作废',
       danger: !isVoid,
       content: <p>「{ownerName}」{isVoid ? '及随活动作废的时段将恢复。' : '及其有效时段将作废。'}</p>,
-      submit: (_, key) => isVoid ? api.restoreUnplannedActivity(id, actionVersion(version), requestOptions(key))
-        : api.voidUnplannedActivity(id, actionVersion(version), requestOptions(key)),
+      submit: (_, key) => isVoid ? api.restoreUnplannedActivity(id, actionVersion(version), idempotencyHeaders(key))
+        : api.voidUnplannedActivity(id, actionVersion(version), idempotencyHeaders(key)),
     });
   }
 
@@ -208,9 +207,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     const form: DayForm = {
       title: needsStop ? '停止计时并更新执行状态' : '更新执行状态',
       submitLabel: '确认', content: <p>将「{ownerName}」标为{statusLabels[next]}。{needsStop && '进行中的计时将同时结束。'}</p>,
-      submit: (_, key) => api.updatePlanItemExecutionStatus(id, UpdateExecutionStatusDTO.parse({
+      submit: (_, key) => api.updatePlanItemExecutionStatus(id, updateExecutionStatusSchema.parse({
         baseVersion: version, status: next, ...(needsStop ? { stopRunningSegmentId: activeRunning.segmentId } : {}),
-      }), requestOptions(key)),
+      }), idempotencyHeaders(key)),
     };
     if (needsStop) openForm(form);
     else run(form);

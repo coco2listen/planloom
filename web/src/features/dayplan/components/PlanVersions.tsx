@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { ChevronDown, X } from 'lucide-react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { getListPlanVersionsQueryKey, listPlanVersions } from '../../../api/generated/endpoints';
+import { usePlanVersions } from '../api/dayplan';
 import { displayRange, formatLocal } from './DayFrame';
 import './plan-versions.css';
 
@@ -15,13 +14,7 @@ export function PlanVersions({ date, zone, close, select }: {
   const closeButton = useRef<HTMLButtonElement>(null);
   const onClose = useRef(close);
   useEffect(() => { onClose.current = close; }, [close]);
-  const query = useInfiniteQuery({
-    queryKey: [...getListPlanVersionsQueryKey(date), 'pages'],
-    queryFn: ({ signal, pageParam }) => listPlanVersions(date, pageParam ? { before: pageParam } : undefined, { signal })
-      .then((response) => response.data.data),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
+  const query = usePlanVersions(date);
 
   useEffect(() => {
     const trigger = document.activeElement;

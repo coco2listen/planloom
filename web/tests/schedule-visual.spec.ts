@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, type Page, type TestInfo } from '@playwright/test';
-import type { ActivityTagVO, CreateScheduleExceptionDTO, EffectiveScheduleDayVO, SchedulePageVO, WeekTemplateDraftDTO, WeekTemplatePreviewVO } from '../src/api/generated/model';
+import type { ActivityTagVO, CreateScheduleExceptionDTO, EffectiveScheduleDayVO, SchedulePageVO, WeekTemplateDraftDTO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule';
 import { test } from './isolated-server';
 import { designEvidence, pixelCalibration, variantEvidence } from './visual-evidence';
 

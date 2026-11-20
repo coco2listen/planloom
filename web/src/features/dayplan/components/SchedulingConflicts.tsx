@@ -1,4 +1,4 @@
-import type { SchedulingConflictType, SchedulingConflictVO } from '../../../api/generated/model';
+import type { SchedulingConflictType, SchedulingConflictVO } from '../types/dayplan';
 import { displayTime } from './DayFrame';
 
 const labels: Record<SchedulingConflictType, string> = {
