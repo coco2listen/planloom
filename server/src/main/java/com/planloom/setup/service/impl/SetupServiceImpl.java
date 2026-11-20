@@ -31,6 +31,7 @@ import com.planloom.setup.service.SetupService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -48,6 +49,7 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executors;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -83,7 +85,7 @@ public class SetupServiceImpl implements SetupService {
 
     @PostConstruct
     synchronized void recover() {
-        var settings = environment.settings();
+        LocalEnvironment.Settings settings = environment.settings();
         Path pointer = environment.home().resolve(ATTEMPT_FILE);
         if (settings.workspace() != null) {
             workspace = Path.of(settings.workspace());
@@ -105,7 +107,7 @@ public class SetupServiceImpl implements SetupService {
                 attempt = readAttempt(workspace.resolve(ATTEMPT_FILE));
             }
             Path file = workspace.resolve(WorkspaceDatabase.DATABASE_NAME);
-            var found = safeInspect(file);
+            WorkspaceDatabase.Inspection found = safeInspect(file);
             if (found != null && found.compatibility() == SchemaCompatibility.CURRENT) {
                 database.activate(file);
                 workspaceName = found.name();
@@ -141,10 +143,12 @@ public class SetupServiceImpl implements SetupService {
 
     @Override
     public synchronized SetupStateVO state() {
-        var defaults = new SetupDefaultsVO(localPath(USER_HOME.resolve("Planloom")), ZoneId.systemDefault().getId(),
+        SetupDefaultsVO defaults = new SetupDefaultsVO(
+                localPath(USER_HOME.resolve("Planloom")),
+                ZoneId.systemDefault().getId(),
                 SetupDefaultsVO.BoundaryTimeEnum._04_00);
-        var steps = attempt == null ? List.<SetupStepVO>of() : steps(status, stepIndex);
-        var state = new SetupStateVO(status, steps, defaults);
+        List<SetupStepVO> steps = attempt == null ? List.<SetupStepVO>of() : steps(status, stepIndex);
+        SetupStateVO state = new SetupStateVO(status, steps, defaults);
         if (attempt != null) {
             state.kind(SetupKind.CREATE).name(attempt.name()).location(localPath(Path.of(attempt.location())))
                     .startedAt(utc(attempt.startedAt())).lastAttemptAt(utc(attempt.lastAttemptAt()));
@@ -183,12 +187,15 @@ public class SetupServiceImpl implements SetupService {
             }
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
-        var check = inspect(path);
+        SetupLocationCheckVO check = inspect(path);
         if (check.getStatus() != SetupLocationStatus.EMPTY) {
             throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
         }
-        var now = clock.instant();
-        return launch(path, new Attempt(path.toString(), name, zone.getId(), request.getBoundaryTime(), now, now), false);
+        Instant now = clock.instant();
+        return launch(
+                path,
+                new Attempt(path.toString(), name, zone.getId(), request.getBoundaryTime(), now, now),
+                false);
     }
 
     @Override
@@ -201,7 +208,7 @@ public class SetupServiceImpl implements SetupService {
             }
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
-        var check = inspect(path);
+        SetupLocationCheckVO check = inspect(path);
         if (check.getStatus() == SetupLocationStatus.EXISTING_SPACE) {
             return adopt(path, check);
         }
@@ -213,8 +220,11 @@ public class SetupServiceImpl implements SetupService {
         if (recorded == null || !recorded.location().equals(path.toString())) {
             throw conflict(ProblemCode.SETUP_NOT_RESUMABLE, "该位置没有可接续的初始化任务");
         }
-        return launch(path, new Attempt(recorded.location(), recorded.name(), recorded.zoneId(), recorded.boundaryTime(),
-                recorded.startedAt(), clock.instant()), true);
+        return launch(
+                path,
+                new Attempt(recorded.location(), recorded.name(), recorded.zoneId(), recorded.boundaryTime(),
+                recorded.startedAt(), clock.instant()),
+                true);
     }
 
     @Override
@@ -224,7 +234,7 @@ public class SetupServiceImpl implements SetupService {
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
         Path path = normalize(request.getLocation());
-        var check = inspect(path);
+        SetupLocationCheckVO check = inspect(path);
         if (check.getStatus() != SetupLocationStatus.EXISTING_SPACE || request.getConfirmedUpgrade() != null) {
             throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
         }
@@ -232,7 +242,7 @@ public class SetupServiceImpl implements SetupService {
     }
 
     private SetupStateVO adopt(Path path, SetupLocationCheckVO check) {
-        var existing = check.getExistingSpace();
+        ExistingPlanningSpaceVO existing = check.getExistingSpace();
         if (existing.getSchemaCompatibility() != SchemaCompatibility.CURRENT) {
             throw locationError(ProblemCode.PLANNING_SPACE_INCOMPATIBLE, "规划空间结构与当前应用不兼容", check);
         }
@@ -256,8 +266,13 @@ public class SetupServiceImpl implements SetupService {
         if (!routing.isReady() || workspace == null) {
             throw conflict(ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
         }
-        return new PlanningSpaceVO(workspaceName, localPath(workspace), localPath(workspace.resolve(WorkspaceDatabase.DATABASE_NAME)),
-                localPath(environment.home()), localPath(environment.logDirectory()), cloud(workspace));
+        return new PlanningSpaceVO(
+                workspaceName,
+                localPath(workspace),
+                localPath(workspace.resolve(WorkspaceDatabase.DATABASE_NAME)),
+                localPath(environment.home()),
+                localPath(environment.logDirectory()),
+                cloud(workspace));
     }
 
     private SetupStateVO launch(Path path, Attempt parameters, boolean resume) {
@@ -273,15 +288,15 @@ public class SetupServiceImpl implements SetupService {
         status = SetupStatus.IN_PROGRESS;
         failure = null;
         stepIndex = 0;
-        var accepted = state();
+        SetupStateVO accepted = state();
         worker.execute(() -> run(path, parameters, resume));
         return accepted;
     }
 
     private void run(Path path, Attempt parameters, boolean resume) {
         try {
-            var location = inspect(path);
-            var recorded = tryReadAttempt(path);
+            SetupLocationCheckVO location = inspect(path);
+            Attempt recorded = tryReadAttempt(path);
             if (location.getStatus() == SetupLocationStatus.EMPTY) {
                 step(1);
                 Files.createDirectories(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
@@ -291,7 +306,11 @@ public class SetupServiceImpl implements SetupService {
                 Files.write(path.resolve(ATTEMPT_FILE), json.writeValueAsBytes(parameters),
                         java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE,
                         java.nio.file.StandardOpenOption.SYNC);
-            } else if (!resume || recorded == null || !recorded.sameParameters(path, parameters.name(), parameters.zoneId(), parameters.boundaryTime())
+            } else if (!resume || recorded == null || !recorded.sameParameters(
+                    path,
+                    parameters.name(),
+                    parameters.zoneId(),
+                    parameters.boundaryTime())
                     || location.getStatus() != SetupLocationStatus.INTERRUPTED_SETUP) {
                 throw new LocationChanged();
             } else {
@@ -306,7 +325,13 @@ public class SetupServiceImpl implements SetupService {
                 database.migrate(file);
             }
             step(3);
-            database.initialize(file, parameters.name(), ZoneId.of(parameters.zoneId()), LocalTime.parse(parameters.boundaryTime()), clock.instant(), resume);
+            database.initialize(
+                    file,
+                    parameters.name(),
+                    ZoneId.of(parameters.zoneId()),
+                    LocalTime.parse(parameters.boundaryTime()),
+                    clock.instant(),
+                    resume);
             database.activate(file);
             synchronized (this) {
                 status = SetupStatus.COMPLETED;
@@ -330,7 +355,7 @@ public class SetupServiceImpl implements SetupService {
     }
 
     private SetupLocationCheckVO inspect(Path path) {
-        var view = new SetupLocationCheckVO(localPath(path), SetupLocationStatus.EMPTY, cloud(path));
+        SetupLocationCheckVO view = new SetupLocationCheckVO(localPath(path), SetupLocationStatus.EMPTY, cloud(path));
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(path)) {
             return inaccessible(view, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
         }
@@ -347,7 +372,7 @@ public class SetupServiceImpl implements SetupService {
         if (!path.equals(ancestor)) {
             return view;
         }
-        try (var entries = Files.list(path)) {
+        try (Stream<Path> entries = Files.list(path)) {
             if (entries.findAny().isEmpty()) {
                 return view;
             }
@@ -357,17 +382,25 @@ public class SetupServiceImpl implements SetupService {
             return inaccessible(view, SetupLocationInaccessibleReason.IO_ERROR);
         }
         Path file = path.resolve(WorkspaceDatabase.DATABASE_NAME);
-        var found = safeInspect(file);
+        WorkspaceDatabase.Inspection found = safeInspect(file);
         if (found != null) {
-            var existing = new ExistingPlanningSpaceVO(found.name(), localPath(file), utc(Instant.ofEpochMilli(found.completedAt())),
-                    found.lastUsedAt() == null ? null : utc(Instant.ofEpochMilli(found.lastUsedAt())), found.compatibility(), found.version(),
+            ExistingPlanningSpaceVO existing = new ExistingPlanningSpaceVO(
+                    found.name(),
+                    localPath(file),
+                    utc(Instant.ofEpochMilli(found.completedAt())),
+                    found.lastUsedAt() == null ? null : utc(Instant.ofEpochMilli(found.lastUsedAt())),
+                    found.compatibility(),
+                    found.version(),
                     WorkspaceDatabase.SCHEMA_VERSION);
             return view.status(SetupLocationStatus.EXISTING_SPACE).existingSpace(existing);
         }
-        var stored = tryReadAttempt(path);
+        Attempt stored = tryReadAttempt(path);
         if (stored != null && stored.location().equals(path.toString())) {
-            return view.status(SetupLocationStatus.INTERRUPTED_SETUP).interruptedSetup(new InterruptedSetupVO(stored.name(),
-                    SetupKind.CREATE, steps(SetupStatus.INTERRUPTED, progress(path)), utc(stored.lastAttemptAt())));
+            return view.status(SetupLocationStatus.INTERRUPTED_SETUP).interruptedSetup(new InterruptedSetupVO(
+                    stored.name(),
+                    SetupKind.CREATE,
+                    steps(SetupStatus.INTERRUPTED, progress(path)),
+                    utc(stored.lastAttemptAt())));
         }
         return view.status(SetupLocationStatus.NOT_PLANNING_SPACE).suggestedSubdirectory(localPath(path.resolve("Planloom")));
     }
@@ -401,8 +434,8 @@ public class SetupServiceImpl implements SetupService {
     }
 
     private Attempt readAttempt(Path marker) throws IOException {
-        try (var input = Files.newInputStream(marker, LinkOption.NOFOLLOW_LINKS)) {
-            var read = json.readValue(input, Attempt.class);
+        try (InputStream input = Files.newInputStream(marker, LinkOption.NOFOLLOW_LINKS)) {
+            Attempt read = json.readValue(input, Attempt.class);
             if (read == null || read.name() == null || read.location() == null || read.startedAt() == null || read.lastAttemptAt() == null
                     || read.zoneId() == null || !ZoneId.getAvailableZoneIds().contains(read.zoneId())
                     || read.boundaryTime() == null || !read.boundaryTime().matches("([01][0-9]|2[0-3]):00")) {
@@ -431,7 +464,7 @@ public class SetupServiceImpl implements SetupService {
     }
 
     private static Path userHome() {
-        var path = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
+        Path path = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
         try {
             return path.toRealPath();
         } catch (IOException ignored) {
@@ -446,7 +479,7 @@ public class SetupServiceImpl implements SetupService {
             if (!requested.isAbsolute()) {
                 throw invalid("location", "请输入绝对路径或以 ~/ 开头的位置");
             }
-            var missing = new ArrayDeque<Path>();
+            ArrayDeque<Path> missing = new ArrayDeque<>();
             Path existing = requested;
             while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
                 missing.push(existing.getFileName());
@@ -468,7 +501,7 @@ public class SetupServiceImpl implements SetupService {
     }
 
     private static LocalPath localPath(Path path) {
-        var display = path.startsWith(USER_HOME) ? "~" + (path.equals(USER_HOME) ? "" : "/" + USER_HOME.relativize(path)) : path.toString();
+        String display = path.startsWith(USER_HOME) ? "~" + (path.equals(USER_HOME) ? "" : "/" + USER_HOME.relativize(path)) : path.toString();
         return new LocalPath(path.toString(), display);
     }
 

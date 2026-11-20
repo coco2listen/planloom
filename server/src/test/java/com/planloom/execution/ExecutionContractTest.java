@@ -3,24 +3,31 @@ package com.planloom.execution;
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.report.LevelResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
+import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -28,14 +35,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-
 import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
+@Import(SqlObservation.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -57,6 +64,8 @@ class ExecutionContractTest {
     @Autowired
     private JsonMapper json;
     private Cookie csrf;
+    @Autowired
+    private SqlObservation queries;
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry properties) throws Exception {
@@ -75,23 +84,25 @@ class ExecutionContractTest {
         initializeWorkspace("UTC");
         String tag = firstTag();
         String alphaBody = activityInput("甲", tag, "");
-        var alpha = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "alpha", alphaBody);
+        Reply alpha = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "alpha", alphaBody);
         String alphaId = alpha.body().path("data").path("unplannedActivityId").asString();
+        String single = measureActivities();
         String betaBody = activityInput("乙", tag, ",\"timeRange\":" + range("10:00", "10:30"));
-        var beta = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "beta", betaBody);
-        var betaData = beta.body().path("data");
+        Reply beta = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "beta", betaBody);
+        assertThat(single + " -> " + measureActivities()).isEqualTo("1/2/1 -> 2/2/1");
+        JsonNode betaData = beta.body().path("data");
         String betaId = betaData.path("unplannedActivityId").asString();
         String earlier = betaData.path("segments").path(0).path("segmentId").asString();
 
         clock("12:00:37");
-        var started = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
-        var startReplay = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
+        Reply started = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
+        Reply startReplay = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
         String alphaTimer = started.body().path("data").path("segmentId").asString();
-        var refused = send(post(ACTIVITY + betaId + "/timer"), ACTIVITY + betaId + "/timer", "stale-switch",
+        Reply refused = send(post(ACTIVITY + betaId + "/timer"), ACTIVITY + betaId + "/timer", "stale-switch",
                 "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + earlier + "\"}");
-        var wrongTarget = send(post(ACTIVITY + "1/timer"), ACTIVITY + "1/timer", "missing-switch",
+        Reply wrongTarget = send(post(ACTIVITY + "1/timer"), ACTIVITY + "1/timer", "missing-switch",
                 "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + alphaTimer + "\"}");
-        var current = day().path("runningTimer");
+        JsonNode current = day().path("runningTimer");
         clock("13:00:00");
         String betaTimerPath = ACTIVITY + betaId + "/timer";
         String switchBody = "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + alphaTimer + "\"}";
@@ -100,30 +111,30 @@ class ExecutionContractTest {
                 WHEN NEW.unplanned_activity_id = %s AND NEW.ended_at IS NULL
                 BEGIN SELECT RAISE(ABORT, 'SEGMENT_OVERLAP'); END
                 """.formatted(Long.parseLong(betaId)));
-        var switchRolledBack = send(post(betaTimerPath), betaTimerPath, "switch", switchBody);
-        var afterSwitchFailure = day();
+        Reply switchRolledBack = send(post(betaTimerPath), betaTimerPath, "switch", switchBody);
+        JsonNode afterSwitchFailure = day();
         executeOnIsolatedDatabase("DROP TRIGGER test_reject_new_timer");
-        var switched = send(post(betaTimerPath), betaTimerPath, "switch", switchBody);
+        Reply switched = send(post(betaTimerPath), betaTimerPath, "switch", switchBody);
         String betaTimer = switched.body().path("data").path("segmentId").asString();
 
         clock("14:00:00");
-        var stopped = send(post(SEGMENT + betaTimer + "/stop"), SEGMENT + betaTimer + "/stop", "stop", ZERO);
-        var alphaAfter = findActivity(day(), alphaId);
+        Reply stopped = send(post(SEGMENT + betaTimer + "/stop"), SEGMENT + betaTimer + "/stop", "stop", ZERO);
+        JsonNode alphaAfter = findActivity(day(), alphaId);
         String alphaSegmentPath = SEGMENT + alphaTimer;
-        var shortened = send(patch(alphaSegmentPath), alphaSegmentPath, "shorten", """
+        Reply shortened = send(patch(alphaSegmentPath), alphaSegmentPath, "shorten", """
                 {"baseVersion":1,"timeRange":{
                   "start":{"local":"2026-11-19T12:00"},"end":{"local":"2026-11-19T12:59"}
                 }}
                 """);
-        var independentlyVoided = send(post(SEGMENT + earlier + "/void"), SEGMENT + earlier + "/void", "self-void", ZERO);
-        var activityVoided = send(post(ACTIVITY + betaId + "/void"), ACTIVITY + betaId + "/void", "activity-void", ZERO);
+        Reply independentlyVoided = send(post(SEGMENT + earlier + "/void"), SEGMENT + earlier + "/void", "self-void", ZERO);
+        Reply activityVoided = send(post(ACTIVITY + betaId + "/void"), ACTIVITY + betaId + "/void", "activity-void", ZERO);
 
         String conflictingBody = activityInput("丙", tag, ",\"timeRange\":" + range("13:00", "13:30"));
-        var conflictActivity = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "conflict", conflictingBody);
+        Reply conflictActivity = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "conflict", conflictingBody);
         String conflictSegment = conflictActivity.body().path("data").path("segments").path(0).path("segmentId").asString();
-        var restoreFailed = send(post(ACTIVITY + betaId + "/restore"), ACTIVITY + betaId + "/restore", "restore-collision",
+        Reply restoreFailed = send(post(ACTIVITY + betaId + "/restore"), ACTIVITY + betaId + "/restore", "restore-collision",
                 "{\"baseVersion\":1}");
-        var afterFailure = findActivity(day(), betaId);
+        JsonNode afterFailure = findActivity(day(), betaId);
         send(post(SEGMENT + conflictSegment + "/void"), SEGMENT + conflictSegment + "/void", "remove-conflict", ZERO);
         executeOnIsolatedDatabase("""
                 CREATE TRIGGER test_reject_segment_restore BEFORE UPDATE OF voided_at ON execution_segment
@@ -131,19 +142,19 @@ class ExecutionContractTest {
                 BEGIN SELECT RAISE(ABORT, 'SEGMENT_OVERLAP'); END
                 """.formatted(Long.parseLong(betaTimer)));
         String restorePath = ACTIVITY + betaId + "/restore";
-        var restoreRolledBack = send(post(restorePath), restorePath, "restored", "{\"baseVersion\":1}");
-        var afterRestoreFailure = findActivity(day(), betaId);
+        Reply restoreRolledBack = send(post(restorePath), restorePath, "restored", "{\"baseVersion\":1}");
+        JsonNode afterRestoreFailure = findActivity(day(), betaId);
         executeOnIsolatedDatabase("DROP TRIGGER test_reject_segment_restore");
-        var restored = send(post(restorePath), restorePath, "restored", "{\"baseVersion\":1}");
+        Reply restored = send(post(restorePath), restorePath, "restored", "{\"baseVersion\":1}");
 
         List<Integer> concurrentStatuses;
-        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
-            var ready = new CountDownLatch(1);
-            var first = workers.submit(() -> {
+        try (ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            CountDownLatch ready = new CountDownLatch(1);
+            Future<Integer> first = workers.submit(() -> {
                 ready.await();
                 return send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "concurrent-a", ZERO).status();
             });
-            var second = workers.submit(() -> {
+            Future<Integer> second = workers.submit(() -> {
                 ready.await();
                 return send(post(ACTIVITY + betaId + "/timer"), ACTIVITY + betaId + "/timer", "concurrent-b",
                         "{\"baseVersion\":2}").status();
@@ -153,53 +164,53 @@ class ExecutionContractTest {
         }
 
         String alphaPath = ACTIVITY + alphaId;
-        var noted = send(patch(alphaPath), alphaPath, "note", """
+        Reply noted = send(patch(alphaPath), alphaPath, "note", """
                 {"baseVersion":0,"note":"下次记录"}
                 """);
-        var staleNote = send(patch(alphaPath), alphaPath, "note-conflict", """
+        Reply staleNote = send(patch(alphaPath), alphaPath, "note-conflict", """
                 {"baseVersion":0,"note":"其他内容"}
                 """);
-        var noteVoided = send(post(alphaPath + "/note/void"), alphaPath + "/note/void", "note-void",
+        Reply noteVoided = send(post(alphaPath + "/note/void"), alphaPath + "/note/void", "note-void",
                 "{\"baseVersion\":1}");
-        var noteEditWhileVoid = send(patch(alphaPath), alphaPath, "voided-note", """
+        Reply noteEditWhileVoid = send(patch(alphaPath), alphaPath, "voided-note", """
                 {"baseVersion":2,"note":"不允许绕过作废"}
                 """);
-        var noteRestored = send(post(alphaPath + "/note/restore"), alphaPath + "/note/restore", "note-restored",
+        Reply noteRestored = send(post(alphaPath + "/note/restore"), alphaPath + "/note/restore", "note-restored",
                 "{\"baseVersion\":2}");
-        var noteCleared = send(patch(alphaPath), alphaPath, "note-cleared", """
+        Reply noteCleared = send(patch(alphaPath), alphaPath, "note-cleared", """
                 {"baseVersion":3,"note":null}
                 """);
-        var conflictField = staleNote.body().path("versionConflict").path("fields").path(0);
+        JsonNode conflictField = staleNote.body().path("versionConflict").path("fields").path(0);
 
         String pastActivities = "/api/days/2026-11-18/unplanned-activities";
         String crossMidnight = """
                 {"start":{"local":"2026-11-18T23:45"},"end":{"local":"2026-11-19T04:15"}}
                 """;
-        var past = send(post(pastActivities), pastActivities, "cross-midnight",
+        Reply past = send(post(pastActivities), pastActivities, "cross-midnight",
                 activityInput("跨日补录", tag, ",\"timeRange\":" + crossMidnight));
-        var pastData = past.body().path("data");
+        JsonNode pastData = past.body().path("data");
         String pastSegment = SEGMENT + pastData.path("segments").path(0).path("segmentId").asString();
-        var corrected = send(patch(pastSegment), pastSegment, "corrected", """
+        Reply corrected = send(patch(pastSegment), pastSegment, "corrected", """
                 {"baseVersion":0,"timeRange":{
                   "start":{"local":"2026-11-18T23:45"},"end":{"local":"2026-11-19T04:30"}
                 }}
                 """);
-        var invalidStart = send(patch(pastSegment), pastSegment, "invalid-start", """
+        Reply invalidStart = send(patch(pastSegment), pastSegment, "invalid-start", """
                 {"baseVersion":1,"timeRange":{
                   "start":{"local":"2026-11-19T04:00"},"end":{"local":"2026-11-19T04:30"}
                 }}
                 """);
-        var pastDay = request(get("/api/days/2026-11-18"), "/api/days/2026-11-18").body().path("data");
-        var correctedActivity = findActivity(pastDay, pastData.path("unplannedActivityId").asString());
+        JsonNode pastDay = request(get("/api/days/2026-11-18"), "/api/days/2026-11-18").body().path("data");
+        JsonNode correctedActivity = findActivity(pastDay, pastData.path("unplannedActivityId").asString());
 
-        var projection = new LinkedHashMap<String, Object>();
+        LinkedHashMap<String, Object> projection = new LinkedHashMap<>();
         projection.put("activities", List.of(alpha.status(), beta.status(), conflictActivity.status()));
         projection.put("start", List.of(started.status(), startReplay.status(),
                 startReplay.body().path("data").path("segmentId").asString().equals(alphaTimer)));
         projection.put("rejectedSwitch", List.of(refused.status(), refused.body().path("code").asString(),
                 current.path("segmentId").asString().equals(alphaTimer)));
         projection.put("missingTarget", List.of(wrongTarget.status(), wrongTarget.body().path("code").asString()));
-        var unchangedRunning = afterSwitchFailure.path("runningTimer");
+        JsonNode unchangedRunning = afterSwitchFailure.path("runningTimer");
         projection.put("switchStorageRollback", List.of(switchRolledBack.status(), switchRolledBack.body().path("code").asString(),
                 unchangedRunning.path("segmentId").asString().equals(alphaTimer), unchangedRunning.path("version").asLong(),
                 findActivity(afterSwitchFailure, betaId).path("segments").size()));
@@ -270,24 +281,24 @@ class ExecutionContractTest {
         String tag = firstTag();
         String fallDay = "/api/days/2026-10-31/unplanned-activities";
         String springDay = "/api/days/2026-03-07/unplanned-activities";
-        var earlier = send(post(fallDay), fallDay, "earlier", activityInput("较早偏移", tag, """
+        Reply earlier = send(post(fallDay), fallDay, "earlier", activityInput("较早偏移", tag, """
                 ,"timeRange":{"start":{"local":"2026-11-01T01:20"},"end":{"local":"2026-11-01T01:40"}}
                 """));
-        var later = send(post(fallDay), fallDay, "later", activityInput("较晚偏移", tag, """
+        Reply later = send(post(fallDay), fallDay, "later", activityInput("较晚偏移", tag, """
                 ,"timeRange":{"start":{"local":"2026-11-01T01:20","offsetMinutes":-300},
                               "end":{"local":"2026-11-01T01:40","offsetMinutes":-300}}
                 """));
-        var incorrect = send(post(fallDay), fallDay, "incorrect", activityInput("无效偏移", tag, """
+        Reply incorrect = send(post(fallDay), fallDay, "incorrect", activityInput("无效偏移", tag, """
                 ,"timeRange":{"start":{"local":"2026-11-01T01:20","offsetMinutes":-360},"end":{"local":"2026-11-01T01:40"}}
                 """));
-        var gap = send(post(springDay), springDay, "gap", activityInput("夏令时缺口", tag, """
+        Reply gap = send(post(springDay), springDay, "gap", activityInput("夏令时缺口", tag, """
                 ,"timeRange":{"start":{"local":"2026-03-08T02:20"},"end":{"local":"2026-03-08T03:00"}}
                 """));
-        var aggregatePath = "/api/days/2026-10-31";
-        var aggregate = request(get(aggregatePath), aggregatePath).body().path("data").path("unplannedActivities");
+        String aggregatePath = "/api/days/2026-10-31";
+        JsonNode aggregate = request(get(aggregatePath), aggregatePath).body().path("data").path("unplannedActivities");
         JsonNode earlierSegment = earlier.body().path("data").path("segments").path(0);
         JsonNode laterSegment = later.body().path("data").path("segments").path(0);
-        var projection = List.of(
+        List<Object> projection = List.of(
                 List.of(earlier.status(), earlierSegment.path("startedAt").asString(), earlierSegment.path("endedAt").asString()),
                 List.of(later.status(), laterSegment.path("startedAt").asString(), laterSegment.path("endedAt").asString()),
                 List.of(incorrect.status(), incorrect.body().path("code").asString()),
@@ -312,29 +323,29 @@ class ExecutionContractTest {
         if (!Files.isRegularFile(database)) {
             throw new IllegalStateException("测试规划空间数据库不存在");
         }
-        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
-             var statement = connection.createStatement()) {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             Statement statement = connection.createStatement()) {
             statement.executeUpdate(sql);
         }
     }
 
     private void initializeWorkspace(String zone) throws Exception {
-        var begin = mvc.perform(get("/api/setup").servletPath("/api/setup").header("Host", HOST)
+        MvcResult begin = mvc.perform(get("/api/setup").servletPath("/api/setup").header("Host", HOST)
                 .header("Origin", "http://" + HOST)).andReturn();
         csrf = begin.getResponse().getCookie("XSRF-TOKEN");
         if (csrf == null) {
             throw new IllegalStateException("初始化页面没有发放 CSRF Cookie");
         }
-        var workspace = Files.createDirectory(home.resolve("workspace"));
-        var payload = json.writeValueAsString(Map.of("name", "执行测试", "location", workspace.toString(),
+        Path workspace = Files.createDirectory(home.resolve("workspace"));
+        String payload = json.writeValueAsString(Map.of("name", "执行测试", "location", workspace.toString(),
                 "zoneId", zone, "boundaryTime", "04:00"));
-        var started = send(post("/api/setup"), "/api/setup", "setup", payload);
+        Reply started = send(post("/api/setup"), "/api/setup", "setup", payload);
         if (started.status() != 200) {
             throw new IllegalStateException("初始化请求失败 " + started.body());
         }
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         while (System.nanoTime() < deadline) {
-            var state = request(get("/api/setup"), "/api/setup").body().path("data").path("status").asString();
+            String state = request(get("/api/setup"), "/api/setup").body().path("data").path("status").asString();
             if (state.equals("COMPLETED")) {
                 return;
             }
@@ -343,12 +354,18 @@ class ExecutionContractTest {
         throw new IllegalStateException("隔离规划空间初始化超时");
     }
 
+    private String measureActivities() throws Exception {
+        SqlObservation.Sample<JsonNode> sample = queries.measure(this::day,
+                sql -> sql.contains("unplanned_activity_id in") || sql.contains("from unplanned_activity "));
+        return sample.response().path("unplannedActivities").size() + "/" + sample.statements() + "/" + sample.connections();
+    }
+
     private JsonNode day() throws Exception {
         return request(get(DAY), DAY).body().path("data");
     }
 
     private static JsonNode findActivity(JsonNode day, String id) {
-        for (var activity : day.path("unplannedActivities")) {
+        for (JsonNode activity : day.path("unplannedActivities")) {
             if (activity.path("unplannedActivityId").asString().equals(id)) {
                 return activity;
             }
@@ -357,8 +374,8 @@ class ExecutionContractTest {
     }
 
     private static List<String> sources(JsonNode activity) {
-        var sources = new ArrayList<String>();
-        for (var segment : activity.path("segments")) {
+        ArrayList<String> sources = new ArrayList<>();
+        for (JsonNode segment : activity.path("segments")) {
             sources.add(segment.path("voidSource").asString("ACTIVE"));
         }
         return sources;
@@ -389,7 +406,7 @@ class ExecutionContractTest {
                 .andReturn();
         result.getRequest().setPathInfo(path);
         openApi().isValid(validator).match(result);
-        var response = result.getResponse();
+        MockHttpServletResponse response = result.getResponse();
         return new Reply(response.getStatus(), json.readTree(response.getContentAsByteArray()));
     }
 

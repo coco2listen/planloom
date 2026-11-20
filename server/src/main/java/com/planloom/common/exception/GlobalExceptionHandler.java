@@ -5,15 +5,15 @@ import com.planloom.generated.model.Problem;
 import com.planloom.generated.model.ProblemCode;
 import java.sql.SQLException;
 import java.util.List;
-import org.springframework.web.bind.ServletRequestBindingException;
-import org.springframework.web.method.annotation.HandlerMethodValidationException;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.databind.DatabindException;
@@ -90,7 +90,10 @@ public class GlobalExceptionHandler {
         }
         String message = error.getMessage();
         if (message.endsWith("(SEGMENT_OUTSIDE_BUSINESS_DAY)")) {
-            return Problems.of(HttpStatus.UNPROCESSABLE_ENTITY, ProblemCode.START_OUTSIDE_BUSINESS_DATE, "开始时间不在该业务日期内");
+            return Problems.of(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    ProblemCode.START_OUTSIDE_BUSINESS_DATE,
+                    "开始时间不在该业务日期内");
         }
         if (message.endsWith("(ACTIVITY_VOIDED)")) {
             return conflict(ProblemCode.RECORD_VOIDED);
@@ -101,7 +104,7 @@ public class GlobalExceptionHandler {
         if (message.endsWith("(UNIQUE constraint failed: activity_tag.name)")) {
             return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);
         }
-        for (var code : List.of(ProblemCode.PLAN_ALREADY_PUBLISHED, ProblemCode.DAY_REVIEW_ALREADY_CONFIRMED)) {
+        for (ProblemCode code : List.of(ProblemCode.PLAN_ALREADY_PUBLISHED, ProblemCode.DAY_REVIEW_ALREADY_CONFIRMED)) {
             if (message.endsWith("(" + code.getValue() + ")")) {
                 return conflict(code);
             }

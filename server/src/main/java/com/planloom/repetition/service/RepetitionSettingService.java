@@ -4,6 +4,6 @@ import com.planloom.generated.model.RepetitionSettingsVO;
 import java.time.Instant;
 
 public interface RepetitionSettingService {
-    void initializeDefaults(Instant now);
-    RepetitionSettingsVO defaults();
+    public void initializeDefaults(Instant now);
+    public RepetitionSettingsVO defaults();
 }

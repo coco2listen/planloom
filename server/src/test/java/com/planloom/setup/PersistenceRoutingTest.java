@@ -1,21 +1,23 @@
 package com.planloom.setup;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.planloom.config.RoutingDataSource;
 import com.planloom.config.SqliteDataSources;
 import com.planloom.generated.model.SetupStatus;
 import com.planloom.generated.model.StartSetupDTO;
 import com.planloom.setup.service.SetupService;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +34,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -61,28 +65,28 @@ class PersistenceRoutingTest {
         while (setup.state().getStatus() == SetupStatus.IN_PROGRESS && System.nanoTime() < deadline) {
             Thread.sleep(Duration.ofMillis(25));
         }
-        var observed = new LinkedHashMap<String, Object>();
+        LinkedHashMap<String, Object> observed = new LinkedHashMap<>();
         observed.put("setup", setup.state().getStatus());
-        var read = new TransactionTemplate(transactionManager);
+        TransactionTemplate read = new TransactionTemplate(transactionManager);
         read.setReadOnly(true);
-        var write = new TransactionTemplate(transactionManager);
+        TransactionTemplate write = new TransactionTemplate(transactionManager);
 
         observed.put("read.query_only", read.execute(status -> query("PRAGMA query_only")));
         observed.put("read.foreign_keys", read.execute(status -> query("PRAGMA foreign_keys")));
         observed.put("write.query_only", write.execute(status -> query("PRAGMA query_only")));
         observed.put("write.foreign_keys", write.execute(status -> query("PRAGMA foreign_keys")));
 
-        var migration = SqliteDataSources.writable(workspace.resolve("planloom.db"), SQLiteConfig.TransactionMode.DEFERRED);
-        try (var connection = migration.getConnection();
-             var statement = connection.createStatement();
-             var flag = statement.executeQuery("PRAGMA foreign_keys")) {
+        SQLiteDataSource migration = SqliteDataSources.writable(workspace.resolve("planloom.db"), SQLiteConfig.TransactionMode.DEFERRED);
+        try (Connection connection = migration.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet flag = statement.executeQuery("PRAGMA foreign_keys")) {
             observed.put("migration.foreign_keys", flag.next() ? flag.getInt(1) : -1);
         }
 
-        var writeOpened = new CountDownLatch(1);
-        var endWrite = new CountDownLatch(1);
-        try (var workers = Executors.newFixedThreadPool(4)) {
-            var held = workers.submit(() -> write.execute(status -> {
+        CountDownLatch writeOpened = new CountDownLatch(1);
+        CountDownLatch endWrite = new CountDownLatch(1);
+        try (ExecutorService workers = Executors.newFixedThreadPool(4)) {
+            Future<Integer> held = workers.submit(() -> write.execute(status -> {
                 int changed = update("UPDATE schedule_setting SET focus_minutes = 53 WHERE id=1");
                 writeOpened.countDown();
                 await(endWrite);
@@ -90,7 +94,7 @@ class PersistenceRoutingTest {
             }));
             try {
                 await(writeOpened);
-                var contending = new ArrayList<Future<Integer>>();
+                ArrayList<Future<Integer>> contending = new ArrayList<>();
                 for (int index = 0; index < 6; index++) {
                     contending.add(workers.submit(() -> {
                         try {
@@ -101,8 +105,8 @@ class PersistenceRoutingTest {
                         }
                     }));
                 }
-                var sqliteCodes = new ArrayList<Integer>();
-                for (var result : contending) {
+                ArrayList<Integer> sqliteCodes = new ArrayList<>();
+                for (Future<Integer> result : contending) {
                     sqliteCodes.add(result.get(10, TimeUnit.SECONDS));
                 }
                 observed.put("blocked.sqlite_codes", sqliteCodes);
@@ -134,7 +138,7 @@ class PersistenceRoutingTest {
         observed.put("constraint.activity_tags", read.execute(status -> query("SELECT COUNT(*) FROM activity_tag")));
         String projection = observed.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue())
                 .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
-        try (var expected = new ClassPathResource("expect/persistence-routing.snap").getInputStream()) {
+        try (InputStream expected = new ClassPathResource("expect/persistence-routing.snap").getInputStream()) {
             assertThat(projection).isEqualTo(new String(expected.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
         }
     }
@@ -152,7 +156,7 @@ class PersistenceRoutingTest {
 
     private int query(String sql) {
         return withConnection(connection -> {
-            try (var statement = connection.createStatement(); var row = statement.executeQuery(sql)) {
+            try (Statement statement = connection.createStatement(); ResultSet row = statement.executeQuery(sql)) {
                 return row.next() ? row.getInt(1) : -1;
             }
         });
@@ -160,7 +164,7 @@ class PersistenceRoutingTest {
 
     private int update(String sql) {
         return withConnection(connection -> {
-            try (var statement = connection.createStatement()) {
+            try (Statement statement = connection.createStatement()) {
                 return statement.executeUpdate(sql);
             }
         });

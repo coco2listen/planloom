@@ -1,21 +1,18 @@
 package com.planloom.setup;
 
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.report.LevelResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +26,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -59,8 +60,8 @@ class SetupContractTest {
 
     @Test
     void initializationUsesThePublishedContractAndMakesItsConfigurationReadable() throws Exception {
-        var specification = new ClassPathResource("openapi.yaml").getURL().toExternalForm();
-        var validator = OpenApiInteractionValidator.createForSpecificationUrl(specification)
+        String specification = new ClassPathResource("openapi.yaml").getURL().toExternalForm();
+        OpenApiInteractionValidator validator = OpenApiInteractionValidator.createForSpecificationUrl(specification)
                 .withLevelResolver(LevelResolver.create()
                         .withLevel("validation.request", ValidationReport.Level.IGNORE)
                         .build())
@@ -79,13 +80,13 @@ class SetupContractTest {
                 observations);
         observeProblem("explicit-null", validate(write(CHECK, "{\"location\":null}"), validator), observations);
 
-        var checked = validate(write(CHECK, "{\"location\":" + location + "}"), validator);
-        try (var files = Files.list(workspace)) {
+        MvcResult checked = validate(write(CHECK, "{\"location\":" + location + "}"), validator);
+        try (Stream<Path> files = Files.list(workspace)) {
             observations.add("location: " + checked.getResponse().getStatus() + " "
                     + body(checked).path("data").path("status").asText() + " files=" + files.count());
         }
 
-        var submitted = validate(write(SETUP, """
+        MvcResult submitted = validate(write(SETUP, """
                 {"name":"联验空间","location":%s,"zoneId":"Asia/Shanghai","boundaryTime":"04:00"}
                 """.formatted(location)), validator);
         observations.add("setup: " + submitted.getResponse().getStatus() + " "
@@ -105,15 +106,22 @@ class SetupContractTest {
             observations.add("step: " + step.path("step").asText() + " " + step.path("state").asText());
         }
 
-        var planningSpace = validate(get("/api/planning-space"), validator);
+        MvcResult planningSpace = validate(get("/api/planning-space"), validator);
         observations.add("space: " + planningSpace.getResponse().getStatus() + " "
                 + body(planningSpace).path("data").path("name").asText());
-        var day = validate(get("/api/app-shell"), validator);
+        MvcResult day = validate(get("/api/app-shell"), validator);
         observations.add("current date: " + body(day).path("data").path("currentBusinessDate").asText());
+
+        MvcResult missingQuery = validate(get("/api/schedule/effective"), validator);
+        MvcResult missingKey = validate(write("/api/activity-tags", "{}"), validator);
+        observations.add("response media: " + planningSpace.getResponse().getContentType()
+                + "/" + missingQuery.getResponse().getContentType());
+        observeProblem("missing query", missingQuery, observations);
+        observeProblem("missing header", missingKey, observations);
 
         observeProblem("later slice route", perform(get("/api/settings/runtime")), observations);
 
-        try (var expectation = new ClassPathResource("expect/setup-contract.snap").getInputStream()) {
+        try (InputStream expectation = new ClassPathResource("expect/setup-contract.snap").getInputStream()) {
             assertThat(String.join("\n", observations) + "\n").isEqualTo(new String(expectation.readAllBytes(), StandardCharsets.UTF_8));
         }
     }
@@ -124,7 +132,7 @@ class SetupContractTest {
     }
 
     private MvcResult validate(MockHttpServletRequestBuilder request, OpenApiInteractionValidator validator) throws Exception {
-        var result = perform(request);
+        MvcResult result = perform(request);
         openApi().isValid(validator).match(result);
         return result;
     }

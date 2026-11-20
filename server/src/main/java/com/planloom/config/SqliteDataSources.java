@@ -12,18 +12,18 @@ public final class SqliteDataSources {
     private SqliteDataSources() {}
 
     public static SQLiteDataSource writable(Path database, SQLiteConfig.TransactionMode mode) {
-        var config = new SQLiteConfig();
+        SQLiteConfig config = new SQLiteConfig();
         config.enforceForeignKeys(true);
         config.setJournalMode(SQLiteConfig.JournalMode.WAL);
         config.setBusyTimeout(1500);
         config.setTransactionMode(mode);
-        var dataSource = new SQLiteDataSource(config);
+        SQLiteDataSource dataSource = new SQLiteDataSource(config);
         dataSource.setUrl("jdbc:sqlite:" + database);
         return dataSource;
     }
 
     public static HikariDataSource pool(Path database, boolean readOnly) {
-        var config = new HikariConfig();
+        HikariConfig config = new HikariConfig();
         config.setPoolName(readOnly ? "planloom-read" : "planloom-write");
         config.setDataSource(writable(database, readOnly ? SQLiteConfig.TransactionMode.DEFERRED : SQLiteConfig.TransactionMode.IMMEDIATE));
         config.setMaximumPoolSize(4);

@@ -1,23 +1,18 @@
 package com.planloom.schedule;
 
-import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.report.LevelResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
+import com.planloom.settings.service.BusinessDayService;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -33,16 +28,25 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ScheduleContractTest {
+    @Autowired BusinessDayService businessDays;
     private static final String HOST = "127.0.0.1:18094";
     private static final String DATE = "2026-03-08";
     private static final String SETTINGS = "/api/settings/business-day";
@@ -72,76 +76,81 @@ class ScheduleContractTest {
     @Test
     void pendingTemplateAndAnchoredExceptionFollowTheBusinessDayTransition() throws Exception {
         initialize();
-        var observed = new ArrayList<String>();
+        ArrayList<String> observed = new ArrayList<>();
 
-        var next = request(get(SETTINGS)).data().path("nextBusinessDay");
+        JsonNode next = request(get(SETTINGS)).data().path("nextBusinessDay");
         observed.add("DST: " + next.path("businessDate").asString() + " " + next.path("durationMinutes").asInt());
-        var schedule = request(get("/api/schedule")).data();
+        JsonNode schedule = request(get("/api/schedule")).data();
         observed.add("example: " + schedule.path("exampleTemplate").path("coverage").path("complete").asBoolean()
                 + " budget=" + schedule.path("selectedDay").path("budget").path("allocatableMinutes").isNull());
 
-        var tags = request(get(TAGS)).data().path("items");
+        JsonNode tags = request(get(TAGS)).data().path("items");
         String sleep = id(tags, "SLEEP");
         String study = id(tags, "STUDY");
-        var entries = IntStream.rangeClosed(1, 7)
+        List<? extends Map<String, ?>> entries = IntStream.rangeClosed(1, 7)
                 .mapToObj(weekday -> Map.of("weekday", weekday, "start", "00:00", "end", "00:00",
                         "activityTagId", study, "fixedOccupied", false)).toList();
-        var proposal = json.createObjectNode();
+        ObjectNode proposal = json.createObjectNode();
         proposal.putNull("baseCurrentVersionId");
         proposal.putNull("basePendingVersionId");
         proposal.putNull("basePendingVersion");
         proposal.put("effectiveFromDate", DATE);
         proposal.set("slots", json.valueToTree(entries));
-        var preview = request(write(post(TEMPLATE + "/preview"), null, proposal.toString()));
+        Observation preview = request(write(post(TEMPLATE + "/preview"), null, proposal.toString()));
         proposal.put("previewBasis", preview.data().path("previewBasis").asString());
-        var saved = request(write(put(TEMPLATE), "week", proposal.toString()));
-        var replay = request(write(put(TEMPLATE), "week", proposal.toString()));
-        var stale = request(write(put(TEMPLATE), "week-stale", proposal.toString()));
+        Observation saved = request(write(put(TEMPLATE), "week", proposal.toString()));
+        Observation replay = request(write(put(TEMPLATE), "week", proposal.toString()));
+        Observation stale = request(write(put(TEMPLATE), "week-stale", proposal.toString()));
+        LocalDate effectiveFrom = LocalDate.parse(DATE);
+        assertThat(List.of(
+                businessDays.businessDay(effectiveFrom.minusDays(1)).getScheduleConfigured(),
+                businessDays.businessDay(effectiveFrom).getScheduleConfigured()).toString())
+                .isEqualTo("[false, true]");
         observed.add("week: " + preview.status() + "/" + saved.status() + "/" + replay.status() + "/" + stale.code()
                 + " state=" + saved.data().path("state").asString());
 
-        var settings = request(write(patch("/api/schedule/settings"), "preferences",
+        Observation settings = request(write(patch("/api/schedule/settings"), "preferences",
                 "{\"baseVersion\":0,\"focusMinutes\":45,\"researchAdviceEnabled\":true}"));
-        var range = request(get(EFFECTIVE).param("from", "2026-03-07").param("to", "2026-04-06"));
-        var days = range.data().path("days");
+        Observation range = request(get(EFFECTIVE).param("from", "2026-03-07").param("to", "2026-04-06"));
+        JsonNode days = range.data().path("days");
         observed.add("range: " + range.status() + " days=" + days.size() + " focus="
                 + settings.data().path("focusMinutes").asInt() + " advice=" + range.data().path("researchAdviceEnabled").asBoolean()
                 + " budget=" + days.path(1).path("budget").path("allocatableMinutes").asInt());
 
-        var exceptionBody = """
+        String exceptionBody = """
                 {"businessDate":"%s","slots":[{"start":null,"end":null,
                  "activityTagId":"%s","fixedOccupied":true}]}
                 """.formatted(DATE, sleep);
-        var gap = request(write(post(EXCEPTIONS), "gap", """
+        Observation gap = request(write(post(EXCEPTIONS), "gap", """
                 {"businessDate":"%s","slots":[{"start":{"local":"2026-03-08T02:30"},"end":null,
                  "activityTagId":"%s","fixedOccupied":true}]}
                 """.formatted(DATE, sleep)));
-        var created = request(write(post(EXCEPTIONS), "exception", exceptionBody));
+        Observation created = request(write(post(EXCEPTIONS), "exception", exceptionBody));
         String exceptionId = created.data().path("exceptionId").asString();
-        var used = request(write(post(TAGS + "/" + sleep + "/disable"), "disable-used", "{\"baseVersion\":0}"));
+        Observation used = request(write(post(TAGS + "/" + sleep + "/disable"), "disable-used", "{\"baseVersion\":0}"));
         observed.add("exception: " + gap.code() + "/" + created.status() + "/" + used.code() + " ref="
                 + used.body().path("activityTagReferences").path("exceptionDates").path(0).asString());
 
-        var zoneOnly = request(write(post(SETTINGS + "/preview"), null,
+        JsonNode zoneOnly = request(write(post(SETTINGS + "/preview"), null,
                 "{\"boundaryTime\":\"02:00\",\"zoneId\":\"America/Chicago\"}")).data();
         observed.add("zone only: " + zoneOnly.path("applicable").asBoolean() + " "
                 + zoneOnly.path("transitionDay").path("durationMinutes").asInt() + " "
                 + zoneOnly.path("affectedExceptions").path(0).path("valid").asBoolean());
 
         String proposed = "{\"boundaryTime\":\"01:00\",\"zoneId\":\"America/New_York\"}";
-        var changePreview = request(write(post(SETTINGS + "/preview"), null, proposed));
-        var confirmation = (tools.jackson.databind.node.ObjectNode) json.readTree(proposed);
+        Observation changePreview = request(write(post(SETTINGS + "/preview"), null, proposed));
+        ObjectNode confirmation = (tools.jackson.databind.node.ObjectNode) json.readTree(proposed);
         confirmation.put("previewBasis", changePreview.data().path("previewBasis").asString());
-        var confirmed = request(write(put(SETTINGS), "boundary", confirmation.toString()));
-        var changed = request(get(EFFECTIVE).param("from", DATE).param("to", DATE)).data().path("days").path(0);
+        Observation confirmed = request(write(put(SETTINGS), "boundary", confirmation.toString()));
+        JsonNode changed = request(get(EFFECTIVE).param("from", DATE).param("to", DATE)).data().path("days").path(0);
         observed.add("change: " + changePreview.status() + "/" + confirmed.status() + " valid="
                 + changePreview.data().path("affectedExceptions").path(0).path("valid").asBoolean()
                 + " date=" + confirmed.data().path("scheduled").path("effectiveFromDate").asString()
                 + " duration=" + changed.path("budget").path("fixedOccupiedMinutes").asInt());
 
-        var deleted = request(write(delete(EXCEPTIONS + "/" + exceptionId).param("baseVersion", "0"), "delete", null));
-        var deletedReplay = request(write(delete(EXCEPTIONS + "/" + exceptionId).param("baseVersion", "0"), "delete", null));
-        var recreated = request(write(post(EXCEPTIONS), "recreated", exceptionBody));
+        Observation deleted = request(write(delete(EXCEPTIONS + "/" + exceptionId).param("baseVersion", "0"), "delete", null));
+        Observation deletedReplay = request(write(delete(EXCEPTIONS + "/" + exceptionId).param("baseVersion", "0"), "delete", null));
+        Observation recreated = request(write(post(EXCEPTIONS), "recreated", exceptionBody));
         observed.add("recreate: " + deleted.status() + "/" + deletedReplay.status() + "/" + recreated.status()
                 + " new id=" + !exceptionId.equals(recreated.data().path("exceptionId").asString()));
 
@@ -160,43 +169,43 @@ class ScheduleContractTest {
     @Test
     void templateRacesRespectVersionAndCurrentDay() throws Exception {
         initialize();
-        var tags = request(get(TAGS)).data().path("items");
+        JsonNode tags = request(get(TAGS)).data().path("items");
         String study = id(tags, "STUDY");
         String meal = id(tags, "MEAL");
-        var created = request(saveTemplate(template(DATE, study), "first"));
-        var pendingId = created.data().path("versionId").asString();
+        Observation created = request(saveTemplate(template(DATE, study), "first"));
+        String pendingId = created.data().path("versionId").asString();
 
-        var blockedPending = request(write(post(TAGS + "/" + study + "/disable"), "pending-ref", "{\"baseVersion\":0}"));
-        var edit = template(DATE, meal).put("basePendingVersionId", pendingId).put("basePendingVersion", 0);
-        var stale = saveTemplate(edit, "stale-edit");
-        var saved = request(saveTemplate(edit, "winner"));
-        var lost = request(stale);
-        var nextEdit = template("2026-03-09", study).put("basePendingVersionId", pendingId).put("basePendingVersion", 1);
-        var afterMidnight = saveTemplate(nextEdit, "day-race");
+        Observation blockedPending = request(write(post(TAGS + "/" + study + "/disable"), "pending-ref", "{\"baseVersion\":0}"));
+        ObjectNode edit = template(DATE, meal).put("basePendingVersionId", pendingId).put("basePendingVersion", 0);
+        MockHttpServletRequestBuilder stale = saveTemplate(edit, "stale-edit");
+        Observation saved = request(saveTemplate(edit, "winner"));
+        Observation lost = request(stale);
+        ObjectNode nextEdit = template("2026-03-09", study).put("basePendingVersionId", pendingId).put("basePendingVersion", 1);
+        MockHttpServletRequestBuilder afterMidnight = saveTemplate(nextEdit, "day-race");
 
         clock("2026-03-08T07:00:00Z");
-        var dayRace = request(afterMidnight);
-        var blockedCurrent = request(write(post(TAGS + "/" + meal + "/disable"), "current-ref", "{\"baseVersion\":0}"));
-        var schedule = request(get("/api/schedule")).data();
-        var enabled = request(write(patch(TAGS + "/" + meal), "include-life", "{\"baseVersion\":0,\"includeInPlan\":true}"));
-        var fixedTag = request(write(patch(TAGS + "/" + meal), "locked-tag", "{\"baseVersion\":1,\"name\":\"新名称\"}"));
-        var lostTagEdit = request(write(patch(TAGS + "/" + meal), "tag-race", "{\"baseVersion\":0,\"includeInPlan\":false}"));
+        Observation dayRace = request(afterMidnight);
+        Observation blockedCurrent = request(write(post(TAGS + "/" + meal + "/disable"), "current-ref", "{\"baseVersion\":0}"));
+        JsonNode schedule = request(get("/api/schedule")).data();
+        Observation enabled = request(write(patch(TAGS + "/" + meal), "include-life", "{\"baseVersion\":0,\"includeInPlan\":true}"));
+        Observation fixedTag = request(write(patch(TAGS + "/" + meal), "locked-tag", "{\"baseVersion\":1,\"name\":\"新名称\"}"));
+        Observation lostTagEdit = request(write(patch(TAGS + "/" + meal), "tag-race", "{\"baseVersion\":0,\"includeInPlan\":false}"));
         String historicalDate = "2026-03-09";
         String draftBody = """
                 {"draftId":null,"baseDraftVersion":null,"aiSummary":"历史计划","unscheduledTasks":[],
                  "items":[{"kind":"LIFE","activityTagId":"%1$s","timeRange":{
                         "start":{"local":"%2$sT10:00"},"end":{"local":"%2$sT11:00"}},"aiReason":"保留用餐"}]}
                 """.formatted(meal, historicalDate);
-        var draft = createDraft(historicalDate, "history-draft", draftBody);
-        var publication = request(write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
+        Observation draft = createDraft(historicalDate, "history-draft", draftBody);
+        Observation publication = request(write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
                 "history-publish", "{\"baseDraftVersion\":0}"));
-        var newWeek = template("2026-03-10", study).put("baseCurrentVersionId", pendingId);
+        ObjectNode newWeek = template("2026-03-10", study).put("baseCurrentVersionId", pendingId);
         request(saveTemplate(newWeek, "remove-reference"));
         clock("2026-03-10T06:00:00Z");
-        var disabled = request(write(post(TAGS + "/" + meal + "/disable"), "only-history", "{\"baseVersion\":1}"));
-        var historical = request(get("/api/days/" + historicalDate)).data().path("items").path(0).path("activityTag");
-        var staleDetails = lost.body().path("weekTemplateChanged");
-        var dayDetails = dayRace.body().path("weekTemplateChanged");
+        Observation disabled = request(write(post(TAGS + "/" + meal + "/disable"), "only-history", "{\"baseVersion\":1}"));
+        JsonNode historical = request(get("/api/days/" + historicalDate)).data().path("items").path(0).path("activityTag");
+        JsonNode staleDetails = lost.body().path("weekTemplateChanged");
+        JsonNode dayDetails = dayRace.body().path("weekTemplateChanged");
         assertThat("""
                 pending reference: %s current=%d pending=%d
                 winning edit: %d version=%d same-id=%b
@@ -241,19 +250,19 @@ class ScheduleContractTest {
                 INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id, created_at)
                 SELECT id + 1, '2026-10-31', '01:30', zone_id, operation_id, created_at FROM day_boundary_setting
                 """);
-        var tags = request(get(TAGS)).data().path("items");
+        JsonNode tags = request(get(TAGS)).data().path("items");
         String study = id(tags, "STUDY");
         String sleep = id(tags, "SLEEP");
         request(saveTemplate(template("2026-10-31", study), "overlap-template"));
 
         clock("2026-11-01T05:29:59Z");
-        var before = request(get(SETTINGS)).data();
+        JsonNode before = request(get(SETTINGS)).data();
         clock("2026-11-01T05:30:00Z");
-        var at = request(get(SETTINGS)).data();
+        JsonNode at = request(get(SETTINGS)).data();
         clock("2026-11-01T06:30:00Z");
-        var repeated = request(get(SETTINGS)).data();
+        JsonNode repeated = request(get(SETTINGS)).data();
 
-        var repeatedTime = """
+        String repeatedTime = """
                 {"businessDate":"2026-11-01","slots":[
                   {"start":null,"end":{"local":"2026-11-01T01:45"},"activityTagId":"%1$s","fixedOccupied":true},
                   {"start":{"local":"2026-11-01T01:45"},"end":{"local":"2026-11-01T01:45","offsetMinutes":-300},
@@ -261,50 +270,50 @@ class ScheduleContractTest {
                   {"start":{"local":"2026-11-01T01:45","offsetMinutes":-300},"end":null,
                    "activityTagId":"%1$s","fixedOccupied":true}]}
                 """.formatted(sleep);
-        var badOffset = request(write(post(EXCEPTIONS), "invalid-offset", repeatedTime.replace("-300", "-360")));
-        var exception = request(write(post(EXCEPTIONS), "overlap", repeatedTime));
-        var repeatedSlot = exception.data().path("slots").path(1).path("timeRange");
-        var overlapRange = java.time.Duration.between(
+        Observation badOffset = request(write(post(EXCEPTIONS), "invalid-offset", repeatedTime.replace("-300", "-360")));
+        Observation exception = request(write(post(EXCEPTIONS), "overlap", repeatedTime));
+        JsonNode repeatedSlot = exception.data().path("slots").path(1).path("timeRange");
+        Duration overlapRange = java.time.Duration.between(
                 java.time.OffsetDateTime.parse(repeatedSlot.path("startAt").asString()),
                 java.time.OffsetDateTime.parse(repeatedSlot.path("endAt").asString()));
-        var future = request(write(post(EXCEPTIONS), "future", """
+        Observation future = request(write(post(EXCEPTIONS), "future", """
                 {"businessDate":"2026-11-02","slots":[
                   {"start":null,"end":{"local":"2026-11-03T01:15"},"activityTagId":"%1$s","fixedOccupied":true},
                   {"start":{"local":"2026-11-03T01:15"},"end":null,"activityTagId":"%1$s","fixedOccupied":true}]}
                 """.formatted(sleep)));
-        var change = json.createObjectNode().put("boundaryTime", "01:00").put("zoneId", "America/New_York");
-        var blocked = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        var rejected = request(confirmBoundary(change, blocked, "invalid-boundary"));
+        ObjectNode change = json.createObjectNode().put("boundaryTime", "01:00").put("zoneId", "America/New_York");
+        JsonNode blocked = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
+        Observation rejected = request(confirmBoundary(change, blocked, "invalid-boundary"));
         request(write(delete(EXCEPTIONS + "/" + future.data().path("exceptionId").asString()).param("baseVersion", "0"),
                 "remove-future", null));
 
-        var preview = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        var initialConfirmation = confirmBoundary(change, preview, "stale-boundary");
+        JsonNode preview = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
+        MockHttpServletRequestBuilder initialConfirmation = confirmBoundary(change, preview, "stale-boundary");
         request(get(EFFECTIVE).param("from", "2026-11-02").param("to", "2026-11-10"));
-        var afterRead = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        var draft = createDraft("2026-11-02", "fix-tomorrow",
+        JsonNode afterRead = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
+        Observation draft = createDraft("2026-11-02", "fix-tomorrow",
                 "{\"draftId\":null,\"baseDraftVersion\":null,\"aiSummary\":\"验证业务日期\",\"unscheduledTasks\":[],\"items\":[]}");
-        var stale = request(initialConfirmation);
-        var delayed = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        var confirmed = request(confirmBoundary(change, delayed, "valid-boundary"));
-        var alreadyScheduled = request(confirmBoundary(change, delayed, "already-scheduled"));
+        Observation stale = request(initialConfirmation);
+        JsonNode delayed = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
+        Observation confirmed = request(confirmBoundary(change, delayed, "valid-boundary"));
+        Observation alreadyScheduled = request(confirmBoundary(change, delayed, "already-scheduled"));
 
         clock("2026-11-06T12:00:00Z");
-        var forward = createDraft("2026-11-07", "forward-pin",
+        Observation forward = createDraft("2026-11-07", "forward-pin",
                 "{\"draftId\":null,\"baseDraftVersion\":null,\"aiSummary\":\"连续固化\",\"unscheduledTasks\":[],\"items\":[]}");
-        var backward = request(write(post("/api/days/2026-10-29/unplanned-activities"), "backward-pin",
+        Observation backward = request(write(post("/api/days/2026-10-29/unplanned-activities"), "backward-pin",
                 "{\"name\":\"历史补录\",\"activityTagId\":\"" + sleep + "\"}"));
-        var fixedDates = jdbc.queryForList("""
+        List<String> fixedDates = jdbc.queryForList("""
                 SELECT business_date FROM business_day ORDER BY business_date
                 """, String.class);
-        var gaps = jdbc.queryForObject("""
+        Integer gaps = jdbc.queryForObject("""
                 SELECT count(*) FROM business_day d
                 JOIN business_day next ON next.business_date = date(d.business_date, '+1 day')
                 WHERE d.end_at != next.start_at
                 """, Integer.class);
-        var formerlyCurrent = request(get(EFFECTIVE).param("from", "2026-11-01").param("to", "2026-11-01"))
+        JsonNode formerlyCurrent = request(get(EFFECTIVE).param("from", "2026-11-01").param("to", "2026-11-01"))
                 .data().path("days").path(0);
-        var newCurrent = request(get(SETTINGS)).data();
+        JsonNode newCurrent = request(get(SETTINGS)).data();
 
         assertThat("""
                 repeated boundary: %s/%s/%s starts=%s duration=%d legacy=%s
@@ -351,7 +360,7 @@ class ScheduleContractTest {
     }
 
     private ObjectNode template(String date, String tag) {
-        var result = json.createObjectNode().put("effectiveFromDate", date);
+        ObjectNode result = json.createObjectNode().put("effectiveFromDate", date);
         result.putNull("baseCurrentVersionId");
         result.putNull("basePendingVersionId");
         result.putNull("basePendingVersion");
@@ -362,7 +371,7 @@ class ScheduleContractTest {
     }
 
     private MockHttpServletRequestBuilder saveTemplate(ObjectNode draft, String key) throws Exception {
-        var preview = request(write(post(TEMPLATE + "/preview"), null, draft.toString()));
+        Observation preview = request(write(post(TEMPLATE + "/preview"), null, draft.toString()));
         return write(put(TEMPLATE), key, draft.deepCopy()
                 .put("previewBasis", preview.data().path("previewBasis").asString()).toString());
     }
@@ -377,7 +386,7 @@ class ScheduleContractTest {
     }
 
     private static void clock(String instant) throws IOException {
-        var next = home.resolve("test-clock.next");
+        Path next = home.resolve("test-clock.next");
         Files.writeString(next, "{\"mode\":\"FIXED\",\"instant\":\"" + instant + "\"}");
         Files.move(next, home.resolve("test-clock.json"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
@@ -392,13 +401,13 @@ class ScheduleContractTest {
                     request.setServletPath(request.getRequestURI());
                     return request;
                 })).andReturn().getResponse().getCookie("XSRF-TOKEN");
-        var space = Files.createDirectory(home.resolve("workspace"));
-        var init = Map.of("name", "作息验收", "location", space.toString(),
+        Path space = Files.createDirectory(home.resolve("workspace"));
+        Map<String, String> init = Map.of("name", "作息验收", "location", space.toString(),
                 "zoneId", "America/New_York", "boundaryTime", "02:00");
         request(write(post("/api/setup"), null, json.writeValueAsString(init)));
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         while (System.nanoTime() < deadline) {
-            var state = request(get("/api/setup")).data().path("status").asString();
+            String state = request(get("/api/setup")).data().path("status").asString();
             if (state.equals("COMPLETED")) {
                 return;
             }
@@ -411,7 +420,7 @@ class ScheduleContractTest {
     }
 
     private String id(JsonNode tags, String code) {
-        for (var tag : tags) {
+        for (JsonNode tag : tags) {
             if (code.equals(tag.path("builtinCode").asString())) {
                 return tag.path("activityTagId").asString();
             }
@@ -431,7 +440,7 @@ class ScheduleContractTest {
     }
 
     private Observation request(MockHttpServletRequestBuilder request) throws Exception {
-        var result = mvc.perform(request.header("Host", HOST).header("Sec-Fetch-Site", "same-origin")
+        MvcResult result = mvc.perform(request.header("Host", HOST).header("Sec-Fetch-Site", "same-origin")
                 .with(req -> {
                     req.setServletPath(req.getRequestURI());
                     return req;

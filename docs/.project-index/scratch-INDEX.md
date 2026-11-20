@@ -182,4 +182,18 @@
 ## `.scratch/planloom-s5-local-release/`
 
 - [S5 快照、本地服务与全局验收](../../.scratch/planloom-s5-local-release/spec.md)：规定 HTML 只读快照、相关永久删除、macOS 正式安装与启动、升级恢复和前四片的最终联验。
+
+## `.scratch/s1-backend-conventions/`
+
+- [S1 后端代码规范整改](../../.scratch/s1-backend-conventions/spec.md)：约定 Controller 路由、业务响应、Service 分层、MyBatis-Plus 查询与两表上限、Java 和 Maven 风格及回归验收。
+
+## `.scratch/s1-backend-conventions/issues/`
+
+- [01: 整理 Maven 配置与版本声明](../../.scratch/s1-backend-conventions/issues/01-maven-versions.md)：维护者可以直接审阅依赖、插件及其版本，并从干净工作目录构建 S1 后端。
+- [02: 初始化及接续规划空间](../../.scratch/s1-backend-conventions/issues/02-workspace-setup.md)：用户可以查询初始化状态、创建规划空间并接续已有空间，获得与迁移前一致的状态与响应。
+- [03: 查询业务日期及调整日界](../../.scratch/s1-backend-conventions/issues/03-business-day.md)：用户调整日界或查看业务日期时，仍能得到准确的模板生效状态和日期引用信息。
+- [04: 管理周模板、作息例外和活动标签](../../.scratch/s1-backend-conventions/issues/04-schedule.md)：用户可以维护周模板、覆盖或恢复指定日期的作息，并查看活动标签引用情况。
+- [05: 编辑草稿、发布日计划并查看版本](../../.scratch/s1-backend-conventions/issues/05-day-plan.md)：用户可以编辑、发布或拒绝草稿，修改正式计划条目，并按原有顺序浏览修订和计划版本。
+- [06: 记录执行时段及计划外活动](../../.scratch/s1-backend-conventions/issues/06-execution.md)：用户可以为计划条目和计划外活动计时、补录、更正执行时段，以及作废和恢复记录。
+- [07: 收尾生成配置、工程规范与全量验收](../../.scratch/s1-backend-conventions/issues/07-integration.md)：记录 58 个 HTTP operation 对账、保留 Mapper XML 的逐条理由、模型生成配置与 S1 后端全量回归验收。
 <!-- project-index:end -->

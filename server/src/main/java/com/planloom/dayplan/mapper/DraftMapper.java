@@ -9,19 +9,19 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface DraftMapper extends BaseMapper<Draft> {
-    default Draft active(String date) {
-        return selectOne(Wrappers.lambdaQuery(Draft.class)
-                .eq(Draft::getBusinessDate, date).eq(Draft::getStatus, "ACTIVE"));
+    public default Draft active(String date) {
+        return selectOne(Wrappers.<Draft>query()
+                .eq("business_date", date).eq("status", "ACTIVE"));
     }
 
-    default List<Draft> page(String date, String status, Long before, int limit) {
-        return selectPage(new Page<Draft>(1, limit, false), Wrappers.lambdaQuery(Draft.class)
-                .eq(Draft::getBusinessDate, date).eq(status != null, Draft::getStatus, status)
-                .lt(before != null, Draft::getId, before).orderByDesc(Draft::getId)).getRecords();
+    public default List<Draft> page(String date, String status, Long before, int limit) {
+        return selectPage(new Page<Draft>(1, limit, false), Wrappers.<Draft>query()
+                .eq("business_date", date).eq(status != null, "status", status)
+                .lt(before != null, "id", before).orderByDesc("id")).getRecords();
     }
 
-    default int count(String date, String status) {
-        return Math.toIntExact(selectCount(Wrappers.lambdaQuery(Draft.class)
-                .eq(Draft::getBusinessDate, date).eq(status != null, Draft::getStatus, status)));
+    public default int count(String date, String status) {
+        return Math.toIntExact(selectCount(Wrappers.<Draft>query()
+                .eq("business_date", date).eq(status != null, "status", status)));
     }
 }

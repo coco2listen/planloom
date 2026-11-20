@@ -29,12 +29,12 @@ public class BusinessClockConfig {
 
     @Bean
     Clock businessClock(LocalEnvironment local, Environment environment, ObjectMapper json) {
-        var clockFile = local.home().resolve("test-clock.json");
+        Path clockFile = local.home().resolve("test-clock.json");
         boolean isolatedTest = local.isolated() && environment.acceptsProfiles(Profiles.of("test"));
         if (!isolatedTest && Files.exists(clockFile)) {
             throw new IllegalStateException("test-clock.json requires the isolated test profile");
         }
-        var system = Clock.systemUTC();
+        Clock system = Clock.systemUTC();
         Supplier<Instant> source = isolatedTest ? new FileClock(clockFile, json, system) : system::instant;
         return new RequestClock(source, ZoneOffset.UTC);
     }
@@ -70,7 +70,7 @@ public class BusinessClockConfig {
         @Override
         public Instant instant() {
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
-                var request = attributes.getRequest();
+                HttpServletRequest request = attributes.getRequest();
                 if (request.getAttribute(SAMPLE) instanceof Instant instant) {
                     return instant;
                 }
