@@ -1,5 +1,5 @@
 import { tzOffset } from '@date-fns/tz';
-import type { LocalDateTimeDTO } from '../api/generated/model';
+import type { LocalDateTimeDTO } from '../types/business-time';
 
 const minute = 60_000;
 

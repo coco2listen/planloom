@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
-import { previewWeekTemplate, saveWeekTemplate, updateScheduleSettings } from '../../../api/generated/endpoints';
-import { PreviewWeekTemplateBody, SaveWeekTemplateBody } from '../../../api/generated/validation';
+import { previewWeekTemplate, saveWeekTemplate, updateScheduleSettings } from '../api/schedule';
+import { weekTemplateDraftSchema, saveWeekTemplateSchema } from '../api/validation';
 import type {
-  CoverageIssueVO, SaveWeekTemplateDTO, SchedulePageVO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO, WeekTemplateSlotDTO,
-} from '../../../api/generated/model';
+  SaveWeekTemplateDTO, SchedulePageVO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO, WeekTemplateSlotDTO,
+} from '../types/schedule';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
+import type { CoverageIssueVO } from '../../../types/api';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Button } from '../../../components/ui/button';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
@@ -24,7 +25,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
   const template = page.template ?? page.exampleTemplate;
   const [day, setDay] = useState(weekdayOf(page.selectedDay.businessDate));
   const draftFields = useForm<WeekTemplateDraftDTO>({
-    resolver: zodResolver(PreviewWeekTemplateBody),
+    resolver: zodResolver(weekTemplateDraftSchema),
     defaultValues: {
     baseCurrentVersionId: page.currentVersion?.versionId ?? null,
     basePendingVersionId: page.pendingVersion?.versionId ?? null,
@@ -46,14 +47,14 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
   const preferencesKey = useIdempotencyKey();
   const preview = useMutation({ mutationFn: (data: WeekTemplateDraftDTO) => previewWeekTemplate(data) });
   const weekSave = useMutation({
-    mutationFn: (payload: SaveWeekTemplateDTO) => saveWeekTemplate(SaveWeekTemplateBody.parse(payload), weekKey.headers(payload)),
+    mutationFn: (payload: SaveWeekTemplateDTO) => saveWeekTemplate(saveWeekTemplateSchema.parse(payload), weekKey.headers(payload).headers),
     onError: (error) => {
       if (error instanceof ProblemError && ['WEEK_TEMPLATE_CHANGED', 'PREVIEW_OUTDATED'].includes(error.problem.code)) setMustPreview(true);
       recovery.requireFor(error);
     },
   });
   const settingsSave = useMutation({
-    mutationFn: (payload: UpdateScheduleSettingsDTO) => updateScheduleSettings(payload, preferencesKey.headers(payload)),
+    mutationFn: (payload: UpdateScheduleSettingsDTO) => updateScheduleSettings(payload, preferencesKey.headers(payload).headers),
     onSuccess: (response) => {
       preferenceFields.reset(preferenceValues(response.data.data));
       setPreferencesSaved(true);

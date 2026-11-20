@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type UseFormReturn } from 'react-hook-form';
-import type { ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../../../api/generated/model';
-import { UpdateScheduleSettingsBody } from '../../../api/generated/validation';
+import type { ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../types/schedule';
+import { updateScheduleSettingsSchema } from '../api/validation';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 
 type PreferenceValues = Required<UpdateScheduleSettingsDTO>;
-const preferencesSchema = UpdateScheduleSettingsBody.required();
+const preferencesSchema = updateScheduleSettingsSchema.required();
 
 export function preferenceValues(settings: ScheduleSettingsVO): PreferenceValues {
   const { version, focusMinutes, restMinutes, researchAdviceEnabled } = settings;
