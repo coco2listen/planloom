@@ -567,7 +567,7 @@
         <setting id="org.eclipse.jdt.core.formatter.align_type_members_on_columns" value="false"/>
         <!--Java:<Programmatic>-->
         <setting id="org.eclipse.jdt.core.formatter.number_of_empty_lines_to_preserve" value="1"/>
-        <setting id="org.eclipse.jdt.core.formatter.join_wrapped_lines" value="true"/>
+        <setting id="org.eclipse.jdt.core.formatter.join_wrapped_lines" value="false"/>
 
         <!--统一为end_of_lint，IDEA默认一致-->
         <setting id="org.eclipse.jdt.core.formatter.brace_position_for_method_declaration" value="end_of_line"/>

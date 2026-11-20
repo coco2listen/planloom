@@ -4,8 +4,18 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 所有 Controller 方法符合样式，不再出现 `@RequestMapping(method = ...)` 与 `produces`/`consumes`
-- [ ] 每个方法的 `@Operation` 文案与契约文档一致
-- [ ] Contract Test 全部通过，基线无差异
+- [x] 所有 Controller 方法符合样式，不再出现 `@RequestMapping(method = ...)` 与 `produces`/`consumes`
+- [x] 每个方法的 `@Operation` 文案与契约文档一致
+- [x] Contract Test 全部通过，基线无差异
+
+## Comments
+
+2026-11-20 验收通过。
+
+- 5 个 Controller 的 58 个接口迁移为类级 `/api` 前缀和仅声明路径的专用映射。用真实 Spring 容器对照迁移前后的 58 条注册记录，HTTP 方法、路径、媒体类型、固定状态和 MCP 权限一致。
+- 对编译后的 58 个 `@Operation` 逐字符核对。契约中的 `summary` 为中文，`description` 为英文，依照本工单的文案一致要求保留原文。打包仅增加 `swagger-annotations:2.2.53`。
+- 仅迁移注解时，HTTP 回放发现 Jackson 会额外接受厂商 JSON。通过 Spring MVC 在注册 `/api/` 路由时补回原有媒体类型约束，重新打包后 43 个 HTTP 场景的状态码、响应媒体类型和响应业务码逐条与基线一致。
+- 共享 Eclipse 格式化配置关闭 `join_wrapped_lines`，以保留单独成行的参数。6 个变更 Java 文件经 Spotless 格式化。
+- JDK 25 下 `mvn verify` 通过，13 项测试全部通过，其中 12 项为 Contract Test。既有测试和快照无改动。全量 Spotless 与 p3c 按工单 02 的配置报告存量问题，工单 11 启用门禁。
