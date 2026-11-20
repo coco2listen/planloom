@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(rollbackFor = RuntimeException.class)
 public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWriteService {
     private final ExecutionService execution;
     private final DayPlanService plans;

@@ -18,6 +18,6 @@ public record SchedulingConflictVO(
     @NotNull @Valid OffsetDateTime anchorAt,
     @Valid CapacityConflictDetailVO capacity,
     @Valid OccupationConflictDetailVO occupation,
-    @NotNull @Size(min = 1) List<@Pattern(regexp = "^[0-9]{1,19}$")String> planItemIds,
+    @NotNull @Size(min = 1) List<@Pattern(regexp = "^[0-9]{1,19}$") String> planItemIds,
     @NotNull @Valid SchedulingConflictType type) {
 }

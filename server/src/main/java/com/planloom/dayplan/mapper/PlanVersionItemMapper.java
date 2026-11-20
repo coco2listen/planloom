@@ -11,5 +11,4 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026-11-20
  */
 @Mapper
-public interface PlanVersionItemMapper extends BaseMapper<PlanVersionItem> {
-}
+public interface PlanVersionItemMapper extends BaseMapper<PlanVersionItem> {}

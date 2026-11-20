@@ -23,8 +23,10 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record Revision(long id, long draftId, int revisionNo, String aiSummary, String capacityStatus,
-                    Integer capacityAllocatableMinutes, Integer capacityScheduledMinutes, long operationId,
-                    String channel, String clientLabel, long createdAt) {}
+        Integer capacityAllocatableMinutes, Integer capacityScheduledMinutes, long operationId,
+        String channel, String clientLabel, long createdAt) {
+    }
+
     /**
      * 用于组装草稿和计划版本的生活计划项快照。
      *
@@ -32,7 +34,9 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
-                String lifeTitle, String aiReason) {}
+        String lifeTitle, String aiReason) {
+    }
+
     /**
      * 归属到指定草稿修订的生活计划项快照。
      *
@@ -40,18 +44,20 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
-                         String lifeTitle, String aiReason) {
+        String lifeTitle, String aiReason) {
         public Item item() {
             return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason);
         }
     }
+
     /**
      * 草稿发布前是否经过 AI 生成与 Web 编辑的查询结果。
      *
      * @author silas
      * @since 2026-11-20
      */
-    public record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {}
+    public record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {
+    }
 
     /**
      * 按业务日期读取正式计划。
@@ -70,6 +76,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 按修订号升序排列的修订
      */
     public List<Revision> revisions(@Param("draftIds") List<Long> draftIds);
+
     /**
      * 读取草稿最新修订和最近的 AI 修订，相同时只返回一次。
      *
@@ -77,6 +84,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 按修订号升序排列的符合条件的修订
      */
     public List<Revision> recentRevisions(@Param("draftId") long draftId);
+
     /**
      * 根据发布修订当时及此前的渠道计算草稿来源。
      *
@@ -84,6 +92,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 是否包含 AI 生成及 Web 编辑的查询结果
      */
     public DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
+
     /**
      * 批量读取指定修订号及以后的草稿计划项快照。
      *
@@ -92,6 +101,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 按修订号、开始时刻和计划项标识排序的快照
      */
     public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);
+
     /**
      * 查询草稿所有修订中曾出现的计划项。
      *
@@ -99,13 +109,15 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 去重后的计划项标识
      */
     public List<Long> draftItemIdentities(@Param("draft") long draft);
+
     /**
      * 从计划版本历史中读取的计划项标题。
      *
      * @author silas
      * @since 2026-11-20
      */
-    public record ItemTitle(long id, String title) {}
+    public record ItemTitle(long id, String title) {
+    }
 
     /**
      * 查询各计划项最后一次出现的正式计划版本中的标题。
@@ -114,6 +126,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 有正式计划版本记录的计划项及历史标题
      */
     public List<ItemTitle> historicalTitles(@Param("ids") Set<Long> ids);
+
     /**
      * 查找该草稿最近的 Web 拒绝操作。
      *

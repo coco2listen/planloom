@@ -18,7 +18,8 @@ public interface DayPlanItemLookupService {
      * @author silas
      * @since 2026-11-20
      */
-    public record CurrentItem(long id, LocalDate date, String title) {}
+    public record CurrentItem(long id, LocalDate date, String title) {
+    }
 
     /**
      * 检查计划项的稳定标识是否存在于身份记录。

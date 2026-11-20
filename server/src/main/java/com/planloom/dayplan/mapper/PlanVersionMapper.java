@@ -24,7 +24,7 @@ public interface PlanVersionMapper extends BaseMapper<PlanVersion> {
      */
     public default PlanVersion version(long plan, int number) {
         return selectOne(Wrappers.<PlanVersion>query()
-                .eq("day_plan_id", plan).eq("version_no", number));
+            .eq("day_plan_id", plan).eq("version_no", number));
     }
 
     /**
@@ -37,7 +37,7 @@ public interface PlanVersionMapper extends BaseMapper<PlanVersion> {
      */
     public default List<PlanVersion> page(long plan, Long before, int limit) {
         return selectPage(new Page<PlanVersion>(1, limit, false), Wrappers.<PlanVersion>query()
-                .eq("day_plan_id", plan).lt(before != null, "version_no", before)
-                .orderByDesc("version_no")).getRecords();
+            .eq("day_plan_id", plan).lt(before != null, "version_no", before)
+            .orderByDesc("version_no")).getRecords();
     }
 }
