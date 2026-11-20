@@ -23,7 +23,7 @@ public interface DraftRevisionMapper extends BaseMapper<DraftRevision> {
      */
     public default DraftRevision latest(long draft) {
         return selectPage(new Page<DraftRevision>(1, 1, false), Wrappers.<DraftRevision>query()
-                .eq("draft_id", draft).orderByDesc("revision_no"))
-                .getRecords().getFirst();
+            .eq("draft_id", draft).orderByDesc("revision_no"))
+            .getRecords().getFirst();
     }
 }

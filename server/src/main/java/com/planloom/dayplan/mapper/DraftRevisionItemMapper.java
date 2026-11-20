@@ -11,5 +11,4 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026-11-20
  */
 @Mapper
-public interface DraftRevisionItemMapper extends BaseMapper<DraftRevisionItem> {
-}
+public interface DraftRevisionItemMapper extends BaseMapper<DraftRevisionItem> {}

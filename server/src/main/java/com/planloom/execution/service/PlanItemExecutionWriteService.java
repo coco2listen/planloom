@@ -13,7 +13,6 @@ import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
  */
 public interface PlanItemExecutionWriteService {
 
-
     /**
      * 局部修改计划项执行反馈，当前生活计划项只支持修改备注，并读回完整的正式计划项。
      *
