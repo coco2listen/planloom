@@ -1,7 +1,5 @@
 package com.planloom.common.exception;
 
-import com.planloom.generated.model.Problem;
-import com.planloom.generated.model.ProblemCode;
 import java.util.function.Consumer;
 import org.springframework.http.HttpStatus;
 

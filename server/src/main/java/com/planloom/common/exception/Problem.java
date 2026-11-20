@@ -1,0 +1,41 @@
+package com.planloom.common.exception;
+
+import com.planloom.generated.model.BusinessDayChangeBlockReason;
+import com.planloom.generated.model.BusinessDayConfigVO;
+import com.planloom.generated.model.CoverageIssueVO;
+import com.planloom.generated.model.ExecutionFact;
+import com.planloom.generated.model.SchedulingConflictVO;
+import com.planloom.generated.model.SetupLocationCheckVO;
+import java.net.URI;
+import java.util.List;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/** RFC 9457 错误响应及当前业务使用的类型化细节。 */
+@Getter
+@Setter
+@RequiredArgsConstructor
+@Accessors(chain = true)
+public final class Problem {
+    private final URI type;
+    private final String title;
+    private final int status;
+    private final String detail;
+    private final ProblemCode code;
+    private List<FieldError> fieldErrors;
+    private VersionConflict versionConflict;
+    private List<SegmentConflict> segmentConflicts;
+    private DraftChanged draftChanged;
+    private List<SchedulingConflictVO> schedulingConflicts;
+    private List<ExecutionFact> executionFacts;
+    private List<FieldError> lockedFields;
+    private ProblemWeekTemplateChanged weekTemplateChanged;
+    private List<CoverageIssueVO> coverageIssues;
+    private String existingScheduleExceptionId;
+    private ProblemActivityTagReferences activityTagReferences;
+    private SetupLocationCheckVO locationCheck;
+    private BusinessDayConfigVO scheduledBusinessDayConfig;
+    private List<BusinessDayChangeBlockReason> businessDayChangeBlockingReasons;
+}

@@ -1,8 +1,5 @@
 package com.planloom.common.exception;
 
-import com.planloom.generated.model.FieldError;
-import com.planloom.generated.model.Problem;
-import com.planloom.generated.model.ProblemCode;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
@@ -16,8 +13,8 @@ public final class Problems {
     private Problems() {}
 
     public static Problem of(HttpStatus status, ProblemCode code, String detail) {
-        Problem p = new Problem(
-                URI.create("urn:planloom:problem:" + code.getValue().toLowerCase(Locale.ROOT).replace('_', '-')),
+        return new Problem(
+                URI.create("urn:planloom:problem:" + code.name().toLowerCase(Locale.ROOT).replace('_', '-')),
                 switch (status) {
                     case BAD_REQUEST -> "请求参数不合法";
                     case UNAUTHORIZED -> "身份校验失败";
@@ -26,9 +23,7 @@ public final class Problems {
                     case CONFLICT -> "请求发生冲突";
                     case UNPROCESSABLE_ENTITY -> "无法处理请求";
                     default -> "服务内部错误";
-                }, status.value(), code);
-        p.setDetail(detail);
-        return p;
+                }, status.value(), detail, code);
     }
 
     public static Problem validation(List<FieldError> errors) {

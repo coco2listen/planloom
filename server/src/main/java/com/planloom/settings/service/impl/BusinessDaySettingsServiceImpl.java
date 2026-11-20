@@ -47,10 +47,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import static com.planloom.generated.model.ProblemCode.BUSINESS_DAY_CHANGE_INVALID;
-import static com.planloom.generated.model.ProblemCode.BUSINESS_DAY_CHANGE_SCHEDULED;
-import static com.planloom.generated.model.ProblemCode.PREVIEW_OUTDATED;
-import static com.planloom.generated.model.ProblemCode.VALIDATION_FAILED;
+import static com.planloom.common.exception.ProblemCode.BUSINESS_DAY_CHANGE_INVALID;
+import static com.planloom.common.exception.ProblemCode.BUSINESS_DAY_CHANGE_SCHEDULED;
+import static com.planloom.common.exception.ProblemCode.PREVIEW_OUTDATED;
+import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
@@ -217,7 +217,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         BusinessDayConfigVO scheduled = current.getScheduled().orElse(null);
         if (scheduled != null) {
             throw new BusinessException(CONFLICT, BUSINESS_DAY_CHANGE_SCHEDULED, "已有待生效的业务日期设置",
-                    problem -> problem.scheduledBusinessDayConfig(scheduled));
+                    problem -> problem.setScheduledBusinessDayConfig(scheduled));
         }
         BusinessDayChangePreviewVO preview = preview(request.getBoundaryTime(), request.getZoneId(), now);
         if (!preview.getPreviewBasis().equals(request.getPreviewBasis())) {
@@ -225,7 +225,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
         if (!preview.getApplicable()) {
             throw new BusinessException(UNPROCESSABLE_ENTITY, BUSINESS_DAY_CHANGE_INVALID, "无法应用业务日期设置",
-                    problem -> problem.businessDayChangeBlockingReasons(preview.getBlockingReasons()));
+                    problem -> problem.setBusinessDayChangeBlockingReasons(preview.getBlockingReasons()));
         }
         long operation = audit.operation(UPDATE, false, now);
         long setting = insertSetting(preview.getEffectiveFromDate().orElseThrow(), request.getZoneId(),

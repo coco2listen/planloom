@@ -7,6 +7,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.DraftChanged;
+import com.planloom.common.exception.FieldValue;
+import com.planloom.common.exception.FieldValueType;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.common.exception.RefTargetType;
+import com.planloom.common.exception.VersionConflict;
+import com.planloom.common.exception.VersionConflictField;
 import com.planloom.dayplan.mapper.DayPlanMapper;
 import com.planloom.dayplan.mapper.DayPlanMapper.Item;
 import com.planloom.dayplan.mapper.DayPlanMapper.Revision;
@@ -49,10 +57,11 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import static com.planloom.generated.model.ProblemCode.*;
+import static com.planloom.common.exception.ProblemCode.*;
 
 @Service
 @RequiredArgsConstructor
@@ -599,7 +608,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<ExecutionFact> facts = execution.facts(id);
         if (!facts.isEmpty()) {
             throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, "计划项已有执行事实",
-                    problem -> problem.executionFacts(facts));
+                    problem -> problem.setExecutionFacts(facts));
         }
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
@@ -1014,22 +1023,28 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private BusinessException draftChanged(String id, Draft requested, Draft current) {
         Draft latest = current == null ? requested : current;
-        DraftChanged details = new DraftChanged().requestedDraftId(id)
-                .requestedDraftStatus(requested == null ? null : DraftChanged.RequestedDraftStatusEnum.valueOf(requested.getStatus()))
-                .currentDraftId(current == null ? null : text(current.getId())).currentDraftVersion(current == null ? null : current.getVersion());
+        LastChange change = null;
+        JsonNullable<OffsetDateTime> latestAiRevisionAt = JsonNullable.undefined();
         if (latest != null) {
             List<Revision> revisions = mapper.recentRevisions(latest.getId());
             Revision ai = current == null ? null : latestAi(revisions);
             Long rejected = latest.getStatus().equals("REJECTED") ? mapper.rejectionOperation(latest.getId()) : null;
-            LastChange change = rejected == null ? source(revisions.getLast()) : audit.source(rejected);
+            change = rejected == null ? source(revisions.getLast()) : audit.source(rejected);
             if (latest.getStatus().equals("PUBLISHED")) {
                 DayPlan plan = mapper.plan(latest.getBusinessDate());
                 change = audit.source(planVersions.version(plan.getId(), 1).getOperationId());
             }
-            details.lastChange(change).latestAiRevisionAt(ai == null ? null : at(ai.createdAt()));
+            latestAiRevisionAt = JsonNullable.of(ai == null ? null : at(ai.createdAt()));
         }
+        DraftChanged details = new DraftChanged(
+                id,
+                requested == null ? null : DraftChanged.RequestedDraftStatusEnum.valueOf(requested.getStatus()),
+                current == null ? null : text(current.getId()),
+                current == null ? null : current.getVersion(),
+                change,
+                latestAiRevisionAt);
         return new BusinessException(HttpStatus.CONFLICT, DRAFT_CHANGED, "草稿已变化，请重新审核",
-                problem -> problem.draftChanged(details));
+                problem -> problem.setDraftChanged(details));
     }
 
     private void transitionDraft(Draft draft, String status, String reason, Instant now) {
@@ -1153,17 +1168,17 @@ public class DayPlanServiceImpl implements DayPlanService {
             return null;
         }
         ActivityTagRefVO tag = schedule.tagRef(text(item.activityTagId()));
-        return new FieldValue(FieldValueType.REFERENCE).reference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
+        return new FieldValue(FieldValueType.REFERENCE).setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
                 tag.getActivityTagId(), tag.getName(), false));
     }
 
     private static FieldValue timeField(Item item) {
-        return item == null ? null : new FieldValue(FieldValueType.TIME_RANGE).timeRange(range(item));
+        return item == null ? null : new FieldValue(FieldValueType.TIME_RANGE).setTimeRange(range(item));
     }
 
     private static VersionConflictField conflictField(String field, FieldValue actual, FieldValue proposed, LastChange change, boolean delete) {
-        VersionConflictField result = new VersionConflictField().field(field).currentValue(actual).lastChange(change);
-        return delete ? result : result.proposedValue(proposed);
+        return new VersionConflictField(
+                field, actual, delete ? JsonNullable.undefined() : JsonNullable.of(proposed), change);
     }
 
     private static BusinessException fieldConflict(long version, List<VersionConflictField> fields, boolean delete) {
@@ -1172,7 +1187,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 delete ? VersionConflict.OperationEnum.DELETE : VersionConflict.OperationEnum.MODIFY,
                 fields);
         return new BusinessException(HttpStatus.CONFLICT, VERSION_CONFLICT, "提交的字段已被修改",
-                problem -> problem.versionConflict(details));
+                problem -> problem.setVersionConflict(details));
     }
 
     private List<SchedulingConflictVO> conflicts(List<Item> items, EffectiveScheduleDayVO scheduleDay) {
@@ -1224,7 +1239,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static BusinessException conflicts(HttpStatus status, ProblemCode code, List<SchedulingConflictVO> conflicts) {
-        return new BusinessException(status, code, "安排仍有排程冲突", problem -> problem.schedulingConflicts(conflicts));
+        return new BusinessException(status, code, "安排仍有排程冲突", problem -> problem.setSchedulingConflicts(conflicts));
     }
 
     private static void requireLife(PlanItemKind kind, String task, ReviewRefDTO review) {

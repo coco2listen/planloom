@@ -1,8 +1,8 @@
 package com.planloom.config;
 
+import com.planloom.common.exception.Problem;
+import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.Problems;
-import com.planloom.generated.model.Problem;
-import com.planloom.generated.model.ProblemCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
