@@ -10,6 +10,12 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
+/**
+ * Plan Tomorrow 创建或整份替换草稿的请求，含完整的排程输入与 AI 摘要。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record ReplaceDraftDTO(

@@ -8,33 +8,118 @@ import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+/**
+ * 读取正式日计划和跨修订、版本的日计划数据。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Mapper
 public interface DayPlanMapper extends BaseMapper<DayPlan> {
+    /**
+     * 含操作来源与容量快照的草稿修订查询结果。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record Revision(long id, long draftId, int revisionNo, String aiSummary, String capacityStatus,
                     Integer capacityAllocatableMinutes, Integer capacityScheduledMinutes, long operationId,
                     String channel, String clientLabel, long createdAt) {}
+    /**
+     * 用于组装草稿和计划版本的生活计划项快照。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
                 String lifeTitle, String aiReason) {}
+    /**
+     * 归属到指定草稿修订的生活计划项快照。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
                          String lifeTitle, String aiReason) {
         public Item item() {
             return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason);
         }
     }
+    /**
+     * 草稿发布前是否经过 AI 生成与 Web 编辑的查询结果。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {}
 
+    /**
+     * 按业务日期读取正式计划。
+     *
+     * @param date 目标业务日期
+     * @return 对应的正式计划，不存在时为 {@code null}
+     */
     public default DayPlan plan(String date) {
         return selectOne(Wrappers.<DayPlan>query().eq("business_date", date));
     }
 
+    /**
+     * 批量读取草稿修订及操作来源。
+     *
+     * @param draftIds 待查询的草稿标识列表，不能为空
+     * @return 按修订号升序排列的修订
+     */
     public List<Revision> revisions(@Param("draftIds") List<Long> draftIds);
+    /**
+     * 读取草稿最新修订和最近的 AI 修订，相同时只返回一次。
+     *
+     * @param draftId 草稿标识
+     * @return 按修订号升序排列的符合条件的修订
+     */
     public List<Revision> recentRevisions(@Param("draftId") long draftId);
+    /**
+     * 根据发布修订当时及此前的渠道计算草稿来源。
+     *
+     * @param publishedRevision 发布正式计划时采用的草稿修订标识
+     * @return 是否包含 AI 生成及 Web 编辑的查询结果
+     */
     public DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
+    /**
+     * 批量读取指定修订号及以后的草稿计划项快照。
+     *
+     * @param draftIds 待查询的草稿标识列表，不能为空
+     * @param from 最小修订号，包含该修订
+     * @return 按修订号、开始时刻和计划项标识排序的快照
+     */
     public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);
+    /**
+     * 查询草稿所有修订中曾出现的计划项。
+     *
+     * @param draft 草稿标识
+     * @return 去重后的计划项标识
+     */
     public List<Long> draftItemIdentities(@Param("draft") long draft);
+    /**
+     * 从计划版本历史中读取的计划项标题。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record ItemTitle(long id, String title) {}
 
+    /**
+     * 查询各计划项最后一次出现的正式计划版本中的标题。
+     *
+     * @param ids 待查询的计划项标识集合，不能为空
+     * @return 有正式计划版本记录的计划项及历史标题
+     */
     public List<ItemTitle> historicalTitles(@Param("ids") Set<Long> ids);
+    /**
+     * 查找该草稿最近的 Web 拒绝操作。
+     *
+     * @param id 被拒绝的草稿标识
+     * @return 操作标识，没有匹配操作时为 {@code null}
+     */
     public Long rejectionOperation(@Param("id") long id);
 
 }

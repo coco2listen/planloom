@@ -40,6 +40,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 提供执行反馈、时段计时和计划外活动的 HTTP 写入接口。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Validated
 @RestController
 @RequestMapping("/api")
@@ -48,6 +54,15 @@ public class ExecutionController {
     private final ExecutionService execution;
     private final PlanItemExecutionWriteService planItemExecution;
 
+    /**
+     * 在今天或过去的业务日记录活动，并可在同一事务补录执行时段。
+     *
+     * @param date 目标业务日期
+     * @param key 客户端提交的幂等键
+     * @param request 活动数据及可选的补录时段
+     * @return 封装新增的计划外活动的成功响应
+     * @throws BusinessException 日期尚未开放、关联引用无效或时段无效、重叠时
+     */
     @Operation(
         summary = "记录计划外活动",
         description = "Today or a past business date. Does not change the formal plan. timeRange is optional "
@@ -62,6 +77,15 @@ public class ExecutionController {
         return Result.success(execution.createUnplannedActivity(date, key, request));
     }
 
+    /**
+     * 修改计划外活动的名称、标签或备注，按基准版本校验本次修改字段。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 活动基准版本及要更新的字段
+     * @return 封装修改后的计划外活动的成功响应
+     * @throws BusinessException 路径标识无效、活动不存在或已作废、版本冲突或提交字段无效时
+     */
     @Operation(
         summary = "修改计划外活动（Web）",
         description = "Name, tag, linked task, review marking and execution feedback. Disposition requires a "
@@ -75,6 +99,15 @@ public class ExecutionController {
         return Result.success(execution.updateUnplannedActivity(id(activityId), key, request));
     }
 
+    /**
+     * 作废计划外活动及其有效时段，活动仍在计时时拒绝作废。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 活动基准版本
+     * @return 封装变更作废状态后的计划外活动的成功响应
+     * @throws BusinessException 路径标识无效、活动状态或版本不符、仍在计时或恢复的时段有重叠时
+     */
     @Operation(
         summary = "作废计划外活动",
         description = "Voids its valid segments with void_source ACTIVITY in the same transaction. Rejected "
@@ -88,6 +121,15 @@ public class ExecutionController {
         return Result.success(execution.setActivityVoided(id(activityId), key, request, true));
     }
 
+    /**
+     * 恢复活动及随它作废的时段，恢复前检查有效执行时段是否重叠。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 活动基准版本
+     * @return 封装变更作废状态后的计划外活动的成功响应
+     * @throws BusinessException 路径标识无效、活动状态或版本不符、仍在计时或恢复的时段有重叠时
+     */
     @Operation(
         summary = "恢复已作废的计划外活动",
         description = "Restores only ACTIVITY-sourced segments, each re-checked; any overlap fails the whole "
@@ -101,6 +143,15 @@ public class ExecutionController {
         return Result.success(execution.setActivityVoided(id(activityId), key, request, false));
     }
 
+    /**
+     * 作废计划外活动的执行备注。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 归属活动的基准版本
+     * @return 封装包含最新备注状态的计划外活动的成功响应
+     * @throws BusinessException 路径标识无效、活动无效、备注不存在或备注状态、版本不符时
+     */
     @Operation(summary = "作废执行备注", description = "Version of the owner (execution layer or activity).")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/void")
     public Result<UnplannedActivityVO> voidUnplannedActivityNote(
@@ -111,6 +162,15 @@ public class ExecutionController {
         return Result.success(execution.setActivityNoteVoided(id(activityId), key, request, true));
     }
 
+    /**
+     * 恢复计划外活动已作废的执行备注。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 归属活动的基准版本
+     * @return 封装包含最新备注状态的计划外活动的成功响应
+     * @throws BusinessException 路径标识无效、活动无效、备注不存在或备注状态、版本不符时
+     */
     @Operation(summary = "撤销作废执行备注", description = "Version of the owner.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/restore")
     public Result<UnplannedActivityVO> restoreUnplannedActivityNote(
@@ -121,6 +181,15 @@ public class ExecutionController {
         return Result.success(execution.setActivityNoteVoided(id(activityId), key, request, false));
     }
 
+    /**
+     * 局部修改计划项执行反馈，当前生活计划项只支持修改备注。
+     *
+     * @param planItemId 正式计划项标识
+     * @param key 客户端提交的幂等键
+     * @param request 执行层基准版本和待修改的反馈字段
+     * @return 封装写入后读回的正式计划项的成功响应
+     * @throws BusinessException 路径标识无效、计划项不存在、提交字段无效、备注已作废或版本冲突时
+     */
     @Operation(
         summary = "修改计划项执行反馈（Web）",
         description = "Estimated progress, execution position, issue, note and disposition. Future dates accept"
@@ -135,6 +204,15 @@ public class ExecutionController {
         return Result.success(planItemExecution.updateNote(id(planItemId), key, request));
     }
 
+    /**
+     * 修改计划项执行状态，可在同一事务停止该项绑定的计时。
+     *
+     * @param planItemId 正式计划项标识
+     * @param key 客户端提交的幂等键
+     * @param request 执行层基准版本、目标状态及可选的待停止计时标识
+     * @return 封装写入后读回的正式计划项的成功响应
+     * @throws BusinessException 路径标识无效、计划项不存在、版本冲突、正在计时或新状态与有效时段不一致时
+     */
     @Operation(
         summary = "修改计划项执行状态",
         description = "Status is a field of the execution layer. With a running timer on this item, "
@@ -149,6 +227,15 @@ public class ExecutionController {
         return Result.success(planItemExecution.updateStatus(id(planItemId), key, request));
     }
 
+    /**
+     * 作废计划项的执行备注。
+     *
+     * @param planItemId 正式计划项标识
+     * @param key 客户端提交的幂等键
+     * @param request 执行层基准版本
+     * @return 封装写入后读回的正式计划项的成功响应
+     * @throws BusinessException 路径标识无效、计划项或备注不存在，或备注状态、版本不符时
+     */
     @Operation(summary = "作废执行备注", description = "Version of the owner (execution layer or activity).")
     @PostMapping("/plan-items/{planItemId}/execution/note/void")
     public Result<DayPlanItemVO> voidPlanItemNote(
@@ -159,6 +246,15 @@ public class ExecutionController {
         return Result.success(planItemExecution.setNoteVoided(id(planItemId), key, request, true));
     }
 
+    /**
+     * 恢复计划项已作废的执行备注。
+     *
+     * @param planItemId 正式计划项标识
+     * @param key 客户端提交的幂等键
+     * @param request 执行层基准版本
+     * @return 封装写入后读回的正式计划项的成功响应
+     * @throws BusinessException 路径标识无效、计划项或备注不存在，或备注状态、版本不符时
+     */
     @Operation(summary = "撤销作废执行备注", description = "Version of the owner.")
     @PostMapping("/plan-items/{planItemId}/execution/note/restore")
     public Result<DayPlanItemVO> restorePlanItemNote(
@@ -169,6 +265,15 @@ public class ExecutionController {
         return Result.success(planItemExecution.setNoteVoided(id(planItemId), key, request, false));
     }
 
+    /**
+     * 以服务端时刻开始计划项计时，可同时停止绑定的旧计时。
+     *
+     * @param planItemId 正式计划项标识
+     * @param key 客户端提交的幂等键
+     * @param request 执行层基准版本、恢复执行确认及可选的待停止计时标识
+     * @return 封装新开始的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、计划项不存在、日期或状态不允许计时、版本冲突或计时绑定不匹配时
+     */
     @Operation(
         summary = "开始计划项计时",
         description = "Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the "
@@ -185,6 +290,15 @@ public class ExecutionController {
         return Result.success(execution.startPlanItemTimer(id(planItemId), key, request));
     }
 
+    /**
+     * 以服务端时刻开始活动计时，可同时停止绑定的旧计时。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 活动基准版本及可选的待停止计时标识
+     * @return 封装新开始的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、活动不存在或已作废、日期不允许计时或计时绑定不匹配时
+     */
     @Operation(
         summary = "开始计划外活动计时",
         description = "Same as startPlanItemTimer without any status change (unplanned activities have no "
@@ -199,6 +313,15 @@ public class ExecutionController {
         return Result.success(execution.startActivityTimer(id(activityId), key, request));
     }
 
+    /**
+     * 停止当前计时，使用服务端时间或提交的结束时刻。
+     *
+     * @param segmentId 执行时段标识
+     * @param key 客户端提交的幂等键
+     * @param request 时段基准版本和可选的修正结束时刻
+     * @return 封装已结束的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、计时已变化、版本不符或结束时刻无效时
+     */
     @Operation(
         summary = "停止计时或修正结束时刻",
         description = "Stops the running segment at the server time, or at endedAt (end correction). endedAt "
@@ -213,6 +336,15 @@ public class ExecutionController {
         return Result.success(execution.stopTimer(id(segmentId), key, request));
     }
 
+    /**
+     * 为计划项补录已结束的执行时段，可在同一事务更新执行状态。
+     *
+     * @param planItemId 正式计划项标识
+     * @param key 客户端提交的幂等键
+     * @param request 执行层基准版本、起止时刻和可选的状态更新
+     * @return 封装补录的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、计划项不存在、版本冲突或时段无效、重叠时
+     */
     @Operation(
         summary = "为计划项补录执行时段",
         description = "The start must belong to the plan item business date. Overlap is checked in the write "
@@ -228,6 +360,15 @@ public class ExecutionController {
         return Result.success(execution.createPlanItemSegment(id(planItemId), key, request));
     }
 
+    /**
+     * 为计划外活动补录已结束的执行时段。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 客户端提交的幂等键
+     * @param request 活动基准版本和补录的起止时刻
+     * @return 封装补录的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、活动不存在或已作废、版本冲突或时段无效、重叠时
+     */
     @Operation(summary = "为计划外活动补录执行时段", description = "Same rules as plan item backfill, without status changes.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
@@ -239,6 +380,15 @@ public class ExecutionController {
         return Result.success(execution.createActivitySegment(id(activityId), key, request));
     }
 
+    /**
+     * 修正有效且已结束的时段，重新校验起止时刻与重叠情况。
+     *
+     * @param segmentId 执行时段标识
+     * @param key 客户端提交的幂等键
+     * @param request 时段基准版本和修正后的起止时刻
+     * @return 封装修正后的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、时段不存在、已作废或仍在计时，版本冲突或新时段无效、重叠时
+     */
     @Operation(
         summary = "修改已结束的执行时段",
         description = "Only ended, valid segments; a running segment is ended through stopTimer.")
@@ -251,6 +401,15 @@ public class ExecutionController {
         return Result.success(execution.updateSegment(id(segmentId), key, request));
     }
 
+    /**
+     * 单独作废已结束的执行时段，并将其从统计和冲突检查中排除。
+     *
+     * @param segmentId 执行时段标识
+     * @param key 客户端提交的幂等键
+     * @param request 时段基准版本
+     * @return 封装变更作废状态后的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、时段状态或版本不符、归属活动已作废或恢复的时段有重叠时
+     */
     @Operation(
         summary = "作废执行时段",
         description = "void_source SELF. Voided segments are excluded from statistics and overlap checks.")
@@ -263,6 +422,15 @@ public class ExecutionController {
         return Result.success(execution.setSegmentVoided(id(segmentId), key, request, true));
     }
 
+    /**
+     * 恢复已作废的执行时段，重新校验重叠及归属活动状态。
+     *
+     * @param segmentId 执行时段标识
+     * @param key 客户端提交的幂等键
+     * @param request 时段基准版本
+     * @return 封装变更作废状态后的执行时段的成功响应
+     * @throws BusinessException 路径标识无效、时段状态或版本不符、归属活动已作废或恢复的时段有重叠时
+     */
     @Operation(
         summary = "撤销作废执行时段",
         description = "Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan "

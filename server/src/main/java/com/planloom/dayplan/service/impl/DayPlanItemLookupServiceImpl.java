@@ -19,6 +19,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 从计划项标识和计划版本快照中读取跨模块所需的计划项信息。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor

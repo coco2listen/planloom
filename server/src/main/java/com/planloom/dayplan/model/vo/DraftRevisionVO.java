@@ -9,6 +9,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
 
+/**
+ * 草稿一次修订的来源、容量与计划项快照。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record DraftRevisionVO(
     @JsonInclude(JsonInclude.Include.ALWAYS) String aiSummary,
     @Valid CapacitySnapshotVO capacity,

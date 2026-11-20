@@ -7,6 +7,12 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
+/**
+ * 按计划层基准版本修改正式计划项时段的请求。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record UpdatePlanItemDTO(

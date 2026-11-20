@@ -8,6 +8,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 
+/**
+ * 计划执行的一键反馈及提交信息。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record QuickFeedbackVO(
     @NotNull @Valid QuickFeedbackKind kind,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,

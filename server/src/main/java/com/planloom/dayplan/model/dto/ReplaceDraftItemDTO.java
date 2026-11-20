@@ -11,6 +11,12 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
+/**
+ * AI 整份草稿替换中提交的计划项，包含安排理由和已有项标识。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record ReplaceDraftItemDTO(

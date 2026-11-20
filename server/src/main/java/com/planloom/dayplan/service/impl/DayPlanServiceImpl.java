@@ -139,12 +139,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.*;
 
+/**
+ * 聚合日计划页面数据，并在事务中维护草稿修订与正式计划版本。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class DayPlanServiceImpl implements DayPlanService {
+    /**
+     * 草稿幂等记录使用的资源类型。
+     */
     private static final String DRAFT = "DRAFT";
+    /**
+     * 正式计划幂等记录使用的资源类型。
+     */
     private static final String PLAN = "DAY_PLAN";
+    /**
+     * 正式计划项幂等记录使用的资源类型。
+     */
     private static final String ITEM = "PLAN_ITEM";
     private final PlanVersionItemMapper versionRows;
     private final DraftRevisionItemMapper draftRows;
@@ -895,6 +910,12 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new DraftDiff(new DraftDiffSummaryVO(added, changed, moved, removed.size()), views, removed);
     }
 
+    /**
+     * 相对于 AI 更新前基准修订的差异汇总、当前项及移除项。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     private record DraftDiff(DraftDiffSummaryVO summary, List<DraftItemVO> items, List<DraftItemVO> removed) {
     }
 
@@ -1032,6 +1053,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         return current;
     }
 
+    /**
+     * 草稿在其业务日结束时过期，按该日期固定的日界判断。
+     */
     private boolean expired(Draft draft) {
         return !clock.instant().isBefore(days.day(LocalDate.parse(draft.getBusinessDate())).end());
     }
@@ -1111,6 +1135,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 draftView(requiredDraft(draft.getId()), false));
     }
 
+    /**
+     * 只比较本次提交的字段，并为每个冲突找出实际引发变化的修订。
+     */
     private void checkDraftFields(Draft draft, List<Revision> revisions, Item base, Item item, Item proposed,
                                   boolean time, boolean tag, boolean delete) {
         ArrayList<VersionConflictField> fields = new ArrayList<>();
@@ -1308,6 +1335,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 .findFirst().orElse(null);
     }
 
+    /**
+     * 计划项按开始时刻归入业务日，结束时刻可以跨越日界。
+     */
     private TimeRange resolve(TimeRangeDTO input, Day day) {
         LocalDateTimeDTO startTime = input.start();
         LocalDateTimeDTO endTime = input.end();

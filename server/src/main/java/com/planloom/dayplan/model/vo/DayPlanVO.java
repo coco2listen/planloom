@@ -8,6 +8,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
+/**
+ * 日计划页所需的业务日、作息、正式计划和执行情况聚合数据。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record DayPlanVO(
     @NotNull @Valid BusinessDayVO day,
     @Valid DraftSummaryVO draftSummary,

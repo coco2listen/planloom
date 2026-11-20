@@ -8,6 +8,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * 草稿某个历史修订中计划项的完整内容。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record DraftRevisionItemVO(
     @NotNull @Valid ActivityTagRefVO activityTag,
     @JsonInclude(JsonInclude.Include.ALWAYS) String aiReason,
