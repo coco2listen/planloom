@@ -1,9 +1,9 @@
 package com.planloom.settings.service;
 
-import com.planloom.generated.model.BusinessDayChangePreviewVO;
-import com.planloom.generated.model.BusinessDaySettingsVO;
-import com.planloom.generated.model.PreviewBusinessDayChangeDTO;
-import com.planloom.generated.model.UpdateBusinessDaySettingsDTO;
+import com.planloom.settings.model.dto.PreviewBusinessDayChangeDTO;
+import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
+import com.planloom.settings.model.vo.BusinessDayChangePreviewVO;
+import com.planloom.settings.model.vo.BusinessDaySettingsVO;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;

@@ -1,12 +1,12 @@
 package com.planloom.setup.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.generated.model.PlanningSpaceVO;
-import com.planloom.generated.model.SetupLocationCheckVO;
-import com.planloom.generated.model.SetupLocationDTO;
-import com.planloom.generated.model.SetupStateVO;
-import com.planloom.generated.model.StartSetupDTO;
-import com.planloom.generated.model.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.model.dto.SetupLocationDTO;
+import com.planloom.setup.model.dto.StartSetupDTO;
+import com.planloom.setup.model.dto.UseExistingPlanningSpaceDTO;
+import com.planloom.setup.model.vo.PlanningSpaceVO;
+import com.planloom.setup.model.vo.SetupLocationCheckVO;
+import com.planloom.setup.model.vo.SetupStateVO;
 import com.planloom.setup.service.SetupService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +36,7 @@ public class SetupController {
     )
     public Result<SetupLocationCheckVO> checkSetupLocation(
             @Valid @RequestBody SetupLocationDTO request) {
-        return Result.success(setup.check(request.getLocation()));
+        return Result.success(setup.check(request.location()));
     }
 
     @RequestMapping(
@@ -58,7 +58,7 @@ public class SetupController {
     )
     public Result<SetupStateVO> resumeSetup(
             @Valid @RequestBody SetupLocationDTO request) {
-        return Result.success(setup.resume(request.getLocation()));
+        return Result.success(setup.resume(request.location()));
     }
 
     @RequestMapping(

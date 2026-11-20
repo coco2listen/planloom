@@ -4,8 +4,9 @@ import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.audit.service.AuditService;
+import com.planloom.dayplan.mapper.DayPlanMapper;
 import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.DraftChanged;
 import com.planloom.common.exception.FieldValue;
@@ -15,7 +16,6 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.exception.VersionConflictField;
-import com.planloom.dayplan.mapper.DayPlanMapper;
 import com.planloom.dayplan.mapper.DayPlanMapper.Item;
 import com.planloom.dayplan.mapper.DayPlanMapper.Revision;
 import com.planloom.dayplan.mapper.DraftMapper;
@@ -34,8 +34,10 @@ import com.planloom.dayplan.model.entity.PlanVersionItem;
 import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.generated.model.*;
-import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.schedule.service.ScheduleService;
+import com.planloom.settings.model.enums.DayRelation;
+import com.planloom.settings.model.vo.BusinessDayVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Clock;
 import java.time.Duration;
@@ -87,7 +89,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Override
     public DayPlanVO dayPlan(LocalDate date, boolean mcp) {
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
-        BusinessDayVO day = days.businessDay(date).scheduleConfigured(effective.getConfigured());
+        BusinessDayVO day = days.businessDay(date);
         DayPlan plan = mapper.plan(date.toString());
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
@@ -111,19 +113,20 @@ public class DayPlanServiceImpl implements DayPlanService {
                 counts.getOrDefault(ExecutionStatus.INCOMPLETE, 0),
                 views.size(),
                 views.size());
+        com.planloom.generated.model.BusinessDayVO responseDay = generatedBusinessDay(day, effective.getConfigured());
         if (mcp) {
-            day.allowedActions(List.of()).blockedActions(List.of());
-        } else if (plan != null && !day.getPlanLayerFrozen()
-                && !day.getAllowedActions().contains(DayAction.CREATE_PLAN_ITEM)) {
-            day.addAllowedActionsItem(DayAction.CREATE_PLAN_ITEM);
-            day.blockedActions(day.getBlockedActions().stream()
+            responseDay.allowedActions(List.of()).blockedActions(List.of());
+        } else if (plan != null && !responseDay.getPlanLayerFrozen()
+                && !responseDay.getAllowedActions().contains(DayAction.CREATE_PLAN_ITEM)) {
+            responseDay.addAllowedActionsItem(DayAction.CREATE_PLAN_ITEM);
+            responseDay.blockedActions(responseDay.getBlockedActions().stream()
                     .filter(action -> action.getAction() != DayAction.CREATE_PLAN_ITEM).toList());
         }
         List<ScheduleTrackSegmentVO> track = effective.getSlots().stream().map(slot -> new ScheduleTrackSegmentVO()
                 .activityTag(slot.getActivityTag()).timeRange(slot.getTimeRange())
                 .activityName(slot.getActivityName().orElse(null)).fixedOccupation(slot.getFixedOccupied())).toList();
         DayPlanVO view = new DayPlanVO(
-                day,
+                responseDay,
                 track,
                 views,
                 execution.unplannedActivities(date, days.today(), mcp),
@@ -925,6 +928,20 @@ public class DayPlanServiceImpl implements DayPlanService {
                 actions);
     }
 
+    // 日计划响应模型迁移后直接使用 settings 的 BusinessDayVO。
+    private static com.planloom.generated.model.BusinessDayVO generatedBusinessDay(BusinessDayVO day,
+            boolean scheduleConfigured) {
+        List<DayBlockedActionVO> blocked = day.blockedActions().stream()
+                .map(action -> new DayBlockedActionVO(DayAction.valueOf(action.action().name()),
+                        DayBlockReason.valueOf(action.reason().name())))
+                .toList();
+        List<DayAction> allowed = new ArrayList<>(day.allowedActions().stream()
+                .map(action -> DayAction.valueOf(action.name())).toList());
+        return new com.planloom.generated.model.BusinessDayVO(day.businessDate(), day.startAt(), day.endAt(), day.zoneId(),
+                com.planloom.generated.model.DayRelation.valueOf(day.relation().name()),
+                day.planLayerFrozen(), scheduleConfigured, allowed, blocked);
+    }
+
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
                                    Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, boolean mcp) {
         Instant now = clock.instant();
@@ -939,7 +956,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         ArrayList<PlanItemBlockedActionVO> blocked = new ArrayList<>();
         if (!mcp) {
             allowed.add(PlanItemAction.EDIT_NOTE);
-            if (day.getPlanLayerFrozen()) {
+            if (day.planLayerFrozen()) {
                 blocked.add(new PlanItemBlockedActionVO(PlanItemAction.EDIT_TIME_RANGE, PlanItemBlockReason.PLAN_LAYER_FROZEN));
                 blocked.add(new PlanItemBlockedActionVO(PlanItemAction.DELETE, PlanItemBlockReason.PLAN_LAYER_FROZEN));
             } else {
@@ -952,7 +969,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                             .facts(facts));
                 }
             }
-            if (day.getRelation() == DayRelation.FUTURE) {
+            if (day.relation() == DayRelation.FUTURE) {
                 for (PlanItemAction action : List.of(
                         PlanItemAction.START_TIMER,
                         PlanItemAction.ADD_SEGMENT,
@@ -964,7 +981,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 allowed.add(PlanItemAction.CHANGE_STATUS);
                 if (running.isPresent()) {
                     allowed.add(PlanItemAction.STOP_TIMER);
-                } else if (day.getRelation() == DayRelation.TODAY) {
+                } else if (day.relation() == DayRelation.TODAY) {
                     ExecutionStatus status = state.getStatus();
                     if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
                         blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, PlanItemBlockReason.EXECUTION_NOT_RESUMED));
@@ -1295,8 +1312,10 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private TimeRange resolve(TimeRangeDTO input, Day day) {
-        Instant start = days.resolve(input.getStart(), day.zone());
-        Instant end = days.resolve(input.getEnd(), day.zone());
+        LocalDateTimeDTO startTime = input.getStart();
+        LocalDateTimeDTO endTime = input.getEnd();
+        Instant start = days.resolve(startTime.getLocal(), startTime.getOffsetMinutes().orElse(null), day.zone());
+        Instant end = days.resolve(endTime.getLocal(), endTime.getOffsetMinutes().orElse(null), day.zone());
         if (!start.isBefore(end) || java.time.Duration.between(start, end).toMinutes() > Integer.MAX_VALUE) {
             throw error(HttpStatus.UNPROCESSABLE_ENTITY, INVALID_LOCAL_TIME, "计划时段的起止范围无效");
         }

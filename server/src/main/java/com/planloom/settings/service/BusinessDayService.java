@@ -1,7 +1,6 @@
 package com.planloom.settings.service;
 
-import com.planloom.generated.model.BusinessDayVO;
-import com.planloom.generated.model.LocalDateTimeDTO;
+import com.planloom.settings.model.vo.BusinessDayVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -22,5 +21,5 @@ public interface BusinessDayService {
     public void markPublished(LocalDate date, Instant now);
     public BusinessDayVO businessDay(LocalDate date);
     public BusinessDayVO freeze(LocalDate date);
-    public Instant resolve(LocalDateTimeDTO local, ZoneId zone);
+    public Instant resolve(String local, Integer offsetMinutes, ZoneId zone);
 }

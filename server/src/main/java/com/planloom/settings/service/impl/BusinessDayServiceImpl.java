@@ -3,18 +3,17 @@ package com.planloom.settings.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.generated.model.BusinessDayVO;
-import com.planloom.generated.model.DayAction;
-import com.planloom.generated.model.DayBlockReason;
-import com.planloom.generated.model.DayBlockedActionVO;
-import com.planloom.generated.model.DayRelation;
-import com.planloom.generated.model.LocalDateTimeDTO;
 import com.planloom.schedule.mapper.WeekTemplateVersionMapper;
 import com.planloom.schedule.model.entity.WeekTemplateVersion;
 import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
 import com.planloom.settings.model.entity.BusinessDay;
 import com.planloom.settings.model.entity.DayBoundarySetting;
+import com.planloom.settings.model.enums.DayAction;
+import com.planloom.settings.model.enums.DayBlockReason;
+import com.planloom.settings.model.enums.DayRelation;
+import com.planloom.settings.model.vo.BusinessDayVO;
+import com.planloom.settings.model.vo.DayBlockedActionVO;
 import com.planloom.settings.service.BusinessDayService;
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -161,13 +160,12 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     @Override
-    public Instant resolve(LocalDateTimeDTO local, ZoneId zone) {
+    public Instant resolve(String local, Integer offsetMinutes, ZoneId zone) {
         try {
-            LocalDateTime dateTime = LocalDateTime.parse(local.getLocal());
+            LocalDateTime dateTime = LocalDateTime.parse(local);
             List<ZoneOffset> offsets = zone.getRules().getValidOffsets(dateTime);
-            Integer minutes = local.getOffsetMinutes().orElse(null);
-            ZoneOffset offset = minutes == null ? (offsets.isEmpty() ? null : offsets.getFirst())
-                    : ZoneOffset.ofTotalSeconds(minutes * 60);
+            ZoneOffset offset = offsetMinutes == null ? (offsets.isEmpty() ? null : offsets.getFirst())
+                    : ZoneOffset.ofTotalSeconds(offsetMinutes * 60);
             if (offset != null && offsets.contains(offset)) {
                 return dateTime.toInstant(offset);
             }
@@ -196,16 +194,16 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             allowed.add(DayAction.CREATE_PLAN_ITEM);
         }
         return new BusinessDayVO(
+                allowed,
+                blocked,
                 day.date(),
-                day.start().atZone(day.zone()).toOffsetDateTime(),
                 day.end().atZone(day.zone()).toOffsetDateTime(),
-                day.zone().getId(),
-                relation,
                 relation == DayRelation.PAST,
+                relation,
                 versions.exists(Wrappers.<WeekTemplateVersion>query()
                         .le("effective_from_date", day.date().toString())),
-                allowed,
-                blocked);
+                day.start().atZone(day.zone()).toOffsetDateTime(),
+                day.zone().getId());
     }
 
     private Day insert(Day day) {

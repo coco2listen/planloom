@@ -1,11 +1,11 @@
 package com.planloom.common.exception;
 
-import com.planloom.generated.model.BusinessDayChangeBlockReason;
-import com.planloom.generated.model.BusinessDayConfigVO;
 import com.planloom.generated.model.CoverageIssueVO;
 import com.planloom.generated.model.ExecutionFact;
 import com.planloom.generated.model.SchedulingConflictVO;
-import com.planloom.generated.model.SetupLocationCheckVO;
+import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
+import com.planloom.settings.model.vo.BusinessDayConfigVO;
+import com.planloom.setup.model.vo.SetupLocationCheckVO;
 import java.net.URI;
 import java.util.List;
 import lombok.Getter;
