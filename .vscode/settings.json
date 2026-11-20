@@ -6,8 +6,8 @@
     "**/META-INF/maven/**",
     "**/.scratch/planloom-clarify/assets/**"
   ],
-  "files.watcherExclude": {
-    "**/.scratch/planloom-clarify/assets/**": true
-  },
-  "java.compile.nullAnalysis.mode": "automatic"
+  "java.compile.nullAnalysis.mode": "automatic",
+  "java.format.settings.url": "server/.mvn/eclipse-codestyle.xml",
+  "java.format.settings.profile": "P3C-CodeStyle",
+  "java.settings.url": ".vscode/java.prefs"
 }
