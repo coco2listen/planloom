@@ -2,6 +2,7 @@ package com.planloom.schedule.controller;
 
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.result.Result;
+import com.planloom.config.McpTool;
 import com.planloom.generated.model.*;
 import com.planloom.schedule.service.ScheduleService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,6 +37,7 @@ public class ScheduleController {
         return Result.success(schedule.page(date));
     }
 
+    @McpTool("get_effective_schedule")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/schedule/effective",
@@ -68,6 +70,7 @@ public class ScheduleController {
         return Result.success(schedule.version(id));
     }
 
+    @McpTool("list_activity_tags")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/activity-tags",

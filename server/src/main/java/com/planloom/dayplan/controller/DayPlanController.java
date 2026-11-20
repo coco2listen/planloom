@@ -3,6 +3,7 @@ package com.planloom.dayplan.controller;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
+import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.generated.model.*;
@@ -30,6 +31,7 @@ public class DayPlanController {
     private final DayPlanService service;
     private final HttpServletRequest request;
 
+    @McpTool("get_day_plan")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/days/{businessDate}",
@@ -40,6 +42,7 @@ public class DayPlanController {
         return Result.success(service.dayPlan(date, mcp()));
     }
 
+    @McpTool("get_draft")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/days/{businessDate}/draft",
@@ -50,6 +53,7 @@ public class DayPlanController {
         return Result.success(service.draft(date, mcp()));
     }
 
+    @McpTool("list_draft_revisions")
     @RequestMapping(
         method = RequestMethod.GET,
         value = "/api/days/{businessDate}/draft-revisions",
@@ -76,6 +80,7 @@ public class DayPlanController {
         return Result.success(service.planHistory(date, before, limit));
     }
 
+    @McpTool(value = "replace_draft", mcpOnly = true)
     @RequestMapping(
         method = RequestMethod.PUT,
         value = "/api/days/{businessDate}/draft",

@@ -119,6 +119,14 @@ class SetupContractTest {
         observeProblem("missing query", missingQuery, observations);
         observeProblem("missing header", missingKey, observations);
 
+        String bearer = "Bearer " + Files.readString(directory.resolve("home/mcp-token")).strip();
+        MvcResult mcpDenied = perform(get("/api/planning-space").header("Authorization", bearer));
+        observations.add("mcp denied: " + mcpDenied.getResponse().getStatus() + " "
+                + mcpDenied.getResponse().getContentType() + " " + body(mcpDenied).path("code").asString());
+        MvcResult mcpAllowed = perform(get("/api/settings/business-day").header("Authorization", bearer));
+        observations.add("mcp allowed: " + mcpAllowed.getResponse().getStatus() + " "
+                + mcpAllowed.getResponse().getContentType() + " " + body(mcpAllowed).path("code").asString());
+
         observeProblem("later slice route", perform(get("/api/settings/runtime")), observations);
 
         try (InputStream expectation = new ClassPathResource("expect/setup-contract.snap").getInputStream()) {
