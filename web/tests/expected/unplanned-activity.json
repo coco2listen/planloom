@@ -1,0 +1,124 @@
+{
+  "process": {
+    "initialized": true,
+    "samePid": true
+  },
+  "initial": {
+    "status": 201,
+    "activity": {
+      "name": "临时工作",
+      "actualSeconds": null,
+      "voided": false,
+      "note": null,
+      "segments": []
+    }
+  },
+  "timer": {
+    "start": 201,
+    "stop": 200,
+    "activity": {
+      "name": "临时工作",
+      "actualSeconds": 300,
+      "voided": false,
+      "note": null,
+      "segments": [
+        {
+          "start": "2026-11-19T04:00:00.000Z",
+          "end": "2026-11-19T04:05:00.000Z",
+          "voidSource": null
+        }
+      ]
+    }
+  },
+  "conflicts": {
+    "running": {
+      "status": 409,
+      "code": "SEGMENT_OVERLAP",
+      "states": [
+        "RUNNING"
+      ]
+    },
+    "preserved": {
+      "name": "临时会议",
+      "start": "2026-11-19T12:02",
+      "end": "2026-11-19T12:12"
+    },
+    "ended": {
+      "status": 409,
+      "code": "SEGMENT_OVERLAP",
+      "states": [
+        "ENDED"
+      ]
+    }
+  },
+  "adjacent": {
+    "status": 201,
+    "activity": {
+      "name": "临时会议",
+      "actualSeconds": 420,
+      "voided": false,
+      "note": {
+        "text": "核对会议事项",
+        "voided": false
+      },
+      "segments": [
+        {
+          "start": "2026-11-19T04:05:00.000Z",
+          "end": "2026-11-19T04:12:00.000Z",
+          "voidSource": null
+        }
+      ]
+    }
+  },
+  "voided": {
+    "status": 200,
+    "activity": {
+      "name": "临时会议",
+      "actualSeconds": null,
+      "voided": true,
+      "note": {
+        "text": "核对会议事项",
+        "voided": false
+      },
+      "segments": [
+        {
+          "start": "2026-11-19T04:05:00.000Z",
+          "end": "2026-11-19T04:12:00.000Z",
+          "voidSource": "ACTIVITY"
+        }
+      ]
+    }
+  },
+  "restored": {
+    "status": 200,
+    "sameIdentity": true,
+    "activity": {
+      "name": "临时会议",
+      "actualSeconds": 420,
+      "voided": false,
+      "note": {
+        "text": "核对会议事项",
+        "voided": false
+      },
+      "segments": [
+        {
+          "start": "2026-11-19T04:05:00.000Z",
+          "end": "2026-11-19T04:12:00.000Z",
+          "voidSource": null
+        }
+      ]
+    }
+  },
+  "notes": {
+    "voidStatus": 200,
+    "voided": {
+      "text": "核对会议事项",
+      "voided": true
+    },
+    "restoreStatus": 200,
+    "restored": {
+      "text": "核对会议事项",
+      "voided": false
+    }
+  }
+}

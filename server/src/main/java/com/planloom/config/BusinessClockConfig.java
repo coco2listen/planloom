@@ -1,0 +1,139 @@
+package com.planloom.config;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Set;
+import java.util.function.Supplier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@Configuration(proxyBeanMethods = false)
+public class BusinessClockConfig {
+    private static final String SAMPLE = BusinessClockConfig.class.getName() + ".sample";
+
+    @Bean
+    Clock businessClock(LocalEnvironment local, Environment environment, ObjectMapper json) {
+        var clockFile = local.home().resolve("test-clock.json");
+        boolean isolatedTest = local.isolated() && environment.acceptsProfiles(Profiles.of("test"));
+        if (!isolatedTest && Files.exists(clockFile)) {
+            throw new IllegalStateException("test-clock.json requires the isolated test profile");
+        }
+        var system = Clock.systemUTC();
+        Supplier<Instant> source = isolatedTest ? new FileClock(clockFile, json, system) : system::instant;
+        return new RequestClock(source, ZoneOffset.UTC);
+    }
+
+    @Bean
+    WebMvcConfigurer sampleBusinessTime(Clock clock) {
+        return new WebMvcConfigurer() {
+            @Override
+            public void addInterceptors(InterceptorRegistry registry) {
+                registry.addInterceptor(new HandlerInterceptor() {
+                    @Override
+                    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+                        clock.instant();
+                        return true;
+                    }
+                }).addPathPatterns("/api/**").excludePathPatterns("/api/health");
+            }
+        };
+    }
+
+    private static final class RequestClock extends Clock {
+        private final Supplier<Instant> source;
+        private final ZoneId zone;
+
+        private RequestClock(Supplier<Instant> source, ZoneId zone) {
+            this.source = source;
+            this.zone = zone;
+        }
+
+        @Override public ZoneId getZone() { return zone; }
+        @Override public Clock withZone(ZoneId zone) { return new RequestClock(source, zone); }
+
+        @Override
+        public Instant instant() {
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+                var request = attributes.getRequest();
+                if (request.getAttribute(SAMPLE) instanceof Instant instant) {
+                    return instant;
+                }
+                Instant instant = source.get();
+                request.setAttribute(SAMPLE, instant);
+                return instant;
+            }
+            return source.get();
+        }
+    }
+
+    private static final class FileClock implements Supplier<Instant> {
+        private final Path path;
+        private final ObjectMapper json;
+        private final Clock system;
+        private JsonNode configuration;
+        private Instant anchor;
+        private long anchorTick;
+        private boolean running;
+
+        private FileClock(Path path, ObjectMapper json, Clock system) {
+            this.path = path;
+            this.json = json;
+            this.system = system;
+        }
+
+        @Override
+        public synchronized Instant get() {
+            try {
+                if (Files.notExists(path) && configuration == null) {
+                    return system.instant();
+                }
+                JsonNode next = json.readTree(Files.readString(path));
+                long tick = System.nanoTime();
+                if (next.equals(configuration)) {
+                    return effective(tick);
+                }
+                String mode = next.path("mode").asText();
+                String key = switch (mode) {
+                    case "FIXED" -> "instant";
+                    case "RUNNING" -> "from";
+                    default -> throw new IllegalArgumentException("Invalid test clock mode");
+                };
+                if (!next.isObject() || !next.propertyNames().equals(Set.of("mode", key))
+                        || !next.path(key).isString()) {
+                    throw new IllegalArgumentException("Invalid test clock file");
+                }
+                Instant proposed = Instant.parse(next.path(key).asText());
+                if (configuration != null && proposed.isBefore(effective(tick))) {
+                    throw new IllegalArgumentException("Test clock cannot move backwards");
+                }
+                configuration = next;
+                anchor = proposed;
+                anchorTick = tick;
+                running = mode.equals("RUNNING");
+                return anchor;
+            } catch (IOException | RuntimeException failure) {
+                throw new IllegalStateException("Cannot read business test clock", failure);
+            }
+        }
+
+        private Instant effective(long tick) {
+            return running ? anchor.plusNanos(tick - anchorTick) : anchor;
+        }
+    }
+}

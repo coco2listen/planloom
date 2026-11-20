@@ -1,0 +1,191 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import * as api from '../../../api/generated/endpoints';
+import type { DraftChangeKind, DraftItemField, DraftItemVO } from '../../../api/generated/model';
+import { DayDialog, errorMessage, RangeFields, readRange, requestOptions, TagField, type DayForm } from '../components/DayDialog';
+import { DaySidebar } from '../components/DaySidebar';
+import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
+import { SchedulingConflicts } from '../components/SchedulingConflicts';
+import { useDay } from '../hooks/useDay';
+
+const changeLabels: Record<DraftChangeKind, string> = {
+  ADDED: '新增', REMOVED: '删除', MOVED: '移动', FIELD_CHANGED: '字段变化',
+};
+const fieldLabels: Record<DraftItemField, string> = {
+  TIME_RANGE: '时段', KIND: '类型', TASK: '关联任务', REVIEW: '关联复习', ACTIVITY_TAG: '活动标签',
+};
+
+export function DayDraftPage({ date }: { date: string }) {
+  const { plan, tags, refresh } = useDay(date);
+  const draftRead = api.useGetDraft(date, {
+    query: { select: (response) => response.data.data },
+  });
+  const [showHistory, setShowHistory] = useState(false);
+  const history = api.useListDraftRevisions(date, undefined, {
+    query: { select: (response) => response.data.data, enabled: showHistory || draftRead.data === null },
+  });
+  const navigate = useNavigate();
+  const [form, setForm] = useState<DayForm>();
+  const [activeId, setActiveId] = useState<string>();
+  const [showDiff, setShowDiff] = useState(true);
+  const [showReasons, setShowReasons] = useState(false);
+  const day = plan.data?.day;
+  const draft = draftRead.data;
+
+  if (!day) return <div className="day-page page-frame">
+    {plan.error ? <div role="alert">{errorMessage(plan.error)} <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>
+      : <p role="status">正在读取日计划…</p>}
+  </div>;
+  const zone = day.zoneId;
+  const lifeTags = (tags.data ?? []).filter((tag) => tag.category === 'LIFE' && tag.includeInPlan && !tag.disabledAt);
+  const close = () => setForm(undefined);
+  const returnToPlan = () => void navigate({ to: '/day/$date', params: { date } });
+
+  function select(id: string) {
+    setActiveId(id);
+    document.getElementById(`draft-${id}`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function edit(item?: DraftItemVO) {
+    if (!draft) return;
+    let baseDraftVersion = draft.draftVersion;
+    setForm({
+      title: item ? '修改草稿计划项' : '新增计划项', submitLabel: '保存',
+      content: <>
+        <TagField tags={lifeTags} value={item?.activityTag.activityTagId} />
+        <RangeFields start={item ? formatLocal(item.timeRange.startAt, zone) : undefined}
+          end={item ? formatLocal(item.timeRange.endAt, zone) : undefined} />
+      </>,
+      submit: (data, key) => {
+        const activityTagId = String(data.get('activityTagId'));
+        const timeRange = readRange(data, item?.timeRange, zone);
+        if (!item) return api.createDraftItem(draft.draftId, { baseDraftVersion, kind: 'LIFE', activityTagId, timeRange }, requestOptions(key));
+        const changedTag = activityTagId !== item.activityTag.activityTagId;
+        const changedTime = timeRange.start.local !== formatLocal(item.timeRange.startAt, zone)
+          || timeRange.end.local !== formatLocal(item.timeRange.endAt, zone);
+        return api.updateDraftItem(draft.draftId, item.planItemId, {
+          baseDraftVersion, ...(changedTag ? { activityTagId } : {}), ...(changedTime ? { timeRange } : {}),
+        }, requestOptions(key));
+      },
+      resolveConflict: async (problem) => {
+        await refresh();
+        if (!problem.versionConflict) return false;
+        baseDraftVersion = problem.versionConflict.currentVersion;
+        return true;
+      },
+    });
+  }
+
+  function decide(publish: boolean) {
+    if (!draft) return;
+    const baseDraftVersion = draft.draftVersion;
+    setForm({
+      title: publish ? '发布为正式计划' : '拒绝草稿',
+      submitLabel: publish ? '确认发布' : '确认拒绝', danger: !publish,
+      content: publish ? <p>将 {date} 的草稿发布为正式计划。</p>
+        : <label>拒绝原因（选填）<textarea name="reason" maxLength={1000} /></label>,
+      submit: (data, key) => publish ? api.publishDraft(draft.draftId, { baseDraftVersion }, requestOptions(key))
+        : api.rejectDraft(draft.draftId, { baseDraftVersion, reason: String(data.get('reason') ?? '').trim() || null }, requestOptions(key)),
+      afterSave: returnToPlan,
+    });
+  }
+
+  const publishBlock = draft?.blockedActions.find((entry) => entry.action === 'PUBLISH')?.reason;
+  const publishHint = publishBlock === 'EXPIRED' ? '草稿已过期'
+    : publishBlock === 'SCHEDULE_NOT_CONFIGURED' ? '配置作息后才能发布'
+      : publishBlock === 'UNRESOLVED_CONFLICTS' ? '解决排程冲突后才能发布'
+        : undefined;
+  return <div className="day-page page-frame">
+    <DateBar day={day} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
+      summary={draft ? <>
+        {draft.latestAiRevision && <>AI 更新于 {formatLocal(draft.latestAiRevision.revisionAt, zone).replace('T', ' ')}
+          {draft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'} · </>}
+        共 {draft.items.length} 项 · 草稿版本 {draft.draftVersion}
+      </> : '草稿历史'}
+      controls={<>
+        <Link to="/day/$date" params={{ date }} className="button-secondary">返回日计划</Link>
+        {draft && <>
+          <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError}
+            onClick={() => decide(false)}>拒绝草稿</button>
+          <button type="button" className="button-primary" title={publishHint}
+            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError} onClick={() => decide(true)}>发布草稿</button>
+        </>}
+      </>} />
+    {draftRead.error && <div role="alert" className="day-alert">{errorMessage(draftRead.error)}
+      <button type="button" onClick={() => void draftRead.refetch()}>重新读取</button></div>}
+    {draftRead.isPending && <p role="status">正在读取草稿…</p>}
+    {draft === null && <p className="muted">此业务日期没有待审核草稿。</p>}
+    {draft && <div className="day-grid">
+      <Timeline day={day} slots={plan.data?.scheduleTrack ?? []} items={draft.items} activeId={activeId} select={select} />
+      <div className="day-main">
+        <section className="panel">
+          <div className="day-panel-title">
+            <div className="day-actions"><h2>计划项</h2>
+              <button type="button" aria-expanded={showReasons} onClick={() => setShowReasons((value) => !value)}>逐项安排理由</button>
+              {draft.diffSummary && <label><input type="checkbox" checked={showDiff} onChange={(event) => setShowDiff(event.currentTarget.checked)} /> 显示差异</label>}
+            </div>
+            <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('CREATE_ITEM') || !lifeTags.length || draftRead.isError}
+              onClick={() => edit()}>新增计划项</button>
+          </div>
+          {showDiff && draft.diffSummary && <p className="muted day-caption">
+            与 AI 更新前相比 · 新增 {draft.diffSummary.added} · 删除 {draft.diffSummary.removed} · 移动 {draft.diffSummary.moved} · 字段变化 {draft.diffSummary.fieldChanged}
+          </p>}
+          <div className="day-item-list">
+            {[...draft.items.map((item) => ({ item, removed: false })), ...(showDiff ? (draft.removedItems ?? []).map((item) => ({ item, removed: true })) : [])].map(({ item, removed }) => <article
+              className="day-item" id={`draft-${item.planItemId}`} key={item.planItemId} data-selected={activeId === item.planItemId}
+              data-tone={(item.activityTag.builtinCode ?? item.activityTag.colorKey)?.toLowerCase()} data-removed={removed}>
+              <div>{displayRange(item.timeRange, zone)}<small>{displayDuration(item.plannedMinutes * 60)}</small></div>
+              <div>
+                <button type="button" className="day-item-title" onClick={() => select(item.planItemId)}>{item.title}</button>
+                <small>{item.activityTag.name}</small>
+                {showReasons && item.aiReason && <p>{item.aiReason}</p>}
+                {showDiff && item.changes?.map((change, index) => <small key={index}>
+                  {changeLabels[change.kind]} {change.field && fieldLabels[change.field]} · {change.sources.map((source) => source === 'WEB' ? 'Web' : source).join('、')}
+                  {change.baselineTimeRange && ` · 原时段 ${displayRange(change.baselineTimeRange, zone)}`}
+                </small>)}
+              </div>
+              {!removed && <div className="day-actions">
+                {item.kind === 'LIFE' && item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
+                  disabled={draftRead.isError} onClick={() => edit(item)}>修改</button>}
+                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} disabled={draftRead.isError} onClick={() => setForm({
+                  title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
+                  submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
+                    { baseDraftVersion: draft.draftVersion }, requestOptions(key)),
+                })}>删除</button>}
+              </div>}
+            </article>)}
+            {!draft.items.length && <p className="muted">草稿还没有计划项。</p>}
+          </div>
+        </section>
+      </div>
+      <DaySidebar className="day-sidebar">
+        {(publishHint || draft.schedulingConflicts.length > 0) && <section className="panel stack">
+          <h2>排程冲突</h2>
+          {publishHint && <p className="muted">{publishHint}</p>}
+          <SchedulingConflicts conflicts={draft.schedulingConflicts} zone={zone} select={select} />
+        </section>}
+        {draft.aiRationale && <section className="panel stack">
+          <h2>AI 取舍理由</h2>
+          <p>{draft.aiRationale.summary}</p>
+          {draft.aiRationale.capacity && <dl>
+            <dt>容量（AI 更新时）</dt>
+            <dd>可分配 {draft.aiRationale.capacity.allocatableMinutes == null ? '未配置' : `${draft.aiRationale.capacity.allocatableMinutes} 分钟`}</dd>
+            <dd>已安排 {draft.aiRationale.capacity.scheduledMinutes} 分钟</dd>
+            <dd>剩余 {draft.aiRationale.capacity.remainingMinutes == null ? '未配置' : `${draft.aiRationale.capacity.remainingMinutes} 分钟`}</dd>
+          </dl>}
+        </section>}
+      </DaySidebar>
+    </div>}
+    <details className="panel" open={draft === null || undefined} onToggle={(event) => setShowHistory(event.currentTarget.open)}>
+      <summary>草稿修订历史</summary>
+      {history.error && <p role="alert">{errorMessage(history.error)} <button type="button" onClick={() => void history.refetch()}>重新读取</button></p>}
+      {history.data?.items.length === 0 && <p className="muted">没有草稿修订。</p>}
+      {history.data?.items.map((entry) => <section className="day-history-entry" key={entry.draft.draftId}>
+        <h3>草稿 · {entry.draft.status === 'PUBLISHED' ? '已发布' : entry.draft.status === 'REJECTED' ? '已拒绝' : entry.draft.expired ? '已过期' : '待审核'}</h3>
+        {entry.draft.rejectedReason && <p>{entry.draft.rejectedReason}</p>}
+        {entry.revisions.map((revision, index) => <p key={index}>第 {revision.revisionNo} 版 · {revision.change.clientLabel ?? revision.change.channel}</p>)}
+      </section>)}
+    </details>
+    {form && <DayDialog action={form} close={close} refresh={refresh} zone={zone} />}
+  </div>;
+}

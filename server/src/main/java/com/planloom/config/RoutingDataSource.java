@@ -1,0 +1,79 @@
+package com.planloom.config;
+
+import com.planloom.common.exception.BusinessException;
+import com.planloom.generated.model.ProblemCode;
+import com.zaxxer.hikari.HikariDataSource;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+public class RoutingDataSource extends AbstractRoutingDataSource implements AutoCloseable {
+    static final ThreadLocal<Boolean> BEGIN_READ_ONLY = new ThreadLocal<>();
+    private volatile HikariDataSource readPool;
+    private HikariDataSource writePool;
+    private Path databasePath;
+
+    public RoutingDataSource() {
+        setTargetDataSources(Map.of());
+        setLenientFallback(false);
+    }
+
+    @Override
+    protected Object determineCurrentLookupKey() {
+        if (!isReady()) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
+        }
+        if (!Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "规划空间数据库不可用");
+        }
+        Boolean hint = BEGIN_READ_ONLY.get();
+        return hint == null ? TransactionSynchronizationManager.isCurrentTransactionReadOnly() : hint;
+    }
+
+    public synchronized void activate(Path database, HikariDataSource read, HikariDataSource write) {
+        if (isReady()) {
+            throw new IllegalStateException("Data source already active");
+        }
+        setTargetDataSources(Map.of(true, read, false, write));
+        afterPropertiesSet();
+        databasePath = database;
+        writePool = write;
+        readPool = read;
+    }
+
+    public boolean isReady() {
+        return readPool != null;
+    }
+
+    public boolean healthy() {
+        var read = readPool;
+        if (read == null) {
+            return true;
+        }
+        if (!Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        try (var connection = read.getConnection(); var statement = connection.createStatement()) {
+            statement.setQueryTimeout(1);
+            try (var result = statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
+                return result.next();
+            }
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (isReady()) {
+            readPool.close();
+            writePool.close();
+            readPool = null;
+        }
+    }
+}

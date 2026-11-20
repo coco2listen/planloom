@@ -1,0 +1,479 @@
+package com.planloom.setup.service.impl;
+
+import com.planloom.common.exception.BusinessException;
+import com.planloom.config.LocalEnvironment;
+import com.planloom.config.RoutingDataSource;
+import com.planloom.generated.model.*;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
+
+@Service
+public class SetupServiceImpl implements com.planloom.setup.service.SetupService {
+    private static final List<SetupStep> CREATE_STEPS = List.of(SetupStep.CHECK_LOCATION,
+            SetupStep.CREATE_SPACE, SetupStep.MIGRATE_SCHEMA, SetupStep.WRITE_INITIAL_CONFIG);
+    private static final String ATTEMPT_FILE = "planloom-setup.json";
+    private static final Path USER_HOME = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
+
+    private final LocalEnvironment environment;
+    private final RoutingDataSource routing;
+    private final WorkspaceDatabase database;
+    private final JsonMapper json;
+    private final Clock clock;
+    private final java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
+    private Attempt attempt;
+    private SetupStatus status = SetupStatus.NOT_STARTED;
+    private int stepIndex;
+    private SetupFailureVO failure;
+    private Path workspace;
+    private String workspaceName;
+
+    public SetupServiceImpl(LocalEnvironment environment, RoutingDataSource routing, WorkspaceDatabase database,
+                            JsonMapper json, Clock clock) {
+        this.environment = environment;
+        this.routing = routing;
+        this.database = database;
+        this.json = json;
+        this.clock = clock;
+    }
+
+    @PostConstruct
+    synchronized void recover() {
+        var settings = environment.settings();
+        Path pointer = environment.home().resolve(ATTEMPT_FILE);
+        if (settings.workspace() != null) {
+            workspace = Path.of(settings.workspace());
+            workspaceName = settings.name();
+        }
+        try {
+            if (Files.isRegularFile(pointer, LinkOption.NOFOLLOW_LINKS)) {
+                Attempt last = readAttempt(pointer);
+                if (workspace == null || last.location().equals(workspace.toString())) {
+                    attempt = last;
+                    workspace = Path.of(attempt.location());
+                    workspaceName = attempt.name();
+                }
+            }
+            if (workspace == null) {
+                return;
+            }
+            if (attempt == null && Files.isRegularFile(workspace.resolve(ATTEMPT_FILE), LinkOption.NOFOLLOW_LINKS)) {
+                attempt = readAttempt(workspace.resolve(ATTEMPT_FILE));
+            }
+            Path file = workspace.resolve(WorkspaceDatabase.DATABASE_NAME);
+            var found = safeInspect(file);
+            if (found != null && found.compatibility() == SchemaCompatibility.CURRENT) {
+                database.activate(file);
+                workspaceName = found.name();
+                status = SetupStatus.COMPLETED;
+                stepIndex = CREATE_STEPS.size();
+            } else if (attempt != null) {
+                status = SetupStatus.INTERRUPTED;
+                stepIndex = progress(workspace, attempt);
+            } else {
+                status = SetupStatus.FAILED;
+                stepIndex = 2;
+                failure = new SetupFailureVO(SetupStep.MIGRATE_SCHEMA, SetupFailureCode.INTEGRITY_CHECK_FAILED);
+            }
+        } catch (IOException | SQLException | RuntimeException e) {
+            status = SetupStatus.FAILED;
+            stepIndex = 2;
+            failure = new SetupFailureVO(SetupStep.MIGRATE_SCHEMA, SetupFailureCode.INTEGRITY_CHECK_FAILED);
+        }
+    }
+
+    @PreDestroy
+    void stop() {
+        worker.shutdown();
+        try {
+            if (!worker.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                worker.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            worker.shutdownNow();
+        }
+    }
+
+    public synchronized SetupStateVO state() {
+        var defaults = new SetupDefaultsVO(localPath(USER_HOME.resolve("Planloom")), ZoneId.systemDefault().getId(),
+                SetupDefaultsVO.BoundaryTimeEnum._04_00);
+        var steps = attempt == null ? List.<SetupStepVO>of() : steps(status, stepIndex);
+        var state = new SetupStateVO(status, steps, defaults);
+        if (attempt != null) {
+            state.kind(SetupKind.CREATE).name(attempt.name()).location(localPath(Path.of(attempt.location())))
+                    .startedAt(utc(attempt.startedAt())).lastAttemptAt(utc(attempt.lastAttemptAt()));
+        } else if (workspace != null) {
+            state.name(workspaceName).location(localPath(workspace));
+        }
+        return state.failure(failure);
+    }
+
+    public synchronized SetupLocationCheckVO check(String input) {
+        ensureNotInitialized();
+        return inspect(normalize(input));
+    }
+
+    public synchronized SetupStateVO start(StartSetupDTO request) {
+        ensureNotInitialized();
+        Path path = normalize(request.getLocation());
+        String name = request.getName().strip();
+        if (name.isEmpty()) {
+            throw invalid("规划空间名称不能为空");
+        }
+        ZoneId zone;
+        try {
+            zone = ZoneId.of(request.getZoneId());
+            if (!ZoneId.getAvailableZoneIds().contains(zone.getId())) {
+                throw invalid("请选择有效的业务时区");
+            }
+        } catch (DateTimeException e) {
+            throw invalid("请选择有效的业务时区");
+        }
+        if (status == SetupStatus.IN_PROGRESS) {
+            if (attempt.sameParameters(path, name, zone.getId(), request.getBoundaryTime())) {
+                return state();
+            }
+            throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
+        }
+        var check = inspect(path);
+        if (check.getStatus() != SetupLocationStatus.EMPTY) {
+            throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
+        }
+        var now = clock.instant();
+        return launch(path, new Attempt(path.toString(), name, zone.getId(), request.getBoundaryTime(), now, now), false);
+    }
+
+    public synchronized SetupStateVO resume(String input) {
+        ensureNotInitialized();
+        Path path = normalize(input);
+        if (status == SetupStatus.IN_PROGRESS) {
+            if (Path.of(attempt.location()).equals(path)) {
+                return state();
+            }
+            throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
+        }
+        var check = inspect(path);
+        if (check.getStatus() == SetupLocationStatus.EXISTING_SPACE) {
+            return adopt(path, check);
+        }
+        Attempt recorded = check.getStatus() == SetupLocationStatus.INTERRUPTED_SETUP ? tryReadAttempt(path) : null;
+        if (recorded == null && attempt != null && path.toString().equals(attempt.location())
+                && check.getStatus() == SetupLocationStatus.EMPTY) {
+            recorded = attempt;
+        }
+        if (recorded == null || !recorded.location().equals(path.toString())) {
+            throw conflict(ProblemCode.SETUP_NOT_RESUMABLE, "该位置没有可接续的初始化任务");
+        }
+        return launch(path, new Attempt(recorded.location(), recorded.name(), recorded.zoneId(), recorded.boundaryTime(),
+                recorded.startedAt(), clock.instant()), true);
+    }
+
+    public synchronized SetupStateVO useExisting(UseExistingPlanningSpaceDTO request) {
+        ensureNotInitialized();
+        if (status == SetupStatus.IN_PROGRESS) {
+            throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
+        }
+        Path path = normalize(request.getLocation());
+        var check = inspect(path);
+        if (check.getStatus() != SetupLocationStatus.EXISTING_SPACE || request.getConfirmedUpgrade() != null) {
+            throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
+        }
+        return adopt(path, check);
+    }
+
+    private SetupStateVO adopt(Path path, SetupLocationCheckVO check) {
+        var existing = check.getExistingSpace();
+        if (existing.getSchemaCompatibility() != SchemaCompatibility.CURRENT) {
+            throw locationError(ProblemCode.PLANNING_SPACE_INCOMPATIBLE, "规划空间结构与当前应用不兼容", check);
+        }
+        try {
+            environment.remember(path, existing.getName());
+            database.activate(path.resolve(WorkspaceDatabase.DATABASE_NAME));
+            workspace = path;
+            workspaceName = existing.getName();
+            attempt = tryReadAttempt(path);
+            status = SetupStatus.COMPLETED;
+            stepIndex = CREATE_STEPS.size();
+            failure = null;
+            return state();
+        } catch (IOException | SQLException e) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法接入规划空间");
+        }
+    }
+
+    public synchronized PlanningSpaceVO planningSpace() {
+        if (!routing.isReady() || workspace == null) {
+            throw conflict(ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
+        }
+        return new PlanningSpaceVO(workspaceName, localPath(workspace), localPath(workspace.resolve(WorkspaceDatabase.DATABASE_NAME)),
+                localPath(environment.home()), localPath(environment.logDirectory()), cloud(workspace));
+    }
+
+    private SetupStateVO launch(Path path, Attempt parameters, boolean resume) {
+        try {
+            saveAttempt(environment.home().resolve(ATTEMPT_FILE), parameters);
+            environment.remember(path, parameters.name());
+        } catch (IOException e) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法保存本地初始化参数");
+        }
+        workspace = path;
+        workspaceName = parameters.name();
+        attempt = parameters;
+        status = SetupStatus.IN_PROGRESS;
+        failure = null;
+        stepIndex = 0;
+        var accepted = state();
+        worker.execute(() -> run(path, parameters, resume));
+        return accepted;
+    }
+
+    private void run(Path path, Attempt parameters, boolean resume) {
+        try {
+            var location = inspect(path);
+            var recorded = tryReadAttempt(path);
+            if (location.getStatus() == SetupLocationStatus.EMPTY) {
+                step(1);
+                Files.createDirectories(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+                if (inspect(path).getStatus() != SetupLocationStatus.EMPTY) {
+                    throw new LocationChanged();
+                }
+                Files.write(path.resolve(ATTEMPT_FILE), json.writeValueAsBytes(parameters),
+                        java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE,
+                        java.nio.file.StandardOpenOption.SYNC);
+            } else if (!resume || recorded == null || !recorded.sameParameters(path, parameters.name(), parameters.zoneId(), parameters.boundaryTime())
+                    || location.getStatus() != SetupLocationStatus.INTERRUPTED_SETUP) {
+                throw new LocationChanged();
+            } else {
+                saveAttempt(path.resolve(ATTEMPT_FILE), parameters);
+            }
+            Path file = path.resolve(WorkspaceDatabase.DATABASE_NAME);
+            if (Files.exists(file, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                throw new LocationChanged();
+            }
+            step(2);
+            if (!database.migrated(file)) {
+                database.migrate(file);
+            }
+            step(3);
+            database.initialize(file, parameters.name(), ZoneId.of(parameters.zoneId()), LocalTime.parse(parameters.boundaryTime()), clock.instant(), resume);
+            database.activate(file);
+            synchronized (this) {
+                status = SetupStatus.COMPLETED;
+                stepIndex = CREATE_STEPS.size();
+            }
+        } catch (IOException | SQLException | RuntimeException e) {
+            synchronized (this) {
+                status = SetupStatus.FAILED;
+                SetupFailureCode code = switch (e) {
+                    case LocationChanged ignored -> SetupFailureCode.LOCATION_CHANGED;
+                    case AccessDeniedException ignored -> SetupFailureCode.PERMISSION_DENIED;
+                    default -> stepIndex == 2 ? SetupFailureCode.MIGRATION_FAILED : SetupFailureCode.IO_ERROR;
+                };
+                failure = new SetupFailureVO(CREATE_STEPS.get(stepIndex), code);
+            }
+        }
+    }
+
+    private synchronized void step(int index) {
+        stepIndex = index;
+    }
+
+    private SetupLocationCheckVO inspect(Path path) {
+        var view = new SetupLocationCheckVO(localPath(path), SetupLocationStatus.EMPTY, cloud(path));
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(path)) {
+            return inaccessible(view, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
+        }
+        Path ancestor = path;
+        while (ancestor != null && !Files.exists(ancestor, LinkOption.NOFOLLOW_LINKS)) {
+            ancestor = ancestor.getParent();
+        }
+        if (ancestor == null || !Files.isDirectory(ancestor)) {
+            return inaccessible(view, SetupLocationInaccessibleReason.NOT_A_DIRECTORY);
+        }
+        if (!Files.isReadable(ancestor) || !Files.isWritable(ancestor) || !Files.isExecutable(ancestor)) {
+            return inaccessible(view, SetupLocationInaccessibleReason.PERMISSION_DENIED);
+        }
+        if (!path.equals(ancestor)) {
+            return view;
+        }
+        try (var entries = Files.list(path)) {
+            if (entries.findAny().isEmpty()) {
+                return view;
+            }
+        } catch (AccessDeniedException e) {
+            return inaccessible(view, SetupLocationInaccessibleReason.PERMISSION_DENIED);
+        } catch (IOException e) {
+            return inaccessible(view, SetupLocationInaccessibleReason.IO_ERROR);
+        }
+        Path file = path.resolve(WorkspaceDatabase.DATABASE_NAME);
+        var found = safeInspect(file);
+        if (found != null) {
+            var existing = new ExistingPlanningSpaceVO(found.name(), localPath(file), utc(Instant.ofEpochMilli(found.completedAt())),
+                    found.lastUsedAt() == null ? null : utc(Instant.ofEpochMilli(found.lastUsedAt())), found.compatibility(), found.version(),
+                    WorkspaceDatabase.SCHEMA_VERSION);
+            return view.status(SetupLocationStatus.EXISTING_SPACE).existingSpace(existing);
+        }
+        var stored = tryReadAttempt(path);
+        if (stored != null && stored.location().equals(path.toString())) {
+            return view.status(SetupLocationStatus.INTERRUPTED_SETUP).interruptedSetup(new InterruptedSetupVO(stored.name(),
+                    SetupKind.CREATE, steps(SetupStatus.INTERRUPTED, progress(path, stored)), utc(stored.lastAttemptAt())));
+        }
+        return view.status(SetupLocationStatus.NOT_PLANNING_SPACE).suggestedSubdirectory(localPath(path.resolve("Planloom")));
+    }
+
+    private WorkspaceDatabase.Inspection safeInspect(Path file) {
+        try {
+            return database.inspect(file);
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    private int progress(Path path, Attempt stored) {
+        if (!Files.isDirectory(path) || !Files.isRegularFile(path.resolve(ATTEMPT_FILE), LinkOption.NOFOLLOW_LINKS)) {
+            return 1;
+        }
+        return database.migrated(path.resolve(WorkspaceDatabase.DATABASE_NAME)) ? 3 : 2;
+    }
+
+    private static List<SetupStepVO> steps(SetupStatus status, int current) {
+        return java.util.stream.IntStream.range(0, CREATE_STEPS.size()).mapToObj(index -> {
+            SetupStepState state = index < current ? SetupStepState.DONE : index > current ? SetupStepState.PENDING : switch (status) {
+                case FAILED -> SetupStepState.FAILED;
+                case INTERRUPTED -> SetupStepState.INTERRUPTED;
+                case IN_PROGRESS -> SetupStepState.RUNNING;
+                case COMPLETED -> SetupStepState.DONE;
+                case NOT_STARTED -> SetupStepState.PENDING;
+            };
+            return new SetupStepVO(CREATE_STEPS.get(index), state);
+        }).toList();
+    }
+
+    private Attempt readAttempt(Path marker) throws IOException {
+        try (var input = Files.newInputStream(marker, LinkOption.NOFOLLOW_LINKS)) {
+            var read = json.readValue(input, Attempt.class);
+            if (read == null || read.name() == null || read.location() == null || read.startedAt() == null || read.lastAttemptAt() == null
+                    || read.zoneId() == null || !ZoneId.getAvailableZoneIds().contains(read.zoneId())
+                    || read.boundaryTime() == null || !read.boundaryTime().matches("([01][0-9]|2[0-3]):00")) {
+                throw new IOException("Invalid setup marker");
+            }
+            return read;
+        }
+    }
+
+    private Attempt tryReadAttempt(Path path) {
+        try {
+            return readAttempt(path.resolve(ATTEMPT_FILE));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private void saveAttempt(Path marker, Attempt parameters) throws IOException {
+        LocalEnvironment.writeAtomically(marker, json.writeValueAsBytes(parameters));
+    }
+
+    private void ensureNotInitialized() {
+        if (routing.isReady()) {
+            throw conflict(ProblemCode.ALREADY_INITIALIZED, "规划空间已初始化");
+        }
+    }
+
+    private static Path normalize(String input) {
+        try {
+            Path requested = input.equals("~") ? USER_HOME
+                    : input.startsWith("~/") ? USER_HOME.resolve(input.substring(2)) : Path.of(input);
+            if (!requested.isAbsolute()) {
+                throw invalid("请输入绝对路径或以 ~/ 开头的位置");
+            }
+            var missing = new ArrayDeque<Path>();
+            Path existing = requested.normalize();
+            while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+                missing.push(existing.getFileName());
+                existing = existing.getParent();
+            }
+            if (existing == null) {
+                return requested.normalize();
+            }
+            Path resolved = existing.toRealPath();
+            while (!missing.isEmpty()) {
+                resolved = resolved.resolve(missing.pop());
+            }
+            return resolved;
+        } catch (java.nio.file.InvalidPathException e) {
+            throw invalid("规划空间位置无效");
+        } catch (IOException e) {
+            return Path.of(input.startsWith("~/") ? USER_HOME.resolve(input.substring(2)).toString() : input).normalize();
+        }
+    }
+
+    private static LocalPath localPath(Path path) {
+        var display = path.startsWith(USER_HOME) ? "~" + (path.equals(USER_HOME) ? "" : "/" + USER_HOME.relativize(path)) : path.toString();
+        return new LocalPath(path.toString(), display);
+    }
+
+    private static CloudSyncVO cloud(Path path) {
+        if (path.startsWith(USER_HOME.resolve("Library/Mobile Documents"))) {
+            return new CloudSyncVO(CloudSyncState.SYNCED).provider(CloudSyncProvider.ICLOUD_DRIVE);
+        }
+        Path storage = USER_HOME.resolve("Library/CloudStorage");
+        if (path.startsWith(storage) && !path.equals(storage)) {
+            String name = storage.relativize(path).getName(0).toString().toLowerCase(Locale.ROOT);
+            CloudSyncProvider provider = switch (name.split("-")[0]) {
+                case "dropbox" -> CloudSyncProvider.DROPBOX;
+                case "onedrive" -> CloudSyncProvider.ONEDRIVE;
+                case "googledrive" -> CloudSyncProvider.GOOGLE_DRIVE;
+                case "box" -> CloudSyncProvider.BOX;
+                default -> CloudSyncProvider.OTHER;
+            };
+            return new CloudSyncVO(CloudSyncState.SYNCED).provider(provider);
+        }
+        if (path.startsWith(USER_HOME.resolve("Desktop")) || path.startsWith(USER_HOME.resolve("Documents"))) {
+            return new CloudSyncVO(CloudSyncState.POSSIBLY_SYNCED).provider(CloudSyncProvider.ICLOUD_DRIVE);
+        }
+        return new CloudSyncVO(CloudSyncState.NONE);
+    }
+
+    private static SetupLocationCheckVO inaccessible(SetupLocationCheckVO check, SetupLocationInaccessibleReason reason) {
+        return check.status(SetupLocationStatus.INACCESSIBLE).inaccessibleReason(reason);
+    }
+
+    private static OffsetDateTime utc(Instant instant) { return instant.atOffset(ZoneOffset.UTC); }
+    private static BusinessException invalid(String message) {
+        return new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message);
+    }
+    private static BusinessException conflict(ProblemCode code, String message) {
+        return new BusinessException(HttpStatus.CONFLICT, code, message);
+    }
+    private static BusinessException locationError(ProblemCode code, String message, SetupLocationCheckVO check) {
+        return new BusinessException(HttpStatus.CONFLICT, code, message, problem -> problem.setLocationCheck(check));
+    }
+
+    private record Attempt(String location, String name, String zoneId, String boundaryTime, Instant startedAt, Instant lastAttemptAt) {
+        boolean sameParameters(Path path, String requestedName, String zone, String boundary) {
+            return location.equals(path.toString()) && name.equals(requestedName) && zoneId.equals(zone) && boundaryTime.equals(boundary);
+        }
+    }
+    private static class LocationChanged extends RuntimeException {}
+}

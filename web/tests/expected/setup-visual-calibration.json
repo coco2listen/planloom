@@ -1,0 +1,24 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "pixelRatio": 1,
+    "overflow": 0,
+    "hasPingFang": true,
+    "repeatedPixels": 0,
+    "onePixelShiftDetected": true
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "pixelRatio": 1,
+    "overflow": 0,
+    "hasPingFang": true,
+    "repeatedPixels": 0,
+    "onePixelShiftDetected": true
+  }
+]

@@ -1,3 +1,9 @@
 .DS_Store
 .claude/worktrees/
 docs/contracts/node_modules/
+node_modules/
+web/dist/
+web/src/api/generated/
+web/src/routeTree.gen.ts
+web/playwright-report/
+web/test-results/

@@ -1,0 +1,9 @@
+setup=COMPLETED
+read.query_only=1
+read.foreign_keys=1
+write.query_only=0
+write.foreign_keys=1
+blocked.at_begin=5
+blocked.read_tag_count=10
+recovery.write=1
+recovery.focus_minutes=55

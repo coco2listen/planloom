@@ -1,0 +1,13 @@
+server:
+  address: 127.0.0.1
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  jackson:
+    default-property-inclusion: non_null
+  flyway:
+    enabled: false
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true

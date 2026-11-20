@@ -1,0 +1,134 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { closeSync, openSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { test as base } from '@playwright/test'
+import type { HealthVO, PlanningSpaceVO } from '../src/api/generated/model'
+
+type Service = {
+  url: string
+  pid: number
+  home: string
+  workspace: string
+  health: () => Promise<HealthVO>
+  mcpToken: () => Promise<string>
+  setClock: (instant: string) => Promise<void>
+  readWorkspace: () => Promise<PlanningSpaceVO>
+}
+
+async function freePort() {
+  const reservation = createServer().listen(0, '127.0.0.1')
+  await once(reservation, 'listening')
+  const address = reservation.address()
+  if (!address || typeof address === 'string') throw new Error('无法保留环回端口')
+  await new Promise<void>((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()))
+  return address.port
+}
+
+async function stop(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return
+  const exited = once(child, 'exit')
+  child.kill('SIGTERM')
+  const graceful = await Promise.race([exited.then(() => true), delay(3000, false, { ref: false })])
+  if (!graceful) {
+    child.kill('SIGKILL')
+    await exited
+  }
+}
+
+export const test = base.extend<{ service: Service }>({
+  service: async ({ request }, use, info) => {
+    const jar = process.env.PLANLOOM_TEST_JAR
+    if (!jar || !(await stat(resolve(jar))).isFile()) {
+      throw new Error('请将 PLANLOOM_TEST_JAR 指向打包后的服务 JAR')
+    }
+
+    const jarPath = resolve(jar)
+    await mkdir(info.outputDir, { recursive: true })
+    const output = await realpath(info.outputDir)
+    const directory = await mkdtemp(resolve(await realpath(tmpdir()), 'planloom-e2e-'))
+    try {
+      await run(directory, output)
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+
+    async function run(directory: string, output: string) {
+      const home = resolve(directory, 'app')
+      const workspace = resolve(directory, 'workspace')
+      await mkdir(home)
+      await mkdir(workspace)
+      const log = resolve(output, 'server.log')
+      const port = await freePort()
+      const url = 'http://127.0.0.1:' + port
+      await writeFile(resolve(home, 'config.json'), JSON.stringify({ port }))
+
+      const setClock = async (instant: string) => {
+        const path = resolve(home, 'test-clock.json')
+        const pending = path + '.next'
+        await writeFile(pending, JSON.stringify({ mode: 'FIXED', instant }))
+        await rename(pending, path)
+      }
+      await setClock('2026-11-19T04:00:00Z')
+
+      const descriptor = openSync(log, 'w', 0o600)
+      let child: ChildProcess
+      try {
+        const java = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/java') : 'java'
+        child = spawn(java, [
+          '--enable-native-access=ALL-UNNAMED',
+          '-Duser.home=' + directory,
+          '-Duser.timezone=Asia/Shanghai',
+          '-jar', jarPath,
+          '--spring.profiles.active=test',
+        ], {
+          env: { ...process.env, PLANLOOM_HOME: home },
+          stdio: ['ignore', descriptor, descriptor],
+        })
+      } finally {
+        closeSync(descriptor)
+      }
+
+      try {
+        await once(child, 'spawn')
+        const pid = child.pid!
+        const read = async <T>(path: string): Promise<T> => {
+          const response = await request.get(url + path, { timeout: 1500, headers: { 'Sec-Fetch-Site': 'same-origin' } })
+          if (!response.ok()) throw new Error(path + ' 返回 HTTP ' + response.status())
+          return (await response.json()).data
+        }
+        const health = () => read<HealthVO>('/api/health')
+        const deadline = Date.now() + 30_000
+        while (true) {
+          if (child.exitCode !== null || child.signalCode !== null) throw new Error('服务在通过健康检查前退出')
+          const status = await health().catch(() => undefined)
+          if (status) {
+            if (status.service !== 'planloom' || status.pid !== pid || status.initialized) {
+              throw new Error('环回端口上的服务身份或初始化状态与本次隔离实例不符')
+            }
+            break
+          }
+          if (Date.now() >= deadline) throw new Error('隔离服务健康检查超时')
+          await delay(100)
+        }
+
+        await use({
+          url, pid, home, workspace, health, setClock,
+          readWorkspace: () => read<PlanningSpaceVO>('/api/planning-space'),
+          mcpToken: async () => {
+            const path = resolve(home, 'mcp-token')
+            if (((await stat(path)).mode & 0o777) !== 0o600) throw new Error('MCP 令牌权限必须为 0600')
+            return (await readFile(path, 'utf8')).trim()
+          },
+        })
+      } finally {
+        await stop(child)
+        await info.attach('服务日志', { path: log, contentType: 'text/plain' })
+      }
+    }
+  },
+})

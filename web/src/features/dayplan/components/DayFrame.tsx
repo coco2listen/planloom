@@ -1,0 +1,94 @@
+import { useNavigate } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import type { BusinessDayVO, ScheduleTrackSegmentVO, TimeRange } from '../../../api/generated/model';
+import { DaySidebar } from './DaySidebar';
+import './day.css';
+
+export function formatLocal(instant: string, zone: string) {
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(instant));
+  return parts.replace(' ', 'T');
+}
+
+export function displayTime(instant: string, zone: string) {
+  return formatLocal(instant, zone).slice(11);
+}
+
+export function displayRange(range: TimeRange, zone: string) {
+  return `${displayTime(range.startAt, zone)}—${displayTime(range.endAt, zone)}`;
+}
+
+export function displayDuration(seconds: number | null) {
+  if (seconds == null) return '未记录耗时';
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return [hours ? `${hours} 小时` : '', minutes ? `${minutes} 分钟` : '', seconds < 60 ? `${seconds} 秒` : ''].filter(Boolean).join(' ');
+}
+
+function shiftDate(date: string, days: number) {
+  const value = new Date(date + 'T12:00:00Z');
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+export function DateBar({ day, badge, summary, controls }: {
+  day: BusinessDayVO;
+  badge?: string;
+  summary: ReactNode;
+  controls?: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const date = day.businessDate;
+  function go(next: string) {
+    if (next) void navigate({ to: '/day/$date', params: { date: next } });
+  }
+  const [year, month, number] = date.split('-');
+  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+  return <header className="day-date">
+    <div className="muted day-caption">{year} 年 {Number(month)} 月</div>
+    <div className="day-row">
+      <h1>{Number(number)}日 <small>{weekday}</small></h1>
+      {badge && <span className="day-badge">{badge}</span>}
+      <nav className="day-actions" aria-label="日期导航">
+        <button className="button-secondary day-icon" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}>‹</button>
+        <button className="button-secondary day-icon" aria-label="后一天" onClick={() => go(shiftDate(date, 1))}>›</button>
+        <button className={day.relation === 'TODAY' ? 'day-today' : 'button-secondary'} onClick={() => void navigate({ to: '/day' })}>今天</button>
+        <input aria-label="选择日期" type="date" value={date} onChange={(event) => go(event.currentTarget.value)} />
+      </nav>
+      <div className="day-actions day-header-controls">{controls}</div>
+    </div>
+    <div className="day-summary muted">{summary}</div>
+  </header>;
+}
+
+export function Timeline({ day, slots, items, activeId, select }: {
+  day: BusinessDayVO;
+  slots: ScheduleTrackSegmentVO[];
+  items: { planItemId: string; title: string; timeRange: TimeRange; activityTag: { colorKey?: string | null; builtinCode?: string | null } }[];
+  activeId?: string;
+  select: (id: string) => void;
+}) {
+  const origin = Date.parse(day.startAt);
+  const hours = (Date.parse(day.endAt) - origin) / 3_600_000;
+  function position(range: TimeRange) {
+    const top = Math.max(0, (Date.parse(range.startAt) - origin) / 3_600_000);
+    const bottom = Math.min(hours, (Date.parse(range.endAt) - origin) / 3_600_000);
+    return { top: `${top / hours * 100}%`, height: `${Math.max(0, bottom - top) / hours * 100}%` };
+  }
+  return <DaySidebar className="panel day-timeline" label="业务日期时间轴">
+    <div className="day-track-label muted"><span>时间</span><span>活动</span><span>计划</span></div>
+    <div className="day-track" style={{ height: hours * 25 }}>
+      {Array.from({ length: Math.ceil(hours / 4) }, (_, i) => {
+        const instant = new Date(origin + i * 4 * 3_600_000).toISOString();
+        return <span className="day-hour muted" key={instant} style={{ top: `${i * 4 / hours * 100}%` }}>{displayTime(instant, day.zoneId)}</span>;
+      })}
+      {slots.map((slot) => <div key={slot.timeRange.startAt} className="day-slot" data-tone={(slot.activityTag.builtinCode ?? slot.activityTag.colorKey)?.toLowerCase()}
+        style={position(slot.timeRange)} title={slot.activityName ?? slot.activityTag.name}>{slot.activityName ?? slot.activityTag.name}</div>)}
+      {items.map((item) => <button key={item.planItemId} aria-label={`定位到${item.title}`} title={item.title}
+        className="day-track-item" data-tone={(item.activityTag.builtinCode ?? item.activityTag.colorKey)?.toLowerCase()} aria-pressed={activeId === item.planItemId}
+        style={position(item.timeRange)} onClick={() => select(item.planItemId)} />)}
+    </div>
+  </DaySidebar>;
+}
