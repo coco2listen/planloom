@@ -1,0 +1,19 @@
+package com.planloom.dayplan.model.vo;
+
+import com.planloom.common.model.enums.TimeRange;
+import com.planloom.dayplan.model.enums.DiffSource;
+import com.planloom.dayplan.model.enums.DraftChangeKind;
+import com.planloom.dayplan.model.enums.DraftItemField;
+import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+
+public record DraftItemChangeVO(
+    @Valid ActivityTagRefVO baselineActivityTag,
+    @Valid TimeRange baselineTimeRange,
+    @Valid DraftItemField field,
+    @NotNull @Valid DraftChangeKind kind,
+    @NotNull @Size(min = 1) List<DiffSource> sources) {
+}

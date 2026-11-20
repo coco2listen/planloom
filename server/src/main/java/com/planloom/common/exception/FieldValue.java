@@ -1,7 +1,7 @@
 package com.planloom.common.exception;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.planloom.generated.model.TimeRange;
+import com.planloom.common.model.enums.TimeRange;
 import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.Getter;

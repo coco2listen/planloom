@@ -1,6 +1,20 @@
 package com.planloom.execution.service;
 
-import com.planloom.generated.model.*;
+import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
+import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
+import com.planloom.execution.model.dto.CreateUnplannedActivitySegmentDTO;
+import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
+import com.planloom.execution.model.dto.StartUnplannedActivityTimerDTO;
+import com.planloom.execution.model.dto.StopTimerDTO;
+import com.planloom.execution.model.dto.UpdateExecutionSegmentDTO;
+import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
+import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
+import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
+import com.planloom.execution.model.enums.ExecutionFact;
+import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.PlanItemExecutionVO;
+import com.planloom.execution.model.vo.UnplannedActivityVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;

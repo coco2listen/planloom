@@ -2,7 +2,7 @@ package com.planloom.common.exception;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.planloom.generated.model.LastChange;
+import com.planloom.audit.model.enums.LastChange;
 import java.time.OffsetDateTime;
 import org.openapitools.jackson.nullable.JsonNullable;
 

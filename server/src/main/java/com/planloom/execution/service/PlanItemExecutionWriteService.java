@@ -1,9 +1,9 @@
 package com.planloom.execution.service;
 
-import com.planloom.generated.model.DayPlanItemVO;
-import com.planloom.generated.model.UpdateExecutionStatusDTO;
-import com.planloom.generated.model.UpdatePlanItemExecutionDTO;
-import com.planloom.generated.model.VersionedActionDTO;
+import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.dayplan.model.vo.DayPlanItemVO;
+import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
+import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 
 public interface PlanItemExecutionWriteService {
 

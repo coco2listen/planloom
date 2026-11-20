@@ -8,11 +8,11 @@ import com.planloom.audit.mapper.OperationRecordMapper;
 import com.planloom.audit.model.entity.FieldRevision;
 import com.planloom.audit.model.entity.IdempotencyRecord;
 import com.planloom.audit.model.entity.OperationRecord;
+import com.planloom.audit.model.enums.LastChange;
+import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.generated.model.LastChange;
-import com.planloom.generated.model.OperationChannel;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -138,8 +138,8 @@ public class AuditServiceImpl implements AuditService {
     }
 
     private static LastChange change(AuditMapper.Change change) {
-        return new LastChange().channel(OperationChannel.valueOf(change.channel()))
-                .clientLabel(change.clientLabel()).changedAt(Instant.ofEpochMilli(change.occurredAt()).atOffset(ZoneOffset.UTC));
+        return new LastChange(Instant.ofEpochMilli(change.occurredAt()).atOffset(ZoneOffset.UTC),
+                OperationChannel.valueOf(change.channel()), change.clientLabel());
     }
 
     private static String channel(boolean mcp) {
