@@ -146,7 +146,7 @@ class ExecutionContractTest {
               "noteConflict":["note","下次记录","其他内容","WEB","2026-11-19T14:00:00Z"],
               "noteVoidRestoreClear":[true,false,true],
               "runningAfterConcurrentStarts":"RUNNING",
-              "crossMidnight":[201,"2026-11-18",16200,200,17100,422,"START_OUTSIDE_BUSINESS_DATE"]
+              "crossMidnight":[201,"2026-11-18",16200,200,17100,422,"START_OUTSIDE_BUSINESS_DATE","服务内部错误"]
             }
             """));
     }
@@ -373,7 +373,8 @@ class ExecutionContractTest {
 
         return List.of(past.status(), pastData.path("businessDate").asString(),
             pastData.path("actualSeconds").asInt(), corrected.status(), correctedActivity.path("actualSeconds").asInt(),
-            invalidStart.status(), invalidStart.body().path("code").asString());
+            invalidStart.status(), invalidStart.body().path("code").asString(),
+            invalidStart.body().path("title").asString());
     }
 
     private String firstTag() throws Exception {

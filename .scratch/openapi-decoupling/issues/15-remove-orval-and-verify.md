@@ -19,3 +19,7 @@
 - 契约仍缺席时，用 JDK 25 运行 `mvn -B -o clean verify`，输出 `Tests run: 13, Failures: 0, Errors: 0, Skipped: 0` 和 `BUILD SUCCESS`。工单 11 启用阻断门禁前，Spotless 仍报告存量格式问题，p3c 报告 `424 PMD violations`。启用门禁后的整体验收在集成分支重跑。
 - 打包 JAR 内无 `openapi.yaml`。用该 JAR 运行 `npm run test:e2e -w web -- --workers=4`，输出 `31 passed (51.9s)`，快照基线无改动。初始化中断用例输出与基线相同的 `VMDisconnectedException: connection is closed`，该用例通过。
 - 验证结束后恢复契约文件，`git diff --exit-code HEAD -- docs/contracts/openapi.yaml` 退出码为 `0`。
+
+2026-11-20 集成分支 `2ee3207` 在转为就绪前完成严格门禁复验。移走契约后，`npm ci --offline --no-audit --no-fund` 安装 423 个包，Web 构建、类型检查与 Vitest（1/1）通过。Java 25 的 `mvn -B -o clean verify` 输出 `BUILD SUCCESS`，13 个测试、Spotless 与 p3c 阻断检查通过。打包 JAR 不包含契约文件。以该 JAR 运行的 Playwright 31/31 通过，预期文件无改动。验证后恢复契约。
+
+审查修复后在独立工作树再移走契约。Java 25 严格 `clean verify`、Web 构建、类型检查、Vitest（1/1）及打包版 Playwright（31/31）通过。JAR 不包含契约，验证后恢复了工作树中的契约。

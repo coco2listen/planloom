@@ -19,3 +19,5 @@
 - 仅迁移注解时，HTTP 回放发现 Jackson 会额外接受厂商 JSON。通过 Spring MVC 在注册 `/api/` 路由时补回原有媒体类型约束，重新打包后 43 个 HTTP 场景的状态码、响应媒体类型和响应业务码逐条与基线一致。
 - 共享 Eclipse 格式化配置关闭 `join_wrapped_lines`，以保留单独成行的参数。6 个变更 Java 文件经 Spotless 格式化。
 - JDK 25 下 `mvn verify` 通过，13 项测试全部通过，其中 12 项为 Contract Test。既有测试和快照无改动。全量 Spotless 与 p3c 按工单 02 的配置报告存量问题，工单 11 启用门禁。
+
+2026-11-20 审查复核。代码结构规范中的 `@Operation` 文案要求明确为逐字引用对应 operation 的中文 `summary` 与英文 `description`，与本工单已核对的 58 个方法一致。

@@ -149,7 +149,9 @@ public class GlobalExceptionHandler {
             return conflict(ProblemCode.RECORD_VOIDED);
         }
         if (message.endsWith(SEGMENT_OVERLAP)) {
-            return conflict(ProblemCode.SEGMENT_OVERLAP).setSegmentConflicts(List.of());
+            Problem problem = conflict(ProblemCode.SEGMENT_OVERLAP);
+            problem.setSegmentConflicts(List.of());
+            return problem;
         }
         if (message.endsWith(ACTIVITY_TAG_NAME_CONSTRAINT)) {
             return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);

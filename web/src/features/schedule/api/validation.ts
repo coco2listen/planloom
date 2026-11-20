@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { localDateTimeSchema } from '../../../lib/business-time-validation';
+import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
 
 export const activityTagNameMax = 200;
 
-const idSchema = z.string().regex(/^[0-9]{1,19}$/);
 const baseVersionSchema = z.int().min(0);
 const clockTimeSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 const slotFields = {
-  activityTagId: idSchema,
+  activityTagId: snowflakeIdSchema,
   activityName: z.string().max(200).nullish(),
   fixedOccupied: z.boolean(),
 };
@@ -19,8 +19,8 @@ const weekTemplateSlotSchema = z.object({
 });
 
 export const weekTemplateDraftSchema = z.object({
-  baseCurrentVersionId: idSchema.nullable(),
-  basePendingVersionId: idSchema.nullable(),
+  baseCurrentVersionId: snowflakeIdSchema.nullable(),
+  basePendingVersionId: snowflakeIdSchema.nullable(),
   basePendingVersion: baseVersionSchema.nullable(),
   effectiveFromDate: z.iso.date(),
   slots: z.array(weekTemplateSlotSchema).min(1),

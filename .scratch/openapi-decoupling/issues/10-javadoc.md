@@ -18,3 +18,5 @@
 - 全部 345 个类型日期与 `git log --follow --diff-filter=A --format=%as` 对照一致。人工抽查 `PlanloomApplication`、`DayPlanController`、`ScheduleService` 和 `PersistenceRoutingTest` 首次加入于 `6197e44`，迁移中新建的 `ExecutionSegmentVO` 首次加入于 `96395a9`，均为 2026-11-20。
 - JDK 25 下 `mvn -B -Dstyle.color=never clean verify` 成功，13 个后端测试全部通过。解析 `server/target/pmd.xml`，p3c 注释类规则 0 项违规，分析与配置错误 0 项。另有 118 项非注释违规，Spotless 仍报告格式差异，门禁整改归工单 11。
 - 对工单 09 的基线 `4948126` 比对 232 个变更的 Java 文件，排除注释和空白后的源码序列逐一一致，包括内联快照原文。无快照文件变更。
+
+2026-11-20 审查复核。业务日设置服务的 Javadoc 改用术语表中的「复习达标」。

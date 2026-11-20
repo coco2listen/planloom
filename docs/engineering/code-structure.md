@@ -76,7 +76,7 @@ server/
 
 1. **Controller**：负责 HTTP 入参绑定、校验与调用 Service，业务逻辑由 Service 承担。
    1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际写入或幂等重放结果。
-   2. `@Operation` 的中文摘要与说明取自对应 operation，未提供 `description` 时只写 `summary`。依赖锁定版本的 `swagger-annotations`。注解仅用于描述接口，服务端无需 springdoc、`/v3/api-docs` 或 Swagger UI。
+   2. `@Operation` 的 `summary` 和 `description` 逐字引用对应 operation 的中文摘要和英文说明。未提供 `description` 时只写 `summary`。依赖锁定版本的 `swagger-annotations`。注解仅用于描述接口，服务端无需 springdoc、`/v3/api-docs` 或 Swagger UI。
    3. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
    4. 方法用 `@McpTool("工具名")` 声明 MCP 调用权限，工具名取自对应 operation 的 `x-mcp-tool`。未标注的方法默认仅允许 Web 调用。仅允许 MCP 调用的接口在注解上显式声明。
 2. **Service**：业务规则、事务与模块协调；普通 Service 只声明接口，公共方法显式写 public；所有实现（包括单行操作）放在 `service/impl/*ServiceImpl`。

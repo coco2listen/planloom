@@ -18,3 +18,5 @@
 - 现有 Jackson 3 mapper 按字母顺序输出生成 Bean 的属性，而 record 默认按组件声明顺序输出。在详情 record 上显式声明 JSON 属性序列，保持原始输出顺序。后续用于幂等指纹的请求 DTO 也需要逐级保留原 JSON 字节。
 - 保留现有输出中的显式 `null`，例如周模板版本、字段冲突的当前值与请求清空。对于删除操作，冲突响应仍省略 `proposedValue`。
 - 核对全部现有错误详情写入点。契约中从未由当前后端写入的字段暂不加入手写模型，包括 `conflictingQuickFeedback`、`dayReviewConfirmedAt`、`routeChangeFields`、`currentStatus`、`goalStatus`、`missingConditions`、`deletionBlockers`、`existingPendingChangeId`、`graphViolation`、`reviewPassConfirmedAt`、`actualLaunchMode`、`launchModeFailure` 与 `snapshotFailure`。对应功能落地时再按设计补充。
+
+2026-11-20 审查复核。`Problem` 使用普通 setter，`FieldValue` 通过类型化工厂同时设置类型和值。对照审查前的 JAR，用 Jackson 3 逐字节核对 8 种字段值以及带空 `segmentConflicts` 的 `Problem`，字段顺序、可空值与省略行为一致。

@@ -11,7 +11,6 @@ import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.DraftChanged;
 import com.planloom.common.exception.FieldValue;
-import com.planloom.common.exception.FieldValueType;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
@@ -1279,12 +1278,12 @@ public class DayPlanServiceImpl implements DayPlanService {
             return null;
         }
         com.planloom.schedule.model.vo.ActivityTagRefVO tag = schedule.tagRef(text(item.activityTagId()));
-        return new FieldValue(FieldValueType.REFERENCE).setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
+        return FieldValue.reference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
             tag.activityTagId(), tag.name(), false));
     }
 
     private static FieldValue timeField(Item item) {
-        return item == null ? null : new FieldValue(FieldValueType.TIME_RANGE).setTimeRange(range(item));
+        return item == null ? null : FieldValue.timeRange(range(item));
     }
 
     private static VersionConflictField conflictField(String field, FieldValue actual, FieldValue proposed,

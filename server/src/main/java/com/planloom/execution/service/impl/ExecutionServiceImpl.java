@@ -7,7 +7,6 @@ import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.FieldValue;
-import com.planloom.common.exception.FieldValueType;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
@@ -104,7 +103,6 @@ import static com.planloom.execution.model.enums.ExecutionStatus.NOT_STARTED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.GONE;
-import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
 /**
  * 维护执行层与计划外活动，并在写事务中校验全局计时及执行时段冲突。
@@ -238,10 +236,10 @@ public class ExecutionServiceImpl implements ExecutionService {
             id -> activityView(activity(id, true), today), operation -> {
                 ensureOpen(date, today);
                 if (request.taskId() != null) {
-                    throw new BusinessException(UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "当前切片不支持关联任务");
+                    throw BusinessException.legacyUnprocessableContent(REFERENCE_INVALID, "当前切片不支持关联任务");
                 }
                 if (request.review() != null) {
-                    throw new BusinessException(UNPROCESSABLE_CONTENT, NOT_LINKED_TO_TASK, "标记为复习前需要关联任务");
+                    throw BusinessException.legacyUnprocessableContent(NOT_LINKED_TO_TASK, "标记为复习前需要关联任务");
                 }
                 Day day = days.fix(date);
                 Long tag = enabledTag(request.activityTagId());
@@ -389,7 +387,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 currentItem(id);
                 if (request.estimatedProgress().isPresent() || request.executionPosition().isPresent()
                     || request.issue().isPresent() || request.disposition().isPresent()) {
-                    throw new BusinessException(UNPROCESSABLE_CONTENT, FIELD_NOT_APPLICABLE, "生活计划项仅支持修改备注");
+                    throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "生活计划项仅支持修改备注");
                 }
                 if (!request.note().isPresent()) {
                     throw invalid("note", "至少提交一个可修改字段");
@@ -946,16 +944,15 @@ public class ExecutionServiceImpl implements ExecutionService {
     private FieldValue fieldValue(String field, Object value) {
         if (ACTIVITY_TAG_ID_FIELD.equals(field) && value instanceof String id) {
             ActivityTagRefVO tag = schedule.tagRef(id);
-            return new FieldValue(FieldValueType.REFERENCE)
-                .setReference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG, id, tag.name(), false));
+            return FieldValue.reference(new PreviewRefVO(RefTargetType.ACTIVITY_TAG, id, tag.name(), false));
         }
         return switch (value) {
             case null -> null;
-            case ExecutionStatus status -> new FieldValue(FieldValueType.ENUM).setEnumValue(status.name());
-            case Boolean flag -> new FieldValue(FieldValueType.BOOLEAN).setBooleanValue(flag);
-            case OffsetDateTime time -> new FieldValue(FieldValueType.INSTANT).setInstant(time);
-            case TimeRange range -> new FieldValue(FieldValueType.TIME_RANGE).setTimeRange(range);
-            case String text -> new FieldValue(FieldValueType.TEXT).setText(text);
+            case ExecutionStatus status -> FieldValue.enumValue(status.name());
+            case Boolean flag -> FieldValue.bool(flag);
+            case OffsetDateTime time -> FieldValue.instant(time);
+            case TimeRange range -> FieldValue.timeRange(range);
+            case String text -> FieldValue.text(text);
             default -> throw new IllegalArgumentException("Unsupported execution field value");
         };
     }
@@ -977,7 +974,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private static BusinessException unavailableTag() {
-        return new BusinessException(UNPROCESSABLE_CONTENT, ACTIVITY_TAG_UNAVAILABLE, "请选择已启用的活动标签");
+        return BusinessException.legacyUnprocessableContent(ACTIVITY_TAG_UNAVAILABLE, "请选择已启用的活动标签");
     }
 
     private static String activityName(String name) {
@@ -1019,13 +1016,13 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private static void ensureOpen(LocalDate date, LocalDate today) {
         if (date.isAfter(today)) {
-            throw new BusinessException(UNPROCESSABLE_CONTENT, DATE_NOT_OPEN, "该业务日期尚未开始");
+            throw BusinessException.legacyUnprocessableContent(DATE_NOT_OPEN, "该业务日期尚未开始");
         }
     }
 
     private void requireCurrentDate(LocalDate date, Instant now) {
         if (ObjectUtil.notEqual(date, days.currentDate(now))) {
-            throw new BusinessException(UNPROCESSABLE_CONTENT, START_OUTSIDE_BUSINESS_DATE, "仅可为当前业务日期开始计时");
+            throw BusinessException.legacyUnprocessableContent(START_OUTSIDE_BUSINESS_DATE, "仅可为当前业务日期开始计时");
         }
     }
 
@@ -1054,7 +1051,7 @@ public class ExecutionServiceImpl implements ExecutionService {
      */
     private static SegmentRange validateRange(Instant start, Instant end, Day day, Instant now) {
         if (start.isBefore(day.start()) || !start.isBefore(day.end())) {
-            throw new BusinessException(UNPROCESSABLE_CONTENT, START_OUTSIDE_BUSINESS_DATE, "开始时刻须属于记录的业务日期");
+            throw BusinessException.legacyUnprocessableContent(START_OUTSIDE_BUSINESS_DATE, "开始时刻须属于记录的业务日期");
         }
         checkEnd(start, end, now);
         return new SegmentRange(start, end);
@@ -1062,7 +1059,7 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private static void checkEnd(Instant start, Instant end, Instant now) {
         if (end.toEpochMilli() <= start.toEpochMilli() || end.isAfter(now)) {
-            throw new BusinessException(UNPROCESSABLE_CONTENT, INVALID_TIME_RANGE, "结束时刻须晚于开始时刻且不晚于当前时刻");
+            throw BusinessException.legacyUnprocessableContent(INVALID_TIME_RANGE, "结束时刻须晚于开始时刻且不晚于当前时刻");
         }
     }
 

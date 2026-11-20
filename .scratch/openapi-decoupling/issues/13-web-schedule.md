@@ -17,3 +17,5 @@
 - 作息、日计划与执行共用本地日期时刻和时间区间类型。临时 TypeScript 检查确认本次迁移的 27 个类型与原生成类型双向可赋值。日计划和执行中的过渡期生成代码引用由工单 14 迁移。
 - `npm run build`、`npm run typecheck` 和 Vitest（1/1）通过。Playwright 使用包含本次 Web 构建产物的 Java 25 服务 JAR 和锁定版本的 Chromium，31/31 通过，快照基线无改动。初始化中断用例的调试进程出现 `VMDisconnectedException`，原始基线有相同输出，该用例通过。
 - 文档索引在集成分支统一同步。
+
+2026-11-20 审查复核。作息与日计划、执行从 `web/src/lib/snowflake-id-validation.ts` 复用雪花 ID 校验，保留 1–19 位 ASCII 数字的规则及原字段可空性。
