@@ -1,0 +1,13 @@
+{
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/.metadata/**",
+    "**/archetype-resources/**",
+    "**/META-INF/maven/**",
+    "**/.scratch/planloom-clarify/assets/**"
+  ],
+  "files.watcherExclude": {
+    "**/.scratch/planloom-clarify/assets/**": true
+  },
+  "java.compile.nullAnalysis.mode": "automatic"
+}

@@ -6,6 +6,28 @@
 
 `.scratch/` 中的临时需求、讨论稿与研究资料；`.scratch/` 内不写索引，由本文件导航。
 
+## `.scratch/openapi-decoupling/`
+
+- [前后端代码与接口契约解耦及代码规范整改](../../.scratch/openapi-decoupling/spec.md)：将接口契约降为纯设计文档、前后端停用代码生成改为按模块手写模型与接口代码，并统一 Controller 注解、Javadoc、格式化门禁与 VS Code 问题清理的需求规格。
+
+## `.scratch/openapi-decoupling/issues/`
+
+- [01: 文档与 ADR 改为“契约只是设计文档”](../../.scratch/openapi-decoupling/issues/01-docs-and-adr.md)：新写 ADR 取代 ADR 0006，并同步 ADR 0010、ADR 0012、代码结构规范与 AGENTS.md，确立契约仅为设计文档的工单。
+- [02: 检查工具接入（只报告）、Spring Boot 4.1.3 与 ECJ 基线](../../.scratch/openapi-decoupling/issues/02-check-tooling-and-baseline.md)：以只报告模式接入 Spotless、p3c-pmd 与 -Xlint，升级 Spring Boot 4.1.3，提交共享 VS Code 配置并统计 ECJ 问题基线的工单。
+- [03: `@McpTool` 声明调用方权限](../../.scratch/openapi-decoupling/issues/03-mcp-tool-annotation.md)：用 Controller 方法上的 @McpTool 注解替代读取契约来构建 Web/MCP 调用权限表的工单。
+- [04: 手写公共错误模型](../../.scratch/openapi-decoupling/issues/04-common-error-model.md)：把 Problem 与 ProblemCode 改为公共异常包中手写源码且错误响应保持不变的工单。
+- [05: settings 与 setup 模块手写模型](../../.scratch/openapi-decoupling/issues/05-settings-setup-models.md)：settings 与 setup 模块改用按 dto/vo/enums 分目录手写的 record 模型的工单。
+- [06: schedule 模块手写模型](../../.scratch/openapi-decoupling/issues/06-schedule-models.md)：schedule 模块改用手写模型并保持两个 PATCH 接口 JsonNullable 语义的工单。
+- [07: dayplan 与 execution 模块手写模型](../../.scratch/openapi-decoupling/issues/07-dayplan-execution-models.md)：dayplan 与 execution 模块一并改用手写模型并保持五个 PATCH 接口语义的工单。
+- [08: 移除后端代码生成和契约校验](../../.scratch/openapi-decoupling/issues/08-remove-backend-codegen.md)：移除后端 openapi-generator、生成模型包与契约校验依赖并验证后端不读契约的工单。
+- [09: Controller 统一使用 `@Operation` 注解样式](../../.scratch/openapi-decoupling/issues/09-controller-annotations.md)：所有 Controller 改为 @Operation 加类级 /api 前缀与专用映射注解样式的工单。
+- [10: 按阿里巴巴规范补齐 Javadoc](../../.scratch/openapi-decoupling/issues/10-javadoc.md)：按阿里巴巴规范为类、接口方法、Controller 方法、枚举与常量补齐中文 Javadoc 的工单。
+- [11: 格式化、警告修复与门禁正式启用](../../.scratch/openapi-decoupling/issues/11-format-warnings-gates.md)：统一格式与换行、修复弃用 API 与空指针警告并把 Spotless 与 p3c 改为阻断门禁的工单。
+- [12: 前端公共请求层改造与 settings、setup 接口手写](../../.scratch/openapi-decoupling/issues/12-web-http-settings-setup.md)：前端公共请求层改为手写共用请求函数并手写 settings、setup 接口代码的工单。
+- [13: 前端 schedule 接口手写](../../.scratch/openapi-decoupling/issues/13-web-schedule.md)：前端作息页面改用手写请求函数、类型、hooks 与 zod 校验的工单。
+- [14: 前端 dayplan 与 execution 接口手写](../../.scratch/openapi-decoupling/issues/14-web-dayplan-execution.md)：前端日计划、草稿、执行页面及共用布局改用手写接口代码的工单。
+- [15: 移除 Orval，验证代码不再依赖契约](../../.scratch/openapi-decoupling/issues/15-remove-orval-and-verify.md)：删除 Orval 并在移走契约文件的状态下验证前后端全量构建与测试的工单。
+
 ## `.scratch/planloom-clarify/`
 
 - [Planloom 需求澄清](../../.scratch/planloom-clarify/map.md)：需求澄清 wayfinder map：终点七项产物、全局约定、已决事项索引、待细化事项与排除范围。
