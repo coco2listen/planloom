@@ -147,7 +147,8 @@ async function fileFacts(directory: string, file: string) {
 
 test.describe('打包进程的 SQLite 发布边界', () => {
   test.describe.configure({ mode: 'parallel' })
-  test.use({ debugSetup: true, initialClock: originalClock })
+  // 请求跨越 JDI 断点，在测试主动放行后才返回。
+  test.use({ debugSetup: true, initialClock: originalClock, actionTimeout: 30_000 })
 
   test('一致读取后发生失效时丢弃旧临时文件，再读并发布新内容', async ({ page, service }) => {
     const fixture = await publicationFixture(page, service)
