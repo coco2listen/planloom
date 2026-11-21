@@ -16,10 +16,23 @@
       "horizontalOverflow": 0
     }
   ],
-  "businessDate": "2026-11-17",
-  "selected": "true",
-  "position": {
-    "scrolled": true,
-    "restored": true
+  "restored": {
+    "businessDate": "2026-11-17",
+    "selected": "true",
+    "position": {
+      "scrolled": true,
+      "restored": true
+    }
+  },
+  "browserBack": {
+    "selected": "true",
+    "position": {
+      "scrolled": true,
+      "restored": true
+    }
+  },
+  "creation": {
+    "activityTagInherited": true,
+    "liveConflict": "缺少必要休息 · 15:35相邻任务间隔 5 分钟，至少需要休息 10 分钟。"
   }
 }

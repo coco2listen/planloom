@@ -323,10 +323,44 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   await page.getByRole('link', { name: '日计划 · 11月17日', exact: true }).click()
   await page.waitForURL(planUrl)
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
-  expect(JSON.stringify({
-    taskName, visual, businessDate: new URL(page.url()).pathname.split('/').at(-1),
+  function position(before: number) {
+    return page.evaluate(position => ({ scrolled: position > 0, restored: window.scrollY === position }), before)
+  }
+  const restored = {
+    businessDate: new URL(page.url()).pathname.split('/').at(-1),
     selected: await row.getAttribute('data-selected'),
-    position: await page.evaluate(before => ({ scrolled: before > 0, restored: window.scrollY === before }), scroll),
+    position: await position(scroll),
+  }
+  await page.evaluate(() => window.scrollTo(0, 40))
+  await openTask.focus()
+  const beforeBack = await page.evaluate(() => window.scrollY)
+  await openTask.press('Enter')
+  await page.waitForURL('**/tasks/' + selected.taskId)
+  await page.goBack()
+  await page.waitForURL(planUrl)
+  await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
+  const browserBack = {
+    selected: await row.getAttribute('data-selected'),
+    position: await position(beforeBack),
+  }
+
+  const formalTask = await task('复核索引设计')
+  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '新增计划项' })
+  const picker = dialog.getByRole('combobox', { name: '任务', exact: true })
+  await picker.locator('option[value="' + formalTask + '"]').waitFor({ state: 'attached' })
+  await picker.selectOption(formalTask)
+  const selectedTag = await dialog.getByRole('combobox', { name: '活动标签', exact: true }).inputValue()
+  await dialog.getByLabel('开始时刻').fill(date + 'T15:35')
+  await dialog.getByLabel('结束时刻').fill(date + 'T15:55')
+  await dialog.getByRole('button', { name: '新增', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const created = page.locator('.day-item').filter({ hasText: '复核索引设计' })
+  const liveConflict = await created.locator('.day-alert').textContent()
+
+  expect(JSON.stringify({
+    taskName, visual, restored, browserBack,
+    creation: { activityTagInherited: selectedTag === study, liveConflict },
   }, null, 2) + '\n').toMatchSnapshot('formal-task-navigation.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('formal-task-visual.json')
