@@ -59,7 +59,8 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const directoryInput = draft ?? data?.recordedDirectory?.path ?? '';
   const checked = checkedInput ?? data?.recordedDirectory?.path;
   const directory = directoryInput === checked ? data?.directory?.path : undefined;
-  const directoryError = read.error instanceof ProblemError ? read.error.message : undefined;
+  const directoryError = read.error instanceof ProblemError && read.error.problem.code.startsWith('INTEGRATION_DIRECTORY_')
+    ? read.error.message : undefined;
   const install = useMutation({
     mutationFn: installIntegrations,
     onMutate: async () => { await query.cancelQueries({ queryKey: integrationQueryKey }); },

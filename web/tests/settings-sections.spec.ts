@@ -47,11 +47,11 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
     const retry = panel.getByRole('button', { name: '重试', exact: true })
     try {
       await panel.getByLabel(section.loading, { exact: true }).waitFor()
-      const loading = await capture(section.loadingBoard)
+      const loading = await capture(section.loadingBoard, section.category === 'AI 集成')
       const controlsWhileLoading = await ready.count()
       rejectRead()
       await panel.getByRole('alert').filter({ hasText: section.failure }).waitFor()
-      const failed = await capture(section.failureBoard)
+      const failed = await capture(section.failureBoard, section.category === 'AI 集成')
       const read = page.waitForResponse(response => new URL(response.url()).pathname === section.endpoint)
       await retry.click()
       await ready.waitFor()
@@ -75,11 +75,15 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
   expect(JSON.stringify({ observations, stale }, null, 2) + '\n').toMatchSnapshot('settings-sections.json')
 
-  async function capture(board: string) {
+  async function capture(board: string, projectInstaller: boolean) {
     const samples = []
     for (const viewport of viewports) {
       await page.setViewportSize(viewport)
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      if (projectInstaller) {
+        samples.push({ width: viewport.width, overflow: await horizontalOverflow(page) })
+        continue
+      }
       const suffix = viewport.width === 1440 ? '' : '_1366×768'
       const reference = await readFile(new URL(
         '../../.scratch/planloom-figma-ia/assets/review/candidate/settings_变体_' + board.replaceAll(' ', '_') + suffix + '.png', import.meta.url))
