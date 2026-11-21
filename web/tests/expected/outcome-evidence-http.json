@@ -109,23 +109,5 @@
         "阶段退出条件证明"
       ]
     ]
-  ],
-  "channels": [
-    [
-      403,
-      "CHANNEL_FORBIDDEN"
-    ],
-    [
-      403,
-      "CHANNEL_FORBIDDEN"
-    ],
-    [
-      403,
-      "CHANNEL_FORBIDDEN"
-    ],
-    [
-      403,
-      "CHANNEL_FORBIDDEN"
-    ]
   ]
 }

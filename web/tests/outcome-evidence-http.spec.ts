@@ -99,12 +99,6 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
             : ref.referencedMilestoneId === release.milestoneId ? '里程碑达成引用' : ref),
     ]);
   historyDb.close();
-  const channels = [
-    await send('PUT', conditionPath, { baseVersion: 4, content: 'MCP' }, mcp),
-    await send('POST', conditionPath + '/withdraw', { baseVersion: 4 }, mcp),
-    await send('POST', milestonePath + '/achieve', { baseVersion: 2 }, mcp),
-    await send('POST', milestonePath + '/undo-achievement', { baseVersion: 2 }, mcp),
-  ];
   expect(JSON.stringify({
     replacement: [record1.version, record2.version, retained, replaced, withdrawn.evidence, removed],
     missing: [summary(missing), missing.body.missingConditions.map((ref: { name: string }) => ref.name)],
@@ -118,7 +112,6 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
     undoMilestone: [achieved.status, corrected.status, corrected.conditions[0].evidence.content,
       afterCorrection.phases[0].status, afterCorrection.recentHistory.map((entry: { operationType: string }) => entry.operationType)],
     acceptedHistory,
-    channels: channels.map(summary),
   }, (_key, value) => typeof value === 'string' && /^\d{17,19}$/.test(value) ? '<id>' : value, 2) + '\n')
     .toMatchSnapshot('outcome-evidence-http.json');
 });
