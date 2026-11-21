@@ -50,7 +50,7 @@ function escapeXml(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function plist(app: string, java: string, logs: string) {
+function plist(home: string, app: string, java: string, logs: string) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -61,7 +61,7 @@ function plist(app: string, java: string, logs: string) {
   <array>
     <string>${escapeXml(java)}</string>
     <string>--enable-native-access=ALL-UNNAMED</string>
-    <string>-Duser.home=${escapeXml(homedir())}</string>
+    <string>-Duser.home=${escapeXml(home)}</string>
     <string>-jar</string>
     <string>${escapeXml(join(app, 'server.jar'))}</string>
   </array>
@@ -102,7 +102,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
       || key === 'SPRING_PROFILES_ACTIVE' && value?.split(/[,\s]+/u).includes('test'))) {
     fail('TEST_CLOCK_FORBIDDEN', '正式安装环境包含测试服务变量。');
   }
-  const home = homedir();
+  const home = realpathSync(homedir());
   const app = join(home, 'Library/Application Support/Planloom');
   const logs = join(home, 'Library/Logs/Planloom');
   if (lstatSync(join(app, 'test-clock.json'), { throwIfNoEntry: false })) {
@@ -139,7 +139,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
       fail('INSTALL_PATH_CONFLICT', '已有其他文件：' + current);
     }
     try {
-      for (const name of payload) cpSync(join(release, name), join(directory, name), { recursive: true });
+      for (const name of payload) cpSync(join(release, name), join(directory, name), { recursive: true, verbatimSymlinks: true });
       for (const name of payload) ensureLink(join(app, name), join('current', name));
 
       const programConfig = join(app, 'integration-programs.json');
@@ -149,7 +149,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
         ...prior, node, ...(codex ? { codex } : {}), ...(claude ? { claude } : {}),
       }, null, 2) + '\n');
       if (!hasConfig) atomicFile(config, JSON.stringify({ port }) + '\n');
-      atomicFile(join(app, label + '.plist'), plist(app, java, logs));
+      atomicFile(join(app, label + '.plist'), plist(home, app, java, logs));
       symlinkSync(directory.slice(app.length + 1), next);
       renameSync(next, current);
     } catch (error) {
@@ -158,6 +158,16 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     }
     if (previous) rmSync(join(app, previous), { recursive: true, force: true });
     console.log('已安装 Planloom 到 ' + app + '。');
+    const cli = join(app, 'local/bin/planloom');
+    if (statSync(cli, { throwIfNoEntry: false })?.isFile()) {
+      const bin = join(home, '.local/bin');
+      mkdirSync(bin, { recursive: true });
+      try {
+        ensureLink(join(bin, 'planloom'), cli);
+      } catch {
+        console.warn('保留已有的命令行入口。请直接运行：' + cli);
+      }
+    }
     console.log(javaVersion + '（' + java + '）');
     console.log('Node ' + nodeVersion + '（' + node + '）');
   } finally {
