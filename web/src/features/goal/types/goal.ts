@@ -67,9 +67,18 @@ export interface Reference {
 
 export interface OutcomeCondition {
   conditionId: string;
+  version: number;
   content: string;
   referencedMilestone: Reference | null;
-  evidence: { content: string; valid: boolean; task: Reference | null } | null;
+  evidence: {
+    content: string;
+    linkUrl: string | null;
+    localPath: string | null;
+    valid: boolean;
+    invalidReason: 'TASK_NOT_COMPLETED' | null;
+    task: Reference | null;
+  } | null;
+  allowedActions: ('RECORD_EVIDENCE' | 'WITHDRAW_EVIDENCE')[];
 }
 
 export interface EvidenceSummary {
@@ -106,6 +115,7 @@ export interface Milestone {
   achievedAt: string | null;
   status: keyof typeof milestoneStatuses;
   conditions: OutcomeCondition[];
+  blockedActions: { action: string; reason: string; missingCount?: number }[];
   evidenceSummary: EvidenceSummary;
   linkedTaskCount: number;
   evidenceModifiedAfterAchievement: boolean;

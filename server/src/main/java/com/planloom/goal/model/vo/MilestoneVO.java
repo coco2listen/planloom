@@ -72,6 +72,10 @@ public record MilestoneVO(String milestoneId, long version, String name, String 
      * @author silas
      * @since 2026-11-20
      */
-    public record BlockedActionVO(Action action, BlockReason reason) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record BlockedActionVO(Action action, BlockReason reason, Long missingCount) {
+        public BlockedActionVO(Action action, BlockReason reason) {
+            this(action, reason, null);
+        }
     }
 }

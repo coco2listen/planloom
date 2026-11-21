@@ -235,12 +235,17 @@ public class GoalServiceImpl implements GoalService {
         List<GoalMapper.EvidenceTaskRow> evidenceTasks =
             mapper.evidenceTasks(conditions.stream().map(GoalMapper.ConditionRow::taskId)
                 .filter(Objects::nonNull).distinct().toList());
+        List<Long> achieved = milestones.stream().filter(item -> item.status() == Milestone.Status.ACHIEVED)
+            .map(Milestone::id).toList();
+        Set<Long> evidenceEdited = achieved.isEmpty() ? Set.of()
+            : Set.copyOf(mapper.milestonesWithEvidenceEditsAfterAchievement(achieved));
         GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
             milestones, conditions, evidenceTasks, aggregate,
-            mapper.milestoneTaskCounts(id),
+            mapper.milestoneTaskCounts(id), evidenceEdited,
             mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
-                milestones.stream().map(Milestone::id).toList()),
+                milestones.stream().map(Milestone::id).toList(),
+                conditions.stream().map(GoalMapper.ConditionRow::id).toList()),
             aggregate.pending() ? pendingChanges.forGoal(id, mcp) : List.of());
     }
 

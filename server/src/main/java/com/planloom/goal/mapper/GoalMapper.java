@@ -253,6 +253,47 @@ public interface GoalMapper {
         @Param("milestoneIds") List<Long> milestoneIds);
 
     /**
+     * 读取单条成果条件，包括已退役的条件。
+     *
+     * @param id 成果条件标识
+     * @return 指定成果条件及其当前证明
+     */
+    ConditionRow outcomeCondition(long id);
+
+    /**
+     * 批量读取退出条件引用的里程碑。
+     *
+     * @param ids 里程碑标识
+     * @return 对应的里程碑
+     */
+    List<Milestone> evidenceMilestones(List<Long> ids);
+
+    /**
+     * 读取任务撤销完成前需要重新检查的证明。
+     *
+     * @param taskId 关联任务标识
+     * @return 当前证明
+     */
+    List<EvidenceReferenceRow> currentEvidenceForTask(long taskId);
+
+    /**
+     * 记录从成果证明写入产生的条件版本。
+     *
+     * @param id 成果条件标识
+     * @param version 成果条件的新版本
+     * @param now 更新时间
+     */
+    void updateConditionEvidenceVersion(@Param("id") long id, @Param("version") long version, @Param("now") long now);
+
+    /**
+     * 按审计操作顺序比较证据写入与里程碑最后一次达成的时间。
+     *
+     * @param milestoneIds 当前已达成的里程碑标识
+     * @return 达成后写入过证明的里程碑标识
+     */
+    List<Long> milestonesWithEvidenceEditsAfterAchievement(List<Long> milestoneIds);
+
+    /**
      * 批量读取成果证明所关联的任务。
      *
      * @param ids 任务标识
@@ -360,10 +401,11 @@ public interface GoalMapper {
      * @param goalId 目标标识
      * @param phaseIds 当前所属阶段标识
      * @param milestoneIds 当前所属里程碑标识
+     * @param conditionIds 成果条件标识
      * @return 近期操作及相关字段修订
      */
     List<HistoryRow> recentHistory(@Param("goalId") long goalId, @Param("phaseIds") List<Long> phaseIds,
-        @Param("milestoneIds") List<Long> milestoneIds);
+        @Param("milestoneIds") List<Long> milestoneIds, @Param("conditionIds") List<Long> conditionIds);
 
     /**
      * 读取创建操作所记录的标识映射。
@@ -427,7 +469,11 @@ public interface GoalMapper {
      */
     record ConditionRow(long id, Long milestoneId, Long phaseId, String content, Long referencedMilestoneId,
         long version, Long evidenceId, String evidenceContent, String linkUrl, String localPath, Long taskId,
-        Long recordedAt, Long evidenceChangedAt) {
+        Long recordedAt, Long evidenceChangedAt, Long retiredAt) {
+    }
+
+    /** 任务撤销完成前当前有效证明的内容与标识。 */
+    record EvidenceReferenceRow(long conditionId, String content, long evidenceId) {
     }
 
     /**

@@ -1,10 +1,10 @@
 package com.planloom.goal.service;
 
 import com.planloom.audit.service.AuditService;
+import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
-import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
@@ -12,6 +12,7 @@ import com.planloom.goal.model.vo.PhaseSwitchPreviewVO;
 import com.planloom.goal.model.vo.PhaseSwitchPreviewVO.PhaseSwitchConditionVO;
 import com.planloom.goal.model.vo.PhaseSwitchPreviewVO.PhaseSwitchItemVO;
 import com.planloom.goal.model.vo.PhaseSwitchPreviewVO.ProposalVO;
+import com.planloom.goal.service.OutcomeEvidenceReadService.Check;
 import com.planloom.pendingchange.model.enums.PendingChangeBlockReason;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
@@ -37,6 +38,7 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
     private final GoalMapper mapper;
     private final GoalChangeSupport support;
     private final AuditService audit;
+    private final OutcomeEvidenceReadService evidence;
 
     @Override
     public PendingChangeType type() {
@@ -76,21 +78,38 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
         versions.put("GOAL:" + targetId, mapper.switchBasisVersion(targetId));
         complete.forEach(phase -> versions.put("PHASE:" + phase.id(), phase.version()));
         start.forEach(phase -> versions.put("PHASE:" + phase.id(), phase.version()));
-        List<ConditionRow> conditions = mapper.conditions(payload.complete(), List.of());
-        List<PhaseSwitchItemVO> completion = complete.stream().map(phase -> completion(phase, conditions)).toList();
+        Map<Long, List<Check>> checks = evidence.forPhases(payload.complete());
+        List<PhaseSwitchItemVO> completion = complete.stream()
+            .map(phase -> completion(phase, checks.getOrDefault(phase.id(), List.of()))).toList();
+        List<PreviewRefVO> missing = OutcomeEvidenceReadService.missing(complete.stream()
+            .flatMap(phase -> checks.getOrDefault(phase.id(), List.of()).stream()).toList());
         String basis = audit.previewBasis(type().name(), List.of(payload, versions, predecessors));
         boolean active = goal.status() == Goal.Status.ACTIVE;
         ProposalVO preview = new ProposalVO(new PhaseSwitchPreviewVO(basis, completion,
             start.stream().map(PhaseSwitchExecutor::ref).toList(), active));
 
-        return new Prepared<>(preview, versions, active ? null : PendingChangeBlockReason.GOAL_NOT_ACTIVE,
-            active ? null : GoalChangeSupport.goalConflict(goal), operation -> {
-                long time = now.toEpochMilli();
-                complete
-                    .forEach(phase -> support.setPhaseStatus(phase, Phase.Status.COMPLETED, false, operation, time));
-                start.forEach(phase -> support.setPhaseStatus(phase, Phase.Status.IN_PROGRESS, false, operation, time));
-                return targetId;
+        PendingChangeBlockReason block = null;
+        BusinessException error = null;
+        if (!active) {
+            block = PendingChangeBlockReason.GOAL_NOT_ACTIVE;
+            error = GoalChangeSupport.goalConflict(goal);
+        } else if (!missing.isEmpty()) {
+            block = PendingChangeBlockReason.EVIDENCE_MISSING;
+            error = OutcomeEvidenceReadService.incomplete(missing);
+        }
+        return new Prepared<>(preview, versions, block, error, operation -> {
+            long time = now.toEpochMilli();
+            complete.forEach(phase -> {
+                support.setPhaseStatus(phase, Phase.Status.COMPLETED, false, operation, time);
+                List<Check> accepted = checks.getOrDefault(phase.id(), List.of());
+                if (!accepted.isEmpty()) {
+                    audit.revision(operation, "PHASE", phase.id(), phase.version() + 1, "acceptedEvidence",
+                        null, accepted.stream().map(Check::accepted).toList());
+                }
             });
+            start.forEach(phase -> support.setPhaseStatus(phase, Phase.Status.IN_PROGRESS, false, operation, time));
+            return targetId;
+        });
     }
 
     private static List<Phase> selected(Map<Long, Phase> phases, List<Long> ids, Phase.Status expected) {
@@ -106,13 +125,9 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
         }).toList();
     }
 
-    private static PhaseSwitchItemVO completion(Phase phase, List<ConditionRow> conditions) {
-        List<PhaseSwitchConditionVO> items = conditions.stream()
-            .filter(condition -> condition.phaseId() == phase.id())
-            .map(condition -> new PhaseSwitchConditionVO(
-                GoalChangeSupport.ref(RefTargetType.OUTCOME_CONDITION, condition.id(), condition.content()),
-                condition.evidenceId() != null, condition.evidenceId() != null))
-            .toList();
+    private static PhaseSwitchItemVO completion(Phase phase, List<Check> checks) {
+        List<PhaseSwitchConditionVO> items = checks.stream()
+            .map(check -> new PhaseSwitchConditionVO(check.ref(), check.hasEvidence(), check.valid())).toList();
         return new PhaseSwitchItemVO(ref(phase), items, (int)items.stream().filter(item -> !item.valid()).count());
     }
 

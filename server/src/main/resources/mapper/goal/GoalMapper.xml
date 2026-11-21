@@ -187,12 +187,16 @@
     SELECT id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
     FROM milestone WHERE goal_id = #{goalId} ORDER BY expected_date IS NULL, expected_date, id
   </select>
-  <select id="conditions" resultType="com.planloom.goal.mapper.GoalMapper$ConditionRow">
+  <sql id="conditionWithCurrentEvidence">
     SELECT c.id, c.milestone_id, c.phase_id, c.content, c.referenced_milestone_id, c.version,
-      e.id, e.content, e.link_url, e.local_path, e.task_id, e.created_at,
-      (SELECT max(old.updated_at) FROM outcome_evidence old WHERE old.outcome_condition_id = c.id)
+      e.id AS evidence_id, e.content AS evidence_content, e.link_url, e.local_path, e.task_id,
+      e.created_at AS recorded_at,
+      (SELECT max(old.updated_at) FROM outcome_evidence old WHERE old.outcome_condition_id = c.id), c.retired_at
     FROM outcome_condition c
     LEFT JOIN outcome_evidence e ON e.outcome_condition_id = c.id AND e.withdrawn_at IS NULL
+  </sql>
+  <select id="conditions" resultType="com.planloom.goal.mapper.GoalMapper$ConditionRow">
+    <include refid="conditionWithCurrentEvidence"/>
     WHERE c.retired_at IS NULL AND (
       1 = 0
       <if test="!phaseIds.isEmpty()">
@@ -203,6 +207,34 @@
       </if>
     )
     ORDER BY c.display_order, c.id
+  </select>
+  <select id="outcomeCondition" resultType="com.planloom.goal.mapper.GoalMapper$ConditionRow">
+    <include refid="conditionWithCurrentEvidence"/>
+    WHERE c.id = #{id}
+  </select>
+  <select id="evidenceMilestones" resultType="com.planloom.goal.model.entity.Milestone">
+    SELECT id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
+    FROM milestone WHERE id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
+  </select>
+  <select id="currentEvidenceForTask" resultType="com.planloom.goal.mapper.GoalMapper$EvidenceReferenceRow">
+    SELECT c.id AS condition_id, c.content, e.id AS evidence_id
+    FROM outcome_evidence e JOIN outcome_condition c ON c.id = e.outcome_condition_id
+    WHERE e.task_id = #{taskId} AND e.withdrawn_at IS NULL AND c.retired_at IS NULL
+    ORDER BY c.id
+  </select>
+  <update id="updateConditionEvidenceVersion">
+    UPDATE outcome_condition SET version = #{version}, updated_at = #{now} WHERE id = #{id}
+  </update>
+  <select id="milestonesWithEvidenceEditsAfterAchievement" resultType="long">
+    SELECT DISTINCT c.milestone_id
+    FROM outcome_condition c
+    JOIN field_revision changed ON changed.entity_type = 'OUTCOME_CONDITION'
+      AND changed.entity_id = c.id AND changed.field_name = 'evidence'
+    WHERE c.milestone_id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
+      AND changed.operation_id &gt; (
+        SELECT max(achieved.operation_id) FROM field_revision achieved WHERE achieved.entity_type = 'MILESTONE'
+          AND achieved.entity_id = c.milestone_id AND achieved.field_name = 'status'
+      )
   </select>
   <select id="evidenceTasks" resultType="com.planloom.goal.mapper.GoalMapper$EvidenceTaskRow">
     SELECT id, name, status FROM task
@@ -331,6 +363,10 @@
         <if test="!milestoneIds.isEmpty()">
           OR (f.entity_type = 'MILESTONE' AND f.entity_id IN
             <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
+        </if>
+        <if test="!conditionIds.isEmpty()">
+          OR (f.entity_type = 'OUTCOME_CONDITION' AND f.field_name = 'evidence' AND f.entity_id IN
+            <foreach collection="conditionIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
         </if>
       UNION ALL
       SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,

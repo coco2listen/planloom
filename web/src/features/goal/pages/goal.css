@@ -166,3 +166,70 @@
 .goal-lifecycle-footer small { margin-inline-end: auto; }
 .goal-lifecycle-footer .button-danger { color: white; background: var(--color-destructive); }
 .goal-lifecycle-footer .button-primary, .goal-lifecycle-footer .button-danger { font-weight: 600; }
+
+.goal-condition { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.goal-condition-mark { margin-top: 3px; color: var(--color-muted-foreground); }
+.goal-condition[data-state="valid"] .goal-condition-mark { color: var(--color-success-foreground); }
+.goal-condition[data-state="invalid"] .goal-condition-mark {
+  padding: 3px; border-radius: 50%; color: var(--color-destructive); background: var(--color-destructive-soft);
+}
+.goal-condition[data-state="invalid"] .goal-evidence-warning { color: var(--color-destructive); }
+.goal-evidence-warning { color: var(--color-warning); }
+.goal-condition-body small, .goal-evidence-actions small { display: block; font-size: var(--text-xs); line-height: 18px; }
+.goal-condition-actions, .goal-evidence-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.goal-condition-actions { justify-content: flex-end; align-self: center; }
+.goal-evidence-link { color: var(--color-info-foreground); text-align: start; font-size: var(--text-xs); font-weight: 500; }
+.goal-evidence-link:hover { text-decoration: underline; }
+.goal-evidence-actions { margin-top: 6px; }
+
+.app-dialog.goal-evidence-dialog {
+  display: grid; width: min(560px, calc(100vw - 32px)); gap: 16px;
+  padding: 19px; border-radius: 8px; overflow: auto;
+}
+.app-dialog.goal-evidence-confirm { width: min(520px, calc(100vw - 32px)); padding: 23px; }
+.goal-evidence-title, .goal-evidence-dialog footer { display: flex; align-items: center; gap: 8px; }
+.goal-evidence-editor { -webkit-font-smoothing: antialiased; }
+.goal-evidence-title .section-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.goal-evidence-editor .goal-evidence-title .section-title { font-size: 18px; line-height: 26px; }
+.goal-evidence-title button { margin-inline-start: auto; width: 28px; height: 28px; display: grid; place-items: center; }
+.goal-evidence-form, .goal-evidence-form fieldset, .goal-evidence-confirm-body { display: grid; gap: 12px; min-width: 0; }
+.goal-evidence-confirm-body { gap: 16px; }
+.goal-evidence-field { display: grid; gap: 6px; font-size: 13px; font-weight: 500; line-height: 20px; }
+.goal-evidence-field:first-child { gap: 4px; margin-block-end: -2px; }
+.goal-evidence-form input, .goal-evidence-form textarea, .goal-evidence-form select {
+  width: 100%; min-width: 0; padding: 4px 9px; min-height: 32px; font-size: 14px; font-weight: 400; line-height: 22px;
+  background-color: var(--color-card); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm);
+}
+.goal-evidence-form textarea { resize: vertical; height: 82px; margin-block-end: 2px; padding-block-start: 7px; }
+.goal-evidence-form :is(input, textarea, select):focus { outline: 2px solid var(--color-primary); outline-offset: 0; }
+.goal-evidence-form select { appearance: none; background-repeat: no-repeat; background-position: right 10px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363666c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-inline-end: 32px;
+}
+.goal-evidence-detail {
+  display: grid; gap: 2px; background: var(--color-muted); padding: 10px 14px; border-radius: 8px;
+  color: var(--color-foreground); font-size: 14px; line-height: 22px; font-weight: 500;
+}
+.goal-evidence-form .goal-evidence-detail { gap: 4px; padding: 12px; font-weight: 400; }
+.goal-evidence-detail small, .goal-evidence-note { color: var(--color-muted-foreground); font-size: 12px; line-height: 18px; font-weight: 400; }
+.goal-evidence-form .goal-evidence-note { font-size: 13px; line-height: 20px; }
+.goal-evidence-detail p, .goal-evidence-confirm-body p { overflow-wrap: anywhere; }
+.goal-evidence-info {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 8px;
+  background: var(--color-info-soft); color: var(--color-info-foreground); font-size: 13px; line-height: 20px;
+}
+.goal-evidence-info svg { flex: none; margin-block-start: 2px; }
+.goal-evidence-dialog footer { justify-content: flex-end; }
+.goal-evidence-form footer { margin-block-start: 4px; }
+.goal-evidence-dialog footer button { min-height: 32px; padding: 4px 13px; font-size: 14px; line-height: 22px; }
+.goal-evidence-dialog footer .button-secondary { font-weight: 400; }
+.goal-evidence-confirm[data-withdraw] footer .button-danger { color: white; background: var(--color-destructive); }
+.goal-evidence-dialog footer .goal-evidence-note { margin-inline-end: auto; }
+.goal-evidence-acceptance { display: grid; gap: 6px; }
+.goal-evidence-acceptance li { display: flex; gap: 8px; align-items: center; }
+.goal-evidence-acceptance svg { flex: none; color: var(--color-success-foreground); }
+
+@media (max-width: 500px) {
+  .goal-condition { grid-template-columns: 16px minmax(0, 1fr); }
+  .goal-condition-actions { grid-column: 2; justify-content: flex-start; }
+}

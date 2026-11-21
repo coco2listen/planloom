@@ -5,6 +5,7 @@ import com.planloom.common.exception.FieldValue.RoutePrecedenceValue;
 import com.planloom.common.exception.FieldValue.RouteValue;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
+import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.HistoryRow;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
@@ -51,13 +52,15 @@ public class GoalHistoryConverter {
      * @return 用于详情页的近期操作
      */
     public List<GoalHistoryEntryVO> recent(Goal goal, List<Phase> phases, List<Milestone> milestones,
-        List<HistoryRow> history) {
+        List<ConditionRow> conditions, List<HistoryRow> history) {
         Map<Long, PreviewRefVO> subjects = HashMap.newHashMap(1 + phases.size() + milestones.size());
         PreviewRefVO goalRef = ref(RefTargetType.GOAL, goal.id(), goal.name());
         subjects.put(goal.id(), goalRef);
         phases.forEach(phase -> subjects.put(phase.id(), ref(RefTargetType.PHASE, phase.id(), phase.name())));
         milestones.forEach(
             milestone -> subjects.put(milestone.id(), ref(RefTargetType.MILESTONE, milestone.id(), milestone.name())));
+        conditions
+            .forEach(row -> subjects.put(row.id(), ref(RefTargetType.OUTCOME_CONDITION, row.id(), row.content())));
         Map<Long, List<HistoryRow>> operations = history.stream().collect(Collectors.groupingBy(
             HistoryRow::operationId, LinkedHashMap::new, Collectors.toList()));
         return operations.values().stream().map(rows -> operation(goalRef, subjects, rows)).toList();
@@ -68,7 +71,8 @@ public class GoalHistoryConverter {
         RefTargetType type = switch (first.operationType()) {
             case "CREATE_PHASE", "UPDATE_PHASE", "UPDATE_PHASE_INFO" -> RefTargetType.PHASE;
             case "CREATE_MILESTONE", "UPDATE_MILESTONE", "UPDATE_MILESTONE_INFO", "PAUSE_MILESTONE", "RESUME_MILESTONE",
-                "CANCEL_MILESTONE" -> RefTargetType.MILESTONE;
+                "CANCEL_MILESTONE", "ACHIEVE_MILESTONE", "UNDO_MILESTONE_ACHIEVEMENT" -> RefTargetType.MILESTONE;
+            case "RECORD_OUTCOME_EVIDENCE", "WITHDRAW_OUTCOME_EVIDENCE" -> RefTargetType.OUTCOME_CONDITION;
             default -> RefTargetType.GOAL;
         };
         PreviewRefVO main = rows.stream().map(row -> subjects.get(row.entityId()))

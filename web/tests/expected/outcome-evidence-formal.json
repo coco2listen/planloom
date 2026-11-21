@@ -1,0 +1,32 @@
+[
+  {
+    "state": "记录证明",
+    "viewport": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "记录证明",
+    "viewport": 1366,
+    "withinTolerance": true
+  },
+  {
+    "state": "证明失效",
+    "viewport": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "证明失效",
+    "viewport": 1366,
+    "withinTolerance": true
+  },
+  {
+    "state": "撤回证明",
+    "viewport": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "撤回证明",
+    "viewport": 1366,
+    "withinTolerance": true
+  }
+]
