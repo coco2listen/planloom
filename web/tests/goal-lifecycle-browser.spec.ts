@@ -78,7 +78,12 @@ test('目标详情预览暂停和取消，过期后重新核对，归档列表�
   await measure('暂停目标预览')
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
-  const focusAfterEscape = await page.evaluate(() => document.activeElement?.textContent)
+  const focusAfterEscape = await page.evaluate(async () => {
+    // Radix 在弹窗隐藏后的任务中归还焦点。
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    return document.activeElement?.textContent
+  })
   await header.getByRole('button', { name: '暂停目标' }).click()
   await dialog.getByRole('button', { name: '查看另外 4 个任务' }).click()
   const additional = await dialog.getByText('练习接口测试', { exact: true }).textContent()
