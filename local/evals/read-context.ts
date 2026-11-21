@@ -11,7 +11,9 @@ import { buildWorld, copyWorld } from './world.ts'
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const directed = 'MCP-directed-read-context'
 const names = ['get_day_review', 'list_due_review_rounds', 'get_stats', 'list_entity_history']
-const readTools = new Set([...names, 'get_health', 'get_business_day_settings'])
+const readTools = new Set([
+  ...names, 'get_health', 'get_business_day_settings', 'list_tasks', 'get_task_detail',
+])
 const xml = await readFile(join(evals, 'mcp-questions.xml'), 'utf8')
 const questions = [...xml.matchAll(/<qa_pair id="(MCP-qa-\d{2})">\s*<question>([^<]+)<\/question>\s*<answer>([^<]+)<\/answer>\s*<\/qa_pair>/g)]
   .map(([, name, question, answer]) => ({ name, question, answer }))
