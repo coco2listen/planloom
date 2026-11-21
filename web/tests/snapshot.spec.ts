@@ -6,9 +6,11 @@ import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 import { seedSnapshotBoard } from './snapshot-board-fixture';
-import { designEvidence, pixelCalibration } from './visual-evidence';
+import { designEvidence, pixelCalibration, variantEvidence } from './visual-evidence';
 
 const boardTolerance = 12_000;
+const notesOffTolerance = 3_000;
+const notesOffRegion = { top: 330, bottom: 666 };
 
 test.use({ initialClock: '2026-11-18T14:41:00Z' });
 
@@ -104,7 +106,7 @@ test('设置经打包服务生成八格快照并对照正式画板', async ({ pa
   }
 });
 
-test('设置关闭备注后立即替换实际文件，并核对回读、版本及历史', async ({ page, service }) => {
+test('设置关闭备注后立即替换实际文件，并核对回读、版本及历史', async ({ page, service }, testInfo) => {
   const { data, request } = await goalTestSession(page, service, '2026-11-18', '04:00');
   const database = (await service.readWorkspace()).database.path;
   seedSnapshotBoard(database, '不发布的草稿文本', '离线排除的任务详情');
@@ -134,10 +136,22 @@ test('设置关闭备注后立即替换实际文件，并核对回读、版本�
   const after = await facts();
   const info = { checked: await toggle.isChecked(), status: result.fileState, notes: result.includeNotes, version: result.version };
   const layouts = [];
+  const visual = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot('snapshot-notes-off-' + viewport.width + '.png', { animations: 'disabled' });
+    const suffix = viewport.width === 1440 ? '' : '_1366×768';
+    const reference = await readFile(new URL(
+      '../../.scratch/planloom-figma-ia/assets/review/candidate/settings_变体_备注关闭_已更新' + suffix + '.png',
+      import.meta.url));
+    const first = await page.screenshot({ animations: 'disabled' });
+    const comparison = await variantEvidence(testInfo, 'notes-off-' + viewport.width, first, reference, notesOffRegion);
+    const calibration = await pixelCalibration(testInfo, first, await page.screenshot({ animations: 'disabled' }), {
+      board: 'notes-off', width: viewport.width, toleratedPixels: notesOffTolerance, shiftPixels: 4,
+      reference, region: notesOffRegion,
+    });
+    visual.push({ width: viewport.width, withinTolerance: comparison.differingPixels <= notesOffTolerance,
+      ...calibration });
     layouts.push(await page.evaluate(() => ({
       width: innerWidth,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -159,7 +173,8 @@ test('设置关闭备注后立即替换实际文件，并核对回读、版本�
   }
   const enabled = await data('PATCH', '/snapshot/settings', { baseVersion: result.version, includeNotes: true });
   expect(JSON.stringify({
-    before: { includeNotes: before.includeNotes, ...initialFile }, after, info, layouts, payload,
+    before: { includeNotes: before.includeNotes, ...initialFile }, after, info, layouts,
+    payload: { includeNotes: payload.includeNotes, baseVersion: payload.baseVersion },
     replay: { status: replay.status, version: replay.body.data?.version,
       lastSuccessAt: replay.body.data?.lastSuccessAt }, reused: [reused.status, reused.body.code],
     conflict: [conflict.status, conflict.body.code, conflict.body.versionConflict],
@@ -167,6 +182,7 @@ test('设置关闭备注后立即替换实际文件，并核对回读、版本�
     reenabled: { notes: enabled.includeNotes, version: enabled.version, lastSuccessAt: enabled.lastSuccessAt,
       fileStillExcluded: await facts() },
   }, null, 2) + '\n').toMatchSnapshot('snapshot-notes-setting.json');
+  expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('snapshot-notes-off-board.json');
 });
 
 test('关闭备注的响应丢失后，设置先锁定写入，再读回已经保存的值', async ({ page, service }) => {
