@@ -86,6 +86,14 @@
       ]
     ]
   ],
+  "shortBreak": [
+    422,
+    "SCHEDULING_CONFLICTS",
+    {
+      "gapMinutes": 5,
+      "requiredMinutes": 10
+    }
+  ],
   "webSaved": [
     201,
     [

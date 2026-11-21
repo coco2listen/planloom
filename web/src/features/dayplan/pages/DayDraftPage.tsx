@@ -232,7 +232,7 @@ export function DayDraftPage({ date }: { date: string }) {
                     const message = conflict.capacity?.scheduleNotConfigured ? '容量超出（作息未配置）'
                       : conflict.notSchedulable ? `不可排程（${notSchedulableReasons[conflict.notSchedulable.reason]}）`
                       : conflict.dependency ? `依赖不满足（${conflict.dependency.taskName}${conflict.dependency.predecessorCancelled ? '已取消' : '尚未完成'}）`
-                      : null;
+                      : conflict.missingBreak ? `缺少必要休息（相邻任务间隔 ${conflict.missingBreak.gapMinutes} 分钟）` : null;
                     return message && <small className="draft-item-scheduling" key={index}><AlertTriangle size={13} aria-hidden />排程冲突：{message}</small>;
                   })}
                 {showReasons && item.aiReason && <p>{item.aiReason}</p>}

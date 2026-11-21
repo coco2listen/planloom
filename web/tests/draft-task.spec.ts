@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DraftVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
+import { pixelCalibration, variantEvidence } from './visual-evidence'
 
 const date = '2026-11-17'
 const draftPath = '/days/' + date + '/draft'
@@ -109,6 +109,7 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
     rejected.push([rejectedStatus.status, rejectedStatus.body.code, conflicts(rejectedStatus.body.schedulingConflicts)])
   }
   const dependent = await replace([item(prerequisite), item(downstream, '11:10', '12:00')], draft)
+  const shortBreak = await replace([item(prerequisite), item(independent, '11:05', '12:00')], draft)
   const itemsPath = '/drafts/' + draft.draftId + '/items'
   const { aiReason: _reason, ...downstreamItem } = item(downstream)
   const added = await send('POST', itemsPath, { ...downstreamItem, timeRange: range('11:10', '12:00'), baseDraftVersion: draft.draftVersion })
@@ -141,6 +142,7 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
       initialRead.items[0].task?.goalPath, conflicts(initialRead.schedulingConflicts)],
     rejected,
     dependent: [dependent.status, dependent.body.code, conflicts(dependent.body.schedulingConflicts)],
+    shortBreak: [shortBreak.status, shortBreak.body.code, shortBreak.body.schedulingConflicts[0].missingBreak],
     webSaved: [added.status, conflicts(saved.schedulingConflicts)],
     webEdited: [cancelledPrerequisite.status, edited.status, cancelledRead.draftVersion, conflicts(cancelledRead.schedulingConflicts), dependencyLabel],
     completedPrerequisite: [conflicts(satisfied.schedulingConflicts), accepted.status],
@@ -182,16 +184,26 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
     await page.getByRole('button', { name: row.title, exact: true }).waitFor()
   }
   const sample = []
+  const formal = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport)
     const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
     const board = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
       + '/day-draft_变体_作息未配置.png', import.meta.url))
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    await variantEvidence(info, '草稿作息未配置-' + viewport.width, await page.screenshot({ animations: 'disabled' }), board)
+    const screen = await page.screenshot({ animations: 'disabled' })
+    const repeated = await page.screenshot({ animations: 'disabled' })
+    const label = '草稿作息未配置-' + viewport.width
+    await variantEvidence(info, label, screen, board)
+    const belowHeader = await variantEvidence(info, label + '-内容', screen, board, { top: 56 })
+    const calibration = await pixelCalibration(info, screen, repeated, {
+      board: '作息未配置草稿', width: viewport.width, toleratedPixels: 7000, shiftPixels: 4, top: 56, reference: board,
+    })
+    formal.push({ width: viewport.width, bodyWithinBoardTolerance: belowHeader.differingPixels <= 7000 })
     sample.push({
       viewport,
       horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ...calibration,
       blocked: await page.getByRole('button', { name: '发布为正式计划', exact: true }).isDisabled(),
       items: await page.locator('.day-item-title').allTextContents(),
       goalPaths: await page.locator('.day-item-title + small').allTextContents(),
@@ -200,4 +212,7 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
     })
   }
   expect(JSON.stringify(sample, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal)).toMatchInlineSnapshot(`"[{"width":1440,"bodyWithinBoardTolerance":true},{"width":1366,"bodyWithinBoardTolerance":true}]"`)
+  }
 })

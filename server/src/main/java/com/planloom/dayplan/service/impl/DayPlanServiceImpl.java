@@ -76,6 +76,7 @@ import com.planloom.dayplan.model.vo.DraftItemChangeVO;
 import com.planloom.dayplan.model.vo.DraftItemVO;
 import com.planloom.dayplan.model.vo.DependencyConflictDetailVO;
 import com.planloom.dayplan.model.vo.NotSchedulableConflictDetailVO;
+import com.planloom.dayplan.model.vo.MissingBreakConflictDetailVO;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.dayplan.model.vo.UnscheduledTaskVO;
 import com.planloom.dayplan.mapper.DayPlanMapper.UnscheduledRow;
@@ -1494,7 +1495,30 @@ public class DayPlanServiceImpl implements DayPlanService {
                 new CapacityConflictDetailVO(null, true, totalMinutes), null, ids,
                 SchedulingConflictType.CAPACITY_EXCEEDED));
         }
+        result.addAll(breakConflicts(sorted));
         return result;
+    }
+
+    private List<SchedulingConflictVO> breakConflicts(List<Item> sorted) {
+        List<Item> taskItems = sorted.stream().filter(item -> item.kind() == PlanItemKind.TASK).toList();
+        if (taskItems.isEmpty()) {
+            return List.of();
+        }
+        int required = schedule.restMinutes();
+        List<SchedulingConflictVO> conflicts = new ArrayList<>();
+        for (int index = 1; index < taskItems.size(); index++) {
+            Item left = taskItems.get(index - 1);
+            Item right = taskItems.get(index);
+            long gapMillis = right.startAt() - left.endAt();
+            if (gapMillis >= 0 && gapMillis < Duration.ofMinutes(required).toMillis()) {
+                MissingBreakConflictDetailVO detail =
+                    new MissingBreakConflictDetailVO(Duration.ofMillis(gapMillis).toMinutes(), required);
+                conflicts.add(new SchedulingConflictVO(at(right.startAt()), null, null,
+                    List.of(text(left.planItemId()), text(right.planItemId())), SchedulingConflictType.MISSING_BREAK,
+                    null, null, detail));
+            }
+        }
+        return conflicts;
     }
 
     private static void validateTaskScheduling(Item item, PlanTaskFacts facts, List<SchedulingConflictVO> conflicts) {
@@ -1506,7 +1530,8 @@ public class DayPlanServiceImpl implements DayPlanService {
                     || reason == NotSchedulableReason.TASK_COMPLETED;
             conflicts.add(new SchedulingConflictVO(start, null, null, itemIds, SchedulingConflictType.NOT_SCHEDULABLE,
                 null, new NotSchedulableConflictDetailVO(text(item.taskId()), reason,
-                    ownStatus ? facts.statusChangedAt() : null)));
+                    ownStatus ? facts.statusChangedAt() : null),
+                null));
         }
         for (PredecessorVO predecessor : facts.predecessors()) {
             if (!predecessor.satisfied()) {
@@ -1514,7 +1539,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                     .add(new SchedulingConflictVO(start, null, null, itemIds, SchedulingConflictType.DEPENDENCY_UNMET,
                         new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),
                             predecessor.cancelled()),
-                        null));
+                        null, null));
             }
         }
     }
@@ -1598,7 +1623,8 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static ActivityTagVO availableTag(ActivityTagVO tag, PlanItemKind kind) {
         ActivityTagCategory category = kind == PlanItemKind.LIFE ? ActivityTagCategory.LIFE : ActivityTagCategory.TASK;
         boolean eligible = tag != null && tag.category() == category && tag.disabledAt() == null;
-        if (!eligible || kind == PlanItemKind.LIFE && !tag.includeInPlan()) {
+        boolean excludedLife = eligible && kind == PlanItemKind.LIFE && !tag.includeInPlan();
+        if (!eligible || excludedLife) {
             throw error(HttpStatus.UNPROCESSABLE_CONTENT, ACTIVITY_TAG_UNAVAILABLE, tagUnavailable(kind));
         }
         return tag;

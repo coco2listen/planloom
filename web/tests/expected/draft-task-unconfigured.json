@@ -5,10 +5,16 @@
       "height": 900
     },
     "horizontalOverflow": 0,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
     "blocked": true,
     "items": [
       "实现订单查询接口",
       "刷 MySQL 面试题"
+    ],
+    "goalPaths": [
+      "Java 后端 · 项目实践 · 实践",
+      "Java 后端 · 面试准备 · 学习"
     ],
     "conflicts": [
       "排程冲突：容量超出（作息未配置）",
@@ -22,10 +28,16 @@
       "height": 768
     },
     "horizontalOverflow": 0,
+    "repeatedPixels": 0,
+    "deliberateShiftRejected": true,
     "blocked": true,
     "items": [
       "实现订单查询接口",
       "刷 MySQL 面试题"
+    ],
+    "goalPaths": [
+      "Java 后端 · 项目实践 · 实践",
+      "Java 后端 · 面试准备 · 学习"
     ],
     "conflicts": [
       "排程冲突：容量超出（作息未配置）",
