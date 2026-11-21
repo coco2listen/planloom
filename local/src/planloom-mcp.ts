@@ -8,6 +8,7 @@ import { registerRuleTools } from "./mcp/rule.js";
 import { registerDecisionTools } from "./mcp/decision.js";
 import { registerPendingChangeTools } from "./mcp/pending-change.js";
 import { registerTaskTools } from "./mcp/task.js";
+import { registerReadContextTools } from "./mcp/read-context.js";
 
 serveStdio(() => {
   const server = new McpServer({ name: "planloom", version: "0.0.1" });
@@ -18,5 +19,6 @@ serveStdio(() => {
   registerPendingChangeTools(server);
   registerTaskTools(server);
   registerGoalTools(server);
+  registerReadContextTools(server);
   return server;
 });

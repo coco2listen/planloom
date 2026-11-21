@@ -57,19 +57,20 @@ const draftHistory = z.looseObject({
   nextCursor: text.nullable(), total: version,
 });
 const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
-const planItem = scheduledItem.extend({
+export const planItem = scheduledItem.extend({
   planVersion: version, plannedMinutes: version,
   execution: z.looseObject({ status: executionStatus, version, actualSeconds: version.nullable() }),
 });
-const unplannedActivity = z.looseObject({
+export const unplannedActivity = z.looseObject({
   unplannedActivityId: id, version, name: text, activityTag,
 });
+export const businessDay = z.looseObject({
+  businessDate: date, zoneId: text, ...timestampRange,
+  scheduleConfigured: z.boolean(), planLayerFrozen: z.boolean(), relation: text,
+  allowedActions: actions, blockedActions: z.array(z.looseObject({ action: text, reason: text })),
+});
 const dayPlan = z.looseObject({
-  day: z.looseObject({
-    businessDate: date, zoneId: text, ...timestampRange,
-    scheduleConfigured: z.boolean(), planLayerFrozen: z.boolean(), relation: text,
-    allowedActions: actions, blockedActions: z.array(z.looseObject({ action: text, reason: text })),
-  }),
+  day: businessDay,
   items: z.array(planItem), unplannedActivities: z.array(unplannedActivity),
   scheduleTrack: z.array(z.looseObject({ timeRange })),
   statusCounts: z.looseObject({ notStarted: version, inProgress: version, completed: version }),
