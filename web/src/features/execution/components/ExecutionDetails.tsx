@@ -417,7 +417,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     const duration = displayDuration((Date.parse(segment.endedAt) - Date.parse(segment.startedAt)) / 1000);
     openForm({
       title: '永久删除执行时段？', submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
-      confirmationNote: '此操作不可撤销', dialogClassName: 'day-permanent-delete',
+      confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
       content: <><div className="day-delete-fact"><span>执行时段</span>
         <p>{ownerName} · {showDate(segment.businessDate)} {range}（{duration}{segment.voided ? '，已作废' : ''}）</p></div>
         <p className="muted">删除该时段及其修改记录与目标归属，只保留不含被删内容的操作记录。
@@ -430,9 +430,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   function deleteNote() {
     openForm({
       title: '永久删除备注？', submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
-      confirmationNote: '此操作不可撤销', dialogClassName: 'day-permanent-delete',
+      confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
       content: <><div className="day-delete-fact"><span>备注</span><p>{note?.text}</p></div>
-        <p className="muted">只删除这条备注及其修改记录，保留其他业务记录和不含被删内容的操作记录。</p></>,
+        <p className="muted">{item ? '只删除这条备注及其修改记录，计划项的其他记录不变。'
+          : '只删除这条备注及其修改记录，活动的其他记录不变。'}只保留不含被删内容的操作记录。</p></>,
       submit: (_, key) => item
         ? api.deletePlanItemNote(id, version, idempotencyHeaders(key))
         : api.deleteUnplannedActivityNote(id, version, idempotencyHeaders(key)),
@@ -742,7 +743,7 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
     const label = quickFeedbackLabels[row.kind];
     openForm({
       title: `永久删除快捷反馈「${label}」？`, submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
-      confirmationNote: '此操作不可撤销', dialogClassName: 'day-permanent-delete',
+      confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
       content: <>
         {(row.reconsiderDate || row.reasonableMinutes != null) && <div className="day-delete-fact">
           <span>附加信息</span>
