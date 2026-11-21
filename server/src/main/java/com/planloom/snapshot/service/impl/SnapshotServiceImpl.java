@@ -1,8 +1,12 @@
 package com.planloom.snapshot.service.impl;
 
+import static com.planloom.snapshot.service.impl.SnapshotStateServiceImpl.ROW_ID;
+
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
+import com.planloom.config.RoutingDataSource;
 import com.planloom.setup.model.enums.LocalPath;
 import com.planloom.setup.model.vo.PlanningSpaceVO;
 import com.planloom.setup.service.SetupService;
@@ -19,12 +23,15 @@ import com.planloom.snapshot.service.SnapshotContentService;
 import com.planloom.snapshot.service.SnapshotContentService.Content;
 import com.planloom.snapshot.service.SnapshotService;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.DirectoryStream;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
@@ -33,28 +40,41 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 串行生成和发布 HTML 快照，并读取其真实文件状态。
+ * 在一致读取后生成快照，并在 SQLite 写事务内核对依据和发布。
  *
  * @author silas
  * @since 2026-11-21
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SnapshotServiceImpl implements SnapshotService {
     /** 规划空间中的唯一受管快照文件。 */
     private static final String FILE = "snapshot/planloom-snapshot.html";
-    private static final long ROW_ID = 1L;
+    private static final String PENDING_PREFIX = ".planloom-snapshot-";
+    private static final String PENDING_SUFFIX = ".html.tmp";
+    private static final Pattern PENDING_NAME = Pattern.compile("\\.planloom-snapshot-[0-9]{1,20}\\.html\\.tmp");
     private static final long WAIT_SECONDS = 5;
 
     private final SnapshotStateMapper state;
     private final SnapshotContentService contents;
     private final SetupService setup;
+    private final RoutingDataSource routing;
+    private final PlatformTransactionManager transactions;
     private final Clock clock;
     private final ReentrantLock generation = new ReentrantLock(true);
 
@@ -66,6 +86,7 @@ public class SnapshotServiceImpl implements SnapshotService {
     @Override
     public SnapshotStatusVO generate() {
         PlanningSpaceVO space = setup.planningSpace();
+        requireOutsideTransaction();
         try {
             if (!generation.tryLock(WAIT_SECONDS, TimeUnit.SECONDS)) {
                 throw inProgress();
@@ -76,93 +97,266 @@ public class SnapshotServiceImpl implements SnapshotService {
         }
 
         try {
-            Instant now = clock.instant();
-            Content content;
-            try {
-                content = contents.read(now);
-            } catch (RuntimeException failure) {
-                throw generationFailed(SnapshotFailureCode.DATA_READ_FAILED, space, now);
-            }
-            try {
-                publish(Path.of(space.location().path()).resolve(FILE), content);
-                state.update(null, Wrappers.<SnapshotState>lambdaUpdate().eq(SnapshotState::getId, ROW_ID)
-                    .set(SnapshotState::getLastSuccessAt, now.toEpochMilli())
-                    .set(SnapshotState::getUpdatedAt, now.toEpochMilli()));
-            } catch (AtomicMoveNotSupportedException failure) {
-                throw generationFailed(SnapshotFailureCode.ATOMIC_REPLACE_UNSUPPORTED, space, now);
-            } catch (AccessDeniedException failure) {
-                throw generationFailed(SnapshotFailureCode.PERMISSION_DENIED, space, now);
-            } catch (IOException failure) {
-                throw generationFailed(SnapshotFailureCode.IO_ERROR, space, now);
-            }
+            generateLocked(space);
         } finally {
             generation.unlock();
         }
         return status(space);
     }
 
-    private static void publish(Path destination, Content content) throws IOException {
-        Path directory = destination.getParent();
-        Files.createDirectories(directory);
-        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new AccessDeniedException(directory.toString());
-        }
-        Path pending = Files.createTempFile(directory, ".planloom-snapshot-", ".html.tmp",
-            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        try {
-            Files.writeString(pending, SnapshotDocument.render(content));
-            Files.move(pending, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(pending);
+    @Override
+    public boolean refreshAfterCommit() {
+        requireOutsideTransaction();
+        return refresh(false);
+    }
+
+    /**
+     * 已有规划空间启用后，清理中断遗留的临时 HTML 并重新核实失效。
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    void recoverOnStartup() {
+        if (routing.isReady()) {
+            refresh(true);
         }
     }
 
-    private BusinessException generationFailed(SnapshotFailureCode code, PlanningSpaceVO space, Instant now) {
+    private boolean refresh(boolean recover) {
+        generation.lock();
         try {
-            state.update(null, Wrappers.<SnapshotState>lambdaUpdate().eq(SnapshotState::getId, ROW_ID)
-                .set(SnapshotState::getLastFailureAt, now.toEpochMilli())
-                .set(SnapshotState::getLastFailureCode, code.name())
-                .set(SnapshotState::getLastFailureDetail, null)
-                .set(SnapshotState::getUpdatedAt, now.toEpochMilli()));
-            SnapshotStatusVO latest = status(space);
-            return new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.SNAPSHOT_GENERATION_FAILED,
-                "未能生成 HTML 快照", problem -> problem.setSnapshotFailure(
-                    new SnapshotGenerationFailureVO(code, null, latest.fileState(), latest.residue())));
+            PlanningSpaceVO space = setup.planningSpace();
+            if (recover) {
+                cleanPending(destination(space).getParent());
+                if (state.selectById(ROW_ID).getStaleSinceAt() == null) {
+                    return true;
+                }
+            }
+            generateLocked(space);
+            return true;
+        } catch (RuntimeException failure) {
+            log.warn("未能刷新 HTML 快照");
+            return false;
+        } finally {
+            generation.unlock();
+        }
+    }
+
+    private void generateLocked(PlanningSpaceVO space) {
+        Path destination = destination(space);
+        while (true) {
+            Content content;
+            try {
+                content = contents.read(clock.instant());
+            } catch (RuntimeException failure) {
+                throw generationFailed(SnapshotFailureCode.DATA_READ_FAILED, space, false);
+            }
+
+            Path pending = null;
+            AtomicBoolean replaced = new AtomicBoolean();
+            try {
+                Path directory = destination.getParent();
+                Files.createDirectories(directory);
+                if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new AccessDeniedException(directory.toString());
+                }
+                pending = Files.createTempFile(directory, PENDING_PREFIX, PENDING_SUFFIX,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                Files.writeString(pending, SnapshotDocument.render(content));
+
+                if (publish(pending, destination, content.basis().getInvalidationSeq(), replaced)) {
+                    return;
+                }
+            } catch (UncheckedIOException failure) {
+                throw generationFailed(fileFailure(failure.getCause()), space, replaced.get());
+            } catch (IOException failure) {
+                throw generationFailed(fileFailure(failure), space, replaced.get());
+            } catch (RuntimeException failure) {
+                throw generationFailed(SnapshotFailureCode.IO_ERROR, space, replaced.get());
+            } finally {
+                if (pending != null) {
+                    deletePending(pending);
+                }
+            }
+        }
+    }
+
+    private boolean publish(Path pending, Path destination, long sequence, AtomicBoolean replaced) {
+        // 默认写事务以 BEGIN IMMEDIATE 获取写锁，复核和替换之间不能提交失效标记。
+        return Boolean.TRUE.equals(new TransactionTemplate(transactions).execute(status -> {
+            SnapshotState latest = state.selectById(ROW_ID);
+            if (latest.getInvalidationSeq() != sequence) {
+                return false;
+            }
+
+            replace(pending, destination);
+            replaced.set(true);
+            completePublication(sequence, clock.millis());
+            return true;
+        }));
+    }
+
+    private static void replace(Path pending, Path destination) {
+        try {
+            Files.move(pending, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    private void completePublication(long sequence, long millis) {
+        int rows = state.update(null, Wrappers.<SnapshotState>update().eq("id", ROW_ID).eq("invalidation_seq", sequence)
+            .set("last_success_at", millis).set("updated_at", millis)
+            .set("stale_since_at", null).set("stale_by_deletion", false).set("stale_by_notes_excluded", false)
+            .set("old_file_removed_at", null).set("residue_at", null));
+        if (rows != 1) {
+            throw new IllegalStateException("Snapshot publication lost its invalidation basis");
+        }
+    }
+
+    private BusinessException generationFailed(SnapshotFailureCode code, PlanningSpaceVO space, boolean replaced) {
+        SnapshotStatusVO latest;
+        try {
+            long millis = clock.millis();
+            SnapshotState beforeCleanup = state.selectById(ROW_ID);
+            UpdateWrapper<SnapshotState> update = Wrappers.<SnapshotState>update().eq("id", ROW_ID)
+                .set("last_failure_at", millis).set("last_failure_code", code.name())
+                .set("last_failure_detail", null).set("updated_at", millis);
+            if (beforeCleanup.getStaleSinceAt() != null) {
+                if (replaced) {
+                    // 文件已经替换而提交未获确认，前次移除结果已失去依据。
+                    update.set("old_file_removed_at", null).set("residue_at", null);
+                } else {
+                    // 生成锁阻止其他生成在此期间写入文件。新失效原因可照常提交。
+                    boolean removed = removeStaleFile(destination(space));
+                    update.set("old_file_removed_at", removed ? millis : null)
+                        .set("residue_at", removed ? null : millis);
+                }
+            }
+            new TransactionTemplate(transactions).executeWithoutResult(transaction -> state.update(null, update));
+            latest = status(space);
         } catch (RuntimeException statusUnavailable) {
-            return new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.SNAPSHOT_GENERATION_FAILED,
-                "未能生成 HTML 快照，文件状态尚未确认", problem -> problem.setSnapshotFailure(
-                    new SnapshotGenerationFailureVO(code, null, SnapshotFileState.STALE, null)));
+            return failure(code, SnapshotFileState.STALE, null);
+        }
+        return failure(code, latest.fileState(), latest.residue());
+    }
+
+    private static boolean removeStaleFile(Path destination) {
+        try {
+            Path directory = destination.getParent();
+            if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
+                return true;
+            }
+            if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+                if (Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.deleteIfExists(destination);
+                    return true;
+                }
+                return Files.notExists(destination, LinkOption.NOFOLLOW_LINKS);
+            }
+        } catch (IOException failure) {
+            // 文件存在但无法移除时，由调用方保留失效原因和残留。
+        }
+        return false;
+    }
+
+    private static void cleanPending(Path directory) {
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try (DirectoryStream<Path> candidates = Files.newDirectoryStream(directory,
+            path -> PENDING_NAME.matcher(path.getFileName().toString()).matches())) {
+            for (Path pending : candidates) {
+                if (Files.isRegularFile(pending, LinkOption.NOFOLLOW_LINKS)) {
+                    deletePending(pending);
+                }
+            }
+        } catch (IOException failure) {
+            log.warn("无法检查遗留的 HTML 快照临时文件");
+        }
+    }
+
+    private static void deletePending(Path pending) {
+        try {
+            Files.deleteIfExists(pending);
+        } catch (IOException failure) {
+            log.warn("未能移除 HTML 快照临时文件");
         }
     }
 
     private SnapshotStatusVO status(PlanningSpaceVO space) {
         SnapshotState row = state.selectById(ROW_ID);
-        LocalPath file = new LocalPath(space.location().displayPath() + "/" + FILE,
-            Path.of(space.location().path()).resolve(FILE).toString());
+        Path path = destination(space);
+        LocalPath file = new LocalPath(space.location().displayPath() + "/" + FILE, path.toString());
         List<SnapshotStaleCause> causes = new ArrayList<>(2);
-        if (row.getStaleByDeletion())
+        if (row.getStaleByDeletion()) {
             causes.add(SnapshotStaleCause.PERMANENT_DELETION);
-        if (row.getStaleByNotesExcluded())
+        }
+        if (row.getStaleByNotesExcluded()) {
             causes.add(SnapshotStaleCause.NOTES_EXCLUDED);
-        SnapshotFileState fileState = causes.isEmpty()
-            ? Files.isRegularFile(Path.of(file.path()), LinkOption.NOFOLLOW_LINKS) ? SnapshotFileState.CURRENT
-                : SnapshotFileState.NONE
-            : row.getResidueAt() != null ? SnapshotFileState.RESIDUE
-                : row.getOldFileRemovedAt() != null ? SnapshotFileState.REMOVED : SnapshotFileState.STALE;
+        }
+        boolean directory = Files.isDirectory(path.getParent(), LinkOption.NOFOLLOW_LINKS);
+        boolean absent = Files.notExists(path.getParent(), LinkOption.NOFOLLOW_LINKS)
+            || directory && Files.notExists(path, LinkOption.NOFOLLOW_LINKS);
+        SnapshotFileState fileState = fileState(row, directory && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS),
+            absent);
         SnapshotFailureVO failure = row.getLastFailureAt() == null ? null
             : new SnapshotFailureVO(at(row.getLastFailureAt()), row.getLastFailureCode(), row.getLastFailureDetail());
         SnapshotResidueVO residue = fileState == SnapshotFileState.RESIDUE
             ? new SnapshotResidueVO(at(row.getResidueAt()), causes, file) : null;
         return new SnapshotStatusVO(file, row.getIncludeNotes(), row.getVersion(), fileState,
-            at(row.getLastSuccessAt()),
-            failure, at(row.getStaleSinceAt()), causes, residue, generation.isLocked(), space.cloudSync());
+            at(row.getLastSuccessAt()), failure, at(row.getStaleSinceAt()), causes, residue,
+            generation.isLocked(), space.cloudSync());
+    }
+
+    private static SnapshotFileState fileState(SnapshotState row, boolean regular, boolean absent) {
+        if (row.getStaleSinceAt() == null) {
+            return regular ? SnapshotFileState.CURRENT : SnapshotFileState.NONE;
+        }
+        if (row.getResidueAt() != null && !absent) {
+            return SnapshotFileState.RESIDUE;
+        }
+        if (row.getOldFileRemovedAt() != null && absent) {
+            return SnapshotFileState.REMOVED;
+        }
+        return SnapshotFileState.STALE;
+    }
+
+    private static Path destination(PlanningSpaceVO space) {
+        return Path.of(space.location().path()).resolve(FILE);
     }
 
     private static OffsetDateTime at(Long millis) {
         return millis == null ? null : Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC);
     }
 
+    private static SnapshotFailureCode fileFailure(IOException failure) {
+        if (failure instanceof AtomicMoveNotSupportedException) {
+            return SnapshotFailureCode.ATOMIC_REPLACE_UNSUPPORTED;
+        }
+        if (failure instanceof AccessDeniedException) {
+            return SnapshotFailureCode.PERMISSION_DENIED;
+        }
+        if (failure instanceof FileSystemException filesystem
+            && "No space left on device".equals(filesystem.getReason())) {
+            return SnapshotFailureCode.DISK_FULL;
+        }
+        return SnapshotFailureCode.IO_ERROR;
+    }
+
+    private static BusinessException failure(SnapshotFailureCode code, SnapshotFileState fileState,
+        SnapshotResidueVO residue) {
+        String message = fileState == SnapshotFileState.STALE ? "未能生成 HTML 快照，文件状态尚未确认" : "未能生成 HTML 快照";
+        return new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.SNAPSHOT_GENERATION_FAILED,
+            message,
+            problem -> problem.setSnapshotFailure(new SnapshotGenerationFailureVO(code, null, fileState, residue)));
+    }
+
     private static BusinessException inProgress() {
         return new BusinessException(HttpStatus.CONFLICT, ProblemCode.SNAPSHOT_GENERATION_IN_PROGRESS, "快照仍在生成");
+    }
+
+    private static void requireOutsideTransaction() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("Snapshot generation must run after the business transaction");
+        }
     }
 }

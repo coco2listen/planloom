@@ -26,13 +26,16 @@ public class PersistenceConfig {
 
     @Bean
     DataSourceTransactionManager transactionManager(RoutingDataSource dataSource) {
-        return new DataSourceTransactionManager(dataSource) {
+        DataSourceTransactionManager manager = new DataSourceTransactionManager(dataSource) {
             @Override
             protected void doBegin(Object transaction, TransactionDefinition definition) {
                 RoutingDataSource.beginTransaction(definition.isReadOnly(),
                     () -> super.doBegin(transaction, definition));
             }
         };
+        // SQLite 的 COMMIT 被拒绝时，显式回滚仍打开的事务后再归还连接。
+        manager.setRollbackOnCommitFailure(true);
+        return manager;
     }
 
     @Bean
