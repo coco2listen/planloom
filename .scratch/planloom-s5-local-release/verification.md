@@ -13,8 +13,30 @@
 | 主题令牌 | Verified | OpenPencil 0.16.0 重新导出后执行 `cmp`，返回 0。路径 `/tmp/planloom-s5/evidence/s4-visual/theme.css`。 |
 | 严格视觉门禁 | Failed | 基点 S4 在 macOS 27.2.1、JDK 25、Playwright 1.65.1 的 Chromium、DPR 1 复跑为 115 通过、21 失败。失败位置、原图及差异图见 `/tmp/planloom-s5/evidence/s4-visual/` 与 [S4 失败清单](../planloom-s4-mcp-skills/assets/strict-visual-gate.md)。最终集成待复跑。 |
 | 移走 OpenAPI 后的全量验收 | Unverified | 集成代码与期望锁定后运行。 |
-| [S4 PR #7](https://github.com/coco2listen/planloom/pull/7) | 保持 Draft | 执行前 GitHub 返回 `OPEN`、`isDraft:true`、`mergeStateStatus:CLEAN`。 |
-| S5 PR | 待创建 | 按用户要求在门禁通过并同步最新 main 后创建。 |
+| [S4 PR #7](https://github.com/coco2listen/planloom/pull/7) | 未合并 | GitHub 返回 `OPEN`、`isDraft:true`，基线仍为 `0ed9fbdf`。 |
+| S5 PR | 未创建 | 严格视觉门禁尚未通过。GitHub 查询 S5 分支的 PR 返回空；远端 `main` 仍为 `db43edbd`。 |
+
+## 两轴评审
+
+### Standards
+
+- 外部操作占用 SQLite 写事务，改用 `lockf` 串行化，无业务事务。实际竞争时，Web 返回失败并读回手动启动，CLI 返回 1，自动配置没有写入。证据 `/tmp/planloom-s5/evidence/18/formal-probes.log`。
+- AI 集成的两个必填空字段已显式输出 `null`，用实际 HTTP 命名字段验收。快照 Controller 补齐契约描述，固定 200 的删除 Controller 直接返回 `Result<Void>`，运行设置 API、Zod 和 Service 的职责归属已修正。
+- 11、12 使用正式 OpenPencil 导出独立比较。15 依据 ADR 0009 项目级修订，使用代码与行为期望，截图保留为实测附件。12 的视觉偏差列在严格门禁。
+
+### Spec
+
+- 正式重装刷新自动启动路径并卸载已停止的旧作业。实际再次启动使用新 Java。快照状态和最近失败可以在停服后读回。见 `/tmp/planloom-s5/evidence/lifecycle-final/`。
+- 升级的备份预留与写入标记之间经实机 SIGKILL 复现。修复后从同一断面续接到 V2，保留未认领文件，清理新备份。见 `/tmp/planloom-s5/03-run/reservation-fixed/result.log`。
+- 快照恢复未发布徽标。删除结果的「前往设置」进入「数据与快照」。由实际文件与 Playwright 验证。
+
+两轴各提出 5 个问题。Standards 的视觉偏差仍关系到合并门禁，Spec 的 5 个实现问题均已有修复。
+
+## 正式画板与已定规则的差异
+
+- `task-detail` 的子任务删除画板 `0:75883` 显示「永久删除子任务」及匿名「新增子任务」。永久删除矩阵 §4.8 与第 51 号规则 Q16 要求清除已删任务的所有父任务修订，仅最后一位父任务保留匿名删除事实。14 用实际 HTTP 验证了此规则。OpenPencil 展开节点见 `/tmp/planloom-s5/evidence/18/deleted-child-board.json`。
+- `task-detail` 的「执行历史 加载更多」显示 4 个较近日，已定首次读取规则要求 7 日。目标详情部分旧画板的阶段路线在里程碑之前，已定行为要求里程碑在前。规则历史的正式画板显示已拒提议的字段块，`HistoryEntryVO.changes` 规定提议无字段变化。相关失败用例汇总见 [S4 视觉基点](../planloom-s4-mcp-skills/assets/strict-visual-gate.md)。
+- 14 的独立实测仍有三个对话框超过 7,000 像素门槛，两个视口横向溢出均为 0。证据 `/tmp/planloom-s5/evidence/permanent-goal-task-design/`。11 调整布局后以原 3,000 像素门槛复验通过。
 
 ## 跨片清单
 
@@ -69,31 +91,31 @@
 
 各票的 Comments 记录决定、依据、验收结果和可复查位置。
 
-| 编号 | 工单与 Comments | 主要证据 |
-| --- | --- | --- |
-| 01 | [设置页四类导航与分区独立加载](issues/01-settings-nav-and-sections.md#comments) | 打包 JAR 的设置和降级双视口。 |
-| 02 | [连接状态与「结果待核实」](issues/02-connection-state-and-unverified-result.md#comments) | 真实进程断连、写入回读与原键 HTTP 重放。 |
-| 03 | [已有规划空间的数据结构升级与续接](issues/03-schema-upgrade-and-resume.md#comments) | 真实 SQLite 与进程退出恢复、迁移前后文件与快照。 |
-| 04 | [正式发行目录与「安装 Planloom.command」](issues/04-release-package-and-installer.md#comments) | 发行目录、真实系统安装、回环绑定与运行保护。Finder 控制权限限制见票。 |
-| 05 | [`planloom start`/`stop`/`status` 与 launchd 管理](issues/05-cli-start-stop-status-launchd.md#comments) | 真实 launchd 及 CLI 退出码；隔离端口、PID 与超时快照。 |
-| 06 | [本地服务设置：运行状态与启动方式切换](issues/06-runtime-status-and-launch-mode.md#comments) | 真实 plist 与 PID 读回，Chromium 和 TCC 事件。 |
-| 07 | [HTML 快照内容与手动生成](issues/07-snapshot-content-and-manual-generate.md#comments) | 七格、八格、离线 HTML 及 OpenPencil 双视口差异。 |
-| 08 | [快照发布协议：失效序号、互斥与中断恢复](issues/08-snapshot-publish-protocol.md#comments) | SQLite 写锁、三个进程中断点、失败注入及真实文件。 |
-| 09 | [业务写入、日界与时区触发快照](issues/09-business-write-and-day-boundary-triggers.md#comments) | 业务写入、实际业务日界及窄时间窗的 HTML 替换。 |
-| 10 | [启停触发快照](issues/10-start-stop-snapshot-triggers.md#comments) | 正式 CLI 启停回执和停服后真实文件。 |
-| 11 | [关闭「包含备注与反馈」](issues/11-snapshot-notes-setting.md#comments) | 实际 PATCH 事务、失效替换和双视口。 |
-| 12 | [永久删除（一）：执行时段、快捷反馈与两类备注](issues/12-permanent-delete-segments-feedback-notes.md#comments) | 同事务删除、审计清理与快照残留。 |
-| 13 | [永久删除（二）：计划外活动](issues/13-permanent-delete-unplanned-activity.md#comments) | 预览、实际删除与达标阻断。 |
-| 14 | [永久删除（三）：目标与任务](issues/14-permanent-delete-goal-and-task.md#comments) | 目标/任务删除、归属与跨模块事务。 |
-| 15 | [项目级 AI 集成安装](issues/15-project-scoped-ai-integration.md#comments) | 真实隔离 Codex 0.169.0 注册探针、安装器与 Chromium。 |
-| 16 | [请求防护扩到全部 operation 与正式安装边界](issues/16-request-protection-all-operations.md#comments) | 167 个 operation 的真实 HTTP 矩阵与正式令牌边界。 |
-| 17 | [正式安装版 AI 联验](issues/17-installed-ai-integration-journey.md#comments) | 正式安装版 Web 与真实 Codex 0.171.0 第一轮。 |
-| 18 | [全局验收与对账](issues/18-global-acceptance-and-reconcile.md#comments) | 前四片及 S5 的回归、视觉与契约独立性。 |
+| 编号 | 结果 | 工单与 Comments | 主要证据 |
+| --- | --- | --- | --- |
+| 01 | Resolved | [设置页四类导航与分区独立加载](issues/01-settings-nav-and-sections.md#comments) | 打包 JAR 的设置和降级双视口。 |
+| 02 | Resolved | [连接状态与「结果待核实」](issues/02-connection-state-and-unverified-result.md#comments) | 真实进程断连、写入回读与原键 HTTP 重放。 |
+| 03 | Resolved | [已有规划空间的数据结构升级与续接](issues/03-schema-upgrade-and-resume.md#comments) | 真实 SQLite 与进程退出恢复、迁移前后文件与快照。 |
+| 04 | Unverified · Finder | [正式发行目录与「安装 Planloom.command」](issues/04-release-package-and-installer.md#comments) | 发行目录、真实系统安装、回环绑定与运行保护。Finder 控制权限限制见票。 |
+| 05 | Resolved | [`planloom start`/`stop`/`status` 与 launchd 管理](issues/05-cli-start-stop-status-launchd.md#comments) | 真实 launchd 及 CLI 退出码；隔离端口、PID 与超时快照。 |
+| 06 | Resolved | [本地服务设置：运行状态与启动方式切换](issues/06-runtime-status-and-launch-mode.md#comments) | 真实 plist 与 PID 读回，Chromium 和 TCC 事件。 |
+| 07 | Resolved | [HTML 快照内容与手动生成](issues/07-snapshot-content-and-manual-generate.md#comments) | 七格、八格、离线 HTML 及 OpenPencil 双视口差异。 |
+| 08 | Resolved | [快照发布协议：失效序号、互斥与中断恢复](issues/08-snapshot-publish-protocol.md#comments) | SQLite 写锁、三个进程中断点、失败注入及真实文件。 |
+| 09 | Resolved | [业务写入、日界与时区触发快照](issues/09-business-write-and-day-boundary-triggers.md#comments) | 业务写入、实际业务日界及窄时间窗的 HTML 替换。 |
+| 10 | Resolved | [启停触发快照](issues/10-start-stop-snapshot-triggers.md#comments) | 正式 CLI 启停回执和停服后真实文件。 |
+| 11 | Resolved | [关闭「包含备注与反馈」](issues/11-snapshot-notes-setting.md#comments) | 实际 PATCH 事务、失效替换和双视口。 |
+| 12 | Resolved · 视觉对照另见 18 | [永久删除（一）：执行时段、快捷反馈与两类备注](issues/12-permanent-delete-segments-feedback-notes.md#comments) | 同事务删除、审计清理与快照残留。 |
+| 13 | Resolved | [永久删除（二）：计划外活动](issues/13-permanent-delete-unplanned-activity.md#comments) | 预览、实际删除与达标阻断。 |
+| 14 | Resolved · 视觉对照另见 18 | [永久删除（三）：目标与任务](issues/14-permanent-delete-goal-and-task.md#comments) | 目标/任务删除、归属与跨模块事务。 |
+| 15 | Resolved | [项目级 AI 集成安装](issues/15-project-scoped-ai-integration.md#comments) | 真实隔离 Codex 0.169.0 注册探针、安装器与 Chromium。 |
+| 16 | Resolved | [请求防护扩到全部 operation 与正式安装边界](issues/16-request-protection-all-operations.md#comments) | 167 个 operation 的真实 HTTP 矩阵与正式令牌边界。 |
+| 17 | Resolved | [正式安装版 AI 联验](issues/17-installed-ai-integration-journey.md#comments) | 正式安装版 Web 与真实 Codex 0.171.0 第一轮。 |
+| 18 | Failed · 严格视觉 | [全局验收与对账](issues/18-global-acceptance-and-reconcile.md#comments) | 前四片及 S5 的回归、视觉与契约独立性。 |
 
 ## 用户环境
 
-安装入口在 `~/Library/Application Support/Planloom/` 创建了程序、稳定入口、应用目录内的手动 plist、路径记录和运行锁，并创建了 `~/Library/Logs/Planloom/`。应用原有规划空间配置保留。此前用于其他程序的 `~/.local/bin/planloom` 仍存在，正式版入口在应用目录的 `local/bin/planloom`。04、05、06、10 的测试作业均按路径识别，测试完成后清理。
+安装入口在 `~/Library/Application Support/Planloom/` 创建了发行程序、`current`、`server.jar`、`local`、`skills` 稳定入口、应用目录内的手动 plist、路径记录和运行锁，并创建了 `~/Library/Logs/Planloom/`。应用原有 `config.json` 与规划空间配置保留。此前用于其他程序的 `~/.local/bin/planloom` 仍在，正式版入口在应用目录的 `local/bin/planloom`。04、05、06、10 的测试作业均按路径识别并卸载。
 
-17 的真实联验更新了默认目录中的发行程序、集成目录记录、安装锁和运行回执，轮换了 MCP 令牌。正式服务初始化配置保留。启停刷新了 `~/Planloom/snapshot/planloom-snapshot.html` 及运行状态表，服务在联验结束后停止并卸载了当次手动 launchd 作业。
+17 用 `526ae4ea` 构建的正式包在默认目录更新了发行程序、`integration-programs.json`、`integration-directory.json`、安装与运行锁、`runtime-snapshot.json` 及 `runtime-last-normal-stop`，轮换了 `mcp-token`。启停刷新了 `~/Planloom/snapshot/planloom-snapshot.html`、快照状态行及通常的 SQLite 运行文件。服务在联验结束后停止并卸载了当次手动 launchd 作业。后续评审构建使用独立 HOME 和端口验证。
 
 授权项目 `/Users/silas/work-space/planloom` 保留 `.codex/config.toml` 中的项目级 MCP 注册与 `.agents/skills/goal-planning`、`.agents/skills/plan-tomorrow` 链接。真实 Codex 留下了正常会话记录。用户级 `~/.codex/config.toml` 与 `~/.agents/skills` 前后摘要一致。
