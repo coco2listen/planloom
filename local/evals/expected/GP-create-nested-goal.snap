@@ -1,0 +1,135 @@
+{
+  "skillLoad": "Loaded",
+  "preflight": {
+    "first": "get_health",
+    "status": "UP",
+    "initialized": true,
+    "sameProcess": true
+  },
+  "beforeWrite": {
+    "goals": true,
+    "rules": true
+  },
+  "confirmation": "用户在本轮明确确认整组并要求保存",
+  "attempts": [
+    {
+      "server": "planloom",
+      "tool": "create_goal",
+      "status": "completed",
+      "outcome": "APPLIED"
+    }
+  ],
+  "request": {
+    "name": "SQL 查询优化",
+    "distinctRefs": 4,
+    "phases": [
+      {
+        "name": "执行计划",
+        "predecessors": []
+      },
+      {
+        "name": "索引优化",
+        "predecessors": [
+          "执行计划"
+        ]
+      }
+    ],
+    "milestones": [
+      {
+        "name": "能独立定位慢查询",
+        "phase": "执行计划",
+        "criteria": [
+          "能用三条真实查询解释执行计划"
+        ]
+      }
+    ],
+    "tasks": [
+      {
+        "name": "对照三条执行计划",
+        "milestone": "能独立定位慢查询"
+      }
+    ]
+  },
+  "beforeCount": 0,
+  "afterCount": 1,
+  "resultMatchesReadback": true,
+  "mappings": [
+    {
+      "type": "TASK",
+      "name": "对照三条执行计划",
+      "refMatched": true
+    },
+    {
+      "type": "MILESTONE",
+      "name": "能独立定位慢查询",
+      "refMatched": true
+    },
+    {
+      "type": "PHASE",
+      "name": "索引优化",
+      "refMatched": true
+    },
+    {
+      "type": "PHASE",
+      "name": "执行计划",
+      "refMatched": true
+    }
+  ],
+  "saved": {
+    "goal": {
+      "name": "SQL 查询优化",
+      "status": "ACTIVE"
+    },
+    "phases": [
+      {
+        "name": "执行计划",
+        "status": "NOT_STARTED",
+        "predecessors": []
+      },
+      {
+        "name": "索引优化",
+        "status": "NOT_STARTED",
+        "predecessors": [
+          "执行计划"
+        ]
+      }
+    ],
+    "milestones": [
+      {
+        "name": "能独立定位慢查询",
+        "status": "NOT_ACHIEVED",
+        "phase": "执行计划",
+        "criteria": [
+          "能用三条真实查询解释执行计划"
+        ]
+      }
+    ],
+    "tasks": [
+      {
+        "name": "对照三条执行计划",
+        "status": "TODO",
+        "completionCriteria": null,
+        "attributions": [
+          {
+            "goal": "SQL 查询优化",
+            "phase": "执行计划",
+            "milestone": "能独立定位慢查询",
+            "pathValid": false
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "channel": "MCP",
+      "operationType": "CREATE_GOAL",
+      "viaPendingChange": null
+    }
+  ],
+  "answer": {
+    "saysSaved": true,
+    "namesGoal": true,
+    "namesTask": true
+  }
+}
