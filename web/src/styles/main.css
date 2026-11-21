@@ -196,3 +196,23 @@
 .setup-steps li[data-state="FAILED"], .setup-steps li[data-state="INTERRUPTED"] { color: var(--color-destructive); }
 .setup-step-empty { width: 16px; height: 16px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); }
 .setup-step-state { color: inherit; font-size: var(--text-xs); }
+
+.setup-ready-badge[data-upgrade-state="IN_PROGRESS"] { background: var(--color-info-soft); color: var(--color-info-foreground); }
+.setup-ready-badge[data-upgrade-state="CLEANUP"], .setup-ready-badge[data-upgrade-state="INTERRUPTED"] { background: var(--color-warning-soft); color: var(--color-warning); }
+.setup-ready-badge[data-upgrade-state="FAILED"] { background: var(--color-destructive-soft); color: var(--color-destructive); }
+.setup-upgrade-progress { display: flex; gap: 4px; }
+.setup-upgrade-progress > div { flex: 1; height: 5px; border-radius: var(--radius-full); background: var(--color-muted); }
+.setup-upgrade-progress > [data-state="DONE"] { background: var(--color-success); }
+.setup-upgrade-progress > [data-state="FAILED"] { background: var(--color-destructive); }
+.setup-upgrade-target > :last-child { margin-inline-start: auto; }
+.setup-upgrade-target > span:nth-last-child(2), .setup-upgrade-recovery > p { overflow-wrap: anywhere; min-width: 0; }
+.setup-upgrade-notice { display: flex; align-items: flex-start; gap: 8px; background: var(--color-muted); color: var(--color-muted-foreground); }
+.setup-upgrade-notice > svg { flex: none; margin-block-start: 2px; }
+.setup-upgrade-notice strong { display: block; margin-block-end: 4px; }
+.setup-upgrade-notice[data-tone="warning"] { background: var(--color-warning-soft); color: var(--color-warning); }
+.setup-upgrade-notice[data-tone="danger"] { background: var(--color-destructive-soft); color: var(--color-destructive); }
+.setup-upgrade-recovery { flex-wrap: wrap; }
+.setup-upgrade-recovery > p { flex: 1; }
+.setup-upgrade-recovery > button { display: inline-flex; gap: 4px; align-items: center; }
+.setup-upgrade-actions { flex-wrap: wrap; }
+.setup-upgrade-actions > p { flex: 1; font-size: var(--text-xs); }

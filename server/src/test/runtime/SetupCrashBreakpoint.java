@@ -2,6 +2,7 @@ import com.sun.jdi.Bootstrap;
 import com.sun.jdi.Field;
 import com.sun.jdi.ObjectReference;
 import com.sun.jdi.StringReference;
+import com.sun.jdi.VMDisconnectedException;
 import com.sun.jdi.VirtualMachine;
 import com.sun.jdi.connect.AttachingConnector;
 import com.sun.jdi.connect.Connector;
@@ -22,11 +23,16 @@ class SetupCrashBreakpoint {
     public static void main(String... arguments) throws Exception {
         String mode = arguments[1];
         String type = switch (mode) {
-            case "MIGRATION" -> "org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor";
+            case "MIGRATION", "UPGRADE_MIGRATION" -> "org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor";
+            case "UPGRADE_CLEANUP" -> "com.planloom.setup.service.impl.WorkspaceUpgrade";
             case "CLOCK" -> "com.planloom.settings.service.impl.BusinessDaySettingsServiceImpl";
             default -> "com.planloom.setup.service.impl.WorkspaceDatabase";
         };
-        boolean continueProcess = mode.equals("CONCURRENT") || mode.equals("CLOCK");
+        boolean continueProcess = switch (mode) {
+            case "CONCURRENT", "CLOCK", "UPGRADE_PROGRESS", "UPGRADE_CLEANUP", "UPGRADE_BACKUP",
+                "UPGRADE_MIGRATION", "UPGRADE_POST_MIGRATION" -> true;
+            default -> false;
+        };
         AttachingConnector attach = Bootstrap.virtualMachineManager().attachingConnectors().stream()
                 .filter(connector -> connector.name().equals("com.sun.jdi.SocketAttach")).findFirst().orElseThrow();
         Map<String, Connector.Argument> parameters = attach.defaultArguments();
@@ -54,20 +60,25 @@ class SetupCrashBreakpoint {
                 }
                 String method = entered.method().name();
                 boolean checkpoint;
-                if (mode.equals("MIGRATION")) {
+                if (mode.equals("MIGRATION") || mode.equals("UPGRADE_MIGRATION")) {
                     checkpoint = false;
                     if (method.equals("executeStatement")) {
                         ObjectReference statement =
                                 (ObjectReference) entered.thread().frame(0).getArgumentValues().get(2);
                         Field field = statement.referenceType().fieldByName("sql");
                         if (field != null && statement.getValue(field) instanceof StringReference sql) {
-                            checkpoint = sql.value().contains("CREATE TABLE field_revision");
+                            checkpoint = sql.value().contains(mode.equals("MIGRATION")
+                                    ? "CREATE TABLE field_revision" : "INSERT INTO upgrade_fixture");
                         }
                     }
                 } else {
                     checkpoint = switch (mode) {
                         case "CLOCK" -> method.equals("read") && entered.method().signature().startsWith("(Z)");
                         case "CONCURRENT" -> method.equals("migrate");
+                        case "UPGRADE_PROGRESS" -> method.equals("upgrade");
+                        case "UPGRADE_BACKUP" -> method.equals("backup");
+                        case "UPGRADE_CLEANUP" -> method.equals("removeBackup");
+                        case "UPGRADE_POST_MIGRATION" -> method.equals("verifyUpgrade");
                         default -> method.equals("activate");
                     };
                 }
@@ -76,7 +87,11 @@ class SetupCrashBreakpoint {
                     System.out.flush();
                     System.in.read();
                     if (continueProcess) {
-                        vm.dispose();
+                        try {
+                            vm.dispose();
+                        } catch (VMDisconnectedException ignored) {
+                            // 进程中断场景会先结束目标，再释放调试器。
+                        }
                     }
                     return;
                 }
