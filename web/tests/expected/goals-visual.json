@@ -1,0 +1,121 @@
+{
+  "overflow": {
+    "list": {
+      "1366": 0,
+      "1440": 0
+    },
+    "detail": {
+      "1366": 0,
+      "1440": 0
+    }
+  },
+  "list": {
+    "path": "/goals?q=java&priority=high&sort=DEADLINE",
+    "first": "Java 目标 01",
+    "filterFocus": "优先级：高",
+    "scrolled": true
+  },
+  "phase": {
+    "predecessor": "前驱阶段\n\n无",
+    "successors": 20,
+    "conditions": "退出条件\n提交基础测验\n里程碑：基础测验",
+    "milestones": "归入本阶段的里程碑\n基础测验\n未达成",
+    "focusRestored": true
+  },
+  "sidebar": {
+    "1366": [
+      {
+        "pageY": 0,
+        "sidebarTop": 177,
+        "sidebarBottom": 702,
+        "heightClass": "短",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 420,
+        "sidebarTop": 16,
+        "sidebarBottom": 541,
+        "heightClass": "短",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 0,
+        "sidebarTop": 177,
+        "sidebarBottom": 1666,
+        "heightClass": "长",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 1365,
+        "sidebarTop": -769,
+        "sidebarBottom": 720,
+        "heightClass": "长",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 1265,
+        "sidebarTop": -669,
+        "sidebarBottom": 820,
+        "heightClass": "长",
+        "bounded": true,
+        "internalScroll": 0
+      }
+    ],
+    "1440": [
+      {
+        "pageY": 0,
+        "sidebarTop": 177,
+        "sidebarBottom": 702,
+        "heightClass": "短",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 420,
+        "sidebarTop": 16,
+        "sidebarBottom": 541,
+        "heightClass": "短",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 0,
+        "sidebarTop": 177,
+        "sidebarBottom": 1666,
+        "heightClass": "长",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 1233,
+        "sidebarTop": -637,
+        "sidebarBottom": 852,
+        "heightClass": "长",
+        "bounded": true,
+        "internalScroll": 0
+      },
+      {
+        "pageY": 1133,
+        "sidebarTop": -537,
+        "sidebarBottom": 952,
+        "heightClass": "长",
+        "bounded": true,
+        "internalScroll": 0
+      }
+    ]
+  },
+  "return": {
+    "sameUrl": true,
+    "scrollDelta": 0,
+    "selected": true
+  },
+  "refresh": {
+    "sameUrl": true,
+    "scrollDelta": 0,
+    "selected": true
+  }
+}

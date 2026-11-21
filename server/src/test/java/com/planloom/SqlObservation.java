@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Predicate;
+import java.util.function.Consumer;
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.Intercepts;
@@ -39,18 +40,27 @@ public class SqlObservation implements Interceptor {
      */
     private static class Recording {
         private final Predicate<String> include;
+        private final Consumer<StatementSample> observe;
         private final Set<Connection> connections = Collections.newSetFromMap(new IdentityHashMap<>());
         private int statements;
 
-        private Recording(Predicate<String> include) {
+        private Recording(Predicate<String> include, Consumer<StatementSample> observe) {
             this.include = include;
+            this.observe = observe;
         }
     }
 
     private final ThreadLocal<Recording> active = new ThreadLocal<>();
 
+    public record StatementSample(String sql, Connection connection) {}
+
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include) throws Exception {
-        Recording recording = new Recording(include);
+        return measure(request, include, statement -> {});
+    }
+
+    public <T> Sample<T> measure(Callable<T> request, Predicate<String> include,
+        Consumer<StatementSample> observe) throws Exception {
+        Recording recording = new Recording(include, observe);
         active.set(recording);
         try {
             T response = request.call();
@@ -65,9 +75,12 @@ public class SqlObservation implements Interceptor {
         Recording recording = active.get();
         if (recording != null) {
             StatementHandler handler = (StatementHandler)invocation.getTarget();
-            if (recording.include.test(handler.getBoundSql().getSql().toLowerCase(Locale.ROOT))) {
+            String sql = handler.getBoundSql().getSql().strip().toLowerCase(Locale.ROOT);
+            if (recording.include.test(sql)) {
+                Connection connection = (Connection) invocation.getArgs()[0];
                 recording.statements++;
-                recording.connections.add((Connection)invocation.getArgs()[0]);
+                recording.connections.add(connection);
+                recording.observe.accept(new StatementSample(sql, connection));
             }
         }
         return invocation.proceed();
