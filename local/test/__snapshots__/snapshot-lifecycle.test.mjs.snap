@@ -17,7 +17,14 @@ Planloom 已停止。",
     "Planloom 已停止。
 启动方式：手动启动
 服务地址：http://127.0.0.1:<端口>
-日志：<隔离 HOME>/Library/Logs/Planloom",
+日志：<隔离 HOME>/Library/Logs/Planloom
+快照：<隔离 HOME>/workspace/snapshot/planloom-snapshot.html（生成于 <时刻>）
+快照最近一次失败：<时刻> IO_ERROR",
+  ],
+  "reinstall": [
+    0,
+    true,
+    true,
   ],
   "restart": [
     0,

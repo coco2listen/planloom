@@ -30,3 +30,4 @@ Blocked by: None (can start immediately)
 - 2026-11-21 · 自主决定：先用 04 已验证的发行物推进 05 的 CLI 与 launchd 实测，保留 04 的 Finder 证据缺口与合并门禁。
 - 2026-11-21 · 自主决定：按本票的运行中保护及 05 的进程身份规则，尚无 PID 的 launchd 过渡态同样阻止覆盖。隔离安装 Expect Test 通过。真实 launchd 测试作业运行时返回 `SERVICE_RUNNING`、退出 1，已安装 JAR 摘要一致；见 `/tmp/planloom-s5/evidence/04/guard-launchd.log`。
 - 2026-11-21 · 评审修复决定：重装时复核当前自动启动配置的引用，保留登录启动模式并更新已失效的 Java 路径。用自己已停止的 plist 路径核对 launchd 作业所有权，卸载冻结的旧参数后由下一次 `planloom start` 或登录载入新参数。运行中仍拒绝。此决定依据 ADR 0008 与本票的运行路径核实要求。
+- Verified · 再安装正式包实测：正常停止后重新安装，旧 launchd 作业已卸载，新一轮真实启动使用路径含空格的替代 Java 入口。保留自动启动的旧 plist 另由隔离 Expect Test 核对，更新了 Java、保留 `RunAtLoad`。见 `/tmp/planloom-s5/evidence/lifecycle-final/`。
