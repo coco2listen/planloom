@@ -207,6 +207,11 @@ public class ScheduleServiceImpl implements ScheduleService {
         return effectiveDay(date, null);
     }
 
+    @Override
+    public int restMinutes() {
+        return preferences.selectById(1).getRestMinutes();
+    }
+
     private EffectiveScheduleDayVO effectiveDay(LocalDate date, LongFunction<ActivityTagRefVO> references) {
         Day day = businessDays.day(date);
         WeekTemplateVersion version = applicable(date);
