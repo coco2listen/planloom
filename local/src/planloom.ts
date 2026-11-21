@@ -223,8 +223,15 @@ class Runtime {
     } catch {
       // 旧安装与读取失败只能回退到文件自身的时间。
     }
-    const snapshot = statSync(file, { throwIfNoEntry: false });
-    const generated = observed?.lastSuccessAt ?? (snapshot?.isFile() ? snapshot.mtime.toISOString() : undefined);
+    let generated = observed?.lastSuccessAt;
+    if (!observed) {
+      try {
+        const snapshot = statSync(file, { throwIfNoEntry: false });
+        if (snapshot?.isFile()) generated = snapshot.mtime.toISOString();
+      } catch {
+        // 规划空间不可访问时，独立报告进程状态与未核实的快照时间。
+      }
+    }
     console.log('快照：' + file + (generated ? '（生成于 ' + generated + '）' : '（生成时间待核实）'));
     const failure = observed?.lastFailure;
     console.log('快照最近一次失败：' + (failure ? failure.at + ' ' + failure.code : observed ? '无' : '待核实'));
