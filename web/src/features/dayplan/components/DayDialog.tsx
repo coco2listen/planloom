@@ -21,7 +21,7 @@ export function errorMessage(error: unknown) {
 }
 
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
-  | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate', string>>;
+  | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked', string>>;
 type DayFieldName = keyof DayFields;
 
 function inputName(path: PropertyKey[]): DayFieldName | undefined {
@@ -29,6 +29,7 @@ function inputName(path: PropertyKey[]): DayFieldName | undefined {
   if (field === 'timeRange') {
     if (path[1] === 'start' || path[1] === 'end') return path[1];
   }
+  if (field === 'review') return 'reviewSequenceId';
   if (field === 'endedAt') return 'end';
   if (field === 'activityTagId' || field === 'name' || field === 'note' || field === 'reason' || field === 'taskId' || field === 'kind') return field;
   if (field === 'estimatedProgress' || field === 'executionPosition' || field === 'issue'

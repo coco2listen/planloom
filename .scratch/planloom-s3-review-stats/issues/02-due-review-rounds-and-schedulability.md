@@ -1,6 +1,6 @@
 # 02: 列出到期复习轮次与可排程状态
 
-Status: done
+Status: resolved
 Blocked by: None (can start immediately)
 
 ## What to build

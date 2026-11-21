@@ -17,5 +17,6 @@ public class ReviewPass {
     private Integer roundNo;
     private String completionBusinessDate;
     private Long confirmedAt;
+    private Long revokedAt;
 
 }

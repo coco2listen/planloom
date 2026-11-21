@@ -5,6 +5,7 @@ import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { stopTimer } from '../../execution/api/execution';
 import { stopTimerSchema } from '../../execution/api/validation';
+import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { DayPlanItemVO } from '../types/dayplan';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
@@ -52,6 +53,7 @@ function displayDraftTime(instant: string, zone: string) {
 export function DayPlanPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
+  const dueRounds = useDueReviewRounds(date, plan.data?.day.allowedActions.includes('CREATE_PLAN_ITEM') === true);
   const timerOrigin = api.useGetDayPlan(timerDate, { enabled: timerDate !== date });
   const [returnView] = useState(() => readPlanView(date));
   const [selection, setSelection] = useState<Selection | undefined>(() => returnView
@@ -117,18 +119,24 @@ export function DayPlanPage({ date }: { date: string }) {
   function planEdit(item?: DayPlanItemVO) {
     if (!formalPlan) return;
     let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
+    const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
     openForm({
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: item
         ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
-        : <PlanItemFields tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1} />,
+        : <PlanItemFields tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
+          dueRounds={schedulableRounds} />,
       submit: (input, key) => {
         const timeRange = readRange(input, item?.timeRange, zone);
-        return item ? api.updatePlanItem(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), idempotencyHeaders(key))
-          : api.createPlanItem(date, createPlanItemSchema.parse({
-            basePlanVersion, timeRange, activityTagId: input.activityTagId,
-            kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
-          }), idempotencyHeaders(key));
+        if (item) return api.updatePlanItem(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), idempotencyHeaders(key));
+        const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
+        if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
+        const review = input.kind === 'REVIEW' && selected
+          ? { reviewSequenceId: selected.reviewSequenceId, round: selected.round } : undefined;
+        return api.createPlanItem(date, createPlanItemSchema.parse({
+          basePlanVersion, timeRange, activityTagId: input.activityTagId, review,
+          kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
+        }), idempotencyHeaders(key));
       },
       resolveConflict: async (problem) => {
         await refresh();
@@ -209,6 +217,7 @@ export function DayPlanPage({ date }: { date: string }) {
         {!draftCallToAction && <Link to="/day/$date/draft" params={{ date }} className="day-link">
           {pendingDraft ? '查看草稿' : '草稿历史'}
         </Link>}
+        {day.relation !== 'FUTURE' && <Link className="button-secondary" to="/day/$date/review" params={{ date }}>开始复盘</Link>}
       </>} />
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
@@ -260,6 +269,7 @@ export function DayPlanPage({ date }: { date: string }) {
             data-selected={item.planItemId === selectedItem?.planItemId}>
             <div>{displayRange(item.timeRange, zone)}<small>{displayDuration(item.plannedMinutes * 60)}</small></div>
             <div>
+              {item.review && <span className="day-badge day-review-badge">复习 · 第 {item.review.round} 轮</span>}
               <button type="button" className="day-item-title" onClick={() => selectItem(item.planItemId)}>{item.title}</button>
               {item.kind === 'LIFE' && <span className="day-badge day-life-badge">生活计划项</span>}
               <small>{[...(item.task?.goalPath ?? []), item.activityTag.name].join(' · ')}</small>
