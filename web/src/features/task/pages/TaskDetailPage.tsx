@@ -14,7 +14,7 @@ import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import { HistoryCard } from '../../audit/components/EntityHistory';
 import { TaskReviewPanel } from '../../repetition/components/TaskReviewPanel';
-import { transitionTask, useTaskDetail } from '../api/tasks';
+import { transitionTask, useTaskDetail, useTaskExecutionHistory } from '../api/tasks';
 import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
@@ -178,19 +178,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           </details>
         </section>
         <TaskRelations data={data} />
-        <section className="panel task-detail-section task-history-panel">
-          <div className="task-section-heading">
-            <h2>执行历史 <small className="muted">{data.executionDayCount
-              ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
-            <small className="muted">执行状态与反馈在日计划中修改</small>
-          </div>
-          {data.recentExecutionDays.map(day => <TaskHistoryDay key={day.businessDate} day={day} />)}
-          {data.executionDayCount > data.recentExecutionDays.length && <small className="muted">
-            显示最近 {data.recentExecutionDays.length} 个有记录的业务日
-          </small>}
-          {!data.executionDayCount && <div className="task-detail-empty"><p>还没有执行记录</p>
-            <small className="muted">安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。</small></div>}
-        </section>
+        <TaskExecutionHistory taskId={task.taskId} data={data} />
       </div>
       <StickySidebar className="task-detail-sidebar" label="投入、目标归属及任务属性">
         <section className="panel task-detail-section task-investment-panel">
@@ -276,6 +264,33 @@ function monthDay(date: string) {
 function localTime(instant: string) {
   // 服务按该条记录的业务时区返回偏移，直接显示记录的当地时刻。
   return instant.slice(11, 16);
+}
+
+function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDetail }) {
+  const older = useTaskExecutionHistory(taskId, data.executionHistoryNextCursor);
+  const initial = new Set(data.recentExecutionDays.map(day => day.businessDate));
+  const pages = older.data?.pages.flatMap(page => page.items) ?? [];
+  const days = [...data.recentExecutionDays, ...pages.filter(day => !initial.has(day.businessDate))];
+  const hasMore = data.executionHistoryNextCursor && (!older.data || older.hasNextPage);
+  return <section className="panel task-detail-section task-history-panel">
+    <div className="task-section-heading">
+      <h2>执行历史 <small className="muted">{data.executionDayCount
+        ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
+      <small className="muted">执行状态与反馈在日计划中修改</small>
+    </div>
+    {days.map(day => <TaskHistoryDay key={day.businessDate} day={day} />)}
+    {hasMore && <div className="task-history-more" aria-busy={older.isFetching}>
+      {older.isError && <p role="alert">未能加载更多执行历史，已显示的记录仍可查看。</p>}
+      <div><small className="muted">已显示 {days.length} 个日期，共 {data.executionDayCount} 个</small>
+        <button className="button-secondary" type="button" disabled={older.isFetching}
+          onClick={() => void older.fetchNextPage()}>
+          {older.isFetching ? '正在加载…' : older.isError ? '重试' : '加载更多'}
+        </button>
+      </div>
+    </div>}
+    {!data.executionDayCount && <div className="task-detail-empty"><p>还没有执行记录</p>
+      <small className="muted">安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。</small></div>}
+  </section>;
 }
 
 function TaskHistoryDay({ day }: { day: TaskExecutionDay }) {

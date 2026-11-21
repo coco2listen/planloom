@@ -9,6 +9,7 @@ import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import java.time.Instant;
@@ -64,6 +65,16 @@ public interface TaskService {
      * @return 任务详情
      */
     public TaskDetailVO detail(long id, boolean mcp);
+
+    /**
+     * 按业务日期倒序分页读取完整的任务执行记录。
+     *
+     * @param taskId 任务标识
+     * @param before 下一页游标
+     * @param limit 每页的业务日期数
+     * @return 任务执行历史及日期总量
+     */
+    public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
 
     /**
      * 从 MCP 修改任务属性和结构。

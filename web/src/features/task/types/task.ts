@@ -139,6 +139,12 @@ export interface TaskExecutionDay {
 }
 
 type Relation = { task: Ref; status: TaskStatus };
+export interface TaskExecutionHistoryPage {
+  items: TaskExecutionDay[];
+  total: number;
+  nextCursor: string | null;
+}
+
 export interface TaskDetail {
   task: TaskView;
   started: { started: boolean; firstExecutedDate: string | null };
