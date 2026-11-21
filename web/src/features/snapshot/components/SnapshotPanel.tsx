@@ -7,7 +7,7 @@ import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBac
 import { SettingsPathRow } from '../../settings/components/SettingsPathRow';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
 import { generateSnapshot, snapshotQueryKey, updateSnapshotSettings, useGetSnapshotStatus } from '../api/snapshot';
-import type { SnapshotStatusVO, UpdateSnapshotSettingsDTO } from '../types/snapshot';
+import { snapshotFailureLabels, type SnapshotStatusVO, type UpdateSnapshotSettingsDTO } from '../types/snapshot';
 import './SnapshotPanel.css';
 
 const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
