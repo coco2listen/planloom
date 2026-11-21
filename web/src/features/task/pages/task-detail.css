@@ -68,18 +68,15 @@
 .task-attribution-list li svg { color: var(--color-foreground-soft); }
 .task-attribution-list li a { font-weight: var(--font-weight-medium); }
 .task-attribution-list li small { display: block; }
-.task-attributions-panel > small { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.task-attributions-panel .task-attribution-history { align-items: center; min-height: 33px; padding-block-start: 8px; border-block-start: 1px solid var(--color-divider); }
+.task-attributions-panel .task-attribution-history small, .task-attributions-panel .task-correction-trigger { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.task-attributions-panel .task-correction-trigger { min-height: 24px; padding-inline: 2px; }
 .task-detail-empty { padding: 12px 8px; border-top: 1px solid var(--color-divider); }
 .task-edit-dialog { max-height: calc(100% - 32px); overflow: auto; }
 @media (max-width: 800px) {
   .task-detail-head, .task-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .task-detail-sidebar { transform: none; }
   .task-relation-group li a { column-gap: 6px; }
-}
-@media (max-width: 480px) {
-  .task-execution-panel .task-detail-facts { padding-inline-end: 0; }
-  .task-history-day { column-gap: 8px; grid-template-columns: minmax(57px, 1fr) auto; }
-  .task-history-day > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 }
 
 .task-detail-estimate { display: grid; gap: 2px; padding: 8px 12px; background: var(--color-secondary); border-radius: var(--radius-md); color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: var(--leading-sm); }
@@ -113,3 +110,9 @@
 .task-review-sequence ol { display: grid; margin: 0; padding: 0; }
 .task-review-sequence li { border-top: 1px solid var(--color-divider); padding-block: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
 .task-review-sequence li small { grid-column: 1 / -1; }
+
+@media (max-width: 480px) {
+  .task-execution-panel .task-detail-facts { padding-inline-end: 0; }
+  .task-history-day { column-gap: 8px; grid-template-columns: minmax(57px, 1fr) auto; }
+  .task-history-entries { grid-column: 1 / -1; grid-row: 2; }
+}

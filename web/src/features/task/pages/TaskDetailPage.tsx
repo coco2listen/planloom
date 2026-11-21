@@ -207,7 +207,9 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           <h2>复习</h2>
           <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
             + (data.review.locked ? '（已锁定）' : '')} /></dl>
-          {!data.review.locked && <small className="muted">确认任务完成后开启复习序列，并锁定「需要复习」。</small>}
+          {!data.review.locked && <small className="muted">{data.review.needsReview
+            ? '确认任务完成后开启复习序列，并锁定「需要复习」。'
+            : '设为「是」后，确认任务完成时开启复习序列。'}</small>}
           {data.review.sequences.map(sequence => <section className="task-review-sequence" key={sequence.reviewSequenceId}>
             <h3>复习序列 <span className="task-badge">{reviewStatuses[sequence.status]}</span></h3>
             <p className="muted">基准：{shortDate(sequence.baseBusinessDate)} 确认完成</p>
@@ -292,7 +294,7 @@ function TaskHistoryDay({ day }: { day: TaskExecutionDay }) {
     .format(new Date(day.businessDate + 'T12:00:00Z'));
   return <div className="task-history-day">
     <div><strong><time dateTime={day.businessDate}>{monthDay(day.businessDate)}</time></strong><small className="muted">{weekday}</small></div>
-    <div>{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>
+    <div className="task-history-entries">{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>
     <Link to="/day/$date" params={{ date: day.businessDate }}>查看当日</Link>
   </div>;
 }
