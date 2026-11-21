@@ -201,3 +201,44 @@ test('规则 operation 区分认证、渠道与重大操作必填字段', async 
   expect(JSON.stringify({ auth, previewMcp, mixed: mixed.map(result => [result.status, result.data.code]) }, null, 2))
     .toMatchSnapshot('rule-channels.json')
 })
+
+test('新规则提议独立取代，读取当前引用并对相关目标状态重新校验', async ({ page, service }) => {
+  const { send, read, goal, confirm, web } = await connect(page, service)
+  const target = await goal('目标原名')
+  const targetPath = '/goals/' + target
+  const create = async (key: string, body: string, goalIds: string[], supersedesPendingChangeId?: string) => {
+    const result = await send('POST', '/rules', key, { body, goalIds, dateFrom: null, dateTo: null, supersedesPendingChangeId })
+    if (result.status !== 202) throw new Error(JSON.stringify(result))
+    return result.data.data.pendingChange
+  }
+  const first = await create('first', '旧提议', [target])
+  const independent = await create('independent', '独立提议', [])
+  const replacement = await create('replacement', '更新后的提议', [target], first.pendingChangeId)
+  const readProposal = (id: string) => read('/pending-changes/' + id, web)
+  const replaced = await readProposal(first.pendingChangeId)
+  const before = await read('/app-shell', web)
+  const renamed = await send('PATCH', targetPath, 'rename', { baseVersion: 0, name: '目标新名' }, web)
+  if (renamed.status !== 200) throw new Error(JSON.stringify(renamed))
+  const reference = await readProposal(replacement.pendingChangeId)
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+  const persisted = db.prepare("SELECT json_extract(preview, '$.ruleCreate.scope.goals[0].goal.name') AS name FROM pending_change WHERE id=?")
+    .get(replacement.pendingChangeId)
+  db.close()
+  const preview = await send('POST', targetPath + '/cancel/preview', 'cancel-preview', { baseVersion: 1 }, web)
+  const cancelled = await send('POST', targetPath + '/cancel', 'cancel', {
+    baseVersion: 1, previewBasis: preview.data.data?.previewBasis,
+  }, web)
+  if (cancelled.status !== 200) throw new Error(JSON.stringify(cancelled))
+  const stale = await readProposal(replacement.pendingChangeId)
+  const invalid = await confirm(replacement.pendingChangeId, 'confirm')
+  const ignored = await readProposal(independent.pendingChangeId)
+  const after = await read('/app-shell', web)
+  const plan = await read('/rules?date=2026-11-19')
+  expect(JSON.stringify({
+    replaced: [replaced.status, replaced.supersededById === replacement.pendingChangeId, before.pendingRuleChangeCount],
+    renamed: [reference.possiblyStale, reference.ruleCreate.scope.goals[0].goal.name, persisted?.name],
+    stale: stale.possiblyStale,
+    confirm: [invalid.status, invalid.data.data?.status, invalid.data.data?.target.id],
+    independent: [ignored.status, after.pendingRuleChangeCount, plan.total],
+  }, null, 2)).toMatchSnapshot('rule-proposal-revalidation.json')
+})

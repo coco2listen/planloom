@@ -39,7 +39,8 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   const api = useRuleWrite(rule.ruleId);
   const keys = useIdempotencyKey();
   const goals = useListGoals({ includeArchived: true, status: 'all' });
-  const options = goals.data?.items.filter(goal => goal.status !== 'CANCELLED' || selected.includes(goal.goalId));
+  const options = goals.data?.items.filter(goal =>
+    goal.status === 'ACTIVE' || goal.status === 'PAUSED' || selected.includes(goal.goalId));
   const initial = useQuery({
     queryKey: ['rule-preview', rule.ruleId, version, action],
     queryFn: () => api.preview(action, { baseVersion: version }),
@@ -104,6 +105,9 @@ export function RuleActionDialog({ rule, action, staged, close }: {
     <form className="stack rule-form" onSubmit={event => { event.preventDefault(); void submit(Boolean(impact)); }}>
       <p className="muted">{description}</p>
       {action !== 'scope' && <div className="rule-form-value"><strong>规则</strong><p>{rule.body}</p></div>}
+      {reselect && rule.disabledAt && <p className="muted">
+        停用日期 {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long' }).format(new Date(rule.disabledAt))}
+      </p>}
       {selects && <fieldset className="rule-goal-picker" disabled={Boolean(busy)}>
         <legend>{reselect ? '恢复后生效的目标' : '目标集合'}</legend>
         {goals.isPending && <p className="muted">正在读取目标…</p>}

@@ -36,8 +36,10 @@ export function RuleProposalCard({ change, onResult, onDismiss, readOnly }: {
   onDismiss: () => void;
 }) {
   const create = change.changeType === 'RULE_CREATE';
+  const invalid = change.status === 'INVALIDATED';
+  const heading = create ? (invalid ? '新规则提议已失效' : '待确认的新规则') : invalid ? '规则提议已失效' : undefined;
   return <PendingChangeCard change={change} readOnly={readOnly} label={labels[change.changeType]} onResult={onResult} onDismiss={onDismiss}
-    heading={create ? (change.status === 'INVALIDATED' ? '新规则提议已失效' : '待确认的新规则') : undefined}
+    heading={heading}
     appliedMessage={create ? '新规则已生效' : '规则变更已生效'}>
     {change.changeType === 'RULE_CREATE' && <>
       <p className="rule-proposal-body">{change.ruleCreate.body}</p>
@@ -49,7 +51,7 @@ export function RuleProposalCard({ change, onResult, onDismiss, readOnly }: {
         || change.ruleScopeChange.before.dateTo !== change.ruleScopeChange.after.dateTo
         ? '调整这条规则的日期范围' : '调整这条规则的目标范围'}</p>
       <ScopeComparison before={scopeSummary(change.ruleScopeChange.before)} after={scopeSummary(change.ruleScopeChange.after)} />
-      <p className="rule-proposal-impact">{scopeImpact(change.ruleScopeChange)}</p>
+      {change.status === 'PENDING' && <p className="rule-proposal-impact">{scopeImpact(change.ruleScopeChange)}</p>}
     </>}
     {change.changeType === 'RULE_ENABLE' && <RuleScope scope={change.ruleEnable.scopeAfter} />}
     {change.changeType === 'RULE_DISABLE' && <RuleScope scope={change.ruleDisable.scopeAfter} />}

@@ -9,10 +9,10 @@ Blocked by: 05
 
 ## 验收条件
 
-- [ ] 真实 HTTP + 打包 JAR（D9）：MCP `createRule` 不带区间时返回 202，确认前 `listRules?date=` 不返回该规则，但 `pendingRuleChangeCount` 计入；Web 确认后读回新规则及真实目标 ID。带区间时返回 201。Web 凭据调用 `createRule` 返回 403 `CHANNEL_FORBIDDEN`。
-- [ ] 真实 HTTP + 打包 JAR：`listRules` 覆盖区间首尾日期、目标交集、多目标匹配只返回一次，以及已过期与已停用规则的排除。`updateRuleText` 读回新正文与修订。`previewRuleScopeChange` 和 `changeRuleScope`、`previewRuleDisable` 和 `disableRule`、`previewRuleEnable` 和 `enableRule` 在 Web 直接执行，在 MCP 生成待确认变更。范围清空后规则为 `DISABLED`，原因为 `GOAL_SCOPE_EMPTIED`；不重新选择目标就恢复返回 422 `RULE_SCOPE_INVALID`。
-- [ ] 真实 HTTP + 打包 JAR（G2 的 S2 部分）：恢复规则并重新指定范围后，`CURRENT` 指向新的生效版本；最新条目为提议时，`CURRENT` 仍指向生效版本。跨片历史读回交 S3。
-- [ ] 真实 HTTP 渠道矩阵：本票新增的各 operation 按契约覆盖认证与渠道。
+- [x] 真实 HTTP + 打包 JAR（D9）：MCP `createRule` 不带区间时返回 202，确认前 `listRules?date=` 不返回该规则，但 `pendingRuleChangeCount` 计入；Web 确认后读回新规则及真实目标 ID。带区间时返回 201。Web 凭据调用 `createRule` 返回 403 `CHANNEL_FORBIDDEN`。
+- [x] 真实 HTTP + 打包 JAR：`listRules` 覆盖区间首尾日期、目标交集、多目标匹配只返回一次，以及已过期与已停用规则的排除。`updateRuleText` 读回新正文与修订。`previewRuleScopeChange` 和 `changeRuleScope`、`previewRuleDisable` 和 `disableRule`、`previewRuleEnable` 和 `enableRule` 在 Web 直接执行，在 MCP 生成待确认变更。范围清空后规则为 `DISABLED`，原因为 `GOAL_SCOPE_EMPTIED`；不重新选择目标就恢复返回 422 `RULE_SCOPE_INVALID`。
+- [x] 真实 HTTP + 打包 JAR（G2 的 S2 部分）：恢复规则并重新指定范围后，`CURRENT` 指向新的生效版本；最新条目为提议时，`CURRENT` 仍指向生效版本。跨片历史读回交 S3。
+- [x] 真实 HTTP 渠道矩阵：本票新增的各 operation 按契约覆盖认证与渠道。
 - [ ] Playwright + 打包 JAR：规则页在列表上方显示待确认的新规则，确认后归入相应分组；导航计数随之变化。编辑正文、预览范围变化、停用与恢复时重新选择目标。规则页按画板比对，两个视口各保存横向溢出 `0` 的快照。
 
 ## 验收追踪
@@ -27,3 +27,4 @@ Blocked by: 05
 - 预览属于 Web 专属。正式范围、停用和恢复操作在 Web 预览后执行，在 MCP 返回 202 提议。无日期列表展示供审核的提议，带日期规划响应只返回实际生效规则。
 - S2 通过 SQLite 实际 `body` / `scope` 修订与规划当前版本验证 G2 的写入前提。重新指定目标的恢复产生新的 `scope` 修订，随后的提议不会产生生效内容修订。历史接口的 `CURRENT` 标签与历史浮层按契约归 S3。
 - [画板与 API 实施覆盖](../../planloom-clarify/assets/api-coverage/rule-s2-implementation.md)。
+- 打包 JAR 的 Playwright 验证新长期规则就地确认、导航计数、正文编辑与 Esc 焦点、表单预览调整范围、停用、重选目标恢复及失效确认。默认双视口横向溢出快照均为 `0`。严格画板比较采用 S1 相同的正文区域和 7,000 像素门槛，1440×900 为 9,092，1366×768 为 8,224，均未通过。卡片位置与画板对齐，剩余差异主要落在字体栅格和局部文本；保留严格预期和验收项。

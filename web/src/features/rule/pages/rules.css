@@ -25,8 +25,8 @@
   padding: 1px 8px; border-radius: var(--radius-full); line-height: 18px;
   color: var(--color-info-foreground); background: var(--color-info-soft);
 }
-.rule-badge[data-status=EXPIRED] { background: var(--color-muted); color: var(--color-muted-foreground); }
-.rule-badge[data-status=DISABLED], .rule-scope-cleared { background: var(--color-warning-soft); color: var(--color-warning); }
+.rule-badge[data-status=EXPIRED], .rule-badge[data-status=DISABLED] { background: var(--color-muted); color: var(--color-muted-foreground); }
+.rule-scope-cleared { background: var(--color-warning-soft); color: var(--color-warning); }
 .rule-card-body, .rule-proposal-body {
   font-size: var(--text-lg); font-weight: 500; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere;
 }

@@ -75,7 +75,19 @@
       d.id IS NOT NULL,
       (SELECT next.id FROM pending_change next WHERE next.supersedes_id = p.id),
       p.status = 'PENDING' AND (
-        coalesce(g.status = 'CANCELLED', 0) OR coalesce(m.status = 'CANCELLED', 0) OR d.id IS NOT NULL OR EXISTS (
+        coalesce(g.status = 'CANCELLED', 0) OR coalesce(m.status = 'CANCELLED', 0) OR d.id IS NOT NULL
+        OR (p.target_type = 'RULE' AND EXISTS (
+          SELECT 1
+          FROM json_each(p.preview, CASE p.change_type
+            WHEN 'RULE_CREATE' THEN '$.ruleCreate.scope.goals'
+            WHEN 'RULE_SCOPE_CHANGE' THEN '$.ruleScopeChange.after.goals'
+            WHEN 'RULE_DISABLE' THEN '$.ruleDisable.scopeAfter.goals'
+            WHEN 'RULE_ENABLE' THEN '$.ruleEnable.scopeAfter.goals'
+          END) AS scoped_goal
+          LEFT JOIN goal current_goal ON current_goal.id = CAST(json_extract(scoped_goal.value, '$.goal.id') AS INTEGER)
+          WHERE json_extract(scoped_goal.value, '$.status') IS NOT current_goal.status
+        ))
+        OR EXISTS (
           SELECT 1 FROM json_each(p.bound_versions) AS bound
           WHERE bound.value IS NOT (
             SELECT CASE substr(bound.key, 1, instr(bound.key, ':') - 1)
