@@ -1,0 +1,36 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "horizontalOverflow": 0,
+    "blocked": true,
+    "items": [
+      "实现订单查询接口",
+      "刷 MySQL 面试题"
+    ],
+    "conflicts": [
+      "排程冲突：容量超出（作息未配置）",
+      "排程冲突：容量超出（作息未配置）"
+    ],
+    "unscheduled": "未安排的任务（3）"
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "horizontalOverflow": 0,
+    "blocked": true,
+    "items": [
+      "实现订单查询接口",
+      "刷 MySQL 面试题"
+    ],
+    "conflicts": [
+      "排程冲突：容量超出（作息未配置）",
+      "排程冲突：容量超出（作息未配置）"
+    ],
+    "unscheduled": "未安排的任务（3）"
+  }
+]

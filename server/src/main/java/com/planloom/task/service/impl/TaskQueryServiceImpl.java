@@ -1,6 +1,8 @@
 package com.planloom.task.service.impl;
 
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
+import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
+import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
 import com.planloom.task.model.enums.SchedulabilityStatus;
 import com.planloom.task.model.vo.TaskDetailVO;
@@ -154,7 +156,57 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .eq("task_id", hierarchy.rootId()).orderByAsc("id"));
         References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
             ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
-        SchedulabilityVO schedulability = switch (task.status()) {
+        List<DependencyRow> related = tasks.related(task.id());
+        return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs),
+            attributions.stream().map(link -> detailAttribution(link, refs)).toList(),
+            related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList(),
+            related.stream().filter(row -> !row.predecessor())
+                .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
+    }
+
+    @Override
+    public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds) {
+        if (taskIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Task> records = tasks.selectList(Wrappers.<Task>query()
+            .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
+        AttributionFacts facts = attributionFacts(taskIds);
+        Map<Long, List<PredecessorVO>> predecessors = tasks.planPredecessors(taskIds.toString()).stream()
+            .collect(Collectors.groupingBy(PlanPredecessorRow::taskId, Collectors.mapping(
+                row -> predecessor(new DependencyRow(row.id(), row.name(), row.status(), true, null, null)),
+                Collectors.toList())));
+        Map<Long, Long> changes = tasks.planStatusChanges(taskIds.toString()).stream()
+            .collect(Collectors.toMap(StatusChangeRow::taskId, StatusChangeRow::occurredAt));
+        return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            HierarchyRow path = facts.hierarchy().get(task.id());
+            List<TaskGoalLink> attributions = facts.links(path);
+            return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
+                schedulability(task, path, attributions, facts.references()),
+                instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
+                predecessors.getOrDefault(task.id(), List.of()));
+        }));
+    }
+
+    @Override
+    public boolean referencesExist(Set<Long> taskIds) {
+        return taskIds.isEmpty() || tasks.countReferences(taskIds.toString()) == taskIds.size();
+    }
+
+    private static List<String> displayedPath(List<TaskGoalLink> attributions, References refs) {
+        if (attributions.isEmpty()) {
+            return List.of();
+        }
+        TaskGoalLink link = attributions.stream().filter(candidate -> isActivePath(candidate, refs))
+            .findFirst().orElse(attributions.getFirst());
+        AttributionPath path = attributionPath(link, refs);
+        String goal = refs.goals().get(link.goalId()).name();
+        return path.phaseId() == null ? List.of(goal) : List.of(goal, refs.phases().get(path.phaseId()).name());
+    }
+
+    private static SchedulabilityVO schedulability(Task task, HierarchyRow hierarchy,
+        List<TaskGoalLink> attributions, References refs) {
+        return switch (task.status()) {
             case COMPLETED -> new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING,
                 List.of(NotSchedulableReason.TASK_COMPLETED));
             case CANCELLED -> new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING,
@@ -167,12 +219,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                     : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
             }
         };
-        List<DependencyRow> related = tasks.related(task.id());
-        return new SchedulingFacts(schedulability,
-            attributions.stream().map(link -> detailAttribution(link, refs)).toList(),
-            related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList(),
-            related.stream().filter(row -> !row.predecessor())
-                .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
     }
 
     private List<Task> requirePath(long taskId) {
@@ -227,13 +273,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return new TaskListVO(List.of(), 0);
         }
 
-        Map<Long, HierarchyRow> hierarchy = tasks.hierarchy().stream()
-            .collect(Collectors.toMap(HierarchyRow::taskId, Function.identity()));
-        List<TaskGoalLink> attributionLinks = links.selectList(Wrappers.<TaskGoalLink>query().orderByAsc("id"));
-        Map<Long, List<TaskGoalLink>> byRoot = attributionLinks.stream()
-            .collect(Collectors.groupingBy(TaskGoalLink::taskId));
-        References refs = goalReferences.references(ids(attributionLinks, TaskGoalLink::goalId),
-            ids(attributionLinks, TaskGoalLink::phaseId), ids(attributionLinks, TaskGoalLink::milestoneId));
+        AttributionFacts facts = attributionFacts(candidates.stream().map(Task::id).collect(Collectors.toSet()));
+        References refs = facts.references();
 
         Map<Long, Actual> actual = HashMap.newHashMap(records.size());
         Stream.of(tasks.plannedSegments(), tasks.unplannedSegments(), tasks.plannedStates()).flatMap(List::stream)
@@ -246,8 +287,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
         List<TaskListItemVO> rows = new ArrayList<>();
         for (Task task : candidates) {
-            HierarchyRow path = hierarchy.get(task.id());
-            List<TaskGoalLink> attributions = byRoot.getOrDefault(path.rootId(), List.of());
+            HierarchyRow path = facts.hierarchy().get(task.id());
+            List<TaskGoalLink> attributions = facts.links(path);
             boolean hasStarted = started.contains(task.id());
             List<NotSchedulableReason> reasons = reasons(task, path, attributions, refs);
             boolean schedulable = task.status() == TaskStatus.TODO && reasons.isEmpty();
@@ -266,6 +307,33 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         }
         rows.sort(order(filters.sort()).thenComparingLong(row -> Long.parseLong(row.taskId())));
         return new TaskListVO(rows, rows.size());
+    }
+
+    private AttributionFacts attributionFacts(Set<Long> taskIds) {
+        Map<Long, HierarchyRow> hierarchy = tasks.hierarchy().stream()
+            .filter(row -> taskIds.contains(row.taskId()))
+            .collect(Collectors.toMap(HierarchyRow::taskId, Function.identity()));
+        Set<Long> roots = hierarchy.values().stream().map(HierarchyRow::rootId).collect(Collectors.toSet());
+        List<TaskGoalLink> attributionLinks = roots.isEmpty() ? List.of()
+            : links.selectList(Wrappers.<TaskGoalLink>query()
+                .apply("task_id IN (SELECT value FROM json_each({0}))", roots.toString()).orderByAsc("id"));
+        References refs = goalReferences.references(ids(attributionLinks, TaskGoalLink::goalId),
+            ids(attributionLinks, TaskGoalLink::phaseId), ids(attributionLinks, TaskGoalLink::milestoneId));
+        return new AttributionFacts(hierarchy,
+            attributionLinks.stream().collect(Collectors.groupingBy(TaskGoalLink::taskId)), refs);
+    }
+
+    /**
+     * 同一读取事务内批量获取的根任务归属。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    private record AttributionFacts(Map<Long, HierarchyRow> hierarchy, Map<Long, List<TaskGoalLink>> linksByRoot,
+        References references) {
+        private List<TaskGoalLink> links(HierarchyRow path) {
+            return linksByRoot.getOrDefault(path.rootId(), List.of());
+        }
     }
 
     private static Set<Long> startedTasks(Set<Long> ownFacts, Map<Long, Task> records) {

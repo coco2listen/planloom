@@ -19,5 +19,11 @@ public record SchedulingConflictVO(
     @Valid CapacityConflictDetailVO capacity,
     @Valid OccupationConflictDetailVO occupation,
     @NotNull @Size(min = 1) List<@Pattern(regexp = "^[0-9]{1,19}$") String> planItemIds,
-    @NotNull @Valid SchedulingConflictType type) {
+    @NotNull @Valid SchedulingConflictType type,
+    @Valid DependencyConflictDetailVO dependency,
+    @Valid NotSchedulableConflictDetailVO notSchedulable) {
+    public SchedulingConflictVO(OffsetDateTime anchorAt, CapacityConflictDetailVO capacity,
+        OccupationConflictDetailVO occupation, List<String> planItemIds, SchedulingConflictType type) {
+        this(anchorAt, capacity, occupation, planItemIds, type, null, null);
+    }
 }

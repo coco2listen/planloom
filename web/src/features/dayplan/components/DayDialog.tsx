@@ -20,7 +20,7 @@ export function errorMessage(error: unknown) {
     : error instanceof Error ? error.message : '操作失败，请重试。';
 }
 
-type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start', string>>;
+export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId', string>>;
 type DayFieldName = keyof DayFields;
 
 function inputName(path: PropertyKey[]): DayFieldName | undefined {
@@ -29,7 +29,7 @@ function inputName(path: PropertyKey[]): DayFieldName | undefined {
     if (path[1] === 'start' || path[1] === 'end') return path[1];
   }
   if (field === 'endedAt') return 'end';
-  if (field === 'activityTagId' || field === 'name' || field === 'note' || field === 'reason') return field;
+  if (field === 'activityTagId' || field === 'name' || field === 'note' || field === 'reason' || field === 'taskId' || field === 'kind') return field;
   return undefined;
 }
 

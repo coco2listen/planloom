@@ -57,6 +57,22 @@
     FROM items JOIN plan_item_execution execution ON execution.plan_item_id = items.plan_item_id
     WHERE execution.status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY items.task_id
   </select>
+  <select id="planPredecessors" resultType="com.planloom.task.mapper.TaskMapper$PlanPredecessorRow">
+    SELECT dep.task_id, predecessor.id, predecessor.name, predecessor.status
+    FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
+    WHERE dep.task_id IN (SELECT value FROM json_each(#{ids}))
+    ORDER BY dep.task_id, predecessor.id
+  </select>
+  <select id="planStatusChanges" resultType="com.planloom.task.mapper.TaskMapper$StatusChangeRow">
+    WITH changes AS (
+      SELECT revision.entity_id AS task_id, operation.occurred_at,
+        row_number() OVER (PARTITION BY revision.entity_id ORDER BY revision.entity_version DESC, revision.id DESC) AS position
+      FROM field_revision revision JOIN operation_record operation ON operation.id = revision.operation_id
+      WHERE revision.entity_type = 'TASK' AND revision.field_name = 'status'
+        AND revision.entity_id IN (SELECT value FROM json_each(#{ids}))
+    )
+    SELECT task_id, occurred_at FROM changes WHERE position = 1
+  </select>
   <select id="statusChangedAt" resultType="long">
     SELECT operation.occurred_at FROM field_revision revision JOIN operation_record operation
       ON operation.id = revision.operation_id
