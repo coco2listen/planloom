@@ -178,18 +178,58 @@ async function browserFrame(page: Page, top = false) {
 
 async function scrollCoordinates(page: Page) {
   await page.mouse.move(20, 120);
-  const samples = [];
-  for (const step of [0, ...Array<number>(10).fill(100), ...Array<number>(10).fill(-100)]) {
-    if (step) await page.mouse.wheel(0, step);
-    await browserFrame(page);
-    const frame = await page.evaluate(() => {
+  const start = await coordinates();
+  const violations = new Set<string>();
+  const end = await sweep(100);
+  const returned = await sweep(-100);
+  return { start, end, returned, violations: [...violations] };
+
+  async function sweep(step: number) {
+    let frame = await coordinates();
+    for (let count = 0; count < 12; count++) {
+      if (step > 0 ? frame.y >= frame.limit : frame.y === 0) break;
+      const previous = frame;
+      await page.mouse.wheel(0, step);
+      await page.evaluate(async () => {
+        let lastY = window.scrollY;
+        let stable = 0;
+        for (let paint = 0; paint < 60 && stable < 6; paint++) {
+          await new Promise<void>(done => requestAnimationFrame(() => done()));
+          const y = window.scrollY;
+          stable = y === lastY ? stable + 1 : 0;
+          lastY = y;
+        }
+      });
+      frame = await coordinates();
+      for (const track of ['timeline', 'detail'] as const) {
+        const [top, bottom, left, right] = frame[track];
+        const height = bottom - top;
+        const overlap = track === 'timeline' ? right > frame.main[2] : left < frame.main[3];
+        if (left !== start[track][2] || right !== start[track][3] || overlap) violations.add(track + ' 水平位置');
+        if (top < frame.main[0] - 1 || bottom > frame.regionBottom + 1) violations.add(track + ' 工作区边界');
+        if (height <= frame.viewport - 32
+          && Math.abs(top - Math.min(Math.max(16, frame.main[0]), frame.regionBottom - height)) > 1) {
+          violations.add(track + ' 短栏吸顶');
+        }
+        if (height > frame.viewport - 32 && step > 0
+          && bottom < Math.min(frame.viewport - 16, frame.regionBottom) - 1) {
+          violations.add(track + ' 长栏吸底');
+        }
+        if (Math.abs(top - previous[track][0]) > Math.abs(frame.y - previous.y) + 1) violations.add(track + ' 连续性');
+      }
+    }
+    return frame;
+  }
+
+  async function coordinates() {
+    return page.evaluate(() => {
       function box(selector: string) {
         const rect = document.querySelector(selector)!.getBoundingClientRect();
         return [rect.top, rect.bottom, rect.left, rect.right].map(Math.round);
       }
-      return { y: window.scrollY, timeline: box('.review-timeline'), main: box('.day-main'), detail: box('.day-sidebar') };
+      const regionBottom = Math.round(document.querySelector('.day-grid')!.getBoundingClientRect().bottom);
+      return { y: window.scrollY, limit: document.documentElement.scrollHeight - innerHeight, viewport: innerHeight,
+        timeline: box('.review-timeline'), main: box('.day-main'), detail: box('.day-sidebar'), regionBottom };
     });
-    if (samples.at(-1)?.y !== frame.y) samples.push(frame);
   }
-  return samples;
 }
