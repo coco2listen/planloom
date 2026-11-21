@@ -31,7 +31,12 @@
         "SUCCESS",
         null
       ],
-      "unchangedSnapshot": true,
+      "replayEvidence": [
+        1,
+        1,
+        "2026-11-19T04:00:00Z",
+        "2026-11-19T04:00:00Z"
+      ],
       "repeatedWithoutKey": [
         404,
         "NOT_FOUND",
@@ -74,7 +79,12 @@
         "SUCCESS",
         null
       ],
-      "unchangedSnapshot": true,
+      "replayEvidence": [
+        2,
+        2,
+        "2026-11-19T04:01:00Z",
+        "2026-11-19T04:01:00Z"
+      ],
       "repeatedWithoutKey": [
         404,
         "NOT_FOUND",
@@ -117,7 +127,12 @@
         "SUCCESS",
         null
       ],
-      "unchangedSnapshot": true,
+      "replayEvidence": [
+        3,
+        3,
+        "2026-11-19T04:02:00Z",
+        "2026-11-19T04:02:00Z"
+      ],
       "repeatedWithoutKey": [
         404,
         "NOT_FOUND",

@@ -53,8 +53,12 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
   const priorHtml = await readFile(file, 'utf8')
   const deletion = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
   const snapshot = await data('GET', '/snapshot')
+  const invalidation = () => db.prepare('SELECT invalidation_seq AS seq FROM snapshot_state').get()!.seq
+  const seq = invalidation()
+  await service.setClock('2026-11-19T05:01:00Z')
   const replay = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
   const after = await data('GET', '/snapshot')
+  const replayEvidence = [seq, invalidation(), snapshot.lastSuccessAt, after.lastSuccessAt]
   const ordinaryReplay = await request('POST', setupPath, createBody, web, 'segment-create')
   const ordinaryWrite = await request('POST', path + '/void', { baseVersion: updated.version })
   const day = await data('GET', '/days/' + date)
@@ -71,9 +75,9 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
     ordinaryReplay: [ordinaryReplay.status, ordinaryReplay.body.code],
     ordinaryWrite: [ordinaryWrite.status, ordinaryWrite.body.code],
     remaining: day.unplannedActivities.map((row: { actualSeconds: number | null; segments: unknown[] }) => [row.actualSeconds ?? null, row.segments.length]),
-    snapshot: [before.fileState, snapshot.fileState, after.version === snapshot.version, priorHtml.includes('15 分钟'),
+    snapshot: [before.fileState, snapshot.fileState, priorHtml.includes('15 分钟'),
       (await readFile(file, 'utf8')).includes('15 分钟')],
-    matrix,
+    replayEvidence, matrix,
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-execution-segment.json')
 })
 
@@ -118,6 +122,8 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
     [item + '/execution/note', plan.execution.version, planVoided.execution.version],
     [activityPath + '/note', activity.version, activityVoided.version],
   ] as const
+  using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
+  const seq = () => db.prepare('SELECT invalidation_seq AS seq FROM snapshot_state').get()!.seq
   const mutations = []
   for (const [index, [path, staleVersion, version]] of baseVersions.entries()) {
     const exact = path + '?baseVersion=' + version
@@ -125,13 +131,16 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
     const stale = await request('DELETE', path + '?baseVersion=' + staleVersion)
     const deleted = await request('DELETE', exact, undefined, web, key)
     const snapshot = await data('GET', '/snapshot')
+    const appliedSeq = seq()
+    await service.setClock(date + 'T04:0' + (index + 1) + ':00Z')
     const replay = await request('DELETE', exact, undefined, web, key)
     const after = await data('GET', '/snapshot')
+    const replayEvidence = [appliedSeq, seq(), snapshot.lastSuccessAt, after.lastSuccessAt]
     const repeatedWithoutKey = await request('DELETE', exact)
     const reused = await request('DELETE', path + '?baseVersion=' + staleVersion, undefined, web, key)
     mutations.push({
       stale: conflict(stale),
-      deleted: result(deleted), replay: result(replay), unchangedSnapshot: after.version === snapshot.version,
+      deleted: result(deleted), replay: result(replay), replayEvidence,
       repeatedWithoutKey: result(repeatedWithoutKey), reused: result(reused),
     })
   }
@@ -150,7 +159,6 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
   const execution = latest.items[0].execution
   const surviving = latest.unplannedActivities[0]
   const html = await readFile(join(service.workspace, 'snapshot/planloom-snapshot.html'), 'utf8')
-  using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
   const revisions = (type: string, entityId: string) => db.prepare(
     'SELECT field_name FROM field_revision WHERE entity_type = ? AND entity_id = ? ORDER BY field_name',
   ).all(type, entityId).map(row => row.field_name)
