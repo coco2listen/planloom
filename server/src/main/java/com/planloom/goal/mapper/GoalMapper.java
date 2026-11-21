@@ -322,6 +322,30 @@ public interface GoalMapper {
     Long statusChangedAt(long goalId);
 
     /**
+     * 更新目标的状态、归档标记和版本。
+     *
+     * @param id 目标标识
+     * @param status 当前状态
+     * @param archivedAt 归档时间
+     * @param version 新版本
+     * @param time 更新时间
+     */
+    void updateGoalLifecycle(@Param("id") long id, @Param("status") Goal.Status status,
+        @Param("archivedAt") Long archivedAt, @Param("version") long version, @Param("time") long time);
+
+    /**
+     * 更新里程碑的状态和版本。
+     *
+     * @param id 里程碑标识
+     * @param status 新状态
+     * @param achievedAt 达成时间
+     * @param version 新版本
+     * @param time 更新时间
+     */
+    void updateMilestoneLifecycle(@Param("id") long id, @Param("status") Milestone.Status status,
+        @Param("achievedAt") Long achievedAt, @Param("version") long version, @Param("time") long time);
+
+    /**
      * 读取目标近期审计记录。
      *
      * @param goalId 目标标识

@@ -263,7 +263,7 @@ public class PendingChangeService {
         PendingChangePreviewVO original, Instant now) {
         P payload = json.readValue(change.payload(), executor.payloadType());
         try {
-            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now);
+            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now, change.id());
             boolean changed = !original.previewBasis().equals(prepared.preview().previewBasis())
                 || !change.boundVersions().equals(json.writeValueAsString(prepared.boundVersions()));
             return new Assessment(prepared,

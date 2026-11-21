@@ -84,6 +84,14 @@
   <select id="findGoal" resultType="com.planloom.goal.model.entity.Goal">
     SELECT <include refid="goalColumns"/> FROM goal WHERE id = #{id}
   </select>
+  <update id="updateGoalLifecycle">
+    UPDATE goal SET status = #{status}, archived_at = #{archivedAt}, version = #{version}, updated_at = #{time}
+    WHERE id = #{id}
+  </update>
+  <update id="updateMilestoneLifecycle">
+    UPDATE milestone SET status = #{status}, achieved_at = #{achievedAt}, version = #{version}, updated_at = #{time}
+    WHERE id = #{id}
+  </update>
   <update id="updateGoalProperties">
     UPDATE goal SET name = #{name}, description = #{description}, current_level = #{currentLevel},
       expected_outcome = #{expectedOutcome}, completion_criteria = #{completionCriteria},
