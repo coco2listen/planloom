@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { Feedback } from '../../../components/common/Feedback';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
@@ -54,15 +54,14 @@ export function SnapshotPanel({ canChange }: { canChange: boolean }) {
   });
   const generating = generate.isPending || status?.generationInProgress;
   const controlsDisabled = !canChange || read.isError || generating || update.isPending || recovery.required;
-  const savedSetting = update.data?.data.data;
-  const updateConfirmed = !read.isError && savedSetting?.includeNotes === false &&
-    savedSetting.version === status?.version && status.fileState === 'CURRENT';
+  const notesExcludedCurrent = status?.fileState === 'CURRENT' && !status.includeNotes
+    && snapshotLabel(status, Boolean(generating)) === fileLabels.CURRENT && !read.isError;
   const notesHint = status?.includeNotes
     ? '关闭后将尝试重新生成快照，移除备注与反馈。'
     : '新快照排除备注与反馈。任务名称等文本仍可能含私人信息。';
   const busyElsewhere = generate.error instanceof ProblemError && generate.error.problem.code === 'SNAPSHOT_GENERATION_IN_PROGRESS';
   return <section className={`panel stack settings-panel settings-space-panel snapshot-panel${status ? '' : ' settings-space-read-panel'}`}
-    aria-labelledby="snapshot-title">
+    aria-labelledby="snapshot-title" data-notes-excluded={notesExcludedCurrent || undefined}>
     <div className="row between"><h3 id="snapshot-title" className="section-title">HTML 只读快照</h3></div>
     <SettingsReadState read={read} rows={3} label="正在读取快照状态" failure="无法读取快照状态。"
       stale="保留上次核实的快照状态。" />
@@ -92,7 +91,7 @@ export function SnapshotPanel({ canChange }: { canChange: boolean }) {
         </dd></div>
         <SettingsPathRow label={status.fileState === 'NONE' || status.fileState === 'REMOVED' ? '生成位置' : '快照文件'}
           value={status.file} />
-        <div><dt>快照内容</dt><dd>
+        <div className="snapshot-content-row"><dt>快照内容</dt><dd>
           <label className="snapshot-switch-row">
             <input className="snapshot-switch" type="checkbox" role="switch" checked={status.includeNotes}
               aria-describedby="snapshot-notes-privacy" disabled={controlsDisabled} onChange={event => {
@@ -101,12 +100,14 @@ export function SnapshotPanel({ canChange }: { canChange: boolean }) {
               }} />
             包含备注与反馈
           </label>
-          <p id="snapshot-notes-privacy" className="snapshot-switch-hint" role="status">
-            {updateConfirmed ? '备注与反馈已排除，快照已更新。任务名称等文本仍可能含私人信息。' : notesHint}
-          </p>
-        </dd></div>
+          {!notesExcludedCurrent && <p id="snapshot-notes-privacy" className="snapshot-switch-hint" role="status">{notesHint}</p>}
+        </dd>
+          {notesExcludedCurrent && <dd id="snapshot-notes-privacy" className="snapshot-switch-hint" role="status">{notesHint}</dd>}
+        </div>
         {(status.lastSuccessAt || status.lastFailure) && <div><dt>生成记录</dt><dd>
-          <details className="snapshot-record"><summary>查看详情</summary><dl>
+          <details className="snapshot-record"><summary>
+            {notesExcludedCurrent ? <>查看生成记录<ChevronDown size={14} aria-hidden="true" /></> : '查看详情'}
+          </summary><dl>
             <div><dt>包含日期</dt><dd>生成时业务日期、之前 6 天，以及之后已有正式计划的业务日期</dd></div>
             <div><dt>最近一次成功</dt><dd>{status.lastSuccessAt ? date.format(new Date(status.lastSuccessAt)) : '尚未成功'}</dd></div>
             <div><dt>最近一次失败</dt><dd>{status.lastFailure
@@ -114,9 +115,9 @@ export function SnapshotPanel({ canChange }: { canChange: boolean }) {
           </dl></details>
         </dd></div>}
       </dl>
-      <p className="settings-problem"><TriangleAlert size={16} aria-hidden="true" />
+      {!notesExcludedCurrent && <p className="settings-problem"><TriangleAlert size={16} aria-hidden="true" />
         快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。
-      </p>
+      </p>}
     </>}
     {update.isPending && <Feedback>正在保存快照设置…</Feedback>}
     {update.error && !isUncertainWrite(update.error) && <Feedback error={update.error} />}
