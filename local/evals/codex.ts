@@ -112,6 +112,9 @@ export class CodexSession {
       .map(event => event.item?.text)
     const commands = events.filter(event => event.type === 'item.completed' && event.item?.type === 'command_execution')
       .map(event => ({ command: event.item?.command, exitCode: event.item?.exit_code }))
-    return { sessionId, calls, commands, events, answer: messages.at(-1) }
+    const callOrder = events.flatMap((event, index) => event.item?.type === 'mcp_tool_call'
+      ? [{ index, event: event.type, tool: event.item.tool, status: event.item.status }]
+      : [])
+    return { sessionId, calls, callOrder, commands, events, answer: messages.at(-1) }
   }
 }

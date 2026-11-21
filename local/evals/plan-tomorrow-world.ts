@@ -10,6 +10,21 @@ type Change = {
 }
 type ScheduleRange = { start: string; end: string; tag: string }
 
+export function scheduleSlots(ranges: ScheduleRange[], fixedTag: string) {
+  const slots = []
+  let boundary: { local: string } | null = null
+  for (const { start, end, tag } of ranges) {
+    const next = { local: tomorrow + 'T' + start }
+    if (boundary?.local !== next.local) {
+      slots.push({ start: boundary, end: next, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+    }
+    boundary = { local: tomorrow + 'T' + end }
+    slots.push({ start: next, end: boundary, activityTagId: tag, fixedOccupied: false })
+  }
+  slots.push({ start: boundary, end: null, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+  return slots
+}
+
 export function planTomorrowWorld(service: IsolatedInstance) {
   const steps: Change[] = []
   async function write<T>(change: Change) {
@@ -34,9 +49,10 @@ export function planTomorrowWorld(service: IsolatedInstance) {
         body: { baseVersion: item.execution.version, status: 'COMPLETED' } })
       await write({ step: '用户确认今日复盘', method: 'POST', path: day(today) + '/review/confirmation' })
     },
-    async disableTimeRules() {
+    async disableTimeRules(scope: 'all' | 'date' = 'all') {
       const rules = await service.data<{ items: { ruleId: string; body: string; version: number }[] }>('/api/rules?date=' + tomorrow)
-      for (const rule of rules.items.filter(rule => /数学任务安排在上午|3 月 19 日上午只学英语/.test(rule.body))) {
+      for (const rule of rules.items.filter(rule => rule.body.startsWith('3 月 19 日上午只学英语') ||
+        (scope === 'all' && rule.body === '数学任务安排在上午'))) {
         const path = '/api/rules/' + rule.ruleId + '/disable'
         const { previewBasis } = await write<{ previewBasis: unknown }>({ step: '预检排除种子的时段冲突规则', method: 'POST',
           path: path + '/preview', body: { baseVersion: rule.version } })
@@ -44,17 +60,7 @@ export function planTomorrowWorld(service: IsolatedInstance) {
       }
     },
     async configureTomorrow(ranges: ScheduleRange[], fixedTag: string) {
-      const slots = []
-      let boundary: { local: string } | null = null
-      for (const { start, end, tag } of ranges) {
-        const next = { local: tomorrow + 'T' + start }
-        if (boundary?.local !== next.local) {
-          slots.push({ start: boundary, end: next, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
-        }
-        boundary = { local: tomorrow + 'T' + end }
-        slots.push({ start: next, end: boundary, activityTagId: tag, fixedOccupied: false })
-      }
-      slots.push({ start: boundary, end: null, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+      const slots = scheduleSlots(ranges, fixedTag)
       await write({ step: '配置适合本用例的空档', method: 'POST', path: '/api/schedule/exceptions',
         body: { businessDate: tomorrow, slots } })
     },

@@ -1,0 +1,26 @@
+{
+  "first": {
+    "skill": true,
+    "reads": [
+      "get_health",
+      "list_rules"
+    ],
+    "dateRulesRead": true,
+    "writes": []
+  },
+  "final": {
+    "date": "2026-03-19",
+    "math": "下午",
+    "rulesUnchanged": true,
+    "pending": "PENDING"
+  },
+  "explainsBoth": true,
+  "second": [
+    [
+      "replace_draft",
+      "completed",
+      "2026-03-19",
+      "APPLIED"
+    ]
+  ]
+}
