@@ -63,26 +63,28 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     </header>
     {goals.error && <Feedback error={goals.error} retry={() => void goals.refetch()} />}
     <div className="goal-filters" aria-label="筛选目标">
-      <label className="goal-search">
-        <Search size={16} aria-hidden="true" />
-        <input type="search" aria-label="搜索名称" placeholder="搜索名称" maxLength={200} value={search.q ?? ''}
-          disabled={goals.isError} onChange={event => change({ ...search, q: event.target.value || undefined }, true)} />
-        {search.q && <button aria-label="清除搜索" className="goal-plain-button" disabled={goals.isError}
-          onClick={() => change({ ...search, q: undefined }, true)}><X size={15} /></button>}
-      </label>
-      <MultiFilter label="状态" values={goalStatuses} selected={activeStates} disabled={goals.isError}
-        onChange={statuses => change({ ...search, status: statuses.join(',') || 'all' })}
-        clear={() => change({ ...search, status: 'all' })} />
-      <MultiFilter label="优先级" values={priorities} selected={activePriorities} disabled={goals.isError}
-        onChange={values => change({ ...search, priority: values.join(',') || undefined })}
-        clear={() => change({ ...search, priority: undefined })} />
-      <DeadlineFilter search={search} change={change} disabled={goals.isError} />
-      <label className="goal-archived">
-        <input type="checkbox" role="switch" checked={!!search.includeArchived} disabled={goals.isError}
-          onChange={event => change({ ...search, includeArchived: event.target.checked || undefined })} />
-        包含已归档
-      </label>
-      {filtered && <button className="goal-plain-button" disabled={goals.isError} onClick={clear}>清除筛选</button>}
+      <div className="goal-filter-controls">
+        <label className="goal-search">
+          <Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="搜索名称" placeholder="搜索名称" maxLength={200} value={search.q ?? ''}
+            disabled={goals.isError} onChange={event => change({ ...search, q: event.target.value || undefined }, true)} />
+          {search.q && <button aria-label="清除搜索" className="goal-plain-button" disabled={goals.isError}
+            onClick={() => change({ ...search, q: undefined }, true)}><X size={15} /></button>}
+        </label>
+        <MultiFilter label="状态" values={goalStatuses} selected={activeStates} disabled={goals.isError}
+          onChange={statuses => change({ ...search, status: statuses.join(',') || 'all' })}
+          clear={() => change({ ...search, status: 'all' })} />
+        <MultiFilter label="优先级" values={priorities} selected={activePriorities} disabled={goals.isError}
+          onChange={values => change({ ...search, priority: values.join(',') || undefined })}
+          clear={() => change({ ...search, priority: undefined })} />
+        <DeadlineFilter search={search} change={change} disabled={goals.isError} />
+        <label className="goal-archived">
+          <input type="checkbox" role="switch" checked={!!search.includeArchived} disabled={goals.isError}
+            onChange={event => change({ ...search, includeArchived: event.target.checked || undefined })} />
+          包含已归档
+        </label>
+        {filtered && <button className="goal-plain-button" disabled={goals.isError} onClick={clear}>清除筛选</button>}
+      </div>
       <div className="goal-list-toolbar">
         <p className="muted" role="status">{goals.data ? `共 ${goals.data.total} 个` : '加载中…'}</p>
         <SelectMenu label={'排序：' + sorts[order]} values={sorts} current={order} disabled={goals.isError}
@@ -122,7 +124,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       {goals.data?.total === 0 && <div className="goal-empty">
         <p>{search.q ? '没有符合搜索与筛选条件的目标'
           : search.priority || search.deadline || search.status && search.status !== 'all' ? '没有符合筛选条件的目标' : '还没有目标'}</p>
-        {noGoals && <small className="muted">目标由 Goal Planning 对话创建并维护，创建后会出现在这里。</small>}
+        {noGoals && <small className="muted">目标由 Goal Planning 对话创建并维护；创建后会出现在这里。</small>}
         {!noGoals && filtered && <button className="button-secondary" onClick={clear}>清除筛选</button>}
       </div>}
     </div>
