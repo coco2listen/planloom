@@ -13,6 +13,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.task.model.enums.NotSchedulableReason;
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.enums.SchedulabilityStatus;
 import com.planloom.task.model.enums.TaskStatus;
 import java.time.Instant;
@@ -32,7 +33,7 @@ public record TaskDetailVO(
     boolean inheritedFromRoot, SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
     List<TaskExecutionDayVO> recentExecutionDays, int executionDayCount,
     @JsonInclude(ALWAYS) String executionHistoryNextCursor,
-    List<Void> pendingChanges, List<Void> recentHistory) {
+    List<PendingChangeVO> pendingChanges, List<Void> recentHistory) {
 
     /**
      * 任务本身及其后代的首个执行业务日期。

@@ -10,6 +10,8 @@ import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
 import com.planloom.goal.model.entity.Goal.Priority;
+import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
+import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
 import com.planloom.task.model.dto.CreateIndependentTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
@@ -21,12 +23,15 @@ import com.planloom.task.model.enums.StartedFilter;
 import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.enums.TaskStatusFilter;
+import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
+import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.vo.TaskCompletionPreviewVO;
 import com.planloom.task.model.vo.TaskCompletionResultVO;
 import com.planloom.task.model.vo.TaskCompletionUndoPreviewVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
+import com.planloom.task.service.TaskAttributionCorrectionService;
 import com.planloom.task.service.TaskService;
 import com.planloom.task.service.TaskCompletionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,6 +47,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -76,6 +82,7 @@ public class TaskController {
     private static final String STATUS = "status";
 
     private final TaskService tasks;
+    private final TaskAttributionCorrectionService attributionCorrections;
     private final TaskCompletionService completion;
 
     /**
@@ -301,6 +308,47 @@ public class TaskController {
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
         return Result.success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input, key,
             SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * 预览指定范围内的归属更正。
+     *
+     * @param taskId 任务标识
+     * @param input 业务日期和目标
+     * @return 预览依据和预计投入变化
+     */
+    @Operation(summary = "预览更正历史归属", description = "Web-only preview.")
+    @PostMapping("/tasks/{taskId}/attribution-corrections/preview")
+    public Result<AttributionCorrectionPreviewVO> previewTaskAttributionCorrection(
+        @PathVariable String taskId,
+        @Valid @RequestBody AttributionCorrectionScopeDTO input) {
+
+        return Result.success(attributionCorrections.preview(taskId(taskId), input));
+    }
+
+    /**
+     * 确认历史归属更正或提交待确认变更。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param input 更正范围与渠道字段
+     * @param request 当前 HTTP 请求
+     * @return 渠道对应的更正或提议结果
+     */
+    @McpTool("correct_task_attribution_history")
+    @Operation(summary = "更正历史归属",
+        description = "Major operation (05 Q16). Web executes after preview (200); MCP creates a pending change (202). Writes attribution_correction and re-materializes execution_segment_goal in the range; segments, actual time and frozen plan versions are unchanged.")
+    @PostMapping("/tasks/{taskId}/attribution-corrections")
+    public ResponseEntity<Result<TaskAttributionWriteOutcomeVO>> correctTaskAttributionHistory(
+        @PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody CorrectTaskAttributionDTO input,
+        HttpServletRequest request) {
+
+        boolean mcp = SecurityConfig.isMcp(request);
+        TaskAttributionWriteOutcomeVO result = attributionCorrections.correct(taskId(taskId), input, key, mcp);
+        return mcp ? ResponseEntity.status(HttpStatus.ACCEPTED).body(Result.pending(result))
+            : ResponseEntity.ok(Result.success(result));
     }
 
     /**

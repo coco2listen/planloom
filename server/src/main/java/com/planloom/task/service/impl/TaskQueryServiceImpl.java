@@ -1,5 +1,6 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
 import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
 import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
@@ -114,10 +115,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     @Override
     public TaskVO view(long taskId, LocalDate today, boolean mcp) {
-        return view(requirePath(taskId), today, mcp);
+        return view(requirePath(taskId), today, mcp, !mcp && tasks.hasPendingChange(taskId));
     }
 
-    private TaskVO view(List<Task> path, LocalDate today, boolean mcp) {
+    private TaskVO view(List<Task> path, LocalDate today, boolean mcp, boolean hasPendingChange) {
         Task task = path.getFirst();
         long taskId = task.id();
         Task parent = path.size() > 1 ? path.get(1) : null;
@@ -128,11 +129,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             task.executionScope(), task.materials(), task.steps(), task.needsReview(), task.status(),
             instant(task.archivedAt()), instant(task.completedAt()), task.completedBusinessDate(),
             instant(tasks.statusChangedAt(taskId)), taskRef(parent), taskRef(root), dueHint(task, today),
-            TaskField.lockedAt(task.status()), actions(task, mcp), blockedActions(taskId, mcp));
+            TaskField.lockedAt(task.status()), actions(task, mcp), blockedActions(taskId, mcp, hasPendingChange));
     }
 
     @Override
-    public TaskDetailVO detail(long taskId, boolean mcp) {
+    public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges) {
         LocalDate today = businessDays.today();
         List<Task> path = requirePath(taskId);
         Task task = path.getFirst();
@@ -149,7 +150,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .filter(Objects::nonNull).reduce(Long::sum).orElse(null);
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
-        TaskVO view = view(path, today, mcp);
+        TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
         List<RecentExecutionRow> history = tasks.recentExecution(taskId);
         RecentExecutionRow latest = history.isEmpty() ? null : history.getFirst();
         EstimatedProgressVO estimate = latest == null || latest.latestProgress() == null ? null
@@ -162,7 +163,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
                 repetition.sequences(taskId, today)),
             recentExecutionDays(history), latest == null ? 0 : Math.toIntExact(latest.dayCount()),
-            null, List.of(), List.of());
+            null, pendingChanges, List.of());
     }
 
     private List<TaskExecutionDayVO> recentExecutionDays(List<RecentExecutionRow> history) {
@@ -337,7 +338,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             isActivePath(link, refs));
     }
 
-    private List<TaskBlockedActionVO> blockedActions(long taskId, boolean mcp) {
+    private List<TaskBlockedActionVO> blockedActions(long taskId, boolean mcp, boolean hasPendingChange) {
         if (mcp) {
             return List.of();
         }
@@ -345,7 +346,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         if (tasks.hasBusinessHistory(taskId)) {
             blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_BUSINESS_HISTORY));
         }
-        if (tasks.hasPendingChange(taskId)) {
+        if (hasPendingChange) {
             blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_PENDING_CHANGE));
         }
         return blockers;
