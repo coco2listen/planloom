@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
@@ -129,6 +130,7 @@ test('发布及三类正式计划项触发刷新，连续修改只替换一次�
     await delay(1000)
     const later = await read()
     return later.inode === current.inode && later.status.lastSuccessAt === current.status.lastSuccessAt
+      && later.html === current.html
   }
   const refreshed = async () => {
     current = await next(current.inode)
@@ -179,8 +181,18 @@ test('发布及三类正式计划项触发刷新，连续修改只替换一次�
   const combinedOnce = await unchanged()
   const noOp = await moveReview(second.planVersion, '10:40')
   const noOpUnchanged = await unchanged()
-  const removed = await request('DELETE', itemPath + review.planItemId + '?basePlanVersion=' + noOp.planVersion)
-  const removal = await refreshed()
+  const database = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
+  const removal = await (async () => {
+    try {
+      const sequence = database.prepare('SELECT invalidation_seq FROM snapshot_state')
+      const previous = sequence.get()!.invalidation_seq
+      const response = await request('DELETE', itemPath + review.planItemId + '?basePlanVersion=' + noOp.planVersion)
+      const snapshot = await refreshed()
+      return { status: response.status, snapshot, invalidationUnchanged: sequence.get()!.invalidation_seq === previous }
+    } finally {
+      database.close()
+    }
+  })()
 
   const execution = await request('PATCH', itemPath + life.planItemId + '/execution', { baseVersion: 0, note: '普通自动保存' })
   const executionUnchanged = await unchanged()
@@ -205,7 +217,7 @@ test('发布及三类正式计划项触发刷新，连续修改只替换一次�
     reviewCreation,
     coalescedReviewChanges: [first.planVersion, beforeLastWriteUnchanged, second.planVersion, combined, combinedOnce],
     identicalReviewChange: [noOp.planVersion, noOpUnchanged],
-    removal: [removed.status, removal],
+    removal,
     nonTriggers: {
       execution: [execution.status, execution.body.data?.execution?.note?.text, executionUnchanged],
       proposal: [proposal.status, proposal.body.code, proposalUnchanged],

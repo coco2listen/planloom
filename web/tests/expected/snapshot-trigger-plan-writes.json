@@ -115,9 +115,9 @@
     6,
     true
   ],
-  "removal": [
-    200,
-    {
+  "removal": {
+    "status": 200,
+    "snapshot": {
       "status": "CURRENT",
       "staleCauses": [],
       "version": "8",
@@ -131,8 +131,9 @@
           "核对正式计划"
         ]
       ]
-    }
-  ],
+    },
+    "invalidationUnchanged": true
+  },
   "nonTriggers": {
     "execution": [
       200,
