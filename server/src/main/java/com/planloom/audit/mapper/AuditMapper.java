@@ -31,4 +31,16 @@ public interface AuditMapper {
      */
     public Change source(@Param("type") String type, @Param("id") long id,
         @Param("field") String field, @Param("baseVersion") long baseVersion);
+
+    /**
+     * 计算两个版本之间仍有修订的实体版本数。
+     *
+     * @param type 实体类型
+     * @param id 实体标识
+     * @param baseVersion 客户端据以编辑的实体版本，不包含
+     * @param currentVersion 当前实体版本，包含
+     * @return 可由字段修订说明的版本数
+     */
+    public long countRevisionVersions(@Param("type") String type, @Param("id") long id,
+        @Param("baseVersion") long baseVersion, @Param("currentVersion") long currentVersion);
 }

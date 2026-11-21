@@ -1,0 +1,41 @@
+{
+  "initial": {
+    "seq": 0,
+    "deletion": 0,
+    "notes": 0,
+    "since": null,
+    "note": true,
+    "html": true,
+    "owner": true
+  },
+  "samples": [
+    {
+      "seq": 0,
+      "deletion": 0,
+      "notes": 0,
+      "since": null,
+      "note": true,
+      "html": true,
+      "owner": true
+    },
+    [
+      [
+        200,
+        "SUCCESS"
+      ],
+      [
+        200,
+        "SUCCESS"
+      ]
+    ]
+  ],
+  "final": {
+    "seq": 1,
+    "deletion": 0,
+    "notes": 0,
+    "since": null,
+    "note": false,
+    "html": false,
+    "owner": true
+  }
+}

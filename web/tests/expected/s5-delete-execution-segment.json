@@ -1,0 +1,62 @@
+{
+  "forbidden": [
+    403,
+    "CHANNEL_FORBIDDEN",
+    null
+  ],
+  "stale": [
+    409,
+    "VERSION_CONFLICT",
+    null
+  ],
+  "deletion": [
+    200,
+    "SUCCESS",
+    null
+  ],
+  "replay": [
+    200,
+    "SUCCESS",
+    null
+  ],
+  "ordinaryReplay": [
+    410,
+    "RESOURCE_DELETED"
+  ],
+  "ordinaryWrite": [
+    410,
+    "RESOURCE_DELETED"
+  ],
+  "remaining": [
+    [
+      null,
+      0
+    ]
+  ],
+  "snapshot": [
+    "CURRENT",
+    "CURRENT",
+    true,
+    true,
+    false
+  ],
+  "matrix": {
+    "attributions": [
+      {
+        "count": 1
+      },
+      {
+        "count": 0
+      }
+    ],
+    "revisions": [],
+    "deletion": [
+      {
+        "entity_type": "EXECUTION_SEGMENT",
+        "field_name": null,
+        "owner_entity_type": null,
+        "owner_entity_id": null
+      }
+    ]
+  }
+}

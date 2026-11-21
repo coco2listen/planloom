@@ -167,17 +167,20 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
-    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion) {
+    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion,
+        long currentVersion) {
+        if (baseVersion >= currentVersion) {
+            return Optional.empty();
+        }
         DeletionRecord deletion = deletions.selectOne(Wrappers.<DeletionRecord>query()
             .eq("entity_type", type).eq("entity_id", id).eq("field_name", field)
             .orderByDesc("id").last("LIMIT 1"));
         if (deletion == null) {
             return Optional.empty();
         }
-        // 能读到的字段修订都发生于最近一次永久删除之后。
-        boolean afterDeletion = revisions.exists(Wrappers.<FieldRevision>query()
-            .eq("entity_type", type).eq("entity_id", id).eq("field_name", field)
-            .le("entity_version", baseVersion));
+        // 普通写入的每个新版本都有修订，只有永久删除会留下无修订的版本。
+        boolean afterDeletion =
+            mapper.countRevisionVersions(type, id, baseVersion, currentVersion) == currentVersion - baseVersion;
         return afterDeletion ? Optional.empty() : Optional.of(source(deletion.operationId()));
     }
 

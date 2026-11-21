@@ -1575,7 +1575,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         for (Change change : changes) {
             audit.source(entity, id, change.field(), baseVersion)
                 .or(() -> NOTE_FIELD.equals(change.field())
-                    ? audit.fieldDeletionSource(entity, id, change.field(), baseVersion) : Optional.empty())
+                    ? audit.fieldDeletionSource(entity, id, NOTE_FIELD, baseVersion, version) : Optional.empty())
                 .ifPresent(source -> fields.add(new VersionConflictField(
                     change.field(),
                     fieldValue(change.field(), change.before()),
