@@ -5,6 +5,7 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.config.LocalEnvironment;
 import com.planloom.config.RoutingDataSource;
+import com.planloom.setup.model.dto.SchemaUpgradeConfirmationDTO;
 import com.planloom.setup.model.dto.StartSetupDTO;
 import com.planloom.setup.model.dto.UseExistingPlanningSpaceDTO;
 import com.planloom.setup.model.enums.CloudSyncProvider;
@@ -29,6 +30,7 @@ import com.planloom.setup.model.vo.SetupLocationCheckVO;
 import com.planloom.setup.model.vo.SetupStateVO;
 import com.planloom.setup.model.vo.SetupStepVO;
 import com.planloom.setup.service.SetupService;
+import com.planloom.setup.service.impl.WorkspaceUpgrade.Upgrade;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -48,7 +50,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -72,6 +76,11 @@ public class SetupServiceImpl implements SetupService {
     /** 创建规划空间时的固定步骤顺序。 */
     private static final List<SetupStep> CREATE_STEPS = List.of(SetupStep.CHECK_LOCATION,
         SetupStep.CREATE_SPACE, SetupStep.MIGRATE_SCHEMA, SetupStep.WRITE_INITIAL_CONFIG);
+    /** 升级已有规划空间的固定步骤顺序。 */
+    private static final List<SetupStep> UPGRADE_STEPS = List.of(SetupStep.CHECK_LOCATION, SetupStep.BACKUP_DATABASE,
+        SetupStep.MIGRATE_SCHEMA, SetupStep.VERIFY_DATABASE, SetupStep.REMOVE_BACKUP);
+    /** 保留近期位置检查，供接入请求复核其依据。 */
+    private static final int MAX_LOCATION_CHECKS = 32;
     /** 规划空间内用于保存可接续初始化参数的文件名。 */
     private static final String ATTEMPT_FILE = "planloom-setup.json";
     /** 用于解释家目录简写并构造默认规划空间路径。 */
@@ -89,10 +98,14 @@ public class SetupServiceImpl implements SetupService {
     private final LocalEnvironment environment;
     private final RoutingDataSource routing;
     private final WorkspaceDatabase database;
+    private final WorkspaceUpgrade upgrades;
     private final JsonMapper json;
     private final Clock clock;
     private final ExecutorService worker = setupWorker();
+    private final Map<String, CheckedUpgrade> locationChecks = new LinkedHashMap<>();
     private Attempt attempt;
+    private Upgrade upgrade;
+    private boolean startupReview;
     private SetupStatus status = SetupStatus.NOT_STARTED;
     private int stepIndex;
     private SetupFailureVO failure;
@@ -100,10 +113,11 @@ public class SetupServiceImpl implements SetupService {
     private String workspaceName;
 
     public SetupServiceImpl(LocalEnvironment environment, RoutingDataSource routing, WorkspaceDatabase database,
-        JsonMapper json, Clock clock) {
+        WorkspaceUpgrade upgrades, JsonMapper json, Clock clock) {
         this.environment = environment;
         this.routing = routing;
         this.database = database;
+        this.upgrades = upgrades;
         this.json = json;
         this.clock = clock;
     }
@@ -122,7 +136,7 @@ public class SetupServiceImpl implements SetupService {
         LocalEnvironment.Settings settings = environment.settings();
         Path pointer = environment.home().resolve(ATTEMPT_FILE);
         if (settings.workspace() != null) {
-            workspace = Path.of(settings.workspace());
+            workspace = normalize(settings.workspace());
             workspaceName = settings.name();
         }
         try {
@@ -137,24 +151,46 @@ public class SetupServiceImpl implements SetupService {
             if (workspace == null) {
                 return;
             }
+            Path file = workspace.resolve(WorkspaceDatabase.DATABASE_NAME);
+            WorkspaceDatabase.Inspection found = safeInspect(file);
+            upgrade = upgrades.read(workspace);
+            if (upgrade != null) {
+                if (upgrades.authorized(workspace, upgrade, found)) {
+                    stepIndex = upgradeProgress(upgrade, found);
+                    boolean recordedFailure = upgrade.failure() != null
+                        && UPGRADE_STEPS.get(stepIndex) == upgrade.phase();
+                    status = recordedFailure ? SetupStatus.FAILED : SetupStatus.INTERRUPTED;
+                    if (recordedFailure) {
+                        failure = upgradeFailure(upgrade, upgrade.failure(), UPGRADE_STEPS.get(stepIndex));
+                    }
+                } else {
+                    status = SetupStatus.FAILED;
+                    failure = upgradeFailure(upgrade, SetupFailureCode.LOCATION_CHANGED, SetupStep.CHECK_LOCATION);
+                }
+                return;
+            }
+            if (found != null && found.compatibility() != SchemaCompatibility.CURRENT) {
+                attempt = null;
+                startupReview = true;
+                return;
+            }
             if (attempt == null && Files.isRegularFile(workspace.resolve(ATTEMPT_FILE), LinkOption.NOFOLLOW_LINKS)) {
                 attempt = readAttempt(workspace.resolve(ATTEMPT_FILE));
             }
-            Path file = workspace.resolve(WorkspaceDatabase.DATABASE_NAME);
-            WorkspaceDatabase.Inspection found = safeInspect(file);
             if (found != null && found.compatibility() == SchemaCompatibility.CURRENT) {
                 database.activate(file);
                 workspaceName = found.name();
                 status = SetupStatus.COMPLETED;
                 stepIndex = CREATE_STEPS.size();
-            } else if (attempt != null) {
+            } else if (attempt != null && found == null && readableForCreation(file)) {
                 status = SetupStatus.INTERRUPTED;
                 stepIndex = progress(workspace);
             } else {
                 status = SetupStatus.FAILED;
                 stepIndex = 2;
-                failure =
-                    new SetupFailureVO(SetupFailureCode.INTEGRITY_CHECK_FAILED, null, null, SetupStep.MIGRATE_SCHEMA);
+                failure = new SetupFailureVO(SetupFailureCode.INTEGRITY_CHECK_FAILED,
+                    "无法读取已有规划空间，请检查文件及权限。", null,
+                    SetupStep.MIGRATE_SCHEMA);
             }
         } catch (IOException | SQLException | RuntimeException e) {
             status = SetupStatus.FAILED;
@@ -181,11 +217,19 @@ public class SetupServiceImpl implements SetupService {
         SetupDefaultsVO defaults = new SetupDefaultsVO(
             SetupDefaultBoundaryTime.DEFAULT,
             ZoneId.systemDefault().getId(),
-            localPath(USER_HOME.resolve("Planloom")));
+            localPath(startupReview ? workspace : USER_HOME.resolve("Planloom")));
+        if (upgrade != null) {
+            return new SetupStateVO(defaults, failure, SetupKind.UPGRADE_EXISTING, utc(upgrade.lastAttemptAt()),
+                localPath(workspace), upgrade.name(), utc(upgrade.startedAt()), status,
+                steps(UPGRADE_STEPS, status, stepIndex));
+        }
+        if (startupReview) {
+            return new SetupStateVO(defaults, null, null, null, null, null, null, status, List.of());
+        }
         if (attempt != null) {
             return new SetupStateVO(defaults, failure, SetupKind.CREATE, utc(attempt.lastAttemptAt()),
                 localPath(Path.of(attempt.location())), attempt.name(), utc(attempt.startedAt()),
-                status, steps(status, stepIndex));
+                status, steps(CREATE_STEPS, status, stepIndex));
         }
         return new SetupStateVO(defaults, failure, null, null, workspace == null ? null : localPath(workspace),
             workspace == null ? null : workspaceName, null, status, List.of());
@@ -194,7 +238,21 @@ public class SetupServiceImpl implements SetupService {
     @Override
     public synchronized SetupLocationCheckVO check(String input) {
         ensureNotInitialized();
-        return inspect(normalize(input));
+        Path path = normalize(input);
+        String initialKey = databaseKey(path);
+        SetupLocationCheckVO check = inspect(path);
+        ExistingPlanningSpaceVO existing = check.existingSpace();
+        boolean sameFile = initialKey != null && initialKey.equals(databaseKey(path));
+        if (sameFile && existing != null && existing.schemaCompatibility() == SchemaCompatibility.UPGRADE_REQUIRED) {
+            locationChecks.put(path.toString(),
+                new CheckedUpgrade(initialKey, existing.schemaVersion(), existing.appSchemaVersion()));
+            if (locationChecks.size() > MAX_LOCATION_CHECKS) {
+                locationChecks.remove(locationChecks.keySet().iterator().next());
+            }
+        } else {
+            locationChecks.remove(path.toString());
+        }
+        return check;
     }
 
     @Override
@@ -215,7 +273,7 @@ public class SetupServiceImpl implements SetupService {
             throw invalid("zoneId", "请选择有效的业务时区");
         }
         if (status == SetupStatus.IN_PROGRESS) {
-            if (attempt.sameParameters(path, name, zone.getId(), request.boundaryTime())) {
+            if (attempt != null && attempt.sameParameters(path, name, zone.getId(), request.boundaryTime())) {
                 return state();
             }
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
@@ -236,12 +294,25 @@ public class SetupServiceImpl implements SetupService {
         ensureNotInitialized();
         Path path = normalize(input);
         if (status == SetupStatus.IN_PROGRESS) {
-            if (Path.of(attempt.location()).equals(path)) {
+            if (path.equals(workspace)) {
                 return state();
             }
             throw conflict(ProblemCode.SETUP_IN_PROGRESS, "另一个初始化任务正在运行");
         }
         SetupLocationCheckVO check = inspect(path);
+        try {
+            Upgrade recordedUpgrade = upgrades.read(path);
+            if (recordedUpgrade != null) {
+                WorkspaceDatabase.Inspection actual = safeInspect(path.resolve(WorkspaceDatabase.DATABASE_NAME));
+                if (!upgrades.authorized(path, recordedUpgrade, actual)) {
+                    throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "升级依据已变化，请重新检查", check);
+                }
+                return launchUpgrade(path, recordedUpgrade.retry(clock.instant()),
+                    upgradeProgress(recordedUpgrade, actual));
+            }
+        } catch (IOException e) {
+            throw conflict(ProblemCode.SETUP_NOT_RESUMABLE, "无法核实该位置的升级记录");
+        }
         if (check.status() == SetupLocationStatus.EXISTING_SPACE) {
             return adopt(path, check);
         }
@@ -268,10 +339,48 @@ public class SetupServiceImpl implements SetupService {
         }
         Path path = normalize(request.location());
         SetupLocationCheckVO check = inspect(path);
-        if (check.status() != SetupLocationStatus.EXISTING_SPACE || request.confirmedUpgrade() != null) {
-            throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "该位置已变化，请重新检查", check);
+        ExistingPlanningSpaceVO existing = check.existingSpace();
+        SchemaUpgradeConfirmationDTO confirmation = request.confirmedUpgrade();
+        CheckedUpgrade observed = confirmation == null ? null : locationChecks.remove(path.toString());
+        if (existing == null) {
+            boolean unreadable = hasDatabase(path) && check.status() == SetupLocationStatus.NOT_PLANNING_SPACE;
+            ProblemCode code = observed == null && unreadable
+                ? ProblemCode.PLANNING_SPACE_INCOMPATIBLE : ProblemCode.SETUP_LOCATION_CHANGED;
+            throw locationError(code, "该位置无法接入，请重新检查", check);
         }
-        return adopt(path, check);
+        boolean incompatible = existing.schemaCompatibility() == SchemaCompatibility.UNREADABLE
+            || existing.schemaCompatibility() == SchemaCompatibility.NEWER_THAN_APP;
+        boolean uncheckedIncompatible = observed == null && incompatible;
+        if (confirmation == null || uncheckedIncompatible) {
+            return adopt(path, check);
+        }
+        boolean sameDatabase = observed != null && observed.fileKey().equals(databaseKey(path));
+        boolean sameVersion = sameDatabase && observed.matches(existing);
+        if (!sameVersion || existing.schemaCompatibility() != SchemaCompatibility.UPGRADE_REQUIRED) {
+            throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "升级依据已变化，请重新检查并确认", check);
+        }
+        if (!observed.matches(confirmation)) {
+            throw locationError(ProblemCode.PLANNING_SPACE_INCOMPATIBLE, "请确认正确的源版本和目标版本", check);
+        }
+        try {
+            Upgrade parameters = upgrades.prepare(path, existing.name(), observed.fileKey(), observed.from(),
+                observed.to(), clock.instant());
+            return launchUpgrade(path, parameters, 0);
+        } catch (IOException e) {
+            throw locationError(ProblemCode.SETUP_LOCATION_CHANGED, "无法记录升级，请检查位置及权限", inspect(path));
+        }
+    }
+
+    private static boolean hasDatabase(Path path) {
+        return Files.exists(path.resolve(WorkspaceDatabase.DATABASE_NAME), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private static String databaseKey(Path path) {
+        try {
+            return WorkspaceUpgrade.fileKey(path.resolve(WorkspaceDatabase.DATABASE_NAME));
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private SetupStateVO adopt(Path path, SetupLocationCheckVO check) {
@@ -288,6 +397,8 @@ public class SetupServiceImpl implements SetupService {
             workspace = path;
             workspaceName = existing.name();
             attempt = tryReadAttempt(path);
+            upgrade = null;
+            startupReview = false;
             status = SetupStatus.COMPLETED;
             stepIndex = CREATE_STEPS.size();
             failure = null;
@@ -321,12 +432,138 @@ public class SetupServiceImpl implements SetupService {
         workspace = path;
         workspaceName = parameters.name();
         attempt = parameters;
+        upgrade = null;
+        startupReview = false;
         status = SetupStatus.IN_PROGRESS;
         failure = null;
         stepIndex = 0;
         SetupStateVO accepted = state();
         worker.execute(() -> run(path, parameters, resume));
         return accepted;
+    }
+
+    private SetupStateVO launchUpgrade(Path path, Upgrade parameters, int startStep) {
+        try {
+            upgrades.save(path, parameters);
+            environment.remember(path, parameters.name());
+        } catch (IOException e) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法保存本地升级参数");
+        }
+        workspace = path;
+        workspaceName = parameters.name();
+        attempt = null;
+        upgrade = parameters;
+        startupReview = false;
+        status = SetupStatus.IN_PROGRESS;
+        failure = null;
+        stepIndex = startStep;
+        SetupStateVO accepted = state();
+        worker.execute(() -> runUpgrade(path, parameters));
+        return accepted;
+    }
+
+    private void runUpgrade(Path path, Upgrade parameters) {
+        Path file = path.resolve(WorkspaceDatabase.DATABASE_NAME);
+        Upgrade current = parameters;
+        boolean verifying = false;
+        try {
+            recheckUpgrade(path, current);
+            if (current.phase() == SetupStep.CHECK_LOCATION || current.phase() == SetupStep.BACKUP_DATABASE) {
+                step(1);
+                current = nextUpgradePhase(path, current, SetupStep.BACKUP_DATABASE);
+                current = upgrades.reserveBackup(path, current);
+                upgrades.createBackup(file, current);
+                recheckUpgrade(path, current);
+                current = nextUpgradePhase(path, current, SetupStep.MIGRATE_SCHEMA);
+            }
+            if (current.phase() == SetupStep.MIGRATE_SCHEMA) {
+                step(2);
+                upgrades.verifyBackup(current);
+                if (recheckUpgrade(path, current).compatibility() != SchemaCompatibility.CURRENT) {
+                    database.upgrade(file);
+                }
+                current = nextUpgradePhase(path, current, SetupStep.VERIFY_DATABASE);
+            }
+            step(current.phase() == SetupStep.REMOVE_BACKUP ? 4 : 3);
+            recheckUpgrade(path, current);
+            verifying = true;
+            database.verifyUpgrade(file);
+            verifying = false;
+            if (current.phase() != SetupStep.REMOVE_BACKUP) {
+                current = nextUpgradePhase(path, current, SetupStep.REMOVE_BACKUP);
+            }
+            step(4);
+            upgrades.removeBackup(current);
+            upgrades.finish(path);
+            database.activate(file);
+            synchronized (this) {
+                upgrade = current;
+                status = SetupStatus.COMPLETED;
+                stepIndex = UPGRADE_STEPS.size();
+            }
+        } catch (IOException | SQLException | RuntimeException e) {
+            SetupStep failedStep = verifying ? SetupStep.VERIFY_DATABASE : UPGRADE_STEPS.get(stepIndex);
+            SetupFailureCode code = e instanceof LocationChangedException ? SetupFailureCode.LOCATION_CHANGED
+                : upgradeFailureCode(failedStep);
+            Upgrade failed = current.failed(code);
+            try {
+                if (upgrades.hasDatabaseIdentity(path, failed)) {
+                    upgrades.save(path, failed);
+                }
+            } catch (IOException ignored) {
+                // 系统以此前已持久化的阶段和实际文件为准进行接续。
+            }
+            synchronized (this) {
+                upgrade = failed;
+                status = SetupStatus.FAILED;
+                stepIndex = UPGRADE_STEPS.indexOf(failedStep);
+                failure = upgradeFailure(failed, code, failedStep);
+            }
+        }
+    }
+
+    private WorkspaceDatabase.Inspection recheckUpgrade(Path path, Upgrade current) throws IOException {
+        WorkspaceDatabase.Inspection found = safeInspect(path.resolve(WorkspaceDatabase.DATABASE_NAME));
+        if (!upgrades.authorized(path, current, found)) {
+            throw new LocationChangedException();
+        }
+        return found;
+    }
+
+    private Upgrade nextUpgradePhase(Path path, Upgrade current, SetupStep phase) throws IOException {
+        Upgrade next = current.advance(phase, current.backupKey());
+        upgrades.save(path, next);
+        return next;
+    }
+
+    private static int upgradeProgress(Upgrade upgrade, WorkspaceDatabase.Inspection found) {
+        if (upgrade.phase() == SetupStep.MIGRATE_SCHEMA && found.compatibility() == SchemaCompatibility.CURRENT) {
+            return 3;
+        }
+        return UPGRADE_STEPS.indexOf(upgrade.phase());
+    }
+
+    private static SetupFailureCode upgradeFailureCode(SetupStep step) {
+        return switch (step) {
+            case BACKUP_DATABASE -> SetupFailureCode.BACKUP_FAILED;
+            case MIGRATE_SCHEMA -> SetupFailureCode.MIGRATION_FAILED;
+            case VERIFY_DATABASE -> SetupFailureCode.INTEGRITY_CHECK_FAILED;
+            case REMOVE_BACKUP -> SetupFailureCode.BACKUP_REMOVAL_FAILED;
+            default -> SetupFailureCode.IO_ERROR;
+        };
+    }
+
+    private static SetupFailureVO upgradeFailure(Upgrade upgrade, SetupFailureCode code, SetupStep step) {
+        String detail = switch (code) {
+            case LOCATION_CHANGED -> "规划空间位置或升级版本已变化，请重新检查。";
+            case BACKUP_FAILED -> "无法创建或验证数据库备份，请检查目录权限和剩余空间。";
+            case BACKUP_REMOVAL_FAILED -> "无法移除临时备份，请检查其是否被占用以及目录权限。";
+            case MIGRATION_FAILED -> "迁移未完成，请保留恢复文件。";
+            case INTEGRITY_CHECK_FAILED -> "数据库校验未通过，请保留恢复文件。";
+            default -> "无法继续升级，请检查规划空间是否可访问。";
+        };
+        LocalPath recovery = upgrade.backupKey() == null ? null : localPath(upgrade.backup());
+        return new SetupFailureVO(code, detail, recovery, step);
     }
 
     /**
@@ -437,9 +674,22 @@ public class SetupServiceImpl implements SetupService {
         }
         Path file = path.resolve(WorkspaceDatabase.DATABASE_NAME);
         WorkspaceDatabase.Inspection found = safeInspect(file);
+        try {
+            Upgrade recorded = upgrades.read(path);
+            if (recorded != null) {
+                int progress = upgrades.authorized(path, recorded, found) ? upgradeProgress(recorded, found) : 0;
+                InterruptedSetupVO interrupted = new InterruptedSetupVO(SetupKind.UPGRADE_EXISTING,
+                    utc(recorded.lastAttemptAt()), recorded.name(),
+                    steps(UPGRADE_STEPS, SetupStatus.INTERRUPTED, progress));
+                return new SetupLocationCheckVO(cloudSync, null, null, interrupted, location,
+                    SetupLocationStatus.INTERRUPTED_SETUP, null);
+            }
+        } catch (IOException | RuntimeException e) {
+            return inaccessible(location, cloudSync, SetupLocationInaccessibleReason.IO_ERROR);
+        }
         if (found != null) {
             ExistingPlanningSpaceVO existing = new ExistingPlanningSpaceVO(
-                WorkspaceDatabase.SCHEMA_VERSION,
+                database.schemaVersion(),
                 localPath(file),
                 found.lastUsedAt() == null ? null : utc(Instant.ofEpochMilli(found.lastUsedAt())),
                 found.name(),
@@ -450,10 +700,10 @@ public class SetupServiceImpl implements SetupService {
                 cloudSync, existing, null, null, location, SetupLocationStatus.EXISTING_SPACE, null);
         }
         Attempt stored = tryReadAttempt(path);
-        if (stored != null && stored.location().equals(path.toString())) {
+        if (stored != null && stored.location().equals(path.toString()) && readableForCreation(file)) {
             InterruptedSetupVO interrupted = new InterruptedSetupVO(
                 SetupKind.CREATE, utc(stored.lastAttemptAt()), stored.name(),
-                steps(SetupStatus.INTERRUPTED, progress(path)));
+                steps(CREATE_STEPS, SetupStatus.INTERRUPTED, progress(path)));
             return new SetupLocationCheckVO(
                 cloudSync, null, null, interrupted, location, SetupLocationStatus.INTERRUPTED_SETUP, null);
         }
@@ -469,6 +719,18 @@ public class SetupServiceImpl implements SetupService {
         }
     }
 
+    private boolean readableForCreation(Path file) {
+        if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+            return true;
+        }
+        try {
+            database.verifyIntegrity(file);
+            return true;
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
     private int progress(Path path) {
         if (!Files.isDirectory(path) || !Files.isRegularFile(path.resolve(ATTEMPT_FILE), LinkOption.NOFOLLOW_LINKS)) {
             return 1;
@@ -476,8 +738,8 @@ public class SetupServiceImpl implements SetupService {
         return database.migrated(path.resolve(WorkspaceDatabase.DATABASE_NAME)) ? 3 : 2;
     }
 
-    private static List<SetupStepVO> steps(SetupStatus status, int current) {
-        return java.util.stream.IntStream.range(0, CREATE_STEPS.size()).mapToObj(index -> {
+    private static List<SetupStepVO> steps(List<SetupStep> steps, SetupStatus status, int current) {
+        return java.util.stream.IntStream.range(0, steps.size()).mapToObj(index -> {
             SetupStepState state =
                 index < current ? SetupStepState.DONE : index > current ? SetupStepState.PENDING : switch (status) {
                     case FAILED -> SetupStepState.FAILED;
@@ -486,7 +748,7 @@ public class SetupServiceImpl implements SetupService {
                     case COMPLETED -> SetupStepState.DONE;
                     case NOT_STARTED -> SetupStepState.PENDING;
                 };
-            return new SetupStepVO(state, CREATE_STEPS.get(index));
+            return new SetupStepVO(state, steps.get(index));
         }).toList();
     }
 
@@ -608,6 +870,22 @@ public class SetupServiceImpl implements SetupService {
 
     private static BusinessException locationError(ProblemCode code, String message, SetupLocationCheckVO check) {
         return new BusinessException(HttpStatus.CONFLICT, code, message, problem -> problem.setLocationCheck(check));
+    }
+
+    /**
+     * 记录用户看到的版本及数据库文件身份，供确认时重新检查。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    private record CheckedUpgrade(String fileKey, String from, String to) {
+        boolean matches(SchemaUpgradeConfirmationDTO confirmation) {
+            return from.equals(confirmation.fromSchemaVersion()) && to.equals(confirmation.toSchemaVersion());
+        }
+
+        boolean matches(ExistingPlanningSpaceVO actual) {
+            return from.equals(actual.schemaVersion()) && to.equals(actual.appSchemaVersion());
+        }
     }
 
     /**
