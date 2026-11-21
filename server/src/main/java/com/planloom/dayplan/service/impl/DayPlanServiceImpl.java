@@ -250,7 +250,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             tags,
             states.get(item.planItemId()),
             taskFacts,
-            reviewView(item, reviews),
+            reviewView(item, reviews), canEnterReviewPass(item, planning, day),
             mcp,
             now,
             review)).toList();
@@ -296,6 +296,11 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanItemVO item(long id) {
+        return item(id, false, clock.instant());
+    }
+
+    @Override
+    public DayPlanItemVO item(long id, boolean mcp, Instant now) {
         DayPlan plan = itemPlan(id);
         List<Item> items = currentItems(plan);
         Item item = requirePlanItem(items, id);
@@ -303,7 +308,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
-        BusinessDayVO day = days.businessDay(date);
+        BusinessDayVO day = days.businessDay(date, now);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         return planItem(
             plan,
@@ -313,8 +318,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             references(tags),
             execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
             taskFacts,
-            reviewView(item, formalReviews(items, planning)),
-            false);
+            reviewView(item, formalReviews(items, planning)), canEnterReviewPass(item, planning, day),
+            mcp);
     }
 
     @Override
@@ -1215,13 +1220,14 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
         Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
-        ReviewRoundVO review, boolean mcp) {
-        return planItem(plan, item, day, conflicts, tags, state, taskFacts, review, mcp, clock.instant(), false);
+        ReviewRoundVO review, boolean canConfirmReview, boolean mcp) {
+        return planItem(plan, item, day, conflicts, tags, state, taskFacts, review, canConfirmReview, mcp,
+            clock.instant(), false);
     }
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
         Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
-        ReviewRoundVO review, boolean mcp, Instant now, boolean reviewPage) {
+        ReviewRoundVO review, boolean canConfirmReview, boolean mcp, Instant now, boolean reviewPage) {
         TaskRefVO task = taskRef(item, taskFacts);
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
         Optional<ExecutionSegmentVO> running = state.segments().stream()
@@ -1253,6 +1259,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 }
             }
             executionActions(day, state.status(), running.isPresent(), allowed, blocked);
+            if (canConfirmReview) {
+                allowed.add(PlanItemAction.CONFIRM_REVIEW_PASS);
+            }
             if (taskCategory(item)) {
                 allowed.add(PlanItemAction.EDIT_NOTE);
                 if (day.relation() != DayRelation.FUTURE) {
@@ -1310,6 +1319,12 @@ public class DayPlanServiceImpl implements DayPlanService {
         return views;
     }
 
+    private static boolean canEnterReviewPass(Item item, Map<ReviewRoundKey, PlanningRoundFacts> reviews,
+        BusinessDayVO day) {
+        PlanningRoundFacts facts = item.review() == null ? null : reviews.get(item.review());
+        return facts != null && facts.activeCurrent() && day.relation() != DayRelation.FUTURE;
+    }
+
     private static ReviewRoundVO reviewView(Item item, Map<ReviewRoundKey, ReviewRoundVO> reviews) {
         return item.review() == null ? null : reviews.get(item.review());
     }
@@ -1364,6 +1379,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         if (state.issue() != null) {
             facts.add(ExecutionFact.ISSUE);
+        }
+        if (state.disposition() != null) {
+            facts.add(ExecutionFact.DISPOSITION);
         }
         return facts;
     }

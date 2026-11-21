@@ -8,7 +8,7 @@ import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
 import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
-import com.planloom.task.model.vo.TaskDetailVO.DispositionVO;
+import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;

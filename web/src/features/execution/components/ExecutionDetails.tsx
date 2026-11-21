@@ -1,16 +1,19 @@
+import { confirmReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { Link } from '@tanstack/react-router';
+import { ProblemError } from '../../../lib/http';
 import { useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import * as api from '../api/execution';
+import { DispositionField } from './DispositionField';
 import {
   activityNameMax, createPlanItemSegmentSchema, createQuickFeedbackSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
   executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
   updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
-import { useListTasks, useTaskDetail } from '../../task/api/tasks';
+import { readTaskDetail, useListTasks, useTaskDetail } from '../../task/api/tasks';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
 import { taskStatuses } from '../../task/types/task';
 import { reviewRefSchema } from '../../dayplan/api/validation';
@@ -212,6 +215,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
   const [completion, setCompletion] = useState<TaskCompletionAction>();
+  const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
   const canAddSegment = actions.includes('ADD_SEGMENT');
   const canEditFeedback = actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'));
@@ -249,6 +253,45 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         const payload = actionVersion(version);
         if (item) return restore ? api.restorePlanItemNote(id, payload, request) : api.voidPlanItemNote(id, payload, request);
         return restore ? api.restoreUnplannedActivityNote(id, payload, request) : api.voidUnplannedActivityNote(id, payload, request);
+      },
+    });
+  }
+
+  const [reviewError, setReviewError] = useState('');
+  const review = item?.review ?? activity?.review;
+  const canConfirmReview = actions.includes('CONFIRM_REVIEW_PASS');
+
+  function confirmPass() {
+    if (!review || !task) return;
+    setReviewError('');
+    const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
+    let baseVersion: number | undefined;
+    openForm({
+      title: '确认复习达标', submitLabel: '确认达标',
+      content: <>
+        <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
+        {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
+        {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
+      </>,
+      submit: async (_, key) => {
+        if (baseVersion === undefined) {
+          const detail = await readTaskDetail(task.taskId);
+          const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
+          if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
+          baseVersion = sequence.version;
+        }
+        try {
+          return await confirmReviewPass(review.reviewSequenceId, review.round, { baseVersion, carrier }, idempotencyHeaders(key));
+        } catch (error) {
+          if (!(error instanceof ProblemError) || !['REVIEW_NOT_DUE', 'REVIEW_ROUND_ORDER', 'REVIEW_ROUND_ALREADY_PASSED'].includes(error.problem.code)) throw error;
+          setReviewError(error.message);
+          return;
+        }
+      },
+      resolveConflict: async (problem) => {
+        if (!problem.versionConflict) return false;
+        baseVersion = problem.versionConflict.currentVersion;
+        return true;
       },
     });
   }
@@ -359,13 +402,27 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     else run(form);
   }
 
-  const feedback = <>
+  const canEditDisposition = item ? actions.includes('EDIT_EXECUTION') : actions.includes('EDIT_DISPOSITION');
+  const feedback = <div className="day-feedback-fields">
     <div className="day-detail-field"><span>执行位置</span>
-      <span>{execution.executionPosition || '未填写'}</span></div>
-    <div className="day-detail-field"><span>问题</span><span>{execution.issue || '未填写'}</span></div>
-    {canEditFeedback && <button type="button" className="day-link day-detail-indented"
+      <span className="day-feedback-value">{execution.executionPosition || '未填写'}</span></div>
+    <div className="day-detail-field"><span>问题</span>
+      <span className="day-feedback-value">{execution.issue || '未填写'}</span></div>
+    {activity && !task ? <div className="day-detail-field"><span>处置意愿</span>
+      <span className="day-feedback-hint">关联任务后才能记录处置意愿</span></div>
+      : <DispositionField value={execution.disposition} version={version} zone={zone} run={run}
+        disabled={commandsDisabled || !canEditDisposition} onConflict={setDispositionPending}
+        update={(baseVersion, disposition, headers) => {
+          const payload = { baseVersion, disposition };
+          return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), headers)
+            : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), headers);
+        }} />}
+    {canEditFeedback && !dispositionPending && <button type="button" className="day-link day-detail-indented"
       disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
-  </>;
+  </div>;
+
+  const reviewPassAction = canConfirmReview && <button type="button" className="button-primary day-detail-action"
+    disabled={commandsDisabled} onClick={confirmPass}>确认复习达标</button>;
 
   return <section className="panel day-selected-item" data-kind={item?.kind}>
     {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
@@ -374,7 +431,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <h2 className={isVoid ? 'day-voided' : undefined}>{taskTitle ?? (item?.task
           ? <Link to="/tasks/$taskId" params={{ taskId: item.task.taskId }} className="day-task-link">{ownerName}</Link>
           : ownerName)}</h2>
-        {saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+        {dispositionPending ? <span className="day-panel-note day-saved day-saved-conflict" role="status">
+          <CircleCheck size={14} aria-hidden />其他修改已保存 · <span><TriangleAlert size={14} aria-hidden />处置意愿待解决</span>
+        </span> : saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
@@ -412,7 +471,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <p className="day-review-due">第 {activity.review.round} 轮 · {showDate(activity.review.dueDate)} 到期</p>
       </section>}
     </section>}
-    {item?.review && <ReviewRoundDetails review={item.review} />}
+    {item?.review && <ReviewRoundDetails review={item.review} zone={zone} action={reviewPassAction} />}
+    {activity && reviewPassAction}
+    {reviewError && <p role="alert" className="day-alert">{reviewError}</p>}
     <section className="day-detail-section" aria-label="执行概况">
       <h3>执行概况</h3>
       {future && <p className="day-future-notice"><Info size={16} aria-hidden />
@@ -476,7 +537,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <h3>执行反馈</h3>
       {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
       {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
-        <summary>位置、问题与处置意愿 <ChevronDown size={16} aria-hidden /></summary>
+        <summary><span className="day-feedback-closed">位置、问题与处置意愿</span>
+          <span className="day-feedback-open">收起反馈详情</span><ChevronDown size={16} aria-hidden /></summary>
         {feedback}
       </details>}
       {activity && feedback}

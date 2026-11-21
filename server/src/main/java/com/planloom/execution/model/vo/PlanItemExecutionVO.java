@@ -16,6 +16,7 @@ import java.util.List;
  */
 public record PlanItemExecutionVO(
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) Integer actualSeconds,
+    @Valid DispositionVO disposition,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
     @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
     @JsonInclude(JsonInclude.Include.ALWAYS) String issue,
