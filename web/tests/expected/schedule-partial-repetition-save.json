@@ -1,0 +1,30 @@
+{
+  "firstWrites": [
+    "/api/repetition/settings",
+    "/api/schedule/settings",
+    "/api/schedule/week-template"
+  ],
+  "partial": {
+    "rows": [
+      "周模板已保存，自 2026-11-17 起生效",
+      "专注与休息已保存",
+      "复习默认间隔保存失败，修改保留为未保存"
+    ],
+    "retained": "4",
+    "invalid": "true"
+  },
+  "overflow": [
+    [
+      1440,
+      0
+    ],
+    [
+      1366,
+      0
+    ]
+  ],
+  "retryWrites": [
+    "/api/repetition/settings"
+  ],
+  "retryStatus": 200
+}

@@ -10,6 +10,11 @@ export function useWriteReadBack(readLatest: () => Promise<unknown>) {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<Error>();
 
+  function clear() {
+    setRequired(false);
+    setError(undefined);
+  }
+
   function requireFor(failure: unknown) {
     if (!isUncertainWrite(failure)) return;
     setRequired(true);
@@ -30,5 +35,5 @@ export function useWriteReadBack(readLatest: () => Promise<unknown>) {
     }
   }
 
-  return { required, reading, error, requireFor, read };
+  return { required, reading, error, requireFor, read, clear };
 }

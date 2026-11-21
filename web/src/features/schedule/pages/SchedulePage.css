@@ -211,3 +211,124 @@
   border-radius: var(--radius-md);
   background: var(--color-muted);
 }
+
+.schedule-partial {
+  padding: 12px 14px;
+  box-shadow: inset 0 0 0 1px var(--color-warning-dot);
+  border-radius: 8px;
+  background: var(--color-warning-soft);
+  gap: 8px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.schedule-partial-heading,
+.schedule-partial-heading > .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.schedule-partial-heading > p {
+  gap: 10px;
+  color: var(--color-warning);
+}
+
+.schedule-partial-heading .button-secondary {
+  min-height: 32px;
+  min-width: 140px;
+  padding: 4px 12px;
+}
+
+.schedule-partial-heading .schedule-partial-discard {
+  border-color: transparent;
+  background: transparent;
+}
+
+.schedule-partial-badge {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+.schedule-partial-results {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 26px;
+}
+
+.schedule-partial-results li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-muted-foreground);
+}
+
+.schedule-partial-results strong {
+  color: var(--color-foreground);
+}
+
+.schedule-partial-results svg {
+  color: var(--color-success-foreground);
+}
+
+.schedule-partial-results .schedule-partial-failed,
+.schedule-partial-failed svg {
+  color: var(--color-destructive);
+}
+
+.schedule-partial-note {
+  padding-left: 26px;
+}
+
+.schedule-partial-preferences {
+  margin: 0;
+}
+
+.schedule-partial-preferences dd {
+  min-width: 104px;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.schedule-text-button.schedule-repetition-trigger {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.schedule-text-button.schedule-repetition-trigger:hover {
+  text-decoration: underline;
+}
+
+.schedule-repetition-fields legend {
+  margin-bottom: 8px;
+}
+
+.schedule-repetition-rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr));
+  gap: 8px;
+}
+
+.schedule-repetition-rounds label {
+  display: grid;
+}
+
+.schedule-grid .schedule-repetition-rounds {
+  grid-template-columns: 1fr;
+}
+
+.schedule-grid .schedule-repetition-rounds label {
+  grid-template-columns: minmax(0, 1fr) 88px;
+  align-items: center;
+}

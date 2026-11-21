@@ -10,7 +10,7 @@ Blocked by: None (can start immediately)
 ## 验收条件
 
 - [ ] 真实 HTTP + 打包 JAR：`updateRepetitionSettings` 保存五轮间隔，`getSchedulePage` 读回新版本与修订来源。用旧版本保存返回 409 `VERSION_CONFLICT`，同键重放返回原结果。
-- [ ] 真实 HTTP 渠道矩阵：`updateRepetitionSettings` 按契约覆盖认证与渠道。
+- [x] 真实 HTTP 渠道矩阵：`updateRepetitionSettings` 按契约覆盖认证与渠道。
 - [ ] Playwright + 打包 JAR（F6）：在作息页同时修改三项设置，构造周模板与作息设置保存成功、复习默认间隔保存失败。页面逐项显示结果，保留失败项的输入，只重试默认间隔。两对象部分保存的情形沿用 S1 证据。作息页按画板比对，并保存横向溢出 `0` 的快照。
 
 ## 验收追踪
@@ -18,3 +18,10 @@ Blocked by: None (can start immediately)
 - 用户故事 26。[验收清单](../../planloom-clarify/assets/implementation-acceptance.md) F6（三对象部分）。
 - [S2 spec](../spec.md) 实现决定 8 · [OpenAPI](../../../docs/contracts/openapi.yaml) `repetition` · [作息规则契约决定](../../planloom-clarify/issues/50-contract-schedule-rule.md#answer) · [作息及规则页面字段覆盖](../../planloom-clarify/assets/api-coverage/schedule-rule-repetition.md) · [S1 作息票](../../planloom-s1-core-loop/issues/04-save-week-template-and-preferences.md)。
 - 11 在开启复习序列时快照这里的默认间隔。
+
+## Comments
+
+- 服务验收部分通过。打包 JAR 的 `repetition-settings.spec.ts` 读取到新版本和五轮间隔，旧版本提交相同字段得到 409 `VERSION_CONFLICT`，其中包含双方值与 `lastChange`，同键同请求重放得 200，异内容复用返回 422。按 OpenAPI 1.2.0，`getSchedulePage.repetitionSettings` 只声明间隔和版本。修订来源由冲突响应提供，作息页读取本身的来源项未验证。按数据库设计和既有审计行为，重放保留原状态码并读取当前资源表示。
+- 渠道矩阵通过。合法 Web 保存成功，合法 MCP 凭据被拒绝，无效 Bearer 返回带认证质询的 401，缺少 CSRF、跨站来源与非环回 Host 返回 403。产物为 `repetition-settings-http.json`。
+- F6 交互通过。Playwright 将首个复习间隔请求中的第 2 轮改为无效值，打包服务返回失败。页面分别显示周模板和专注与休息已保存、复习间隔保存失败，右栏保留 4 天并标错。重试只请求 `/api/repetition/settings`，两个视口的横向溢出均为 `0`。产物为 `schedule-partial-repetition-save.json`。两对象部分保存沿用 S1 的 `schedule-partial-save.json`，另以 `schedule-partial-preferences-conflict.json` 核对作息设置冲突时只重试作息设置。
+- 视觉验收部分通过。使用 OpenPencil 检查了 `schedule / 变体 / 保存部分成功`（`0:98490`）、`Field/Input` 与 `Status/Save`，复用正式同数据双视口 PNG 和 S1 7,000 像素阈值。新增保存结果区纵坐标 176–342 在两视口均差 3,880 像素，通过 `schedule-partial-repetition-visual.json`。整页内容区在 1440×900 和 1366×768 分别差 51,149 和 36,218 像素，超过阈值。已有周模板在 S1 用折叠的只读表格实现，画板展示展开的行内编辑表单，差异仍保留。

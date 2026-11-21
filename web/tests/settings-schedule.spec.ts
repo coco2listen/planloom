@@ -278,3 +278,46 @@ test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同�
     savedFocusMinutes: data.focusMinutes,
   }, null, 2) + '\n').toMatchSnapshot('schedule-uncertain-save.json');
 });
+
+test('规划偏好冲突时保留输入，重试只提交规划偏好', async ({ page, service }) => {
+  await initialize(page, service.url, service.workspace);
+  await page.getByRole('link', { name: '作息', exact: true }).click();
+  await page.getByRole('button', { name: '编辑周模板' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑周模板' });
+  await editor.getByLabel('时段 1 具体名称').fill('独立保存的周模板');
+  await editor.getByText('同时编辑规划偏好', { exact: true }).click();
+  const focus = editor.getByLabel('默认专注时长（分钟）');
+  await focus.fill('55');
+  await editor.getByLabel('第 2 轮（天）').fill('4');
+
+  const concurrent = await page.evaluate(async () => {
+    const token = document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.slice(11);
+    if (!token) throw new Error('缺少 Web CSRF Cookie');
+    const schedule = await (await fetch('/api/schedule')).json();
+    const response = await fetch('/api/schedule/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token), 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ baseVersion: schedule.data.settings.version, focusMinutes: 51 }),
+    });
+    return response.status;
+  });
+  await editor.getByRole('button', { name: '预览生效' }).click();
+  await editor.getByRole('region', { name: '保存生效预览' }).waitFor();
+  const conflict = await waitWrite(page, 'PATCH', /\/schedule\/settings$/, () =>
+    editor.getByRole('button', { name: '确认保存' }).click());
+  await editor.getByText('复习默认间隔已保存', { exact: true }).waitFor();
+  const rows = await editor.getByRole('status').allTextContents();
+  const retained = await focus.inputValue();
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (['PATCH', 'PUT'].includes(request.method())) writes.push(new URL(request.url()).pathname);
+  });
+  await editor.getByRole('button', { name: '采用最新规划偏好作为编辑依据' }).click();
+  const saved = await waitWrite(page, 'PATCH', /\/schedule\/settings$/, () =>
+    editor.getByRole('button', { name: '确认保存' }).click());
+  await editor.waitFor({ state: 'hidden' });
+  expect(JSON.stringify({
+    concurrent, conflict: [conflict.status(), (await conflict.json()).code], rows, retained, writes,
+    savedFocus: (await readData<ScheduleSettingsVO>(saved)).focusMinutes,
+  }, null, 2) + '\n').toMatchSnapshot('schedule-partial-preferences-conflict.json');
+});
