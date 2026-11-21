@@ -1,5 +1,7 @@
+import { confirmReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { Link } from '@tanstack/react-router';
+import { ProblemError } from '../../../lib/http';
 import { useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square } from 'lucide-react';
@@ -10,7 +12,7 @@ import {
   executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
   updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
-import { useListTasks, useTaskDetail } from '../../task/api/tasks';
+import { readTaskDetail, useListTasks, useTaskDetail } from '../../task/api/tasks';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
 import { taskStatuses } from '../../task/types/task';
 import { reviewRefSchema } from '../../dayplan/api/validation';
@@ -253,6 +255,45 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     });
   }
 
+  const [reviewError, setReviewError] = useState('');
+  const review = item?.review ?? activity?.review;
+  const canConfirmReview = actions.includes('CONFIRM_REVIEW_PASS');
+
+  function confirmPass() {
+    if (!review || !task) return;
+    setReviewError('');
+    const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
+    let baseVersion: number | undefined;
+    openForm({
+      title: '确认复习达标', submitLabel: '确认达标',
+      content: <>
+        <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
+        {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
+        {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
+      </>,
+      submit: async (_, key) => {
+        if (baseVersion === undefined) {
+          const detail = await readTaskDetail(task.taskId);
+          const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
+          if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
+          baseVersion = sequence.version;
+        }
+        try {
+          return await confirmReviewPass(review.reviewSequenceId, review.round, { baseVersion, carrier }, idempotencyHeaders(key));
+        } catch (error) {
+          if (!(error instanceof ProblemError) || !['REVIEW_NOT_DUE', 'REVIEW_ROUND_ORDER', 'REVIEW_ROUND_ALREADY_PASSED'].includes(error.problem.code)) throw error;
+          setReviewError(error.message);
+          return;
+        }
+      },
+      resolveConflict: async (problem) => {
+        if (!problem.versionConflict) return false;
+        baseVersion = problem.versionConflict.currentVersion;
+        return true;
+      },
+    });
+  }
+
   function editActivity() {
     if (!activity) return;
     openForm({
@@ -367,6 +408,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
   </>;
 
+  const reviewPassAction = canConfirmReview && <button type="button" className="button-primary day-detail-action"
+    disabled={commandsDisabled} onClick={confirmPass}>确认复习达标</button>;
+
   return <section className="panel day-selected-item" data-kind={item?.kind}>
     {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
     <header className="day-detail-heading">
@@ -412,7 +456,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <p className="day-review-due">第 {activity.review.round} 轮 · {showDate(activity.review.dueDate)} 到期</p>
       </section>}
     </section>}
-    {item?.review && <ReviewRoundDetails review={item.review} />}
+    {item?.review && <ReviewRoundDetails review={item.review} zone={zone} action={reviewPassAction} />}
+    {activity && reviewPassAction}
+    {reviewError && <p role="alert" className="day-alert">{reviewError}</p>}
     <section className="day-detail-section" aria-label="执行概况">
       <h3>执行概况</h3>
       {future && <p className="day-future-notice"><Info size={16} aria-hidden />

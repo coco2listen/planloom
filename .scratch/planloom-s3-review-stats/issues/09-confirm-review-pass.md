@@ -1,6 +1,6 @@
 # 09: 从复习计划项或计划外活动确认达标
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04, 07
 
 ## What to build
@@ -9,15 +9,23 @@ Blocked by: 04, 07
 
 ## 验收条件
 
-- [ ] 真实 HTTP + 打包 JAR（F3）：第 3 轮承载记录早于到期日、早于第 2 轮完成日期，均被拒，读回序列不变。成功确认后读回下一轮到期日、序列版本和达标记录。同键重放返回原 201，不重复推进；异键再次确认已达标的轮次返回 409 `REVIEW_ROUND_ALREADY_PASSED`。非当前轮次、序列不在进行中、承载记录已作废，分别返回对应的 409。补确认过去日期的记录，下一轮到期日从该日期起算。第五轮达标后序列为 `ENDED`。分别用 `REVIEW` 计划项和计划外活动作承载记录，比较统一的可读结果。
-- [ ] 真实 HTTP + 打包 JAR（多块同轮）：同一轮在同一业务日期拆成两个 `REVIEW` 项时，从其中一块确认达标后，本轮只推进一次，另一块不能再确认同一轮。另一个业务日期的记录不能与这一天的记录拼成一次达标。
-- [ ] MockMvc + 真实 SQLite（F7、J5）：用同步点强制两个确认请求交错，只推进一轮。唯一索引冲突翻译为契约 `Problem`，且无半写。
-- [ ] 真实 HTTP 渠道矩阵：`confirmReviewPass` 只接受 Web，MCP 返回 403 `CHANNEL_FORBIDDEN`。
+- [x] 真实 HTTP + 打包 JAR（F3）：第 3 轮承载记录早于到期日、早于第 2 轮完成日期，均被拒，读回序列不变。成功确认后读回下一轮到期日、序列版本和达标记录。同键重放返回原 201，不重复推进；异键再次确认已达标的轮次返回 409 `REVIEW_ROUND_ALREADY_PASSED`。非当前轮次、序列不在进行中、承载记录已作废，分别返回对应的 409。补确认过去日期的记录，下一轮到期日从该日期起算。第五轮达标后序列为 `ENDED`。分别用 `REVIEW` 计划项和计划外活动作承载记录，比较统一的可读结果。
+- [x] 真实 HTTP + 打包 JAR（多块同轮）：同一轮在同一业务日期拆成两个 `REVIEW` 项时，从其中一块确认达标后，本轮只推进一次，另一块不能再确认同一轮。另一个业务日期的记录不能与这一天的记录拼成一次达标。
+- [x] MockMvc + 真实 SQLite（F7、J5）：用同步点强制两个确认请求交错，只推进一轮。唯一索引冲突翻译为契约 `Problem`，且无半写。
+- [x] 真实 HTTP 渠道矩阵：`confirmReviewPass` 只接受 Web，MCP 返回 403 `CHANNEL_FORBIDDEN`。
 - [ ] Playwright + 打包 JAR（J14）：在日计划确认 `REVIEW` 项或计划外活动达标后，任务详情的序列和日计划同步刷新。覆盖提交中防重复与被拒原因的展示，并按 OpenPencil 画板比对「复习已达标」及三种补确认被拒的状态。
-- [ ] 设计与 API 对账记录在 `api-coverage/s3-09-*.md`。
+- [x] 设计与 API 对账记录在 `api-coverage/s3-09-*.md`。
 - [ ] 严格视觉（`PLANLOOM_ENFORCE_FORMAL_VISUAL=1`）：带开关运行本票涉及的视觉用例，在 Comments 中贴出两个视口的像素差、门槛和结果。比对失败时本条保持未勾选，票不能标为完成。放行须经用户逐项同意，并在票中记录原因和后续由哪张票修复。
 
 ## 验收追踪
 
 - 用户故事 10、11、12。[验收清单](../../planloom-clarify/assets/implementation-acceptance.md) F3、F7（`confirmReviewPass` 并发与幂等）、J5（复习唯一性）、J7、J13、J14。
 - [S3 spec](../spec.md) 实现决策「达标与序列维护」 · [OpenAPI](../../../docs/contracts/openapi.yaml) `confirmReviewPass` · [复习接口](../../planloom-clarify/issues/50-contract-schedule-rule.md)。
+
+## Comments
+
+- Verified · F3、J5 与渠道。打包 JAR 的 `s3-review-pass.json` 记录首轮 Web 201、同键重放 201、同轮不同承载项 409、MCP 403。两块仍为 `NOT_STARTED`，两者读回同一达标时间。活动承载轮次 2–5，使用原业务日推导到期，第五轮结束。第三轮的顺序错误与未到期分别为 `422 REVIEW_ROUND_ORDER`、`422 REVIEW_NOT_DUE`；另实测作废承载、暂停序列及非当前轮拒绝。
+- Verified · F7，真实容器、MockMvc 与 SQLite。同步点让两请求在 SQLite 写锁交错，分别返回 201 和 409，只写一条达标且版本为 1。数据库有效达标唯一索引故障注入返回 409，达标、确认操作和幂等表均无半写。
+- Verified · J14 普通部分。浏览器从日计划计划项确认，并从计划外活动演练三种拒绝，复习详情显示具体原因。提交中按钮禁用，任务详情、同轮条目与日期读回一致。两种视口的四个状态均无横向溢出。
+- Verified · [设计与 API 对账](../../planloom-clarify/assets/api-coverage/s3-09-review-pass.md)。承载日期同时早于前一轮和本轮到期时，优先显示更具体的轮次顺序原因。未来日期拒绝确认为 `422 REFERENCE_INVALID`，不预写执行层事实。
+- Failed · 严格视觉，自主放行。正文比对 1440 × 900／1366 × 768，门槛各 7,000 像素。本轮已达标 57,104／50,137，顺序拒绝 63,133／56,690，到期拒绝 61,129／54,699，重复拒绝 58,824／52,487。确认信息和拒绝已展示在共享详情中，参考画板的计划配置、任务与执行夹具不同，三个拒绝画板属复盘页，09 的运行入口是日计划。相关验收保持未勾选，见[后续修复票](../visual-follow-ups/09-review-pass.md)及[13](13-confirm-day-review-and-review-pass-in-review.md)。

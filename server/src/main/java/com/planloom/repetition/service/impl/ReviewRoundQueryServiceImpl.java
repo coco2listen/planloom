@@ -105,10 +105,10 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
                     LocalDate display = due == null ? historicalDueDate(round, history) : due;
                     ReviewRefVO ref =
                         display == null ? null : new ReviewRefVO(Long.toString(row.id()), round.round(), display);
-                    boolean currentAndDue =
-                        active && due != null && !due.isAfter(date) && round.passBusinessDate() == null;
-                    result.put(key,
-                        new PlanningRoundFacts(ref, row.taskId(), currentAndDue, schedulability, round, task));
+                    boolean activeCurrent = active && due != null && round.passBusinessDate() == null;
+                    boolean currentAndDue = activeCurrent && !due.isAfter(date);
+                    result.put(key, new PlanningRoundFacts(ref, row.taskId(), currentAndDue,
+                        activeCurrent, schedulability, round, task));
                 }
             }
         }
@@ -116,7 +116,7 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
     }
 
     @Override
-    public Map<ReviewRoundKey, ReviewRoundVO> rounds(Set<ReviewRoundKey> keys, LocalDate date) {
+    public Map<ReviewRoundKey, RoundDetails> rounds(Set<ReviewRoundKey> keys, LocalDate date) {
         if (keys.isEmpty()) {
             return Map.of();
         }
@@ -127,7 +127,7 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
         Set<Long> taskIds = records.stream().map(ReviewSequence::taskId).collect(Collectors.toSet());
         Map<Long, ReviewTaskFacts> taskFacts = tasks.reviewFacts(taskIds);
         Map<ReviewRoundKey, List<RoundPlanItemVO>> sameDay = planItems.reviewRoundItems(date, ids);
-        Map<ReviewRoundKey, ReviewRoundVO> result = HashMap.newHashMap(keys.size());
+        Map<ReviewRoundKey, RoundDetails> result = HashMap.newHashMap(keys.size());
         for (ReviewSequence sequence : records) {
             ReviewTaskFacts task = taskFacts.get(sequence.taskId());
             List<ReviewPass> history = facts.getOrDefault(sequence.id(), List.of());
@@ -141,10 +141,13 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
                 if (due == null) {
                     continue;
                 }
-                result.put(key, new ReviewRoundVO(Long.toString(sequence.id()), state.round(), due,
+                ReviewRoundVO view = new ReviewRoundVO(Long.toString(sequence.id()), state.round(), due,
                     task.task().name(), Objects.toString(task.lockedScope(), ""),
                     Objects.toString(task.completionCriteria(), ""), state.passConfirmedAt(),
-                    sameDay.getOrDefault(key, List.of())));
+                    sameDay.getOrDefault(key, List.of()));
+                boolean activeCurrent = sequence.status() == ReviewSequenceStatus.ACTIVE
+                    && state.dueDate() != null && state.passBusinessDate() == null;
+                result.put(key, new RoundDetails(view, activeCurrent));
             }
         }
         return result;

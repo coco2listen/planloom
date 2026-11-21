@@ -432,3 +432,11 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-review-requirements dd { margin: 0; font-size: var(--text-sm); line-height: var(--leading-sm); overflow-wrap: anywhere; }
 .day-review-requirements dd + dt { margin-top: 6px; }
 .day-review-due { color: var(--color-foreground-soft); font-size: var(--text-sm); line-height: var(--leading-sm); }
+
+.day-plan-review-scope > summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+}

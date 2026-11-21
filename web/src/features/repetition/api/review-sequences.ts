@@ -25,3 +25,18 @@ export function transitionReviewSequence(id: string, action: 'pause' | 'resume',
     method: 'POST', json: { baseVersion }, headers,
   });
 }
+
+const passCarrierSchema = z.union([
+  z.strictObject({ planItemId: z.string().regex(/^\d{1,19}$/) }),
+  z.strictObject({ unplannedActivityId: z.string().regex(/^\d{1,19}$/) }),
+]);
+const confirmReviewPassSchema = z.object({
+  baseVersion: z.int().nonnegative(),
+  carrier: passCarrierSchema,
+});
+
+export function confirmReviewPass(id: string, round: number, value: z.input<typeof confirmReviewPassSchema>, headers: HeadersInit) {
+  return request<ReviewSequence>(`/api/review-sequences/${id}/rounds/${round}/pass`, {
+    method: 'POST', json: confirmReviewPassSchema.parse(value), headers,
+  });
+}

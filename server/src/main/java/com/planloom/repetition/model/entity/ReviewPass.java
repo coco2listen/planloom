@@ -15,8 +15,12 @@ public class ReviewPass {
     private Long id;
     private Long reviewSequenceId;
     private Integer roundNo;
+    private Long planItemId;
+    private Long unplannedActivityId;
     private String completionBusinessDate;
     private Long confirmedAt;
     private Long revokedAt;
+    private Long operationId;
+    private Long revokedOperationId;
 
 }

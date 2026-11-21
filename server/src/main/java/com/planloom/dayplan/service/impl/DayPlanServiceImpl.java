@@ -237,7 +237,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             tags,
             states.get(item.planItemId()),
             taskFacts,
-            reviewView(item, reviews),
+            reviewView(item, reviews), canEnterReviewPass(item, planning, day),
             mcp)).toList();
         EnumMap<ExecutionStatus, Integer> counts = new EnumMap<>(ExecutionStatus.class);
         views.forEach(item -> counts.merge(item.execution().status(), 1, Integer::sum));
@@ -293,7 +293,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             references(tags),
             execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
             taskFacts,
-            reviewView(item, formalReviews(items, planning)),
+            reviewView(item, formalReviews(items, planning)), canEnterReviewPass(item, planning, day),
             false);
     }
 
@@ -1195,7 +1195,7 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
         Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
-        ReviewRoundVO review, boolean mcp) {
+        ReviewRoundVO review, boolean canConfirmReview, boolean mcp) {
         TaskRefVO task = taskRef(item, taskFacts);
         Instant now = clock.instant();
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
@@ -1228,6 +1228,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 }
             }
             executionActions(day, state.status(), running.isPresent(), allowed, blocked);
+            if (canConfirmReview) {
+                allowed.add(PlanItemAction.CONFIRM_REVIEW_PASS);
+            }
             if (taskCategory(item)) {
                 allowed.add(PlanItemAction.EDIT_NOTE);
                 if (day.relation() != DayRelation.FUTURE) {
@@ -1279,6 +1282,12 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
         });
         return views;
+    }
+
+    private static boolean canEnterReviewPass(Item item, Map<ReviewRoundKey, PlanningRoundFacts> reviews,
+        BusinessDayVO day) {
+        PlanningRoundFacts facts = item.review() == null ? null : reviews.get(item.review());
+        return facts != null && facts.activeCurrent() && day.relation() != DayRelation.FUTURE;
     }
 
     private static ReviewRoundVO reviewView(Item item, Map<ReviewRoundKey, ReviewRoundVO> reviews) {
