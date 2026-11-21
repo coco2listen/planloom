@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, ChevronRight, Copy, Info, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Info, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -9,6 +9,8 @@ import {
 } from '../api/settings';
 import { useGetHealth } from '../api/health';
 import { RuntimePanel } from '../components/RuntimePanel';
+import { SettingsPathRow } from '../components/SettingsPathRow';
+import { SnapshotPanel } from '../../snapshot/components/SnapshotPanel';
 import { SettingsReadState } from '../components/SettingsReadState';
 import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
 import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
@@ -16,7 +18,6 @@ import type {
   BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
 } from '../types/settings';
 import { useGetPlanningSpace } from '../../setup/api/setup';
-import type { LocalPath } from '../../setup/types/setup';
 import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -69,9 +70,7 @@ export function SettingsPage() {
         {category === 'data-snapshot' && <>
           <h2 className="section-title">数据与快照</h2>
           <PlanningSpacePanel />
-          <section className="panel stack settings-panel settings-space-panel" aria-labelledby="snapshot-title">
-            <h3 id="snapshot-title" className="section-title">HTML 只读快照</h3>
-          </section>
+          <SnapshotPanel canChange={canChange} />
         </>}
         <RuntimePanel active={category === 'local-service'} connected={connected} />
         {category === 'ai' && <IntegrationPanel connected={connected} />}
@@ -244,17 +243,6 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
   </Dialog>;
 }
 
-function PathRow({ label, value }: { label: string; value: LocalPath }) {
-  const [status, setStatus] = useState('');
-  return <div><dt>{label === '规划空间位置' ? '位置' : label}</dt><dd className="settings-path">
-    <span>{value.displayPath}</span>
-    <button className="button-secondary" aria-label={`复制${label}`} onClick={async () => {
-      try { await navigator.clipboard.writeText(value.path); setStatus('已复制'); }
-      catch { setStatus('复制失败'); }
-    }}><Copy size={14} aria-hidden="true" />复制</button>
-    {status && <span role="status">{status}</span>}
-  </dd></div>;
-}
 
 function PlanningSpacePanel() {
   const read = useGetPlanningSpace();
@@ -268,7 +256,7 @@ function PlanningSpacePanel() {
       failure="无法读取规划空间。" stale="保留上次读取的规划空间。" />
     {data && <>
       <dl className="details-list">
-        <PathRow label="规划空间位置" value={data.location} />
+        <SettingsPathRow label="规划空间位置" value={data.location} />
       </dl>
       {data.cloudSync.state !== 'NONE' && <div className="feedback" role="status">
         <TriangleAlert size={16} aria-hidden="true" />
@@ -287,9 +275,9 @@ function PlanningSpacePanel() {
             data.cloudSync.state === 'NONE' ? '未检测到已知同步目录'
               : data.cloudSync.state === 'SYNCED' && data.cloudSync.provider === 'ICLOUD_DRIVE' ? '位于 iCloud Drive' : '位置可能参与云同步'
           }</dd></div>
-          <PathRow label="数据库文件" value={data.database} />
-          <PathRow label="应用目录" value={data.appDirectory} />
-          <PathRow label="日志目录" value={data.logDirectory} />
+          <SettingsPathRow label="数据库文件" value={data.database} />
+          <SettingsPathRow label="应用目录" value={data.appDirectory} />
+          <SettingsPathRow label="日志目录" value={data.logDirectory} />
         </dl>
       </details>
     </>}
