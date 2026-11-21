@@ -38,6 +38,7 @@ import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
+import com.planloom.task.mapper.TaskMapper.LifecycleTaskRow;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
@@ -340,26 +341,19 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     @Override
     public List<LifecycleTaskFacts> lifecycleFacts(long goalId, Long milestoneId) {
-        List<TaskGoalLink> attributionLinks = links.selectList(Wrappers.<TaskGoalLink>query().orderByAsc("id"));
-        Set<Long> roots = attributionLinks.stream()
-            .filter(link -> link.goalId() == goalId && (milestoneId == null || milestoneId.equals(link.milestoneId())))
-            .map(TaskGoalLink::taskId).collect(Collectors.toSet());
-        if (roots.isEmpty()) {
+        var related = tasks.lifecycleTasks(goalId, milestoneId);
+        if (related.isEmpty()) {
             return List.of();
         }
-        List<TaskGoalLink> relevant = attributionLinks.stream().filter(link -> roots.contains(link.taskId())).toList();
+        Set<Long> roots = related.stream().map(LifecycleTaskRow::rootId).collect(Collectors.toSet());
+        List<TaskGoalLink> relevant = links.selectList(Wrappers.<TaskGoalLink>query().in("task_id", roots)
+            .orderByAsc("goal_id"));
         References refs = goalReferences.references(ids(relevant, TaskGoalLink::goalId),
             ids(relevant, TaskGoalLink::phaseId), ids(relevant, TaskGoalLink::milestoneId));
         Map<Long, List<AttributionPath>> byRoot = relevant.stream().collect(Collectors.groupingBy(TaskGoalLink::taskId,
             Collectors.mapping(link -> attributionPath(link, refs), Collectors.toList())));
-        Map<Long, HierarchyRow> hierarchy = tasks.hierarchy().stream()
-            .filter(row -> roots.contains(row.rootId()))
-            .collect(Collectors.toMap(HierarchyRow::taskId, Function.identity()));
-        return tasks.selectList(Wrappers.<Task>query().eq("status", TaskStatus.TODO).orderByAsc("id")).stream()
-            .filter(task -> hierarchy.containsKey(task.id())).map(task -> {
-                HierarchyRow row = hierarchy.get(task.id());
-                return new LifecycleTaskFacts(taskRef(task), row.blockedAncestor(), byRoot.get(row.rootId()));
-            }).toList();
+        return related.stream().map(task -> new LifecycleTaskFacts(ref(RefTargetType.TASK, task.taskId(), task.name()),
+            task.blockedAncestor(), byRoot.get(task.rootId()))).toList();
     }
 
     private static TaskListAttributionVO attribution(TaskGoalLink link, References refs) {

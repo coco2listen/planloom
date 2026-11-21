@@ -62,6 +62,16 @@ public interface PendingChangeExecutor<P, V extends PendingChangePreviewVO> {
     }
 
     /**
+     * 读取已保存预览的当前显示内容。
+     *
+     * @param stored 提议时保存的结构化事实
+     * @return 显示给用户的预览
+     */
+    public default V display(V stored) {
+        return stored;
+    }
+
+    /**
      * 当重新校验的依据发生变化时提供可展示原因。
      *
      * @param original 提议时保存的预览

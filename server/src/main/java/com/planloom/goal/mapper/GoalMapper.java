@@ -1,5 +1,6 @@
 package com.planloom.goal.mapper;
 
+import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
@@ -320,6 +321,14 @@ public interface GoalMapper {
      * @return 时间戳，缺失时为 null
      */
     Long statusChangedAt(long goalId);
+
+    /**
+     * 批量解析生命周期预览中的目标、阶段、里程碑、任务及条件引用。
+     *
+     * @param refs 生命周期预览保存的类型和雪花标识 JSON 数组
+     * @return 读取时的名称与永久删除标记
+     */
+    List<PreviewRefVO> lifecyclePreviewRefs(String refs);
 
     /**
      * 更新目标的状态、归档标记和版本。

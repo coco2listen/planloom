@@ -371,7 +371,8 @@ class GoalTransactionTest {
     void cancellingGoalRollsBackStatusRevisionAndPendingInvalidationTogether() throws Exception {
         String goalId = goalForPending("cancel-atomic-create");
         String path = GOALS + "/" + goalId;
-        MvcResult proposal = send(write(post(path + "/route-changes"), "cancel-atomic-propose", routeForPending("新阶段")));
+        MvcResult proposal =
+            send(write(post(path + "/route-changes"), "cancel-atomic-propose", routeForPending("新阶段")));
         String id = data(proposal).path("pendingChangeId").asString();
         MvcResult preview = send(webPost(path + "/cancel/preview", "cancel-atomic-preview")
             .contentType(MediaType.APPLICATION_JSON).content("{\"baseVersion\":0}"));
@@ -400,10 +401,13 @@ class GoalTransactionTest {
         int after = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
 
         assertThat(String.join("\n", "故障 " + failed.getResponse().getStatus() + " " + code(failed),
-            "回滚 " + unchanged.path("goal").path("status").asString() + "/" + unchanged.path("goal").path("version").asInt()
-                + "，提议 " + unchanged.path("pendingChanges").path(0).path("status").asString() + "，计数未变 " + (before == rolledBack),
+            "回滚 " + unchanged.path("goal").path("status").asString() + "/"
+                + unchanged.path("goal").path("version").asInt()
+                + "，提议 " + unchanged.path("pendingChanges").path(0).path("status").asString() + "，计数未变 "
+                + (before == rolledBack),
             "原键重试 " + success.getResponse().getStatus() + "，目标 " + applied.path("goal").path("status").asString()
-                + "，提议 " + invalid.path("status").asString() + "，计数减少 " + (before - after)) + "\n")
+                + "，提议 " + invalid.path("status").asString() + "，计数减少 " + (before - after))
+            + "\n")
             .isEqualTo("""
                 故障 500 INTERNAL_ERROR
                 回滚 ACTIVE/0，提议 PENDING，计数未变 true

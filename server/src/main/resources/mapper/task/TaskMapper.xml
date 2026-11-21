@@ -1,16 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.task.mapper.TaskMapper">
-  <!-- 单次遍历计算所有根任务及祖先状态，避免逐行查询父节点。 -->
+  <sql id="attributionRoots">
+    SELECT task_id FROM task_goal_link WHERE goal_id = #{goalId}
+    <if test="milestoneId != null">AND milestone_id = #{milestoneId}</if>
+  </sql>
+  <!-- 单次遍历计算各任务及祖先状态，避免逐行查询父节点。 -->
+  <sql id="hierarchyChildren">
+    SELECT child.id, tree.root_id, child.status,
+      tree.blocked_ancestor OR tree.status IN ('PAUSED', 'CANCELLED')
+    FROM tree JOIN task child ON child.parent_id = tree.task_id
+  </sql>
   <select id="hierarchy" resultType="com.planloom.task.mapper.TaskMapper$HierarchyRow">
     WITH RECURSIVE tree(task_id, root_id, status, blocked_ancestor) AS (
       SELECT id, id, status, 0 FROM task WHERE parent_id IS NULL
-      UNION ALL
-      SELECT child.id, tree.root_id, child.status,
-        tree.blocked_ancestor OR tree.status IN ('PAUSED', 'CANCELLED')
-      FROM tree JOIN task child ON child.parent_id = tree.task_id
+      UNION ALL <include refid="hierarchyChildren"/>
     )
     SELECT task_id, root_id, blocked_ancestor FROM tree
+  </select>
+  <select id="lifecycleTasks" resultType="com.planloom.task.mapper.TaskMapper$LifecycleTaskRow">
+    WITH RECURSIVE roots(task_id) AS (<include refid="attributionRoots"/>),
+    tree(task_id, root_id, status, blocked_ancestor) AS (
+      SELECT t.id, t.id, t.status, 0 FROM roots JOIN task t ON t.id = roots.task_id
+      UNION ALL <include refid="hierarchyChildren"/>
+    )
+    SELECT tree.task_id, tree.root_id, tree.blocked_ancestor, task.name
+    FROM tree JOIN task ON task.id = tree.task_id WHERE tree.status = 'TODO' ORDER BY tree.task_id
   </select>
   <select id="pendingTaskIds" resultType="long">
     SELECT target_id FROM pending_change WHERE target_type = 'TASK' AND status = 'PENDING'

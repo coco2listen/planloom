@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { test } from './isolated-server'
 
-test('打包服务预览并执行目标和里程碑状态转换', async ({ page, service }) => {
+async function session(page: Page, service: { url: string; workspace: string; mcpToken(): Promise<string> }) {
   await page.goto(service.url + '/setup')
   await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
   await page.getByLabel('位置', { exact: true }).fill(service.workspace)
@@ -13,14 +13,22 @@ test('打包服务预览并执行目标和里程碑状态转换', async ({ page,
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   let sequence = 0
   const send = async (method: string, path: string, data?: object, headers: Record<string, string> = web, key = String(++sequence)) => {
-    const response = await page.request.fetch(service.url + '/api' + path, { method, headers: { ...headers, 'Idempotency-Key': key }, data })
+    const response = await page.request.fetch(service.url + '/api' + path, { method, headers: { ...headers, ...(key ? { 'Idempotency-Key': key } : {}) }, data })
     return { status: response.status(), body: await response.json() }
   }
-  const read = async (path: string) => (await send('GET', path)).body.data
-  const state = (response: Awaited<ReturnType<typeof send>>) => [
+  return { send, mcp, web }
+}
+
+function state(response: Awaited<ReturnType<Awaited<ReturnType<typeof session>>['send']>>) {
+  return [
     response.status, response.body.code,
     response.body.data?.pendingChange?.status ?? response.body.data?.goal?.status ?? response.body.data?.milestone?.status ?? response.body.data?.status ?? null,
   ]
+}
+
+test('打包服务预览并执行目标和里程碑状态转换', async ({ page, service }) => {
+  const { send, mcp, web } = await session(page, service)
+  const read = async (path: string) => (await send('GET', path)).body.data
   const created = (await send('POST', '/goals', { name: '目标路线', phases: [{ clientRef: 'p', name: '阶段' }] }, mcp)).body.data
   const goalPath = '/goals/' + created.goal.goal.goalId
   const phaseId = created.idMappings[0].id
@@ -54,6 +62,7 @@ test('打包服务预览并执行目标和里程碑状态转换', async ({ page,
   const mCancel = await basis(secondPath, 'cancel', 0)
   const mCancelled = await act(secondPath, 'cancel', 0, mCancel.body.data.previewBasis)
   const ownInvalid = await read('/pending-changes/' + ownDelay.pendingChangeId)
+  const milestoneIrrecoverable = state(await basis(secondPath, 'resume', 1))
   const delay = (await send('PATCH', milestonePath, { baseVersion: 2, expectedDate: '2026-12-08' }, mcp)).body.data.pendingChange
   const countBefore = (await read('/app-shell')).pendingGoalChangeCount
   const version = (await read(goalPath)).goal.version
@@ -77,9 +86,171 @@ test('打包服务预览并执行目标和里程碑状态转换', async ({ page,
       goalInvalidation: [cancel.body.data.pendingChangesToInvalidate.map((ref: { name: string }) => ref.name), invalid.status, invalid.invalidReason],
       pendingCounts: [countBefore, (await read('/app-shell')).pendingGoalChangeCount],
       archivedCounts, archived: Boolean(archive.body.data.archivedAt), unarchived: unarchive.body.data.archivedAt,
-      irrecoverable: [state(await basis(goalPath, 'resume', version + 4)), state(await basis(secondPath, 'resume', 1))],
+      irrecoverable: [state(await basis(goalPath, 'resume', version + 4)), milestoneIrrecoverable],
     },
-    revisions: revision.map(row => [row.channel, row.field, row.field === 'archivedAt' && row.value !== 'null' ? 'timestamp' : row.value]),
+    revisions: revision.map(row => [row.channel, row.field, row.field === 'archivedAt' && row.value != null ? 'timestamp' : row.value]),
   }
   await expect(JSON.stringify(actual, null, 2)).toMatchSnapshot('goal-lifecycle-http.json')
+})
+
+test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种操作', async ({ page, service }) => {
+  const { send, mcp, web } = await session(page, service)
+  const created = await send('POST', '/goals', { name: '渠道目标' }, mcp)
+  const goalPath = '/goals/' + created.body.data.goal.goal.goalId
+  const milestone = (await send('POST', goalPath + '/milestones', { name: '渠道里程碑', expectedDate: '2026-12-01' }, mcp)).body.data
+  const other = (await send('POST', goalPath + '/milestones', { name: '关联里程碑', expectedDate: '2026-12-01' }, mcp)).body.data
+  const milestonePath = '/milestones/' + milestone.milestoneId
+  const otherPath = '/milestones/' + other.milestoneId
+  const previewBasis = 'pv1:' + '0'.repeat(64)
+  const invalidToken = { Authorization: 'Bearer invalid' }
+  const missingCsrf = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
+  const summary = (response: Awaited<ReturnType<typeof send>>) => state(response).slice(0, 2)
+  const results = []
+  const pending = '/pending-changes/'
+  const read = async (path: string) => (await send('GET', path)).body.data
+  const delay = async (path: string, baseVersion: number) =>
+    (await send('PATCH', path, { baseVersion, expectedDate: '2026-12-08' }, mcp)).body.data.pendingChange
+  const invalidArchive = [state(await send('POST', goalPath + '/archive', { baseVersion: 0 })),
+    state(await send('POST', goalPath + '/unarchive', { baseVersion: 0 }))]
+
+  for (const [target, targetName] of [[milestonePath, 'milestone'], [goalPath, 'goal']]) {
+    for (const [version, action] of ['pause', 'resume', 'cancel'].entries()) {
+      const path = target + '/' + action
+      const data = { baseVersion: version }
+      const preview = await send('POST', path + '/preview', data, web, '')
+      const previewChecks = await Promise.all([
+        send('POST', path + '/preview', data, invalidToken),
+        send('POST', path + '/preview', data, missingCsrf),
+        send('POST', path + '/preview', data, mcp),
+        send('POST', path + '/preview', data, {}),
+        send('POST', path + '/preview', { ...data, previewBasis }, web),
+      ])
+      const majorChecks = await Promise.all([
+        send('POST', path, data, invalidToken),
+        send('POST', path, data, missingCsrf),
+        send('POST', path, { ...data, previewBasis }, web, ''),
+        send('POST', path, data),
+        send('POST', path, { ...data, previewBasis }, mcp),
+        send('POST', path, { ...data, previewBasis: null }, mcp),
+        send('POST', path, { ...data, previewBasis, aiNote: '非法字段' }),
+        send('POST', path, { ...data, previewBasis, aiNote: null }),
+        send('POST', path, { ...data, previewBasis, supersedesPendingChangeId: milestone.milestoneId }),
+        send('POST', path, { ...data, previewBasis, supersedesPendingChangeId: null }),
+      ])
+      const replacement = action === 'cancel' && targetName === 'milestone' ? await delay(milestonePath, version) : null
+      const affected = action === 'cancel' && targetName === 'goal' ? await delay(otherPath, 1) : null
+      const params = { ...data, aiNote: '审阅生命周期变更', supersedesPendingChangeId: replacement?.pendingChangeId }
+      const key = 'propose-' + targetName + '-' + action
+      const proposed = await send('POST', path, params, mcp, key)
+      if (proposed.status !== 202) throw new Error(JSON.stringify({ action: path, proposed, results }))
+      const change = proposed.body.data.pendingChange
+      const previewField = targetName + action.charAt(0).toUpperCase() + action.slice(1)
+      let currentReferenceName: string | null = null
+      if (action === 'pause' && targetName === 'goal') {
+        await send('PATCH', otherPath + '/info', { baseVersion: 0, name: '关联里程碑已改名' })
+        const readProposal = await read(pending + change.pendingChangeId)
+        currentReferenceName = readProposal.goalPause.openMilestones[0].name
+      }
+      const reviewed = await send('POST', pending + change.pendingChangeId + '/confirm')
+      const replay = await send('POST', path, params, mcp, key)
+      results.push({ path: targetName + '/' + action,
+        preview: [preview.status, preview.body.data.fromStatus, preview.body.data.toStatus],
+        previewChecks: previewChecks.map(summary), majorChecks: majorChecks.map(summary),
+        proposal: [...state(proposed), change.changeType, change.aiNote,
+          Boolean(change[previewField]?.previewBasis), change[previewField]?.pendingChangesToInvalidate.map((ref: { name: string }) => ref.name)],
+        reviewed: state(reviewed), replay: state(replay), currentReferenceName,
+        superseded: replacement ? (await read(pending + replacement.pendingChangeId)).status : null,
+        invalidated: affected ? (await read(pending + affected.pendingChangeId)).status : null,
+      })
+    }
+  }
+  const archives = []
+  for (const [index, action] of ['archive', 'unarchive'].entries()) {
+    const path = goalPath + '/' + action
+    const data = { baseVersion: index + 3 }
+    const checks = await Promise.all([
+      send('POST', path, data, invalidToken), send('POST', path, data, missingCsrf),
+      send('POST', path, data, mcp), send('POST', path, data, {}), send('POST', path, data, web, ''),
+      send('POST', path, { ...data, previewBasis }, web),
+    ])
+    const response = await send('POST', path, data)
+    archives.push([checks.map(summary), state(response)])
+  }
+  const completeFixture = (await send('POST', '/goals', { name: '已完成的目标' }, mcp)).body.data.goal.goal
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+  try {
+    // 目标完成入口属于任务 13，此处准备已有已完成状态来验证 06 的归档入口。
+    db.prepare("UPDATE goal SET status = 'COMPLETED' WHERE id = ?").run(completeFixture.goalId)
+  } finally {
+    db.close()
+  }
+  const completedPath = '/goals/' + completeFixture.goalId
+  const completedArchived = await send('POST', completedPath + '/archive', { baseVersion: 0 })
+  const completedUnarchived = await send('POST', completedPath + '/unarchive', { baseVersion: 1 })
+  const readBack = await read(goalPath)
+  const counts = await read('/app-shell')
+  await expect(JSON.stringify({ invalidArchive, results, archives,
+    completed: [state(completedArchived), Boolean(completedArchived.body.data?.archivedAt),
+      state(completedUnarchived), completedUnarchived.body.data?.archivedAt],
+    goal: readBack.goal.status, milestones: readBack.milestones.map((row: { status: string }) => row.status),
+    pendingGoals: counts.pendingGoalChangeCount }, null, 2)).toMatchSnapshot('goal-lifecycle-channel.json')
+})
+
+test('预览按完整排程路径计算差值，仅绑定间接对象的业务依据', async ({ page, service }) => {
+  const { send, mcp } = await session(page, service)
+  const create = async (path: string, input: object) => {
+    const response = await send('POST', path, input, mcp)
+    if (response.status !== 201) throw new Error(JSON.stringify(response))
+    return response.body.data
+  }
+  const main = await create('/goals', {
+    name: '主要目标',
+    phases: [{ clientRef: 'phase', name: '进行阶段', exitConditions: [{ content: '里程碑验证', referencedMilestoneRef: 'milestone' }] }],
+    milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '成果里程碑' }],
+  })
+  const goalId = main.goal.goal.goalId
+  const alternateId = (await create('/goals', { name: '备选目标' })).goal.goal.goalId
+  const refs = new Map(main.idMappings.map((row: { clientRef: string; id: string }) => [row.clientRef, row.id]))
+  const phaseId = refs.get('phase')
+  const milestoneId = refs.get('milestone')
+  const goalPath = '/goals/' + goalId
+  const milestonePath = '/milestones/' + milestoneId
+  const phaseSwitch = (await send('POST', goalPath + '/phase-switches',
+    { baseVersion: 0, startPhaseIds: [phaseId], completePhaseIds: [] }, mcp)).body.data
+  await send('POST', '/pending-changes/' + phaseSwitch.pendingChangeId + '/confirm')
+  const blocked = (await create('/tasks', { name: '受影响的父任务', attributions: [{ goalId, milestoneId }] })).taskId
+  const child = (await create('/tasks', { name: '继承归属的子任务', parentTaskId: blocked })).taskId
+  const shared = (await create('/tasks', { name: '共享任务甲', attributions: [{ goalId, milestoneId }, { goalId: alternateId }] })).taskId
+  const read = async (path: string) => (await send('GET', path)).body.data
+  const body = (version: number) => ({ baseVersion: version })
+  const preview = async (path: string, action: string, version: number) => {
+    const response = await send('POST', path + '/' + action + '/preview', body(version))
+    if (response.status !== 200) throw new Error(JSON.stringify(response))
+    return response.body.data
+  }
+  const apply = (path: string, action: string, version: number, previewBasis: string) =>
+    send('POST', path + '/' + action, { ...body(version), previewBasis })
+  const summarize = (data: { tasksLosingSchedulability: { name: string }[]; tasksRegainingSchedulability: { name: string }[];
+    exitConditionsReferencing?: { name: string }[]; sharedTasksStillSchedulableCount?: number }) => [
+    data.tasksLosingSchedulability.map(row => row.name), data.tasksRegainingSchedulability.map(row => row.name),
+    data.exitConditionsReferencing?.map(row => row.name) ?? null, data.sharedTasksStillSchedulableCount ?? null,
+  ]
+  const schedulability = async () => Promise.all([blocked, child, shared].map(async id => (await read('/tasks/' + id)).schedulability.result))
+
+  const goalVersion = (await read(goalPath)).goal.version
+  const goalPreview = await preview(goalPath, 'pause', goalVersion)
+  const milestonePreview = await preview(milestonePath, 'pause', 0)
+  const a = await schedulability()
+  const unrelated = await send('PATCH', '/tasks/' + blocked + '/details', { ...body(0), estimatedMinutes: 25 })
+  const paused = await apply(milestonePath, 'pause', 0, milestonePreview.previewBasis)
+  const b = await schedulability()
+  const resumePreview = await preview(milestonePath, 'resume', 1)
+  await send('POST', '/tasks/' + child + '/pause', body(0))
+  const staleFacts = await apply(milestonePath, 'resume', 1, resumePreview.previewBasis)
+  const fresh = await preview(milestonePath, 'resume', 1)
+  const resumed = await apply(milestonePath, 'resume', 1, fresh.previewBasis)
+  const c = await schedulability()
+  await expect(JSON.stringify({ goal: summarize(goalPreview), milestone: summarize(milestonePreview),
+    resume: [summarize(resumePreview), summarize(fresh)], responses: [unrelated, paused, staleFacts, resumed].map(state),
+    schedulability: [a, b, c] }, null, 2)).toMatchSnapshot('goal-lifecycle-paths.json')
 })

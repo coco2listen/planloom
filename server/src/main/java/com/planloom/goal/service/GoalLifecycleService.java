@@ -168,8 +168,9 @@ public class GoalLifecycleService {
         }
         Goal goal = support.existingGoal(id);
         GoalLifecycleCore.requireVersion(goal.version(), request.baseVersion(), false);
-        if (goal.status() != Goal.Status.CANCELLED && goal.status() != Goal.Status.COMPLETED
-            || archive == (goal.archivedAt() != null)) {
+        boolean terminal = goal.status() == Goal.Status.CANCELLED || goal.status() == Goal.Status.COMPLETED;
+        boolean archived = goal.archivedAt() != null;
+        if (!terminal || archive == archived) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
                 "目标当前状态不允许此操作", problem -> problem.setCurrentStatus(goal.status().name()));
         }
