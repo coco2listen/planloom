@@ -11,6 +11,7 @@ import type { ActivityTagVO, EffectiveScheduleDayVO, ScheduleExceptionSummaryVO,
 import { queryClient } from '../../../app/providers';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Dialog } from '../../../components/common/Dialog';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Feedback } from '../../../components/common/Feedback';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
@@ -136,6 +137,7 @@ export function SchedulePage() {
         </PopoverContent>
       </Popover>
     </div>
+    <ConnectionReadStatus time={schedule.dataUpdatedAt} />
     {schedule.isPending && <ScheduleLoading />}
     <Feedback error={schedule.error} retry={schedule.isError ? () => void schedule.refetch() : undefined} />
     {suspended && data && <Feedback>保留上次读取的作息。编辑与保存暂停，连接恢复后会重新读取。</Feedback>}
@@ -153,7 +155,7 @@ export function SchedulePage() {
       </section>
       {partial && <section className="schedule-partial stack" aria-label="设置保存结果">
         <div className="row between schedule-partial-heading">
-          <p className="row"><TriangleAlert size={16} aria-hidden="true" />部分修改未保存：复习默认间隔保存失败，其余修改已保存。</p>
+          <p className="row"><TriangleAlert size={16} aria-hidden="true" />{isUncertainWrite(repetition.mutation.error) ? '复习默认间隔结果待核实，其余修改已保存。' : '部分修改未保存：复习默认间隔保存失败，其余修改已保存。'}</p>
           <div className="row">
             <button className="button-secondary" disabled={repetitionBlocked} onClick={() => void saveRepetition()}>重试未保存的修改</button>
             <button className="button-secondary schedule-partial-discard" disabled={repetitionBusy || !!repetition.retry}
@@ -163,7 +165,7 @@ export function SchedulePage() {
         <ul className="schedule-partial-results">
           {partial.weekEffectiveFrom && <li><CircleCheck size={14} aria-hidden="true" /><strong>周模板</strong><span>已保存，自 {partial.weekEffectiveFrom} 起生效</span></li>}
           {partial.preferences && <li><CircleCheck size={14} aria-hidden="true" /><strong>专注与休息</strong><span>已保存</span></li>}
-          <li className="schedule-partial-failed"><CircleX size={14} aria-hidden="true" /><strong>复习默认间隔</strong><span>保存失败，修改保留为未保存</span></li>
+          <li className="schedule-partial-failed"><CircleX size={14} aria-hidden="true" /><strong>复习默认间隔</strong><span>{isUncertainWrite(repetition.mutation.error) ? '结果待核实' : '保存失败，修改保留为未保存'}</span></li>
         </ul>
         <p className="schedule-caption schedule-partial-note">重试只提交保存失败的对象，已保存的修改不会重复提交。</p>
       </section>}

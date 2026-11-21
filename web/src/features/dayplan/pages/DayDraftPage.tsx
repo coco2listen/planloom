@@ -1,3 +1,5 @@
+import { useServiceUnavailable } from '../../settings/api/health';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
@@ -30,6 +32,7 @@ const fieldLabels: Record<DraftItemField, string> = {
 };
 
 export function DayDraftPage({ date }: { date: string }) {
+  const disconnected = useServiceUnavailable();
   const { plan, tags, refresh } = useDay(date);
   const draftRead = api.useGetDraft(date);
   const dueRounds = useDueReviewRounds(date, !!draftRead.data);
@@ -44,6 +47,7 @@ export function DayDraftPage({ date }: { date: string }) {
   const draft = draftRead.data;
 
   if (!day) return <div className="day-page page-frame">
+    <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error ? <div role="alert">{errorMessage(plan.error)} <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>
       : <p role="status">正在读取日计划…</p>}
   </div>;
@@ -150,14 +154,15 @@ export function DayDraftPage({ date }: { date: string }) {
       controls={<>
         <Link to="/day/$date" params={{ date }} className="button-secondary draft-return">返回日计划</Link>
         {draft && <>
-          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError}
+          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError || disconnected}
             onClick={() => decide(false)}>拒绝草稿</button>
           <button type="button" className="button-primary" title={publishHint}
-            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
+            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
         </>}
       </>} />
     {draftRead.error && <div role="alert" className="day-alert">{errorMessage(draftRead.error)}
       <button type="button" onClick={() => void draftRead.refetch()}>重新读取</button></div>}
+    <ConnectionReadStatus time={draftRead.dataUpdatedAt} />
     {draftRead.isPending && <p role="status">正在读取草稿…</p>}
     {draft === null && <p className="muted">此业务日期没有待审核草稿。</p>}
     {missingSchedule && <div className="day-alert draft-schedule-alert">
@@ -173,7 +178,7 @@ export function DayDraftPage({ date }: { date: string }) {
               <button type="button" aria-expanded={showReasons} onClick={() => setShowReasons((value) => !value)}>逐项安排理由{taskDraft && <ChevronDown size={missingSchedule ? 16 : 14} aria-hidden />}</button>
               {draft.diffSummary && <label><input type="checkbox" checked={showDiff} onChange={(event) => setShowDiff(event.currentTarget.checked)} /> 显示差异</label>}
             </div>
-            <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('CREATE_ITEM') || !planTags.length || draftRead.isError}
+            <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('CREATE_ITEM') || !planTags.length || draftRead.isError || disconnected}
               onClick={() => edit()}>新增计划项</button>
           </div>
           {showDiff && draft.diffSummary && <p className="muted day-caption">
@@ -206,8 +211,8 @@ export function DayDraftPage({ date }: { date: string }) {
               </div>
               {!removed && <div className="day-actions">
                 {item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
-                  className="day-item-icon" title="修改" disabled={draftRead.isError} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
-                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError} onClick={() => setForm({
+                  className="day-item-icon" title="修改" disabled={draftRead.isError || disconnected} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
+                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError || disconnected} onClick={() => setForm({
                   title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
                   submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
                     draft.draftVersion, idempotencyHeaders(key)),

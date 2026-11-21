@@ -2,6 +2,7 @@ import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Link } from '@tanstack/react-router';
 import { Search, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Feedback } from '../../../components/common/Feedback';
 import { DeadlineFilter, MultiFilter, SelectMenu } from '../../../components/common/ListFilters';
 import { useListGoals } from '../api/goals';
@@ -61,6 +62,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       <h1 className="page-title">目标</h1>
       <p className="muted">创建目标请前往 Goal Planning。</p>
     </header>
+    <ConnectionReadStatus time={goals.dataUpdatedAt} />
     {goals.error && <Feedback error={goals.error} retry={() => void goals.refetch()} />}
     <div className="list-filters" aria-label="筛选目标">
       <div className="list-filter-controls">

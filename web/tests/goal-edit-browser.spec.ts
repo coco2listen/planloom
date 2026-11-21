@@ -32,7 +32,9 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
     headers: { ...bearer, 'Idempotency-Key': 'other-client' }, data: { baseVersion: 1, name: 'AI 演讲计划' },
   })
   if (!conflictWriter.ok()) throw new Error('无法准备并发修改')
+  const conflictingRequest = page.waitForRequest(candidate => candidate.url() === api && candidate.method() === 'PATCH')
   await goalDialog.getByRole('button', { name: '保存', exact: true }).click()
+  const rejected = await conflictingRequest
   const local = goalDialog.getByRole('button', { name: '保留我的值：我的演讲计划' })
   await local.waitFor()
   const choices = await goalDialog.getByRole('status').filter({ hasText: '其他渠道修改' }).getByRole('button').allTextContents()
@@ -60,7 +62,14 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
     await route.continue()
   })
   const save = goalDialog.getByRole('button', { name: '保存', exact: true })
+  const resolvedRequest = page.waitForRequest(candidate => candidate.url() === api && candidate.method() === 'PATCH')
   await save.click()
+  const accepted = await resolvedRequest
+  const decision = {
+    previousBaseVersion: rejected.postDataJSON().baseVersion,
+    resolvedBaseVersion: accepted.postDataJSON().baseVersion,
+    newKey: (await rejected.allHeaders())['idempotency-key'] !== (await accepted.allHeaders())['idempotency-key'],
+  }
   const pendingButton = goalDialog.getByRole('button', { name: '正在保存…' })
   await pendingButton.waitFor()
   const pendingDisabled = await pendingButton.isDisabled()
@@ -84,7 +93,7 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   await milestoneSave.click()
   await milestoneDialog.waitFor({ state: 'hidden' })
   const milestoneDescription = await page.getByText('准备讲义', { exact: true }).textContent()
-  const observed = { impact, choices, focusReturned, restored, pendingDisabled, writes,
+  const observed = { impact, choices, focusReturned, restored, pendingDisabled, writes, decision,
     heading: await page.getByRole('heading', { level: 1 }).textContent(),
     milestone: await page.getByRole('button', { name: '里程碑「课堂演讲」更多操作' }).getAttribute('aria-label'),
     milestoneDescription,

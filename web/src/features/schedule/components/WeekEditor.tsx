@@ -215,9 +215,9 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
     </details>
     {preferencesSaved && <p role="status">规划偏好已保存</p>}
     {repetitionSaved && <p role="status">复习默认间隔已保存</p>}
-    {weekSave.isError && <p role="status">周模板保存失败</p>}
-    {settingsSave.isError && <p role="status">规划偏好保存失败</p>}
-    {repetition.mutation.isError && <p role="status">复习默认间隔保存失败</p>}
+    {weekSave.isError && <p role="status">周模板{isUncertainWrite(weekSave.error) ? '结果待核实' : '保存失败'}</p>}
+    {settingsSave.isError && <p role="status">规划偏好{isUncertainWrite(settingsSave.error) ? '结果待核实' : '保存失败'}</p>}
+    {repetition.mutation.isError && <p role="status">复习默认间隔{isUncertainWrite(repetition.mutation.error) ? '结果待核实' : '保存失败'}</p>}
     {weekSave.isSuccess && <p role="status">周模板已保存</p>}
     {previewData && <section className="panel stack" aria-label="保存生效预览">
       <strong>生效日期　{previewData.effectiveFromDate}</strong>

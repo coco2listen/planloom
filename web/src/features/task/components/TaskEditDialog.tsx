@@ -4,6 +4,8 @@ import { FieldConflictChoices } from '../../../components/common/ContractFormFee
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { useServiceUnavailable } from '../../settings/api/health';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { priorities, type Priority } from '../../goal/types/goal';
@@ -48,10 +50,11 @@ function conflictValue(value: unknown): string {
   return ref && typeof ref === 'object' && 'id' in ref && typeof ref.id === 'string' ? ref.id : '';
 }
 
-export function TaskEditDialog({ task, section, refresh }: {
+export function TaskEditDialog({ task, section, refresh, readLatest }: {
   task: TaskView;
   section: 'execution' | 'attributes';
   refresh: () => Promise<unknown>;
+  readLatest: () => Promise<unknown>;
 }) {
   const formId = useId();
   const fields = section === 'execution' ? detailsFields : attributeFields;
@@ -61,6 +64,10 @@ export function TaskEditDialog({ task, section, refresh }: {
   const [conflict, setConflict] = useState<Conflict>();
   const [retryFields, setRetryFields] = useState<Field[]>();
   const [error, setError] = useState<unknown>();
+  const disconnected = useServiceUnavailable();
+  const recovery = useWriteReadBack(readLatest);
+  const uncertain = isUncertainWrite(error);
+  const original = useRef<TaskDetailsInput>(undefined);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -80,6 +87,7 @@ export function TaskEditDialog({ task, section, refresh }: {
       setRetryFields(undefined);
       setError(undefined);
       idempotency.clear();
+      recovery.clear();
     }
     setOpen(next);
   }
@@ -96,6 +104,7 @@ export function TaskEditDialog({ task, section, refresh }: {
 
   function resolve(name: Field, current: string, keepMine: boolean) {
     if (!draft || !conflict) return;
+    idempotency.clear();
     const changes = { ...draft.changes };
     if (!keepMine || changes[name] === current) delete changes[name];
     const remaining = conflict.fields.filter(item => item.field !== name);
@@ -120,7 +129,7 @@ export function TaskEditDialog({ task, section, refresh }: {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!draft || !dirty || !canEdit || conflict || inFlight.current) return;
+    if (disconnected || recovery.required || !draft || !dirty || (!canEdit && !original.current) || conflict || inFlight.current) return;
     const input: Record<string, unknown> = { baseVersion: draft.baseVersion };
     for (const [name, field] of fields) {
       const value = draft.changes[name];
@@ -129,8 +138,8 @@ export function TaskEditDialog({ task, section, refresh }: {
       else if (name === 'needsReview') input[name] = value === 'true';
       else input[name] = value === '' && name !== 'name' ? null : value;
     }
-    if (Object.keys(input).length < 2) return;
-    const checked = taskDetailsSchema.safeParse(input);
+    if (!original.current && Object.keys(input).length < 2) return;
+    const checked = taskDetailsSchema.safeParse(original.current ?? input);
     if (!checked.success) {
       setError(new Error('请检查编辑字段。'));
       return;
@@ -141,11 +150,13 @@ export function TaskEditDialog({ task, section, refresh }: {
     try {
       await updateTaskDetails(task.taskId, checked.data, idempotency.headers(checked.data).headers);
       idempotency.clear();
+      original.current = undefined;
       setDraft(undefined);
       setRetryFields(undefined);
       setOpen(false);
       await refresh();
     } catch (failure) {
+      original.current = isUncertainWrite(failure) ? checked.data : undefined;
       const versionConflict = failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT'
         ? failure.problem.versionConflict : undefined;
       if (versionConflict?.fields.length) {
@@ -154,6 +165,7 @@ export function TaskEditDialog({ task, section, refresh }: {
         setRetryFields(fields.map(([name]) => name).filter(name => Object.hasOwn(checked.data, name)));
       } else {
         setError(failure);
+        recovery.requireFor(failure);
       }
       if (failure instanceof ProblemError && ['VERSION_CONFLICT', 'FIELD_LOCKED', 'INVALID_STATUS_TRANSITION']
         .includes(failure.problem.code)) await refresh();
@@ -177,7 +189,7 @@ export function TaskEditDialog({ task, section, refresh }: {
         <fieldset disabled={saving}>
           {fields.map(([name, field, label]) => {
             const value = draft.changes[name] ?? draft.baseline[name] ?? '';
-            const unavailable = !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
+            const unavailable = uncertain || !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
             const changedByOther = conflict?.fields.find(item => item.field === name);
             const current = conflictValue(changedByOther?.currentValue);
             const id = formId + name;
@@ -204,10 +216,13 @@ export function TaskEditDialog({ task, section, refresh }: {
           })}
         </fieldset>
         {error != null && <Feedback error={error} />}
+        <Feedback error={recovery.error} />
+        {recovery.required && <button className="button" type="button" disabled={recovery.reading}
+          onClick={() => void recovery.read()}>读取最新结果</button>}
         <footer>
           {dirty && <small className="muted">有未保存的修改</small>}
           <button type="button" className="button" disabled={saving} onClick={() => onOpenChange(false)}>关闭</button>
-          <button type="submit" className="button primary" disabled={!dirty || !canEdit || saving || Boolean(conflict)}>{saving ? '保存中…' : '保存'}</button>
+          <button type="submit" className="button primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving || Boolean(conflict)}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
         </footer>
       </form>}
     </DialogContent>
