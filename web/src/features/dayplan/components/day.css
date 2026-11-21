@@ -386,3 +386,7 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   .day-detail-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .day-detail-indented, .day-feedback-extra > summary { margin-inline-start: 0; }
 }
+
+.day-review-badge {
+  margin-inline-end: 0.4rem;
+}

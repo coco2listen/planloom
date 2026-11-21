@@ -446,7 +446,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 CurrentItem item = currentItem(id);
                 boolean executionFeedback = request.estimatedProgress().isPresent()
                     || request.executionPosition().isPresent() || request.issue().isPresent();
-                boolean unsupportedFeedback = executionFeedback && item.kind() != PlanItemKind.TASK;
+                boolean unsupportedFeedback = executionFeedback && item.kind() == PlanItemKind.LIFE;
                 if (request.disposition().isPresent() || unsupportedFeedback) {
                     throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "该计划项不支持此执行字段");
                 }
@@ -542,8 +542,8 @@ public class ExecutionServiceImpl implements ExecutionService {
         return write(key, "createQuickFeedback", id, request, 201, FEEDBACK, now, this::readFeedback, operation -> {
             CurrentItem item = currentItem(id);
             ensureOpen(item.date(), days.currentDate(now));
-            if (item.kind() != PlanItemKind.TASK) {
-                throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "快捷反馈适用于任务计划项");
+            if (item.kind() == PlanItemKind.LIFE) {
+                throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "快捷反馈适用于任务和复习计划项");
             }
             QuickFeedbackKind kind = request.kind();
             validateFeedbackFields(kind, request.reasonableMinutes() != null, request.reconsiderDate() != null);

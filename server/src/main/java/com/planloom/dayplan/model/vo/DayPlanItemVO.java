@@ -6,6 +6,7 @@ import com.planloom.dayplan.model.enums.PlanItemAction;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import com.planloom.repetition.model.vo.ReviewRoundVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -32,5 +33,6 @@ public record DayPlanItemVO(
     @NotNull List<@Valid SchedulingConflictVO> schedulingConflicts,
     @NotNull @Valid TimeRange timeRange,
     @NotNull String title,
-    @Valid TaskRefVO task) {
+    @Valid TaskRefVO task,
+    @Valid ReviewRoundVO review) {
 }

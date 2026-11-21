@@ -3,6 +3,7 @@ package com.planloom.dayplan.model.vo;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import com.planloom.repetition.model.vo.ReviewRefVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -19,5 +20,6 @@ public record PlanVersionItemVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
     @NotNull @Valid TimeRange timeRange,
     @NotNull String title,
-    @Valid TaskRefVO task) {
+    @Valid TaskRefVO task,
+    @Valid ReviewRefVO review) {
 }

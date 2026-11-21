@@ -87,7 +87,8 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
         for (ReviewSequence row : candidates) {
             List<ReviewPass> facts = bySequence.getOrDefault(row.id(), List.of());
             List<ReviewRoundStateVO> rounds = ReviewSequenceConverter.rounds(row, date, facts);
-            SchedulabilityVO schedulability = allFacts.get(row.taskId()).schedulability();
+            ReviewTaskFacts task = allFacts.get(row.taskId());
+            SchedulabilityVO schedulability = task.schedulability();
             boolean active = row.status() == ReviewSequenceStatus.ACTIVE;
             for (ReviewRoundStateVO round : rounds) {
                 ReviewRoundKey key = new ReviewRoundKey(row.id(), round.round());
@@ -96,7 +97,8 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
                     ReviewRefVO ref = due == null ? null : new ReviewRefVO(Long.toString(row.id()), round.round(), due);
                     boolean currentAndDue =
                         active && due != null && !due.isAfter(date) && round.passBusinessDate() == null;
-                    result.put(key, new PlanningRoundFacts(ref, row.taskId(), currentAndDue, schedulability));
+                    result.put(key,
+                        new PlanningRoundFacts(ref, row.taskId(), currentAndDue, schedulability, round, task));
                 }
             }
         }

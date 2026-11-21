@@ -107,6 +107,9 @@ import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.repetition.model.dto.ReviewRefDTO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
+import com.planloom.repetition.model.vo.ReviewRoundVO;
+import com.planloom.repetition.model.vo.ReviewRoundVO.RoundPlanItemVO;
+import com.planloom.task.service.TaskQueryService.ReviewTaskFacts;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.repetition.service.ReviewRoundQueryService.PlanningRoundFacts;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
@@ -220,7 +223,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
         Function<Long, ActivityTagRefVO> tags = references(activityTags);
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts);
+        Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
+        List<SchedulingConflictVO> conflicts =
+            formalConflicts(items, effective, activityTags, taskFacts, planning, day);
+        Map<ReviewRoundKey, ReviewRoundVO> reviews = formalReviews(items, planning);
         Map<Long, PlanItemExecutionVO> states = execution.planItemExecutions(items.stream()
             .collect(Collectors.toMap(Item::planItemId, item -> itemTitle(item, taskFacts))));
         List<DayPlanItemVO> views = items.stream().map(item -> planItem(
@@ -231,6 +237,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             tags,
             states.get(item.planItemId()),
             taskFacts,
+            reviewView(item, reviews),
             mcp)).toList();
         EnumMap<ExecutionStatus, Integer> counts = new EnumMap<>(ExecutionStatus.class);
         views.forEach(item -> counts.merge(item.execution().status(), 1, Integer::sum));
@@ -276,14 +283,17 @@ public class DayPlanServiceImpl implements DayPlanService {
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
+        BusinessDayVO day = days.businessDay(date);
+        Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         return planItem(
             plan,
             item,
-            days.businessDay(date),
-            conflicts(items, effective, tags, taskFacts),
+            day,
+            formalConflicts(items, effective, tags, taskFacts, planning, day),
             references(tags),
             execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
             taskFacts,
+            reviewView(item, formalReviews(items, planning)),
             false);
     }
 
@@ -732,7 +742,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (request.basePlanVersion() > plan.getVersion()) {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "计划版本不存在");
         }
-        Long taskId = planTaskId(request.kind(), request.taskId(), request.review());
+        ReviewRoundKey review = reviewKey(request.review());
+        Map<ReviewRoundKey, PlanningRoundFacts> reviews =
+            review == null ? Map.of() : reviewRounds.planningFacts(Set.of(review), date);
+        Long taskId = planTaskId(request.kind(), request.taskId(), review, reviews);
         if (taskId != null && !taskQuery.referencesExist(Set.of(taskId))) {
             throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务不存在");
         }
@@ -746,7 +759,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             days.day(date),
             schedule.effectiveDay(date),
             request.kind(),
-            taskId);
+            taskId,
+            review);
         List<Item> items = new ArrayList<>(currentItems(plan));
         items.add(item);
         long operationId = audit.operation(operation, false, now);
@@ -898,6 +912,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<Item> allItems = snapshots.values().stream().flatMap(List::stream).toList();
         Function<Long, ActivityTagRefVO> tags = references(lookupTags(allItems));
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(allItems);
+        Map<ReviewRoundKey, PlanningRoundFacts> reviews = planningFacts(allItems, date);
         boolean frozen = !clock.instant().isBefore(days.day(date).end());
         ArrayList<PlanVersionVO> history = new ArrayList<>();
         int size = Math.min(page.size(), limit);
@@ -917,7 +932,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             }
             List<PlanVersionItemVO> versionItems = items.stream().map(item -> new PlanVersionItemVO(
                 tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()), range(item),
-                itemTitle(item, taskFacts), taskRef(item, taskFacts))).toList();
+                itemTitle(item, taskFacts), taskRef(item, taskFacts), reviewRef(item, reviews))).toList();
             history.add(new PlanVersionVO(sources.get(version.getOperationId()),
                 first ? List.of() : planChanges(prior, items, current, taskFacts), draftOrigin, isCurrent,
                 isCurrent && frozen,
@@ -1180,7 +1195,7 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
         Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
-        boolean mcp) {
+        ReviewRoundVO review, boolean mcp) {
         TaskRefVO task = taskRef(item, taskFacts);
         Instant now = clock.instant();
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
@@ -1212,15 +1227,13 @@ public class DayPlanServiceImpl implements DayPlanService {
                         PlanItemBlockReason.HAS_EXECUTION_FACTS));
                 }
             }
-            if (item.kind() != PlanItemKind.REVIEW) {
-                executionActions(day, state.status(), running.isPresent(), allowed, blocked);
-            }
-            if (item.kind() == PlanItemKind.TASK) {
+            executionActions(day, state.status(), running.isPresent(), allowed, blocked);
+            if (taskCategory(item)) {
                 allowed.add(PlanItemAction.EDIT_NOTE);
                 if (day.relation() != DayRelation.FUTURE) {
                     allowed.add(PlanItemAction.EDIT_EXECUTION);
                     allowed.add(PlanItemAction.ADD_QUICK_FEEDBACK);
-                    if (task != null && taskFacts.get(item.taskId()).completable()) {
+                    if (item.kind() == PlanItemKind.TASK && taskFacts.get(item.taskId()).completable()) {
                         allowed.add(PlanItemAction.COMPLETE_WITH_TASK);
                     }
                 }
@@ -1230,7 +1243,46 @@ public class DayPlanServiceImpl implements DayPlanService {
             conflicts.stream().filter(conflict -> conflict.planItemIds().contains(text(item.planItemId()))).toList();
         return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state, hints,
             item.kind(), text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, range(item),
-            task == null ? item.lifeTitle() : task.name(), task);
+            task == null ? item.lifeTitle() : task.name(), task, review);
+    }
+
+    private List<SchedulingConflictVO> formalConflicts(List<Item> items, EffectiveScheduleDayVO effective,
+        Map<Long, ActivityTagVO> tags, Map<Long, PlanTaskFacts> tasks, Map<ReviewRoundKey, PlanningRoundFacts> reviews,
+        BusinessDayVO day) {
+        List<SchedulingConflictVO> warnings = conflicts(items, effective, tags, tasks, reviews);
+        Set<String> completedOrFrozen = items.stream().filter(item -> item.review() != null)
+            .filter(item -> day.planLayerFrozen() || passedOnDate(reviews.get(item.review()), day.businessDate()))
+            .map(item -> text(item.planItemId())).collect(Collectors.toSet());
+        return warnings.stream().filter(warning -> warning.type() != SchedulingConflictType.NOT_SCHEDULABLE
+            || !completedOrFrozen.contains(warning.planItemIds().getFirst())).toList();
+    }
+
+    private static boolean passedOnDate(PlanningRoundFacts facts, LocalDate date) {
+        return facts != null && date.equals(facts.state().passBusinessDate());
+    }
+
+    private static Map<ReviewRoundKey, ReviewRoundVO> formalReviews(List<Item> items,
+        Map<ReviewRoundKey, PlanningRoundFacts> reviews) {
+        Map<ReviewRoundKey, List<RoundPlanItemVO>> groups = items.stream().filter(item -> item.review() != null)
+            .collect(Collectors.groupingBy(Item::review, Collectors
+                .mapping(item -> new RoundPlanItemVO(text(item.planItemId()), range(item)), Collectors.toList())));
+        Map<ReviewRoundKey, ReviewRoundVO> views = HashMap.newHashMap(groups.size());
+        groups.forEach((key, group) -> {
+            PlanningRoundFacts facts = reviews.get(key);
+            if (facts != null && facts.reference() != null) {
+                ReviewTaskFacts source = facts.task();
+                ReviewRefVO ref = facts.reference();
+                views.put(key, new ReviewRoundVO(ref.reviewSequenceId(), ref.round(), ref.dueDate(),
+                    source.task().name(), Objects.requireNonNullElse(source.lockedScope(), ""),
+                    Objects.requireNonNullElse(source.completionCriteria(), ""), facts.state().passConfirmedAt(),
+                    group));
+            }
+        });
+        return views;
+    }
+
+    private static ReviewRoundVO reviewView(Item item, Map<ReviewRoundKey, ReviewRoundVO> reviews) {
+        return item.review() == null ? null : reviews.get(item.review());
     }
 
     private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,
@@ -1681,27 +1733,20 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new BusinessException(status, code, "安排仍有排程冲突", problem -> problem.setSchedulingConflicts(conflicts));
     }
 
-    private static Long planTaskId(PlanItemKind kind, String task, ReviewRefDTO review) {
-        if (kind == PlanItemKind.TASK && task != null && review == null) {
-            return id(task);
-        }
-        if (kind == PlanItemKind.LIFE && task == null && review == null) {
-            return null;
-        }
-        throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "计划项类型与关联内容不匹配");
-    }
-
     private static ReviewRoundKey reviewKey(ReviewRefDTO review) {
         return review == null ? null : new ReviewRoundKey(id(review.reviewSequenceId()), review.round());
     }
 
     private static Long planTaskId(PlanItemKind kind, String task, ReviewRoundKey key,
         Map<ReviewRoundKey, PlanningRoundFacts> reviews) {
+        if (kind == PlanItemKind.TASK && task != null && key == null) {
+            return id(task);
+        }
+        if (kind == PlanItemKind.LIFE && task == null && key == null) {
+            return null;
+        }
         if (kind != PlanItemKind.REVIEW || key == null) {
-            if (key != null) {
-                throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "计划项类型与关联内容不匹配");
-            }
-            return planTaskId(kind, task, null);
+            throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "计划项类型与关联内容不匹配");
         }
         PlanningRoundFacts facts = reviews.get(key);
         if (facts == null || !facts.currentAndDue()) {
@@ -1717,11 +1762,6 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (kind == PlanItemKind.REVIEW && range.endAt().toInstant().isAfter(day.end())) {
             throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "同一复习轮次的时段不能跨越业务日");
         }
-    }
-
-    private Item newItem(long id, ActivityTagVO tag, TimeRangeDTO input, String aiReason, Day day,
-        EffectiveScheduleDayVO effective, PlanItemKind kind, Long taskId) {
-        return newItem(id, tag, input, aiReason, day, effective, kind, taskId, null);
     }
 
     private Item newItem(long id, ActivityTagVO tag, TimeRangeDTO input, String aiReason, Day day,

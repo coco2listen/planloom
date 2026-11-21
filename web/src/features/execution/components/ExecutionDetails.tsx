@@ -1,3 +1,4 @@
+import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
@@ -315,6 +316,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
+        {item?.review && <span className="day-badge day-review-badge">复习 · 第 {item.review.round} 轮</span>}
         {Boolean(item?.task?.goalPath.length) && <span>{item?.task?.goalPath.join(' · ')}</span>}
         <span className="day-panel-note day-detail-tag"
           data-tone={(activityTag.colorKey ?? activityTag.builtinCode)?.toLowerCase()}>{activityTag.name}</span>
@@ -337,6 +339,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       {actions.includes('EDIT') && <button type="button" className="day-link day-detail-action"
         aria-label="编辑活动" disabled={commandsDisabled} onClick={editActivity}>编辑名称、标签与关联任务</button>}
     </section>}
+    {item?.review && <ReviewRoundDetails review={item.review} />}
     <section className="day-detail-section" aria-label="执行概况">
       <h3>执行概况</h3>
       {future && <p className="day-future-notice"><Info size={16} aria-hidden />
@@ -398,7 +401,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     </section>
     <section className="day-detail-section" aria-label="执行反馈">
       <h3>执行反馈</h3>
-      {item?.kind === 'TASK' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
+      {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
       {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
         <summary>位置、问题与处置意愿 <ChevronDown size={16} aria-hidden /></summary>
         {feedback}

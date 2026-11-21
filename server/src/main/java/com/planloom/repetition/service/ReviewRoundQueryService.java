@@ -2,7 +2,9 @@ package com.planloom.repetition.service;
 
 import com.planloom.repetition.model.vo.DueReviewRoundListVO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
+import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
+import com.planloom.task.service.TaskQueryService.ReviewTaskFacts;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +49,6 @@ public interface ReviewRoundQueryService {
      * @since 2026-11-21
      */
     record PlanningRoundFacts(ReviewRefVO reference, long taskId, boolean currentAndDue,
-        SchedulabilityVO schedulability) {
+        SchedulabilityVO schedulability, ReviewRoundStateVO state, ReviewTaskFacts task) {
     }
 }

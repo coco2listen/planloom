@@ -19,7 +19,8 @@ public interface DayPlanItemLookupService {
      * @author silas
      * @since 2026-11-20
      */
-    public record CurrentItem(long id, LocalDate date, String title, PlanItemKind kind, Long taskId) {
+    public record CurrentItem(long id, LocalDate date, String title, PlanItemKind kind, Long taskId,
+        Long reviewSequenceId, Integer reviewRound) {
     }
 
     /**

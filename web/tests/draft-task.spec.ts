@@ -224,7 +224,8 @@ test('正式计划新增并移动任务，保留各版任务身份、排程冲�
   }, null, 2) + '\n').toMatchSnapshot('formal-task-http.json')
 })
 
-async function publishTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string) {
+async function publishTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string,
+  captureMixedDraft?: () => Promise<void>) {
   const { read, task, item, replace, study, practice, tags, configureSchedule } = await session(page, service)
   const tag = (name: string) => tags.find(value => value.name === name)!.activityTagId
   await configureSchedule([
@@ -264,9 +265,19 @@ async function publishTaskBoard(page: Page, service: Parameters<typeof session>[
     await attributed('编写订单服务单元测试', '14:40', '15:30', practice, phase('project')),
     await attributed('算法练习：二叉树遍历', '19:00', '20:30', study, phase('prep')),
   ]
-  const response = await replace(browserRows)
+  const reviewItems = []
+  if (captureMixedDraft) {
+    const source = await task('Redis 持久化', { needsReview: true, activityTagId: tag('复习') })
+    const path = '/tasks/' + source + '/complete'
+    const preview = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion: 0 })
+    const done = await read<{ reviewSequenceId: string }>('POST', path, { baseVersion: 0, previewBasis: preview.previewBasis })
+    reviewItems.push({ ...item(source, '08:30', '09:20'), activityTagId: tag('复习'),
+      kind: 'REVIEW', review: { reviewSequenceId: done.reviewSequenceId, round: 1 } })
+  }
+  const response = await replace([...browserRows, ...reviewItems])
   if (response.status !== 201) throw new Error(JSON.stringify(response.body))
   const draft = response.body.data as DraftVO
+  if (captureMixedDraft) await captureMixedDraft()
   await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
 
   return { read, task, study, taskId: selected.taskId }
@@ -549,5 +560,116 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
   }, null, 2) + '\n').toMatchSnapshot('s3-review-draft.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(playwright, null, 2) + '\n').toMatchSnapshot('s3-review-draft-formal.json')
+  }
+})
+
+test('正式复习计划重新校验发布、保留计划快照并能记录执行', async ({ page, service }) => {
+  const { send, read, task, item, replace, study, configureSchedule } = await session(page, service)
+  await configureSchedule()
+  const parent = await task('上级任务')
+  const source = await task('MySQL 索引原理', {
+    parentTaskId: parent, needsReview: true, executionScope: 'B+ 树结构与覆盖索引', completionCriteria: '独立说明索引选择',
+  })
+  const path = '/tasks/' + source + '/complete'
+  const preview = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion: 0 })
+  const done = await read<{ reviewSequenceId: string }>('POST', path, { baseVersion: 0, previewBasis: preview.previewBasis })
+  const review = { reviewSequenceId: done.reviewSequenceId, round: 1 }
+  const draft = (await send('PUT', draftPath, {
+    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    items: [{ ...item(source, '09:30', '10:00'), kind: 'REVIEW', review }],
+  }, true)).body.data as DraftVO
+  await read('POST', '/tasks/' + parent + '/pause', { baseVersion: 0 }, true)
+  const publish = '/drafts/' + draft.draftId + '/publish'
+  const rejected = await send('POST', publish, { baseDraftVersion: draft.draftVersion })
+  await read('POST', '/tasks/' + parent + '/resume', { baseVersion: 1 }, true)
+  await read('POST', publish, { baseDraftVersion: draft.draftVersion })
+  const plan = '/days/' + date
+  const original = (await read<DayPlanVO>('GET', plan)).items[0]
+  if (!original.review) throw new Error('正式计划没有读重复习轮次')
+  const added = await read<DayPlanItemVO>('POST', plan + '/plan-items', {
+    basePlanVersion: original.planVersion, kind: 'REVIEW', review, activityTagId: study, timeRange: range('10:10', '10:30'),
+  })
+  const addedPath = '/plan-items/' + added.planItemId
+  const moved = await read<DayPlanItemVO>('PATCH', addedPath, { basePlanVersion: added.planVersion, timeRange: range('10:10', '10:35') })
+  const removed = await send('DELETE', addedPath + '?basePlanVersion=' + moved.planVersion)
+  const versions = await read<PlanVersionPageVO>('GET', plan + '/plan-versions')
+  await service.setClock('2026-11-17T01:30:00Z')
+  await read('POST', '/tasks/' + parent + '/pause', { baseVersion: 2 }, true)
+  const blocked = (await read<DayPlanVO>('GET', plan)).items[0]
+  const planUrl = service.url + '/day/' + date
+  await page.goto(planUrl)
+  await page.getByRole('button', { name: 'MySQL 索引原理', exact: true }).waitFor()
+  const scope = page.getByText('复习范围与完成标准', { exact: true })
+  await scope.click()
+  const warning = await page.getByText('上级任务已暂停或已取消', { exact: true }).first().textContent()
+  const id = '/plan-items/' + original.planItemId
+  const observingTimer = page.waitForResponse(response => response.url().endsWith(id + '/timer') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: '开始计时', exact: true }).first().click()
+  const timer = (await (await observingTimer).json()).data as { segmentId: string; version: number }
+  await page.getByText(/计时中/).first().waitFor()
+  await service.setClock('2026-11-17T01:46:00Z')
+  await read('POST', '/execution-segments/' + timer.segmentId + '/stop', { baseVersion: timer.version })
+  await page.reload()
+  await page.getByRole('button', { name: '补录时段', exact: true }).click()
+  const backfill = page.getByRole('dialog', { name: '补录时段' })
+  await backfill.getByLabel('开始时刻').fill(date + 'T09:00')
+  await backfill.getByLabel('结束时刻').fill(date + 'T09:12')
+  await backfill.getByRole('button', { name: '保存', exact: true }).click()
+  await backfill.waitFor({ state: 'hidden' })
+  await page.getByText('复习范围与完成标准', { exact: true }).click()
+  const after = (await read<DayPlanVO>('GET', plan, undefined, true)).items[0]
+  const detail = {
+    relation: original.review.sourceTaskName,
+    round: original.review.round,
+    lockedScope: original.review.lockedScope,
+    completionCriteria: original.review.completionCriteria,
+    sameDayItems: added.review?.roundPlanItems.length,
+  }
+  const sourceConflicts = rejected.body.schedulingConflicts as SchedulingConflictVO[]
+  expect(JSON.stringify({
+    publication: [rejected.status, rejected.body.code, sourceConflicts.map(row => row.notSchedulable?.reason)],
+    detail, formalWarning: blocked.schedulingConflicts.map(row => row.notSchedulable?.reason), warning,
+    changes: versions.items.map(version => ({
+      version: version.versionNo, changes: version.changes.map(row => row.kind),
+      rounds: version.items.map(row => row.review?.round),
+    })),
+    edits: [added.plannedMinutes, moved.plannedMinutes, removed.status],
+    execution: [after.execution.actualSeconds, after.execution.segments.map(segment => segment.state), after.allowedActions],
+    scopeText: await page.getByText('B+ 树结构与覆盖索引', { exact: true }).count(),
+  }, null, 2) + '\n').toMatchSnapshot('s3-formal-review-items.json')
+})
+
+test('混合任务和复习的正式计划及草稿在两个视口完成画板比对', async ({ page, service }, info) => {
+  const records = []
+  const formal = []
+  const sizes = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
+  async function capture(kind: '草稿' | '正式计划') {
+    for (const viewport of sizes) {
+      await page.setViewportSize(viewport)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.evaluate(() => document.fonts.ready)
+      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+      const reference = kind === '正式计划'
+        ? new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/day-plan_变体_未来日期_正式计划只允许备注.png', import.meta.url)
+        : new URL('../../docs/design/frontend/exports/day-draft-' + viewport.width + '.png', import.meta.url)
+      const board = await readFile(reference)
+      const result = await variantEvidence(info, kind + '含复习-' + viewport.width,
+        await page.screenshot({ animations: 'disabled' }), board, { top: 56 })
+      records.push({ kind, width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
+      formal.push({ kind, width: viewport.width, withinTolerance: result.differingPixels <= 7_000 })
+    }
+  }
+  await publishTaskBoard(page, service, futureTaskReason, async () => {
+    await page.goto(service.url + '/day/' + date + '/draft')
+    await page.getByRole('button', { name: 'Redis 持久化', exact: true }).waitFor()
+    await capture('草稿')
+  })
+  await page.goto(service.url + '/day/' + date)
+  await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
+  await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
+  await capture('正式计划')
+  expect(JSON.stringify(records, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-layout.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-formal.json')
   }
 })

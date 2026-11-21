@@ -69,7 +69,7 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
         }
         Task task = tasks.selectById(current.taskId());
         return Optional.of(new CurrentItem(current.id(), current.date(), task == null ? null : task.name(),
-            current.kind(), current.taskId()));
+            current.kind(), current.taskId(), current.reviewSequenceId(), current.reviewRound()));
     }
 
     @Override
