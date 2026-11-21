@@ -1,11 +1,12 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { closeSync, openSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import { test as base } from '@playwright/test'
 import type { HealthVO } from '../src/features/settings/types/health'
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
@@ -26,6 +27,7 @@ type Service = {
   withoutDatabase: <T>(action: () => Promise<T>) => Promise<T>
   stopProcess: () => Promise<void>
   restartUninitialized: (instant?: string) => Promise<void>
+  restartForSchemaUpgrade: () => Promise<void>
 }
 
 async function freePort() {
@@ -98,7 +100,7 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
       const health = () => read<HealthVO>('/api/health')
       const children: ChildProcess[] = []
 
-      async function launch(appHome: string, debug?: number) {
+      async function launch(appHome: string, debug?: number, serviceJar = jarPath) {
         const descriptor = openSync(log, 'a', 0o600)
         let child: ChildProcess
         try {
@@ -108,7 +110,7 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
             '-Duser.home=' + directory,
             '-Duser.timezone=Asia/Shanghai',
             ...(debug ? ['-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:' + debug] : []),
-            '-jar', jarPath,
+            '-jar', serviceJar,
             '--spring.profiles.active=test',
           ], {
             env: { ...process.env, HOME: directory, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: claudeHome, PLANLOOM_HOME: appHome },
@@ -152,6 +154,20 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
             await writeFile(resolve(empty, 'config.json'), JSON.stringify({ port }))
             await writeFile(resolve(empty, 'test-clock.json'), JSON.stringify({ mode: 'FIXED', instant }))
             child = await launch(empty)
+          },
+          restartForSchemaUpgrade: async () => {
+            await stop(child)
+            const fixtureDirectory = resolve(directory, 'upgrade-fixture')
+            const archiveDirectory = 'BOOT-INF/classes/db/migration'
+            const migration = 'V2__upgrade_fixture.sql'
+            await mkdir(resolve(fixtureDirectory, archiveDirectory), { recursive: true })
+            await copyFile(new URL('../../server/src/test/runtime/migration/' + migration, import.meta.url),
+              resolve(fixtureDirectory, archiveDirectory, migration))
+            const upgradeJar = resolve(fixtureDirectory, 'upgrade.jar')
+            await copyFile(jarPath, upgradeJar)
+            await promisify(execFile)('zip', ['-q', upgradeJar, archiveDirectory + '/' + migration],
+              { cwd: fixtureDirectory })
+            child = await launch(home, debugPort, upgradeJar)
           },
           withoutDatabase: async (action) => {
             const { database } = await read<PlanningSpaceVO>('/api/planning-space')

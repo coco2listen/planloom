@@ -20,3 +20,8 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17
 
 - 用户故事 1–27 的整体联验。
 - [S5 spec](../spec.md)「测试决定」 · [切片决策](../../planloom-clarify/issues/22-afk-rules-and-slices.md)。
+
+## Comments
+
+- 2026-11-21 · 自主决定：先独立复跑固定 S4 基点，为最终集成验收识别已有差异。保持 DPR 1、现有阈值和正式画板。严格视觉基线仍为 115 通过、21 失败，基点为 `0ed9fbdf`。证据在 `/tmp/planloom-s5/evidence/s4-visual/`。
+- Verified · OpenPencil `0.16.0` 从正式 `planloom.fig` 重新导出 Tailwind 主题令牌，与 `theme.css` 直接 `cmp` 一致。该输入与输出未写入仓库。
