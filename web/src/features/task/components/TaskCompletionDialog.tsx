@@ -1,0 +1,192 @@
+import { useQuery } from '@tanstack/react-query';
+import { X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { Dialog } from '../../../components/common/Dialog';
+import { Feedback } from '../../../components/common/Feedback';
+import { ProblemError, TransportError } from '../../../lib/http';
+import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { completePlanItemWithTask, updatePlanItemExecutionStatus } from '../../execution/api/execution';
+import {
+  completeTask, previewTaskCompletion, previewTaskCompletionUndo, readTaskDetail, undoTaskCompletion,
+} from '../api/tasks';
+import { taskStatuses, type TaskCompletionPreview, type TaskCompletionUndoPreview } from '../types/task';
+import './task-completion.css';
+
+export type TaskCompletionAction = {
+  taskId: string;
+  taskName: string;
+  taskVersion?: number;
+  undo?: boolean;
+  plan?: { itemId: string; version: number; stopRunningSegmentId?: string };
+};
+
+function dateLabel(date: string) {
+  const [, month, day] = date.split('-');
+  return `${Number(month)}月${Number(day)}日`;
+}
+
+function CompletionImpact({ preview, combined }: { preview: TaskCompletionPreview; combined: boolean }) {
+  const children = preview.incompleteDescendants;
+  return <>
+    {children.length > 0 && <section className="task-completion-impact">
+      <div className="task-completion-impact-heading"><strong>仍有未完成的子任务</strong>
+        <span>待办子任务 {children.length}</span></div>
+      <p className="muted">确认后不会自动完成、取消或修改这些子任务。</p>
+      <div className="task-completion-child-group">
+        <div className="task-completion-child-label">待办子任务 <span>{children.length}</span></div>
+        <ul aria-label="待办子任务">{children.map(task => <li key={task.id}>{task.name}</li>)}</ul>
+      </div>
+    </section>}
+    <section className="task-completion-summary">
+      <strong>确认后</strong>
+      <p>{preview.firstReviewDueDate
+        ? `完成标准、执行详情与「需要复习」锁定；${combined ? '将自动' : ''}开启复习序列，第 1 轮于 ${dateLabel(preview.firstReviewDueDate)} 到期`
+        : '完成标准与执行详情锁定；任务没有「需要复习」标记，不开启复习序列'}</p>
+    </section>
+  </>;
+}
+
+function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
+  const { reviewSequenceToVoid, passedRoundCount, successorsBecomingUnmet, evidenceBecomingInvalid } = preview;
+  return <section className="task-completion-impact">
+    <strong>以下内容会受到影响</strong>
+    <p className="muted">历次复习达标与执行记录保留，并归属原复习序列；已冻结的计划不追溯修改。</p>
+    {reviewSequenceToVoid && <section>
+      <strong>复习序列</strong>
+      <p>当前序列将作废，不能恢复；再次确认完成时从第 1 轮开始新的复习序列。</p>
+      {passedRoundCount > 0 && <p>保留 {passedRoundCount} 轮达标记录。</p>}
+    </section>}
+    {successorsBecomingUnmet.length > 0 && <section>
+      <strong>后续任务</strong>
+      <ul>{successorsBecomingUnmet.map(task => <li key={task.id}>{task.name}：依赖重新变为不满足</li>)}</ul>
+    </section>}
+    {evidenceBecomingInvalid.length > 0 && <section>
+      <strong>成果证明</strong>
+      <ul>{evidenceBecomingInvalid.map(condition => <li key={condition.id}>{condition.name}：证明将失效</li>)}</ul>
+    </section>}
+    <p className="muted">撤销后可以再次确认完成</p>
+  </section>;
+}
+
+export function TaskCompletionDialog({ action, close, refresh }: {
+  action: TaskCompletionAction;
+  close: () => void;
+  refresh: () => Promise<unknown>;
+}) {
+  const { taskId, taskName, taskVersion, undo, plan } = action;
+  const dialogId = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const intro = useRef<HTMLParagraphElement>(null);
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [alsoTask, setAlsoTask] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const key = useIdempotencyKey();
+  const preview = useQuery({
+    queryKey: ['task-completion-preview', dialogId, taskId, taskVersion, undo],
+    queryFn: async ({ signal }) => {
+      const { version, status } = taskVersion == null
+        ? (await readTaskDetail(taskId, signal)).task : { version: taskVersion, status: undefined };
+      return undo
+        ? { version, undo: await previewTaskCompletionUndo(taskId, version, signal) }
+        : { version, status, completion: await previewTaskCompletion(taskId, version, signal) };
+    },
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const title = undo ? `撤销「${taskName}」的完成确认？`
+    : plan ? `把「${taskName}」标为已完成` : `确认完成「${taskName}」？`;
+  const ready = (plan && !alsoTask) || (preview.data && !preview.isFetching && !preview.error);
+  const conflict = error instanceof ProblemError && error.problem.status === 409;
+  const uncertain = error instanceof TransportError && error.uncertain;
+
+  async function submit() {
+    if (pending.current || !ready || conflict) return;
+    pending.current = true;
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (plan && !alsoTask) {
+        const body = { baseVersion: plan.version, status: 'COMPLETED' as const,
+          stopRunningSegmentId: plan.stopRunningSegmentId };
+        await updatePlanItemExecutionStatus(plan.itemId, body, key.headers(body).headers);
+      } else if (preview.data) {
+        const { version, completion, undo: reversal } = preview.data;
+        if (plan && completion) {
+          const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
+            stopRunningSegmentId: plan.stopRunningSegmentId };
+          await completePlanItemWithTask(plan.itemId, body, key.headers(body).headers);
+        } else if (reversal) {
+          const body = { baseVersion: version, previewBasis: reversal.previewBasis };
+          await undoTaskCompletion(taskId, body, key.headers(body).headers);
+        } else if (completion) {
+          const body = { baseVersion: version, previewBasis: completion.previewBasis };
+          await completeTask(taskId, body, key.headers(body).headers);
+        }
+      }
+      await refresh();
+      close();
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function readLatest() {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await refresh();
+      close();
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <Dialog title={title} close={close} busy={busy} className="task-completion-dialog" initialFocus={() => undo ? cancel.current : intro.current}>
+    <button type="button" className="task-completion-close" aria-label="关闭确认" onClick={close} disabled={busy}>
+      <X aria-hidden size={16} />
+    </button>
+    <p className="task-completion-caption muted" ref={intro} tabIndex={-1}>{undo ? '任务回到待办，完成标准与执行详情可以修改。'
+      : plan ? '计划项完成不等于任务完成。是否同时确认任务完成？' : '请确认已满足任务完成标准'}</p>
+    {plan?.stopRunningSegmentId && <p className="task-completion-timer">确认后将同时停止本计划项正在运行的计时。</p>}
+    {preview.data?.completion && <section className="task-completion-summary">
+      <strong>{plan ? '任务完成标准' : '完成标准'}</strong>
+      <p>{preview.data.completion.completionCriteria ?? '未填写'}</p>
+    </section>}
+    {plan && <fieldset className="task-completion-choices" disabled={busy || uncertain} aria-label="完成范围">
+      <label data-selected={!alsoTask}><input type="radio" name={dialogId} checked={!alsoTask}
+        onChange={() => setAlsoTask(false)} />
+        <span><strong>只完成本次计划项</strong><small>{preview.data?.status
+          ? `任务保持${taskStatuses[preview.data.status]}，之后可以继续安排`
+          : '任务状态保持不变'}</small></span>
+      </label>
+      <label data-selected={alsoTask}><input type="radio" name={dialogId} checked={alsoTask}
+        disabled={!preview.data?.completion || preview.isFetching} onChange={() => setAlsoTask(true)} />
+        <span><strong>同时确认任务完成</strong><small>任务「{taskName}」标为已完成</small></span>
+      </label>
+    </fieldset>}
+    {preview.isFetching && <p role="status">正在读取任务影响…</p>}
+    {preview.error && <Feedback error={preview.error} retry={() => void readLatest()} />}
+    {preview.data?.completion && <>
+      {plan && <strong className="task-completion-preview-label">同时确认任务完成时</strong>}
+      <CompletionImpact preview={preview.data.completion} combined={!!plan} />
+    </>}
+    {preview.data?.undo && <UndoImpact preview={preview.data.undo} />}
+    {error != null && <Feedback error={error} retry={conflict ? () => void readLatest() : undefined} />}
+    <footer>
+      {preview.data?.completion && <p className="muted task-completion-footer-note">
+        {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
+      </p>}
+      <button type="button" ref={cancel} className="button-secondary" onClick={close} disabled={busy}>{undo ? '返回' : '取消'}</button>
+      <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
+        disabled={busy || !ready || conflict}>{busy ? '提交中…' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
+    </footer>
+  </Dialog>;
+}

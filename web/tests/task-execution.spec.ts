@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
+import { componentEvidence, variantEvidence } from './visual-evidence'
 import { taskDetailFixture } from './task-detail-fixture'
 import type { AppliedAttributionCorrection, AttributionCorrectionPreview, TaskAttributionProposal } from '../src/features/task/types/attribution-correction'
 import type { TaskDetail } from '../src/features/task/types/task'
@@ -17,13 +17,14 @@ const range = (day: string, from: string, to: string) => ({
 
 async function session(page: Page, service: {
   url: string; workspace: string; mcpToken: () => Promise<string>; setClock: (instant: string) => Promise<void>;
-}) {
-  await service.setClock('2026-11-18T13:30:00Z')
+}, planDate = date) {
+  const previous = new Date(Date.parse(planDate) - 86_400_000).toISOString().slice(0, 10)
+  await service.setClock(previous + 'T13:30:00Z')
   await page.goto(service.url + '/setup')
   await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
   await page.getByLabel('位置', { exact: true }).fill(service.workspace)
   await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL('**/day/2026-11-18')
+  await page.waitForURL('**/day/' + previous)
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (!csrf) throw new Error('浏览器未取得 CSRF Cookie')
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
@@ -50,15 +51,15 @@ async function session(page: Page, service: {
       start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId,
     }))
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
-      effectiveFromDate: date, slots }
+      effectiveFromDate: planDate, slots }
     const preview = await read<WeekTemplatePreviewVO>('POST', '/schedule/week-template/preview', template)
     await read('PUT', '/schedule/week-template', { ...template, previewBasis: preview.previewBasis })
-    const draft = await read<DraftVO>('PUT', '/days/' + date + '/draft', {
+    const draft = await read<DraftVO>('PUT', '/days/' + planDate + '/draft', {
       draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-      items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(date, '09:00', '10:00') }],
+      items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(planDate, '09:00', '10:00') }],
     }, true)
     await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
-    await service.setClock('2026-11-19T03:00:00Z')
+    await service.setClock(planDate + 'T03:00:00Z')
     return draft.items[0].planItemId
   }
   return { send, read, task, publish, activityTagId }
@@ -196,6 +197,151 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
     activityPath: (await link.getAttribute('href')) === '/tasks/' + taskId,
   }
   expect(JSON.stringify(actual, null, 2) + '\n').toMatchSnapshot('task-execution-browser.json')
+})
+
+test('组合完成绑定执行、任务与预览依据，活动继续使用任务完成接口', async ({ page, service }) => {
+  const { send, read, task, publish, activityTagId } = await session(page, service)
+  const parent = await task('组合完成', { needsReview: true })
+  const child = await task('未完成子任务', { parentTaskId: parent })
+  const itemId = await publish(parent)
+  const route = '/plan-items/' + itemId
+  const detail = (id: string) => read<import('../src/features/task/types/task').TaskDetail>('GET', '/tasks/' + id)
+  const preview = () => read<{ previewBasis: string }>('POST', '/tasks/' + parent + '/complete/preview', { baseVersion: 0 })
+  const item = () => read<DayPlanVO>('GET', '/days/' + date).then(day => day.items[0])
+  await read('POST', route + '/execution/status', { baseVersion: 0, status: 'COMPLETED' })
+  const onlyItem = [(await item()).execution.status, (await detail(parent)).task.status]
+  const timer = await read<import('../src/features/execution/types/execution').ExecutionSegmentVO>(
+    'POST', route + '/timer', { baseVersion: 1, resumeExecution: true })
+  await service.setClock('2026-11-19T03:30:00Z')
+  const original = await preview()
+  const originalPayload = { baseVersion: 2, taskBaseVersion: 0, stopRunningSegmentId: timer.segmentId,
+    taskPreviewBasis: original.previewBasis }
+  const state = async () => {
+    const plan = await item()
+    const row = await detail(parent)
+    return [plan.execution.status, plan.execution.version, plan.execution.segments[0].state, row.task.status,
+      row.review.sequences.length]
+  }
+  const attempt = async (payload: object, bearer = false) => {
+    const response = await send('POST', route + '/execution/complete-with-task', payload, bearer)
+    return [response.status, response.body.code, await state()]
+  }
+  const { taskPreviewBasis: _, ...missing } = originalPayload
+  const failures = {
+    channel: await attempt(originalPayload, true),
+    missing: await attempt(missing),
+    execution: await attempt({ ...originalPayload, baseVersion: 1 }),
+    task: await attempt({ ...originalPayload, taskBaseVersion: 1 }),
+    timer: await attempt({ ...originalPayload, stopRunningSegmentId: '9999' }),
+    noTimerBinding: await attempt({ ...originalPayload, stopRunningSegmentId: undefined }),
+    malformed: await attempt({ ...originalPayload, taskPreviewBasis: 'not-a-preview' }),
+  }
+  await read('PATCH', '/tasks/' + child + '/details', { baseVersion: 0, estimatedMinutes: 20 })
+  const basisUnchanged = (await preview()).previewBasis === original.previewBasis
+  await read('PATCH', '/tasks/' + child + '/details', { baseVersion: 1, name: '变更后的未完成子任务' })
+  const outdated = await attempt(originalPayload)
+  await read('POST', '/tasks/' + parent + '/cancel', { baseVersion: 0 })
+  const cannotComplete = await attempt({ ...originalPayload, taskBaseVersion: 1 })
+  await read('POST', '/tasks/' + parent + '/restore', { baseVersion: 1 })
+  const current = await read<{ previewBasis: string }>('POST', '/tasks/' + parent + '/complete/preview', { baseVersion: 2 })
+  const complete = await read<{ planItem: DayPlanVO['items'][number]; task: { reviewSequenceStarted: boolean } }>(
+    'POST', route + '/execution/complete-with-task',
+    { ...originalPayload, taskBaseVersion: 2, taskPreviewBasis: current.previewBasis })
+  const activityTask = await task('计划外活动任务')
+  const activity = await read<import('../src/features/execution/types/execution').UnplannedActivityVO>(
+    'POST', '/days/' + date + '/unplanned-activities', { taskId: activityTask, name: '关联任务', activityTagId })
+  const activityPreview = await read<{ previewBasis: string }>('POST', '/tasks/' + activityTask + '/complete/preview', { baseVersion: 0 })
+  await read('POST', '/tasks/' + activityTask + '/complete', { baseVersion: 0, previewBasis: activityPreview.previewBasis })
+  const activityAfter = (await read<DayPlanVO>('GET', '/days/' + date)).unplannedActivities[0]
+  expect(JSON.stringify({
+    onlyItem, failures, basisUnchanged, outdated, cannotComplete, completed: [await state(), complete.planItem.execution.actualSeconds, complete.task.reviewSequenceStarted],
+    activity: [activity.allowedActions.includes('COMPLETE_TASK'), (await detail(activityTask)).task.status,
+      activityAfter.version, activityAfter.allowedActions.includes('COMPLETE_TASK')],
+  }, null, 2) + '\n').toMatchSnapshot('task-completion-combo.json')
+})
+
+test('计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重', async ({ page, service }, info) => {
+  const planDate = '2026-11-16'
+  const { read, task, publish } = await session(page, service, planDate)
+  const parent = await task('刷 MySQL 面试题', { completionCriteria: '能独立回答 30 道 MySQL 高频面试题，并整理成笔记', needsReview: true })
+  await task('事务、锁与 MVCC（第 16–35 题）', { parentTaskId: parent })
+  await task('SQL 优化与执行计划（第 36–50 题）', { parentTaskId: parent })
+  await publish(parent)
+  await page.goto(service.url + '/day/' + planDate)
+  const status = page.getByRole('combobox', { name: '执行状态' })
+  const dialog = page.getByRole('dialog', { name: '把「刷 MySQL 面试题」标为已完成' })
+  const reference = await readFile(new URL('./expected/task-completion-dialog-board.png', import.meta.url))
+  const boardRegion = { left: 0, top: 0, right: 472, bottom: 556 }
+  // 沿用 day-plan 正式内容的像素上限；此确认内容有 556px 高。
+  const dayPlanPixelLimit = 7_000
+  const visual = []
+  const formal = []
+  for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize({ width, height })
+    await status.focus()
+    await status.selectOption('COMPLETED')
+    await dialog.getByText('仍有未完成的子任务').waitFor()
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const center = { left: (width - 472) / 2, top: (height - 556) / 2,
+      right: (width + 472) / 2, bottom: (height + 556) / 2 }
+    const evidence = await componentEvidence(info, '任务完成确认-' + width,
+      await page.screenshot({ animations: 'disabled' }), reference, center, boardRegion)
+    await dialog.evaluate(element => { element.style.translate = '4px 0' })
+    try {
+      const shifted = await componentEvidence(info, '任务完成确认-右移4px-' + width,
+        await page.screenshot({ animations: 'disabled' }), reference, center, boardRegion)
+      formal.push({ width, withinBoardTolerance: evidence.differingPixels <= dayPlanPixelLimit,
+        deliberateShiftRejected: shifted.differingPixels > dayPlanPixelLimit })
+    } finally {
+      await dialog.evaluate(element => { element.style.removeProperty('translate') })
+    }
+    const impact = await dialog.getByText('确认后不会自动完成、取消或修改这些子任务。').innerText()
+    const children = await dialog.getByRole('list', { name: '待办子任务' }).innerText()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    const focus = await status.evaluate(async trigger => {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      return document.activeElement === trigger
+    })
+    visual.push({ width, height, impact, children, focus, overflow })
+  }
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('task-completion-dialog-formal.json')
+  }
+  await status.selectOption('COMPLETED')
+  await dialog.getByRole('button', { name: '确认', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const afterOnly = await read<{ task: { status: string } }>('GET', '/tasks/' + parent)
+  await Promise.all([
+    page.waitForResponse(res => res.url().endsWith('/execution/status') && res.request().method() === 'POST'),
+    status.selectOption('IN_PROGRESS'),
+  ])
+  await page.waitForFunction(() => document.querySelector<HTMLSelectElement>('[aria-label="执行状态"]')?.value === 'IN_PROGRESS')
+  await status.selectOption('COMPLETED')
+  await dialog.getByRole('radio', { name: /同时确认任务完成/ }).check()
+  let submitted = 0
+  let release = () => {}
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/execution/complete-with-task', async route => {
+    submitted++
+    await gate
+    await route.continue()
+  })
+  await dialog.getByRole('button', { name: '确认', exact: true }).click()
+  const busy = dialog.getByRole('button', { name: '提交中…' })
+  await busy.waitFor()
+  const savedLabel = await busy.isDisabled()
+  await page.keyboard.press('Escape')
+  const remainsOpen = await dialog.isVisible()
+  release()
+  await dialog.waitFor({ state: 'hidden' })
+  const afterBoth = await read<{ task: { status: string } }>('GET', '/tasks/' + parent)
+  expect(JSON.stringify({ visual, afterOnly: afterOnly.task.status,
+    afterBoth: afterBoth.task.status, savedLabel, remainsOpen, submitted,
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  }, null, 2) + '\n').toMatchSnapshot('task-completion-browser.json')
 })
 
 test('任务当前归属仅允许 MCP 修改，Web 显示新的继承归属', async ({ page, service }, info) => {

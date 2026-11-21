@@ -224,7 +224,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             conflicts,
             tags,
             states.get(item.planItemId()),
-            taskRef(item, taskFacts),
+            taskFacts,
             mcp)).toList();
         EnumMap<ExecutionStatus, Integer> counts = new EnumMap<>(ExecutionStatus.class);
         views.forEach(item -> counts.merge(item.execution().status(), 1, Integer::sum));
@@ -277,7 +277,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             conflicts(items, effective, tags, taskFacts),
             references(tags),
             execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
-            taskRef(item, taskFacts),
+            taskFacts,
             false);
     }
 
@@ -1142,7 +1142,9 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
-        Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, TaskRefVO task, boolean mcp) {
+        Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
+        boolean mcp) {
+        TaskRefVO task = taskRef(item, taskFacts);
         Instant now = clock.instant();
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
         Optional<ExecutionSegmentVO> running = state.segments().stream()
@@ -1181,6 +1183,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 if (day.relation() != DayRelation.FUTURE) {
                     allowed.add(PlanItemAction.EDIT_EXECUTION);
                     allowed.add(PlanItemAction.ADD_QUICK_FEEDBACK);
+                    if (task != null && taskFacts.get(item.taskId()).completable()) {
+                        allowed.add(PlanItemAction.COMPLETE_WITH_TASK);
+                    }
                 }
             }
         }

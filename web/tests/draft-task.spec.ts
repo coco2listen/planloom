@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, DraftVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
@@ -67,6 +66,12 @@ async function session(page: Page, service: {
   return { send, read, task, item, replace, study, practice, tags: tags.items, configureSchedule }
 }
 
+async function completeTask(read: Awaited<ReturnType<typeof session>>['read'], taskId: string, baseVersion: number) {
+  const path = '/tasks/' + taskId + '/complete'
+  const result = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion })
+  await read('POST', path, { baseVersion, previewBasis: result.previewBasis })
+}
+
 function conflicts(values: SchedulingConflictVO[]) {
   return values.map(value => value.type === 'NOT_SCHEDULABLE'
     ? [value.type, value.notSchedulable?.reason, value.notSchedulable?.changedAt]
@@ -90,22 +95,8 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
   await read('POST', '/tasks/' + cancelled + '/cancel', { baseVersion: 0 }, true)
   const pause = await read<{ previewBasis: string }>('POST', '/goals/' + goalId + '/pause/preview', { baseVersion: 0 })
   await read('POST', '/goals/' + goalId + '/pause', { baseVersion: 0, previewBasis: pause.previewBasis })
-  // 任务完成入口由票 11 交付。直接设置这个隔离数据库的已完成事实。
-  function actualCompletion(taskId: string) {
-    const db = new DatabaseSync(databasePath)
-    db.prepare("UPDATE task SET status = 'COMPLETED', completed_at = ?, completed_business_date = ? WHERE id = ?")
-      .run(Date.parse('2026-11-16T13:10:00Z'), '2026-11-16', BigInt(taskId))
-    db.close()
-  }
   const initial = await replace([item(independent)])
-  const databasePath = (await service.readWorkspace()).database.path
-  const fixture = new DatabaseSync(databasePath)
-  fixture.exec(`INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time, day_boundary_setting_id)
-    SELECT '2026-11-16', start_at - 86400000, start_at, zone_id, boundary_time, day_boundary_setting_id
-    FROM business_day WHERE business_date = '2026-11-17'
-    AND NOT EXISTS (SELECT 1 FROM business_day WHERE business_date = '2026-11-16')`)
-  fixture.close()
-  actualCompletion(completed)
+  await completeTask(read, completed, 0)
   const initialRead = await read<DraftVO>('GET', draftPath, undefined, true)
   const repeated = await replace([item(independent)], initialRead)
   const draft = repeated.body.data as DraftVO
@@ -127,7 +118,7 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
   await page.goto(service.url + '/day/' + date + '/draft')
   const dependencyLabel = await page.getByText('排程冲突：依赖不满足（前置已取消）', { exact: true }).textContent()
   await read('POST', '/tasks/' + prerequisite + '/restore', { baseVersion: 1 }, true)
-  actualCompletion(prerequisite)
+  await completeTask(read, prerequisite, 2)
   const satisfied = await read<DraftVO>('GET', draftPath, undefined, true)
   const pausedEdit = await send('PATCH', downstreamPath, {
     baseDraftVersion: satisfied.draftVersion, taskId: paused,
@@ -182,19 +173,7 @@ test('发布按当前任务状态和实际前置完成重新校验，并保留�
     await read('POST', '/tasks/' + first + (action === 'pause' ? '/resume' : '/restore'), { baseVersion: baseVersion + 1 }, true)
   }
   const unmet = await publish()
-  // 票 11 交付完成入口。构造符合外键和完成状态约束的隔离事实并经发布入口验证。
-  const database = new DatabaseSync((await service.readWorkspace()).database.path)
-  try {
-    database.exec(`INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time, day_boundary_setting_id)
-      SELECT '2026-11-16', start_at - 86400000, start_at, zone_id, boundary_time, day_boundary_setting_id
-      FROM business_day WHERE business_date = '2026-11-17'
-      AND NOT EXISTS (SELECT 1 FROM business_day WHERE business_date = '2026-11-16')`)
-    database.prepare(`UPDATE task SET status = 'COMPLETED', completed_at = ?, completed_business_date = ?,
-      updated_at = ?, version = version + 1 WHERE id = ?`)
-      .run(Date.parse('2026-11-16T13:10:00Z'), '2026-11-16', Date.parse('2026-11-16T13:10:00Z'), BigInt(prerequisite))
-  } finally {
-    database.close()
-  }
+  await completeTask(read, prerequisite, 0)
   const published = await publish()
   const current = await read<DayPlanVO>('GET', plan)
   const versions = await read<PlanVersionPageVO>('GET', history)
@@ -324,7 +303,11 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   await page.waitForURL(planUrl)
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
   function position(before: number) {
-    return page.evaluate(position => ({ scrolled: position > 0, restored: window.scrollY === position }), before)
+    return page.evaluate(async position => {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      return { scrolled: position > 0, restored: window.scrollY === position }
+    }, before)
   }
   const restored = {
     businessDate: new URL(page.url()).pathname.split('/').at(-1),

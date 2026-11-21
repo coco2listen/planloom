@@ -102,6 +102,8 @@ export interface TaskView {
   needsReview: boolean;
   status: TaskStatus;
   archivedAt: string | null;
+  completedAt: string | null;
+  completedBusinessDate: string | null;
   parent: Ref | null;
   root: Ref | null;
   dueHint?: DueHint;
@@ -154,9 +156,52 @@ export interface TaskDetail {
     includingSubtasksSeconds: number | null;
     latestEstimatedProgress?: { percent: number; businessDate: string };
   };
-  review: { needsReview: boolean; locked: boolean };
+  review: { needsReview: boolean; locked: boolean; sequences: ReviewSequence[] };
   recentExecutionDays: TaskExecutionDay[];
   executionDayCount: number;
   executionHistoryNextCursor: string | null;
   pendingChanges: TaskAttributionProposal[];
+}
+
+export interface TaskCompletionPreview {
+  previewBasis: string;
+  task: Ref;
+  completionCriteria: string | null;
+  incompleteDescendants: Ref[];
+  lockedFields: TaskField[];
+  completionBusinessDate: string;
+  reviewSequenceWillStart: boolean;
+  firstReviewDueDate: string | null;
+}
+
+export interface TaskCompletionUndoPreview {
+  previewBasis: string;
+  reviewSequenceToVoid: Ref | null;
+  passedRoundCount: number;
+  successorsBecomingUnmet: Ref[];
+  evidenceBecomingInvalid: Ref[];
+}
+
+export interface TaskCompletionResult {
+  task: TaskView;
+  taskId: string;
+  taskVersion: number;
+  completedAt: string;
+  completedBusinessDate: string;
+  reviewSequenceStarted: boolean;
+  reviewSequenceId: string | null;
+}
+
+interface ReviewSequence {
+  reviewSequenceId: string;
+  status: 'ACTIVE' | 'PAUSED' | 'ENDED' | 'VOIDED';
+  baseBusinessDate: string;
+  voidedAt: string | null;
+  rounds: {
+    round: number;
+    intervalDays: number;
+    dueDate: string | null;
+    passBusinessDate: string | null;
+    passConfirmedAt: string | null;
+  }[];
 }

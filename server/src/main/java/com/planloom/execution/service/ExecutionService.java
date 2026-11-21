@@ -1,6 +1,7 @@
 package com.planloom.execution.service;
 
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
@@ -146,6 +147,17 @@ public interface ExecutionService {
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、版本冲突、正在计时或新状态与有效时段不一致时
      */
     public void updatePlanItemStatus(long id, String key, UpdateExecutionStatusDTO request);
+
+    /**
+     * 在组合动作的写事务内停止绑定计时并确认执行状态。
+     *
+     * @param id 当前计划项标识
+     * @param request 执行版本与计时依据
+     * @param operation 组合动作的共用操作记录
+     * @param now 同一业务时刻
+     * @return 需要确认完成的关联任务
+     */
+    public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, long operation, Instant now);
 
     /**
      * 按计划项执行层版本作废或恢复执行备注。

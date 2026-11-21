@@ -1,0 +1,125 @@
+{
+  "onlyItem": [
+    "COMPLETED",
+    "TODO"
+  ],
+  "failures": {
+    "channel": [
+      403,
+      "CHANNEL_FORBIDDEN",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ],
+    "missing": [
+      400,
+      "VALIDATION_FAILED",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ],
+    "execution": [
+      409,
+      "VERSION_CONFLICT",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ],
+    "task": [
+      409,
+      "TASK_CHANGED",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ],
+    "timer": [
+      409,
+      "RUNNING_TIMER_CHANGED",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ],
+    "noTimerBinding": [
+      409,
+      "TIMER_RUNNING",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ],
+    "malformed": [
+      400,
+      "VALIDATION_FAILED",
+      [
+        "IN_PROGRESS",
+        2,
+        "RUNNING",
+        "TODO",
+        0
+      ]
+    ]
+  },
+  "basisUnchanged": true,
+  "outdated": [
+    409,
+    "PREVIEW_OUTDATED",
+    [
+      "IN_PROGRESS",
+      2,
+      "RUNNING",
+      "TODO",
+      0
+    ]
+  ],
+  "cannotComplete": [
+    409,
+    "TASK_NOT_COMPLETABLE",
+    [
+      "IN_PROGRESS",
+      2,
+      "RUNNING",
+      "CANCELLED",
+      0
+    ]
+  ],
+  "completed": [
+    [
+      "COMPLETED",
+      3,
+      "ENDED",
+      "COMPLETED",
+      1
+    ],
+    1800,
+    true
+  ],
+  "activity": [
+    true,
+    "COMPLETED",
+    0,
+    false
+  ]
+}

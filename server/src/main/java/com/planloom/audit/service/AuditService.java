@@ -91,6 +91,25 @@ public interface AuditService {
         String field, Object before, Object after);
 
     /**
+     * 从已提交的操作读取指定实体类型和字段的唯一修订。
+     *
+     * @param operation 操作标识
+     * @param type 实体类型
+     * @param field 字段名称
+     * @return 操作留下的字段修订
+     */
+    public Optional<OperationRevision> operationRevision(long operation, String type, String field);
+
+    /**
+     * 支持幂等重放的历史修订。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record OperationRevision(long entityId, long entityVersion, String newValue) {
+    }
+
+    /**
      * 读取某个字段在基准版本之后最近一次修订的来源。
      *
      * @param entityType 实体类型

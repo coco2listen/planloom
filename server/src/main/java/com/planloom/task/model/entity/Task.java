@@ -17,4 +17,8 @@ public record Task(
     Priority priority, LocalDate dueDate, Integer estimatedMinutes, String completionCriteria, String executionScope,
     String materials, String steps, boolean needsReview, TaskStatus status, Long completedAt,
     LocalDate completedBusinessDate, Long archivedAt, long version, long createdAt, long updatedAt) {
+    /** @return 是否可确认此任务完成 */
+    public boolean canComplete() {
+        return archivedAt == null && (status == TaskStatus.TODO || status == TaskStatus.PAUSED);
+    }
 }

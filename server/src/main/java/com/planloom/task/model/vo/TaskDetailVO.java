@@ -11,6 +11,7 @@ import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
+import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.task.model.enums.NotSchedulableReason;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.enums.SchedulabilityStatus;
@@ -169,6 +170,6 @@ public record TaskDetailVO(
      * @author silas
      * @since 2026-11-20
      */
-    public record TaskReviewVO(boolean needsReview, boolean locked, List<Void> sequences) {
+    public record TaskReviewVO(boolean needsReview, boolean locked, List<ReviewSequenceVO> sequences) {
     }
 }

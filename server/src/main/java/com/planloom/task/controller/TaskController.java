@@ -5,6 +5,7 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
@@ -25,10 +26,14 @@ import com.planloom.task.model.enums.TaskStatusFilter;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
-import com.planloom.task.service.TaskAttributionCorrectionService;
+import com.planloom.task.model.vo.TaskCompletionPreviewVO;
+import com.planloom.task.model.vo.TaskCompletionResultVO;
+import com.planloom.task.model.vo.TaskCompletionUndoPreviewVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
+import com.planloom.task.service.TaskAttributionCorrectionService;
 import com.planloom.task.service.TaskService;
+import com.planloom.task.service.TaskCompletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -78,6 +83,7 @@ public class TaskController {
 
     private final TaskService tasks;
     private final TaskAttributionCorrectionService attributionCorrections;
+    private final TaskCompletionService completion;
 
     /**
      * 通过 MCP 创建具备父子、依赖或归属关系的任务。
@@ -343,6 +349,86 @@ public class TaskController {
         TaskAttributionWriteOutcomeVO result = attributionCorrections.correct(taskId(taskId), input, key, mcp);
         return mcp ? ResponseEntity.status(HttpStatus.ACCEPTED).body(Result.pending(result))
             : ResponseEntity.ok(Result.success(result));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param request 当前版本
+     * @return 任务完成预览
+     */
+    @Operation(summary = "预览确认任务完成")
+    @PostMapping("/tasks/{taskId}/complete/preview")
+    public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId,
+        @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(completion.preview(taskId(taskId), request));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 版本和预览依据
+     * @return 任务完成确认结果
+     */
+    @Operation(summary = "确认任务完成")
+    @PostMapping("/tasks/{taskId}/complete")
+    public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody PreviewedActionDTO request) {
+        return Result.success(completion.complete(taskId(taskId), request, key));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param request 当前版本
+     * @return 撤销完成的预览
+     */
+    @Operation(summary = "预览撤销任务完成")
+    @PostMapping("/tasks/{taskId}/undo-completion/preview")
+    public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId,
+        @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(completion.previewUndo(taskId(taskId), request));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 版本和预览依据
+     * @return 恢复待办的任务
+     */
+    @Operation(summary = "撤销任务完成")
+    @PostMapping("/tasks/{taskId}/undo-completion")
+    public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody PreviewedActionDTO request) {
+        return Result.success(completion.undo(taskId(taskId), request, key));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 当前版本
+     * @return 归档后的任务
+     */
+    @Operation(summary = "归档任务")
+    @PostMapping("/tasks/{taskId}/archive")
+    public Result<TaskVO> archiveTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(completion.setArchived(taskId(taskId), request, key, true));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 当前版本
+     * @return 取消归档后的任务
+     */
+    @Operation(summary = "取消归档任务")
+    @PostMapping("/tasks/{taskId}/unarchive")
+    public Result<TaskVO> unarchiveTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(completion.setArchived(taskId(taskId), request, key, false));
     }
 
     private static long taskId(String value) {

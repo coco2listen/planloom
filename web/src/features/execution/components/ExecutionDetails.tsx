@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Ellipsis, Play, Square } from 'lucide-react';
 import * as api from '../api/execution';
@@ -8,6 +9,7 @@ import {
   updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
 import { useListTasks } from '../../task/api/tasks';
+import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
 import { taskStatuses } from '../../task/types/task';
 import type { DayPlanItemVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
@@ -127,6 +129,7 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
 }
 
 type DetailsProps = Owner & {
+  refresh: () => Promise<unknown>;
   zone: string;
   tags: ActivityTagVO[];
   running?: ExecutionSegmentVO;
@@ -135,7 +138,7 @@ type DetailsProps = Owner & {
   run: (form: DayForm) => void;
 };
 
-export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run }: DetailsProps) {
+export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh }: DetailsProps) {
   const execution = item?.execution ?? activity!;
   const version = execution.version;
   const actions: readonly (DayPlanItemVO['allowedActions'][number] | UnplannedActivityVO['allowedActions'][number])[] =
@@ -146,6 +149,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const ownerName = item?.title ?? activity!.name;
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
+  const [completion, setCompletion] = useState<TaskCompletionAction>();
   const [canEditNote, canAddSegment] = [actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT')), actions.includes('ADD_SEGMENT')];
 
   function editNote() {
@@ -259,6 +263,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
 
   function changeStatus(next: ExecutionStatus) {
     if (next === status) return;
+    if (next === 'COMPLETED' && item?.task && item.allowedActions.includes('COMPLETE_WITH_TASK')) {
+      setCompletion({ taskId: item.task.taskId, taskName: item.task.name, plan: {
+        itemId: id, version, stopRunningSegmentId: activeRunning?.segmentId,
+      } });
+      return;
+    }
     const needsStop = activeRunning && (next === 'COMPLETED' || next === 'INCOMPLETE');
     const form: DayForm = {
       title: needsStop ? '停止计时并更新执行状态' : '更新执行状态',
@@ -272,6 +282,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   }
 
   return <>
+    {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
     <section className="day-detail-section stack" aria-label="执行概况">
       <h3>执行概况</h3>
       {item && status && <label className="day-row">执行状态
@@ -282,6 +293,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </label>}
       {activity?.task && <p className="day-panel-note">关联任务
         <Link className="day-task-link" to="/tasks/$taskId" params={{ taskId: activity.task.taskId }}> {activity.task.name}</Link>
+        {activity.allowedActions.includes('COMPLETE_TASK') && <button type="button" className="day-link"
+          disabled={commandsDisabled} onClick={() => setCompletion({
+            taskId: activity.task!.taskId, taskName: activity.task!.name,
+          })}>确认任务完成</button>}
       </p>}
       <div className="day-actual-summary">
         <span className="day-panel-note">实际耗时</span>
