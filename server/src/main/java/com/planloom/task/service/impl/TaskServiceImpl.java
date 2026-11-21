@@ -1,5 +1,22 @@
 package com.planloom.task.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.planloom.common.exception.FieldError;
+import com.planloom.common.exception.FieldValue;
+import com.planloom.common.exception.FieldValue.DependencyValue;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.RefTargetType;
+import com.planloom.common.exception.VersionConflict;
+import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.task.model.dto.UpdateTaskDTO;
+import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
+import com.planloom.task.model.enums.TaskAction;
+import com.planloom.task.model.enums.TaskField;
+import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.audit.service.FieldEdits;
+import java.util.Comparator;
+import org.openapitools.jackson.nullable.JsonNullable;
+
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
@@ -159,6 +176,285 @@ public class TaskServiceImpl implements TaskService {
         return queries.list(query);
     }
 
+    @Override
+    public TaskDetailVO detail(long id, boolean mcp) {
+        return queries.detail(id, mcp);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public TaskVO update(long id, UpdateTaskDTO request, String key) {
+        return edit(id, request.details(), request, key);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request, String key) {
+        return edit(id, request, null, key);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp) {
+        String operationName = switch (action) {
+            case PAUSE -> "pauseTask";
+            case RESUME -> "resumeTask";
+            case CANCEL -> "cancelTask";
+            case RESTORE -> "restoreTask";
+            default -> throw new IllegalArgumentException("不支持的任务状态动作");
+        };
+        Instant now = clock.instant();
+        LocalDate today = businessDays.currentDate(now);
+        Replay<TaskVO> replay = audit.replay(key, operationName, mcp, request, id,
+            saved -> queries.view(saved.resourceId(), today, mcp));
+        if (replay != null) {
+            return replay.body();
+        }
+        Task task = requireTask(id);
+        TaskStatus next = task.archivedAt() == null ? action.transitionFrom(task.status()) : null;
+        if (next == null) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
+                "当前状态不允许此操作");
+        }
+        if (request.baseVersion() != task.version()) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "任务已更新，请刷新后重试",
+                problem -> problem.setVersionConflict(
+                    new VersionConflict(task.version(), VersionConflict.OperationEnum.MODIFY, List.of())));
+        }
+        long version = task.version() + 1;
+        long operation = audit.operation(operationName, mcp, now);
+        tasks.update(Wrappers.<Task>update().eq("id", id).set("status", next.name())
+            .set("version", version).set("updated_at", now.toEpochMilli()));
+        audit.revision(operation, TASK, id, version, "status", task.status(), next);
+        audit.record(key, operationName, mcp, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
+        return queries.view(id, today, mcp);
+    }
+
+    private TaskVO edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations, String key) {
+        boolean mcp = relations != null;
+        String operationName = mcp ? "updateTask" : "updateTaskDetails";
+        Object request = mcp ? relations : input;
+        Instant now = clock.instant();
+        LocalDate today = businessDays.currentDate(now);
+        Replay<TaskVO> replay = audit.replay(key, operationName, mcp, request, id,
+            saved -> queries.view(saved.resourceId(), today, mcp));
+        if (replay != null) {
+            return replay.body();
+        }
+        Task task = requireTask(id);
+        if (task.archivedAt() != null) {
+            throw locked("status");
+        }
+        FieldEdits edits = new FieldEdits();
+        UpdateWrapper<Task> fields = editDetails(input, task, edits);
+        RelationEdits graphEdits = relations == null ? null : editRelations(relations, task, edits);
+        edits.check(audit, TASK, id, task.version(), input.baseVersion());
+
+        long operation = audit.operation(operationName, mcp, now);
+        if (edits.changed()) {
+            long version = task.version() + 1;
+            if (graphEdits != null) {
+                applyRelations(task, graphEdits, edits, now.toEpochMilli());
+            }
+            tasks.update(fields.eq("id", id).set("version", version).set("updated_at", now.toEpochMilli()));
+            edits.revise(audit, operation, TASK, id, version);
+        }
+        audit.record(key, operationName, mcp, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
+        return queries.view(id, today, mcp);
+    }
+
+    private UpdateWrapper<Task> editDetails(UpdateTaskDetailsDTO input, Task task, FieldEdits edits) {
+        String name = edits.submit(TaskField.NAME.getEditName(), task.name(), input.name());
+        String description =
+            edits.submitNullable(TaskField.DESCRIPTION.getEditName(), task.description(), input.description());
+        Long activityTagId = task.activityTagId();
+        if (input.activityTagId() != null) {
+            long proposed = id(input.activityTagId(), ProblemCode.ACTIVITY_TAG_UNAVAILABLE);
+            validateActivityTags(Set.of(proposed));
+            activityTagId = edits.submitNullable(TaskField.ACTIVITY_TAG.getEditName(), task.activityTagId(),
+                JsonNullable.of(proposed),
+                value -> FieldValue.reference(tagReference(value)), Object::toString);
+        }
+        Priority priority = edits.submit(TaskField.PRIORITY.getEditName(), task.priority(), input.priority());
+        LocalDate dueDate = edits.submitNullable(TaskField.DUE_DATE.getEditName(), task.dueDate(), input.dueDate());
+        Integer estimate = edits.submitNullable(TaskField.ESTIMATED_MINUTES.getEditName(), task.estimatedMinutes(),
+            input.estimatedMinutes());
+        String criteria =
+            edits.submitNullable(TaskField.COMPLETION_CRITERIA.getEditName(), task.completionCriteria(),
+                input.completionCriteria());
+        String scope = edits.submitNullable(TaskField.EXECUTION_SCOPE.getEditName(), task.executionScope(),
+            input.executionScope());
+        String materials = edits.submitNullable(TaskField.MATERIALS.getEditName(), task.materials(), input.materials());
+        String steps = edits.submitNullable(TaskField.STEPS.getEditName(), task.steps(), input.steps());
+        boolean needsReview =
+            edits.submit(TaskField.NEEDS_REVIEW.getEditName(), task.needsReview(), input.needsReview());
+        for (TaskField field : TaskField.lockedAt(task.status())) {
+            if (edits.changed(field.getEditName())) {
+                throw locked(field.getEditName());
+            }
+        }
+        return Wrappers.<Task>update().set("name", name).set("description", description)
+            .set("activity_tag_id", activityTagId).set("priority", priority.name()).set("due_date", dueDate)
+            .set("estimated_minutes", estimate).set("completion_criteria", criteria).set("execution_scope", scope)
+            .set("materials", materials).set("steps", steps).set("needs_review", needsReview);
+    }
+
+    private RelationEdits editRelations(UpdateTaskDTO request, Task task, FieldEdits edits) {
+        Long parent = task.parentId();
+        List<TaskGoalLink> cleared = List.of();
+        if (present(request.parentTaskId())) {
+            Long proposed = refId(request.parentTaskId().get());
+            if (proposed != null && tasks.selectById(proposed) == null) {
+                throw invalid(ProblemCode.REFERENCE_INVALID, "父任务不存在");
+            }
+            parent = edits.submitNullable("parent", parent, JsonNullable.of(proposed),
+                value -> FieldValue.reference(taskReference(value)), Object::toString);
+            if (parent != null && task.parentId() == null) {
+                cleared = rootLinks(task.id());
+                if (!cleared.isEmpty() && !Boolean.TRUE.equals(request.clearOwnAttributions())) {
+                    throw invalid(ProblemCode.ATTRIBUTION_INVALID, "设置父任务前必须明确清除自身归属");
+                }
+                if (!cleared.isEmpty()) {
+                    List<TaskAttributionDTO> previous =
+                        cleared.stream().map(TaskServiceImpl::attributionValue).toList();
+                    edits.submitNullable("attributions", previous, JsonNullable.of(List.<TaskAttributionDTO>of()),
+                        value -> FieldValue.references(value.stream()
+                            .map(item -> new PreviewRefVO(RefTargetType.GOAL, item.goalId(), null, false)).toList()));
+                }
+            }
+        }
+        List<TaskDependency> oldEdges = request.dependencies() == null ? List.of() : tasks.dependencies(task.id());
+        List<TaskDependencyDTO> nextEdges = request.dependencies() == null ? List.of()
+            : editDependencies(request.dependencies(), oldEdges, edits);
+        return new RelationEdits(parent, cleared, oldEdges, nextEdges);
+    }
+
+    private List<TaskDependencyDTO> editDependencies(List<TaskDependencyDTO> submitted, List<TaskDependency> oldEdges,
+        FieldEdits edits) {
+        Set<Long> targets = new HashSet<>();
+        List<TaskDependencyDTO> normalized = submitted.stream().map(edge -> {
+            long target = id(edge.dependsOnTaskId(), ProblemCode.REFERENCE_INVALID);
+            if (!targets.add(target)) {
+                throw invalid(ProblemCode.REFERENCE_INVALID, "同一任务不可重复指定依赖目标");
+            }
+            return new TaskDependencyDTO(Long.toString(target), edge.unmetReason());
+        }).sorted(Comparator.comparingLong(edge -> Long.parseLong(edge.dependsOnTaskId()))).toList();
+        if (!targets.isEmpty() && tasks.countReferences(targets.toString()) != targets.size()) {
+            throw invalid(ProblemCode.REFERENCE_INVALID, "依赖任务不存在");
+        }
+        List<TaskDependencyDTO> previous = oldEdges.stream()
+            .map(edge -> new TaskDependencyDTO(Long.toString(edge.dependsOnTaskId()), edge.unmetReason())).toList();
+        return edits.submitNullable("dependencies", previous, JsonNullable.of(normalized),
+            value -> FieldValue.dependencies(value.stream().map(edge -> new DependencyValue(
+                taskReference(Long.parseLong(edge.dependsOnTaskId())), edge.unmetReason())).toList()));
+    }
+
+    private void applyRelations(Task task, RelationEdits changes, FieldEdits edits, long time) {
+        long id = task.id();
+        List<ParentChange> parents = edits.changed("parent")
+            ? List.of(new ParentChange(id, changes.parent())) : List.of();
+        boolean replace = edits.changed("dependencies");
+        Map<Long, TaskDependency> oldEdges = changes.oldEdges().stream()
+            .collect(Collectors.toMap(TaskDependency::dependsOnTaskId, Function.identity()));
+        List<TaskDependency> edges = replace
+            ? changes.nextEdges().stream()
+                .map(edge -> dependency(id, edge, oldEdges.get(Long.parseLong(edge.dependsOnTaskId())), time)).toList()
+            : List.of();
+        graph.apply(parents, edges, replace ? Set.of(id) : Set.of());
+        if (!parents.isEmpty()) {
+            changes.cleared().forEach(link -> links.deleteById(link.id()));
+            long root = tasks.ancestors(id).getLast().id();
+            updatePeriods(tasks.subtree(id), rootLinks(root), time);
+        }
+    }
+
+    private static TaskDependency dependency(long source, TaskDependencyDTO edge, TaskDependency previous, long time) {
+        if (previous != null && Objects.equals(previous.unmetReason(), edge.unmetReason())) {
+            return previous;
+        }
+        Long recordedAt = edge.unmetReason() == null ? null : Long.valueOf(time);
+        return new TaskDependency(source, Long.parseLong(edge.dependsOnTaskId()), edge.unmetReason(), recordedAt,
+            previous == null ? time : previous.createdAt());
+    }
+
+    private void updatePeriods(List<Task> subtree, List<TaskGoalLink> currentLinks, long time) {
+        Set<Long> taskIds = subtree.stream().map(Task::id).collect(Collectors.toSet());
+        Set<Long> goalIds = currentLinks.stream().map(TaskGoalLink::goalId).collect(Collectors.toSet());
+        Map<Long, List<TaskGoalPeriod>> openByTask = periods.selectList(Wrappers.<TaskGoalPeriod>query()
+            .in("task_id", taskIds).isNull("valid_to_at")).stream()
+            .collect(Collectors.groupingBy(TaskGoalPeriod::taskId));
+        for (long taskId : taskIds) {
+            Set<Long> retained = new HashSet<>();
+            for (TaskGoalPeriod period : openByTask.getOrDefault(taskId, List.of())) {
+                if (goalIds.contains(period.goalId())) {
+                    retained.add(period.goalId());
+                } else if (period.validFromAt() == time) {
+                    periods.deleteById(period.id());
+                } else {
+                    periods.update(Wrappers.<TaskGoalPeriod>update().eq("id", period.id()).set("valid_to_at", time));
+                }
+            }
+            for (long goalId : goalIds) {
+                if (!retained.contains(goalId)) {
+                    periods.insert(new TaskGoalPeriod(nextId(taskId), taskId, goalId, time, null));
+                }
+            }
+        }
+    }
+
+    private List<TaskGoalLink> rootLinks(long id) {
+        return links.selectList(Wrappers.<TaskGoalLink>query().eq("task_id", id).orderByAsc("id"));
+    }
+
+    private static TaskAttributionDTO attributionValue(TaskGoalLink link) {
+        return new TaskAttributionDTO(Long.toString(link.goalId()), idText(link.phaseId()), idText(link.milestoneId()));
+    }
+
+    private static String idText(Long id) {
+        return id == null ? null : id.toString();
+    }
+
+    private static boolean present(JsonNullable<?> value) {
+        return value != null && value.isPresent();
+    }
+
+    private PreviewRefVO taskReference(long id) {
+        Task task = tasks.selectById(id);
+        return new PreviewRefVO(RefTargetType.TASK, Long.toString(id), task == null ? null : task.name(), task == null);
+    }
+
+    private PreviewRefVO tagReference(long id) {
+        return new PreviewRefVO(RefTargetType.ACTIVITY_TAG, Long.toString(id),
+            schedule.tagRef(Long.toString(id)).name(),
+            false);
+    }
+
+    private Task requireTask(long id) {
+        Task task = tasks.selectById(id);
+        if (task == null) {
+            if (tasks.wasDeleted(id)) {
+                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已永久删除");
+            }
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        return task;
+    }
+
+    private static BusinessException locked(String field) {
+        return new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "当前任务状态已锁定该字段",
+            problem -> problem.setFieldErrors(List.of(new FieldError(field, "字段已锁定"))));
+    }
+
+    /**
+     * 已规范化的任务关系变更。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    private record RelationEdits(Long parent, List<TaskGoalLink> cleared, List<TaskDependency> oldEdges,
+        List<TaskDependencyDTO> nextEdges) {
+    }
+
     private TaskVO createOne(CreateTaskDTO task, Object request, String key, String operationId, boolean mcp) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
@@ -241,17 +537,18 @@ public class TaskServiceImpl implements TaskService {
     private void auditInitialFields(NestedTask nested, long operation) {
         long id = nested.taskId();
         CreateTaskDTO task = nested.request();
-        initial(operation, id, "name", task.name());
-        initial(operation, id, "description", task.description());
-        initial(operation, id, "activityTag", task.activityTagId());
-        initial(operation, id, "priority", Objects.requireNonNullElse(task.priority(), Priority.MEDIUM));
-        initial(operation, id, "dueDate", task.dueDate());
-        initial(operation, id, "estimatedMinutes", task.estimatedMinutes());
-        initial(operation, id, "completionCriteria", task.completionCriteria());
-        initial(operation, id, "executionScope", task.executionScope());
-        initial(operation, id, "materials", task.materials());
-        initial(operation, id, "steps", task.steps());
-        initial(operation, id, "needsReview", task.needsReview());
+        initial(operation, id, TaskField.NAME.getEditName(), task.name());
+        initial(operation, id, TaskField.DESCRIPTION.getEditName(), task.description());
+        initial(operation, id, TaskField.ACTIVITY_TAG.getEditName(), task.activityTagId());
+        initial(operation, id, TaskField.PRIORITY.getEditName(),
+            Objects.requireNonNullElse(task.priority(), Priority.MEDIUM));
+        initial(operation, id, TaskField.DUE_DATE.getEditName(), task.dueDate());
+        initial(operation, id, TaskField.ESTIMATED_MINUTES.getEditName(), task.estimatedMinutes());
+        initial(operation, id, TaskField.COMPLETION_CRITERIA.getEditName(), task.completionCriteria());
+        initial(operation, id, TaskField.EXECUTION_SCOPE.getEditName(), task.executionScope());
+        initial(operation, id, TaskField.MATERIALS.getEditName(), task.materials());
+        initial(operation, id, TaskField.STEPS.getEditName(), task.steps());
+        initial(operation, id, TaskField.NEEDS_REVIEW.getEditName(), task.needsReview());
         initial(operation, id, "status", TaskStatus.TODO);
         initial(operation, id, "parent", task.parentTaskId());
         if (!task.dependencies().isEmpty()) {

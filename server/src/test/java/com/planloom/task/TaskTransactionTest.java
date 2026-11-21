@@ -52,6 +52,7 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 /**
  * 通过真实 Flyway SQLite、MockMvc 与生产事务观察任务图的原子写入和聚合读取。
@@ -221,6 +222,50 @@ class TaskTransactionTest {
             assertThat("并发锁交错 " + collisions.get() + "，后提交 " + outcome + "，最终依赖 " + directions)
                 .isEqualTo("并发锁交错 1，后提交 GRAPH_INVALID/CYCLE，最终依赖 [A → B]");
         }
+    }
+
+    @Test
+    void detailUsesOneReadViewAsRelationshipsGrow() throws Exception {
+        JsonNode mappings = data(send(create("detail-read", """
+            {"name":"详情目标","tasks":[
+              {"clientRef":"root","name":"聚合任务","attribution":{}},
+              {"clientRef":"child","name":"最初子任务","parentRef":"root"},
+              {"clientRef":"pre","name":"最初前置任务"}]}
+            """))).path("idMappings");
+        String rootId = mappings.path(0).path("id").asString();
+        String pre = mappings.path(2).path("id").asString();
+        send(write(post(TASKS), "first-successor", """
+            {"name":"最初后续任务","dependencies":[{"dependsOnTaskId":"%s"}]}
+            """.formatted(rootId)));
+        send(write(patch(TASKS + "/" + rootId), "first-predecessor", """
+            {"baseVersion":0,"dependencies":[{"dependsOnTaskId":"%s"}]}
+            """.formatted(pre)));
+        String small = measureDetail(rootId);
+        ArrayNode candidates = json.createArrayNode();
+        for (int index = 0; index < BATCH_SIZE; index++) {
+            candidates.addObject().put("clientRef", "detail-child-" + index).put("name", "更多子任务 " + index)
+                .put("parentTaskId", rootId).putArray("dependencies").addObject().put("taskId", pre);
+            candidates.addObject().put("clientRef", "detail-after-" + index).put("name", "更多后续任务 " + index)
+                .putArray("dependencies").addObject().put("taskId", rootId);
+        }
+        ObjectNode batch = json.createObjectNode().put("name", "更多关系");
+        batch.set("tasks", candidates);
+        send(create("more-detail-relations", json.writeValueAsString(batch)));
+        String large = measureDetail(rootId);
+
+        assertThat("小聚合 " + small + "\n大聚合 " + large + "\n").isEqualTo("""
+            小聚合 1/1/1，查询 11，连接 1，[DEFERRED/false/true]
+            大聚合 25/1/25，查询 11，连接 1，[DEFERRED/false/true]
+            """);
+    }
+
+    private String measureDetail(String id) throws Exception {
+        Set<String> modes = new LinkedHashSet<>();
+        Sample<MvcResult> read = sql.measure(() -> send(get(TASKS + "/" + id)), statement -> true,
+            statement -> modes.add(mode(statement)));
+        JsonNode detail = data(read.response());
+        return detail.path("subtasks").size() + "/" + detail.path("predecessors").size() + "/"
+            + detail.path("successors").size() + "，查询 " + read.statements() + "，连接 " + read.connections() + "，" + modes;
     }
 
     private String measureList(String value) throws Exception {

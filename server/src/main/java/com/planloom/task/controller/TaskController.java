@@ -4,20 +4,27 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
+import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.config.McpTool;
+import com.planloom.config.SecurityConfig;
 import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
 import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.task.model.dto.CreateIndependentTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
+import com.planloom.task.model.dto.UpdateTaskDTO;
+import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
+import com.planloom.task.model.enums.TaskAction;
 import com.planloom.task.model.enums.StartedFilter;
 import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.enums.TaskStatusFilter;
+import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.task.service.TaskService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
@@ -31,6 +38,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -134,6 +143,147 @@ public class TaskController {
             enumValue(query, "started", StartedFilter.class, null), Boolean.TRUE.equals(flag(query, "includeArchived")),
             flag(query, "schedulable"), enumValue(query, "sort", TaskSort.class, TaskSort.DUE_DATE));
         return Result.success(tasks.list(filters));
+    }
+
+    /**
+     * 聚合读取任务详情。
+     *
+     * @param taskId 任务标识
+     * @param request 当前 HTTP 请求
+     * @return 任务及其关系和操作状态
+     * @throws BusinessException 任务不存在
+     */
+    @McpTool("get_task_detail")
+    @Operation(summary = "读取任务详情页聚合数据")
+    @GetMapping("/tasks/{taskId}")
+    public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId, HttpServletRequest request) {
+        return Result.success(tasks.detail(taskId(taskId), SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * 修改任务属性与结构。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 待合并的属性和结构
+     * @return 写入后的任务
+     * @throws BusinessException 字段冲突或图不合法
+     */
+    @McpTool(value = "update_task", mcpOnly = true)
+    @Operation(summary = "修改任务（属性、父子与依赖）")
+    @PatchMapping("/tasks/{taskId}")
+    public Result<TaskVO> updateTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody UpdateTaskDTO request) {
+        return Result.success(tasks.update(taskId(taskId), request, key));
+    }
+
+    /**
+     * 修改 Web 可编辑的任务属性与执行详情。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 待合并的属性
+     * @return 写入后的任务
+     * @throws BusinessException 字段冲突或已锁定
+     */
+    @Operation(summary = "修改任务属性与执行详情")
+    @PatchMapping("/tasks/{taskId}/details")
+    public Result<TaskVO> updateTaskDetails(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody UpdateTaskDetailsDTO request) {
+        return Result.success(tasks.updateDetails(taskId(taskId), request, key));
+    }
+
+    /**
+     * 暂停任务。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param input 版本依据
+     * @param request 当前 HTTP 请求
+     * @return 写入后的任务
+     * @throws BusinessException 状态转换或版本不合法
+     */
+    @McpTool("pause_task")
+    @Operation(summary = "暂停任务")
+    @PostMapping("/tasks/{taskId}/pause")
+    public Result<TaskVO> pauseTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE, input, key,
+            SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * 恢复暂停的任务。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param input 版本依据
+     * @param request 当前 HTTP 请求
+     * @return 写入后的任务
+     * @throws BusinessException 状态转换或版本不合法
+     */
+    @McpTool("resume_task")
+    @Operation(summary = "恢复任务")
+    @PostMapping("/tasks/{taskId}/resume")
+    public Result<TaskVO> resumeTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.RESUME, input, key,
+            SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * 取消任务。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param input 版本依据
+     * @param request 当前 HTTP 请求
+     * @return 写入后的任务
+     * @throws BusinessException 状态转换或版本不合法
+     */
+    @McpTool("cancel_task")
+    @Operation(summary = "取消任务")
+    @PostMapping("/tasks/{taskId}/cancel")
+    public Result<TaskVO> cancelTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.CANCEL, input, key,
+            SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * 将已取消任务恢复为待办。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param input 版本依据
+     * @param request 当前 HTTP 请求
+     * @return 写入后的任务
+     * @throws BusinessException 状态转换或版本不合法
+     */
+    @McpTool("restore_task")
+    @Operation(summary = "从已取消恢复任务")
+    @PostMapping("/tasks/{taskId}/restore")
+    public Result<TaskVO> restoreTask(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input, key,
+            SecurityConfig.isMcp(request)));
+    }
+
+    private static long taskId(String value) {
+        try {
+            if (ID_PATTERN.matcher(value).matches()) {
+                return Long.parseLong(value);
+            }
+        } catch (NumberFormatException error) {
+            throw invalid("taskId");
+        }
+        throw invalid("taskId");
     }
 
     private static Set<TaskStatus> statuses(MultiValueMap<String, String> query) {

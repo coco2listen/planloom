@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
-import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch } from '../types/task';
+import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskDetail, type TaskTransition, type TaskView } from '../types/task';
 
 function option<T extends string>(value: unknown, options: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(options, value) ? value as T : undefined;
@@ -59,5 +59,44 @@ export function useListTasks(search: TaskSearch, enabled = true) {
 export async function createIndependentTask(values: IndependentTaskInput, headers: HeadersInit) {
   return (await request<{ taskId: string; name: string }>('/api/tasks/independent', {
     method: 'POST', json: values, headers,
+  })).data.data;
+}
+
+export const taskDetailKey = (taskId: string) => ['tasks', 'detail', taskId] as const;
+
+export function useTaskDetail(taskId: string) {
+  return useQuery({
+    queryKey: taskDetailKey(taskId),
+    queryFn: ({ signal }) => request<TaskDetail>('/api/tasks/' + taskId, { signal }).then(result => result.data.data),
+    refetchInterval: 60_000,
+  });
+}
+
+export const taskDetailsSchema = z.object({
+  baseVersion: z.number().int().nonnegative(),
+  name: z.string().min(1).max(200).optional(),
+  activityTagId: z.string().regex(/^\d{1,19}$/).optional(),
+  priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional(),
+  dueDate: z.iso.date().nullable().optional(),
+  estimatedMinutes: z.number().int().min(1).max(2_147_483_647).nullable().optional(),
+  description: z.string().max(4000).nullable().optional(),
+  completionCriteria: z.string().max(4000).nullable().optional(),
+  executionScope: z.string().max(4000).nullable().optional(),
+  materials: z.string().max(4000).nullable().optional(),
+  steps: z.string().max(4000).nullable().optional(),
+  needsReview: z.boolean().optional(),
+});
+
+export type TaskDetailsInput = z.infer<typeof taskDetailsSchema>;
+
+export async function updateTaskDetails(taskId: string, input: TaskDetailsInput, headers: HeadersInit) {
+  return (await request<TaskView>('/api/tasks/' + taskId + '/details', {
+    method: 'PATCH', json: taskDetailsSchema.parse(input), headers,
+  })).data.data;
+}
+
+export async function transitionTask(taskId: string, action: TaskTransition, baseVersion: number, headers: HeadersInit) {
+  return (await request<TaskView>('/api/tasks/' + taskId + '/' + action.toLowerCase(), {
+    method: 'POST', json: { baseVersion }, headers,
   })).data.data;
 }
