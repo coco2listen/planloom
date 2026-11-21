@@ -11,6 +11,8 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.vo.GoalHistoryEntryVO;
 import com.planloom.goal.model.vo.GoalHistoryEntryVO.FieldChangeVO;
+import com.planloom.goal.model.vo.GoalHistoryEntryVO.HistoryProposalVO;
+import com.planloom.goal.model.vo.GoalHistoryEntryVO.HistoryViaPendingChangeVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -70,8 +72,14 @@ public class GoalHistoryConverter {
         };
         PreviewRefVO main = rows.stream().map(row -> subjects.get(row.entityId()))
             .filter(ref -> ref.type() == type).findFirst().orElse(goal);
+        HistoryProposalVO proposal = first.proposalStatus() == null ? null : new HistoryProposalVO(
+            first.pendingId().toString(), first.changeType(), first.proposalStatus(),
+            first.resolvedAt() == null ? null : Instant.ofEpochMilli(first.resolvedAt()));
+        HistoryViaPendingChangeVO via = first.proposedAt() == null ? null : new HistoryViaPendingChangeVO(
+            first.pendingId().toString(), first.changeType(), Instant.ofEpochMilli(first.proposedAt()),
+            first.proposedChannel(), first.proposedLabel());
         List<FieldChangeVO> changes = rows.stream()
-            .filter(row -> HistoryField.byStorageName(row.field()) != null)
+            .filter(row -> row.field() != null && HistoryField.byStorageName(row.field()) != null)
             .sorted(Comparator.comparing(HistoryRow::entityType).thenComparingLong(HistoryRow::entityId)
                 .thenComparing(row -> HistoryField.byStorageName(row.field())))
             .map(row -> {
@@ -80,7 +88,7 @@ public class GoalHistoryConverter {
                     value(field, row.oldValue(), subjects), value(field, row.newValue(), subjects), false);
             }).toList();
         return new GoalHistoryEntryVO(Long.toString(first.operationId()), Instant.ofEpochMilli(first.occurredAt()),
-            first.channel(), first.clientLabel(), first.operationType(), main, changes, null, null, null, null);
+            first.channel(), first.clientLabel(), first.operationType(), main, changes, via, proposal, null, null);
     }
 
     private FieldValue value(HistoryField field, String stored, Map<Long, PreviewRefVO> subjects) {

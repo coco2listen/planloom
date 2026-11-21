@@ -26,6 +26,7 @@ import com.planloom.goal.model.vo.OutcomeConditionVO;
 import com.planloom.goal.model.vo.OutcomeConditionVO.EvidenceInvalidReason;
 import com.planloom.goal.model.vo.OutcomeConditionVO.OutcomeEvidenceVO;
 import com.planloom.goal.model.vo.PhaseVO;
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -62,7 +63,7 @@ public class GoalReadConverter {
     public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, List<Phase> phases,
         List<PhasePrecedence> edges, List<Milestone> milestones, List<ConditionRow> conditions,
         List<EvidenceTaskRow> evidenceTasks, GoalStatsRow stats,
-        List<MilestoneTaskCount> taskCounts, List<HistoryRow> history) {
+        List<MilestoneTaskCount> taskCounts, List<HistoryRow> history, List<PendingChangeVO> pendingChanges) {
 
         Map<Long, List<String>> predecessor =
             edges.stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
@@ -114,7 +115,7 @@ public class GoalReadConverter {
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
             stats.monthInvestment(),
             YearMonth.from(today));
-        return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), List.of(), phaseViews, milestoneViews,
+        return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), pendingChanges, phaseViews, milestoneViews,
             progress, historyViews.recent(goal, phases, milestones, history));
     }
 

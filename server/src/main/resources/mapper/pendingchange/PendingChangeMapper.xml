@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.pendingchange.mapper.PendingChangeMapper">
+  <sql id="columns">
+    id, target_type, target_id, change_type, payload, preview, bound_versions, ai_note, status,
+    invalid_reason, reject_reason, supersedes_id, proposed_operation_id, resolved_operation_id, resolved_at, created_at
+  </sql>
+  <insert id="insert">
+    INSERT INTO pending_change (<include refid="columns"/>) VALUES (
+      #{id}, #{targetType}, #{targetId}, #{changeType}, #{payload}, #{preview}, #{boundVersions}, #{aiNote}, #{status},
+      #{invalidReason}, #{rejectReason}, #{supersedesId}, #{proposedOperationId}, #{resolvedOperationId},
+      #{resolvedAt}, #{createdAt})
+  </insert>
+  <select id="find" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change WHERE id = #{id}
+  </select>
+  <select id="pending" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    WHERE target_type = #{type} AND target_id = #{id} AND status = 'PENDING'
+  </select>
+  <update id="resolve">
+    UPDATE pending_change SET target_id = #{targetId}, status = #{status},
+      invalid_reason = CASE WHEN #{status} = 'INVALIDATED' THEN #{reason} END,
+      reject_reason = CASE WHEN #{status} = 'REJECTED' THEN #{reason} END,
+      resolved_operation_id = #{operation}, resolved_at = #{time}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
+  <sql id="goalScope">
+    ((target_type = 'GOAL' AND target_id = #{${goalId}})
+      OR (target_type = 'MILESTONE' AND target_id IN (SELECT id FROM milestone WHERE goal_id = #{${goalId}}))
+      OR (target_type = 'MILESTONE' AND target_id IN (
+        SELECT entity_id FROM deletion_record WHERE entity_type = 'MILESTONE' AND field_name IS NULL
+          AND owner_entity_type = 'GOAL' AND owner_entity_id = #{${goalId}})))
+  </sql>
+  <sql id="filters">
+    WHERE status IN
+    <foreach collection="filter.statuses" item="status" open="(" close=")" separator=",">#{status}</foreach>
+    <if test="filter.type != null">AND target_type = #{filter.type} AND target_id = #{filter.id}</if>
+    <if test="filter.goalId != null">
+      AND <include refid="goalScope"><property name="goalId" value="filter.goalId"/></include>
+    </if>
+  </sql>
+  <select id="page" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    <include refid="filters"/>
+    <if test="beforeTime != null">AND (created_at, id) &lt; (#{beforeTime}, #{beforeId})</if>
+    ORDER BY created_at DESC, id DESC LIMIT #{limit}
+  </select>
+  <select id="total" resultType="long">
+    SELECT count(*) FROM pending_change <include refid="filters"/>
+  </select>
+  <select id="forGoal" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    WHERE status = 'PENDING' AND <include refid="goalScope"><property name="goalId" value="goalId"/></include>
+    ORDER BY created_at DESC, id DESC
+  </select>
+  <select id="counts" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Counts">
+    SELECT count(*) FILTER (WHERE target_type IN ('GOAL', 'MILESTONE')),
+      count(*) FILTER (WHERE target_type = 'TASK'), count(*) FILTER (WHERE target_type = 'RULE')
+    FROM pending_change WHERE status = 'PENDING'
+  </select>
+  <select id="observe" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Observation">
+    SELECT p.id,
+      CASE p.target_type
+        WHEN 'GOAL' THEN g.name WHEN 'MILESTONE' THEN m.name
+        WHEN 'TASK' THEN t.name WHEN 'RULE' THEN r.body
+      END,
+      coalesce(CASE WHEN p.target_type = 'GOAL' THEN p.target_id END, m.goal_id,
+        CASE WHEN d.owner_entity_type = 'GOAL' THEN d.owner_entity_id END),
+      d.id IS NOT NULL,
+      (SELECT next.id FROM pending_change next WHERE next.supersedes_id = p.id),
+      p.status = 'PENDING' AND (
+        coalesce(g.status = 'CANCELLED', 0) OR coalesce(m.status = 'CANCELLED', 0) OR d.id IS NOT NULL OR EXISTS (
+          SELECT 1 FROM json_each(p.bound_versions) AS bound
+          WHERE bound.value IS NOT (
+            SELECT CASE substr(bound.key, 1, instr(bound.key, ':') - 1)
+              WHEN 'GOAL' THEN CASE WHEN p.change_type = 'PHASE_SWITCH' THEN (
+                SELECT coalesce(max(entity_version), 0) FROM field_revision
+                WHERE entity_type = 'GOAL' AND entity_id = bound_id AND field_name NOT IN ('status', 'archivedAt')
+              ) ELSE (SELECT version FROM goal WHERE id = bound_id) END
+              WHEN 'MILESTONE' THEN (SELECT version FROM milestone WHERE id = bound_id)
+              WHEN 'PHASE' THEN (SELECT version FROM phase WHERE id = bound_id)
+              WHEN 'TASK' THEN (SELECT version FROM task WHERE id = bound_id)
+              WHEN 'RULE' THEN (SELECT version FROM rule WHERE id = bound_id)
+              WHEN 'OUTCOME_CONDITION' THEN (SELECT version FROM outcome_condition WHERE id = bound_id)
+            END
+            FROM (SELECT CAST(substr(bound.key, instr(bound.key, ':') + 1) AS INTEGER) AS bound_id)
+          )
+        )
+      ),
+      g.status
+    FROM pending_change p
+    LEFT JOIN milestone m ON p.target_type = 'MILESTONE' AND m.id = p.target_id
+    LEFT JOIN goal g ON g.id = CASE WHEN p.target_type = 'GOAL' THEN p.target_id ELSE m.goal_id END
+    LEFT JOIN task t ON p.target_type = 'TASK' AND t.id = p.target_id
+    LEFT JOIN rule r ON p.target_type = 'RULE' AND r.id = p.target_id
+    LEFT JOIN deletion_record d ON d.entity_type = p.target_type AND d.entity_id = p.target_id AND d.field_name IS NULL
+    WHERE p.id IN (SELECT value FROM json_each(#{ids}))
+  </select>
+</mapper>

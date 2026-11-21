@@ -8,6 +8,7 @@ import com.planloom.goal.model.dto.UpdateMilestoneDTO;
 import com.planloom.goal.model.dto.UpdatePhaseDTO;
 import com.planloom.goal.model.vo.GoalUpdateResultVO;
 import com.planloom.goal.model.vo.MilestoneVO;
+import com.planloom.goal.model.vo.MilestoneWriteOutcomeVO;
 import com.planloom.goal.model.vo.PhaseVO;
 
 /**
@@ -76,7 +77,7 @@ public interface GoalEditService {
      * @param key 幂等键
      * @return 更新后的里程碑
      */
-    public MilestoneVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key);
+    public MilestoneWriteOutcomeVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key);
 
     /**
      * 经 Web 修改里程碑名称和说明。

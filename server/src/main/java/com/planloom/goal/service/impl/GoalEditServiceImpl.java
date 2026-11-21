@@ -29,10 +29,18 @@ import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.goal.model.vo.GoalImpactVO;
 import com.planloom.goal.model.vo.GoalUpdateResultVO;
 import com.planloom.goal.model.vo.MilestoneVO;
+import com.planloom.goal.model.vo.MilestoneWriteOutcomeVO;
 import com.planloom.goal.model.vo.PhaseVO;
 import com.planloom.goal.service.GoalEditService;
 import com.planloom.goal.service.GoalService;
 import com.planloom.goal.service.PhaseGraphService;
+import com.planloom.goal.service.GoalChangeSupport;
+import com.planloom.goal.service.MilestonePostponeExecutor;
+import com.planloom.goal.service.MilestonePostponeExecutor.Postpone;
+import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
+import com.planloom.pendingchange.model.enums.PendingChangeType;
+import com.planloom.pendingchange.service.PendingChangeService;
+import com.planloom.pendingchange.service.PendingChangeService.Proposal;
 import com.planloom.settings.service.BusinessDayService;
 import java.time.Clock;
 import java.time.Instant;
@@ -84,6 +92,8 @@ public class GoalEditServiceImpl implements GoalEditService {
     private final PhaseGraphService graphs;
     private final IdentifierGenerator identifiers;
     private final ObjectMapper json;
+    private final PendingChangeService pendingChanges;
+    private final MilestonePostponeExecutor postpones;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -257,7 +267,7 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MilestoneVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key) {
+    public MilestoneWriteOutcomeVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key) {
         UpdateInfoDTO info = new UpdateInfoDTO(input.baseVersion(), input.name(), input.description());
         return editMilestone(milestoneId, info, input, key);
     }
@@ -265,15 +275,19 @@ public class GoalEditServiceImpl implements GoalEditService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public MilestoneVO updateMilestoneInfo(long milestoneId, UpdateInfoDTO input, String key) {
-        return editMilestone(milestoneId, input, null, key);
+        return editMilestone(milestoneId, input, null, key).milestone();
     }
 
-    private MilestoneVO editMilestone(long id, UpdateInfoDTO input, UpdateMilestoneDTO mcpInput, String key) {
+    private MilestoneWriteOutcomeVO editMilestone(long id, UpdateInfoDTO input, UpdateMilestoneDTO mcpInput,
+        String key) {
         boolean mcp = mcpInput != null;
         String operationName = mcp ? "updateMilestone" : "updateMilestoneInfo";
         Object request = mcp ? mcpInput : input;
-        AuditService.Replay<MilestoneVO> replay = audit.replay(key, operationName, mcp, request, id,
-            record -> milestoneView(requireMilestone(record.resourceId()), mcp));
+        Instant now = clock.instant();
+        AuditService.Replay<MilestoneWriteOutcomeVO> replay = audit.replay(key, operationName, mcp, request, id,
+            record -> isPendingChange(record.resourceType())
+                ? MilestoneWriteOutcomeVO.pending(pendingChanges.get(record.resourceId(), mcp))
+                : MilestoneWriteOutcomeVO.applied(milestoneView(requireMilestone(record.resourceId()), mcp)));
         if (replay != null) {
             return replay.body();
         }
@@ -300,7 +314,13 @@ public class GoalEditServiceImpl implements GoalEditService {
                     "里程碑延期必须单独提交");
             }
             edits.check(audit, MILESTONE, id, milestone.version(), input.baseVersion());
-            throw routeChange(EXPECTED_DATE, "里程碑延期需要确认");
+            Postpone payload = new Postpone(date);
+            Long supersedes = mcpInput.supersedesPendingChangeId() == null ? null
+                : GoalChangeSupport.id(mcpInput.supersedesPendingChangeId());
+            Proposal proposal = new Proposal(PendingChangeType.MILESTONE_POSTPONE, PendingChangeTargetType.MILESTONE,
+                id, mcpInput.aiNote(), supersedes, operationName, key, mcpInput, id);
+            return MilestoneWriteOutcomeVO.pending(
+                pendingChanges.propose(proposal, payload, postpones.prepare(id, payload, now), now));
         }
         if (mcp) {
             requireNoProposalMetadata(mcpInput);
@@ -310,7 +330,6 @@ public class GoalEditServiceImpl implements GoalEditService {
         }
         edits.check(audit, MILESTONE, id, milestone.version(), input.baseVersion());
 
-        Instant now = clock.instant();
         long operation = audit.operation(operationName, mcp, now);
         if (edits.changed()) {
             long version = milestone.version() + 1;
@@ -323,7 +342,11 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.revise(audit, operation, MILESTONE, id, version);
         }
         audit.record(key, operationName, mcp, request, id, 200, MILESTONE, id, operation, now);
-        return milestoneView(milestone, mcp);
+        return MilestoneWriteOutcomeVO.applied(milestoneView(milestone, mcp));
+    }
+
+    private static boolean isPendingChange(String resourceType) {
+        return "PENDING_CHANGE".equals(resourceType);
     }
 
     private boolean canEditConditions(Milestone milestone) {

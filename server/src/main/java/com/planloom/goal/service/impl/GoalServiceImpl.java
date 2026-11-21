@@ -27,6 +27,7 @@ import com.planloom.goal.model.vo.IdMappingVO;
 import com.planloom.goal.service.GoalService;
 import com.planloom.goal.service.PhaseGraphService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.goal.model.dto.CreateGoalTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskAttributionDTO;
@@ -82,6 +83,7 @@ public class GoalServiceImpl implements GoalService {
     private final IdentifierGenerator identifiers;
     private final ObjectMapper json;
     private final Clock clock;
+    private final PendingChangeService pendingChanges;
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
@@ -194,7 +196,8 @@ public class GoalServiceImpl implements GoalService {
 
     @Override
     public GoalDetailVO detail(long id, boolean mcp) {
-        return detailAt(id, mcp, businessDays.today());
+        Instant now = clock.instant();
+        return detailAt(id, mcp, businessDays.currentDate(now));
     }
 
     @Override
@@ -232,11 +235,13 @@ public class GoalServiceImpl implements GoalService {
         List<GoalMapper.EvidenceTaskRow> evidenceTasks =
             mapper.evidenceTasks(conditions.stream().map(GoalMapper.ConditionRow::taskId)
                 .filter(Objects::nonNull).distinct().toList());
+        GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
-            milestones, conditions, evidenceTasks, stats(List.of(id), month).get(id),
+            milestones, conditions, evidenceTasks, aggregate,
             mapper.milestoneTaskCounts(id),
             mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
-                milestones.stream().map(Milestone::id).toList()));
+                milestones.stream().map(Milestone::id).toList()),
+            aggregate.pending() ? pendingChanges.forGoal(id, mcp) : List.of());
     }
 
     private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {

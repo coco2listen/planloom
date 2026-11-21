@@ -58,4 +58,12 @@ export const channelCases = [
   ['voidPlanItemNote', 'POST', '/api/plan-items/{planItemId}/execution/note/void', 'web'],
   ['voidUnplannedActivity', 'POST', '/api/unplanned-activities/{unplannedActivityId}/void', 'web'],
   ['voidUnplannedActivityNote', 'POST', '/api/unplanned-activities/{unplannedActivityId}/note/void', 'web'],
+  ['changeGoalRoute', 'POST', '/api/goals/{goalId}/route-changes', 'mcp'],
+  ['switchPhase', 'POST', '/api/goals/{goalId}/phase-switches', 'mcp'],
+  ['updateMilestone', 'PATCH', '/api/milestones/{milestoneId}', 'mcp'],
+  ['listPendingChanges', 'GET', '/api/pending-changes', 'shared'],
+  ['getPendingChange', 'GET', '/api/pending-changes/{pendingChangeId}', 'shared'],
+  ['confirmPendingChange', 'POST', '/api/pending-changes/{pendingChangeId}/confirm', 'web'],
+  ['rejectPendingChange', 'POST', '/api/pending-changes/{pendingChangeId}/reject', 'web'],
+  ['revalidatePendingChange', 'POST', '/api/pending-changes/{pendingChangeId}/revalidate', 'web'],
 ] as const
