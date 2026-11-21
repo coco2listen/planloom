@@ -1,0 +1,78 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { expect, test } from 'vitest';
+
+const cli = fileURLToPath(new URL('../dist/planloom.js', import.meta.url));
+const domain = 'gui/' + process.getuid();
+
+async function runProbe(kind) {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'planloom-' + kind + '-')));
+  const app = join(home, 'app');
+  const codex = join(home, 'codex');
+  await Promise.all([mkdir(app), mkdir(codex)]);
+  const service = createServer();
+  await new Promise(resolve => service.listen(0, '127.0.0.1', resolve));
+  const { port } = service.address();
+  await new Promise(resolve => service.close(resolve));
+  const label = 'com.planloom.test.' + createHash('sha256').update(app).digest('hex').slice(0, 16);
+  const target = domain + '/' + label;
+  const config = join(app, label + '.plist');
+  const launchctl = (...args) => execFileSync('/bin/launchctl', args, { encoding: 'utf8', timeout: 15_000 });
+  await writeFile(join(app, 'config.json'), JSON.stringify({ port }));
+  await writeFile(join(app, 'server.jar'), '');
+  const args = kind === 'start-timeout' ? [join(app, 'java'), '-jar', join(app, 'server.jar')]
+    : [process.execPath, join(app, 'service.mjs')];
+  await writeFile(args[0] === process.execPath ? args[1] : args[0], kind === 'start-timeout'
+    ? '#!/bin/sh\nif [ "$1" = "-version" ]; then echo \'openjdk version "25"\' >&2; exit 0; fi\nexec /bin/sleep 60\n'
+    : `import { createServer } from 'node:http';\nprocess.on('SIGTERM', () => {});\ncreateServer((_, res) => {
+      res.end(JSON.stringify({ data: {service:'planloom',pid:process.pid + ${kind === 'pid-mismatch' ? 1 : 0},status:'UP'} }));
+    }).listen(${port}, '127.0.0.1');\n`, { mode: 0o700 });
+  const plist = {
+    Label: label,
+    ProgramArguments: args,
+    RunAtLoad: false,
+    WorkingDirectory: app,
+  };
+  execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', config, '--', '-'], { input: JSON.stringify(plist) });
+  const run = command => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, command], {
+      env: { HOME: home, CODEX_HOME: codex, PLANLOOM_HOME: app, PATH: '/usr/bin:/bin:/usr/sbin:/sbin' },
+    });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', value => { output += value; });
+    child.once('error', reject);
+    child.once('close', status => resolve({ status, output: output.trim()
+      .replaceAll(app, '<应用目录>').replaceAll(String(port), '<端口>').replace(/PID \d+/gu, 'PID <pid>') }));
+  });
+  try {
+    if (kind === 'start-timeout') return await run('start');
+    launchctl('bootstrap', domain, config);
+    launchctl('kickstart', target);
+    for (let count = 0; count < 50; count++) {
+      if (await fetch('http://127.0.0.1:' + port + '/api/health').then(response => response.ok, () => false)) break;
+      await delay(100);
+    }
+    return { status: await run('status'), stop: await run('stop') };
+  } finally {
+    try {
+      if (launchctl('print', target).includes(config)) {
+        try { launchctl('kill', 'SIGKILL', target); } finally { launchctl('bootout', target); }
+      }
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  }
+}
+
+test('真实 launchd 作业中区分身份不符、启动超时及停止超时', async () => {
+  const probes = ['start-timeout', 'stop-timeout', 'pid-mismatch'];
+  const output = await Promise.all(probes.map(runProbe));
+  expect(Object.fromEntries(probes.map((probe, index) => [probe, output[index]]))).toMatchSnapshot();
+}, 55_000);

@@ -1,3 +1,4 @@
+import { useServiceUnavailable } from '../../settings/api/health';
 import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
@@ -41,6 +42,7 @@ function residueLabel(match: ResidualTextMatch) {
 export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) {
   const api = useRouteDeletion(goalId);
   const idempotency = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -85,7 +87,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
   }
 
   async function confirm() {
-    if (!preview?.result.deletable || sending) return;
+    if (disconnected || !preview?.result.deletable || sending) return;
     const { version, result } = preview;
     const basis = result.previewBasis;
     setSending(true);
@@ -98,6 +100,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
       idempotency.clear();
     } catch (failure) {
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(failure.problem.code)) {
+        idempotency.clear();
         setOutdated(true);
         await prepare();
       } else {
@@ -152,7 +155,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
           {blocked ? '知道了' : '取消'}
         </Button></DialogClose>
         {!preview && error !== undefined && <Button type="button" onClick={() => void prepare()}>重新预览</Button>}
-        {preview?.result.deletable && <Button type="button" variant="destructive" disabled={sending}
+        {preview?.result.deletable && <Button type="button" variant="destructive" disabled={disconnected || sending}
           onClick={() => void confirm()}>{sending ? '正在删除…' : '永久删除'}</Button>}
       </footer>
     </DialogContent>

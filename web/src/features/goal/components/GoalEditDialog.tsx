@@ -4,6 +4,8 @@ import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
+import { useServiceUnavailable } from '../../settings/api/health';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import type { Problem } from '../../../types/api';
@@ -79,7 +81,10 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
   const writing = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const idempotency = useIdempotencyKey();
-  const { save, refresh } = useSaveGoalEdit(goalId);
+  const disconnected = useServiceUnavailable();
+  const { save, refresh, readLatest } = useSaveGoalEdit(goalId);
+  const recovery = useWriteReadBack(readLatest);
+  const uncertain = isUncertainWrite(error);
   const fields = Object.keys(baseline) as Field[];
   const changed = fields.filter(field => draft[field] !== baseline[field]);
 
@@ -92,6 +97,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
     setRetryFields(undefined);
     setError(undefined);
     idempotency.clear();
+    recovery.clear();
   }
 
   function changeOpen(next: boolean) {
@@ -103,6 +109,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
 
   function resolve(field: Field, current: string, keepMine: boolean) {
     if (!conflict) return;
+    idempotency.clear();
     const nextBaseline = { ...baseline, [field]: current };
     const nextDraft = keepMine ? draft : { ...draft, [field]: current };
     setBaseline(nextBaseline);
@@ -121,7 +128,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (writing.current || conflict || !changed.length) return;
+    if (disconnected || recovery.required || writing.current || conflict || !changed.length) return;
     const payload = { baseVersion, ...Object.fromEntries(changed.map(field => [field, draft[field] || null])) };
     writing.current = true;
     setPending(true);
@@ -142,6 +149,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
         setRetryFields(changed);
       } else {
         setError(cause);
+        recovery.requireFor(cause);
       }
       if (cause instanceof ProblemError && cause.problem.status === 409) refresh();
     } finally {
@@ -161,7 +169,10 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
       <DialogTitle>{title}</DialogTitle>
       <form className="goal-edit-form" onSubmit={event => void submit(event)} aria-busy={pending}>
         <Feedback error={error} />
-        <fieldset disabled={pending}>
+        <Feedback error={recovery.error} />
+        {recovery.required && <Button type="button" variant="outline" disabled={recovery.reading}
+          onClick={() => void recovery.read()}>读取最新结果</Button>}
+        <fieldset disabled={pending || uncertain}>
           {fields.map(field => {
             const changedByOther = conflict?.fields.find(item => item.field === field);
             const current = fieldValue(changedByOther?.currentValue);
@@ -185,7 +196,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
         <footer>
           {changed.length > 0 && <small className="muted">有未保存的修改</small>}
           <Button type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>取消</Button>
-          <Button type="submit" disabled={pending || !changed.length || !!conflict}>{pending ? '正在保存…' : '保存'}</Button>
+          <Button type="submit" disabled={disconnected || recovery.required || pending || !changed.length || !!conflict}>{pending ? '正在保存…' : uncertain ? '按原请求重试' : '保存'}</Button>
         </footer>
       </form>
     </DialogContent>

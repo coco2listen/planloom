@@ -410,14 +410,16 @@ public class SetupServiceImpl implements SetupService {
 
     @Override
     public synchronized PlanningSpaceVO planningSpace() {
-        if (!routing.isReady() || workspace == null) {
+        String configuredWorkspace = environment.settings().workspace();
+        if (!routing.isReady() || configuredWorkspace == null) {
             throw conflict(ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
         }
+        Path location = Path.of(configuredWorkspace);
         return new PlanningSpaceVO(
             localPath(environment.home()),
-            cloud(workspace),
-            localPath(workspace.resolve(WorkspaceDatabase.DATABASE_NAME)),
-            localPath(workspace),
+            cloud(location),
+            localPath(location.resolve(WorkspaceDatabase.DATABASE_NAME)),
+            localPath(location),
             localPath(environment.logDirectory()),
             workspaceName);
     }
