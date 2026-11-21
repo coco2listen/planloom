@@ -1,3 +1,4 @@
+import { useServiceUnavailable } from '../../settings/api/health';
 import { CircleCheck, Info } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
@@ -65,6 +66,7 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
   const key = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
   const goals = useListGoals({ status: 'all', includeArchived: true, sort: 'NAME' });
   const scope = fromValid && toValid ? attributionScope.safeParse({
     ...draft, baseVersion: task.version, toGoalId: draft.toGoalId === 'none' ? null : draft.toGoalId,
@@ -82,7 +84,7 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || !preview.data || preview.isFetching || preview.isError || submitting.current) return;
+    if (disconnected || !scope || !preview.data || preview.isFetching || preview.isError || submitting.current) return;
     submitting.current = true;
     setSaving(true);
     setError(undefined);
@@ -129,7 +131,7 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
     <footer>
       {dirty && <small className="muted">有未保存的修改</small>}
       <button type="button" className="button-secondary" disabled={saving} onClick={close}>取消</button>
-      <button type="submit" className="button-primary" disabled={!scope || !preview.data || preview.isFetching || preview.isError || saving}>
+      <button type="submit" className="button-primary" disabled={disconnected || !scope || !preview.data || preview.isFetching || preview.isError || saving}>
         {saving ? '确认中…' : '确认更正'}
       </button>
     </footer>

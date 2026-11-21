@@ -3,6 +3,8 @@ import { ChevronDown, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Input } from '../../../components/ui/input';
 import { ProblemError } from '../../../lib/http';
+import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+import { useOnServiceRecovery } from '../../settings/api/health';
 import type { LocalPath } from '../../setup/types/setup';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
 import { installIntegrations, integrationDirectoryQueryKey, integrationQueryKey, useGetIntegrationStatus } from '../api/integration';
@@ -74,24 +76,29 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
     },
   });
   const busy = install.isPending || read.isFetching;
-  const canInstall = connected && directory !== undefined && !read.isError && !busy;
+  const uncertain = isUncertainWrite(install.error);
+  const canInstall = connected && directory !== undefined && !read.isError && !busy && !uncertain;
   function submit(items: IntegrationItemDTO[]) {
     if (canInstall && directory) install.mutate({ directory, items });
   }
 
   function checkDirectory() {
+    if (!connected || busy || uncertain || !directoryInput) return;
     setResults([]);
     install.reset();
     if (directoryInput === checkedInput) void read.refetch();
     else setCheckedInput(directoryInput);
   }
+
   async function refresh() {
-    const next = await read.refetch();
+    const next = await read.refetch({ cancelRefetch: false });
     if (next.isSuccess) {
       setResults([]);
       install.reset();
     }
   }
+
+  useOnServiceRecovery(() => { if (uncertain) void refresh(); });
 
   return <>
     <h2 className="section-title">AI 集成</h2>
@@ -103,7 +110,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
         <label className="integration-label" htmlFor={directoryId}>项目目录</label>
         <div className="integration-project-input">
           <Input id={directoryId} value={directoryInput} placeholder="输入目录的绝对路径"
-            maxLength={4096} disabled={!connected || install.isPending}
+            maxLength={4096} disabled={!connected || install.isPending || uncertain}
             aria-invalid={directoryError !== undefined && directoryInput === checkedInput}
             onChange={event => {
               setDraft(event.target.value);
@@ -111,7 +118,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
               install.reset();
             }} />
           <button type="submit" className="button-secondary"
-            disabled={!connected || !directoryInput || busy}>检查目录</button>
+            disabled={!connected || !directoryInput || busy || uncertain}>检查目录</button>
         </div>
         <p className="integration-footnote">MCP 与 Skill 安装到所选项目目录。更换目录后，旧项目中的文件会保留，请按需自行处理。</p>
         {directory && !read.isError && <p className="integration-footnote" role="status">目录可用 · {data?.directory?.displayPath}</p>}

@@ -221,7 +221,7 @@ test('周模板编辑基准改变时，仅重试尚未保存的周模板', async
   expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('schedule-partial-save.json');
 });
 
-test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同键重放', async ({ page, service }) => {
+test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同键重放', async ({ page, service }, info) => {
   await initialize(page, service.url, service.workspace);
   await page.getByRole('link', { name: '作息', exact: true }).click();
   await page.getByRole('button', { name: '编辑规划偏好' }).click();
@@ -246,6 +246,7 @@ test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同�
     await route.abort('failed');
   });
   await page.route('**/api/schedule', (route) => lostConnection ? route.abort('failed') : route.continue());
+  await page.route('**/api/health', (route) => lostConnection ? route.abort('failed') : route.continue());
 
   const save = editor.getByRole('button', { name: '保存规划偏好' });
   await focus.fill('0');
@@ -256,27 +257,35 @@ test('写入响应丢失后，读回失败仍锁定原请求，恢复后用同�
   await save.click();
   const readBack = editor.getByRole('button', { name: '读回规划偏好' });
   const retry = editor.getByRole('button', { name: '按原请求重试' });
+  await editor.getByText(/结果待核实/).waitFor();
+  await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor();
   await readBack.click();
   await editor.getByText(/读回失败。/).waitFor();
+  await info.attach('写入响应丢失', { body: await page.screenshot(), contentType: 'image/png' });
   const failedReadBack = {
     retryDisabled: await retry.isDisabled(),
     input: await editor.getByLabel('默认专注时长（分钟）').inputValue(),
   };
   lostConnection = false;
-  await readBack.click();
+  const recoveredRead = await page.waitForResponse(response => new URL(response.url()).pathname === '/api/schedule' && response.ok());
+  await readBack.waitFor({ state: 'hidden' });
+  const beforeManualReplay = attempts.length;
   const replay = await waitWrite(page, 'PATCH', /\/api\/schedule\/settings$/, () => retry.click());
   const data = await readData<ScheduleSettingsVO>(replay);
   await editor.waitFor({ state: 'hidden' });
 
-  expect(JSON.stringify({
+  const projection = {
     invalid, failedReadBack, firstStatus,
+    recoveredRead: recoveredRead.status(), beforeManualReplay,
     attempts: attempts.length,
     preservedKey: !!attempts[0].key && attempts[0].key === attempts[1].key,
     preservedBody: attempts[0].body === attempts[1].body,
     replayStatus: replay.status(),
     sameVersion: firstVersion === data.version,
     savedFocusMinutes: data.focusMinutes,
-  }, null, 2) + '\n').toMatchSnapshot('schedule-uncertain-save.json');
+  };
+  await info.attach('读回及重放观测', { body: JSON.stringify(projection, null, 2), contentType: 'application/json' });
+  expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('schedule-uncertain-save.json');
 });
 
 test('规划偏好冲突时保留输入，重试只提交规划偏好', async ({ page, service }) => {

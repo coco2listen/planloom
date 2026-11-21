@@ -1,0 +1,7 @@
+.snapshot-state > span { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.snapshot-state strong { padding: 1px 8px; border-radius: var(--radius-full); background: var(--color-neutral-soft); color: var(--color-neutral-foreground); font: inherit; }
+.snapshot-state strong[data-state="CURRENT"] { background: var(--color-success-soft); color: var(--color-success-foreground); }
+.snapshot-state time, .snapshot-record { color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.snapshot-record summary { cursor: pointer; }
+.snapshot-record dl { margin-block: 8px; padding: 8px 12px; background: var(--color-secondary); border-radius: var(--radius-md); }
+.snapshot-record dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); padding-block: 4px; }

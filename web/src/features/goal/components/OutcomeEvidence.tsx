@@ -4,6 +4,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useListTasks } from '../../task/api/tasks';
 import { useOutcomeEvidence } from '../api/outcome-evidence';
@@ -76,6 +77,7 @@ function EvidenceCaption({ evidence, includeInvalidContent }: { evidence: Eviden
 
 function EvidenceEditor({ condition, trigger }: { condition: OutcomeCondition; trigger: RefObject<HTMLButtonElement | null> }) {
   const fieldId = useId();
+  const disconnected = useServiceUnavailable();
   const [open, setOpen] = useState(false);
   const [base, setBase] = useState(condition.version);
   const [draft, setDraft] = useState<{ content: string; linkUrl: string; localPath: string; taskId: string }>();
@@ -100,7 +102,7 @@ function EvidenceEditor({ condition, trigger }: { condition: OutcomeCondition; t
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !fields.content.trim()) return;
+    if (disconnected || busy || !fields.content.trim()) return;
     setBusy(true);
     setFailure(undefined);
     const input = { baseVersion: base, content: fields.content.trim(), linkUrl: fields.linkUrl.trim() || undefined,
@@ -157,7 +159,7 @@ function EvidenceEditor({ condition, trigger }: { condition: OutcomeCondition; t
         {failure !== undefined && <Feedback error={failure} />}
         <footer>
           <DialogClose asChild><Button variant="outline" disabled={busy}>取消</Button></DialogClose>
-          <Button type="submit" disabled={busy || !fields.content.trim()}>{busy ? '保存中…' : '保存'}</Button>
+          <Button type="submit" disabled={disconnected || busy || !fields.content.trim()}>{busy ? '保存中…' : '保存'}</Button>
         </footer>
       </form>
     </DialogContent>
@@ -224,6 +226,7 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
   footerNote?: string;
   menu?: GoalMenuDialog;
 }) {
+  const disconnected = useServiceUnavailable();
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(baseVersion);
   const [busy, setBusy] = useState(false);
@@ -244,7 +247,7 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
     }
   }
   async function submit() {
-    if (busy) return;
+    if (disconnected || busy) return;
     setBusy(true);
     setFailure(undefined);
     try {
@@ -278,7 +281,7 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
       <footer>
         {footerNote && <p className="goal-evidence-note">{footerNote}</p>}
         <DialogClose asChild><Button variant="outline" disabled={busy}>取消</Button></DialogClose>
-        <Button variant={warning ? 'destructive' : 'default'} disabled={busy} onClick={() => void submit()}>
+        <Button variant={warning ? 'destructive' : 'default'} disabled={disconnected || busy} onClick={() => void submit()}>
           {busy ? '提交中…' : action}
         </Button>
       </footer>

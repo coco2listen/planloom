@@ -1,3 +1,4 @@
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, TriangleAlert } from 'lucide-react';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
@@ -80,6 +81,7 @@ export function StatsPage() {
         </div>
       </>}
     </section>
+    <ConnectionReadStatus time={stats.dataUpdatedAt} />
     {stats.error && <Feedback error={stats.error} retry={() => void stats.refetch()}>
       {data && '统计可能已过期，正在显示上次读取的数据。'}
     </Feedback>}

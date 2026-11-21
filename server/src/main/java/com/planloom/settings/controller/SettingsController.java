@@ -5,7 +5,9 @@ import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.settings.model.dto.PreviewBusinessDayChangeDTO;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
+import com.planloom.settings.model.dto.UpdateLaunchModeDTO;
 import com.planloom.settings.model.vo.AppShellVO;
+import com.planloom.settings.model.vo.RuntimeStatusVO;
 import com.planloom.settings.model.vo.BusinessDayChangePreviewVO;
 import com.planloom.settings.model.vo.BusinessDaySettingsVO;
 import com.planloom.settings.model.vo.HealthVO;
@@ -41,6 +43,43 @@ public class SettingsController {
     private final RuntimeSettingsService runtime;
     private final BusinessDaySettingsService settings;
     private final HttpServletRequest request;
+
+    /**
+     * 读取当前进程和下次登录的实际配置。
+     *
+     * @return 本地服务运行配置
+     */
+    @Operation(summary = "读取运行配置",
+        description = "Web only. Runtime status of the responding process and the launch mode read from the real "
+            + "launchd configuration (07 Q5, Q6, Q13), kept separate. Calls launchctl outside any database "
+            + "transaction with a timeout; a value that cannot be confirmed is UNKNOWN and is never shown as "
+            + "success. Available before initialization.")
+    @GetMapping("/settings/runtime")
+    public Result<RuntimeStatusVO> getRuntimeStatus() {
+
+        return Result.success(runtime.status());
+    }
+
+    /**
+     * 按预期当前配置切换启动方式，并重读实际结果。
+     *
+     * @param body 用户选择和确认的启动方式
+     * @return 写入后重读的本地服务运行配置
+     */
+    @Operation(summary = "切换启动方式",
+        description = "Web only; no Idempotency-Key (ticket 52 Q4): setting the same target state again is harmless. "
+            + "Only the Planloom LaunchAgent (its own label and plist) is written; other programs and user "
+            + "configuration are never touched, and UNRECOGNIZED as expectedMode only allows rewriting that Planloom "
+            + "plist after the user chose a mode. The current process is never restarted or stopped. After writing, "
+            + "the real state is read back and returned; a plist write alone is never reported as success. "
+            + "409 LAUNCH_MODE_CHANGED when the actual mode is neither expectedMode nor the target; "
+            + "500 LAUNCH_MODE_UPDATE_FAILED with the reason, path and the re-read actual mode "
+            + "(UNKNOWN when it cannot be confirmed). Raw exception output is never returned.")
+    @PutMapping("/settings/runtime/launch-mode")
+    public Result<RuntimeStatusVO> updateLaunchMode(@Valid @RequestBody UpdateLaunchModeDTO body) {
+
+        return Result.success(runtime.updateLaunchMode(body));
+    }
 
     /**
      * 检查本地服务身份和已经启用的数据库是否可用。
