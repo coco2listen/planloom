@@ -1,5 +1,6 @@
 package com.planloom.repetition.service;
 
+import com.planloom.repetition.model.dto.UpdateRepetitionSettingsDTO;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import java.time.Instant;
 
@@ -23,4 +24,14 @@ public interface RepetitionSettingService {
      * @return 五轮复习间隔及设置版本
      */
     public RepetitionSettingsVO defaults();
+
+    /**
+     * 保存复习默认间隔及对应操作与修订。
+     *
+     * @param key 幂等键
+     * @param request 编辑版本及提交字段
+     * @return 当前默认间隔及版本
+     * @throws com.planloom.common.exception.BusinessException 版本或幂等键冲突，或缺少有效修改
+     */
+    public RepetitionSettingsVO updateSettings(String key, UpdateRepetitionSettingsDTO request);
 }

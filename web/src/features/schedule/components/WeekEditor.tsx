@@ -16,10 +16,13 @@ import type { CoverageIssueVO } from '../../../types/api';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Button } from '../../../components/ui/button';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
+import { RepetitionFields, type RepetitionEditor } from '../../repetition/components/RepetitionFields';
 import { weekdayOf, weekdays } from './schedulePresentation';
 
-export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, suspended }: {
+export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, suspended, repetition, partiallySaved }: {
   suspended: boolean;
+  repetition: RepetitionEditor;
+  partiallySaved: (result: { weekEffectiveFrom?: string; preferences: boolean }) => void;
   page: SchedulePageVO; nextDate: string; close: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>; saved: () => void;
 }) {
   const template = page.template ?? page.exampleTemplate;
@@ -36,8 +39,10 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
     },
   });
   const draft = draftFields.watch();
+  const { isDirty: weekEdited } = draftFields.formState;
   const preferenceFields = usePreferenceFields(page.settings);
-  const preferences = preferenceFields.watch();
+  const { dirtyFields: preferenceEdits } = preferenceFields.formState;
+  const [repetitionSaved, setRepetitionSaved] = useState(false);
   const [preferencesSaved, setPreferencesSaved] = useState(false);
   const [copyTargets, setCopyTargets] = useState<number[]>([]);
   const [mustPreview, setMustPreview] = useState(false);
@@ -61,16 +66,37 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
     },
     onError: recovery.requireFor,
   });
+  const settingsConflict = settingsSave.error instanceof ProblemError
+    && settingsSave.error.problem.code === 'VERSION_CONFLICT';
   const weekRetry = isUncertainWrite(weekSave.error) ? weekSave.variables : undefined;
   const preferencesRetry = isUncertainWrite(settingsSave.error) ? settingsSave.variables : undefined;
-  const retrying = !!weekRetry || !!preferencesRetry;
-  const busy = saving || preview.isPending || recovery.reading;
+  const retrying = !!weekRetry || !!preferencesRetry || !!repetition.retry;
+  const readRequired = recovery.required || repetition.recovery.required;
+  const weekCompleted = weekSave.isSuccess;
+  const busy = saving || preview.isPending || recovery.reading || repetition.recovery.reading;
   const previewData = preview.data?.data.data;
   const coverageIssues: CoverageIssueVO[] | undefined = preview.error instanceof ProblemError ? preview.error.problem.coverageIssues : undefined;
   const tags = page.activityTags.filter((tag) => !tag.disabledAt);
-  const preferenceChanged = preferences.focusMinutes !== page.settings.focusMinutes
-    || preferences.restMinutes !== page.settings.restMinutes
-    || preferences.researchAdviceEnabled !== page.settings.researchAdviceEnabled;
+  function preferencesPatch(): UpdateScheduleSettingsDTO {
+    const values = preferenceFields.getValues();
+    return {
+      baseVersion: values.baseVersion,
+      ...(preferenceEdits.focusMinutes && { focusMinutes: values.focusMinutes }),
+      ...(preferenceEdits.restMinutes && { restMinutes: values.restMinutes }),
+      ...(preferenceEdits.researchAdviceEnabled && { researchAdviceEnabled: values.researchAdviceEnabled }),
+    };
+  }
+
+  function rebasePreferences() {
+    const edits = preferencesPatch();
+    preferenceFields.reset(preferenceValues(page.settings));
+    if (edits.focusMinutes !== undefined) preferenceFields.setValue('focusMinutes', edits.focusMinutes, { shouldDirty: true });
+    if (edits.restMinutes !== undefined) preferenceFields.setValue('restMinutes', edits.restMinutes, { shouldDirty: true });
+    if (edits.researchAdviceEnabled !== undefined) {
+      preferenceFields.setValue('researchAdviceEnabled', edits.researchAdviceEnabled, { shouldDirty: true });
+    }
+    settingsSave.reset();
+  }
 
   function updateDraft(value: WeekTemplateDraftDTO) {
     draftFields.reset(value, { keepDefaultValues: true });
@@ -84,25 +110,43 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
   }
 
   const visibleSlots = draft.slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.weekday === day);
-  const pendingHeader = preferencesSaved ? '规划偏好已保存' : null;
+  const editingPreferences = Object.keys(preferenceEdits).length > 0 && !preferencesSaved;
+  const editingRepetition = repetition.changed.length > 0 && !repetitionSaved;
+  const configureExample = !page.configured && !editingPreferences && !editingRepetition
+    && !preferencesSaved && !repetitionSaved;
+  const needsWeek = !weekCompleted && (weekEdited || configureExample);
+
   async function save() {
-    if (suspended || busy || recovery.required || (!previewData && !retrying)) return;
+    if (suspended || busy || readRequired || (!previewData && !retrying && needsWeek)) return;
     setSaving(true);
     try {
-      const editingPreferences = !retrying && preferenceChanged && !preferencesSaved;
-      if (editingPreferences && !await preferenceFields.trigger()) return;
-      const weekRequest = weekRetry ?? (!retrying && !weekSave.isSuccess && previewData
+      if (!retrying && editingPreferences && !await preferenceFields.trigger()) return;
+      if (!retrying && editingRepetition && !await repetition.form.trigger()) return;
+      const weekRequest = weekRetry ?? (!retrying && needsWeek && previewData
         ? { ...draft, previewBasis: previewData.previewBasis } : undefined);
-      const settingsRequest = preferencesRetry ?? (editingPreferences ? preferenceFields.getValues() : undefined);
-      const [weekResult, settingsResult] = await Promise.allSettled([
+      const settingsRequest = preferencesRetry ?? (!retrying && editingPreferences ? preferencesPatch() : undefined);
+      const repetitionRequest = repetition.retry ?? (!retrying && editingRepetition ? repetition.payload() : undefined);
+      const [weekResult, settingsResult, repetitionResult] = await Promise.allSettled([
         weekRequest && weekSave.mutateAsync(weekRequest),
         settingsRequest && settingsSave.mutateAsync(settingsRequest),
+        repetitionRequest && repetition.mutation.mutateAsync(repetitionRequest),
       ]);
       await reload();
       const weekFailed = weekResult.status === 'rejected' || (!weekRequest && weekSave.isError);
       const settingsFailed = settingsResult.status === 'rejected' || (!settingsRequest && settingsSave.isError);
+      if (repetitionResult.status === 'fulfilled' && repetitionResult.value) {
+        repetition.reset(repetitionResult.value.data.data);
+        setRepetitionSaved(true);
+      }
       if (!weekFailed && !settingsFailed) {
-        saved();
+        const weekEffectiveFrom = (weekResult.status === 'fulfilled' && weekResult.value)
+          ? weekResult.value.data.data.effectiveFromDate : weekSave.data?.data.data.effectiveFromDate;
+        const committedPreferences = preferencesSaved || (settingsResult.status === 'fulfilled' && !!settingsResult.value);
+        if (repetitionResult.status === 'rejected' && (weekEffectiveFrom || committedPreferences)) {
+          partiallySaved({ weekEffectiveFrom, preferences: committedPreferences });
+        } else if (repetitionResult.status === 'fulfilled' && (repetitionRequest || !repetition.mutation.isError)) {
+          saved();
+        }
       } else if (settingsRequest && settingsResult.status === 'fulfilled' && weekFailed
         && !(weekResult.status === 'rejected' && isUncertainWrite(weekResult.reason))) {
         preview.reset();
@@ -165,9 +209,15 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
         setPreferencesSaved(false);
         settingsSave.reset();
         if (!weekSave.isSuccess) preview.reset();
-      }} disabled={suspended || busy || retrying} />
+      }} disabled={suspended || busy || retrying || preferencesSaved} />
+      <RepetitionFields editor={repetition} disabled={suspended || busy || retrying || repetitionSaved}
+        onChange={() => { if (!repetition.conflict) repetition.mutation.reset(); }} />
     </details>
-    {pendingHeader && <p role="status">{pendingHeader}</p>}
+    {preferencesSaved && <p role="status">规划偏好已保存</p>}
+    {repetitionSaved && <p role="status">复习默认间隔已保存</p>}
+    {weekSave.isError && <p role="status">周模板保存失败</p>}
+    {settingsSave.isError && <p role="status">规划偏好保存失败</p>}
+    {repetition.mutation.isError && <p role="status">复习默认间隔保存失败</p>}
     {weekSave.isSuccess && <p role="status">周模板已保存</p>}
     {previewData && <section className="panel stack" aria-label="保存生效预览">
       <strong>生效日期　{previewData.effectiveFromDate}</strong>
@@ -188,6 +238,14 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
       </ul>}
     </Feedback>
     <Feedback error={settingsSave.error} />
+    {settingsConflict && <button className="button-secondary" disabled={suspended || busy || retrying}
+      onClick={rebasePreferences}>采用最新规划偏好作为编辑依据</button>}
+    <Feedback error={repetition.mutation.error} />
+    <Feedback error={repetition.recovery.error} />
+    {repetition.conflict && <button className="button-secondary" disabled={suspended || busy}
+      onClick={() => repetition.rebase(page.repetitionSettings)}>采用最新间隔作为编辑依据</button>}
+    {repetition.recovery.required && <button className="button-secondary" disabled={busy}
+      onClick={() => void repetition.recovery.read()}>读回复习默认间隔</button>}
     <Feedback error={recovery.error} />
     {recovery.required && <button className="button-secondary" disabled={recovery.reading}
       onClick={() => void recovery.read()}>读回作息配置</button>}
@@ -202,7 +260,7 @@ export function WeekEditor({ page, nextDate, close, reload, readLatest, saved, s
           }
           void draftFields.handleSubmit((payload) => preview.mutate(payload))();
         }}>{mustPreview ? '采用最新版本作为编辑依据' : '预览生效'}</button>
-      <Button disabled={suspended || busy || recovery.required || (!retrying && (mustPreview || !previewData?.coverage.complete))}
+      <Button disabled={suspended || busy || readRequired || (!retrying && (settingsConflict || !!repetition.conflict || (needsWeek && (mustPreview || !previewData?.coverage.complete))))}
         onClick={() => void save()}>{retrying ? '按原请求重试' : '确认保存'}</Button>
     </div>
   </Dialog>;

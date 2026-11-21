@@ -121,12 +121,15 @@ async function screens(page: Page, info: TestInfo, label: string, measure: (actu
   return result;
 }
 
-async function compareVariant(page: Page, info: TestInfo, name: string) {
+async function compareVariant(page: Page, info: TestInfo, name: string, changedRegion?: { top: number; bottom: number }) {
   return screens(page, info, name, async (actual, width) => {
     const directory = width === 1440 ? 'candidate' : 'narrow-candidate';
     const reference = await readFile(new URL(
       '../../.scratch/planloom-figma-ia/assets/review/' + directory + '/schedule_变体_' + name + '.png', import.meta.url));
-    return variantEvidence(info, 'schedule-' + name + '-' + width, actual, reference, { top: 56 });
+    const label = 'schedule-' + name + '-' + width;
+    const content = await variantEvidence(info, label, actual, reference, { top: 56 });
+    const changed = changedRegion && await variantEvidence(info, label + '-保存结果区', actual, reference, changedRegion);
+    return { ...content, changedRegionPixels: changed?.differingPixels };
   });
 }
 
@@ -376,4 +379,52 @@ test('恢复内置活动标签使用画板日期，真实同名恢复失败保�
     matching: items.filter(({ name }) => name === '自由').map(({ builtinCode, disabledAt }) =>
       [builtinCode, disabledAt && new Date(disabledAt).toISOString()]),
   }, null, 2) + '\n').toMatchSnapshot('schedule-restore-visual-data.json');
+});
+
+test('三项作息设置部分保存后，只重试失败的复习默认间隔', async ({ page, service }, info) => {
+  await openWorkspace(page, service);
+  await arrangeBoard(page, service);
+  await page.getByRole('button', { name: '编辑周模板' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑周模板' });
+  await editor.getByRole('button', { name: '星期二', exact: true }).click();
+  await editor.getByLabel('时段 1 具体名称').fill('新周模板');
+  await editor.getByText('同时编辑规划偏好', { exact: true }).click();
+  await editor.getByLabel('默认专注时长（分钟）').fill('45');
+  await editor.getByLabel('默认休息时长（分钟）').fill('10');
+  await editor.getByLabel('第 2 轮（天）').fill('4');
+  await editor.getByRole('button', { name: '预览生效' }).click();
+  await editor.getByRole('region', { name: '保存生效预览' }).waitFor();
+
+  const paths = ['/api/schedule/week-template', '/api/schedule/settings', '/api/repetition/settings'];
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (paths.includes(path) && ['PATCH', 'PUT'].includes(request.method())) writes.push(path);
+  });
+  await page.route('**/api/repetition/settings', async (route) => {
+    await route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), round2Days: 0 }) });
+  }, { times: 1 });
+  await editor.getByRole('button', { name: '确认保存' }).click();
+  const results = page.getByRole('region', { name: '设置保存结果' });
+  await results.getByText('保存失败，修改保留为未保存', { exact: true }).waitFor();
+  const firstWrites = writes.splice(0).sort();
+  const retained = page.getByLabel('第 2 轮（天）');
+  const partial = {
+    rows: await results.locator('li').allTextContents(),
+    retained: await retained.inputValue(),
+    invalid: await retained.getAttribute('aria-invalid'),
+  };
+  const compared = await compareVariant(page, info, '保存部分成功', { top: 176, bottom: 342 });
+  const overflow = compared.map(({ viewport, horizontalOverflow }) => [viewport.width, horizontalOverflow]);
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    const withinTolerance = compared.map(({ viewport, changedRegionPixels }) => [viewport.width, (changedRegionPixels ?? Infinity) <= 7_000]);
+    expect.soft(JSON.stringify(withinTolerance, null, 2) + '\n').toMatchSnapshot('schedule-partial-repetition-visual.json');
+  }
+  const [retried] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().endsWith('/api/repetition/settings')),
+    results.getByRole('button', { name: '重试未保存的修改' }).click(),
+  ]);
+  await results.waitFor({ state: 'hidden' });
+  expect(JSON.stringify({ firstWrites, partial, overflow, retryWrites: writes, retryStatus: retried.status() }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-partial-repetition-save.json');
 });

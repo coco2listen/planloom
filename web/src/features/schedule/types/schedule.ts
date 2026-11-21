@@ -1,3 +1,4 @@
+import type { RepetitionSettingsVO } from '../../repetition/types/repetition';
 import type { CoverageIssueVO } from '../../../types/api';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 
@@ -213,14 +214,7 @@ export interface SchedulePageVO {
   exceptions: { upcoming: ScheduleExceptionVO[]; expired: ScheduleExceptionSummaryVO[] };
   activityTags: ActivityTagVO[];
   settings: ScheduleSettingsVO;
-  repetitionSettings: {
-    version: number;
-    round1Days: number;
-    round2Days: number;
-    round3Days: number;
-    round4Days: number;
-    round5Days: number;
-  };
+  repetitionSettings: RepetitionSettingsVO;
   allowedActions: ScheduleAction[];
   blockedActions: { action: ScheduleAction; reason: 'SCHEDULE_NOT_CONFIGURED' }[];
 }
