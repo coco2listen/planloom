@@ -207,12 +207,14 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
     params={{ taskId: item.taskId }} onClick={onOpen} data-selected={selected || undefined}
     data-highlighted={highlighted || undefined} aria-description={reasons || undefined}>
     <div>
-      <strong>{item.name}</strong>
-      {!!reasons && <span className="task-badge task-warning task-schedulability">不可排程
-        <span className="panel task-schedulability-tip" aria-hidden="true">{reasons}</span>
-      </span>}
-      {item.archived && <span className="task-badge task-archived">已归档</span>}
-      {item.hasPendingChange && <span className="task-badge task-warning">有待确认变更</span>}
+      <div className="task-row-name">
+        <strong>{item.name}</strong>
+        {!!reasons && <span className="task-badge task-warning task-schedulability">不可排程
+          <span className="panel task-schedulability-tip" aria-hidden="true">{reasons}</span>
+        </span>}
+        {item.archived && <span className="task-badge task-archived">已归档</span>}
+        {item.hasPendingChange && <span className="task-badge task-warning">有待确认变更</span>}
+      </div>
       {item.parent && <small>父任务：{item.parent.name}</small>}
     </div>
     <div className="task-row-status"><span className={'task-badge task-status-' + item.status.toLowerCase()}>{taskStatuses[item.status]}</span>
@@ -220,11 +222,11 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
     <div className={!first ? 'muted' : undefined}>{path}
       {others.length > 0 && <small>另 {others.length} 个：{others.map(other => other.goal.name).join('、')}</small>}
     </div>
-    <div>{tag ? <span className="task-tag" style={{ background: tagColor(tag) }}>
+    <div className="task-row-tag">{tag ? <span className="task-tag" style={{ background: tagColor(tag) }}>
       <span style={{ background: tagColor(tag, true) }} aria-hidden="true" />{tag.name}</span> : <span className="muted">—</span>}</div>
     <div className={'task-priority-' + item.priority.toLowerCase()}>{priorities[item.priority]}</div>
     <div>{date ? `${date[1]}月${date[2]}日` : <span className="muted">无期限</span>}
-      {item.dueHint && <small className={item.dueHint.kind === 'OVERDUE' ? 'task-overdue' : undefined}>
+      {item.dueHint && <small data-due-hint={item.dueHint.kind}>
         {item.dueHint.kind === 'DUE_TODAY' ? '今日到期' : deadlineHint(item.dueHint)}</small>}
     </div>
     <div>{item.ownActualSeconds === null ? <span className="muted">未记录耗时</span>
