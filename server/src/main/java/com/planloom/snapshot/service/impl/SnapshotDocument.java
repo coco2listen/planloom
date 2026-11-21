@@ -52,20 +52,29 @@ final class SnapshotDocument {
                 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
                 <title>日计划快照 · Planloom</title><style>
                 """)
-            .append(tokens).append(css("document.css")).append("""
-                </style></head><body><main><header class="document-header">
-                <h1><span class="brand" aria-hidden="true">P</span>Planloom <span>日计划快照</span></h1>
-                <span class="badge neutral offline">只读 · 离线</span>
-                <p class="generated">
-                """);
+            .append(tokens).append(css("document.css")).append(
+                """
+                    </style></head><body><main><header class="document-header">
+                    <h1><svg class="brand" aria-hidden="true" width="28" height="28" viewBox="0 0 28 28"
+                      fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 25V9a4 4 0 0 1 4-4h4.5a7 7 0 0 1 0 14H12"
+                      stroke="var(--color-brand)" stroke-width="5"/><path d="M12 12.5h3.4"
+                      stroke="var(--color-brand-soft)" stroke-width="2.4"/></svg>Planloom <span>日计划快照</span></h1>
+                    <span class="badge neutral offline">只读 · 离线</span>
+                    <p class="generated">
+                    """);
         html.append("生成于 ").append(GENERATED.format(content.generatedAt().atZone(content.zone()))).append(" (")
             .append(escape(content.zone().getId())).append(")<span class=\"separator\"></span>业务日期 ")
             .append(HEADER_DATE.format(content.today())).append("""
                 </p>
-                <aside><strong>只反映生成时已保存的事实，可能已过期</strong>
+                <aside><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path
+                d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4m0 4h.01"/>
+                </svg><strong>只反映生成时已保存的事实，可能已过期</strong>
                 <p>需要查看最新数据或修改时，在终端运行 <code>planloom start</code>，再打开 Planloom。</p></aside>
-                <p class="privacy">
-                """).append(includeNotes ? "此本地 HTML 文件可直接读取，可能含计划、备注等私人信息，请勿上传或分享。"
+                <p class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>""").append(includeNotes ? "此本地 HTML 文件可直接读取，可能含计划、备注等私人信息，请勿上传或分享。"
                 : "此本地 HTML 文件可直接读取，任务和目标名称仍可能含私人信息，请勿上传或分享。")
             .append("</p></header><nav aria-label=\"日期索引\"><h2>日期索引</h2><div class=\"links\" style=\"--columns:")
             .append(Math.min(8, content.dates().size())).append("\">");

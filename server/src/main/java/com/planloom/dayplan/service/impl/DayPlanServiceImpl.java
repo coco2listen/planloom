@@ -219,7 +219,7 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanVO dayPlan(LocalDate date, boolean mcp) {
-        return readDay(date, mcp, clock.instant(), false);
+        return readDay(date, mcp, clock.instant(), ReadMode.PLAN);
     }
 
     @Override
@@ -231,12 +231,22 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now) {
-        return readDay(date, mcp, now, true);
+        return readDay(date, mcp, now, ReadMode.REVIEW);
     }
 
-    private DayPlanVO readDay(LocalDate date, boolean mcp, Instant now, boolean review) {
+    @Override
+    public DayPlanVO readForSnapshot(LocalDate date, Instant now) {
+        return readDay(date, false, now, ReadMode.SNAPSHOT);
+    }
+
+    private enum ReadMode {
+        PLAN, REVIEW, SNAPSHOT
+    }
+
+    private DayPlanVO readDay(LocalDate date, boolean mcp, Instant now, ReadMode mode) {
         BusinessDayVO day = days.businessDay(date, now);
-        if (review && day.relation() == DayRelation.FUTURE) {
+        boolean review = mode != ReadMode.PLAN;
+        if (mode == ReadMode.REVIEW && day.relation() == DayRelation.FUTURE) {
             return new DayPlanVO(day, null, null, List.of(), null, List.of(),
                 new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of());
         }

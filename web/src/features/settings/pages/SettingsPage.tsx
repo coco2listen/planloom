@@ -8,6 +8,7 @@ import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
 } from '../api/settings';
 import { useGetHealth } from '../api/health';
+import { RuntimePanel } from '../components/RuntimePanel';
 import { SettingsPathRow } from '../components/SettingsPathRow';
 import { SnapshotPanel } from '../../snapshot/components/SnapshotPanel';
 import { SettingsReadState } from '../components/SettingsReadState';
@@ -71,7 +72,7 @@ export function SettingsPage() {
           <PlanningSpacePanel />
           <SnapshotPanel canChange={canChange} />
         </>}
-        {category === 'local-service' && <h2 className="section-title">本地服务</h2>}
+        <RuntimePanel active={category === 'local-service'} connected={connected} />
         {category === 'ai' && <IntegrationPanel connected={connected} />}
       </section>
     </div>

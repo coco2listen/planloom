@@ -55,6 +55,15 @@ public interface DayPlanService {
     public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now);
 
     /**
+     * 为离线文件读取正式计划与执行事实，包含已发布未来计划。
+     *
+     * @param date 业务日期
+     * @param now 本次快照采样的时刻
+     * @return 正式计划与执行事实
+     */
+    public DayPlanVO readForSnapshot(LocalDate date, Instant now);
+
+    /**
      * 读取正式计划当前版本中的计划项及其执行信息。
      *
      * @param id 计划项标识

@@ -5,6 +5,7 @@ import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
 import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
+import com.planloom.settings.model.enums.LaunchMode;
 import com.planloom.settings.model.vo.BusinessDayConfigVO;
 import com.planloom.setup.model.vo.SetupLocationCheckVO;
 import com.planloom.snapshot.model.vo.SnapshotGenerationFailureVO;
@@ -54,4 +55,6 @@ public final class Problem {
     private SnapshotGenerationFailureVO snapshotFailure;
     private BusinessDayConfigVO scheduledBusinessDayConfig;
     private List<BusinessDayChangeBlockReason> businessDayChangeBlockingReasons;
+    private LaunchMode actualLaunchMode;
+    private LaunchModeFailure launchModeFailure;
 }

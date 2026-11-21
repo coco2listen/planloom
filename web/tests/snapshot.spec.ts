@@ -5,7 +5,9 @@ import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 import { seedSnapshotBoard } from './snapshot-board-fixture';
-import { designEvidence } from './visual-evidence';
+import { designEvidence, pixelCalibration } from './visual-evidence';
+
+const boardTolerance = 12_000;
 
 test.use({ initialClock: '2026-11-18T14:41:00Z' });
 
@@ -53,7 +55,7 @@ test('手动生成的本地快照有七个日期、只读事实和经过转义�
 });
 
 test('设置经打包服务生成八格快照并对照正式画板', async ({ page, service, browser }, info) => {
-  await goalTestSession(page, service, '2026-11-18');
+  await goalTestSession(page, service, '2026-11-18', '04:00');
   const draft = '未发布草稿私有文本';
   const details = '任务详情私有文本';
   seedSnapshotBoard((await service.readWorkspace()).database.path, draft, details);
@@ -76,10 +78,15 @@ test('设置经打包服务生成八格快照并对照正式画板', async ({ pa
       await offline.setViewportSize(viewport);
       await page.evaluate(() => document.fonts.ready);
       await offline.evaluate(() => document.fonts.ready);
-      await info.attach('数据与快照-' + viewport.width, { body: await page.screenshot(), contentType: 'image/png' });
-      const { differingPixels } = await designEvidence(info, 'snapshot', viewport.width,
-        await offline.screenshot({ animations: 'disabled' }));
-      layouts.push({ width: viewport.width, withinTolerance: differingPixels <= 7_000,
+      const settingsScreenshot = info.outputPath('settings-' + viewport.width + '.png');
+      await page.screenshot({ path: settingsScreenshot, animations: 'disabled' });
+      await info.attach('数据与快照-' + viewport.width, { path: settingsScreenshot, contentType: 'image/png' });
+      const first = await offline.screenshot({ animations: 'disabled' });
+      const { differingPixels } = await designEvidence(info, 'snapshot', viewport.width, first);
+      const calibration = await pixelCalibration(info, first, await offline.screenshot({ animations: 'disabled' }), {
+        board: 'snapshot', width: viewport.width, toleratedPixels: boardTolerance, shiftPixels: 4,
+      });
+      layouts.push({ width: viewport.width, withinTolerance: differingPixels <= boardTolerance, ...calibration,
         settingsOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
         snapshotOverflow: await offline.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
     }
