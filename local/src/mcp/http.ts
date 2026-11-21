@@ -1,0 +1,169 @@
+import { access, readFile, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { z } from "zod/v4";
+
+const localConfig = z.object({ port: z.int().min(1).max(65535) });
+
+const problemSchema = z.looseObject({
+  type: z.url(),
+  title: z.string(),
+  status: z.int(),
+  code: z.string().min(1),
+  detail: z.string().optional(),
+});
+
+type Problem = z.infer<typeof problemSchema>;
+type Failure = "configuration" | "unavailable" | "uncertain" | "response" | "business";
+
+export class PlanloomError extends Error {
+  constructor(readonly kind: Failure, readonly problem: Problem) {
+    super(problem.detail ?? problem.title);
+    this.name = "PlanloomError";
+  }
+}
+
+function configurationError(detail: string): PlanloomError {
+  return new PlanloomError("configuration", {
+    type: "urn:planloom:problem:invalid-local-configuration",
+    title: "Planloom 本地配置无效",
+    status: 500,
+    code: "INVALID_LOCAL_CONFIGURATION",
+    detail,
+  });
+}
+
+function unavailable(): PlanloomError {
+  return new PlanloomError("unavailable", {
+    type: "urn:planloom:problem:service-unavailable",
+    title: "Planloom 服务不可用",
+    status: 503,
+    code: "SERVICE_UNAVAILABLE",
+    detail: "请运行 planloom start 启动本地服务后重试。",
+  });
+}
+
+function invalidResponse(status: number): PlanloomError {
+  return new PlanloomError("response", {
+    type: "urn:planloom:problem:invalid-service-response",
+    title: "Planloom 服务响应无效",
+    status: 502,
+    code: "INVALID_SERVICE_RESPONSE",
+    detail: `服务返回 HTTP ${status}，响应不符合 Planloom API 约定。`,
+  });
+}
+
+function uncertain(): PlanloomError {
+  return new PlanloomError("uncertain", {
+    type: "urn:planloom:problem:service-unavailable",
+    title: "Planloom 服务不可用",
+    status: 503,
+    code: "SERVICE_UNAVAILABLE",
+    detail: "与 Planloom 服务的连接中断或超时，请检查服务状态。服务已停止时可运行 planloom start。",
+  });
+}
+
+function errorCode(error: unknown): unknown {
+  return error && typeof error === "object" && "code" in error ? error.code : undefined;
+}
+
+async function connection() {
+  const override = process.env.PLANLOOM_HOME;
+  const home = override ?? join(homedir(), "Library", "Application Support", "Planloom");
+  if (override !== undefined) {
+    try {
+      if (!isAbsolute(home) || !(await stat(home)).isDirectory()) {
+        throw new Error();
+      }
+      await access(home, constants.R_OK | constants.X_OK);
+    } catch {
+      throw configurationError("PLANLOOM_HOME 必须为可访问且已存在的绝对目录。");
+    }
+  }
+
+  let port: number;
+  try {
+    const config = JSON.parse(await readFile(join(home, "config.json"), "utf8"));
+    port = localConfig.parse(config).port;
+  } catch (error) {
+    if (override !== undefined || errorCode(error) !== "ENOENT") {
+      throw configurationError("无法读取有效的 Planloom config.json。");
+    }
+    port = 18080;
+  }
+
+  let token: string;
+  try {
+    token = (await readFile(join(home, "mcp-token"), "utf8")).trim();
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") {
+      throw unavailable();
+    }
+    throw configurationError("无法读取 Planloom MCP 令牌。");
+  }
+  if (!/^[\w-]+$/.test(token)) {
+    throw configurationError("Planloom MCP 令牌文件无效。");
+  }
+  return { origin: `http://127.0.0.1:${port}`, token };
+}
+
+export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>> = {
+  path: string;
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  headers?: Readonly<Record<string, string>>;
+  signal?: AbortSignal;
+  responses: Schemas;
+};
+
+export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
+  request: PlanloomRequest<Schemas>,
+): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
+  const { origin, token } = await connection();
+  const url = new URL(request.path, origin);
+  if (url.origin !== new URL(origin).origin || !url.pathname.startsWith("/api/")) {
+    throw new Error("Planloom 请求必须使用本机 API 路径。");
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  headers.set("Accept", "application/json, application/problem+json");
+  const body = request.body === undefined ? undefined : JSON.stringify(request.body);
+  if (body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
+  const timeout = AbortSignal.timeout(10_000);
+  const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
+
+  let response: Response;
+  try {
+    response = await fetch(url, { method: request.method ?? "GET", body, headers, signal, redirect: "manual" });
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    throw errorCode(cause) === "ECONNREFUSED" ? unavailable() : uncertain();
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch (error) {
+    throw response.ok && !(error instanceof SyntaxError) ? uncertain() : invalidResponse(response.status);
+  }
+
+  if (!response.ok) {
+    const result = problemSchema.safeParse(payload);
+    if (!result.success || result.data.status !== response.status) {
+      throw invalidResponse(response.status);
+    }
+    throw new PlanloomError("business", result.data);
+  }
+
+  const schema = request.responses[response.status];
+  const code = response.status === 202 ? "PENDING_CHANGE_CREATED" : "SUCCESS";
+  const result = schema && z.object({ code: z.literal(code), message: z.string(), data: schema }).safeParse(payload);
+  if (!result || !result.success) {
+    throw invalidResponse(response.status);
+  }
+  return { status: response.status, data: result.data.data as z.output<Schemas[keyof Schemas]> };
+}
