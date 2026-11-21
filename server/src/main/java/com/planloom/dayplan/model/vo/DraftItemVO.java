@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.enums.DraftItemAction;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.repetition.model.vo.ReviewRefVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -28,5 +29,6 @@ public record DraftItemVO(
     @NotNull @Min(0) Integer plannedMinutes,
     @NotNull @Valid TimeRange timeRange,
     @NotNull String title,
-    @Valid TaskRefVO task) {
+    @Valid TaskRefVO task,
+    @Valid ReviewRefVO review) {
 }

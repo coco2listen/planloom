@@ -91,7 +91,7 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   const selected = await create('selected', {
     name: 'Java 目标 99', priority: 'HIGH', deadlineDate: '2026-12-24', description: '用于核对筛选恢复。',
     resourceLimits: '用于验证长侧栏的资源限制。\n'.repeat(44),
-    phases: [mainPhase, ...branchPhases, ...Array.from({ length: 12 }, (_, index) => ({
+    phases: [mainPhase, ...branchPhases, ...Array.from({ length: 34 }, (_, index) => ({
       clientRef: 'scroll-' + index, name: '滚动验证阶段 ' + index,
     }))],
     milestones: [{ clientRef: 'quiz', name: '基础测验', phaseRef: 'base', conditions: [{ content: '正确回答题目' }] }],

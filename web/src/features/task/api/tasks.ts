@@ -64,9 +64,10 @@ export async function createIndependentTask(values: IndependentTaskInput, header
 
 export const taskDetailKey = (taskId: string) => ['tasks', 'detail', taskId] as const;
 
-export function useTaskDetail(taskId: string) {
+export function useTaskDetail(taskId: string, enabled = true) {
   return useQuery({
     queryKey: taskDetailKey(taskId),
+    enabled,
     queryFn: ({ signal }) => readTaskDetail(taskId, signal),
     refetchInterval: 60_000,
   });
