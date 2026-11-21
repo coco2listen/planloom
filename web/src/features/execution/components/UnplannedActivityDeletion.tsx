@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
@@ -39,7 +40,7 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refre
   const [preview, setPreview] = useState<{ result: UnplannedActivityDeletionPreviewVO; activity: UnplannedActivityVO }>();
   const target = preview?.activity ?? activity;
   const blocked = preview?.result.deletable === false;
-  const uncertain = error instanceof TransportError && error.uncertain;
+  const uncertain = preview && error instanceof TransportError && error.uncertain;
 
   async function readCurrent(signal?: AbortSignal) {
     const day = (await getDayPlan(businessDate, signal)).data.data;
@@ -67,7 +68,7 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refre
   }
 
   function toggle(next: boolean) {
-    if (sent.current) return;
+    if (sent.current || removed.current) return;
     setOpen(next);
     if (next) {
       setOutdated(false);
@@ -119,10 +120,10 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refre
   }
 
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild><button type="button" className="day-link day-detail-action" disabled={disabled}>
+    <DialogTrigger asChild><button type="button" className="day-link day-detail-action" disabled={disabled || removed.current}>
       永久删除
     </button></DialogTrigger>
-    <DialogContent className="activity-deletion-dialog" data-blocked={blocked || undefined} showCloseButton={!sending}
+    <DialogContent className="activity-deletion-dialog" data-blocked={blocked || undefined} showCloseButton={false}
       onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}
       onCloseAutoFocus={event => {
         if (removed.current) {
@@ -132,12 +133,15 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refre
           void refresh();
         }
       }}>
-      <DialogTitle>{blocked ? '不能永久删除' : '永久删除'}计划外活动「{target.name}」{blocked ? '' : '？'}</DialogTitle>
-      <DialogDescription>{blocked
-        ? preview?.result.blockedReasons.includes('NOT_VOIDED') && !preview.result.blockedReasons.includes('CARRIES_REVIEW_PASS')
-          ? '预览时该活动已不是作废状态，可能已在其他窗口恢复。'
-          : '该活动当前无法永久删除。'
-        : preview ? '该活动已作废，没有有效的复习达标，可以永久删除。' : '正在预览活动及其关联数据。'}</DialogDescription>
+      <DialogClose className="activity-deletion-close" aria-label="关闭" disabled={sending}><X size={14} aria-hidden /></DialogClose>
+      <header className="activity-deletion-heading">
+        <DialogTitle>{blocked ? '不能永久删除' : '永久删除'}计划外活动「{target.name}」{blocked ? '' : '？'}</DialogTitle>
+        <DialogDescription>{blocked
+          ? preview.result.blockedReasons.length === 1 && preview.result.blockedReasons.includes('NOT_VOIDED')
+            ? '预览时该活动已不是作废状态，可能已在其他窗口恢复。'
+            : '该活动当前无法永久删除。'
+          : preview ? '该活动已作废，没有有效的复习达标，可以永久删除。' : '正在预览活动及其关联数据。'}</DialogDescription>
+      </header>
       {outdated && <p role="alert" className="day-alert">预览已过期，请核对更新后的结果。</p>}
       {preparing && <p role="status">正在读取最新数据…</p>}
       {error != null && <Feedback error={error} />}
@@ -169,7 +173,7 @@ function DeletionImpact({ preview, name }: { preview: UnplannedActivityDeletionP
   const { segmentCount, dispositionCount, revokedReviewPassCount, residualTextMatches } = preview;
   return <>
     <section className="activity-deletion-group">
-      <h3>将删除 <span>{1 + segmentCount + dispositionCount + revokedReviewPassCount}</span></h3>
+      <h3>将删除</h3>
       <ul>
         <li>计划外活动「{name}」及其备注</li>
         {segmentCount > 0 && <li>执行时段 {segmentCount} 段（均已作废）</li>}

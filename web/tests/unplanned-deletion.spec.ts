@@ -41,6 +41,9 @@ test('永久删除计划外活动会重核残留、保留幂等结果并刷新�
   const blocked = await preview();
   const blockedDelete = compact(await remove(blocked.previewBasis, active.version, 'blocked-by-pass'));
   const mcpPreview = compact(await request('POST', url + '/deletion-preview', undefined, mcp));
+  const mcpDelete = compact(await request('DELETE', url + '?' + new URLSearchParams({
+    previewBasis: blocked.previewBasis, baseVersion: String(active.version),
+  }), undefined, mcp));
   await data('POST', pass + '/undo', { baseVersion: 1 });
   await data('POST', '/snapshot/generate', undefined, web, '');
   const beforeStatus = await data('GET', '/snapshot');
@@ -64,18 +67,21 @@ test('永久删除计划外活动会重核残留、保留幂等结果并刷新�
   const matrixBefore = matrix();
   const versionConflict = compact(await remove(after.previewBasis, voided.version - 1, 'outdated-version'));
   const scopeConflict = compact(await remove(before.previewBasis, voided.version, 'outdated-preview'));
+  const revision = () => db.prepare('SELECT invalidation_seq FROM snapshot_state').get()?.invalidation_seq;
+  const beforeDeletion = revision();
   const deletion = compact(await remove(after.previewBasis, voided.version, 'delete-unplanned'));
+  const afterDeletion = revision();
   const replay = compact(await remove(after.previewBasis, voided.version, 'delete-unplanned'));
   const update = compact(await request('PATCH', url, { baseVersion: voided.version, name: '不应复活' }));
   const day = await data('GET', '/days/2026-11-19');
   const snapshot = await data('GET', '/snapshot');
   const newHtml = await readFile(snapshot.file.path, 'utf8');
   expect(JSON.stringify({
-    active: [blocked.deletable, blocked.blockedReasons, blockedDelete], mcpPreview,
+    active: [blocked.deletable, blocked.blockedReasons, blockedDelete], mcpPreview, mcpDelete,
     voided: [before.deletable, before.segmentCount, before.dispositionCount, before.revokedReviewPassCount],
     textMatches: after.residualTextMatches.map(({ entityType, field, snippet }: { entityType: string; field: string; snippet: string }) =>
       [entityType, field, snippet]),
-    versionConflict, scopeConflict, deletion, replay, update,
+    versionConflict, scopeConflict, deletion, replay, update, snapshotRevision: [beforeDeletion, afterDeletion, revision()],
     matrixBefore, matrixAfter: matrix(),
     audit: db.prepare(`SELECT entity_type, field_name
       FROM deletion_record WHERE operation_id = (SELECT operation_id FROM deletion_record WHERE entity_id = ?)

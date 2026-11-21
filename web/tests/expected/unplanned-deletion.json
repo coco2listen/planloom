@@ -14,6 +14,10 @@
     403,
     "CHANNEL_FORBIDDEN"
   ],
+  "mcpDelete": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ],
   "voided": [
     true,
     1,
@@ -51,6 +55,11 @@
   "update": [
     410,
     "RESOURCE_DELETED"
+  ],
+  "snapshotRevision": [
+    0,
+    1,
+    1
   ],
   "matrixBefore": {
     "activity": 1,
@@ -100,7 +109,7 @@
   "snapshot": [
     "CURRENT",
     [],
-    false,
+    true,
     false,
     true
   ]
