@@ -1,6 +1,6 @@
 # 09: 复盘、复习、统计与变更历史工具及只读问答
 
-Status: done
+Status: resolved
 Blocked by: 03, 04
 
 ## What to build

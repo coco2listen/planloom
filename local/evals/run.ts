@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -27,10 +27,14 @@ await isolatedRoot(async root => {
     const codex = new CodexSession(service, working, process.env.PLANLOOM_EVAL_CODEX)
     const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
     const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
+    const skillDirectory = preflight && resolve(evals, '../../skills', preflight.skill)
+    const canonical = skillDirectory && (JSON.parse(await readFile(join(skillDirectory, 'evals/evals.json'), 'utf8')) as {
+      evals: { scenario?: string; prompt: string }[];
+    }).evals.find(item => item.scenario === preflight.scenario)
     const projection = preflight
       ? await runPreflight({
         ...preflight, service, codex, evidence, authFile, mcpEntry,
-        skillDirectory: resolve(evals, '../../skills', preflight.skill),
+        skillDirectory: skillDirectory!, prompt: canonical ? canonical.prompt : undefined,
       })
       : await healthProjection(service, codex, authFile, mcpEntry)
     await compareSnapshot(join(evals, 'expected', name.replace(':', '-') + '.snap'), evidence, projection)
