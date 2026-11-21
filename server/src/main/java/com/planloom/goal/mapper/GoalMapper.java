@@ -65,6 +65,36 @@ public interface GoalMapper {
     String findPrecedenceCycle(@Param("goalId") long goalId, @Param("added") List<PhasePrecedence> added);
 
     /**
+     * 在拟提交的最终阶段图中查找环。
+     *
+     * @param edges 最终阶段关系
+     * @return 成环路径，或者 null
+     */
+    String findFinalPrecedenceCycle(@Param("edges") List<PhasePrecedence> edges);
+
+    /**
+     * 移除一条阶段先后关系。
+     *
+     * @param edge 要移除的关系
+     */
+    void deletePrecedence(PhasePrecedence edge);
+
+    /**
+     * 更新里程碑阶段归属和版本。
+     *
+     * @param milestone 更新后的里程碑
+     */
+    void updateMilestonePhase(Milestone milestone);
+
+    /**
+     * 检查里程碑是否仍被有效或历史的阶段退出条件引用。
+     *
+     * @param id 里程碑标识
+     * @return 是否被作为条件引用
+     */
+    boolean milestoneReferenced(long id);
+
+    /**
      * 按标识读取目标。
      *
      * @param id 目标标识
@@ -117,6 +147,32 @@ public interface GoalMapper {
      * @param phase 字段更新后的阶段
      */
     void updatePhaseInfo(Phase phase);
+
+    /**
+     * 修改阶段状态、完成时间及确认跳过时间。
+     *
+     * @param phase 修改后的阶段
+     */
+    void updatePhaseStatus(Phase phase);
+
+    /**
+     * 读取目标最近的非生命周期版本。暂停或恢复不会使阶段切换提议失效。
+     *
+     * @param id 目标标识
+     * @return 最近的非生命周期版本
+     */
+    long switchBasisVersion(long id);
+
+    /**
+     * 读取受路线编辑影响的非取消任务标识，包含继承归属的子任务。
+     *
+     * @param goalId 目标标识
+     * @param phaseIds 受影响的阶段
+     * @param milestoneIds 受影响的里程碑
+     * @return 有序去重的任务标识
+     */
+    List<Long> affectedRouteTasks(@Param("goalId") long goalId, @Param("phaseIds") List<Long> phaseIds,
+        @Param("milestoneIds") List<Long> milestoneIds);
 
     /**
      * 写入目标路线的新版号与更新时间。

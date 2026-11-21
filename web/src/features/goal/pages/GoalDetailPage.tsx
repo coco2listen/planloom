@@ -6,6 +6,7 @@ import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useGoalDetail } from '../api/goals';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
+import { GoalPendingChanges } from '../components/GoalPendingChanges';
 import {
   goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type Milestone, type OutcomeCondition, type Phase,
 } from '../types/goal';
@@ -25,7 +26,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       {detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <p role="status">正在读取目标…</p>}
     </main>;
   }
-  const { goal, phases, milestones } = detail.data;
+  const { goal, phases, milestones, pendingChanges } = detail.data;
+  const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
   return <main className="page-frame goal-page goal-detail-page">
     <nav aria-label="当前位置" className="goal-breadcrumb">
@@ -48,7 +50,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     </header>
     <div className="goal-detail-grid">
       <div className="goal-detail-main" aria-label="目标路线">
-        {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} />}
+        <GoalPendingChanges key={goalId} changes={pendingChanges} />
+        {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} pending={milestonesWithChanges} />}
         <section className="goal-section panel">
           <h2>阶段路线</h2>
           {phases.length === 0
@@ -56,7 +59,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
             : <div className="goal-phase-list">{phases.map(phase =>
               <PhaseDetails key={phase.phaseId} goalId={goalId} phase={phase} phases={phases} milestones={milestones} />)}</div>}
         </section>
-        {milestones.length === 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} />}
+        {milestones.length === 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} pending={milestonesWithChanges} />}
       </div>
       <StickySidebar className="goal-detail-sidebar" label="目标进度、属性与变更历史">
         <GoalProgress progress={detail.data.progress} />
@@ -81,6 +84,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
 const historyActions: Record<string, string> = {
   CREATE_GOAL: '创建目标', UPDATE_GOAL: '更新目标',
   CREATE_PHASE: '新增阶段', UPDATE_PHASE: '更新阶段', UPDATE_PHASE_INFO: '更新阶段',
+  CHANGE_GOAL_ROUTE: '变更路线', SWITCH_PHASE: '切换阶段',
   CREATE_MILESTONE: '新增里程碑', UPDATE_MILESTONE: '更新里程碑', UPDATE_MILESTONE_INFO: '更新里程碑',
 };
 
@@ -151,7 +155,7 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
   return <div><dt>{label}</dt><dd className={value ? undefined : 'muted'}>{value || '未填写'}</dd></div>;
 }
 
-function Milestones({ goalId, phases, milestones }: { goalId: string; phases: Phase[]; milestones: Milestone[] }) {
+function Milestones({ goalId, phases, milestones, pending }: { goalId: string; phases: Phase[]; milestones: Milestone[]; pending: Set<string> }) {
   return <section className="goal-section panel">
     <h2>里程碑</h2>
     {milestones.length === 0 && <p className="muted goal-empty-section">还没有里程碑</p>}
@@ -159,6 +163,7 @@ function Milestones({ goalId, phases, milestones }: { goalId: string; phases: Ph
       <summary>
         <div className="goal-node-heading">
           <strong>{milestone.name}</strong>
+          {pending.has(milestone.milestoneId) && <span className="pending-change-badge">有待确认变更</span>}
           <GoalStatusBadge status={milestone.status}>{milestoneStatuses[milestone.status]}</GoalStatusBadge>
         </div>
         <small className="muted">

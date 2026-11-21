@@ -1,3 +1,5 @@
+import type { GoalPendingChange } from './pending-changes';
+
 export const goalStatuses = {
   ACTIVE: '进行中', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消',
 } as const;
@@ -138,6 +140,7 @@ export interface GoalUpdateResult {
 
 export interface GoalDetail {
   goal: GoalHeader;
+  pendingChanges: GoalPendingChange[];
   phases: Phase[];
   milestones: Milestone[];
   progress: {

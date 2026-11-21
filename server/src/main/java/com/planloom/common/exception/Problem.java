@@ -37,6 +37,7 @@ public final class Problem {
     private List<FieldError> lockedFields;
     private List<FieldError> routeChangeFields;
     private String goalStatus;
+    private String existingPendingChangeId;
     private ProblemWeekTemplateChanged weekTemplateChanged;
     private List<CoverageIssueVO> coverageIssues;
     private String existingScheduleExceptionId;

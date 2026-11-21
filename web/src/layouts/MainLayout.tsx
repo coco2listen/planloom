@@ -2,6 +2,8 @@ import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-
 import { CalendarClock, Goal, MoonStar, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useGetHealth } from '../features/settings/api/health';
+import { useAppShell } from '../features/settings/api/app-shell';
+import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
 import { initializationLost } from '../lib/http';
 import { Brand } from '../components/common/Brand';
@@ -15,6 +17,8 @@ export function MainLayout() {
   const [lost, setLost] = useState(false);
   const setupRoute = pathname === '/setup';
   const initialized = health.data?.data.data.initialized;
+  const shell = useAppShell(Boolean(initialized && !setupRoute && !lost));
+  const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
 
   useEffect(() => {
     const onLost = () => { if (admitted && !setupRoute) setLost(true); };
@@ -72,7 +76,7 @@ export function MainLayout() {
         <a className="brand-link" href="/day" aria-label="Planloom 首页"><Brand /></a>
         <nav aria-label="主导航">
           <a href="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</a>
-          <Link to="/goals" search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" />目标</Link>
+          <Link to="/goals" search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" />目标{goalCount > 0 && <span className="pending-change-nav-badge">{goalCount}</span>}</Link>
           <Link to="/schedule" search={{}}><MoonStar size={16} aria-hidden="true" />作息</Link>
         </nav>
         <div className="topbar-actions">

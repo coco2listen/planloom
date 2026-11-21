@@ -41,7 +41,16 @@
           (#{edge.predecessorPhaseId}, #{edge.successorPhaseId})
         </foreach>
       </if>
-    ),
+    ), <include refid="precedenceCycle"/>
+  </select>
+  <select id="findFinalPrecedenceCycle" resultType="string">
+    WITH RECURSIVE edges(predecessor, successor) AS (VALUES
+      <foreach collection="edges" item="edge" separator=",">
+        (#{edge.predecessorPhaseId}, #{edge.successorPhaseId})
+      </foreach>
+    ), <include refid="precedenceCycle"/>
+  </select>
+  <sql id="precedenceCycle">
     reach(start, finish) AS (
       SELECT predecessor, successor FROM edges
       UNION
@@ -61,6 +70,16 @@
         AND EXISTS (SELECT 1 FROM reach WHERE start = edges.successor AND finish = cyclic.node)
     )
     SELECT trim(visited, ',') FROM walk WHERE closed = 1 LIMIT 1
+  </sql>
+  <delete id="deletePrecedence">
+    DELETE FROM phase_precedence WHERE goal_id = #{goalId}
+      AND predecessor_phase_id = #{predecessorPhaseId} AND successor_phase_id = #{successorPhaseId}
+  </delete>
+  <update id="updateMilestonePhase">
+    UPDATE milestone SET phase_id = #{phaseId}, version = #{version}, updated_at = #{updatedAt} WHERE id = #{id}
+  </update>
+  <select id="milestoneReferenced" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM outcome_condition WHERE referenced_milestone_id = #{id})
   </select>
   <select id="findGoal" resultType="com.planloom.goal.model.entity.Goal">
     SELECT <include refid="goalColumns"/> FROM goal WHERE id = #{id}
@@ -100,6 +119,32 @@
     UPDATE phase SET name = #{name}, description = #{description}, version = #{version}, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
+  <update id="updatePhaseStatus">
+    UPDATE phase SET status = #{status}, completed_at = #{completedAt}, skip_confirmed_at = #{skipConfirmedAt},
+      version = #{version}, updated_at = #{updatedAt} WHERE id = #{id}
+  </update>
+  <select id="switchBasisVersion" resultType="long">
+    SELECT coalesce(max(entity_version), 0) FROM field_revision
+    WHERE entity_type = 'GOAL' AND entity_id = #{id}
+      AND field_name NOT IN ('status', 'archivedAt')
+  </select>
+  <select id="affectedRouteTasks" resultType="long">
+    WITH RECURSIVE workspace_tasks(task_id) AS (
+      SELECT task_id FROM task_goal_link WHERE goal_id = #{goalId} AND (
+        1 = 0
+        <if test="!phaseIds.isEmpty()">
+          OR phase_id IN <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+        <if test="!milestoneIds.isEmpty()">
+          OR milestone_id IN <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+      )
+      UNION
+      SELECT t.id FROM task t JOIN workspace_tasks w ON t.parent_id = w.task_id
+    )
+    SELECT w.task_id FROM workspace_tasks w JOIN task t ON t.id = w.task_id
+    WHERE t.status != 'CANCELLED' ORDER BY w.task_id
+  </select>
   <select id="phases" resultType="com.planloom.goal.model.entity.Phase">
     SELECT id, goal_id, name, description, status, completed_at, skip_confirmed_at, display_order,
       version, created_at, updated_at

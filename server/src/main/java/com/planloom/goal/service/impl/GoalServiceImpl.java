@@ -27,6 +27,7 @@ import com.planloom.goal.model.vo.IdMappingVO;
 import com.planloom.goal.service.GoalService;
 import com.planloom.goal.service.PhaseGraphService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.pendingchange.service.PendingChangeService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -75,6 +76,7 @@ public class GoalServiceImpl implements GoalService {
     private final IdentifierGenerator identifiers;
     private final ObjectMapper json;
     private final Clock clock;
+    private final PendingChangeService pendingChanges;
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
@@ -82,7 +84,7 @@ public class GoalServiceImpl implements GoalService {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         Replay<GoalCreatedVO> replay = audit.replay(key, CREATE, true, input, null,
-            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today), json.readValue(
+            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today, now), json.readValue(
                 mapper.creationMappings(record.operationId()), new TypeReference<List<IdMappingVO>>() {})));
         if (replay != null) {
             return replay.body();
@@ -108,7 +110,7 @@ public class GoalServiceImpl implements GoalService {
         List<IdMappingVO> mappings = List.copyOf(refs.values());
         initial(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
         audit.record(key, CREATE, true, input, null, 201, "GOAL", goalId, operation, now);
-        return new GoalCreatedVO(detailAt(goalId, true, today), mappings);
+        return new GoalCreatedVO(detailAt(goalId, true, today, now), mappings);
     }
 
     private void insertPhases(List<CreateGoalPhaseDTO> requestedPhases, Map<String, IdMappingVO> refs, long goalId,
@@ -178,7 +180,8 @@ public class GoalServiceImpl implements GoalService {
 
     @Override
     public GoalDetailVO detail(long id, boolean mcp) {
-        return detailAt(id, mcp, businessDays.today());
+        Instant now = clock.instant();
+        return detailAt(id, mcp, businessDays.currentDate(now), now);
     }
 
     @Override
@@ -203,7 +206,7 @@ public class GoalServiceImpl implements GoalService {
         return new GoalListVO(items, items.size());
     }
 
-    private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today) {
+    private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today, Instant now) {
         Goal goal = mapper.findGoal(id);
         if (goal == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
@@ -216,11 +219,13 @@ public class GoalServiceImpl implements GoalService {
         List<GoalMapper.EvidenceTaskRow> evidenceTasks =
             mapper.evidenceTasks(conditions.stream().map(GoalMapper.ConditionRow::taskId)
                 .filter(Objects::nonNull).distinct().toList());
+        GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
-            milestones, conditions, evidenceTasks, stats(List.of(id), month).get(id),
+            milestones, conditions, evidenceTasks, aggregate,
             mapper.milestoneTaskCounts(id),
             mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
-                milestones.stream().map(Milestone::id).toList()));
+                milestones.stream().map(Milestone::id).toList()),
+            aggregate.pending() ? pendingChanges.forGoal(id, mcp, now) : List.of());
     }
 
     private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {

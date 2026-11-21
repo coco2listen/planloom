@@ -45,7 +45,7 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
   const phaseConflict = await response('PATCH', phasePath + '/info', 'phase-conflict', { baseVersion: 0, name: '线下实践' }, web)
   const mcpMilestone = await read(await response('PATCH', milestonePath, 'milestone-mcp', {
     baseVersion: 0, expectedDate: '2026-11-30', conditions: [{ content: '独立演示' }],
-  }))
+  }))).milestone
   const webMilestone = await read(await response('PATCH', milestonePath + '/info', 'milestone-web', {
     baseVersion: 0, name: '首次演讲', description: '在课堂上',
   }, web))

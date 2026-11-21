@@ -259,6 +259,140 @@ class GoalTransactionTest {
         }
     }
 
+    @Test
+    void pendingConfirmationRollsBackRouteRevisionsAndResolutionTogether() throws Exception {
+        String goalId = goalForPending("atomic-confirm");
+        String path = GOALS + "/" + goalId;
+        String proposal = routeForPending("追加阶段");
+        MvcResult created = send(write(post(path + "/route-changes"), "atomic-propose", proposal));
+        String id = data(created).path("pendingChangeId").asString();
+        String confirmPath = "/api/pending-changes/" + id + "/confirm";
+
+        sqlite("""
+            CREATE TRIGGER abort_pending_resolution BEFORE UPDATE ON pending_change
+            WHEN NEW.status = 'APPLIED' AND OLD.id = %s
+            BEGIN SELECT RAISE(ABORT, 'TEST_CONFIRM_FAILURE'); END
+            """.formatted(id));
+        MvcResult failed;
+        try {
+            failed = send(webPost(confirmPath, "atomic-confirm-key"));
+        } finally {
+            sqlite("DROP TRIGGER abort_pending_resolution");
+        }
+        JsonNode unchanged = data(send(get(path)));
+        JsonNode stillPending = data(send(get("/api/pending-changes/" + id)));
+        MvcResult success = send(webPost(confirmPath, "atomic-confirm-key"));
+        JsonNode applied = data(send(get(path)));
+
+        assertThat(String.join("\n",
+            "提议 " + created.getResponse().getStatus(),
+            "故障 " + failed.getResponse().getStatus() + " " + code(failed),
+            "回滚 " + stillPending.path("status").asString() + "，目标版本 " + unchanged.path("goal").path("version").asInt()
+                + "，阶段 " + unchanged.path("phases").size() + "，历史 " + unchanged.path("recentHistory").size(),
+            "原键重试 " + data(success).path("status").asString() + "，目标版本 " + applied.path("goal").path("version").asInt()
+                + "，阶段 " + applied.path("phases").size() + "，历史 " + applied.path("recentHistory").size())
+            + "\n")
+            .isEqualTo("""
+                提议 202
+                故障 500 INTERNAL_ERROR
+                回滚 PENDING，目标版本 0，阶段 0，历史 1
+                原键重试 APPLIED，目标版本 1，阶段 1，历史 2
+                """);
+    }
+
+    @Test
+    void pendingProposalsSerializeAndFailedReplacementRetainsTheOriginal() throws Exception {
+        String goalId = goalForPending("pending-race");
+        String path = GOALS + "/" + goalId + "/route-changes";
+        String proposal = routeForPending("竞态阶段");
+        CountDownLatch firstInserting = new CountDownLatch(1);
+        CountDownLatch secondIsBusy = new CountDownLatch(1);
+        CountDownLatch firstCommitted = new CountDownLatch(1);
+        AtomicInteger collisions = new AtomicInteger();
+        installBusyHandler(secondIsBusy, firstCommitted, collisions);
+
+        MvcResult winner;
+        MvcResult loser;
+        try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
+            new LinkedBlockingQueue<>(), Thread.ofPlatform().name("pending-race-", 0).factory())) {
+            Future<Sample<MvcResult>> first = workers.submit(() -> {
+                try {
+                    return sql.measure(() -> send(write(post(path), "pending-first", proposal)),
+                        statement -> statement.startsWith("insert into pending_change"), statement -> {
+                            firstInserting.countDown();
+                            await(secondIsBusy);
+                        });
+                } finally {
+                    firstCommitted.countDown();
+                }
+            });
+            await(firstInserting);
+            Future<MvcResult> second = workers.submit(() -> send(write(post(path), "pending-second", proposal)));
+            winner = first.get(8, TimeUnit.SECONDS).response();
+            loser = second.get(8, TimeUnit.SECONDS);
+        }
+        String chosen = data(winner).path("pendingChangeId").asString();
+        String substitute =
+            json.writeValueAsString(json.readTree(proposal).asObject().put("supersedesPendingChangeId", chosen));
+
+        sqlite("""
+            CREATE TRIGGER abort_pending_replacement BEFORE INSERT ON pending_change
+            WHEN NEW.supersedes_id = %s
+            BEGIN SELECT RAISE(ABORT, 'TEST_REPLACEMENT_FAILURE'); END
+            """.formatted(chosen));
+        MvcResult failed;
+        try {
+            failed = send(write(post(path), "pending-substitute", substitute));
+        } finally {
+            sqlite("DROP TRIGGER abort_pending_replacement");
+        }
+        String filters = "/api/pending-changes?goalId=" + goalId;
+        JsonNode unchanged = data(send(get(filters)));
+        MvcResult replaced = send(write(post(path), "pending-substitute", substitute));
+        JsonNode original = data(send(get("/api/pending-changes/" + chosen)));
+        JsonNode current = data(send(get(filters)));
+        String replacementId = data(replaced).path("pendingChangeId").asString();
+
+        assertThat(String.join("\n",
+            "锁交错 " + collisions.get() + "，创建 " + winner.getResponse().getStatus() + "，冲突 " + code(loser),
+            "取代故障 " + failed.getResponse().getStatus() + "，仍是一条 " + unchanged.path("total").asInt() + "/"
+                + unchanged.path("items").path(0).path("pendingChangeId").asString().equals(chosen),
+            "原键重试 " + replaced.getResponse().getStatus() + "，旧 " + original.path("status").asString()
+                + "，新 " + current.path("total").asInt() + "/" + current.path("items").path(0)
+                    .path("pendingChangeId").asString().equals(replacementId))
+            + "\n").isEqualTo("""
+                锁交错 1，创建 202，冲突 PENDING_CHANGE_EXISTS
+                取代故障 500，仍是一条 1/true
+                原键重试 202，旧 SUPERSEDED，新 1/true
+                """);
+    }
+
+    private String goalForPending(String key) throws Exception {
+        return data(send(create(key, "{\"name\":\"待确认变更事务\"}"))).path("goal").path("goal").path("goalId").asString();
+    }
+
+    private static String routeForPending(String name) {
+        return """
+            {"baseVersion":0,"edits":[{"kind":"ADD_PHASE","addPhase":{"clientRef":"new","name":"%s"}}]}
+            """.formatted(name);
+    }
+
+    private MockHttpServletRequestBuilder webPost(String path, String key) throws Exception {
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        return post(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key);
+    }
+
+    private void sqlite(String statement) throws SQLException {
+        try (Connection connection = routing.getResolvedDataSources().get(false).getConnection();
+            java.sql.Statement command = connection.createStatement()) {
+            command.executeUpdate(statement);
+        }
+    }
+
+    private String code(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsByteArray()).path("code").asString();
+    }
+
     private String measureRead(String id, boolean stepClock) throws Exception {
         Set<String> modes = new LinkedHashSet<>();
         Path clockFile = Path.of(environment.getRequiredProperty("PLANLOOM_HOME")).resolve("test-clock.json");

@@ -1,0 +1,346 @@
+package com.planloom.pendingchange.service;
+
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.planloom.audit.model.enums.LastChange;
+import com.planloom.audit.service.AuditService;
+import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.pendingchange.mapper.PendingChangeMapper;
+import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
+import com.planloom.pendingchange.mapper.PendingChangeMapper.Filter;
+import com.planloom.pendingchange.mapper.PendingChangeMapper.Target;
+import com.planloom.pendingchange.model.dto.RejectPendingChangeDTO;
+import com.planloom.pendingchange.model.entity.PendingChange;
+import com.planloom.pendingchange.model.enums.PendingChangeAction;
+import com.planloom.pendingchange.model.enums.PendingChangeBlockReason;
+import com.planloom.pendingchange.model.enums.PendingChangeStatus;
+import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
+import com.planloom.pendingchange.model.enums.PendingChangeType;
+import com.planloom.pendingchange.model.vo.PendingChangeBlockedActionVO;
+import com.planloom.pendingchange.model.vo.PendingChangePageVO;
+import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
+import com.planloom.pendingchange.model.vo.PendingChangeTargetVO;
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
+import com.planloom.pendingchange.service.PendingChangeExecutor.Prepared;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 在同一 SQLite 事务内保存待确认变更、执行结果以及审计与幂等记录。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
+@Service
+@RequiredArgsConstructor
+public class PendingChangeService {
+    private static final String RESOURCE = "PENDING_CHANGE";
+    private final PendingChangeMapper mapper;
+    private final AuditService audit;
+    private final IdentifierGenerator ids;
+    private final ObjectMapper json;
+    private final Clock clock;
+    private final List<PendingChangeExecutor<?, ?>> executors;
+
+    /**
+     * 保存业务模块已计算的提议，必要时原子取代当前提议。调用方负责请求幂等、基础版本与业务校验。
+     *
+     * @param proposal 新提议的主目标与提交信息
+     * @param payload 已验证的类型化业务参数
+     * @param prepared 同事务中计算的原始依据
+     * @param now 本次操作时刻
+     * @return 新建待确认变更
+     * @throws BusinessException 主目标已有待确认变更且未指定正确的取代标识
+     */
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public PendingChangeVO propose(Proposal proposal, Record payload, Prepared<?> prepared, Instant now) {
+        Long targetId = proposal.targetId();
+        PendingChange current = targetId == null ? null : mapper.pending(proposal.targetType(), targetId);
+        if (current != null && !Objects.equals(current.id(), proposal.supersedesId())) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PENDING_CHANGE_EXISTS, "已有待确认变更",
+                problem -> problem.setExistingPendingChangeId(Long.toString(current.id())));
+        }
+        if (current == null && proposal.supersedesId() != null) {
+            throw resolved();
+        }
+        long operation = audit.operation(proposal.operationName(), true, now);
+        if (current != null) {
+            resolve(current, PendingChangeStatus.SUPERSEDED, null, current.targetId(), operation, now);
+        }
+        long id = ids.nextId(RESOURCE).longValue();
+        PendingChange change = new PendingChange(id, proposal.targetType(), targetId, proposal.type(),
+            json.writeValueAsString(payload), json.writeValueAsString(prepared.preview()),
+            json.writeValueAsString(prepared.boundVersions()), proposal.aiNote(), PendingChangeStatus.PENDING,
+            null, null, current == null ? null : current.id(), operation, null, null, now.toEpochMilli());
+        mapper.insert(change);
+        audit.record(proposal.key(), proposal.operationName(), true, proposal.request(), proposal.scope(),
+            HttpStatus.ACCEPTED.value(), RESOURCE, id, operation, now);
+        return view(change, prepared.preview(), false, prepared.blockReason(), true);
+    }
+
+    /**
+     * 回读一条提议。
+     *
+     * @param id 提议标识
+     * @param mcp 是否为 MCP 读取
+     * @return 待确认变更及当前可执行动作
+     */
+    @Transactional(readOnly = true)
+    public PendingChangeVO get(long id, boolean mcp) {
+        return get(id, mcp, clock.instant());
+    }
+
+    /**
+     * @param id 提议标识
+     * @param mcp 是否为 MCP 读取
+     * @param now 调用方采样的请求时刻
+     * @return 待确认变更
+     */
+    @Transactional(readOnly = true)
+    public PendingChangeVO get(long id, boolean mcp, Instant now) {
+        return view(require(id), mcp, now);
+    }
+
+    /**
+     * 读取目标详情页中的待确认变更。
+     *
+     * @param goalId 所属目标
+     * @param mcp 是否为 MCP 读取
+     * @param now 调用方采样的请求时刻
+     * @return 目标及里程碑的全部待确认变更
+     */
+    @Transactional(readOnly = true)
+    public List<PendingChangeVO> forGoal(long goalId, boolean mcp, Instant now) {
+        return mapper.forGoal(goalId).stream().map(change -> view(change, mcp, now)).toList();
+    }
+
+    /**
+     * 读取审核列表，游标只限制当前页，不影响总数。
+     *
+     * @param filter 组合过滤条件
+     * @param before 游标
+     * @param limit 每页条目数
+     * @param mcp 是否为 MCP 读取
+     * @return 结果页
+     * @throws BusinessException 游标无效
+     */
+    @Transactional(readOnly = true)
+    public PendingChangePageVO list(Filter filter, String before, int limit, boolean mcp) {
+        Cursor cursor = before == null ? new Cursor(null, null) : Cursor.parse(before);
+        List<PendingChange> rows = mapper.page(filter, cursor.time(), cursor.id(), limit + 1);
+        Instant now = clock.instant();
+        List<PendingChange> page = rows.subList(0, Math.min(rows.size(), limit));
+        String next = rows.size() > limit ? Cursor.encode(page.getLast()) : null;
+        return new PendingChangePageVO(page.stream().map(change -> view(change, mcp, now)).toList(),
+            mapper.total(filter), next);
+    }
+
+    /** @return 按主目标分类统计的待确认数量 */
+    @Transactional(readOnly = true)
+    public Counts counts() {
+        return mapper.counts();
+    }
+
+    /**
+     * 执行确认、拒绝或重新校验，响应直接反映提交后的状态。
+     *
+     * @param id 提议标识
+     * @param action 用户选择的审核动作
+     * @param input 拒绝理由，其他动作不带请求体
+     * @param key 幂等键
+     * @return 审核操作结果
+     * @throws BusinessException 提议不存在、已结束或暂不可执行
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input, String key) {
+        String operationName = switch (action) {
+            case CONFIRM -> "confirmPendingChange";
+            case REJECT -> "rejectPendingChange";
+            case REVALIDATE -> "revalidatePendingChange";
+        };
+        Instant now = clock.instant();
+        AuditService.Replay<PendingChangeVO> replay = audit.replay(key, operationName, false, input, id,
+            record -> view(require(record.resourceId()), false, now));
+        if (replay != null) {
+            return replay.body();
+        }
+        PendingChange change = require(id);
+        if (change.status() != PendingChangeStatus.PENDING) {
+            throw resolved();
+        }
+
+        PendingChangeStatus status;
+        String reason = null;
+        PendingChangeExecutor<?, ?> executor = executor(change.changeType());
+        PendingChangePreviewVO preview = json.readValue(change.preview(), executor.previewType());
+        Prepared<?> prepared = null;
+        if (action == PendingChangeAction.REJECT) {
+            status = PendingChangeStatus.REJECTED;
+            reason = input.reason();
+        } else {
+            Assessment assessment = assess(change, executor, preview, now);
+            prepared = assessment.prepared();
+            reason = assessment.invalidReason();
+            if (reason != null) {
+                status = PendingChangeStatus.INVALIDATED;
+            } else if (action == PendingChangeAction.REVALIDATE) {
+                status = PendingChangeStatus.PENDING;
+            } else {
+                if (prepared.blocker() != null) {
+                    throw prepared.blocker();
+                }
+                status = PendingChangeStatus.APPLIED;
+            }
+        }
+
+        long operation = audit.operation(status == PendingChangeStatus.APPLIED
+            ? appliedOperation(change.changeType()) : operationName, false, now);
+        Long targetId = change.targetId();
+        if (status == PendingChangeStatus.APPLIED) {
+            targetId = prepared.execution().apply(operation);
+        }
+        if (status != PendingChangeStatus.PENDING) {
+            resolve(change, status, reason, targetId, operation, now);
+            change = require(id);
+        }
+        audit.record(key, operationName, false, input, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
+        PendingChangeBlockReason block = prepared == null ? null : prepared.blockReason();
+        return view(change, preview, false, block, false);
+    }
+
+    private PendingChange require(long id) {
+        PendingChange change = mapper.find(id);
+        if (change == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到待确认变更");
+        }
+        return change;
+    }
+
+    private void resolve(PendingChange change, PendingChangeStatus status, String reason, Long targetId,
+        long operation, Instant now) {
+        if (mapper.resolve(change.id(), status, reason, targetId, operation, now.toEpochMilli()) != 1) {
+            throw resolved();
+        }
+    }
+
+    private PendingChangeExecutor<?, ?> executor(PendingChangeType type) {
+        return executors.stream().filter(candidate -> candidate.type() == type).findFirst().orElseThrow();
+    }
+
+    private PendingChangeVO view(PendingChange change, boolean mcp, Instant now) {
+        PendingChangeExecutor<?, ?> executor = executor(change.changeType());
+        PendingChangePreviewVO preview = json.readValue(change.preview(), executor.previewType());
+        Assessment assessment = change.status() == PendingChangeStatus.PENDING
+            ? assess(change, executor, preview, now) : new Assessment(null, null);
+        PendingChangeBlockReason block = assessment.prepared() == null ? null : assessment.prepared().blockReason();
+        return view(change, preview, assessment.invalidReason() != null, block, mcp);
+    }
+
+    private <P> Assessment assess(PendingChange change, PendingChangeExecutor<P, ?> executor,
+        PendingChangePreviewVO original, Instant now) {
+        P payload = json.readValue(change.payload(), executor.payloadType());
+        try {
+            Prepared<?> prepared = executor.prepare(change.targetId(), payload, now);
+            boolean changed = !original.previewBasis().equals(prepared.preview().previewBasis())
+                || !change.boundVersions().equals(json.writeValueAsString(prepared.boundVersions()));
+            return new Assessment(prepared, changed ? "预览依据已发生变化，请重新提议" : null);
+        } catch (BusinessException error) {
+            return switch (error.problem().getCode()) {
+                case NOT_FOUND, RESOURCE_DELETED, REFERENCE_INVALID, GOAL_STATUS_CONFLICT, INVALID_STATUS_TRANSITION,
+                    GRAPH_INVALID, FIELD_LOCKED -> new Assessment(null, error.getMessage());
+                default -> throw error;
+            };
+        }
+    }
+
+    private PendingChangeVO view(PendingChange change, PendingChangePreviewVO preview, boolean stale,
+        PendingChangeBlockReason block, boolean mcp) {
+        Target target = mapper.target(change.targetType(), change.targetId());
+        String targetId = id(change.targetId());
+        String goalId = id(target.goalId());
+        String webPath = switch (change.targetType()) {
+            case GOAL, MILESTONE -> goalId == null ? "/goals" : "/goals/" + goalId;
+            case TASK -> "/tasks/" + targetId;
+            case RULE -> "/rules";
+        };
+        List<PendingChangeAction> actions = List.of();
+        List<PendingChangeBlockedActionVO> blocked = List.of();
+        if (!mcp && change.status() == PendingChangeStatus.PENDING) {
+            actions = block == null || stale ? List.of(PendingChangeAction.CONFIRM, PendingChangeAction.REJECT,
+                PendingChangeAction.REVALIDATE) : List.of(PendingChangeAction.REJECT, PendingChangeAction.REVALIDATE);
+            if (block != null && !stale) {
+                blocked = List.of(new PendingChangeBlockedActionVO(PendingChangeAction.CONFIRM, block));
+            }
+        }
+        LastChange resolvedBy =
+            change.resolvedOperationId() == null ? null : audit.source(change.resolvedOperationId());
+        return new PendingChangeVO(Long.toString(change.id()), change.changeType(), change.status(),
+            new PendingChangeTargetVO(change.targetType(), targetId, target.name(), target.deleted()), goalId,
+            audit.source(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
+            change.rejectReason(), change.resolvedAt() == null ? null : Instant.ofEpochMilli(change.resolvedAt()),
+            resolvedBy, id(mapper.supersededBy(change.id())), id(change.supersedesId()), webPath, actions, blocked,
+            preview);
+    }
+
+    private static String appliedOperation(PendingChangeType type) {
+        return switch (type) {
+            case ROUTE_CHANGE -> "changeGoalRoute";
+            case PHASE_SWITCH -> "switchPhase";
+            case MILESTONE_POSTPONE -> "updateMilestone";
+            default -> type.name();
+        };
+    }
+
+    private static String id(Long value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static BusinessException resolved() {
+        return new BusinessException(HttpStatus.CONFLICT, ProblemCode.PENDING_CHANGE_RESOLVED, "待确认变更已结束");
+    }
+
+    /**
+     * 由业务入口提交的主目标与原请求信息。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record Proposal(PendingChangeType type, PendingChangeTargetType targetType, Long targetId,
+        String aiNote, Long supersedesId, String operationName, String key, Record request, long scope) {
+    }
+
+    private record Assessment(Prepared<?> prepared, String invalidReason) {
+    }
+
+    private record Cursor(Long time, Long id) {
+        private static final int FIELD_COUNT = 2;
+
+        private static Cursor parse(String encoded) {
+            try {
+                String value = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
+                String[] parts = value.split(":", -1);
+                if (parts.length == FIELD_COUNT) {
+                    return new Cursor(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
+                }
+            } catch (IllegalArgumentException ignored) {
+                // 处理损坏的游标，与未知分页位置区分。
+            }
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "分页游标无效");
+        }
+
+        private static String encode(PendingChange change) {
+            String value = change.createdAt() + ":" + change.id();
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+}
