@@ -7,6 +7,8 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import com.planloom.pendingchange.model.enums.PendingChangeStatus;
+import com.planloom.pendingchange.model.enums.PendingChangeType;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -402,6 +404,8 @@ public interface GoalMapper {
      * @since 2026-11-20
      */
     record HistoryRow(long operationId, long occurredAt, OperationChannel channel, String clientLabel,
-        String operationType, String entityType, long entityId, String field, String oldValue, String newValue) {
+        String operationType, String entityType, long entityId, String field, String oldValue, String newValue,
+        Long pendingId, PendingChangeType changeType, PendingChangeStatus proposalStatus, Long resolvedAt,
+        Long proposedAt, OperationChannel proposedChannel, String proposedLabel) {
     }
 }

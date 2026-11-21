@@ -279,11 +279,21 @@
     ORDER BY f.entity_version DESC, f.id DESC LIMIT 1
   </select>
   <select id="recentHistory" resultType="com.planloom.goal.mapper.GoalMapper$HistoryRow">
-    WITH ranked AS (
+    WITH relevant_changes AS (
+      SELECT p.* FROM pending_change p
+      WHERE (p.target_type = 'GOAL' AND p.target_id = #{goalId})
+      <if test="!milestoneIds.isEmpty()">
+        OR (p.target_type = 'MILESTONE' AND p.target_id IN
+          <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
+      </if>
+    ), history_rows AS (
       SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
         f.entity_type, f.entity_id, f.field_name, f.old_value, f.new_value,
-        dense_rank() OVER (ORDER BY o.occurred_at DESC, o.id DESC) AS position
+        p.id AS pending_id, p.change_type, NULL AS proposal_status, NULL AS resolved_at,
+        proposed.occurred_at AS proposed_at, proposed.channel AS proposed_channel, proposed.client_label AS proposed_label
       FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
+      LEFT JOIN relevant_changes p ON p.resolved_operation_id = o.id AND p.status = 'APPLIED'
+      LEFT JOIN operation_record proposed ON proposed.id = p.proposed_operation_id
       WHERE (f.entity_type = 'GOAL' AND f.entity_id = #{goalId})
         <if test="!phaseIds.isEmpty()">
           OR (f.entity_type = 'PHASE' AND f.entity_id IN
@@ -293,8 +303,16 @@
           OR (f.entity_type = 'MILESTONE' AND f.entity_id IN
             <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
         </if>
+      UNION ALL
+      SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
+        p.target_type, p.target_id, NULL, NULL, NULL, p.id, p.change_type, p.status, p.resolved_at, NULL, NULL, NULL
+      FROM relevant_changes p JOIN operation_record o ON o.id = p.proposed_operation_id
+    ), ranked AS (
+      SELECT *, dense_rank() OVER (ORDER BY occurred_at DESC, id DESC) AS position FROM history_rows
     )
-    SELECT id, occurred_at, channel, client_label, operation_type, entity_type, entity_id, field_name, old_value, new_value
+    SELECT id, occurred_at, channel, client_label, operation_type, entity_type, entity_id, field_name,
+      old_value, new_value, pending_id, change_type, proposal_status, resolved_at, proposed_at, proposed_channel,
+      proposed_label
     FROM ranked WHERE position &lt;= 2 ORDER BY position, entity_type, entity_id, field_name
   </select>
   <select id="creationMappings" resultType="string">

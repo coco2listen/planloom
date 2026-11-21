@@ -297,7 +297,17 @@ public class PendingChangeService {
             case ROUTE_CHANGE -> "changeGoalRoute";
             case PHASE_SWITCH -> "switchPhase";
             case MILESTONE_POSTPONE -> "updateMilestone";
-            default -> type.name();
+            case GOAL_PAUSE -> "pauseGoal";
+            case GOAL_RESUME -> "resumeGoal";
+            case GOAL_CANCEL -> "cancelGoal";
+            case MILESTONE_PAUSE -> "pauseMilestone";
+            case MILESTONE_RESUME -> "resumeMilestone";
+            case MILESTONE_CANCEL -> "cancelMilestone";
+            case TASK_ATTRIBUTION_CORRECTION -> "correctTaskAttributionHistory";
+            case RULE_CREATE -> "createRule";
+            case RULE_SCOPE_CHANGE -> "changeRuleScope";
+            case RULE_ENABLE -> "enableRule";
+            case RULE_DISABLE -> "disableRule";
         };
     }
 

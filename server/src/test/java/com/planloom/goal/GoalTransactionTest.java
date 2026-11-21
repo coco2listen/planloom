@@ -295,7 +295,7 @@ class GoalTransactionTest {
             .isEqualTo("""
                 提议 202
                 故障 500 INTERNAL_ERROR
-                回滚 PENDING，目标版本 0，阶段 0，历史 1
+                回滚 PENDING，目标版本 0，阶段 0，历史 2
                 原键重试 APPLIED，目标版本 1，阶段 1，历史 2
                 """);
     }

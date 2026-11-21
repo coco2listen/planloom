@@ -70,7 +70,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
           {detail.data.recentHistory.map(entry => <div className="goal-history-entry" key={entry.operationId}>
             <p className="muted">
               {new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(entry.occurredAt))}
-              {' · '}{entry.channel === 'MCP' ? 'AI 经 MCP' : entry.channel}
+              {' · '}{entry.viaPendingChange ? 'AI 提议，Web 确认' : entry.channel === 'MCP' ? 'AI 经 MCP' : entry.channel}
             </p>
             <p>{historyLabel(entry)}</p>
           </div>)}
@@ -89,7 +89,11 @@ const historyActions: Record<string, string> = {
 };
 
 function historyLabel(entry: GoalDetail['recentHistory'][number]) {
-  return `${historyActions[entry.operationType] ?? '更新'}「${entry.subject.name}」`;
+  const action = entry.proposal?.changeType ?? entry.viaPendingChange?.changeType;
+  const operation = action === 'MILESTONE_POSTPONE' ? '里程碑延期' : historyActions[entry.operationType] ?? '更新';
+  const statuses = { PENDING: '待确认', APPLIED: '已执行', INVALIDATED: '已失效', SUPERSEDED: '已被取代', REJECTED: '已拒绝' };
+  const label = `${operation}「${entry.subject.name}」`;
+  return entry.proposal ? `提议${label} · ${statuses[entry.proposal.status]}` : label;
 }
 
 function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {

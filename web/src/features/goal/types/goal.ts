@@ -1,3 +1,4 @@
+import type { PendingChangeStatus } from '../../pendingchange/types/pending-change';
 import type { GoalPendingChange } from './pending-changes';
 
 export const goalStatuses = {
@@ -156,5 +157,7 @@ export interface GoalDetail {
     occurredAt: string;
     channel: string;
     subject: Reference;
+    viaPendingChange: { pendingChangeId: string; changeType: string } | null;
+    proposal: { pendingChangeId: string; changeType: string; status: PendingChangeStatus } | null;
   }[];
 }
