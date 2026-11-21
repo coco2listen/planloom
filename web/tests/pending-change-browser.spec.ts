@@ -146,3 +146,56 @@ test('目标详情就地审核并显示实际结果，导航在待确认清空�
     .toMatchSnapshot('pending-change-browser.json')
   await info.attach('审核卡片像素差异', { body: JSON.stringify(pixels), contentType: 'application/json' })
 })
+
+test('阶段切换审核显示每条当前退出条件，补齐证明后可以确认', async ({ page, service }) => {
+  await page.goto(service.url + '/setup')
+  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
+  await page.getByRole('button', { name: '确认创建' }).click()
+  await page.waitForURL(/\/day\/2026-11-15$/)
+  const web = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url,
+    'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value) }
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  async function call(method: string, path: string, key: string, data?: object, headers: Record<string, string> = web) {
+    const response = await page.request.fetch(service.url + '/api' + path, {
+      method, data, headers: { ...headers, 'Idempotency-Key': key },
+    })
+    if (!response.ok()) throw new Error(await response.text())
+    return (await response.json()).data
+  }
+  const created = await call('POST', '/goals', 'proof-goal', {
+    name: '发布流程',
+    phases: [{ clientRef: 'release', name: '交付', exitConditions: [{ content: '验收条件' }, { content: '上线条件' }] }],
+  }, mcp)
+  const { goal, phases: [phase] } = created.goal
+  const goalPath = '/goals/' + goal.goalId
+  const switchPath = goalPath + '/phase-switches'
+  const start = await call('POST', switchPath, 'start-proof-phase', {
+    baseVersion: goal.version, startPhaseIds: [phase.phaseId], completePhaseIds: [],
+  }, mcp)
+  await call('POST', '/pending-changes/' + start.pendingChangeId + '/confirm', 'confirm-start-proof-phase')
+  const started = await call('GET', goalPath, 'read-started')
+  const proof = (index: number, baseVersion: number, content: string) => call('PUT',
+    '/outcome-conditions/' + phase.exitConditions[index].conditionId + '/evidence',
+    'proof-' + index + '-' + baseVersion, { baseVersion, content })
+  await proof(0, 0, '初版验收报告')
+  await call('POST', switchPath, 'finish-proof-phase', {
+    baseVersion: started.goal.version, startPhaseIds: [], completePhaseIds: [phase.phaseId],
+  }, mcp)
+  await page.goto(service.url + goalPath)
+  const card = page.getByRole('region', { name: '待确认变更' })
+  const confirm = card.getByRole('button', { name: '确认执行' })
+  const lines = card.locator('.goal-conditions .goal-condition-body')
+  await card.getByText('初版验收报告', { exact: true }).waitFor({ timeout: 3000 })
+  const before = { conditions: await lines.allInnerTexts(), confirmBlocked: await confirm.isDisabled() }
+  await proof(0, 1, '新版验收报告')
+  await proof(1, 0, '上线已核对')
+  await card.getByRole('button', { name: '重新校验' }).click()
+  await card.getByText('新版验收报告', { exact: true }).waitFor()
+  const after = { conditions: await lines.allInnerTexts(), confirmBlocked: await confirm.isDisabled() }
+  await confirm.click()
+  await page.getByRole('status').filter({ hasText: '已执行：阶段切换' }).waitFor()
+  const finished = await call('GET', goalPath, 'read-finished')
+  expect(JSON.stringify({ before, after, phase: finished.phases[0].status }, null, 2) + '\n')
+    .toMatchSnapshot('pending-phase-evidence.json')
+})

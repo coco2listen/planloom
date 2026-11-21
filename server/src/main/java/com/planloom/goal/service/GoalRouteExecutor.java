@@ -1,5 +1,6 @@
 package com.planloom.goal.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
@@ -8,6 +9,7 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.OutcomeConditionMapper;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.model.dto.ConditionDTO;
 import com.planloom.goal.model.dto.RouteEditDTO;
@@ -71,6 +73,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         Comparator.comparingLong(PhasePrecedence::predecessorPhaseId)
             .thenComparingLong(PhasePrecedence::successorPhaseId);
     private final GoalMapper mapper;
+    private final OutcomeConditionMapper conditions;
     private final RoutePreviewReferences references;
     private final GoalChangeSupport support;
     private final TaskRouteAttributionService taskAttributions;
@@ -93,8 +96,8 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
     }
 
     @Override
-    public ProposalVO display(ProposalVO proposal) {
-        return references.references(proposal, ProposalVO::mapRefs, false);
+    public List<ProposalVO> displayAll(List<ProposalVO> proposals) {
+        return references.references(proposals, ProposalVO::mapRefs, false);
     }
 
     @Override
@@ -136,8 +139,11 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         List<RoutePhaseVO> resulting = plan.phases.values().stream().map(phase -> new RoutePhaseVO(phaseRef(phase),
             plan.cancelled.contains(phase.id()) ? Phase.Status.CANCELLED : phase.status(),
             plan.predecessors(phase.id()).stream().map(GoalRouteExecutor::phaseRef).toList())).toList();
+        Set<Long> affectedMilestones = new HashSet<>(plan.affectedMilestones);
+        plan.milestones.values().stream().filter(item -> plan.affectedPhases.contains(item.phaseId()))
+            .map(Milestone::id).forEach(affectedMilestones::add);
         List<Long> affected = mapper.affectedRouteTasks(targetId, List.copyOf(plan.affectedPhases),
-            List.copyOf(plan.affectedMilestones));
+            List.copyOf(affectedMilestones));
 
         // 名称等间接展示文字不影响确认依据，最终图、条件引用及归属明细会影响。
         List<PhaseFact> phaseFacts = plan.phases.values().stream()
@@ -279,7 +285,8 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
             if (next != null && ended(phase(next))) {
                 throw GoalChangeSupport.invalidReference("里程碑不能移入已结束的阶段");
             }
-            if (mapper.milestoneReferenced(milestone.id())) {
+            if (conditions.exists(
+                Wrappers.<OutcomeCondition>query().eq("referenced_milestone_id", milestone.id()))) {
                 throw GoalChangeSupport.invalidReference("里程碑已被阶段退出条件引用，移动会破坏验收依据");
             }
             milestoneMoves.put(milestone.id(), next);

@@ -1,6 +1,7 @@
+import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Link } from '@tanstack/react-router';
 import { Search, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { DeadlineFilter, MultiFilter, SelectMenu } from '../../../components/common/ListFilters';
 import { useListGoals } from '../api/goals';
@@ -103,11 +104,11 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
           params={{ goalId: item.goalId }} onClick={() => showDetail(item)}
           data-selected={selection?.selected === item.goalId || undefined}>
           <div className="goal-name-cell">
-            <div><strong>{item.name}</strong> {item.hasPendingChange && <GoalStatusBadge status="PAUSED">有待确认变更</GoalStatusBadge>}
-              {item.archived && <GoalStatusBadge status="CANCELLED">已归档</GoalStatusBadge>}</div>
+            <div><strong>{item.name}</strong> {item.hasPendingChange && <span className="goal-warning-badge">有待确认变更</span>}
+              {item.archived && <StatusBadge className="goal-badge" status="ARCHIVED">已归档</StatusBadge>}</div>
             {item.description && <small className="muted">{item.description}</small>}
           </div>
-          <div><GoalStatusBadge status={item.status}>{goalStatuses[item.status]}</GoalStatusBadge></div>
+          <div><StatusBadge className="goal-badge" status={item.status}>{goalStatuses[item.status]}</StatusBadge></div>
           <div><GoalProgressBar {...item.milestones} />
             {item.milestones.total > 0 && <div>里程碑 {item.milestones.done}/{item.milestones.total}</div>}
             <small className="muted">任务 {item.tasks.done}/{item.tasks.total} 已完成</small>
@@ -130,10 +131,6 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       </div>}
     </div>
   </main>;
-}
-
-export function GoalStatusBadge({ status, children }: { status: string; children: ReactNode }) {
-  return <span className={'goal-badge goal-status-' + status.toLowerCase()}>{children}</span>;
 }
 
 export function GoalProgressBar({ done, total }: ProgressRatio) {

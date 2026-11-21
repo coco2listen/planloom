@@ -672,3 +672,23 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('task-attribution-correction-formal.json')
   }
 })
+
+test('保持任务页与筛选时重新读取外部计时结果', async ({ page, service }) => {
+  const { read, task, publish } = await session(page, service)
+  const taskId = await task('观察跨客户端计时')
+  const plan = await publish(taskId)
+  const timerRead = page.waitForResponse(response => response.url().endsWith('/api/days/' + date))
+  await page.goto(service.url + '/tasks?started=STARTED')
+  await page.getByText('没有符合筛选条件的任务', { exact: true }).waitFor()
+  await timerRead
+  const before = page.url()
+  const running = await read<import('../src/features/execution/types/execution').ExecutionSegmentVO>(
+    'POST', '/plan-items/' + plan + '/timer', { baseVersion: 0 })
+  const row = page.getByRole('link', { name: /观察跨客户端计时/ })
+  await row.waitFor()
+  await service.setClock('2026-11-19T03:15:00Z')
+  await read('POST', '/execution-segments/' + running.segmentId + '/stop', { baseVersion: running.version })
+  await row.getByText(/15 分/).waitFor()
+  expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await row.locator('strong').textContent(),
+    actual: await row.getByText(/15 分/).textContent() }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+})

@@ -2,8 +2,15 @@ package com.planloom.dayplan.service.impl;
 
 import com.planloom.dayplan.mapper.DayPlanMapper;
 import com.planloom.dayplan.mapper.PlanItemMapper;
+import com.planloom.dayplan.model.entity.DayPlan;
+import com.planloom.dayplan.model.entity.PlanItem;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
+import com.planloom.task.mapper.TaskMapper;
+import com.planloom.task.model.entity.Task;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -23,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     private final DayPlanMapper mapper;
     private final PlanItemMapper items;
+    private final TaskMapper tasks;
 
     @Override
     public boolean exists(long id) {
@@ -34,13 +42,34 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return mapper.historicalTitles(ids).stream().filter(row -> row.title() != null)
-            .collect(Collectors.toMap(DayPlanMapper.ItemTitle::id, DayPlanMapper.ItemTitle::title));
+        List<DayPlanMapper.ItemTitle> snapshots = mapper.historicalTitles(ids);
+        List<Long> taskIds = snapshots.stream().map(DayPlanMapper.ItemTitle::taskId)
+            .filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> taskNames = taskIds.isEmpty() ? Map.of() : tasks.selectByIds(taskIds).stream()
+            .collect(Collectors.toMap(Task::id, Task::name));
+        Map<Long, String> titles = HashMap.newHashMap(snapshots.size());
+        for (DayPlanMapper.ItemTitle row : snapshots) {
+            String title =
+                row.title() != null ? row.title() : row.taskId() == null ? null : taskNames.get(row.taskId());
+            if (title != null) {
+                titles.put(row.id(), title);
+            }
+        }
+        return titles;
     }
 
     @Override
     public Optional<CurrentItem> currentItem(long id) {
-        return Optional.ofNullable(mapper.currentExecutionItem(id));
+        PlanItem item = items.selectById(id);
+        DayPlan plan = item == null ? null : mapper.plan(item.getBusinessDate());
+        CurrentItem current = plan == null ? null
+            : mapper.currentExecutionItem(id, plan.getId(), plan.getCurrentVersionNo());
+        if (current == null || current.title() != null || current.taskId() == null) {
+            return Optional.ofNullable(current);
+        }
+        Task task = tasks.selectById(current.taskId());
+        return Optional.of(new CurrentItem(current.id(), current.date(), task == null ? null : task.name(),
+            current.kind(), current.taskId()));
     }
 
     @Override

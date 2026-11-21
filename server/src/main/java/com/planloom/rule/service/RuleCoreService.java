@@ -47,7 +47,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RuleCoreService {
-    static final String TYPE = "RULE";
+    /** 审计记录中的规则实体类型。 */
+    public static final String TYPE = "RULE";
     private static final java.util.regex.Pattern ID_PATTERN = java.util.regex.Pattern.compile("[0-9]{1,19}");
     private final RuleMapper mapper;
     private final AuditService audit;

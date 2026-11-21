@@ -55,90 +55,120 @@
     "focusRestored": true
   },
   "sidebar": {
-    "1366": [
-      {
-        "pageY": 0,
-        "sidebarTop": 177,
-        "sidebarBottom": 757,
-        "heightClass": "短",
-        "bounded": true,
-        "internalScroll": 0
+    "1366": {
+      "short": {
+        "short": true,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": true,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 420,
-        "sidebarTop": 16,
-        "sidebarBottom": 596,
-        "heightClass": "短",
-        "bounded": true,
-        "internalScroll": 0
+      "down": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": true,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 0,
-        "sidebarTop": 177,
-        "sidebarBottom": 1721,
-        "heightClass": "长",
-        "bounded": true,
-        "internalScroll": 0
+      "reverse": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 1161,
-        "sidebarTop": -824,
-        "sidebarBottom": 720,
-        "heightClass": "长",
-        "bounded": true,
-        "internalScroll": 0
+      "forward": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 1061,
-        "sidebarTop": -724,
-        "sidebarBottom": 820,
-        "heightClass": "长",
-        "bounded": true,
-        "internalScroll": 0
+      "up": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       }
-    ],
-    "1440": [
-      {
-        "pageY": 0,
-        "sidebarTop": 177,
-        "sidebarBottom": 757,
-        "heightClass": "短",
-        "bounded": true,
-        "internalScroll": 0
+    },
+    "1440": {
+      "short": {
+        "short": true,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": true,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 420,
-        "sidebarTop": 16,
-        "sidebarBottom": 596,
-        "heightClass": "短",
-        "bounded": true,
-        "internalScroll": 0
+      "down": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": true,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 0,
-        "sidebarTop": 177,
-        "sidebarBottom": 1721,
-        "heightClass": "长",
-        "bounded": true,
-        "internalScroll": 0
+      "reverse": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 1019,
-        "sidebarTop": -692,
-        "sidebarBottom": 852,
-        "heightClass": "长",
-        "bounded": true,
-        "internalScroll": 0
+      "forward": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      {
-        "pageY": 919,
-        "sidebarTop": -592,
-        "sidebarBottom": 952,
-        "heightClass": "长",
-        "bounded": true,
-        "internalScroll": 0
+      "up": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       }
-    ]
+    }
   },
   "return": {
     "sameUrl": true,

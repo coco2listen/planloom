@@ -27,10 +27,7 @@
   </update>
   <sql id="goalScope">
     ((target_type = 'GOAL' AND target_id = #{${goalId}})
-      OR (target_type = 'MILESTONE' AND target_id IN (SELECT id FROM milestone WHERE goal_id = #{${goalId}}))
-      OR (target_type = 'MILESTONE' AND target_id IN (
-        SELECT entity_id FROM deletion_record WHERE entity_type = 'MILESTONE' AND field_name IS NULL
-          AND owner_entity_type = 'GOAL' AND owner_entity_id = #{${goalId}})))
+      OR (target_type = 'MILESTONE' AND target_id IN (SELECT value FROM json_each(#{milestoneIds}))))
   </sql>
   <sql id="filters">
     WHERE status IN
@@ -64,55 +61,14 @@
       count(*) FILTER (WHERE target_type = 'TASK'), count(*) FILTER (WHERE target_type = 'RULE')
     FROM pending_change WHERE status = 'PENDING'
   </select>
-  <select id="observe" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Observation">
-    SELECT p.id,
-      CASE p.target_type
-        WHEN 'GOAL' THEN g.name WHEN 'MILESTONE' THEN m.name
-        WHEN 'TASK' THEN t.name WHEN 'RULE' THEN coalesce(r.body, json_extract(p.payload, '$.body'))
-      END,
-      coalesce(CASE WHEN p.target_type = 'GOAL' THEN p.target_id END, m.goal_id,
-        CASE WHEN d.owner_entity_type = 'GOAL' THEN d.owner_entity_id END),
-      d.id IS NOT NULL,
-      (SELECT next.id FROM pending_change next WHERE next.supersedes_id = p.id),
-      p.status = 'PENDING' AND (
-        coalesce(g.status = 'CANCELLED', 0) OR coalesce(m.status = 'CANCELLED', 0) OR d.id IS NOT NULL
-        OR (p.target_type = 'RULE' AND EXISTS (
-          SELECT 1
-          FROM json_each(p.preview, CASE p.change_type
-            WHEN 'RULE_CREATE' THEN '$.ruleCreate.scope.goals'
-            WHEN 'RULE_SCOPE_CHANGE' THEN '$.ruleScopeChange.after.goals'
-            WHEN 'RULE_DISABLE' THEN '$.ruleDisable.scopeAfter.goals'
-            WHEN 'RULE_ENABLE' THEN '$.ruleEnable.scopeAfter.goals'
-          END) AS scoped_goal
-          LEFT JOIN goal current_goal ON current_goal.id = CAST(json_extract(scoped_goal.value, '$.goal.id') AS INTEGER)
-          WHERE json_extract(scoped_goal.value, '$.status') IS NOT current_goal.status
-        ))
-        OR EXISTS (
-          SELECT 1 FROM json_each(p.bound_versions) AS bound
-          WHERE bound.value IS NOT (
-            SELECT CASE substr(bound.key, 1, instr(bound.key, ':') - 1)
-              WHEN 'GOAL' THEN CASE WHEN p.change_type = 'PHASE_SWITCH' THEN (
-                SELECT coalesce(max(entity_version), 0) FROM field_revision
-                WHERE entity_type = 'GOAL' AND entity_id = bound_id AND field_name NOT IN ('status', 'archivedAt')
-              ) ELSE (SELECT version FROM goal WHERE id = bound_id) END
-              WHEN 'MILESTONE' THEN (SELECT version FROM milestone WHERE id = bound_id)
-              WHEN 'PHASE' THEN (SELECT version FROM phase WHERE id = bound_id)
-              WHEN 'TASK' THEN (SELECT version FROM task WHERE id = bound_id)
-              WHEN 'RULE' THEN (SELECT version FROM rule WHERE id = bound_id)
-              WHEN 'OUTCOME_CONDITION' THEN (SELECT version FROM outcome_condition WHERE id = bound_id)
-            END
-            FROM (SELECT CAST(substr(bound.key, instr(bound.key, ':') + 1) AS INTEGER) AS bound_id)
-          )
-        )
-      ),
-      g.status
-    FROM pending_change p
-    LEFT JOIN milestone m ON p.target_type = 'MILESTONE' AND m.id = p.target_id
-    LEFT JOIN goal g ON g.id = CASE WHEN p.target_type = 'GOAL' THEN p.target_id ELSE m.goal_id END
-    LEFT JOIN task t ON p.target_type = 'TASK' AND t.id = p.target_id
-    LEFT JOIN rule r ON p.target_type = 'RULE' AND r.id = p.target_id
-    LEFT JOIN deletion_record d ON d.entity_type = p.target_type AND d.entity_id = p.target_id AND d.field_name IS NULL
-    WHERE p.id IN (SELECT value FROM json_each(#{ids}))
+  <select id="superseding" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Superseding">
+    SELECT supersedes_id, min(id) FROM pending_change
+    WHERE supersedes_id IN (SELECT value FROM json_each(#{ids}))
+    GROUP BY supersedes_id
+  </select>
+  <select id="appliedOperations" resultType="long">
+    SELECT DISTINCT resolved_operation_id FROM pending_change
+    WHERE status = 'APPLIED' AND resolved_operation_id IN (SELECT value FROM json_each(#{ids}))
   </select>
     <select id="terminalTarget" resultType="long">
         SELECT id FROM pending_change

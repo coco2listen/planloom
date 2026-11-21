@@ -7,10 +7,13 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.MilestoneMapper;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
+import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GoalChangeSupport {
     private final GoalMapper mapper;
+    private final MilestoneMapper milestoneRows;
     private final AuditService audit;
 
     /**
@@ -56,7 +60,7 @@ public class GoalChangeSupport {
      * @return 存在且可读取的目标
      */
     public Goal existingGoal(long id) {
-        Goal goal = mapper.findGoal(id);
+        Goal goal = mapper.selectById(id);
         if (goal == null) {
             throw missing("GOAL", id);
         }
@@ -68,7 +72,7 @@ public class GoalChangeSupport {
      * @return 存在且可读取的里程碑
      */
     public Milestone existingMilestone(long id) {
-        Milestone milestone = mapper.findMilestone(id);
+        Milestone milestone = milestoneRows.selectById(id);
         if (milestone == null) {
             throw missing("MILESTONE", id);
         }
@@ -102,6 +106,11 @@ public class GoalChangeSupport {
             status, completedAt, skipConfirmedAt, phase.displayOrder(), version, phase.createdAt(), time));
         if (phase.status() != status) {
             audit.revision(operation, "PHASE", phase.id(), version, "status", phase.status(), status);
+        }
+        if (!Objects.equals(phase.completedAt(), completedAt)) {
+            audit.revision(operation, "PHASE", phase.id(), version, "completedAt",
+                phase.completedAt() == null ? null : Instant.ofEpochMilli(phase.completedAt()),
+                completedAt == null ? null : Instant.ofEpochMilli(completedAt));
         }
         if (skipped) {
             audit.revision(operation, "PHASE", phase.id(), version, "skipConfirmedAt",

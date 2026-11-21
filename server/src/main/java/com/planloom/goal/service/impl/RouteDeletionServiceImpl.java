@@ -13,6 +13,7 @@ import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.decision.model.enums.LinkTargetType;
 import com.planloom.decision.service.DecisionService;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.OutcomeEvidenceMapper;
 import com.planloom.goal.mapper.RouteDeletionMapper;
 import com.planloom.goal.mapper.RouteDeletionMapper.Condition;
@@ -63,6 +64,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     private static final String DELETE_PHASE = "deletePhase";
     private static final String DELETE_MILESTONE = "deleteMilestone";
     private final GoalMapper goals;
+    private final PhaseMapper phaseRows;
     private final RouteDeletionMapper deleting;
     private final OutcomeEvidenceMapper evidence;
     private final TaskGoalLinkMapper taskLinks;
@@ -142,7 +144,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     }
 
     private void removePhase(Target target, long operation, Instant now) {
-        Goal goal = goals.findGoal(target.goalId());
+        Goal goal = goals.selectById(target.goalId());
         List<Phase> beforePhases = goals.phases(goal.id());
         List<PhasePrecedence> beforeEdges = goals.precedences(goal.id());
         beforeEdges.stream().filter(edge -> incident(edge, target.id())).forEach(goals::deletePrecedence);
@@ -230,7 +232,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     }
 
     private Target phase(long id) {
-        Phase phase = goals.findPhase(id);
+        Phase phase = phaseRows.selectById(id);
         if (phase == null) {
             throw audit.deleted("PHASE", id)
                 ? new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该阶段已永久删除")

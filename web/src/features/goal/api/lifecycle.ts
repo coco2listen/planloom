@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { request } from '../../../lib/http';
+import { ProblemError, request } from '../../../lib/http';
 import type { GoalDetail, GoalHeader, Milestone } from '../types/goal';
 import type { ArchiveAction, CompletionAction, GoalCompletionPreview, LifecycleAction, LifecycleImpact, LifecycleTarget } from '../types/lifecycle';
 
@@ -22,26 +22,35 @@ export function useGoalLifecycle(goalId: string) {
     return object.version;
   }
 
-  async function preview(target: LifecycleTarget, action: LifecycleAction, baseVersion: number) {
-    const response = await request<LifecycleImpact>(operationPath(target, action) + '/preview', {
-      method: 'POST', json: { baseVersion },
-    });
-    return response.data.data;
+  function refresh() {
+    void query.invalidateQueries({ queryKey: ['goals'] });
+    void query.invalidateQueries({ queryKey: ['tasks'] });
+    void query.invalidateQueries({ queryKey: ['rules'] });
+    void query.invalidateQueries({ queryKey: ['pending-changes'] });
+    void query.invalidateQueries({ queryKey: ['app-shell'] });
   }
 
-  async function previewCompletion(target: LifecycleTarget, baseVersion: number) {
-    const response = await request<GoalCompletionPreview>(operationPath(target, 'COMPLETE') + '/preview', {
-      method: 'POST', json: { baseVersion },
-    });
-    return response.data.data;
+  async function write<T>(path: string, json: object, headers?: HeadersInit) {
+    try {
+      return (await request<T>(path, { method: 'POST', json, headers })).data.data;
+    } catch (failure) {
+      if (failure instanceof ProblemError && failure.problem.status === 409) refresh();
+      throw failure;
+    }
+  }
+
+  function preview(target: LifecycleTarget, action: LifecycleAction, baseVersion: number) {
+    return write<LifecycleImpact>(operationPath(target, action) + '/preview', { baseVersion });
+  }
+
+  function previewCompletion(target: LifecycleTarget, baseVersion: number) {
+    return write<GoalCompletionPreview>(operationPath(target, 'COMPLETE') + '/preview', { baseVersion });
   }
 
   async function apply(target: LifecycleTarget, action: LifecycleAction | ArchiveAction | CompletionAction, baseVersion: number,
     headers: HeadersInit, previewBasis?: string) {
-    const response = await request<GoalHeader | { goal?: GoalHeader; milestone?: Milestone }>(operationPath(target, action), {
-      method: 'POST', json: { baseVersion, previewBasis }, headers,
-    });
-    const result = response.data.data;
+    const result = await write<GoalHeader | { goal?: GoalHeader; milestone?: Milestone }>(
+      operationPath(target, action), { baseVersion, previewBasis }, headers);
     query.setQueryData<GoalDetail>(queryKey, previous => {
       if (!previous) return previous;
       if ('goalId' in result) return { ...previous, goal: result };
@@ -49,9 +58,7 @@ export function useGoalLifecycle(goalId: string) {
       return { ...previous, milestones: previous.milestones.map(milestone =>
         milestone.milestoneId === result.milestone?.milestoneId ? result.milestone : milestone) };
     });
-    void query.invalidateQueries({ queryKey: ['goals'] });
-    void query.invalidateQueries({ queryKey: ['tasks'] });
-    void query.invalidateQueries({ queryKey: ['app-shell'] });
+    refresh();
   }
 
   return { currentDetail, currentVersion, preview, previewCompletion, apply };

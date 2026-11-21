@@ -13,7 +13,7 @@ import com.planloom.rule.service.RuleCoreService.Disable;
 import com.planloom.rule.service.RuleCoreService.Enable;
 import com.planloom.rule.service.RuleCoreService.Scope;
 import java.time.Instant;
-import java.util.function.BiFunction;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -29,32 +29,32 @@ public class RulePendingExecutors {
     PendingChangeExecutor<Create, CreateProposalVO> createRuleExecutor(RuleCoreService core,
         RulePreviewReferences refs) {
         return new Executor<>(PendingChangeType.RULE_CREATE, Create.class, CreateProposalVO.class,
-            (id, payload, now) -> core.prepareCreate(payload, now), refs::project);
+            (id, payload, now) -> core.prepareCreate(payload, now), refs);
     }
 
     @Bean
     PendingChangeExecutor<Scope, ScopeProposalVO> ruleScopeExecutor(RuleCoreService core, RulePreviewReferences refs) {
         return new Executor<>(PendingChangeType.RULE_SCOPE_CHANGE, Scope.class, ScopeProposalVO.class,
-            core::prepareScope, refs::project);
+            core::prepareScope, refs);
     }
 
     @Bean
     PendingChangeExecutor<Disable, DisableProposalVO> disableRuleExecutor(RuleCoreService core,
         RulePreviewReferences refs) {
         return new Executor<>(PendingChangeType.RULE_DISABLE, Disable.class, DisableProposalVO.class,
-            (id, payload, now) -> core.prepareDisable(id, now), refs::project);
+            (id, payload, now) -> core.prepareDisable(id, now), refs);
     }
 
     @Bean
     PendingChangeExecutor<Enable, EnableProposalVO> enableRuleExecutor(RuleCoreService core,
         RulePreviewReferences refs) {
         return new Executor<>(PendingChangeType.RULE_ENABLE, Enable.class, EnableProposalVO.class, core::prepareEnable,
-            refs::project);
+            refs);
     }
 
     private record Executor<P, V extends PendingChangePreviewVO>(PendingChangeType type, Class<P> payloadType,
         Class<V> previewType, Preparation<P, V> preparation,
-        BiFunction<V, Boolean, V> references) implements PendingChangeExecutor<P, V> {
+        RulePreviewReferences references) implements PendingChangeExecutor<P, V> {
         @Override
         public Prepared<V> prepare(Long targetId, P payload, Instant now) {
             return preparation.prepare(targetId, payload, now);
@@ -62,12 +62,12 @@ public class RulePendingExecutors {
 
         @Override
         public V store(V preview) {
-            return references.apply(preview, true);
+            return references.store(preview, previewType);
         }
 
         @Override
-        public V display(V stored) {
-            return references.apply(stored, false);
+        public List<V> displayAll(List<V> stored) {
+            return references.display(stored, previewType);
         }
     }
 

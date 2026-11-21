@@ -110,84 +110,58 @@
     SELECT task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at
     FROM task_dependency WHERE task_id = #{taskId} ORDER BY depends_on_task_id
   </select>
-  <select id="detailExecution" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
-    WITH RECURSIVE descendants(id) AS (
-      SELECT #{taskId}
-      UNION ALL
-      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id
-    ), items AS (
-      SELECT DISTINCT version.plan_item_id, version.task_id, item.business_date
-      FROM plan_version_item version JOIN descendants ON descendants.id = version.task_id
-      JOIN plan_item item ON item.id = version.plan_item_id
-    ), facts(task_id, duration_millis, business_date) AS (
-      SELECT items.task_id, segment.ended_at - segment.started_at, segment.business_date
-      FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
-      WHERE segment.voided_at IS NULL
-      UNION ALL
-      SELECT activity.task_id, segment.ended_at - segment.started_at, segment.business_date
-      FROM unplanned_activity activity JOIN descendants ON descendants.id = activity.task_id
-      JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
-      WHERE activity.voided_at IS NULL AND segment.voided_at IS NULL
-      UNION ALL
-      SELECT items.task_id, NULL, items.business_date
-      FROM items JOIN plan_item_execution execution ON execution.plan_item_id = items.plan_item_id
-      WHERE execution.status IN ('IN_PROGRESS', 'COMPLETED')
-    )
-    SELECT task_id, SUM(duration_millis) AS duration_millis, MIN(business_date) AS first_executed_date
-    FROM facts GROUP BY task_id
+  <sql id="selectedTaskItems">
+    SELECT DISTINCT plan_item_id, task_id, business_date FROM plan_version_item
+    WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
+  </sql>
+  <select id="detailPlannedSegments" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
+    WITH items AS (<include refid="selectedTaskItems"/>)
+    SELECT items.task_id, SUM(s.ended_at - s.started_at), MIN(s.business_date)
+    FROM items JOIN execution_segment s ON s.plan_item_id = items.plan_item_id
+    WHERE s.voided_at IS NULL GROUP BY items.task_id
   </select>
-  <select id="recentExecution" resultType="com.planloom.task.mapper.TaskMapper$RecentExecutionRow">
+  <select id="detailUnplannedSegments" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
+    SELECT a.task_id, SUM(s.ended_at - s.started_at), MIN(s.business_date)
+    FROM unplanned_activity a JOIN execution_segment s ON s.unplanned_activity_id = a.id
+    WHERE a.task_id IN (SELECT value FROM json_each(#{taskIds}))
+      AND a.voided_at IS NULL AND s.voided_at IS NULL GROUP BY a.task_id
+  </select>
+  <select id="detailPlannedStates" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
+    WITH items AS (<include refid="selectedTaskItems"/>)
+    SELECT items.task_id, NULL, MIN(items.business_date)
+    FROM items JOIN plan_item_execution e ON e.plan_item_id = items.plan_item_id
+    WHERE e.status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY items.task_id
+  </select>
+  <select id="executionPlanSnapshots" resultType="com.planloom.task.mapper.TaskMapper$PlanSnapshotRow">
     WITH snapshots AS (
-      SELECT i.*, row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS position
+      SELECT i.plan_item_id, i.business_date, i.start_at, i.end_at, i.review_round,
+        row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS position
       FROM plan_version_item i JOIN plan_version v ON v.id = i.plan_version_id
       WHERE i.task_id = #{taskId}
-    ), entries AS (
-      SELECT 'PLAN_ITEM' AS kind, i.plan_item_id AS id, i.business_date, t.name AS title,
-        i.start_at AS planned_start_at, i.end_at AS planned_end_at,
-        e.status AS execution_status, e.estimated_progress, e.execution_position, e.issue,
-        CASE WHEN e.note_voided_at IS NULL THEN e.note END AS note, i.review_round, e.updated_at,
-        d.kind AS disposition, d.not_before_date
-      FROM snapshots i JOIN task t ON t.id = i.task_id
-      JOIN plan_item_execution e ON e.plan_item_id = i.plan_item_id
-      LEFT JOIN disposition d ON d.plan_item_id = i.plan_item_id AND d.cleared_at IS NULL
-      WHERE i.position = 1 AND (e.status != 'NOT_STARTED' OR e.estimated_progress IS NOT NULL
-        OR e.execution_position IS NOT NULL OR e.issue IS NOT NULL OR d.kind IS NOT NULL
-        OR (e.note IS NOT NULL AND e.note_voided_at IS NULL)
-        OR EXISTS (SELECT 1 FROM execution_segment s WHERE s.plan_item_id = i.plan_item_id AND s.voided_at IS NULL)
-        OR EXISTS (SELECT 1 FROM quick_feedback f WHERE f.plan_item_id = i.plan_item_id AND f.voided_at IS NULL))
-      UNION ALL
-      SELECT 'UNPLANNED_ACTIVITY', a.id, a.business_date, a.name, NULL, NULL, NULL,
-        a.estimated_progress, a.execution_position, a.issue,
-        CASE WHEN a.note_voided_at IS NULL THEN a.note END, a.review_round, a.updated_at,
-        d.kind, d.not_before_date
-      FROM unplanned_activity a LEFT JOIN disposition d ON d.unplanned_activity_id = a.id AND d.cleared_at IS NULL
-      WHERE a.task_id = #{taskId} AND a.voided_at IS NULL
-    ), dates AS (
-      SELECT business_date, COUNT(*) OVER () AS day_count FROM entries
-      GROUP BY business_date ORDER BY business_date DESC LIMIT 7
-    ), latest AS (
-      SELECT estimated_progress, business_date FROM entries WHERE estimated_progress IS NOT NULL
-      ORDER BY business_date DESC, updated_at DESC, id DESC LIMIT 1
-    ), recent AS (
-      SELECT e.*, dates.day_count,
-        CASE WHEN e.kind = 'PLAN_ITEM' THEN (
-          SELECT SUM(s.ended_at - s.started_at) FROM execution_segment s
-          WHERE s.plan_item_id = e.id AND s.voided_at IS NULL
-        ) ELSE (
-          SELECT SUM(s.ended_at - s.started_at) FROM execution_segment s
-          WHERE s.unplanned_activity_id = e.id AND s.voided_at IS NULL
-        ) END AS duration_millis
-      FROM dates JOIN entries e USING (business_date)
     )
-    SELECT recent.kind, recent.id, recent.business_date, recent.title, business_day.zone_id, recent.planned_start_at,
-      recent.planned_end_at, recent.execution_status, recent.duration_millis, recent.estimated_progress,
-      recent.execution_position, recent.issue, recent.note, recent.review_round,
-      recent.disposition, recent.not_before_date, recent.day_count,
-      SUM(recent.duration_millis) OVER (PARTITION BY recent.business_date) AS day_millis,
-      latest.estimated_progress AS latest_progress, latest.business_date AS latest_progress_date
-    FROM recent JOIN business_day ON business_day.business_date = recent.business_date
-    LEFT JOIN latest ON 1 = 1
-    ORDER BY recent.business_date DESC, recent.planned_start_at IS NULL, recent.planned_start_at, recent.id
+    SELECT plan_item_id, business_date, start_at, end_at, review_round FROM snapshots WHERE position = 1
+  </select>
+  <select id="executionActivityRows" resultType="com.planloom.task.mapper.TaskMapper$ActivityHistoryRow">
+    SELECT id, business_date, name, estimated_progress, execution_position, issue,
+      CASE WHEN note_voided_at IS NULL THEN note END, review_round, updated_at
+    FROM unplanned_activity WHERE task_id = #{taskId} AND voided_at IS NULL
+  </select>
+  <sql id="executionOwner">
+    (plan_item_id IN (SELECT value FROM json_each(#{planIds}))
+      OR unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds})))
+  </sql>
+  <select id="executionOwnerDurations" resultType="com.planloom.task.mapper.TaskMapper$OwnerDurationRow">
+    SELECT plan_item_id, unplanned_activity_id, SUM(ended_at - started_at)
+    FROM execution_segment WHERE voided_at IS NULL AND <include refid="executionOwner"/>
+    GROUP BY plan_item_id, unplanned_activity_id
+  </select>
+  <select id="executionDispositions" resultType="com.planloom.task.mapper.TaskMapper$ExecutionDispositionRow">
+    SELECT plan_item_id, unplanned_activity_id, kind, not_before_date
+    FROM disposition WHERE cleared_at IS NULL AND <include refid="executionOwner"/>
+  </select>
+  <select id="executionFeedbackOwners" resultType="long">
+    SELECT DISTINCT plan_item_id FROM quick_feedback
+    WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
   </select>
   <select id="recentSegments" resultType="com.planloom.execution.model.entity.ExecutionSegment">
     SELECT * FROM execution_segment WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
@@ -199,16 +173,24 @@
     SELECT * FROM quick_feedback WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
     ORDER BY id
   </select>
-  <select id="hasBusinessHistory" resultType="boolean">
+  <select id="hasTaskRelations" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM task WHERE parent_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM task_dependency WHERE task_id = #{taskId} OR depends_on_task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM attribution_correction WHERE task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM draft_revision_item WHERE task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM draft_revision_unscheduled WHERE task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM plan_version_item WHERE task_id = #{taskId})
-        OR EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
+      OR EXISTS(SELECT 1 FROM task_dependency WHERE task_id = #{taskId} OR depends_on_task_id = #{taskId})
+  </select>
+  <select id="hasEvidenceOrReview" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
+      OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
+  </select>
+  <select id="hasCorrectionOrDraftItem" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM attribution_correction WHERE task_id = #{taskId})
+      OR EXISTS(SELECT 1 FROM draft_revision_item WHERE task_id = #{taskId})
+  </select>
+  <select id="hasUnscheduledOrFormalItem" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM draft_revision_unscheduled WHERE task_id = #{taskId})
+      OR EXISTS(SELECT 1 FROM plan_version_item WHERE task_id = #{taskId})
+  </select>
+  <select id="hasUnplannedActivity" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
   </select>
   <select id="hasPendingChange" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM pending_change

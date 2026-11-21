@@ -230,7 +230,7 @@ public class GoalServiceImpl implements GoalService {
     }
 
     private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today) {
-        Goal goal = mapper.findGoal(id);
+        Goal goal = mapper.selectById(id);
         if (goal == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
         }
@@ -247,11 +247,17 @@ public class GoalServiceImpl implements GoalService {
         Set<Long> evidenceEdited = achieved.isEmpty() ? Set.of()
             : Set.copyOf(mapper.milestonesWithEvidenceEditsAfterAchievement(achieved));
         GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
-        List<HistoryRow> ordinaryHistory = mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
-            milestones.stream().map(Milestone::id).toList(),
-            conditions.stream().map(GoalMapper.ConditionRow::id).toList());
-        List<HistoryRow> recentHistory = Stream
-            .concat(ordinaryHistory.stream(), deletionHistory.recentDeletionHistory(id).stream())
+        List<Long> milestoneIds = milestones.stream().map(Milestone::id).toList();
+        List<HistoryRow> revisions = mapper.recentRevisionHistory(id, phases.stream().map(Phase::id).toList(),
+            milestoneIds, conditions.stream().map(GoalMapper.ConditionRow::id).toList());
+        List<Long> operations = revisions.stream().map(HistoryRow::operationId).distinct().toList();
+        Map<Long, GoalMapper.AppliedSource> applied = operations.isEmpty() ? Map.of()
+            : mapper.recentAppliedSources(id, milestoneIds, operations).stream()
+                .collect(Collectors.toMap(GoalMapper.AppliedSource::operationId, Function.identity()));
+        List<HistoryRow> recentHistory = Stream.concat(
+            Stream.concat(revisions.stream().map(row -> row.withSource(applied.get(row.operationId()))),
+                mapper.recentProposalHistory(id, milestoneIds).stream()),
+            deletionHistory.recentDeletionHistory(id).stream())
             .sorted(
                 Comparator.comparingLong(HistoryRow::occurredAt).thenComparingLong(HistoryRow::operationId).reversed())
             .toList();

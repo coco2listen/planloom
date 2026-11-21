@@ -109,5 +109,25 @@
         "阶段退出条件证明"
       ]
     ]
+  ],
+  "timestampHistory": [
+    [
+      "ACHIEVE_MILESTONE",
+      "achievedAt",
+      null,
+      "2026-11-19T04:00:00Z"
+    ],
+    [
+      "SWITCH_PHASE",
+      "completedAt",
+      null,
+      "2026-11-19T04:00:00Z"
+    ],
+    [
+      "UNDO_MILESTONE_ACHIEVEMENT",
+      "achievedAt",
+      "2026-11-19T04:00:00Z",
+      null
+    ]
   ]
 }

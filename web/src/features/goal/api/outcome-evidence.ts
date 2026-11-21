@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { request } from '../../../lib/http';
+import { ProblemError, request } from '../../../lib/http';
 
 export interface EvidenceInput {
   baseVersion: number;
@@ -12,7 +12,12 @@ export interface EvidenceInput {
 export function useOutcomeEvidence() {
   const query = useQueryClient();
   async function write(path: string, method: 'PUT' | 'POST', json: EvidenceInput | { baseVersion: number }, headers: HeadersInit) {
-    await request('/api/' + path, { method, json, headers });
+    try {
+      await request('/api/' + path, { method, json, headers });
+    } catch (failure) {
+      if (failure instanceof ProblemError && failure.problem.status === 409) await refresh();
+      throw failure;
+    }
   }
   function refresh() {
     return Promise.all([

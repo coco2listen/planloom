@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Calendar, CircleCheck, FileText, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -58,7 +57,6 @@ export function DayPlanPage({ date }: { date: string }) {
   const [selection, setSelection] = useState<Selection | undefined>(() => returnView
     ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
   const [forms, setForms] = useState<DayForm[]>([]);
-  const cache = useQueryClient();
   const [showVersions, setShowVersions] = useState(false);
   const [commandPending, setCommandPending] = useState(false);
   const [timerReadPending, setTimerReadPending] = useState(false);
@@ -109,10 +107,6 @@ export function DayPlanPage({ date }: { date: string }) {
       commandRunning.current = false;
       setCommandPending(false);
     }
-  }
-
-  async function refreshAfterTaskCompletion() {
-    await Promise.all([refresh(), cache.invalidateQueries({ queryKey: ['goals'] })]);
   }
 
   function selectItem(id: string) {
@@ -350,7 +344,7 @@ export function DayPlanPage({ date }: { date: string }) {
           </p>}
           {selectedItem.kind === 'TASK' && planArrangement}
           <ExecutionDetails item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
-            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refreshAfterTaskCompletion} />
+            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />
           {selectedItem.kind !== 'TASK' && planArrangement}
           {selectedItem.aiReason && <details className="day-item-reason" open={selectedItem.kind === 'LIFE'}>
             <summary>AI 安排理由</summary><p>{selectedItem.aiReason}</p>
@@ -360,7 +354,7 @@ export function DayPlanPage({ date }: { date: string }) {
           <h2 className={selectedActivity.voided ? 'day-voided' : undefined}>{selectedActivity.name}</h2>
           <span className="day-panel-note">{selectedActivity.activityTag.name}</span>
           <ExecutionDetails activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer}
-            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refreshAfterTaskCompletion} />
+            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />
         </section>}
       </DaySidebar>
     </div>

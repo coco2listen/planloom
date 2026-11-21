@@ -1,9 +1,11 @@
 import { Pencil } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { FieldConflictChoices } from '../../../components/common/ContractFormFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
+import type { Problem } from '../../../types/api';
 import { priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
@@ -26,9 +28,24 @@ const attributeFields = [
   ['needsReview', 'NEEDS_REVIEW', '需要复习'],
 ] as const;
 
-function fieldValue(task: TaskView, name: Exclude<keyof TaskDetailsInput, 'baseVersion'>) {
+type Field = Exclude<keyof TaskDetailsInput, 'baseVersion'>;
+type Values = Partial<Record<Field, string>>;
+type Conflict = NonNullable<Problem['versionConflict']>;
+
+function fieldValue(task: TaskView, name: Field) {
   if (name === 'activityTagId') return task.activityTag?.activityTagId ?? '';
   return String(task[name] ?? '');
+}
+
+function conflictValue(value: unknown): string {
+  if (value == null || typeof value !== 'object') return '';
+  const field = value as Record<string, unknown>;
+  for (const key of ['text', 'date', 'integer', 'boolean', 'enumValue']) {
+    const raw = field[key];
+    if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') return String(raw);
+  }
+  const ref = field.reference;
+  return ref && typeof ref === 'object' && 'id' in ref && typeof ref.id === 'string' ? ref.id : '';
 }
 
 export function TaskEditDialog({ task, section, refresh }: {
@@ -36,10 +53,13 @@ export function TaskEditDialog({ task, section, refresh }: {
   section: 'execution' | 'attributes';
   refresh: () => Promise<unknown>;
 }) {
+  const formId = useId();
   const fields = section === 'execution' ? detailsFields : attributeFields;
   const title = section === 'execution' ? '编辑执行详情' : '编辑任务属性';
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<{ base: TaskView; changes: Record<string, string> }>();
+  const [draft, setDraft] = useState<{ baseVersion: number; baseline: Values; changes: Values }>();
+  const [conflict, setConflict] = useState<Conflict>();
+  const [retryFields, setRetryFields] = useState<Field[]>();
   const [error, setError] = useState<unknown>();
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
@@ -50,31 +70,58 @@ export function TaskEditDialog({ task, section, refresh }: {
   const locked = (field: TaskField) => task.lockedFields.includes(field);
   const dirty = Object.keys(draft?.changes ?? {}).length > 0;
 
-  if (!task.allowedActions.includes('UPDATE_DETAILS') || fields.every(([, field]) => locked(field))) return null;
+  const canEdit = task.allowedActions.includes('UPDATE_DETAILS') && fields.some(([, field]) => !locked(field));
+  if (!canEdit && !open && !dirty) return null;
 
   function onOpenChange(next: boolean) {
     if (inFlight.current) return;
-    if (next && !dirty) {
-      setDraft({ base: task, changes: {} });
+    if (next && !dirty && !conflict) {
+      setDraft({ baseVersion: task.version, baseline: Object.fromEntries(fields.map(([name]) => [name, fieldValue(task, name)])), changes: {} });
+      setRetryFields(undefined);
       setError(undefined);
+      idempotency.clear();
     }
     setOpen(next);
   }
 
-  function change(name: Exclude<keyof TaskDetailsInput, 'baseVersion'>, value: string) {
+  function change(name: Field, value: string) {
     setDraft(current => {
       if (!current) return current;
       const changes = { ...current.changes };
-      if (fieldValue(current.base, name) === value) delete changes[name];
+      if (current.baseline[name] === value) delete changes[name];
       else changes[name] = value;
       return { ...current, changes };
     });
   }
 
+  function resolve(name: Field, current: string, keepMine: boolean) {
+    if (!draft || !conflict) return;
+    const changes = { ...draft.changes };
+    if (!keepMine || changes[name] === current) delete changes[name];
+    const remaining = conflict.fields.filter(item => item.field !== name);
+    setDraft({
+      baseVersion: remaining.length ? draft.baseVersion : conflict.currentVersion,
+      baseline: { ...draft.baseline, [name]: current },
+      changes,
+    });
+    setConflict(remaining.length ? { ...conflict, fields: remaining } : undefined);
+    if (!Object.keys(changes).length) setOpen(false);
+  }
+
+  function display(name: Field, value: string) {
+    if (name === 'priority') return priorities[value as Priority] ?? value;
+    if (name === 'needsReview') return value === 'true' ? '是' : '否';
+    if (name === 'activityTagId') {
+      return tagItems.find(tag => tag.activityTagId === value)?.name
+        ?? (task.activityTag?.activityTagId === value ? task.activityTag.name : value || '未填写');
+    }
+    return value || '未填写';
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!draft || !dirty || inFlight.current) return;
-    const input: Record<string, unknown> = { baseVersion: draft.base.version };
+    if (!draft || !dirty || !canEdit || conflict || inFlight.current) return;
+    const input: Record<string, unknown> = { baseVersion: draft.baseVersion };
     for (const [name, field] of fields) {
       const value = draft.changes[name];
       if (value === undefined || locked(field)) continue;
@@ -95,11 +142,21 @@ export function TaskEditDialog({ task, section, refresh }: {
       await updateTaskDetails(task.taskId, checked.data, idempotency.headers(checked.data).headers);
       idempotency.clear();
       setDraft(undefined);
+      setRetryFields(undefined);
       setOpen(false);
       await refresh();
     } catch (failure) {
-      setError(failure);
-      if (failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT') await refresh();
+      const versionConflict = failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT'
+        ? failure.problem.versionConflict : undefined;
+      if (versionConflict?.fields.length) {
+        setConflict(versionConflict);
+        // 只有已提交的字段以该次服务器响应为基准进行重试。
+        setRetryFields(fields.map(([name]) => name).filter(name => Object.hasOwn(checked.data, name)));
+      } else {
+        setError(failure);
+      }
+      if (failure instanceof ProblemError && ['VERSION_CONFLICT', 'FIELD_LOCKED', 'INVALID_STATUS_TRANSITION']
+        .includes(failure.problem.code)) await refresh();
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -119,32 +176,38 @@ export function TaskEditDialog({ task, section, refresh }: {
       {draft && <form onSubmit={event => void save(event)}>
         <fieldset disabled={saving}>
           {fields.map(([name, field, label]) => {
-            const value = draft.changes[name] ?? fieldValue(draft.base, name);
-            const unavailable = locked(field);
-            return <label className={section === 'execution' || name === 'description' ? 'task-form-wide' : undefined} key={name}>
-              {label}
-              {name === 'activityTagId' ? <select value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
+            const value = draft.changes[name] ?? draft.baseline[name] ?? '';
+            const unavailable = !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
+            const changedByOther = conflict?.fields.find(item => item.field === name);
+            const current = conflictValue(changedByOther?.currentValue);
+            const id = formId + name;
+            return <div className={section === 'execution' || name === 'description' ? 'task-form-wide' : undefined} key={name}>
+              <label htmlFor={id}>{label}</label>
+              {name === 'activityTagId' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
                 <option value="" disabled>未设置</option>
                 {task.activityTag && !tagItems.some(tag => tag.activityTagId === task.activityTag?.activityTagId)
                   && <option value={task.activityTag.activityTagId}>{task.activityTag.name}</option>}
                 {tagItems.map(tag => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
-              </select> : name === 'priority' ? <select value={value as Priority} disabled={unavailable} onChange={event => change(name, event.target.value)}>
+              </select> : name === 'priority' ? <select id={id} value={value as Priority} disabled={unavailable} onChange={event => change(name, event.target.value)}>
                 {Object.entries(priorities).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-              </select> : name === 'needsReview' ? <select value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
+              </select> : name === 'needsReview' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
                 <option value="false">否</option><option value="true">是</option>
-              </select> : section === 'execution' || name === 'description' ? <textarea rows={3} maxLength={4000} value={value} disabled={unavailable}
+              </select> : section === 'execution' || name === 'description' ? <textarea id={id} rows={3} maxLength={4000} value={value} disabled={unavailable}
                 onChange={event => change(name, event.target.value)} />
-                : <input className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
+                : <input id={id} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
                   min={name === 'estimatedMinutes' ? 1 : undefined} maxLength={name === 'name' ? 200 : undefined}
                   required={name === 'name'} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)} />}
-            </label>;
+              {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
+                current={display(name, current)} mine={display(name, value)}
+                choose={keepMine => resolve(name, current, keepMine)} />}
+            </div>;
           })}
         </fieldset>
         {error != null && <Feedback error={error} />}
         <footer>
           {dirty && <small className="muted">有未保存的修改</small>}
           <button type="button" className="button" disabled={saving} onClick={() => onOpenChange(false)}>关闭</button>
-          <button type="submit" className="button primary" disabled={!dirty || saving}>{saving ? '保存中…' : '保存'}</button>
+          <button type="submit" className="button primary" disabled={!dirty || !canEdit || saving || Boolean(conflict)}>{saving ? '保存中…' : '保存'}</button>
         </footer>
       </form>}
     </DialogContent>

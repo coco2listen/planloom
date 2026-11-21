@@ -155,7 +155,50 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @param taskId 任务标识
      * @return 是否存在需保留的事实或结构引用
      */
-    boolean hasBusinessHistory(long taskId);
+    default boolean hasBusinessHistory(long taskId) {
+        return hasTaskRelations(taskId) || hasEvidenceOrReview(taskId) || hasCorrectionOrDraftItem(taskId)
+            || hasUnscheduledOrFormalItem(taskId) || hasUnplannedActivity(taskId);
+    }
+
+    /**
+     * 查询删除任务前需保留的父子和依赖关系。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在对应的保留事实
+     */
+    boolean hasTaskRelations(long taskId);
+
+    /**
+     * 查询删除任务前需保留的成果证明和复习序列。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在对应的保留事实
+     */
+    boolean hasEvidenceOrReview(long taskId);
+
+    /**
+     * 查询删除任务前需保留的归属更正和草稿项。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在对应的保留事实
+     */
+    boolean hasCorrectionOrDraftItem(long taskId);
+
+    /**
+     * 查询删除任务前需保留的待排记录或正式计划项。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在对应的保留事实
+     */
+    boolean hasUnscheduledOrFormalItem(long taskId);
+
+    /**
+     * 查询删除任务前需保留的计划外活动。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在对应的保留事实
+     */
+    boolean hasUnplannedActivity(long taskId);
 
     /**
      * 判断任务有无待确认变更。
@@ -186,10 +229,26 @@ public interface TaskMapper extends BaseMapper<Task> {
     /**
      * 批量汇总一棵子树的开始日期与有效时段耗时。
      *
-     * @param taskId 子树根标识
+     * @param taskIds 子树标识 JSON 数组
      * @return 每个有执行事实的子树节点一条记录
      */
-    List<DetailExecutionRow> detailExecution(long taskId);
+    List<DetailExecutionRow> detailPlannedSegments(String taskIds);
+
+    /**
+     * 汇总选中任务的计划外有效时段。
+     *
+     * @param taskIds 子树标识 JSON 数组
+     * @return 计划外时段的耗时和最早日期
+     */
+    List<DetailExecutionRow> detailUnplannedSegments(String taskIds);
+
+    /**
+     * 读取正式计划项产生的任务开始事实。
+     *
+     * @param taskIds 子树标识 JSON 数组
+     * @return 任务正式计划最早的开始日期
+     */
+    List<DetailExecutionRow> detailPlannedStates(String taskIds);
 
     /**
      * 有效事实的聚合。
@@ -206,7 +265,60 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @param taskId 任务标识
      * @return 最近的执行条目，日期倒序
      */
-    List<RecentExecutionRow> recentExecution(long taskId);
+    List<PlanSnapshotRow> executionPlanSnapshots(long taskId);
+
+    /**
+     * 读取选中任务执行历史的计划外来源。
+     *
+     * @param taskId 任务标识
+     * @return 任务本身未作废的计划外活动
+     */
+    List<ActivityHistoryRow> executionActivityRows(long taskId);
+
+    /**
+     * 按执行条目汇总有效时段。
+     *
+     * @param planIds 计划项标识 JSON 数组
+     * @param activityIds 计划外活动标识 JSON 数组
+     * @return 各条目有效时段总量，只有运行中时段时总量为空
+     */
+    List<OwnerDurationRow> executionOwnerDurations(@Param("planIds") String planIds,
+        @Param("activityIds") String activityIds);
+
+    /**
+     * 读取执行条目的当前处置。
+     *
+     * @param planIds 计划项标识 JSON 数组
+     * @param activityIds 计划外活动标识 JSON 数组
+     * @return 各条目的有效处置
+     */
+    List<ExecutionDispositionRow> executionDispositions(@Param("planIds") String planIds,
+        @Param("activityIds") String activityIds);
+
+    /**
+     * 检查哪些计划项具有有效快捷反馈。
+     *
+     * @param planIds 计划项标识 JSON 数组
+     * @return 有有效快捷反馈的计划项标识
+     */
+    List<Long> executionFeedbackOwners(String planIds);
+
+    /** 最近一次正式版本中的任务时间段。 */
+    record PlanSnapshotRow(long id, LocalDate date, long startAt, long endAt, Integer reviewRound) {
+    }
+
+    /** 任务关联的有效计划外活动及记录内容。 */
+    record ActivityHistoryRow(long id, LocalDate date, String name, Integer progress, String position, String issue,
+        String note, Integer reviewRound, long updatedAt) {
+    }
+
+    /** 执行条目有效时段总量。 */
+    record OwnerDurationRow(Long planId, Long activityId, Long millis) {
+    }
+
+    /** 执行条目的有效处置。 */
+    record ExecutionDispositionRow(Long planId, Long activityId, DispositionKind kind, LocalDate notBeforeDate) {
+    }
 
     /**
      * 批量读取近期条目的有效执行时段。

@@ -4,5 +4,7 @@
   "toast": "新规则已生效",
   "focus": "编辑正文",
   "restored": "每周完成两次模拟面试。",
-  "updated": "每周完成两次模拟面试。"
+  "updated": "每周完成两次模拟面试。",
+  "inputFailure": "请输入规则正文。",
+  "invalidSaveBlocked": true
 }

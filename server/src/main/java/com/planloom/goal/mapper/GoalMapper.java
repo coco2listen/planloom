@@ -1,6 +1,6 @@
 package com.planloom.goal.mapper;
 
-import com.planloom.common.exception.PreviewRefVO;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
@@ -22,7 +22,7 @@ import org.apache.ibatis.annotations.Param;
  * @since 2026-11-20
  */
 @Mapper
-public interface GoalMapper {
+public interface GoalMapper extends BaseMapper<Goal> {
     /**
      * 保存目标。
      *
@@ -90,22 +90,6 @@ public interface GoalMapper {
     void updateMilestonePhase(Milestone milestone);
 
     /**
-     * 检查里程碑是否仍被有效或历史的阶段退出条件引用。
-     *
-     * @param id 里程碑标识
-     * @return 是否被作为条件引用
-     */
-    boolean milestoneReferenced(long id);
-
-    /**
-     * 按标识读取目标。
-     *
-     * @param id 目标标识
-     * @return 目标记录，缺失时为 null
-     */
-    Goal findGoal(long id);
-
-    /**
      * 保存目标普通属性和版本。
      *
      * @param goal 字段更新后的目标
@@ -121,28 +105,12 @@ public interface GoalMapper {
     boolean hasGoalImpact(long operationId);
 
     /**
-     * 统计尚未达成且未取消的里程碑。
-     *
-     * @param goalId 目标标识
-     * @return 里程碑数量
-     */
-    long openMilestoneCount(long goalId);
-
-    /**
      * 统计当前有效归属下的待办任务，包含继承归属。
      *
      * @param goalId 目标标识
      * @return 去重后的任务数量
      */
     long todoTaskCount(long goalId);
-
-    /**
-     * 按标识查找阶段。
-     *
-     * @param id 阶段标识
-     * @return 查得的阶段，缺失时为 null
-     */
-    Phase findPhase(long id);
 
     /**
      * 写入阶段名称、说明与版本。
@@ -164,7 +132,21 @@ public interface GoalMapper {
      * @param id 目标标识
      * @return 最近的非生命周期版本
      */
-    long switchBasisVersion(long id);
+    default long switchBasisVersion(long id) {
+        return switchBasisVersions(List.of(id)).stream().findFirst().map(SwitchBasis::version).orElse(0L);
+    }
+
+    /**
+     * 批量读取阶段切换绑定的目标版本。
+     *
+     * @param ids 目标标识集合
+     * @return 排除状态和归档后的最新字段版本
+     */
+    List<SwitchBasis> switchBasisVersions(List<Long> ids);
+
+    /** 阶段切换判断中的目标版本。 */
+    record SwitchBasis(long id, long version) {
+    }
 
     /**
      * 读取受路线编辑影响的非取消任务标识，包含继承归属的子任务。
@@ -201,14 +183,6 @@ public interface GoalMapper {
      * @return 阶段关系列表
      */
     List<PhasePrecedence> precedences(long goalId);
-
-    /**
-     * 按标识查找里程碑。
-     *
-     * @param id 里程碑标识
-     * @return 查得的里程碑，缺失时为 null
-     */
-    Milestone findMilestone(long id);
 
     /**
      * 写入里程碑属性与版本。
@@ -364,14 +338,6 @@ public interface GoalMapper {
     Long statusChangedAt(long goalId);
 
     /**
-     * 批量解析生命周期预览中的目标、阶段、里程碑、任务及条件引用。
-     *
-     * @param refs 生命周期预览保存的类型和雪花标识 JSON 数组
-     * @return 读取时的名称与永久删除标记
-     */
-    List<PreviewRefVO> lifecyclePreviewRefs(String refs);
-
-    /**
      * 更新目标的状态、归档标记和版本。
      *
      * @param id 目标标识
@@ -404,8 +370,34 @@ public interface GoalMapper {
      * @param conditionIds 成果条件标识
      * @return 近期操作及相关字段修订
      */
-    List<HistoryRow> recentHistory(@Param("goalId") long goalId, @Param("phaseIds") List<Long> phaseIds,
+    List<HistoryRow> recentRevisionHistory(@Param("goalId") long goalId, @Param("phaseIds") List<Long> phaseIds,
         @Param("milestoneIds") List<Long> milestoneIds, @Param("conditionIds") List<Long> conditionIds);
+
+    /**
+     * 按发生时刻与操作标识读取目标及里程碑的近期提议。
+     *
+     * @param goalId 目标标识
+     * @param milestoneIds 当前所属里程碑
+     * @return 最近两条提议操作
+     */
+    List<HistoryRow> recentProposalHistory(@Param("goalId") long goalId,
+        @Param("milestoneIds") List<Long> milestoneIds);
+
+    /**
+     * 还原近期已执行操作的提议来源。
+     *
+     * @param goalId 目标标识
+     * @param milestoneIds 当前所属里程碑
+     * @param operationIds 近期已执行操作
+     * @return 通过确认提议执行的操作及提议来源
+     */
+    List<AppliedSource> recentAppliedSources(@Param("goalId") long goalId,
+        @Param("milestoneIds") List<Long> milestoneIds, @Param("operationIds") List<Long> operationIds);
+
+    /** 已执行操作的提议来源。 */
+    record AppliedSource(long operationId, long pendingId, PendingChangeType changeType, long proposedAt,
+        OperationChannel proposedChannel, String proposedLabel) {
+    }
 
     /**
      * 读取创建操作所记录的标识映射。
@@ -486,5 +478,11 @@ public interface GoalMapper {
         String operationType, String entityType, long entityId, String field, String oldValue, String newValue,
         Long pendingId, PendingChangeType changeType, PendingChangeStatus proposalStatus, Long resolvedAt,
         Long proposedAt, OperationChannel proposedChannel, String proposedLabel) {
+        /** @return 同一修订及关联提议的来源 */
+        public HistoryRow withSource(AppliedSource source) {
+            return source == null ? this : new HistoryRow(operationId, occurredAt, channel, clientLabel,
+                operationType, entityType, entityId, field, oldValue, newValue, source.pendingId(),
+                source.changeType(), null, null, source.proposedAt(), source.proposedChannel(), source.proposedLabel());
+        }
     }
 }

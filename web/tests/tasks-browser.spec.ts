@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './isolated-server'
+import { sidebarWheel } from './sidebar-wheel'
 
 test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', async ({ page, request, service }) => {
   await page.goto(service.url + '/setup')
@@ -70,8 +71,9 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
       name: '详情交互目标',
       tasks: [
         { clientRef: 'root', name: '阅读技术文档', completionCriteria: '阅读并验收', executionScope: '第一章',
-          materials: '原始资料', steps: '阅读并整理', attribution: {} },
-        ...Array.from({ length: 16 }, (_, index) => ({
+          materials: '原始资料', steps: '阅读并整理', attribution: {},
+          description: '用于验证长侧栏和工作区边界的任务说明。\n'.repeat(42) },
+        ...Array.from({ length: 40 }, (_, index) => ({
           clientRef: 'child-' + index, name: '阅读工作 ' + index, parentRef: 'root',
         })),
       ],
@@ -95,6 +97,22 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   await edit.click()
   const draftAfterSwitch = await dialog.getByLabel('资料与出处').inputValue()
   const dirtyLabel = await dialog.getByText('有未保存的修改').textContent()
+  await dialog.getByLabel(/^范围/).fill('保留我的范围')
+  await dialog.getByLabel(/^步骤/).fill('非冲突步骤')
+  const external = await request.patch(service.url + '/api' + new URL(page.url()).pathname, {
+    headers: { ...mcp, 'Idempotency-Key': 'edit-same-task-fields' },
+    data: { baseVersion: 0, materials: '其他渠道资料', executionScope: '其他渠道范围' },
+  })
+  if (!external.ok()) throw new Error('准备并发修改失败，HTTP ' + external.status())
+  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  const conflicts = dialog.getByRole('status').filter({ hasText: '已被其他渠道修改' })
+  await conflicts.first().waitFor({ timeout: 3000 })
+  const conflicted = {
+    drafts: [await dialog.getByLabel('资料与出处').inputValue(), await dialog.getByLabel(/^范围/).inputValue()],
+    saveDisabled: await dialog.getByRole('button', { name: '保存', exact: true }).isDisabled(),
+  }
+  await dialog.getByRole('button', { name: '保留我的值：带回的草稿' }).click()
+  await dialog.getByRole('button', { name: '保留当前值：其他渠道范围' }).click()
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
@@ -108,35 +126,27 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   await page.keyboard.press('Escape')
 
   const viewports = []
+  const attributes = page.getByText('任务属性与编辑', { exact: true })
+  const selector = '.task-detail-sidebar'
+  await attributes.click()
   for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(size)
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-    const before = await page.locator('.task-detail-grid').evaluate(node => {
-      const main = node.firstElementChild!.getBoundingClientRect()
-      const aside = node.lastElementChild!.getBoundingClientRect()
-      return { aligned: Math.abs(main.top - aside.top) <= 1, columns: [main.width, aside.width] }
-    })
-    const frame = () => page.locator('.task-detail-grid').evaluate(node => {
-      const aside = node.lastElementChild as HTMLElement
-      const box = aside.getBoundingClientRect()
-      const workspace = node.getBoundingClientRect()
-      const short = box.height <= innerHeight - 32
-      const expectedTop = Math.min(Math.max(workspace.top, 16), workspace.bottom - box.height)
-      return { short, stickyTop: !short || Math.abs(box.top - expectedTop) <= 1,
-        contained: box.top >= workspace.top - 1 && box.bottom <= workspace.bottom + 1,
-        internalOverflow: aside.scrollHeight - aside.clientHeight,
-        overflow: document.documentElement.scrollWidth - innerWidth }
-    })
-    const observations = []
-    await page.mouse.move(100, 300)
-    for (const step of [100, 100, 100, -100]) {
-      await page.mouse.wheel(0, step)
-      await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-      observations.push(await frame())
-    }
-    viewports.push({ size, before, observations })
+    await sidebarWheel(page, selector, 'up')
+    const short = await sidebarWheel(page, selector, 'down')
+    await sidebarWheel(page, selector, 'up')
+    await sidebarWheel(page, selector, 'down', 3)
+    await attributes.click()
+    const down = await sidebarWheel(page, selector, 'down')
+    const reverse = await sidebarWheel(page, selector, 'up', 2)
+    const forward = await sidebarWheel(page, selector, 'down', 1)
+    const up = await sidebarWheel(page, selector, 'up')
+    viewports.push({ size, short, down, reverse, forward, up })
+    await attributes.click()
   }
+  const readBack = await request.get(service.url + '/api' + new URL(page.url()).pathname, { headers: mcp })
+  if (!readBack.ok()) throw new Error('回读任务失败，HTTP ' + readBack.status())
+  const { materials, executionScope, steps } = (await readBack.json()).data.task
+  expect(JSON.stringify({ conflicted, materials, executionScope, steps }, null, 2) + '\n').toMatchSnapshot('task-detail-conflict.json')
   const evidence = { focusAfterEscape, draftAfterSwitch, dirtyLabel, focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')
 })

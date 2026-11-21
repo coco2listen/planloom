@@ -7,21 +7,16 @@
   <select id="find" resultType="com.planloom.rule.model.entity.Rule">
     SELECT <include refid="columns"/> FROM rule WHERE id = #{id}
   </select>
+  <select id="findByIds" resultType="com.planloom.rule.model.entity.Rule">
+    SELECT <include refid="columns"/> FROM rule WHERE id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+  </select>
   <select id="list" resultType="com.planloom.rule.model.entity.Rule">
     SELECT <include refid="columns"/> FROM rule r
     <where>
       <choose>
         <when test="date != null">
           r.status = 'ACTIVE' AND (r.date_from IS NULL OR #{date} BETWEEN r.date_from AND r.date_to)
-          AND (NOT EXISTS (SELECT 1 FROM rule_goal WHERE rule_id = r.id)
-            OR EXISTS (
-              SELECT 1 FROM rule_goal rg JOIN goal g ON g.id = rg.goal_id
-              WHERE rg.rule_id = r.id AND g.status != 'CANCELLED'
-              <if test="!goalIds.isEmpty()">
-                AND g.id IN
-                <foreach collection="goalIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
-              </if>
-            ))
         </when>
         <when test="!includeDisabled">r.status != 'DISABLED'</when>
       </choose>
@@ -44,20 +39,20 @@
     <foreach collection="goalIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
   </select>
   <select id="provenance" resultType="com.planloom.rule.mapper.RuleMapper$Provenance">
-    SELECT t.id, t.operation_id,
-      EXISTS (SELECT 1 FROM pending_change p WHERE p.resolved_operation_id = t.operation_id AND p.status = 'APPLIED'),
-      CASE WHEN t.status = 'DISABLED' THEN
-        (SELECT o.occurred_at FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
-          WHERE f.entity_type = 'RULE' AND f.entity_id = t.id AND f.field_name = 'status'
-            AND f.new_value = '"DISABLED"'
-          ORDER BY f.entity_version DESC LIMIT 1)
-      END
-    FROM (
-      SELECT r.id, r.status, (SELECT f.operation_id FROM field_revision f
-        WHERE f.entity_type = 'RULE' AND f.entity_id = r.id ORDER BY f.entity_version DESC LIMIT 1) AS operation_id
-      FROM rule r WHERE r.id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
-    ) AS t
-    WHERE t.operation_id IS NOT NULL
+    WITH revisions AS (
+      SELECT entity_id, operation_id,
+        row_number() OVER (PARTITION BY entity_id ORDER BY entity_version DESC, id DESC) AS newest
+      FROM field_revision WHERE entity_type = 'RULE'
+        AND entity_id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
+    ), disabled AS (
+      SELECT entity_id, operation_id,
+        row_number() OVER (PARTITION BY entity_id ORDER BY entity_version DESC, id DESC) AS newest
+      FROM field_revision WHERE entity_type = 'RULE' AND field_name = 'status' AND new_value = '"DISABLED"'
+        AND entity_id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
+    )
+    SELECT r.entity_id, r.operation_id, d.operation_id
+    FROM revisions r LEFT JOIN disabled d ON d.entity_id = r.entity_id AND d.newest = 1
+    WHERE r.newest = 1
   </select>
   <select id="statusCounts" resultType="com.planloom.rule.mapper.RuleMapper$StatusCount">
     SELECT CASE

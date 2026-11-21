@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, FlagTriangleRight } from 'lucide-react';
@@ -48,6 +49,8 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['tasks'] }),
       cache.invalidateQueries({ queryKey: ['goals'] }),
+      cache.invalidateQueries({ queryKey: ['app-shell'] }),
+      cache.invalidateQueries({ queryKey: ['pending-changes'] }),
       cache.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
         && query.queryKey[0].startsWith('/api/days/') }),
     ]);
@@ -106,8 +109,8 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
     <header className="task-detail-head">
       <div className="task-detail-title">
         <h1 className="page-title">{task.name}</h1>
-        <StatusBadge status={task.status} strong />
-        {task.archivedAt && <span className="task-badge task-archived">已归档</span>}
+        <StatusBadge status={task.status} detail>{taskStatuses[task.status]}</StatusBadge>
+        {task.archivedAt && <StatusBadge status="ARCHIVED" detail>已归档</StatusBadge>}
       </div>
       <div className="task-detail-actions" aria-label="任务操作">
         {task.allowedActions.filter(isTransition).map(action =>
@@ -353,9 +356,7 @@ function TaskRelations({ data }: { data: TaskDetail }) {
   </section>;
 }
 
-function StatusBadge({ status, strong = false }: { status: TaskStatus; strong?: boolean }) {
-  return <span className={'task-badge task-status-' + status.toLowerCase()} data-strong={strong || undefined}>{taskStatuses[status]}</span>;
-}
+
 
 function TaskLink({ task }: { task: { id: string; name: string } }) {
   return <Link to="/tasks/$taskId" params={{ taskId: task.id }}>{task.name}</Link>;
@@ -373,7 +374,7 @@ function RelationRow({ row, summary, reason }: {
 }) {
   return <li>
     <Link to="/tasks/$taskId" params={{ taskId: row.task.id }}>
-      <StatusBadge status={row.status} /><span>{row.task.name}</span>
+      <StatusBadge status={row.status}>{taskStatuses[row.status]}</StatusBadge><span>{row.task.name}</span>
       <span className="muted">{summary}</span><ChevronRight size={16} aria-hidden="true" />
       {reason && <small className="muted">{reason}</small>}
     </Link>

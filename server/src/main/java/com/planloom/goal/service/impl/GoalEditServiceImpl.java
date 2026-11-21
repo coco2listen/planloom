@@ -1,5 +1,6 @@
 package com.planloom.goal.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.FieldEdits;
@@ -13,6 +14,8 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.MilestoneMapper;
+import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.model.dto.ConditionDTO;
 import com.planloom.goal.model.dto.CreateMilestoneDTO;
@@ -85,6 +88,8 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     private final AuditService audit;
     private final GoalMapper mapper;
+    private final MilestoneMapper milestoneRows;
+    private final PhaseMapper phaseRows;
     private final GoalReadConverter views;
     private final BusinessDayService businessDays;
     private final Clock clock;
@@ -242,7 +247,7 @@ public class GoalEditServiceImpl implements GoalEditService {
         requireOpenGoal(requireGoal(goalId));
         Long phaseId = input.phaseId() == null ? null : referenceId(input.phaseId());
         if (phaseId != null) {
-            Phase phase = mapper.findPhase(phaseId);
+            Phase phase = phaseRows.selectById(phaseId);
             if (phase == null || phase.goalId() != goalId || phase.status() == Phase.Status.CANCELLED) {
                 throw invalidReference("里程碑只能归入同一目标下未取消的阶段");
             }
@@ -401,7 +406,7 @@ public class GoalEditServiceImpl implements GoalEditService {
             Long referencedId =
                 input.referencedMilestoneId() == null ? null : referenceId(input.referencedMilestoneId());
             if (referencedId != null) {
-                Milestone referenced = mapper.findMilestone(referencedId);
+                Milestone referenced = milestoneRows.selectById(referencedId);
                 if (phaseId == null || referenced == null || !phaseId.equals(referenced.phaseId())) {
                     throw invalidReference("只有阶段退出条件可以引用本阶段的里程碑");
                 }
@@ -436,7 +441,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     private Phase requirePhase(long id) {
-        Phase phase = mapper.findPhase(id);
+        Phase phase = phaseRows.selectById(id);
         if (phase == null) {
             throw missing(PHASE, id, "未找到阶段");
         }
@@ -444,7 +449,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     private Milestone requireMilestone(long id) {
-        Milestone milestone = mapper.findMilestone(id);
+        Milestone milestone = milestoneRows.selectById(id);
         if (milestone == null) {
             throw missing(MILESTONE, id, "未找到里程碑");
         }
@@ -520,7 +525,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     private Goal requireGoal(long goalId) {
-        Goal goal = mapper.findGoal(goalId);
+        Goal goal = mapper.selectById(goalId);
         if (goal == null) {
             throw missing(GOAL, goalId, "未找到目标");
         }
@@ -529,7 +534,10 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     private GoalUpdateResultVO goalResult(Goal goal, boolean mcp, boolean impact) {
         GoalImpactVO counts =
-            impact ? new GoalImpactVO(mapper.openMilestoneCount(goal.id()), mapper.todoTaskCount(goal.id())) : null;
+            impact ? new GoalImpactVO(milestoneRows.selectCount(
+                Wrappers.<Milestone>query().eq("goal_id", goal.id()).in("status",
+                    Milestone.Status.NOT_ACHIEVED, Milestone.Status.PAUSED)),
+                mapper.todoTaskCount(goal.id())) : null;
         return new GoalUpdateResultVO(views.header(goal, businessDays.today(), mcp, mapper.statusChangedAt(goal.id())),
             counts);
     }

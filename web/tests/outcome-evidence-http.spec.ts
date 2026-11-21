@@ -98,6 +98,12 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
           : ref.evidenceId === exitEvidence.evidence.evidenceId ? '阶段退出条件证明'
             : ref.referencedMilestoneId === release.milestoneId ? '里程碑达成引用' : ref),
     ]);
+  const timestampHistory = historyDb.prepare(`SELECT o.operation_type AS operation, f.field_name AS field,
+    f.old_value AS before, f.new_value AS after FROM field_revision f
+    JOIN operation_record o ON o.id = f.operation_id
+    WHERE f.field_name IN ('achievedAt', 'completedAt') AND f.entity_type IN ('MILESTONE', 'PHASE')
+    ORDER BY f.operation_id`).all().map(row => [row.operation, row.field,
+      JSON.parse(String(row.before)), JSON.parse(String(row.after))]);
   historyDb.close();
   expect(JSON.stringify({
     replacement: [record1.version, record2.version, retained, replaced, withdrawn.evidence, removed],
@@ -111,7 +117,7 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
       taskDetail.review.sequences[0].status],
     undoMilestone: [achieved.status, corrected.status, corrected.conditions[0].evidence.content,
       afterCorrection.phases[0].status, afterCorrection.recentHistory.map((entry: { operationType: string }) => entry.operationType)],
-    acceptedHistory,
+    acceptedHistory, timestampHistory,
   }, (_key, value) => typeof value === 'string' && /^\d{17,19}$/.test(value) ? '<id>' : value, 2) + '\n')
     .toMatchSnapshot('outcome-evidence-http.json');
 });

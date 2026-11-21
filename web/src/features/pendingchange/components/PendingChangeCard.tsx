@@ -54,6 +54,7 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       key.clear();
     } catch (failure) {
       setError(failure);
+      if (failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
     } finally {
       setBusy(undefined);
     }

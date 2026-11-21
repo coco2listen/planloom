@@ -107,6 +107,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private static final int LAST_WEEK_OFFSET = 6;
 
     private final TaskMapper tasks;
+    private final TaskExecutionFacts executionFacts;
     private final TaskCompletionParticipant repetition;
     private final TaskGoalLinkMapper links;
     private final GoalAttributionService goalReferences;
@@ -139,8 +140,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         Task task = path.getFirst();
         SchedulingFacts scheduling = scheduling(path);
         List<Task> subtree = tasks.subtree(taskId);
-        Map<Long, DetailExecutionRow> execution = tasks.detailExecution(taskId).stream()
-            .collect(Collectors.toMap(DetailExecutionRow::taskId, Function.identity()));
+        Map<Long, DetailExecutionRow> execution = executionFacts.totals(subtree);
         List<SubtaskVO> subtasks = subtree.stream().filter(row -> Objects.equals(row.parentId(), taskId))
             .map(row -> new SubtaskVO(taskRef(row), row.status(), actualSeconds(execution.get(row.id())))).toList();
         DetailExecutionRow own = execution.get(taskId);
@@ -151,7 +151,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
         TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
-        List<RecentExecutionRow> history = tasks.recentExecution(taskId);
+        List<RecentExecutionRow> history = executionFacts.recent(task);
         RecentExecutionRow latest = history.isEmpty() ? null : history.getFirst();
         EstimatedProgressVO estimate = latest == null || latest.latestProgress() == null ? null
             : new EstimatedProgressVO(latest.latestProgress(), latest.latestProgressDate());

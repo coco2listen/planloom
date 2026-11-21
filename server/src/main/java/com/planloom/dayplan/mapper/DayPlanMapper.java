@@ -78,9 +78,12 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * 从正式计划当前快照读取执行所需的计划项信息。
      *
      * @param id 稳定计划项标识
+     * @param dayPlanId 正式计划标识
+     * @param versionNo 当前正式版本号
      * @return 当前计划项，不存在时为 {@code null}
      */
-    public CurrentItem currentExecutionItem(long id);
+    public CurrentItem currentExecutionItem(@Param("id") long id, @Param("dayPlanId") long dayPlanId,
+        @Param("versionNo") int versionNo);
 
     /**
      * 批量读取草稿修订及操作来源。
@@ -156,7 +159,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @author silas
      * @since 2026-11-20
      */
-    public record ItemTitle(long id, String title) {
+    public record ItemTitle(long id, String title, Long taskId) {
     }
 
     /**
