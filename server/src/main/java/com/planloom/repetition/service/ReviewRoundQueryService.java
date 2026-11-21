@@ -41,7 +41,7 @@ public interface ReviewRoundQueryService {
      * @param date 承载记录所属业务日期
      * @return 按键索引的轮次详情
      */
-    public Map<ReviewRoundKey, ReviewRoundVO> rounds(Set<ReviewRoundKey> keys, LocalDate date);
+    public Map<ReviewRoundKey, RoundDetails> rounds(Set<ReviewRoundKey> keys, LocalDate date);
 
     /**
      * 校验拟关联到计划外活动的轮次。
@@ -68,7 +68,16 @@ public interface ReviewRoundQueryService {
      * @author silas
      * @since 2026-11-21
      */
-    record PlanningRoundFacts(ReviewRefVO reference, long taskId, boolean currentAndDue,
+    record PlanningRoundFacts(ReviewRefVO reference, long taskId, boolean currentAndDue, boolean activeCurrent,
         SchedulabilityVO schedulability, ReviewRoundStateVO state, ReviewTaskFacts task) {
+    }
+
+    /**
+     * 复习承载记录的轮次视图，以及是否可以进入达标确认。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record RoundDetails(ReviewRoundVO view, boolean activeCurrent) {
     }
 }

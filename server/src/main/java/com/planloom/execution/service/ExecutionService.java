@@ -77,6 +77,24 @@ public interface ExecutionService {
     public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate, boolean mcp);
 
     /**
+     * 读取既有计划外活动的复习关联及作废状态。
+     *
+     * @param activityId 计划外活动标识
+     * @return 承载复习达标需要的活动事实
+     * @throws com.planloom.common.exception.BusinessException 计划外活动不存在
+     */
+    public ReviewCarrierFacts reviewCarrier(long activityId);
+
+    /**
+     * 计划外活动对复习达标公开的事实。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record ReviewCarrierFacts(LocalDate date, Long taskId, Long sequenceId, Integer round, boolean voided) {
+    }
+
+    /**
      * 读取复盘中的计划外活动及适用于复盘的操作。
      *
      * @param date 所选业务日期

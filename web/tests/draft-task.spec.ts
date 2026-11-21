@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, DraftVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
-import { pixelCalibration, variantEvidence } from './visual-evidence'
+import { componentEvidence, pixelCalibration, variantEvidence } from './visual-evidence'
 
 const date = '2026-11-17'
 const draftPath = '/days/' + date + '/draft'
@@ -26,9 +26,9 @@ async function session(page: Page, service: {
     'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
   }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function send(method: string, path: string, data?: object, bearer = false) {
+  async function send(method: string, path: string, data?: object, bearer = false, key = randomUUID()) {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': randomUUID() }, data,
+      method, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': key }, data,
     })
     return { status: response.status(), body: await response.json() }
   }
@@ -671,5 +671,144 @@ test('混合任务和复习的正式计划及草稿在两个视口完成画板�
   expect(JSON.stringify(records, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-layout.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-formal.json')
+  }
+})
+
+test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实', async ({ page, service }, info) => {
+  const { send, read, task, item, study, configureSchedule } = await session(page, service)
+  await configureSchedule()
+  const taskId = await task('MySQL 索引原理', {
+    needsReview: true, executionScope: '索引结构与常见失效场景', completionCriteria: '不看笔记独立复述',
+  })
+  const taskPath = '/tasks/' + taskId
+  const { previewBasis } = await read<{ previewBasis: string }>('POST', taskPath + '/complete/preview', { baseVersion: 0 })
+  const { reviewSequenceId } = await read<{ reviewSequenceId: string }>('POST', taskPath + '/complete', { baseVersion: 0, previewBasis })
+  const sequence = '/review-sequences/' + reviewSequenceId
+  const route = (round: number) => sequence + '/rounds/' + round + '/pass'
+  const review = (round: number) => ({ reviewSequenceId, round })
+  const { body: { data: draft } } = await send('PUT', draftPath, {
+    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    items: [
+      { ...item(taskId, '09:30', '10:00'), kind: 'REVIEW', review: review(1) },
+      { ...item(taskId, '10:10', '10:30'), kind: 'REVIEW', review: review(1) },
+    ],
+  }, true)
+  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  const formal = []
+  const layout = []
+  async function capture(label: string, board: string) {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport)
+      await page.evaluate(() => document.fonts.ready)
+      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+      const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + board + '.png', import.meta.url))
+      const region = { top: 56, bottom: viewport.height };
+      const pixels = await componentEvidence(info, label + '-' + viewport.width,
+        await page.screenshot({ animations: 'disabled' }), reference, region, region)
+      formal.push({ label, width: viewport.width, withinTolerance: pixels.differingPixels <= 7_000 })
+      layout.push({ label, width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
+    }
+  }
+  const plan = '/days/' + date
+  const [one, two] = (await read<DayPlanVO>('GET', plan)).items
+  const first = { baseVersion: 0, carrier: { planItemId: one.planItemId } }
+  const early = await send('POST', route(1), first)
+  await service.setClock('2026-11-17T02:00:00Z')
+  const mcp = await send('POST', route(1), first, true)
+  const now = await read<DayPlanVO>('GET', plan)
+  await page.goto(service.url + '/day/' + date)
+  const gate = Promise.withResolvers<void>()
+  const confirmationPattern = '**' + route(1)
+  await page.route(confirmationPattern, async request => {
+    await gate.promise
+    await request.continue()
+  })
+  const confirming = page.waitForResponse(response => response.url().endsWith(route(1)) && response.request().method() === 'POST')
+  await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '确认复习达标' })
+  await dialog.getByRole('button', { name: '确认达标', exact: true }).click()
+  const submitDisabled = await dialog.getByRole('button', { name: '提交中…', exact: true }).isDisabled()
+  gate.resolve()
+  const confirmation = await confirming
+  await page.unroute(confirmationPattern)
+  const key = (await confirmation.request().allHeaders())['idempotency-key']
+  const firstResult = await confirmation.json()
+  await dialog.waitFor({ state: 'hidden' })
+  await page.getByText(/第 1 轮已于.*确认达标/).waitFor()
+  await page.getByText('复习范围与完成标准', { exact: true }).click()
+  await capture('本轮已达标', 'day-plan_变体_复习计划项_本轮已确认达标')
+  const replay = await send('POST', route(1), first, false, key)
+  const repeat = await send('POST', route(1), { ...first, carrier: { planItemId: two.planItemId } })
+  const history = await read<import('../src/features/task/types/task').TaskDetail>('GET', taskPath)
+  const after = await read<DayPlanVO>('GET', plan)
+  async function carrier(round: number, businessDate: string) {
+    return read<{ unplannedActivityId: string; version: number }>(
+      'POST', '/days/' + businessDate + '/unplanned-activities',
+      { name: '复习练习 ' + round, taskId, activityTagId: study, review: review(round) },
+    )
+  }
+  async function openActivityPass(businessDate: string, round: number) {
+    await page.goto(service.url + '/day/' + businessDate)
+    await page.getByRole('button', { name: '复习练习 ' + round, exact: true }).click()
+    await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
+    return page.getByRole('dialog', { name: '确认复习达标' })
+  }
+  async function rejectedActivity(businessDate: string, round: number, reason: string,
+    intervention?: () => Promise<void>) {
+    const prompt = await openActivityPass(businessDate, round)
+    await intervention?.()
+    const notified = page.waitForResponse(response => response.url().endsWith(route(round)) && response.request().method() === 'POST')
+    await prompt.getByRole('button', { name: '确认达标', exact: true }).click()
+    const response = await notified
+    const body = await response.json()
+    await prompt.waitFor({ state: 'hidden' })
+    await page.getByRole('alert').filter({ hasText: body.detail }).waitFor()
+    await capture(reason, 'day-review_变体_复习补确认被拒绝_' + reason)
+    return { status: response.status(), body }
+  }
+  await service.setClock('2027-02-20T04:00:00Z')
+  const outcome = (reply: Awaited<ReturnType<typeof send>>) => [reply.status, reply.body.code]
+  const passBody = (baseVersion: number, unplannedActivityId: string) => ({ baseVersion, carrier: { unplannedActivityId } })
+  const voided = await carrier(2, '2026-11-20')
+  await read('POST', '/unplanned-activities/' + voided.unplannedActivityId + '/void', { baseVersion: voided.version })
+  const noCarrier = await send('POST', route(2), passBody(1, voided.unplannedActivityId))
+  const nonCurrent = await send('POST', route(3), passBody(1, voided.unplannedActivityId))
+  const second = await carrier(2, '2026-11-21')
+  const pass2 = await send('POST', route(2), passBody(1, second.unplannedActivityId))
+  if (pass2.status !== 201) throw new Error(JSON.stringify(pass2.body))
+  await carrier(3, '2026-11-20')
+  await carrier(3, '2026-11-22')
+  const wrongOrder = await rejectedActivity('2026-11-20', 3, '颠倒轮次顺序')
+  const notDue = await rejectedActivity('2026-11-22', 3, '早于到期日')
+  await read('POST', sequence + '/pause', { baseVersion: 2 })
+  const third = await carrier(3, '2026-11-28')
+  const paused = await send('POST', route(3), passBody(3, third.unplannedActivityId))
+  await read('POST', sequence + '/resume', { baseVersion: 3 })
+  let pass3: Awaited<ReturnType<typeof send>> | undefined
+  const stale = await rejectedActivity('2026-11-28', 3, '已达标', async () => {
+    pass3 = await send('POST', route(3), passBody(4, third.unplannedActivityId))
+    if (pass3.status !== 201) throw new Error(JSON.stringify(pass3.body))
+  })
+  if (!pass3) throw new Error('未读回第三轮达标结果')
+  const fourth = await carrier(4, '2026-12-12')
+  const pass4 = await send('POST', route(4), passBody(5, fourth.unplannedActivityId))
+  const fifth = await carrier(5, '2027-01-11')
+  const pass5 = await send('POST', route(5), passBody(6, fifth.unplannedActivityId))
+  const sequenceView = (row: import('../src/features/repetition/types/repetition').ReviewSequence) => ({
+    status: row.status, version: row.version, rounds: row.rounds.map(fact => [fact.dueDate, fact.passBusinessDate]),
+  })
+  expect(JSON.stringify({
+    before: [outcome(early), outcome(mcp), now.items.map(row => row.allowedActions.includes('CONFIRM_REVIEW_PASS'))],
+    first: [confirmation.status(), sequenceView(firstResult.data), sequenceView(history.review.sequences[0])],
+    submitDisabled,
+    replay: [outcome(replay), sequenceView(replay.body.data)],
+    repeat: outcome(repeat),
+    sameDay: after.items.map(row => [row.review?.passedAt, row.execution.status, row.allowedActions.includes('CONFIRM_REVIEW_PASS')]),
+    invalid: [outcome(noCarrier), outcome(nonCurrent), outcome(wrongOrder), outcome(notDue), outcome(paused), outcome(stale)],
+    remaining: [pass2, pass3, pass4, pass5].map(response => [outcome(response), sequenceView(response.body.data)]),
+  }, null, 2) + '\n').toMatchSnapshot('s3-review-pass.json')
+  expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('s3-review-pass-layout.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-review-pass-formal.json')
   }
 })

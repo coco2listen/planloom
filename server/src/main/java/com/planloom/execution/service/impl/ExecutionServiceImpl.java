@@ -64,9 +64,9 @@ import com.planloom.execution.model.vo.UnplannedActivityBlockedActionVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.repetition.model.dto.ReviewRefDTO;
-import com.planloom.repetition.model.vo.ReviewRoundVO;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
+import com.planloom.repetition.service.ReviewRoundQueryService.RoundDetails;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
@@ -293,7 +293,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(UnplannedActivity::getActivityTagId).collect(Collectors.toSet()));
         Map<Long, PlanTaskFacts> linkedTasks = taskQueries.planFacts(records.stream()
             .map(UnplannedActivity::getTaskId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        Map<ReviewRoundKey, ReviewRoundVO> reviewByKey = reviewRounds.rounds(records.stream()
+        Map<ReviewRoundKey, RoundDetails> reviewByKey = reviewRounds.rounds(records.stream()
             .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
         Map<Long, DispositionVO> byDisposition = dispositionViews(ACTIVITY_ID_COLUMN, ids,
             Disposition::getUnplannedActivityId);
@@ -1087,6 +1087,13 @@ public class ExecutionServiceImpl implements ExecutionService {
         return segment;
     }
 
+    @Override
+    public ReviewCarrierFacts reviewCarrier(long activityId) {
+        UnplannedActivity record = activity(activityId, false);
+        return new ReviewCarrierFacts(LocalDate.parse(record.getBusinessDate()), record.getTaskId(),
+            record.getReviewSequenceId(), record.getReviewRound(), record.getVoidedAt() != null);
+    }
+
     private UnplannedActivity activity(long id, boolean replay) {
         UnplannedActivity activity = activities.selectById(id);
         if (activity == null) {
@@ -1308,7 +1315,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today, boolean mcp) {
         ReviewRoundKey key = reviewKey(activity);
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
-        Map<ReviewRoundKey, ReviewRoundVO> reviewByKey =
+        Map<ReviewRoundKey, RoundDetails> reviewByKey =
             key == null ? Map.of() : reviewRounds.rounds(Set.of(key), date);
         return activityView(activity, date.equals(today), schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
@@ -1318,7 +1325,7 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, boolean allowNewTimer,
         ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks,
-        Map<ReviewRoundKey, ReviewRoundVO> reviewByKey, DispositionVO disposition, boolean mcp) {
+        Map<ReviewRoundKey, RoundDetails> reviewByKey, DispositionVO disposition, boolean mcp) {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         boolean voided = activity.getVoidedAt() != null;
         String id = Long.toString(activity.getId());
@@ -1351,18 +1358,22 @@ public class ExecutionServiceImpl implements ExecutionService {
         } else if (!voided) {
             allowed.add(UnplannedActivityAction.EDIT_DISPOSITION);
         }
+        TaskRefVO task = linked == null ? null
+            : new TaskRefVO(text(activity.getTaskId()), linked.name(), linked.goalPath());
+        ReviewRoundKey review = reviewKey(activity);
+        RoundDetails round = review == null ? null : reviewByKey.get(review);
+        if (!voided && round != null && round.activeCurrent()) {
+            allowed.add(UnplannedActivityAction.CONFIRM_REVIEW_PASS);
+        }
         if (mcp) {
             allowed.removeIf(action -> action != UnplannedActivityAction.EDIT_DISPOSITION);
             blocked.removeIf(block -> block.action() != UnplannedActivityAction.EDIT_DISPOSITION);
         }
-        TaskRefVO task = linked == null ? null
-            : new TaskRefVO(text(activity.getTaskId()), linked.name(), linked.goalPath());
-        ReviewRoundKey review = reviewKey(activity);
         return new UnplannedActivityVO(tag, actualSeconds(records),
             allowed, blocked, date, disposition,
             activity.getEstimatedProgress(), activity.getExecutionPosition(), activity.getIssue(), activity.getName(),
             noteView(activity.getNote(), activity.getNoteVoidedAt()),
-            review == null ? null : reviewByKey.get(review),
+            round == null ? null : round.view(),
             records.stream().map(segment -> segmentView(segment, activity.getName())).toList(), task, id,
             activity.getVersion(), voided);
     }

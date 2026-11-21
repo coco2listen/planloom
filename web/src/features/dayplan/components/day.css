@@ -524,3 +524,11 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 @media (max-width: 420px) {
   .day-feedback-extra[open] > summary { margin-inline-start: 0; }
 }
+
+.day-plan-review-scope > summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+}
