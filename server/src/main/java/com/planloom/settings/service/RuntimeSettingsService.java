@@ -1,6 +1,8 @@
 package com.planloom.settings.service;
 
+import com.planloom.settings.model.dto.UpdateLaunchModeDTO;
 import com.planloom.settings.model.vo.AppShellVO;
+import com.planloom.settings.model.vo.RuntimeStatusVO;
 import com.planloom.settings.model.vo.HealthVO;
 import com.planloom.settings.model.vo.TimeZoneListVO;
 
@@ -31,4 +33,19 @@ public interface RuntimeSettingsService {
      * @return 按时区标识排序的候选列表及总数
      */
     public TimeZoneListVO timeZones();
+
+    /**
+     * 读取当前进程与 macOS 的启动配置。
+     *
+     * @return 本地服务运行配置
+     */
+    public RuntimeStatusVO status();
+
+    /**
+     * 切换后读取实际配置。
+     *
+     * @param body 目标方式与预期方式
+     * @return 重读后的本地服务运行配置
+     */
+    public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body);
 }

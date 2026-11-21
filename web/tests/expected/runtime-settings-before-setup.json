@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "processKind": "UNMANAGED",
+  "sameProcess": true,
+  "launchMode": "MANUAL",
+  "launchModeIssue": null,
+  "lastExit": null
+}
