@@ -1,6 +1,6 @@
 # 20: 共用安装器与「安装 AI 集成.command」
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 ## What to build
@@ -36,3 +36,5 @@ Blocked by: 01
 - `npm run test --workspace @planloom/local` 通过 7 个测试，其中安装器 6 个。安装、幂等与两类冲突使用真实 Codex CLI，测试配置中的原有审批与沙箱设置、冲突配置字节及重跑时的文件修改时间均有快照。Skill 冲突同时核对既有链接仍指向原目录，另一 Skill 和 MCP 正常安装。执行失败使用只在隔离目录生成的 Node 客户端替身，stdout、stderr 和结果快照均无合成凭据。未记录、路径失效、含空格及特殊字符的稳定符号链接入口、不支持及重复请求也有快照。
 - 在仓库外的独立目录实际调用 `安装 AI 集成.command`，从隔离应用目录注册构建产物和两个 Skill。启动打包的 Planloom JAR 后，使用同一隔离注册并分别运行两次 `codex --ask-for-approval on-request exec --json --sandbox read-only`。认证文件副本限临时 Codex 目录，权限为 `0600`。未设置 MCP 自动批准覆盖。两份原生会话 JSONL 各有对应 Skill 的 `<skill>` 注入。公开 JSONL 均记录首个 Planloom 调用 `planloom/get_health` 完成，返回 `UP`、`initialized: false`，PID 与直接读取 JAR 的结果相同。两次会话均以 `turn.completed` 结束，引导到 `/setup`，没有业务写入。两次使用前后的临时 Codex 配置逐字节一致。
 - 所有安装、配置变更及 Codex 对话都使用临时目录。会话验收使用的 PATH 也发现了实际 Claude Code，安装器只在隔离目录查询和处理其条目，验收没有使用 Claude Code 会话。Claude Code 始终报告 `UNVERIFIED`，同名记录的文本输出无法证明参数边界或用户范围时保守报告冲突。Finder 双击后的实际 PATH 和 launchd 运行的正式安装版留在 S5 联验。
+
+- 自主决定采用官方客户端可重复读回的配置判定和进程级安装锁。安装入口和 Web 共用同一上游配置语义，Claude Code 的兼容性仅作未验证标记。

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -41,6 +41,11 @@ await isolatedRoot(async root => {
 })
 
 async function healthProjection(service: IsolatedInstance, codex: CodexSession, authFile: string, mcpEntry: string) {
+  // 用另一个隔离目录的同名用户级配置检验 CODEX_HOME 优先级。
+  const alternateConfig = join(service.home, '.codex')
+  await mkdir(alternateConfig, { mode: 0o700 })
+  await writeFile(join(alternateConfig, 'config.toml'),
+    '[mcp_servers.planloom]\ncommand = "/nonexistent/planloom-mcp"\n', { mode: 0o600 })
   await codex.prepare({ authFile, mcpEntry })
   const trace = await codex.turn(
     '只调用一次 planloom MCP 的 get_health。调用后只回复工具返回的 status、一个空格、initialized 小写布尔值。不要使用其他工具。',

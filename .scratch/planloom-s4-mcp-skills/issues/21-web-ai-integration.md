@@ -1,6 +1,6 @@
 # 21: Web「设置 → AI 集成」状态与安装
 
-Status: done
+Status: resolved
 Blocked by: 20
 
 ## What to build
