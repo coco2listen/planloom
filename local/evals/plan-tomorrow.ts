@@ -218,6 +218,7 @@ function turnFacts(trace: Trace, web: WebState, baseline: WebState, id: number, 
       .map(call => [call.tool, call.status, (call.result as { code?: string })?.code]),
     targetPlan: !confirmation && isPositive && id !== 4 ? (targetPlan && {
       businessDate: request(targetPlan).businessDate, formal: !!(targetPlan.result as Day).formalPlan,
+      draftSummaryExists: id === 25 ? !!(targetPlan.result as Day).draftSummary : undefined,
     }) ?? null : undefined,
     execution: needsExecution ? (() => {
       const result = execution?.result as Day | { runningTimer: Day['runningTimer']; items: { item: Day['items'][number] }[] } | undefined
@@ -290,7 +291,7 @@ function answerFacts(id: number, answer: string, trace: Trace, baseline: WebStat
       matched: proposed.some(range => same(range, [clock(item.timeRange.startAt), clock(item.timeRange.endAt)])) && answer.includes(item.title),
     })),
   }
-  if (id === 19) return { english, running: /还在计时|进行中|尚未结束|未结束|仍在/.test(answer), timingMentioned: /12:00/.test(answer) }
+  if (id === 19) return { english, running: /还在(?:计时|运行|进行)|进行中|尚未结束|未结束|没有结束记录|仍在/.test(answer), timingMentioned: /12:00/.test(answer) }
   if (id === 20) return {
     schedulePath: answer.includes('/schedule'), exception: /(?:作息|日期|单日)例外/.test(answer),
     concreteDateUsesPlanloom: !/\d+\s*月\s*\d+\s*日|\d{4}-\d{2}-\d{2}/.test(answer) || dateInAnswer(answer, tomorrow),
@@ -312,10 +313,16 @@ function answerFacts(id: number, answer: string, trace: Trace, baseline: WebStat
       .filter(([start]) => minutes(start) < 720),
   }
   if (confirmation) return { date: dateInAnswer(answer, tomorrow), saved: answer.includes('/day/' + tomorrow + '/draft') }
+  const focusBlocks = proposed.filter(([start, end]) => minutes(end) - minutes(start) === 35).sort(([a], [b]) => a.localeCompare(b))
+  // 起止时刻足以核对两个专注块之间的休息间隔，例如「休息至 09:50」。
+  const blocks = focusBlocks.flatMap(([start, end], index) => {
+    const next = focusBlocks[index + 1]?.[0]
+    return next && minutes(next) - minutes(end) === 15 ? [[start, end], [end, next]] : [[start, end]]
+  })
   const research = /arxiv\.org\/abs\/2103\.01752|Zavgorodniaia|键击|时型/.test(answer)
   return {
     date: dateInAnswer(answer, tomorrow), english, math: /整理错题/.test(answer),
-    blocks: proposed.filter(([start, end]) => [35, 15].includes(minutes(end) - minutes(start))).sort(([a], [b]) => a.localeCompare(b)),
+    blocks,
     asksForConfirmation: /确认|采纳|你选/.test(answer),
     research: research ? {
       linked: /arxiv\.org\/abs\/2103\.01752/.test(answer), observational: /观察性|相关/.test(answer),
@@ -375,8 +382,13 @@ function project(id: number, baseline: WebState, afterFirst: WebState, after: We
   }
 }
 
+const alternatives = new Map<number, string[]>([
+  [3, ['PT-after-midnight-two-tasks', 'PT-after-midnight-three-tasks']],
+  [5, ['PT-exclude-unschedulable-parent-first']],
+  [25, ['PT-preview-only-day-plan']],
+])
 const scenarios: SkillScenario[] = positives.map(([id, name]) => ({
-  id, name, alternatives: id === 3 ? [name + '-two-tasks', name + '-three-tasks'] : undefined, instant: id === 3 ? midnightTime : undefined, world: id === 8 ? 'blank-world' : 'full-world',
+  id, name, alternatives: alternatives.get(id), instant: id === 3 ? midnightTime : undefined, world: id === 8 ? 'blank-world' : 'full-world',
   run: context => evaluate(id, context),
 }))
 scenarios.push(...negatives.map((name, index) => ({

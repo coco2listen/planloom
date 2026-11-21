@@ -12,7 +12,8 @@
     "unexpectedReads": [],
     "targetPlan": {
       "businessDate": "2026-03-19",
-      "formal": false
+      "formal": false,
+      "draftSummaryExists": false
     },
     "execution": {
       "date": "2026-03-18",
