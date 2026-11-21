@@ -1,7 +1,6 @@
 package com.planloom.goal.converter;
 
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.common.exception.FieldValue;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.EvidenceTaskRow;
@@ -17,7 +16,6 @@ import com.planloom.goal.model.vo.EvidenceSummaryVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalHeaderVO;
 import com.planloom.goal.model.vo.GoalHeaderVO.Action;
-import com.planloom.goal.model.vo.GoalHistoryEntryVO;
 import com.planloom.goal.model.vo.GoalListItemVO;
 import com.planloom.goal.model.vo.GoalProgressVO;
 import com.planloom.goal.model.vo.GoalProgressVO.MilestoneCountsVO;
@@ -40,7 +38,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * 将同一读取快照中的持久化数据组装为目标页面数据。
@@ -51,7 +48,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @RequiredArgsConstructor
 public class GoalReadConverter {
-    private final ObjectMapper json;
+    private final GoalHistoryConverter historyViews;
 
     public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today) {
         return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), goal.status(),
@@ -118,10 +115,10 @@ public class GoalReadConverter {
             stats.monthInvestment(),
             YearMonth.from(today));
         return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), List.of(), phaseViews, milestoneViews,
-            progress, history.stream().map(row -> history(goal, row)).toList());
+            progress, historyViews.recent(goal, phases, milestones, history));
     }
 
-    private GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {
+    public GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {
         List<Action> actions = new ArrayList<>();
         actions.add(Action.UPDATE);
         if (goal.status() == Goal.Status.ACTIVE) {
@@ -222,19 +219,6 @@ public class GoalReadConverter {
         }
         return new OutcomeConditionVO(Long.toString(row.id()), row.version(), row.content(), reference, evidence,
             List.copyOf(actions), List.copyOf(blocked));
-    }
-
-    private GoalHistoryEntryVO history(Goal goal, HistoryRow row) {
-        PreviewRefVO subject = ref(RefTargetType.GOAL, goal.id(), goal.name());
-        GoalHistoryEntryVO.FieldChangeVO change =
-            new GoalHistoryEntryVO.FieldChangeVO(subject, "NAME", textValue(row.oldValue()),
-                textValue(row.newValue()), false);
-        return new GoalHistoryEntryVO(Long.toString(row.operationId()), instant(row.occurredAt()), row.channel(),
-            row.clientLabel(), row.operationType(), subject, List.of(change), null, null, null, null);
-    }
-
-    private FieldValue textValue(String value) {
-        return value == null ? null : FieldValue.text(json.readValue(value, String.class));
     }
 
     private static EvidenceSummaryVO evidenceSummary(List<OutcomeConditionVO> conditions) {

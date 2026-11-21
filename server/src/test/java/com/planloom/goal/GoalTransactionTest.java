@@ -52,6 +52,7 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 /**
  * 通过真实 Flyway SQLite、MockMvc 与生产事务观察阶段图的原子写入和聚合读取。
@@ -89,6 +90,8 @@ class GoalTransactionTest {
 
     /** 阶段聚合查询的 SQL 片段。 */
     private static final String PHASE_READ_SQL = "from phase where";
+    /** 完整阶段图校验的 SQL 前缀。 */
+    private static final String PHASE_GRAPH_SQL = "with recursive edges";
 
     /** 初始化响应中的状态字段。 */
     private static final String SETUP_STATUS = "status";
@@ -125,6 +128,11 @@ class GoalTransactionTest {
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
+        Path tokenFile = home.resolve("mcp-token");
+        if (SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
+            bearer = Files.readString(tokenFile).strip();
+            return;
+        }
         MvcResult result = send(get(SETUP));
         Cookie csrf = result.getResponse().getCookie("XSRF-TOKEN");
         Path workspace = Files.createDirectory(root.resolve("space"));
@@ -140,7 +148,7 @@ class GoalTransactionTest {
             }
             Thread.sleep(SETUP_POLL_MILLIS);
         }
-        bearer = Files.readString(home.resolve("mcp-token")).strip();
+        bearer = Files.readString(tokenFile).strip();
     }
 
     @Test
@@ -150,7 +158,7 @@ class GoalTransactionTest {
             {"name":"短路线","deadlineDate":"2026-11-19",
              "phases":[{"clientRef":"a","name":"A"},{"clientRef":"b","name":"B","predecessorRefs":["a"]}],
              "milestones":[{"clientRef":"m","phaseRef":"b","name":"M"}]}
-            """)), statement -> statement.startsWith("with recursive edges")
+            """)), statement -> statement.startsWith(PHASE_GRAPH_SQL)
             || statement.contains("into phase_precedence") || statement.startsWith("begin"),
             statement -> writeDetails.add(mode(statement)));
         JsonNode shortRoute = data(written.response()).path("goal");
@@ -189,6 +197,66 @@ class GoalTransactionTest {
                 下一请求 DUE_TODAY
                 并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
                 """);
+    }
+
+    @Test
+    void newPhaseAndPhaseEditSerializeOnOneImmediateWritePool() throws Exception {
+        JsonNode created = data(send(create("edit-race-goal", """
+            {"name":"追加路线","phases":[{"clientRef":"start","name":"开始"}]}
+            """)));
+        String goalId = created.path("goal").path("goal").path("goalId").asString();
+        String phaseId = created.path("idMappings").path(0).path("id").asString();
+        String path = GOALS + "/" + goalId;
+        String append = """
+            {"baseVersion":0,"name":"追加","predecessorPhaseIds":["%s"]}
+            """.formatted(phaseId);
+
+        CountDownLatch graphReading = new CountDownLatch(1);
+        CountDownLatch secondBlocked = new CountDownLatch(1);
+        CountDownLatch firstFinished = new CountDownLatch(1);
+        AtomicInteger collisions = new AtomicInteger();
+        List<String> observedSql = new ArrayList<>();
+        installBusyHandler(secondBlocked, firstFinished, collisions);
+        try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
+            new LinkedBlockingQueue<>(), Thread.ofPlatform().name("goal-edit-race-", 0).factory())) {
+            Future<Sample<MvcResult>> added = workers.submit(() -> {
+                try {
+                    return sql.measure(() -> send(write(post(path + "/phases"), "append", append)),
+                        statement -> statement.startsWith(PHASE_GRAPH_SQL)
+                            || statement.contains("into phase_precedence") || statement.startsWith("begin"),
+                        statement -> {
+                            observedSql.add(mode(statement));
+                            if (statement.sql().startsWith(PHASE_GRAPH_SQL)) {
+                                graphReading.countDown();
+                                await(secondBlocked);
+                            }
+                        });
+                } finally {
+                    firstFinished.countDown();
+                }
+            });
+            await(graphReading);
+            Future<MvcResult> updated = workers.submit(() -> send(write(patch("/api/phases/" + phaseId), "rename-race",
+                """
+                    {"baseVersion":0,"name":"已改名"}
+                    """)));
+            Sample<MvcResult> phase = added.get(8, TimeUnit.SECONDS);
+            MvcResult rename = updated.get(8, TimeUnit.SECONDS);
+            JsonNode goal = data(send(get(path)));
+            JsonNode phases = goal.path("phases");
+            assertThat(String.join("\n",
+                "追加 HTTP " + phase.response().getResponse().getStatus() + "，连接 " + phase.connections()
+                    + "，语句 " + observedSql,
+                "并发冲突 " + collisions.get() + "，修改 HTTP " + rename.getResponse().getStatus(),
+                "最终目标版本 " + goal.path("goal").path("version").asInt() + "，首阶段 "
+                    + phases.path(0).path("name").asString() + "，追加阶段前驱 "
+                    + phases.path(1).path("predecessorPhaseIds").size())
+                + "\n").isEqualTo("""
+                    追加 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
+                    并发冲突 1，修改 HTTP 200
+                    最终目标版本 1，首阶段 已改名，追加阶段前驱 1
+                    """);
+        }
     }
 
     private String measureRead(String id, boolean stepClock) throws Exception {
@@ -287,7 +355,11 @@ class GoalTransactionTest {
     }
 
     private MockHttpServletRequestBuilder create(String key, String body) {
-        return post(GOALS).header("Authorization", "Bearer " + bearer)
+        return write(post(GOALS), key, body);
+    }
+
+    private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
+        return request.header("Authorization", "Bearer " + bearer)
             .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
@@ -310,7 +382,7 @@ class GoalTransactionTest {
 
     private static String mode(SqlObservation.StatementSample statement) {
         try {
-            String operation = statement.sql().startsWith("with recursive edges") ? "图校验:"
+            String operation = statement.sql().startsWith(PHASE_GRAPH_SQL) ? "图校验:"
                 : statement.sql().contains("into phase_precedence") ? "关系写入:"
                     : statement.sql().startsWith("begin") ? "重复 BEGIN:" : "";
             Connection connection = statement.connection();

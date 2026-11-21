@@ -65,6 +65,41 @@
   <select id="findGoal" resultType="com.planloom.goal.model.entity.Goal">
     SELECT <include refid="goalColumns"/> FROM goal WHERE id = #{id}
   </select>
+  <update id="updateGoalProperties">
+    UPDATE goal SET name = #{name}, description = #{description}, current_level = #{currentLevel},
+      expected_outcome = #{expectedOutcome}, completion_criteria = #{completionCriteria},
+      deadline_date = #{deadlineDate}, resource_limits = #{resourceLimits}, priority = #{priority},
+      version = #{version}, updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+  <select id="hasGoalImpact" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM field_revision WHERE operation_id = #{operationId} AND entity_type = 'GOAL'
+        AND field_name IN ('deadlineDate', 'priority', 'completionCriteria')
+    )
+  </select>
+  <select id="openMilestoneCount" resultType="long">
+    SELECT count(*) FROM milestone WHERE goal_id = #{goalId} AND status IN ('NOT_ACHIEVED', 'PAUSED')
+  </select>
+  <select id="todoTaskCount" resultType="long">
+    WITH RECURSIVE descendants(goal_id, milestone_id, task_id) AS (
+      SELECT goal_id, milestone_id, task_id FROM task_goal_link WHERE goal_id = #{goalId}
+      UNION
+      SELECT d.goal_id, d.milestone_id, t.id FROM descendants d JOIN task t ON t.parent_id = d.task_id
+    )
+    SELECT count(DISTINCT t.id) FROM descendants d JOIN task t ON t.id = d.task_id WHERE t.status = 'TODO'
+  </select>
+  <update id="updateRouteVersion">
+    UPDATE goal SET version = #{version}, updated_at = #{now} WHERE id = #{id}
+  </update>
+  <select id="findPhase" resultType="com.planloom.goal.model.entity.Phase">
+    SELECT id, goal_id, name, description, status, completed_at, skip_confirmed_at, display_order, version, created_at, updated_at
+    FROM phase WHERE id = #{id}
+  </select>
+  <update id="updatePhaseInfo">
+    UPDATE phase SET name = #{name}, description = #{description}, version = #{version}, updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
   <select id="phases" resultType="com.planloom.goal.model.entity.Phase">
     SELECT id, goal_id, name, description, status, completed_at, skip_confirmed_at, display_order,
       version, created_at, updated_at
@@ -73,6 +108,23 @@
   <select id="precedences" resultType="com.planloom.goal.model.entity.PhasePrecedence">
     SELECT goal_id, predecessor_phase_id, successor_phase_id
     FROM phase_precedence WHERE goal_id = #{goalId} ORDER BY predecessor_phase_id, successor_phase_id
+  </select>
+  <select id="findMilestone" resultType="com.planloom.goal.model.entity.Milestone">
+    SELECT id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
+    FROM milestone WHERE id = #{id}
+  </select>
+  <update id="updateMilestoneInfo">
+    UPDATE milestone SET name = #{name}, description = #{description}, expected_date = #{expectedDate},
+      version = #{version}, updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+  <update id="retireCondition">
+    UPDATE outcome_condition SET retired_at = #{now}, version = version + 1, updated_at = #{now} WHERE id = #{id}
+  </update>
+  <select id="deleted" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM deletion_record WHERE entity_type = #{type} AND entity_id = #{id} AND field_name IS NULL
+    )
   </select>
   <select id="milestones" resultType="com.planloom.goal.model.entity.Milestone">
     SELECT id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
@@ -182,10 +234,23 @@
     ORDER BY f.entity_version DESC, f.id DESC LIMIT 1
   </select>
   <select id="recentHistory" resultType="com.planloom.goal.mapper.GoalMapper$HistoryRow">
-    SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type, f.old_value, f.new_value
-    FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
-    WHERE f.entity_type = 'GOAL' AND f.entity_id = #{goalId} AND f.field_name = 'name'
-    ORDER BY o.occurred_at DESC, o.id DESC LIMIT 2
+    WITH ranked AS (
+      SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
+        f.entity_type, f.entity_id, f.field_name, f.old_value, f.new_value,
+        dense_rank() OVER (ORDER BY o.occurred_at DESC, o.id DESC) AS position
+      FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
+      WHERE (f.entity_type = 'GOAL' AND f.entity_id = #{goalId})
+        <if test="!phaseIds.isEmpty()">
+          OR (f.entity_type = 'PHASE' AND f.entity_id IN
+            <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
+        </if>
+        <if test="!milestoneIds.isEmpty()">
+          OR (f.entity_type = 'MILESTONE' AND f.entity_id IN
+            <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
+        </if>
+    )
+    SELECT id, occurred_at, channel, client_label, operation_type, entity_type, entity_id, field_name, old_value, new_value
+    FROM ranked WHERE position &lt;= 2 ORDER BY position, entity_type, entity_id, field_name
   </select>
   <select id="creationMappings" resultType="string">
     SELECT new_value FROM field_revision

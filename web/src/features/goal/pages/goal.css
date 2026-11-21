@@ -127,3 +127,26 @@
     width: min(420px, calc(100% - 32px));
   }
 }
+
+.goal-edit-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.goal-milestone > .goal-edit-trigger { margin-block: .5rem; }
+.app-dialog.goal-edit-dialog { width: min(32rem, calc(100vw - 2rem)); }
+.goal-edit-form, .goal-edit-form fieldset, .goal-edit-field { display: grid; gap: .5rem; min-width: 0; }
+.goal-edit-form fieldset { gap: .75rem; }
+.goal-edit-form footer, .goal-field-conflict > div { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; }
+.goal-edit-form footer .muted { margin-inline-end: auto; }
+.goal-edit-field textarea, .goal-edit-field select {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: .4rem .65rem;
+  background: var(--color-card);
+}
+.goal-field-conflict {
+  margin-block-start: .4rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.goal-field-conflict button { white-space: normal; text-align: start; }

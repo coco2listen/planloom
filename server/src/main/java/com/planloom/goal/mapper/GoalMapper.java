@@ -73,6 +73,61 @@ public interface GoalMapper {
     Goal findGoal(long id);
 
     /**
+     * 保存目标普通属性和版本。
+     *
+     * @param goal 字段更新后的目标
+     */
+    void updateGoalProperties(Goal goal);
+
+    /**
+     * 检查原修改是否包含会产生影响提示的字段。
+     *
+     * @param operationId 操作标识
+     * @return 是否需要影响提示
+     */
+    boolean hasGoalImpact(long operationId);
+
+    /**
+     * 统计尚未达成且未取消的里程碑。
+     *
+     * @param goalId 目标标识
+     * @return 里程碑数量
+     */
+    long openMilestoneCount(long goalId);
+
+    /**
+     * 统计当前有效归属下的待办任务，包含继承归属。
+     *
+     * @param goalId 目标标识
+     * @return 去重后的任务数量
+     */
+    long todoTaskCount(long goalId);
+
+    /**
+     * 按标识查找阶段。
+     *
+     * @param id 阶段标识
+     * @return 查得的阶段，缺失时为 null
+     */
+    Phase findPhase(long id);
+
+    /**
+     * 写入阶段名称、说明与版本。
+     *
+     * @param phase 字段更新后的阶段
+     */
+    void updatePhaseInfo(Phase phase);
+
+    /**
+     * 写入目标路线的新版号与更新时间。
+     *
+     * @param id 目标标识
+     * @param version 新版号
+     * @param now 更新时间
+     */
+    void updateRouteVersion(@Param("id") long id, @Param("version") long version, @Param("now") long now);
+
+    /**
      * 读取目标下的阶段。
      *
      * @param goalId 目标标识
@@ -87,6 +142,38 @@ public interface GoalMapper {
      * @return 阶段关系列表
      */
     List<PhasePrecedence> precedences(long goalId);
+
+    /**
+     * 按标识查找里程碑。
+     *
+     * @param id 里程碑标识
+     * @return 查得的里程碑，缺失时为 null
+     */
+    Milestone findMilestone(long id);
+
+    /**
+     * 写入里程碑属性与版本。
+     *
+     * @param milestone 字段更新后的里程碑
+     */
+    void updateMilestoneInfo(Milestone milestone);
+
+    /**
+     * 停用已替换的条件并保留历史内容。
+     *
+     * @param id 成果条件标识
+     * @param now 停用时间
+     */
+    void retireCondition(@Param("id") long id, @Param("now") long now);
+
+    /**
+     * 检查资源是否已永久删除。
+     *
+     * @param type 资源类型
+     * @param id 资源标识
+     * @return 是否有永久删除记录
+     */
+    boolean deleted(@Param("type") String type, @Param("id") long id);
 
     /**
      * 读取目标下的里程碑。
@@ -180,9 +267,12 @@ public interface GoalMapper {
      * 读取目标近期审计记录。
      *
      * @param goalId 目标标识
+     * @param phaseIds 当前所属阶段标识
+     * @param milestoneIds 当前所属里程碑标识
      * @return 近期操作及相关字段修订
      */
-    List<HistoryRow> recentHistory(long goalId);
+    List<HistoryRow> recentHistory(@Param("goalId") long goalId, @Param("phaseIds") List<Long> phaseIds,
+        @Param("milestoneIds") List<Long> milestoneIds);
 
     /**
      * 读取创建操作所记录的标识映射。
@@ -250,12 +340,12 @@ public interface GoalMapper {
     }
 
     /**
-     * 目标近期操作及名称修订。
+     * 目标及其下属阶段、里程碑的近期操作与字段修订。
      *
      * @author silas
      * @since 2026-11-20
      */
     record HistoryRow(long operationId, long occurredAt, OperationChannel channel, String clientLabel,
-        String operationType, String oldValue, String newValue) {
+        String operationType, String entityType, long entityId, String field, String oldValue, String newValue) {
     }
 }

@@ -80,6 +80,8 @@ export const milestoneStatuses = { NOT_ACHIEVED: '未达成', PAUSED: '已暂停
 
 export interface Phase {
   phaseId: string;
+  version: number;
+  allowedActions: string[];
   name: string;
   description: string | null;
   status: keyof typeof phaseStatuses;
@@ -92,6 +94,8 @@ export interface Phase {
 
 export interface Milestone {
   milestoneId: string;
+  version: number;
+  allowedActions: string[];
   name: string;
   description: string | null;
   phaseId: string | null;
@@ -107,6 +111,8 @@ export interface Milestone {
 
 export interface GoalHeader {
   goalId: string;
+  version: number;
+  allowedActions: string[];
   name: string;
   status: GoalStatus;
   priority: Priority;
@@ -118,6 +124,16 @@ export interface GoalHeader {
   deadlineDate: string | null;
   deadlineHint?: DueHint;
   archivedAt: string | null;
+}
+
+export interface GoalImpact {
+  openMilestoneCount: number;
+  todoTaskCount: number;
+}
+
+export interface GoalUpdateResult {
+  goal: GoalHeader;
+  impact?: GoalImpact;
 }
 
 export interface GoalDetail {
