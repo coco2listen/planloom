@@ -376,7 +376,7 @@ function project(id: number, baseline: WebState, afterFirst: WebState, after: We
 }
 
 const scenarios: SkillScenario[] = positives.map(([id, name]) => ({
-  id, name, alternatives: id === 3 ? [name + '-two-tasks'] : undefined, instant: id === 3 ? midnightTime : undefined, world: id === 8 ? 'blank-world' : 'full-world',
+  id, name, alternatives: id === 3 ? [name + '-two-tasks', name + '-three-tasks'] : undefined, instant: id === 3 ? midnightTime : undefined, world: id === 8 ? 'blank-world' : 'full-world',
   run: context => evaluate(id, context),
 }))
 scenarios.push(...negatives.map((name, index) => ({
