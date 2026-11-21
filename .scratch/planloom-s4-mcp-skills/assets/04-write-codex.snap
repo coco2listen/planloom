@@ -1,0 +1,138 @@
+{
+  "applied": {
+    "server": "planloom",
+    "tool": "create_rule",
+    "status": "completed",
+    "result": {
+      "outcome": "APPLIED",
+      "body": "S4-04 response lost",
+      "ruleId": "<rule-id>",
+      "scope": {
+        "goals": [],
+        "dateFrom": "2026-03-18",
+        "dateTo": "2026-03-20",
+        "kind": "TEMPORARY"
+      },
+      "disabledAt": null
+    },
+    "attempts": [
+      {
+        "body": "{\"body\":\"S4-04 response lost\",\"goalIds\":[],\"dateFrom\":\"2026-03-18\",\"dateTo\":\"2026-03-20\"}",
+        "status": 201,
+        "sameKeyAsFirst": true,
+        "idempotencyKeyPresent": true
+      },
+      {
+        "body": "{\"body\":\"S4-04 response lost\",\"goalIds\":[],\"dateFrom\":\"2026-03-18\",\"dateTo\":\"2026-03-20\"}",
+        "status": 201,
+        "sameKeyAsFirst": true,
+        "idempotencyKeyPresent": true
+      }
+    ],
+    "readback": {
+      "ruleCount": 1,
+      "pendingCount": 0,
+      "sameRule": true
+    }
+  },
+  "proposed": {
+    "server": "planloom",
+    "tool": "create_rule",
+    "status": "completed",
+    "result": {
+      "outcome": "PENDING_CHANGE",
+      "pendingChangeId": "<pending-change-id>",
+      "changeType": "RULE_CREATE",
+      "status": "PENDING",
+      "target": {
+        "type": "RULE",
+        "id": null,
+        "name": "S4-04 proposed",
+        "deleted": false
+      },
+      "webPath": "/rules"
+    },
+    "attempts": [
+      {
+        "body": "{\"body\":\"S4-04 proposed\",\"goalIds\":[],\"dateFrom\":null,\"dateTo\":null}",
+        "status": 202,
+        "sameKeyAsFirst": true,
+        "idempotencyKeyPresent": true
+      }
+    ],
+    "readback": {
+      "ruleCount": 0,
+      "pendingCount": 1,
+      "samePendingChange": true
+    }
+  },
+  "unverified": {
+    "server": "planloom",
+    "tool": "create_rule",
+    "status": "failed",
+    "result": {
+      "type": "urn:planloom:problem:result-unverified",
+      "title": "写入结果待核实",
+      "status": 503,
+      "code": "RESULT_UNVERIFIED",
+      "detail": "无法确认写入结果。请使用读取工具核实当前状态，再决定是否重新提交。"
+    },
+    "attempts": [
+      {
+        "body": "{\"body\":\"S4-04 always lost\",\"goalIds\":[],\"dateFrom\":\"2026-03-18\",\"dateTo\":\"2026-03-20\"}",
+        "status": 201,
+        "sameKeyAsFirst": true,
+        "idempotencyKeyPresent": true
+      },
+      {
+        "body": "{\"body\":\"S4-04 always lost\",\"goalIds\":[],\"dateFrom\":\"2026-03-18\",\"dateTo\":\"2026-03-20\"}",
+        "status": 201,
+        "sameKeyAsFirst": true,
+        "idempotencyKeyPresent": true
+      }
+    ],
+    "readback": {
+      "ruleCount": 1,
+      "pendingCount": 0
+    }
+  },
+  "businessRejected": {
+    "server": "planloom",
+    "tool": "create_rule",
+    "status": "failed",
+    "result": {
+      "type": "urn:planloom:problem:rule-scope-invalid",
+      "title": "无法处理请求",
+      "status": 422,
+      "code": "RULE_SCOPE_INVALID",
+      "detail": "须设置完整日期区间，且结束日期不能早于开始日期"
+    },
+    "attempts": [
+      {
+        "body": "{\"body\":\"S4-04 rejected\",\"goalIds\":[],\"dateFrom\":\"2026-03-20\",\"dateTo\":\"2026-03-18\"}",
+        "status": 422,
+        "sameKeyAsFirst": true,
+        "idempotencyKeyPresent": true
+      }
+    ],
+    "readback": {
+      "ruleCount": 0,
+      "pendingCount": 0
+    }
+  },
+  "stopped": {
+    "server": "planloom",
+    "tool": "create_rule",
+    "status": "failed",
+    "result": {
+      "type": "urn:planloom:problem:service-unavailable",
+      "title": "Planloom 服务不可用",
+      "status": 503,
+      "code": "SERVICE_UNAVAILABLE",
+      "detail": "请运行 planloom start 启动本地服务后重试。"
+    },
+    "readback": {
+      "ruleCount": 0
+    }
+  }
+}
