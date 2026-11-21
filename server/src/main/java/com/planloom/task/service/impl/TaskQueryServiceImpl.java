@@ -161,7 +161,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
                 seconds(subtreeMillis), estimate),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
-                repetition.sequences(taskId, today)),
+                repetition.sequences(taskId, today, !mcp)),
             recentExecutionDays(history), latest == null ? 0 : Math.toIntExact(latest.dayCount()),
             null, pendingChanges, List.of());
     }
