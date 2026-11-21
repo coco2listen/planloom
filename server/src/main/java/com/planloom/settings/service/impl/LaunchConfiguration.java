@@ -11,6 +11,8 @@ import com.planloom.settings.model.vo.RuntimeStatusVO.LastExitVO;
 import com.planloom.settings.model.vo.RuntimeStatusVO.LaunchModeIssueVO;
 import com.planloom.setup.model.enums.LocalPath;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
@@ -20,8 +22,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
@@ -87,16 +87,11 @@ class LaunchConfiguration {
         return read().status();
     }
 
+    @SuppressWarnings("try")
     synchronized RuntimeStatusVO update(UpdateLaunchModeDTO body) {
         LaunchMode target = LaunchMode.valueOf(body.mode().name());
         Path path = target == LaunchMode.LOGIN ? automatic : manual;
-        // 与安装器及 planloom start/stop 共用操作锁，不开启规划空间事务。
-        try (
-            var connection =
-                DriverManager.getConnection("jdbc:sqlite:" + environment.home().resolve(".runtime.sqlite").toUri());
-            var lock = connection.createStatement()) {
-            lock.execute("PRAGMA busy_timeout = 500");
-            lock.execute("BEGIN IMMEDIATE");
+        try (OutputStream lock = acquireRuntimeLock()) {
             Readback basis = read();
             LaunchMode actual = basis.status().launchMode();
             if (actual == target) {
@@ -131,9 +126,38 @@ class LaunchConfiguration {
                 throw failure(observed.failure(), path, observed.status().launchMode());
             }
             return observed.status();
-        } catch (SQLException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw failure("TIMEOUT", path, LaunchMode.UNKNOWN);
+        } catch (IOException e) {
             log.warn("无法获取 Planloom 运行配置锁", e);
             throw failure("WRITE_FAILED", path, read().status().launchMode());
+        }
+    }
+
+    private OutputStream acquireRuntimeLock() throws IOException, InterruptedException {
+        Path file = environment.home().resolve(".runtime.lock");
+        Process holder = new ProcessBuilder("/usr/bin/lockf", "-k", "-s", "-t", "1", file.toString(),
+            "/bin/sh", "-c", "printf 1; exec /bin/cat >/dev/null")
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        boolean acquired = false;
+        try {
+            InputStream input = holder.getInputStream();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(COMMAND_TIMEOUT_SECONDS);
+            while (input.available() == 0 && holder.isAlive() && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            acquired = input.available() > 0 && input.read() == '1';
+            if (!acquired) {
+                throw new IOException("无法获取本机操作锁");
+            }
+            // 关闭调用方的写入端后，持锁进程收到 EOF 并退出。
+            return holder.getOutputStream();
+        } finally {
+            if (!acquired) {
+                holder.getOutputStream().close();
+                holder.destroyForcibly();
+            }
         }
     }
 
@@ -230,7 +254,7 @@ class LaunchConfiguration {
             return false;
         }
         // 先实际读取，区分无权限与结构损坏。
-        try (var input = Files.newInputStream(file)) {
+        try (InputStream input = Files.newInputStream(file)) {
             if (input.read() == -1) {
                 return false;
             }
