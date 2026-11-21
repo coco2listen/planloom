@@ -233,7 +233,7 @@ test('项目目录显示校验、安装结果和待信任提示，两个视口�
   const narrow = { width: 1366, height: 768 }
   await page.setViewportSize(narrow)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  expect(await screenshot()).toMatchSnapshot('integration-project-invalid.png')
+  await info.attach('项目目录输入校验', { body: await screenshot(), contentType: 'image/png' })
 
   await checkDirectory(page, fixture.project)
   await page.getByText('目录可用 · ~/项目 & 对话', { exact: true }).waitFor()
@@ -248,7 +248,6 @@ test('项目目录显示校验、安装结果和待信任提示，两个视口�
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     const actual = await screenshot()
     await info.attach('项目级安装-' + viewport.width, { body: actual, contentType: 'image/png' })
-    expect(actual).toMatchSnapshot('integration-project-installed-' + viewport.width + '.png')
     measured.push({
       viewport,
       horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),

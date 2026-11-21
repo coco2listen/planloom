@@ -171,3 +171,24 @@ export const s3ChannelCases = [
   ['getStats', 'GET', '/api/stats', 'shared'],
   ['listEntityHistory', 'GET', '/api/history/{entityType}/{entityId}', 'shared'],
 ] as const
+
+// S4 与 S5 新增的 Web 专属 operation，定稿契约核对见工单 16。
+export const s4AndS5ChannelCases = [
+  ['deleteExecutionSegment', 'DELETE', '/api/execution-segments/{segmentId}', 'web'],
+  ['deleteGoal', 'DELETE', '/api/goals/{goalId}', 'web'],
+  ['deletePlanItemNote', 'DELETE', '/api/plan-items/{planItemId}/execution/note', 'web'],
+  ['deleteQuickFeedback', 'DELETE', '/api/quick-feedback/{quickFeedbackId}', 'web'],
+  ['deleteTask', 'DELETE', '/api/tasks/{taskId}', 'web'],
+  ['deleteUnplannedActivity', 'DELETE', '/api/unplanned-activities/{unplannedActivityId}', 'web'],
+  ['deleteUnplannedActivityNote', 'DELETE', '/api/unplanned-activities/{unplannedActivityId}/note', 'web'],
+  ['generateSnapshot', 'POST', '/api/snapshot/generate', 'web'],
+  ['getIntegrationStatus', 'GET', '/api/integrations', 'web'],
+  ['getRuntimeStatus', 'GET', '/api/settings/runtime', 'web'],
+  ['getSnapshotStatus', 'GET', '/api/snapshot', 'web'],
+  ['installIntegrations', 'POST', '/api/integrations/install', 'web'],
+  ['previewGoalDeletion', 'POST', '/api/goals/{goalId}/deletion-preview', 'web'],
+  ['previewTaskDeletion', 'POST', '/api/tasks/{taskId}/deletion-preview', 'web'],
+  ['previewUnplannedActivityDeletion', 'POST', '/api/unplanned-activities/{unplannedActivityId}/deletion-preview', 'web'],
+  ['updateLaunchMode', 'PUT', '/api/settings/runtime/launch-mode', 'web'],
+  ['updateSnapshotSettings', 'PATCH', '/api/snapshot/settings', 'web'],
+] as const

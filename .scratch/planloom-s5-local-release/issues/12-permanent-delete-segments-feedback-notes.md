@@ -34,3 +34,4 @@ Blocked by: 08
 - Verified · MockMvc 加真实 SQLite 在四种删除写入幂等记录时模拟失败，确认业务行、审计、失效序号和正式文件一起保持原状。快照读取失败且旧文件可移除时，删除仍返回 200，原键重放 200，文件状态为 `REMOVED`。见 `ExecutionContractTest.permanentDeletionRollsBackBeforeCommitAndKeepsSuccessWhenSnapshotRefreshFails`。
 - Verified · Playwright 从打包服务验证日计划确认、实际文件残留及读回未确认，1440×900 和 1366×768 分别有页面基线，横向溢出均为 0。复盘页面覆盖快捷反馈、活动备注确认和成功 Toast。两个视口的截图分别保存，以后由浏览器回归比对。正式画板依据及覆盖见 [OpenPencil 核对记录](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
 - Verified · Java 25 的 `mvn verify` 通过，38 个测试通过。Web 构建和类型检查通过。PMD 6.55.0 仍记录已有的 p3c 解析兼容诊断，Maven 门禁返回成功。
+- 2026-11-21 · 评审修复决定：残留提示的「前往设置」直接选择「数据与快照」，依据 spec 的残留处理入口；三张删除票共用这个结果对话框。

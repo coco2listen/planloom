@@ -25,3 +25,4 @@ Blocked by: 05, 08
 - 2026-11-21 · 实现决定：规划空间未启用时跳过启停生成。停止前生成失败时报告日志位置，服务正常结束，CLI 返回 0。启动确认在已初始化实例等待读回本进程启动快照。
 - Verified · macOS 27.2.1 正式发行目录安装至隔离用户主目录，由真实 launchd 启停。正式 CLI 退出 0，停止后 HTML 包含最近录入，重启补建快照并读回 CURRENT。把目标路径布置成包含用户文件的目录，CLI 报告「停止前快照生成失败」，仍停止且退出 0，原用户文件保留。期望在 [CLI 与回执快照](../../../local/test/__snapshots__/snapshot-lifecycle.test.mjs.snap)，运行输出在 /tmp/planloom-s5/evidence/10。
 - Verified · 隔离打包 Java 进程发送 SIGTERM 后推进测试时钟跨越业务日界，实际文件未重写，离线 Chromium 无外部请求，显示七格等宽索引和隐私提示。[离线期望](../../../web/tests/expected/snapshot-stopped-offline.json)，截图见 /tmp/planloom-s5/evidence/10/browser/。业务时钟只用于这一隔离测试，正式 LaunchAgent 不设置。
+- 2026-11-21 · 评审修复决定：按本地服务 Q12，发布或失败记录提交后写出仅含路径与生成／失败信息的本地状态。停止服务后 `planloom status` 读取它，无需打开业务数据库。历史发行有文件时显示已有文件时间，失败状态按待核实呈现。

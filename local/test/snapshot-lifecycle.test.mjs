@@ -32,7 +32,8 @@ test.skipIf(!release)('正式安装的启动和停止刷新快照，文件错误
     const command = value => {
       const result = spawnSync(cli, [value], { env, encoding: 'utf8', timeout: 55_000 });
       return [result.status, (result.stdout + result.stderr).trim()
-        .replaceAll(home, '<隔离 HOME>').replaceAll(String(port), '<端口>').replace(/PID \d+/gu, 'PID <pid>')];
+        .replaceAll(home, '<隔离 HOME>').replaceAll(String(port), '<端口>').replace(/PID \d+/gu, 'PID <pid>')
+        .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/gu, '<时刻>')];
     };
     const receipt = async () => {
       const result = JSON.parse(await readFile(join(app, 'runtime-snapshot.json'), 'utf8'));
@@ -69,8 +70,16 @@ test.skipIf(!release)('正式安装的启动和停止刷新快照，文件错误
     const stop = command('stop');
     const stoppedFile = await readFile(file, 'utf8');
     const stoppedReceipt = await receipt();
+    const otherJava = join(home, 'Java 25 替代入口');
+    const javaHome = execFileSync('/usr/libexec/java_home', ['-v', '25'], { encoding: 'utf8' }).trim();
+    await writeFile(otherJava, '#!/bin/sh\nexec "' + javaHome + '/bin/java" "$@"\n', { mode: 0o700 });
+    const upgraded = spawnSync(process.execPath, [join(release, 'local/dist/install-planloom.js'), release, otherJava, '', ''], {
+      env, encoding: 'utf8', timeout: 20_000,
+    });
+    const unloaded = spawnSync('/bin/launchctl', ['print', target], { encoding: 'utf8' });
     await rename(file, file + '.saved');
     const restart = command('start');
+    const reloaded = execFileSync('/bin/launchctl', ['print', target], { encoding: 'utf8' });
     const restartedFile = await readFile(file, 'utf8');
     const startedReceipt = await receipt();
     const statusAfterStart = (await request('/snapshot')).fileState;
@@ -83,6 +92,7 @@ test.skipIf(!release)('正式安装的启动和停止刷新快照，文件错误
     const userFile = await readFile(join(file, '用户文件'), 'utf8');
 
     expect({ start, statusBeforeStop, stop, stoppedReceipt, fileIncludesLatest: stoppedFile.includes('停止前的最新活动'),
+      reinstall: [upgraded.status, unloaded.stderr.includes('Could not find service'), reloaded.includes(otherJava)],
       restart, statusAfterStart, startedReceipt, startupFileIncludesLatest: restartedFile.includes('停止前的最新活动'),
       failedStop, failureReceipt, finalStatus, userFile }).toMatchSnapshot();
   } finally {
