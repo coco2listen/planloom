@@ -99,6 +99,15 @@ public interface BusinessDayService {
     public BusinessDayVO businessDay(LocalDate date);
 
     /**
+     * 使用调用方已取得的时刻读取业务日视图。
+     *
+     * @param date 要查询的业务日期
+     * @param now 本次业务读取使用的时刻
+     * @return 业务日视图
+     */
+    public BusinessDayVO businessDay(LocalDate date, Instant now);
+
+    /**
      * 固化业务日期并返回可供 API 使用的业务日视图。
      *
      * @param date 需要固化的业务日期

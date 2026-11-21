@@ -35,6 +35,10 @@ public final class FieldValue {
     private List<DependencyValue> dependencies;
     private List<PreviewRefVO> references;
     private RouteValue route;
+    private RuleScopeValue ruleScope;
+    private EvidenceValue evidence;
+    private AttributionCorrectionValue attributionCorrection;
+    private ReviewPassValue reviewPass;
 
     public static FieldValue text(String text) {
         FieldValue value = new FieldValue(FieldValueType.TEXT);
@@ -115,6 +119,52 @@ public final class FieldValue {
     }
 
     public record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {
+    }
+
+    /** 规则适用范围的结构化历史值。 */
+    public record RuleScopeValue(List<PreviewRefVO> goals,
+        @JsonInclude(JsonInclude.Include.ALWAYS) LocalDate dateFrom,
+        @JsonInclude(JsonInclude.Include.ALWAYS) LocalDate dateTo) {
+    }
+
+    /** 成果证明的结构化历史值。 */
+    public record EvidenceValue(PreviewRefVO evidence, String content,
+        @JsonInclude(JsonInclude.Include.ALWAYS) String linkUrl,
+        @JsonInclude(JsonInclude.Include.ALWAYS) String localPath,
+        @JsonInclude(JsonInclude.Include.ALWAYS) PreviewRefVO task) {
+    }
+
+    /** 已执行的历史归属更正。 */
+    public record AttributionCorrectionValue(PreviewRefVO task, LocalDate dateFrom, LocalDate dateTo,
+        PreviewRefVO fromGoal, @JsonInclude(JsonInclude.Include.ALWAYS) PreviewRefVO toGoal) {
+    }
+
+    /** 复习轮次达标事实。 */
+    public record ReviewPassValue(int roundNo, LocalDate completionBusinessDate, PreviewRefVO carrier) {
+    }
+
+    public static FieldValue ruleScope(RuleScopeValue scope) {
+        FieldValue value = new FieldValue(FieldValueType.RULE_SCOPE);
+        value.ruleScope = scope;
+        return value;
+    }
+
+    public static FieldValue evidence(EvidenceValue evidence) {
+        FieldValue value = new FieldValue(FieldValueType.EVIDENCE);
+        value.evidence = evidence;
+        return value;
+    }
+
+    public static FieldValue attributionCorrection(AttributionCorrectionValue correction) {
+        FieldValue value = new FieldValue(FieldValueType.ATTRIBUTION_CORRECTION);
+        value.attributionCorrection = correction;
+        return value;
+    }
+
+    public static FieldValue reviewPass(ReviewPassValue reviewPass) {
+        FieldValue value = new FieldValue(FieldValueType.REVIEW_PASS);
+        value.reviewPass = reviewPass;
+        return value;
     }
 
     public static FieldValue scheduleSlots(List<SlotValue> slots) {

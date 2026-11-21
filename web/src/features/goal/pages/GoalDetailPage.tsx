@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { HistoryCard } from '../../audit/components/EntityHistory';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, GoalCompletionBanner } from '../components/GoalCompletionAction';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
@@ -93,50 +94,12 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       <StickySidebar className="goal-detail-sidebar" label="目标进度、属性与变更历史">
         <GoalProgress progress={detail.data.progress} />
         <GoalAttributes data={goal} />
-        <GoalRecentHistory key={goalId} entries={detail.data.recentHistory} />
+        <HistoryCard key={goalId} type="GOAL" id={goalId} entries={detail.data.recentHistory} />
       </StickySidebar>
     </div>
   </main>;
 }
 
-
-function GoalRecentHistory({ entries }: { entries: GoalDetail['recentHistory'] }) {
-  return <section className="goal-section panel">
-    <h2>变更历史</h2>
-    {entries.length === 0 && <p className="muted">暂无变更历史</p>}
-    {entries.map(entry =>
-      <div className="goal-history-entry" key={entry.operationId} data-proposal={!!entry.proposal}>
-        <p className="muted">
-          {new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(entry.occurredAt))}
-          {' · '}{entry.viaPendingChange ? 'AI 提议，Web 确认' : entry.channel === 'MCP' ? 'AI 经 MCP' : entry.channel === 'WEB' ? 'Web' : entry.channel}
-        </p>
-        <p>{historyLabel(entry)}</p>
-      </div>)}
-  </section>;
-}
-
-const historyActions: Record<string, string> = {
-  CREATE_GOAL: '创建目标', UPDATE_GOAL: '更新目标',
-  CREATE_PHASE: '新增阶段', UPDATE_PHASE: '更新阶段', UPDATE_PHASE_INFO: '更新阶段',
-  CHANGE_GOAL_ROUTE: '变更路线', SWITCH_PHASE: '切换阶段',
-  PAUSE_GOAL: '暂停目标', RESUME_GOAL: '恢复目标', CANCEL_GOAL: '取消目标',
-  COMPLETE_GOAL: '确认目标完成', UNDO_GOAL_COMPLETION: '撤销目标完成',
-  ARCHIVE_GOAL: '归档目标', UNARCHIVE_GOAL: '取消归档',
-  PAUSE_MILESTONE: '暂停里程碑', RESUME_MILESTONE: '恢复里程碑', CANCEL_MILESTONE: '取消里程碑',
-  ACHIEVE_MILESTONE: '确认里程碑达成', UNDO_MILESTONE_ACHIEVEMENT: '纠正里程碑达成',
-  RECORD_OUTCOME_EVIDENCE: '记录成果证明', WITHDRAW_OUTCOME_EVIDENCE: '撤回成果证明',
-  CREATE_MILESTONE: '新增里程碑', UPDATE_MILESTONE: '更新里程碑', UPDATE_MILESTONE_INFO: '更新里程碑',
-};
-
-function historyLabel(entry: GoalDetail['recentHistory'][number]) {
-  if (entry.subject.deleted && entry.operationType === 'DELETE_PHASE') return '已删除的阶段';
-  if (entry.subject.deleted && entry.operationType === 'DELETE_MILESTONE') return '已删除的里程碑';
-  const action = entry.proposal?.changeType ?? entry.viaPendingChange?.changeType;
-  const operation = action === 'MILESTONE_POSTPONE' ? '里程碑延期' : historyActions[entry.operationType] ?? '更新';
-  const statuses = { PENDING: '待确认', APPLIED: '已执行', INVALIDATED: '已失效', SUPERSEDED: '已被取代', REJECTED: '已拒绝' };
-  const label = `${operation}「${entry.subject.name}」`;
-  return entry.proposal ? `提议${label} · ${statuses[entry.proposal.status]}` : label;
-}
 
 function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
   const { phaseCounts: phases, milestoneCounts: milestones, tasks } = progress;

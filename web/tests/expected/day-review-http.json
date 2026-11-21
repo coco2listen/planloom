@@ -1,0 +1,59 @@
+{
+  "today": [
+    200,
+    "TODAY",
+    [
+      "CREATE_UNPLANNED_ACTIVITY"
+    ],
+    null,
+    0,
+    1800,
+    1800,
+    [
+      [
+        "补读笔记",
+        [
+          "EDIT",
+          "ADD_SEGMENT",
+          "VOID"
+        ]
+      ]
+    ],
+    []
+  ],
+  "mcp": [
+    200,
+    "TODAY",
+    [],
+    null,
+    0,
+    1800,
+    1800,
+    [
+      [
+        "补读笔记",
+        []
+      ]
+    ],
+    []
+  ],
+  "future": [
+    200,
+    "FUTURE",
+    [],
+    null,
+    0,
+    0,
+    0,
+    [],
+    []
+  ],
+  "invalid": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "invalidToken": [
+    401,
+    "MCP_TOKEN_INVALID"
+  ]
+}

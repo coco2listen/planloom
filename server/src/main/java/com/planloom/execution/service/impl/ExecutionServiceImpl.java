@@ -250,6 +250,15 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate, boolean mcp) {
+        return unplannedActivities(date, date.equals(currentDate), mcp);
+    }
+
+    @Override
+    public List<UnplannedActivityVO> unplannedActivitiesForReview(LocalDate date, boolean mcp) {
+        return unplannedActivities(date, false, mcp);
+    }
+
+    private List<UnplannedActivityVO> unplannedActivities(LocalDate date, boolean allowNewTimer, boolean mcp) {
         List<UnplannedActivity> records = activities.selectList(Wrappers.<UnplannedActivity>query()
             .eq("business_date", date.toString())
             .orderByAsc("id"));
@@ -268,7 +277,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         Map<ReviewRoundKey, RoundDetails> reviewByKey = reviewRounds.rounds(records.stream()
             .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
         return records.stream()
-            .map(activity -> activityView(activity, currentDate, tags.get(activity.getActivityTagId()),
+            .map(activity -> activityView(activity, allowNewTimer, tags.get(activity.getActivityTagId()),
                 byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, reviewByKey, mcp))
             .toList();
     }
@@ -1224,15 +1233,16 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today) {
         ReviewRoundKey key = reviewKey(activity);
-        Map<ReviewRoundKey, RoundDetails> reviewByKey = key == null ? Map.of()
-            : reviewRounds.rounds(Set.of(key), LocalDate.parse(activity.getBusinessDate()));
-        return activityView(activity, today, schedule.tagRef(Long.toString(activity.getActivityTagId())),
+        LocalDate date = LocalDate.parse(activity.getBusinessDate());
+        Map<ReviewRoundKey, RoundDetails> reviewByKey =
+            key == null ? Map.of() : reviewRounds.rounds(Set.of(key), date);
+        return activityView(activity, date.equals(today), schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
             activity.getTaskId() == null ? Map.of() : taskQueries.planFacts(Set.of(activity.getTaskId())),
             reviewByKey, false);
     }
 
-    private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today,
+    private UnplannedActivityVO activityView(UnplannedActivity activity, boolean allowNewTimer,
         ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks,
         Map<ReviewRoundKey, RoundDetails> reviewByKey, boolean mcp) {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
@@ -1251,7 +1261,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,
                     UnplannedActivityBlockReason.TIMER_RUNNING));
             } else {
-                if (date.equals(today)) {
+                if (allowNewTimer) {
                     allowed.add(UnplannedActivityAction.START_TIMER);
                 }
                 allowed.add(UnplannedActivityAction.VOID);

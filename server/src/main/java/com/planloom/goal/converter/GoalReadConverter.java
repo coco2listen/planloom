@@ -5,7 +5,7 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.EvidenceTaskRow;
 import com.planloom.goal.mapper.GoalMapper.GoalStatsRow;
-import com.planloom.goal.mapper.GoalMapper.HistoryRow;
+import com.planloom.audit.model.vo.HistoryEntryVO;
 import com.planloom.goal.mapper.GoalMapper.MilestoneTaskCount;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
@@ -40,7 +40,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -50,10 +49,7 @@ import org.springframework.stereotype.Component;
  * @since 2026-11-20
  */
 @Component
-@RequiredArgsConstructor
 public class GoalReadConverter {
-    private final GoalHistoryConverter historyViews;
-
     public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today) {
         return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), goal.status(),
             goal.archivedAt() != null, stats.pending(), goal.priority(), goal.deadlineDate(), deadlineHint(goal, today),
@@ -66,7 +62,7 @@ public class GoalReadConverter {
     public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, List<Phase> phases,
         List<PhasePrecedence> edges, List<Milestone> milestones, List<ConditionRow> conditions,
         List<EvidenceTaskRow> evidenceTasks, GoalStatsRow stats,
-        List<MilestoneTaskCount> taskCounts, Set<Long> evidenceEdited, List<HistoryRow> history,
+        List<MilestoneTaskCount> taskCounts, Set<Long> evidenceEdited, List<HistoryEntryVO> history,
         List<PendingChangeVO> pendingChanges, Restrictions deletion) {
 
         Map<Long, List<String>> predecessor =
@@ -128,7 +124,7 @@ public class GoalReadConverter {
             stats.monthInvestment(),
             YearMonth.from(today));
         return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), pendingChanges, phaseViews, milestoneViews,
-            progress, historyViews.recent(goal, phases, milestones, conditions, history));
+            progress, history);
     }
 
     public GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {

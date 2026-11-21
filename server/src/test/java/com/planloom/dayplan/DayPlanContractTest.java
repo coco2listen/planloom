@@ -29,6 +29,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.sqlite.SQLiteConnection;
 import org.sqlite.BusyHandler;
@@ -113,6 +114,11 @@ class DayPlanContractTest {
 
     /** 等待 SQLite 复习确认同步点的时限。 */
     private static final int REVIEW_LOCK_SECONDS = 8;
+    /** 复盘大批量样本新增的正式计划项。 */
+    private static final int REVIEW_ADDITIONAL_ITEMS = 10;
+
+    /** 复盘只读查询所允许的常见 SQL 起始词。 */
+    private static final Pattern READ_SQL = Pattern.compile("^(select|with)\\b");
 
     /** 读事务中直接前置任务批量查询的 SQL 前缀。 */
     private static final String TASK_PREDECESSOR_READ = "select dep.task_id";
@@ -338,6 +344,64 @@ class DayPlanContractTest {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(error);
         }
+    }
+
+    @Test
+    void reviewReadsGrowingPlanInOneReadOnlySnapshotAtTheRequestTime() throws Exception {
+        String tag = enableAndConfigure();
+        String draftId = lifeDraft(tag).path("draftId").asString();
+        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
+        clock(caseHome(), "2026-11-20T12:00:00Z");
+        String path = DAY + "/review";
+        SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(path)), sql -> true);
+        for (int number = 0; number < REVIEW_ADDITIONAL_ITEMS; number++) {
+            int hour = number + 11;
+            String from = "%02d:00".formatted(hour);
+            String to = "%02d:30".formatted(hour);
+            write(post(DAY + "/plan-items"), "review-item-" + number, """
+                {"basePlanVersion":%d,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+                """.formatted(number, tag, range(from, to)), false);
+        }
+        Set<String> modes = new LinkedHashSet<>();
+        List<String> writes = new ArrayList<>();
+        SqlObservation.Sample<Reply> many = queries.measure(() -> read(get(path)), sql -> true, statement -> {
+            Connection connection = statement.connection();
+            try {
+                boolean first = modes.isEmpty();
+                modes.add(connection.unwrap(SQLiteConnection.class).getCurrentTransactionMode() + "/"
+                    + connection.getAutoCommit() + "/"
+                    + TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+                if (first) {
+                    clock(caseHome(), "2026-11-21T12:00:00Z");
+                }
+                if (!READ_SQL.matcher(statement.sql()).find()) {
+                    writes.add(statement.sql());
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException(failure);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
+        Reply afterBoundary = read(get(path));
+        assertThat("""
+            HTTP: %d → %d
+            items: %d → %d
+            extra queries: %d
+            connection/mode: %d/%s
+            mutating statements: %s
+            relation: %s → %s
+            """.formatted(one.response().status(), many.response().status(), one.response().data().path(ITEMS).size(),
+            many.response().data().path(ITEMS).size(), many.statements() - one.statements(), many.connections(), modes,
+            writes, many.response().data().path("day").path("relation").asString(),
+            afterBoundary.data().path("day").path("relation").asString())).isEqualTo("""
+                HTTP: 200 → 200
+                items: 1 → 11
+                extra queries: 0
+                connection/mode: 1/[DEFERRED/false/true]
+                mutating statements: []
+                relation: TODAY → PAST
+                """);
     }
 
     @Test

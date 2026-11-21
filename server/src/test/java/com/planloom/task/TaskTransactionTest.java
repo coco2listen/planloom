@@ -97,6 +97,9 @@ class TaskTransactionTest {
     /** 规划空间已完成初始化的状态。 */
     private static final String SETUP_COMPLETED = "COMPLETED";
 
+    /** 已执行的待确认变更按操作标识查询的 SQL 特征。 */
+    private static final String HISTORY_APPLIED_SOURCE = "p.resolved_operation_id in";
+
     @TempDir
     static Path root;
     @Autowired
@@ -255,9 +258,85 @@ class TaskTransactionTest {
         String large = measureDetail(rootId);
 
         assertThat("小聚合 " + small + "\n大聚合 " + large + "\n").isEqualTo("""
-            小聚合 1/1/1，查询 20，连接 1，[DEFERRED/false/true]
-            大聚合 25/1/25，查询 20，连接 1，[DEFERRED/false/true]
+            小聚合 1/1/1，查询 30，连接 1，[DEFERRED/false/true]
+            大聚合 25/1/25，查询 29，连接 1，[DEFERRED/false/true]
             """);
+    }
+
+    @Test
+    void changeHistoryReadsOneSqliteSnapshotAtDifferentPageSizes() throws Exception {
+        String id = data(send(write(post(TASKS), "task-change-history", """
+            {"name":"分页历史"}
+            """))).path("taskId").asString();
+        try (Connection connection = routing.getResolvedDataSources().get(false).getConnection();
+            java.sql.Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 1000)
+                INSERT INTO operation_record(id, channel, operation_type, occurred_at)
+                SELECT 10000 + i, 'MCP', 'UPDATE_TASK', 1800000000000 + i FROM sample
+                """);
+            statement.executeUpdate(
+                """
+                    WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 1000)
+                    INSERT INTO field_revision(id, operation_id, entity_type, entity_id, entity_version, field_name, new_value)
+                    SELECT 10000 + i, 10000 + i, 'TASK', %s, i, 'name', json_quote('历史名称' || i) FROM sample
+                    """
+                    .formatted(id));
+        }
+        String small = measureChangeHistory(id, "2");
+        String large = measureChangeHistory(id, "200");
+        assertThat(small + "\n" + large + "\n").isEqualTo("""
+            HTTP 200，2/1001 条，查询 12，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
+            HTTP 200，200/1001 条，查询 12，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
+            """);
+    }
+
+    private String measureChangeHistory(String id, String limit) throws Exception {
+        Set<String> modes = new LinkedHashSet<>();
+        Set<String> plans = new LinkedHashSet<>();
+        Sample<MvcResult> result = sql.measure(() -> send(get("/api/history/TASK/" + id).param("limit", limit)),
+            sqlText -> sqlText.startsWith("select"), sample -> {
+                modes.add(mode(sample));
+                if (sample.sql().contains(HISTORY_APPLIED_SOURCE)) {
+                    try (java.sql.PreparedStatement query =
+                        sample.connection()
+                            .prepareStatement("EXPLAIN QUERY PLAN " + sample.sql().replace("'applied'", "'APPLIED'"))) {
+                        for (int i = 1; i <= query.getParameterMetaData().getParameterCount(); i++) {
+                            query.setLong(i, 10000L + i);
+                        }
+                        try (java.sql.ResultSet rows = query.executeQuery()) {
+                            while (rows.next()) {
+                                plans.add(rows.getString(4));
+                            }
+                        }
+                    } catch (SQLException unavailable) {
+                        throw new IllegalStateException(unavailable);
+                    }
+                }
+            });
+        try (Connection connection = routing.getResolvedDataSources().get(true).getConnection();
+            java.sql.PreparedStatement query = connection.prepareStatement("""
+                EXPLAIN QUERY PLAN
+                SELECT operation_id FROM field_revision
+                WHERE entity_type = 'TASK' AND field_name = 'parent' AND old_value = ?
+                UNION SELECT operation_id FROM field_revision
+                WHERE entity_type = 'TASK' AND field_name = 'parent' AND new_value = ?
+                """)) {
+            query.setString(1, id);
+            query.setString(2, id);
+            try (java.sql.ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    plans.add(rows.getString(4));
+                }
+            }
+        }
+        boolean usesIndexes = List.of("ix_field_revision_parent_old", "ix_field_revision_parent_new",
+            "ix_pending_change_applied_operation").stream()
+            .allMatch(index -> plans.stream().anyMatch(row -> row.contains(index)));
+        JsonNode page = data(result.response());
+        return "HTTP %d，%d/%d 条，查询 %d，连接 %d，%s，%s".formatted(result.response().getResponse().getStatus(),
+            page.path("items").size(), page.path("total").asInt(), result.statements(), result.connections(), modes,
+            usesIndexes ? "父引用与确认来源索引可用" : plans.toString());
     }
 
     @Test
@@ -271,12 +350,12 @@ class TaskTransactionTest {
             backfillExecution(id, tag, index);
             if (index == 0) {
                 assertThat(measureExecutionDetail(id)).isEqualTo("""
-                    HTTP 200，60 秒，1 条，查询 25，连接 1，[DEFERRED/false/true]
+                    HTTP 200，60 秒，1 条，查询 35，连接 1，[DEFERRED/false/true]
                     """.strip());
             }
         }
         assertThat(measureExecutionDetail(id)).isEqualTo("""
-            HTTP 200，1440 秒，24 条，查询 25，连接 1，[DEFERRED/false/true]
+            HTTP 200，1440 秒，24 条，查询 35，连接 1，[DEFERRED/false/true]
             """.strip());
     }
 

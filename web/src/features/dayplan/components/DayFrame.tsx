@@ -37,19 +37,20 @@ function shiftDate(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function DateBar({ day, badge, summary, controls, compactPicker }: {
+export function DateBar({ day, badge, summary, controls, compactPicker, review }: {
   day: BusinessDayVO;
   badge?: string;
   summary: ReactNode;
   controls?: ReactNode;
   compactPicker?: boolean;
+  review?: boolean;
 }) {
   const navigate = useNavigate();
   const date = day.businessDate;
   const businessSettings = useGetBusinessDaySettings();
   const today = day.relation === 'TODAY' ? date : businessSettings.data?.data.data.currentBusinessDay.businessDate;
   function go(next: string) {
-    if (next) void navigate({ to: '/day/$date', params: { date: next } });
+    if (next) void navigate({ to: review ? '/day/$date/review' : '/day/$date', params: { date: next } });
   }
   const [year, month, number] = date.split('-');
   const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
@@ -61,7 +62,7 @@ export function DateBar({ day, badge, summary, controls, compactPicker }: {
       <nav className="day-actions" aria-label="日期导航">
         <button className="button-secondary day-icon" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}><ChevronLeft aria-hidden size={16} /></button>
         <button className="button-secondary day-icon" aria-label="后一天" onClick={() => go(shiftDate(date, 1))}><ChevronRight aria-hidden size={16} /></button>
-        <button className={day.relation === 'TODAY' ? 'day-today' : 'button-secondary'} onClick={() => void navigate({ to: '/day' })}>今天</button>
+        <button className={day.relation === 'TODAY' ? 'day-today' : 'button-secondary'} onClick={() => review && today ? go(today) : void navigate({ to: '/day' })}>今天</button>
         <BusinessDatePicker iconOnly={compactPicker} label="选择日期" value={date} today={today} onChange={go} />
       </nav>
       <div className="day-actions day-header-controls">{controls}</div>
