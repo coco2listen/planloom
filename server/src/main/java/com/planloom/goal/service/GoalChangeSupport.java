@@ -32,10 +32,7 @@ public class GoalChangeSupport {
      * @return 已存在且未取消的目标
      */
     public Goal requireGoal(long id) {
-        Goal goal = mapper.findGoal(id);
-        if (goal == null) {
-            throw missing("GOAL", id);
-        }
+        Goal goal = existingGoal(id);
         if (goal.status() == Goal.Status.CANCELLED) {
             throw goalConflict(goal);
         }
@@ -47,12 +44,33 @@ public class GoalChangeSupport {
      * @return 已存在且未取消的里程碑
      */
     public Milestone requireMilestone(long id) {
+        Milestone milestone = existingMilestone(id);
+        if (milestone.status() == Milestone.Status.CANCELLED) {
+            throw invalidTransition("已取消的里程碑不能修改");
+        }
+        return milestone;
+    }
+
+    /**
+     * @param id 目标标识
+     * @return 存在且可读取的目标
+     */
+    public Goal existingGoal(long id) {
+        Goal goal = mapper.findGoal(id);
+        if (goal == null) {
+            throw missing("GOAL", id);
+        }
+        return goal;
+    }
+
+    /**
+     * @param id 里程碑标识
+     * @return 存在且可读取的里程碑
+     */
+    public Milestone existingMilestone(long id) {
         Milestone milestone = mapper.findMilestone(id);
         if (milestone == null) {
             throw missing("MILESTONE", id);
-        }
-        if (milestone.status() == Milestone.Status.CANCELLED) {
-            throw invalidTransition("已取消的里程碑不能修改");
         }
         return milestone;
     }

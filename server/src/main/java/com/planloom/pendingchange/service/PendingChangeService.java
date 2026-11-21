@@ -263,7 +263,7 @@ public class PendingChangeService {
         PendingChangePreviewVO original, Instant now) {
         P payload = json.readValue(change.payload(), executor.payloadType());
         try {
-            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now);
+            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now, change.id());
             boolean changed = !original.previewBasis().equals(prepared.preview().previewBasis())
                 || !change.boundVersions().equals(json.writeValueAsString(prepared.boundVersions()));
             return new Assessment(prepared,
@@ -303,7 +303,12 @@ public class PendingChangeService {
             context.operations().get(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
             change.rejectReason(), change.resolvedAt() == null ? null : Instant.ofEpochMilli(change.resolvedAt()),
             resolvedBy, id(target.supersededById()), id(change.supersedesId()), webPath, actions, blocked,
-            preview);
+            display(executor(change.changeType()), preview));
+    }
+
+    private static <P, V extends PendingChangePreviewVO> V display(PendingChangeExecutor<P, V> executor,
+        PendingChangePreviewVO stored) {
+        return executor.display(executor.previewType().cast(stored));
     }
 
     private static String appliedOperation(PendingChangeType type) {

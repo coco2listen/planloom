@@ -67,7 +67,8 @@ public class GoalHistoryConverter {
         HistoryRow first = rows.getFirst();
         RefTargetType type = switch (first.operationType()) {
             case "CREATE_PHASE", "UPDATE_PHASE", "UPDATE_PHASE_INFO" -> RefTargetType.PHASE;
-            case "CREATE_MILESTONE", "UPDATE_MILESTONE", "UPDATE_MILESTONE_INFO" -> RefTargetType.MILESTONE;
+            case "CREATE_MILESTONE", "UPDATE_MILESTONE", "UPDATE_MILESTONE_INFO", "PAUSE_MILESTONE", "RESUME_MILESTONE",
+                "CANCEL_MILESTONE" -> RefTargetType.MILESTONE;
             default -> RefTargetType.GOAL;
         };
         PreviewRefVO main = rows.stream().map(row -> subjects.get(row.entityId()))
@@ -92,6 +93,9 @@ public class GoalHistoryConverter {
     }
 
     private FieldValue value(HistoryField field, String stored, Map<Long, PreviewRefVO> subjects) {
+        if (field == HistoryField.ARCHIVED) {
+            return FieldValue.bool(stored != null);
+        }
         if (stored == null) {
             return null;
         }
@@ -148,6 +152,8 @@ public class GoalHistoryConverter {
         PRIORITY("priority"),
         /** 状态。 */
         STATUS("status"),
+        /** 归档标记。 */
+        ARCHIVED("archivedAt"),
         /** 阶段路线。 */
         ROUTE("route"),
         /** 所属阶段。 */

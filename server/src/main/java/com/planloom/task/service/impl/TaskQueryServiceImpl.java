@@ -38,6 +38,7 @@ import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
+import com.planloom.task.mapper.TaskMapper.LifecycleTaskRow;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
@@ -327,12 +328,32 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     private static boolean isActivePath(TaskGoalLink link, References refs) {
+        return attributionPath(link, refs).active();
+    }
+
+    private static AttributionPath attributionPath(TaskGoalLink link, References refs) {
         MilestoneRow milestone = link.milestoneId() == null ? null : refs.milestones().get(link.milestoneId());
         Long phaseId = link.phaseId() != null ? link.phaseId() : milestone == null ? null : milestone.phaseId();
-        return refs.goals().get(link.goalId()).status() == Goal.Status.ACTIVE
-            && (phaseId == null || refs.phases().get(phaseId).status() == Phase.Status.IN_PROGRESS)
-            && (milestone == null || milestone.status() == Milestone.Status.NOT_ACHIEVED
-                || milestone.status() == Milestone.Status.ACHIEVED);
+        return new AttributionPath(link.goalId(), refs.goals().get(link.goalId()).status(),
+            phaseId, phaseId == null ? null : refs.phases().get(phaseId).status(),
+            link.milestoneId(), milestone == null ? null : milestone.status());
+    }
+
+    @Override
+    public List<LifecycleTaskFacts> lifecycleFacts(long goalId, Long milestoneId) {
+        var related = tasks.lifecycleTasks(goalId, milestoneId);
+        if (related.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> roots = related.stream().map(LifecycleTaskRow::rootId).collect(Collectors.toSet());
+        List<TaskGoalLink> relevant = links.selectList(Wrappers.<TaskGoalLink>query().in("task_id", roots)
+            .orderByAsc("goal_id"));
+        References refs = goalReferences.references(ids(relevant, TaskGoalLink::goalId),
+            ids(relevant, TaskGoalLink::phaseId), ids(relevant, TaskGoalLink::milestoneId));
+        Map<Long, List<AttributionPath>> byRoot = relevant.stream().collect(Collectors.groupingBy(TaskGoalLink::taskId,
+            Collectors.mapping(link -> attributionPath(link, refs), Collectors.toList())));
+        return related.stream().map(task -> new LifecycleTaskFacts(ref(RefTargetType.TASK, task.taskId(), task.name()),
+            task.blockedAncestor(), byRoot.get(task.rootId()))).toList();
     }
 
     private static TaskListAttributionVO attribution(TaskGoalLink link, References refs) {

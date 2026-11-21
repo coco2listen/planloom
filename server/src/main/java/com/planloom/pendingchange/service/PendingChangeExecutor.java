@@ -49,6 +49,29 @@ public interface PendingChangeExecutor<P, V extends PendingChangePreviewVO> {
     public Prepared<V> prepare(Long targetId, P payload, Instant now);
 
     /**
+     * 重新计算已经保存的提议，提供本次确认的提议标识。
+     *
+     * @param targetId 主目标标识
+     * @param payload 本次执行的业务参数
+     * @param now 操作时刻
+     * @param pendingId 正在校验的提议标识
+     * @return 实际影响及执行方案
+     */
+    public default Prepared<V> prepare(Long targetId, P payload, Instant now, long pendingId) {
+        return prepare(targetId, payload, now);
+    }
+
+    /**
+     * 读取已保存预览的当前显示内容。
+     *
+     * @param stored 提议时保存的结构化事实
+     * @return 显示给用户的预览
+     */
+    public default V display(V stored) {
+        return stored;
+    }
+
+    /**
      * 当重新校验的依据发生变化时提供可展示原因。
      *
      * @param original 提议时保存的预览

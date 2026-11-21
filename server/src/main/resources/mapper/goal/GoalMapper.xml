@@ -84,6 +84,14 @@
   <select id="findGoal" resultType="com.planloom.goal.model.entity.Goal">
     SELECT <include refid="goalColumns"/> FROM goal WHERE id = #{id}
   </select>
+  <update id="updateGoalLifecycle">
+    UPDATE goal SET status = #{status}, archived_at = #{archivedAt}, version = #{version}, updated_at = #{time}
+    WHERE id = #{id}
+  </update>
+  <update id="updateMilestoneLifecycle">
+    UPDATE milestone SET status = #{status}, achieved_at = #{achievedAt}, version = #{version}, updated_at = #{time}
+    WHERE id = #{id}
+  </update>
   <update id="updateGoalProperties">
     UPDATE goal SET name = #{name}, description = #{description}, current_level = #{currentLevel},
       expected_outcome = #{expectedOutcome}, completion_criteria = #{completionCriteria},
@@ -276,6 +284,23 @@
       </if>
     </where>
     ORDER BY id
+  </select>
+  <select id="lifecyclePreviewRefs" resultType="com.planloom.common.exception.PreviewRefVO">
+    WITH refs(type, id) AS (
+      SELECT json_extract(value, '$.type'), json_extract(value, '$.id') FROM json_each(#{refs})
+    )
+    SELECT r.type, r.id, CASE r.type
+      WHEN 'GOAL' THEN g.name WHEN 'PHASE' THEN p.name WHEN 'MILESTONE' THEN m.name
+      WHEN 'TASK' THEN t.name WHEN 'OUTCOME_CONDITION' THEN coalesce(c.content, cp.name) END AS name,
+      d.id IS NOT NULL AS deleted
+    FROM refs r
+    LEFT JOIN goal g ON r.type = 'GOAL' AND g.id = r.id
+    LEFT JOIN phase p ON r.type = 'PHASE' AND p.id = r.id
+    LEFT JOIN milestone m ON r.type = 'MILESTONE' AND m.id = r.id
+    LEFT JOIN task t ON r.type = 'TASK' AND t.id = r.id
+    LEFT JOIN outcome_condition c ON r.type = 'OUTCOME_CONDITION' AND c.id = r.id
+    LEFT JOIN phase cp ON cp.id = c.phase_id
+    LEFT JOIN deletion_record d ON d.entity_type = r.type AND d.entity_id = r.id AND d.field_name IS NULL
   </select>
   <select id="statusChangedAt" resultType="long">
     SELECT o.occurred_at FROM operation_record o JOIN field_revision f ON f.operation_id = o.id

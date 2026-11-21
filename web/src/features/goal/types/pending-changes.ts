@@ -1,5 +1,6 @@
 import type { PendingChange } from '../../pendingchange/types/pending-change';
 import type { Reference } from './goal';
+import type { LifecycleProposal } from './lifecycle';
 
 interface ConditionPair { content: string; referencedMilestone: Reference | null }
 
@@ -18,6 +19,7 @@ export interface RouteEditPreview {
 }
 
 export type GoalPendingChange = PendingChange & (
+  | LifecycleProposal
   | { changeType: 'MILESTONE_POSTPONE'; milestonePostpone: {
     previewBasis: string; milestone: Reference; fromDate: string; toDate: string | null; linkedTaskCount: number;
   } }

@@ -7,6 +7,7 @@ import com.planloom.task.model.enums.TaskStatus;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 任务的持久化读写。
@@ -23,6 +24,15 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 一条任务对应一条层级记录
      */
     List<HierarchyRow> hierarchy();
+
+    /**
+     * 从指定归属的根任务向下读取生命周期预览所需的待办任务。
+     *
+     * @param goalId 归属目标
+     * @param milestoneId 若有值则限定里程碑
+     * @return 具有指定归属范围的待办任务和祖先状态
+     */
+    List<LifecycleTaskRow> lifecycleTasks(@Param("goalId") long goalId, @Param("milestoneId") Long milestoneId);
 
     /**
      * 统计带引用的任务是否都已存在。
@@ -158,6 +168,15 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @since 2026-11-20
      */
     record HierarchyRow(long taskId, long rootId, boolean blockedAncestor) {
+    }
+
+    /**
+     * 目标生命周期预览只读取当前待办任务与祖先状态。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record LifecycleTaskRow(long taskId, long rootId, boolean blockedAncestor, String name) {
     }
 
     /**
