@@ -238,7 +238,6 @@
   min-height: 32px;
   min-width: 140px;
   padding: 4px 12px;
-  color: var(--color-foreground-soft);
   font-size: var(--text-base);
   line-height: var(--leading-base);
 }
@@ -246,6 +245,7 @@
 .schedule-partial-heading .schedule-partial-discard {
   border-color: transparent;
   background: transparent;
+  color: var(--color-foreground-soft);
 }
 
 .schedule-partial-badge {
@@ -284,7 +284,7 @@
 
 .schedule-partial-results .schedule-partial-failed,
 .schedule-partial-failed svg {
-  color: var(--color-destructive);
+  color: var(--color-destructive-hover);
 }
 
 .schedule-partial-note {
@@ -296,15 +296,15 @@
   margin: 0;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+  color: var(--color-foreground);
 }
 
 .schedule-partial-preferences dd {
   min-width: 104px;
   margin: 0;
-  padding: 4px 10px;
+  padding: 4px 9px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  color: var(--color-foreground-soft);
   font-size: var(--text-base);
   line-height: var(--leading-base);
 }
@@ -349,6 +349,54 @@
   line-height: var(--leading-sm);
 }
 
+.schedule-frame[data-partial-save] .schedule-boundary,
+.schedule-frame[data-partial-save] .schedule-weekdays [aria-pressed="false"] {
+  color: var(--color-foreground-soft);
+}
+
+.schedule-frame[data-partial-save] .schedule-effective h3 {
+  font-weight: var(--font-weight-semibold);
+}
+
+.schedule-frame[data-partial-save] .schedule-fixed-legend {
+  gap: 6px;
+}
+
+.schedule-frame[data-partial-save] .schedule-fixed-key {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-xs);
+}
+
+.schedule-frame[data-partial-save] :is(.schedule-fixed-key, .schedule-fixed) {
+  /* 45° 斜线沿横轴每 6px 重复。 */
+  background-image: repeating-linear-gradient(135deg, var(--color-connector) -.5px .5px, transparent .5px 3.75px);
+}
+
+.schedule-frame[data-partial-save] .schedule-strip span:not([data-compact]) {
+  color: var(--color-neutral-foreground);
+}
+
+.schedule-frame[data-partial-save] .schedule-budget-total {
+  align-items: baseline;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.schedule-frame[data-partial-save] .schedule-budget-total strong {
+  color: var(--color-foreground);
+}
+
+.schedule-frame[data-partial-save] .schedule-budget-breakdown {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.schedule-frame[data-partial-save] .schedule-budget-breakdown dd {
+  font-weight: var(--font-weight-medium);
+}
+
 .schedule-frame[data-partial-save] .schedule-grid > .stack {
   align-self: start;
 }
@@ -379,14 +427,11 @@
   height: 30px;
   font-size: var(--text-xs);
   font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
   border-bottom: 0;
 }
 
-.schedule-saved-week td:last-child {
-  color: var(--color-muted-foreground);
-}
-
-.schedule-saved-week td > span {
+.schedule-saved-week td:not(:last-child) > span {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -402,6 +447,7 @@
 
 .schedule-saved-week svg {
   flex: none;
+  color: var(--color-muted-foreground);
 }
 
 .schedule-saved-week .schedule-saved-tag-dot {
