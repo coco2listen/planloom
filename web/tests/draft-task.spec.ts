@@ -224,7 +224,7 @@ test('正式计划新增并移动任务，保留各版任务身份、排程冲�
   }, null, 2) + '\n').toMatchSnapshot('formal-task-http.json')
 })
 
-test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }, info) => {
+async function publishTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string) {
   const { read, task, item, replace, study, practice, tags, configureSchedule } = await session(page, service)
   const tag = (name: string) => tags.find(value => value.name === name)!.activityTagId
   await configureSchedule([
@@ -255,8 +255,7 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
     const taskId = await task(name, { attributions: [{ goalId, phaseId }], activityTagId })
     return { ...item(taskId, start, end), activityTagId, aiReason: aiReason ?? null }
   }
-  const selected = await attributed('刷 MySQL 面试题', '11:10', '12:00', study, phase('prep'),
-    '11月16日 估计进度 40%，执行位置「讲到 MVCC」，处置意愿为继续。')
+  const selected = await attributed('刷 MySQL 面试题', '11:10', '12:00', study, phase('prep'), reason)
   const docker = await task('Docker 入门：网络与数据卷', { attributions: [{ goalId: devOps }], activityTagId: practice })
   const browserRows = [
     await attributed('实现订单查询接口', '09:30', '11:00', practice, phase('project')),
@@ -270,6 +269,14 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   const draft = response.body.data as DraftVO
   await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
 
+  return { read, task, study, taskId: selected.taskId }
+}
+
+const futureTaskReason = '11月16日 估计进度 40%，执行位置「讲到 MVCC」，处置意愿为继续。'
+const todayTaskReason = '属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。'
+
+test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }, info) => {
+  const { task, study, taskId } = await publishTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
   const heading = page.locator('.day-selected-heading h2')
@@ -297,7 +304,7 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   await openTask.focus()
   const scroll = await page.evaluate(() => window.scrollY)
   await openTask.press('Enter')
-  await page.waitForURL('**/tasks/' + selected.taskId)
+  await page.waitForURL('**/tasks/' + taskId)
   const taskName = await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).textContent()
   await page.getByRole('link', { name: '日计划 · 11月17日', exact: true }).click()
   await page.waitForURL(planUrl)
@@ -318,7 +325,7 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   await openTask.focus()
   const beforeBack = await page.evaluate(() => window.scrollY)
   await openTask.press('Enter')
-  await page.waitForURL('**/tasks/' + selected.taskId)
+  await page.waitForURL('**/tasks/' + taskId)
   await page.goBack()
   await page.waitForURL(planUrl)
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
@@ -349,6 +356,58 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('formal-task-visual.json')
   }
 })
+
+for (const state of ['future', 'today'] as const) {
+  test('日计划详情右栏 · ' + state, async ({ page, service }, info) => {
+    const future = state === 'future'
+    const { read, taskId } = await publishTaskBoard(page, service, future ? futureTaskReason : todayTaskReason)
+    if (!future) await service.setClock(date + 'T06:20:00Z')
+    const latest = async () => (await read<DayPlanVO>('GET', '/days/' + date))
+      .items.find(entry => entry.task?.taskId === taskId)!
+    const planned = await latest()
+    const itemPath = '/plan-items/' + planned.planItemId
+    const execution = itemPath + '/execution'
+    if (!future) {
+      await read('POST', itemPath + '/execution-segments', {
+        baseVersion: planned.execution.version, timeRange: range('11:10', '11:55'),
+      })
+      await read('POST', execution + '/status', { baseVersion: (await latest()).execution.version, status: 'INCOMPLETE' })
+      await read('POST', itemPath + '/quick-feedback', { kind: 'TIME_SHORT' })
+    }
+    await read('PATCH', execution, {
+      baseVersion: (await latest()).execution.version,
+      ...(future ? { note: '先做两道锁相关的题' }
+        : { estimatedProgress: 40, executionPosition: '讲到 MVCC', issue: '间隙锁的加锁范围还不清楚', note: '明天先做两道锁相关的题' }),
+    })
+    await page.goto(service.url + '/day/' + date)
+    await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
+    const right = page.locator('.day-selected-item')
+    const ordinary = []
+    const details = []
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport)
+      await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0) })
+      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+      const reference = await readFile(future
+        ? new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/day-plan_变体_未来日期_正式计划只允许备注.png', import.meta.url)
+        : new URL('../../docs/design/frontend/exports/day-plan-' + viewport.width + '.png', import.meta.url))
+      const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: viewport.height }
+      const panel = await variantEvidence(info, '日计划详情右栏-' + state + '-' + viewport.width,
+        await page.screenshot({ animations: 'disabled' }), reference, region)
+      details.push({ viewport: viewport.width, withinBoardTolerance: panel.differingPixels <= 7000 })
+      ordinary.push({ viewport: viewport.width, horizontalOverflow: await page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth) })
+    }
+    expect(JSON.stringify({
+      ordinary,
+      grouped: await right.getByText('位置、问题与处置意愿', { exact: true }).count(),
+      noteFields: await right.getByRole('textbox', { name: '备注', exact: true }).count(),
+    }, null, 2) + '\n').toMatchSnapshot('formal-task-details.json')
+    if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+      expect(JSON.stringify(details, null, 2) + '\n').toMatchSnapshot('formal-task-details-visual.json')
+    }
+  })
+}
 
 test('未配置作息仍可在草稿加入两项任务并显示发布阻断', async ({ page, service }, info) => {
   const { read, task, replace, practice } = await session(page, service)
