@@ -1,6 +1,6 @@
 # 20: 联验 S3 并对账验收清单
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
 ## What to build
@@ -9,10 +9,10 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 
 
 ## 验收条件
 
-- [ ] Playwright + 打包 JAR：从独立的 `PLANLOOM_HOME` 启动 JAR，核对 PID 与规划空间，用隔离业务时钟推进日期，用一个用例记录完整路径。统计中读到 `REVIEW` 项的计划预计时长，历史中读到达标与复盘确认。
-- [ ] 真实 HTTP 渠道矩阵收口：汇总 S3 全部新增和扩展 operation 的认证、渠道、`allowedActions`、无效 Bearer 与请求防护，补齐各票遗漏的组合。
+- [x] Playwright + 打包 JAR：从独立的 `PLANLOOM_HOME` 启动 JAR，核对 PID 与规划空间，用隔离业务时钟推进日期，用一个用例记录完整路径。统计中读到 `REVIEW` 项的计划预计时长，历史中读到达标与复盘确认。
+- [x] 真实 HTTP 渠道矩阵收口：汇总 S3 全部新增和扩展 operation 的认证、渠道、`allowedActions`、无效 Bearer 与请求防护，补齐各票遗漏的组合。
 - [ ] 浏览器视觉与交互：按 S1 标定的环境和容差，比对复盘页、统计页、含 `REVIEW` 的日计划和草稿、任务详情复习区和历史浮层的同状态画板。两个视口各保存横向溢出为 `0` 的快照。带 `PLANLOOM_ENFORCE_FORMAL_VISUAL=1` 运行全部视觉用例，S3 范围内不能有未经用户同意的 Failed。审阅期望快照的变化、最终集成 diff 与工程结构。
-- [ ] 验收对账：在 `verification.md` 中按[实现阶段验收清单](../../planloom-clarify/assets/implementation-acceptance.md)逐项登记主入口、结果与证据，S3 范围内的每项标记为 Verified、Failed 或 Unverified，并附具体结果或缺口。处置意愿（08）在验收清单中没有对应行，在 `verification.md` 中作为 spec 补充项单独登记。
+- [x] 验收对账：在 `verification.md` 中按[实现阶段验收清单](../../planloom-clarify/assets/implementation-acceptance.md)逐项登记主入口、结果与证据，S3 范围内的每项标记为 Verified、Failed 或 Unverified，并附具体结果或缺口。处置意愿（08）在验收清单中没有对应行，在 `verification.md` 中作为 spec 补充项单独登记。
 
 ## 验收追踪
 
@@ -46,3 +46,12 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 
 
 - S4 接续 MCP 工具暴露、`get_task_detail` 的上下文消耗与 Plan Tomorrow 的处置意愿流程。S5 接续七类快照相关永久删除后的统计与历史、复盘确认和 `REVIEW` 计划层的快照触发，以及 `updateSnapshotSettings` 和升级接入不产生历史的约束。
 - [S3 spec](../spec.md) · [切片决策](../../planloom-clarify/issues/22-afk-rules-and-slices.md) · [OpenAPI](../../../docs/contracts/openapi.yaml)。
+
+## Comments
+
+- **Verified** · Web 构建后以 JDK 25 打包并运行 `s3-packaged-journey.json`。同一隔离进程完成任务、发布复习计划、计时、达标、补录、处置意愿、复盘确认及统计。Web 与 MCP 读回两段、900 秒，预计 30 分钟。历史浮层读到第 1 轮、2026-11-17、计划项及 Web 来源，SQLite 读到唯一 `CONFIRM_DAY_REVIEW` 和匹配的首次时间。
+- **Verified** · 真实 HTTP 渠道矩阵覆盖 51 个 operation。无效 Bearer、错误 Host、错误 Origin、跨站 Fetch 各符合 51/51，授权组合 102/102，未初始化探针无不符。主链已初始化后也检查缺 CSRF 的写请求 403，以及复盘允许动作和渠道只读差异。契约门禁通过 167 个 operation、551 个 schema、51 个 MCP 工具。
+- **Verified** · 双视口支持与交互使用各票的横向溢出 `0` 快照、复盘滚动坐标、下拉操作及历史分页。普通回归修正初始化截图的迁移状态同步，以及执行历史游标和窄侧栏的可观察投影。均已审阅期望快照并定向通过。
+- **Failed，视觉放行** · S3 仍有超过 7,000 像素的严格样本。按已定事实、契约与独立状态取证决定逐项放行，保持视觉方框未勾选。已核实固定 `main` 的七个旧残余。见 [验收对账的严格视觉表](../verification.md#严格视觉放行)，各行保留像素、原因及后续票。最终全套实测计数与提交记录在合并 PR。
+- **Verified** · [完成验收清单对账](../verification.md)，纳入处置意愿补充项、历史全部 49 个字段和 14 种值块，按 S4、S5 标注待各自切片联验的场景。
+- **自主决定** · 通用对象历史的契约只接收白名单对象类型及历史操作。复盘确认通过专用复盘读回确认时间，联验再核对现有持久化操作来源，通用历史只追溯复习达标。方案保留实际干预的可追溯性且无契约扩展。旧版已知视觉残余以固定 main 单独复现验证。

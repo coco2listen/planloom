@@ -22,5 +22,17 @@
       "channel": 158
     },
     "mismatches": []
+  },
+  {
+    "slice": "S3",
+    "operations": 51,
+    "checks": {
+      "invalidBearer": 51,
+      "wrongHost": 51,
+      "foreignOrigin": 51,
+      "crossSite": 51,
+      "channel": 102
+    },
+    "mismatches": []
   }
 ]

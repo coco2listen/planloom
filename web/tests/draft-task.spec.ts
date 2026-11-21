@@ -936,3 +936,125 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass-formal.json')
   }
 })
+
+test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯', async ({ page, service }) => {
+  const preflight = await service.health()
+  const { send, read, task, item, configureSchedule } = await session(page, service)
+  const [health, space] = await Promise.all([service.health(), service.readWorkspace()])
+  await configureSchedule()
+  const taskId = await task('S3 联验：讲清索引选择', {
+    needsReview: true, completionCriteria: '独立解释复合索引的最左前缀',
+  })
+  const complete = '/tasks/' + taskId + '/complete'
+  const { previewBasis } = await read<{ previewBasis: string }>('POST', complete + '/preview', { baseVersion: 0 })
+  const { reviewSequenceId } = await read<{ reviewSequenceId: string }>('POST', complete, { baseVersion: 0, previewBasis })
+  const review = { reviewSequenceId, round: 1 }
+  const draftResult = await send('PUT', draftPath, {
+    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    items: [{ ...item(taskId, '09:30', '10:00'), kind: 'REVIEW', review }],
+  }, true)
+  if (draftResult.status >= 400) throw new Error(JSON.stringify(draftResult))
+  const draft = draftResult.body.data as DraftVO
+
+  const route = service.url + '/day/' + date
+  await page.goto(route + '/draft')
+  const draftTitle = await page.getByText('S3 联验：讲清索引选择', { exact: true }).first().innerText()
+  await page.getByRole('button', { name: '发布为正式计划', exact: true }).click()
+  await page.getByRole('button', { name: '确认发布', exact: true }).click()
+  await page.waitForURL('**/day/' + date)
+
+  const day = '/days/' + date
+  const formal = await read<DayPlanVO>('GET', day)
+  const planItem = formal.items[0]
+  const planRow = '/plan-items/' + planItem.planItemId
+  await service.setClock('2026-11-17T01:30:00Z')
+  await page.goto(route)
+  const start = page.waitForResponse(response => response.url().endsWith(planRow + '/timer')
+    && response.request().method() === 'POST')
+  await page.getByRole('button', { name: '开始计时', exact: true }).first().click()
+  const started = await start
+  if (!started.ok()) throw new Error(await started.text())
+  await service.setClock('2026-11-17T01:40:00Z')
+  await page.reload()
+  await page.getByRole('button', { name: '现在停止', exact: true }).click()
+  await page.getByRole('button', { name: /开始计时|继续计时/ }).first().waitFor()
+  await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
+  const pass = page.getByRole('dialog', { name: '确认复习达标', exact: true })
+  await pass.getByRole('button', { name: '确认达标', exact: true }).click()
+  await pass.waitFor({ state: 'hidden' })
+  await page.getByText(/第 1 轮已于.*确认达标/).waitFor()
+
+  const reviewPath = day + '/review'
+  await page.goto(route + '/review')
+  await page.locator('#review-PLAN_ITEM-' + planItem.planItemId).getByRole('button', { name: /讲清索引选择/ }).click()
+  await page.getByRole('button', { name: '补录时段', exact: true }).click()
+  const backfill = page.getByRole('dialog', { name: '补录时段', exact: true })
+  await backfill.getByLabel('开始时刻').fill(date + 'T09:00')
+  await backfill.getByLabel('结束时刻').fill(date + 'T09:05')
+  await backfill.getByRole('button', { name: '保存', exact: true }).click()
+  await backfill.waitFor({ state: 'hidden' })
+  await page.getByText('位置、问题与处置意愿', { exact: true }).click()
+  await page.getByRole('combobox', { name: '处置意愿', exact: true }).selectOption('CONTINUE')
+  const dispositionSaved = page.waitForResponse(response => response.url().endsWith(planRow + '/execution')
+    && response.request().method() === 'PATCH')
+  await page.getByRole('button', { name: '保存处置意愿', exact: true }).click()
+  const saved = await dispositionSaved
+  if (!saved.ok()) throw new Error(await saved.text())
+  await page.getByRole('button', { name: '确认今日复盘', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: '确认今日复盘？', exact: true })
+  await confirm.getByRole('button', { name: '确认复盘', exact: true }).click()
+  await confirm.waitFor({ state: 'hidden' })
+  await page.getByText('复盘 · 已确认', { exact: true }).waitFor()
+
+  type Review = import('../src/features/dayreview/types/dayreview').DayReviewVO
+  const [checkedWeb, checkedMcp] = await Promise.all([
+    read<Review>('GET', reviewPath), read<Review>('GET', reviewPath, undefined, true),
+  ])
+  const noCsrf = await page.request.post(service.url + '/api' + reviewPath + '/confirmation', {
+    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'Idempotency-Key': randomUUID() },
+  })
+
+  const statsPath = '/stats?period=DAY&anchor=' + date
+  type Stats = import('../src/features/stats/types/stats').StatsVO
+  const stats = await read<Stats>('GET', statsPath)
+  const mcpStats = await read<Stats>('GET', statsPath, undefined, true)
+  await page.goto(service.url + statsPath)
+  await page.getByText('计划预计时长', { exact: true }).waitFor()
+  const statText = await page.locator('.stats-kpis dd').allTextContents()
+
+  type History = import('../src/features/audit/types/history').HistoryPage
+  const history = await read<History>('GET', '/history/TASK/' + taskId)
+  await page.goto(service.url + '/tasks/' + taskId)
+  await page.getByRole('button', { name: '查看全部', exact: true }).click()
+  const historyPanel = page.getByRole('dialog', { name: '变更历史', exact: true })
+  const visiblePass = await historyPanel.getByText('确认复习达标', { exact: true }).innerText()
+  const visibleCarrier = await historyPanel.getByText('第 1 轮 · ' + date + ' · 计划项', { exact: true }).innerText()
+  const db = new DatabaseSync(space.database.path, { readOnly: true })
+  const confirmationAudit = (() => {
+    try {
+      return db.prepare(`SELECT c.business_date AS date, o.channel AS channel,
+        o.operation_type AS operation, c.confirmed_at = o.occurred_at AS sameTime
+        FROM day_review_confirmation c JOIN operation_record o ON o.id = c.operation_id`).all()
+    } finally {
+      db.close()
+    }
+  })()
+  const webExecution = checkedWeb.items[0].item.execution
+  const mcpExecution = checkedMcp.items[0].item.execution
+  expect(JSON.stringify({
+    isolated: [preflight.pid === service.pid, preflight.initialized, health.pid === service.pid,
+      health.initialized, space.location.path === service.workspace, space.appDirectory.path === service.home],
+    draft: [draftResult.status, draft.businessDate, draft.items[0].kind, draftTitle],
+    published: [formal.formalPlan?.versionNo, planItem.kind, planItem.review?.round],
+    execution: [webExecution.segments.length, webExecution.actualSeconds, webExecution.disposition?.kind,
+      JSON.stringify(webExecution) === JSON.stringify(mcpExecution)],
+    review: [checkedWeb.summary.plannedMinutes, checkedWeb.summary.plannedActualSeconds,
+      checkedWeb.summary.totalActualSeconds, checkedWeb.confirmation, checkedMcp.confirmation],
+    channels: { web: checkedWeb.items[0].item.allowedActions, mcp: checkedMcp.items[0].item.allowedActions,
+      noCsrf: [noCsrf.status(), (await noCsrf.json()).code] },
+    stats: [stats.measures.plannedMinutes, stats.measures.plannedActualSeconds, stats.measures.totalActualSeconds,
+      stats.measures.recordedSegmentCount, JSON.stringify(stats.measures) === JSON.stringify(mcpStats.measures), statText],
+    history: { visiblePass, visibleCarrier, operations: history.items.map(entry => [entry.operationType, entry.channel]) },
+    confirmationAudit,
+  }, null, 2) + '\n').toMatchSnapshot('s3-packaged-journey.json')
+})

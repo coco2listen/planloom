@@ -1,0 +1,96 @@
+{
+  "isolated": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+  ],
+  "draft": [
+    201,
+    "2026-11-17",
+    "REVIEW",
+    "S3 联验：讲清索引选择"
+  ],
+  "published": [
+    1,
+    "REVIEW",
+    1
+  ],
+  "execution": [
+    2,
+    900,
+    "CONTINUE",
+    true
+  ],
+  "review": [
+    30,
+    900,
+    900,
+    {
+      "firstConfirmedAt": "2026-11-17T01:40:00Z",
+      "updatedAfterConfirmation": false,
+      "lastUpdatedAt": null
+    },
+    {
+      "firstConfirmedAt": "2026-11-17T01:40:00Z",
+      "updatedAfterConfirmation": false,
+      "lastUpdatedAt": null
+    }
+  ],
+  "channels": {
+    "web": [
+      "ADD_SEGMENT",
+      "CHANGE_STATUS",
+      "UNDO_REVIEW_PASS",
+      "EDIT_NOTE",
+      "EDIT_EXECUTION",
+      "ADD_QUICK_FEEDBACK"
+    ],
+    "mcp": [],
+    "noCsrf": [
+      403,
+      "REQUEST_REJECTED"
+    ]
+  },
+  "stats": [
+    30,
+    900,
+    900,
+    2,
+    true,
+    [
+      "15 分钟",
+      "30 分钟",
+      "15 分钟",
+      "0 分钟"
+    ]
+  ],
+  "history": {
+    "visiblePass": "确认复习达标",
+    "visibleCarrier": "第 1 轮 · 2026-11-17 · 计划项",
+    "operations": [
+      [
+        "CONFIRM_REVIEW_PASS",
+        "WEB"
+      ],
+      [
+        "COMPLETE_TASK",
+        "WEB"
+      ],
+      [
+        "CREATE_TASK",
+        "MCP"
+      ]
+    ]
+  },
+  "confirmationAudit": [
+    {
+      "date": "2026-11-17",
+      "channel": "WEB",
+      "operation": "CONFIRM_DAY_REVIEW",
+      "sameTime": 1
+    }
+  ]
+}
