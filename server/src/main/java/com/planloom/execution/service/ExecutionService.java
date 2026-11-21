@@ -2,6 +2,7 @@ package com.planloom.execution.service;
 
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
+import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivitySegmentDTO;
 import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
@@ -10,9 +11,11 @@ import com.planloom.execution.model.dto.StopTimerDTO;
 import com.planloom.execution.model.dto.UpdateExecutionSegmentDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
+import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import java.time.Instant;
@@ -154,6 +157,40 @@ public interface ExecutionService {
      * @throws com.planloom.common.exception.BusinessException 计划项或备注不存在，或备注状态、版本不符时
      */
     public void setPlanItemNoteVoided(long id, String key, VersionedActionDTO request, boolean voided);
+
+    /**
+     * 添加快捷反馈，并可在同一事务作废已确认的互斥反馈。
+     *
+     * @param id 计划项标识
+     * @param key 幂等键
+     * @param request 反馈内容及替换依据
+     * @return 新建的反馈
+     * @throws com.planloom.common.exception.BusinessException 反馈重复、互斥、版本或有效状态变化时
+     */
+    public QuickFeedbackVO createQuickFeedback(long id, String key, CreateQuickFeedbackDTO request);
+
+    /**
+     * 按快捷反馈自身的版本修改附加信息。
+     *
+     * @param id 反馈标识
+     * @param key 幂等键
+     * @param request 基准版本与修改字段
+     * @return 修改后的反馈
+     * @throws com.planloom.common.exception.BusinessException 版本变化、反馈已作废或字段不适用时
+     */
+    public QuickFeedbackVO updateQuickFeedback(long id, String key, UpdateQuickFeedbackDTO request);
+
+    /**
+     * 作废或恢复快捷反馈，恢复前重新检查同类与互斥记录。
+     *
+     * @param id 反馈标识
+     * @param key 幂等键
+     * @param request 基准版本
+     * @param voided 是否作废
+     * @return 修改后的反馈
+     * @throws com.planloom.common.exception.BusinessException 版本、作废状态或互斥关系变化时
+     */
+    public QuickFeedbackVO setQuickFeedbackVoided(long id, String key, VersionedActionDTO request, boolean voided);
 
     /**
      * 以服务端时刻开始计划项计时，可同时停止绑定的旧计时。

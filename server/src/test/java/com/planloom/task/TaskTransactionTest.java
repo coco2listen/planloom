@@ -32,6 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -254,9 +255,54 @@ class TaskTransactionTest {
         String large = measureDetail(rootId);
 
         assertThat("小聚合 " + small + "\n大聚合 " + large + "\n").isEqualTo("""
-            小聚合 1/1/1，查询 11，连接 1，[DEFERRED/false/true]
-            大聚合 25/1/25，查询 11，连接 1，[DEFERRED/false/true]
+            小聚合 1/1/1，查询 13，连接 1，[DEFERRED/false/true]
+            大聚合 25/1/25，查询 13，连接 1，[DEFERRED/false/true]
             """);
+    }
+
+    @Test
+    void executionDetailReadsInOneSnapshotAtDifferentVolumes() throws Exception {
+        String id = data(send(create("execution-history-task", """
+            {"name":"投入事务目标","tasks":[{"clientRef":"task","name":"事务投入","attribution":{}}]}
+            """))).path("idMappings").path(0).path("id").asString();
+        JsonNode tags = data(send(get("/api/activity-tags")));
+        String tag = tags.path("items").get(0).path("activityTagId").asString();
+        for (int index = 0; index < BATCH_SIZE; index++) {
+            backfillExecution(id, tag, index);
+            if (index == 0) {
+                assertThat(measureExecutionDetail(id)).isEqualTo("""
+                    HTTP 200，60 秒，1 条，查询 13，连接 1，[DEFERRED/false/true]
+                    """.strip());
+            }
+        }
+        assertThat(measureExecutionDetail(id)).isEqualTo("""
+            HTTP 200，1440 秒，24 条，查询 13，连接 1，[DEFERRED/false/true]
+            """.strip());
+    }
+
+    private void backfillExecution(String task, String tag, int index) throws Exception {
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        String data = """
+            {"name":"投入 %d","taskId":"%s","activityTagId":"%s","timeRange":{
+              "start":{"local":"2026-11-18T10:%02d"},"end":{"local":"2026-11-18T10:%02d"}}}
+            """.formatted(index, task, tag, index * 2, index * 2 + 1);
+        MvcResult response = send(post("/api/days/2026-11-18/unplanned-activities")
+            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "execution-" + index)
+            .contentType(MediaType.APPLICATION_JSON).content(data));
+        if (response.getResponse().getStatus() != HttpStatus.CREATED.value()) {
+            throw new IllegalStateException(response.getResponse().getContentAsString());
+        }
+    }
+
+    private String measureExecutionDetail(String id) throws Exception {
+        Set<String> modes = new LinkedHashSet<>();
+        Sample<MvcResult> read = sql.measure(() -> send(get(TASKS + "/" + id)), statement -> true,
+            statement -> modes.add(mode(statement)));
+        JsonNode response = data(read.response());
+        return "HTTP " + read.response().getResponse().getStatus() + "，"
+            + response.path("investment").path("ownActualSeconds").asLong() + " 秒，"
+            + response.path("recentExecutionDays").path(0).path("entries").size() + " 条，查询 "
+            + read.statements() + "，连接 " + read.connections() + "，" + modes;
     }
 
     private String measureDetail(String id) throws Exception {

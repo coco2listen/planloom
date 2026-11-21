@@ -1,6 +1,11 @@
 package com.planloom.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.planloom.execution.model.entity.ExecutionSegment;
+import com.planloom.execution.model.entity.QuickFeedback;
+import com.planloom.execution.model.enums.DispositionKind;
+import com.planloom.execution.model.enums.ExecutionStatus;
+import com.planloom.execution.model.enums.SegmentOwnerType;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskDependency;
 import com.planloom.task.model.enums.TaskStatus;
@@ -193,6 +198,44 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @since 2026-11-20
      */
     record DetailExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate) {
+    }
+
+    /**
+     * 按最近七个有执行记录的日期批量读取任务本身的条目及全量日期计数。
+     *
+     * @param taskId 任务标识
+     * @return 最近的执行条目，日期倒序
+     */
+    List<RecentExecutionRow> recentExecution(long taskId);
+
+    /**
+     * 批量读取近期条目的有效执行时段。
+     *
+     * @param planIds 计划项标识的 JSON 数组
+     * @param activityIds 计划外活动标识的 JSON 数组
+     * @return 有效时段，按开始时刻排序
+     */
+    List<ExecutionSegment> recentSegments(@Param("planIds") String planIds, @Param("activityIds") String activityIds);
+
+    /**
+     * 批量读取近期计划项的有效快捷反馈。
+     *
+     * @param planIds 计划项标识的 JSON 数组
+     * @return 各计划项的有效快捷反馈
+     */
+    List<QuickFeedback> recentQuickFeedback(String planIds);
+
+    /**
+     * 执行历史条目、当天耗时和任务本身的全量估计进度。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record RecentExecutionRow(SegmentOwnerType kind, long id, LocalDate businessDate, String title, String zoneId,
+        Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
+        Integer estimatedProgress, String executionPosition, String issue, String note, Integer reviewRound,
+        DispositionKind disposition, LocalDate notBeforeDate,
+        long dayCount, Long dayMillis, Integer latestProgress, LocalDate latestProgressDate) {
     }
 
     /**

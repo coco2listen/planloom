@@ -6,8 +6,8 @@ import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { stopTimer } from '../../execution/api/execution';
 import { stopTimerSchema } from '../../execution/api/validation';
 import type { DayPlanItemVO } from '../types/dayplan';
-import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
-import { createUnplannedForm, ExecutionDetails, statusLabels, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
+import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
+import { createUnplannedForm, ExecutionDetails, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
@@ -187,6 +187,13 @@ export function DayPlanPage({ date }: { date: string }) {
   const deleteReason = deleteBlock?.reason === 'HAS_EXECUTION_FACTS' ? '已有执行事实，不能删除'
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结'
       : deleteBlock?.reason;
+  const planArrangement = selectedItem && <section className="day-detail-section stack">
+    <h3>计划安排</h3>
+    <p>时段 {displayRange(selectedItem.timeRange, zone)} · {displayDuration(selectedItem.plannedMinutes * 60)}</p>
+    {canEditTime && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => planEdit(selectedItem)}>修改计划时段</button>}
+    {(canDeleteItem || deleteBlock) && <button type="button" className="day-link"
+      title={deleteReason} disabled={commandsDisabled || !canDeleteItem} onClick={() => planRemove(selectedItem)}>删除计划项</button>}
+  </section>;
   const counts = data.statusCounts;
   const noFormalPlan = !formalPlan;
   const pendingDraft = draftSummary && !draftSummary.expired ? draftSummary : undefined;
@@ -335,15 +342,10 @@ export function DayPlanPage({ date }: { date: string }) {
           {selectedItem.kind === 'LIFE' && <p className="muted day-life-note">
             生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。
           </p>}
+          {selectedItem.kind === 'TASK' && planArrangement}
           <ExecutionDetails item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
             commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
-          <section className="day-detail-section stack">
-            <h3>计划安排</h3>
-            <p>时段 {displayRange(selectedItem.timeRange, zone)} · {displayDuration(selectedItem.plannedMinutes * 60)}</p>
-            {canEditTime && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => planEdit(selectedItem)}>修改计划时段</button>}
-            {(canDeleteItem || deleteBlock) && <button type="button" className="day-link"
-              title={deleteReason} disabled={commandsDisabled || !canDeleteItem} onClick={() => planRemove(selectedItem)}>删除计划项</button>}
-          </section>
+          {selectedItem.kind !== 'TASK' && planArrangement}
           {selectedItem.aiReason && <details className="day-item-reason" open={selectedItem.kind === 'LIFE'}>
             <summary>AI 安排理由</summary><p>{selectedItem.aiReason}</p>
           </details>}

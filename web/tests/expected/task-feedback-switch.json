@@ -1,0 +1,58 @@
+{
+  "initial": [
+    201,
+    "TIME_LONG"
+  ],
+  "stale": [
+    [
+      409,
+      "VERSION_CONFLICT"
+    ],
+    [
+      [
+        "TIME_LONG",
+        25,
+        1,
+        false
+      ]
+    ]
+  ],
+  "voided": [
+    [
+      409,
+      "RECORD_VOIDED"
+    ],
+    [
+      [
+        "TIME_LONG",
+        25,
+        2,
+        true
+      ]
+    ]
+  ],
+  "switched": [
+    [
+      201,
+      "SUCCESS"
+    ],
+    [
+      [
+        "TIME_LONG",
+        25,
+        4,
+        true
+      ],
+      [
+        "TIME_SHORT",
+        null,
+        0,
+        false
+      ]
+    ]
+  ],
+  "dates": [
+    "2026-11-20",
+    "2026-11-21"
+  ]
+}

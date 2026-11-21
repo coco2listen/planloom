@@ -2,6 +2,12 @@ package com.planloom.task.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.model.enums.TimeRange;
+import com.planloom.execution.model.enums.ExecutionStatus;
+import com.planloom.execution.model.enums.DispositionKind;
+import com.planloom.execution.model.enums.SegmentOwnerType;
+import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
@@ -23,7 +29,8 @@ public record TaskDetailVO(
     TaskVO task, TaskStartedVO started, List<SubtaskVO> subtasks, SubtaskCountsVO subtaskCounts,
     List<PredecessorVO> predecessors, List<SuccessorVO> successors, List<TaskAttributionVO> attributions,
     boolean inheritedFromRoot, SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
-    List<Void> recentExecutionDays, int executionDayCount, @JsonInclude(ALWAYS) String executionHistoryNextCursor,
+    List<TaskExecutionDayVO> recentExecutionDays, int executionDayCount,
+    @JsonInclude(ALWAYS) String executionHistoryNextCursor,
     List<Void> pendingChanges, List<Void> recentHistory) {
 
     /**
@@ -108,7 +115,51 @@ public record TaskDetailVO(
      * @since 2026-11-20
      */
     @JsonInclude(ALWAYS)
-    public record TaskInvestmentVO(Integer estimatedMinutes, Long ownActualSeconds, Long includingSubtasksSeconds) {
+    public record TaskInvestmentVO(Integer estimatedMinutes, Long ownActualSeconds, Long includingSubtasksSeconds,
+        @JsonInclude(JsonInclude.Include.NON_NULL) EstimatedProgressVO latestEstimatedProgress) {
+    }
+
+    /**
+     * 任务本身最近的非空自评。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record EstimatedProgressVO(int percent, LocalDate businessDate) {
+    }
+
+    /**
+     * 任务本身在一个业务日期的有效执行记录。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record TaskExecutionDayVO(LocalDate businessDate, @JsonInclude(ALWAYS) Long ownActualSeconds,
+        List<TaskExecutionEntryVO> entries) {
+    }
+
+    /**
+     * 一个计划项或计划外活动的执行历史。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    @JsonInclude(ALWAYS)
+    public record TaskExecutionEntryVO(SegmentOwnerType kind, String id, String title, TimeRange plannedTimeRange,
+        ExecutionStatus executionStatus, Long actualSeconds, Integer estimatedProgress,
+        List<ExecutionSegmentVO> segments,
+        List<QuickFeedbackVO> quickFeedback, String executionPosition, String issue, DispositionVO disposition,
+        String note, Integer reviewRound, Instant reviewPassConfirmedAt) {
+    }
+
+    /**
+     * 历史条目上记录的处置意愿。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    @JsonInclude(ALWAYS)
+    public record DispositionVO(DispositionKind kind, LocalDate notBeforeDate) {
     }
 
     /**

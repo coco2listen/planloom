@@ -1173,9 +1173,15 @@ public class DayPlanServiceImpl implements DayPlanService {
                         PlanItemBlockReason.HAS_EXECUTION_FACTS));
                 }
             }
-            // TASK 的执行写入在执行模块接通后开放。
-            if (item.kind() == PlanItemKind.LIFE) {
+            if (item.kind() != PlanItemKind.REVIEW) {
                 executionActions(day, state.status(), running.isPresent(), allowed, blocked);
+            }
+            if (item.kind() == PlanItemKind.TASK) {
+                allowed.add(PlanItemAction.EDIT_NOTE);
+                if (day.relation() != DayRelation.FUTURE) {
+                    allowed.add(PlanItemAction.EDIT_EXECUTION);
+                    allowed.add(PlanItemAction.ADD_QUICK_FEEDBACK);
+                }
             }
         }
         List<SchedulingConflictVO> itemConflicts =
@@ -1218,6 +1224,18 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         if (state.note() != null && !state.note().voided()) {
             facts.add(ExecutionFact.NOTE);
+        }
+        if (state.quickFeedback().stream().anyMatch(row -> !row.voided())) {
+            facts.add(ExecutionFact.QUICK_FEEDBACK);
+        }
+        if (state.estimatedProgress() != null) {
+            facts.add(ExecutionFact.ESTIMATED_PROGRESS);
+        }
+        if (state.executionPosition() != null) {
+            facts.add(ExecutionFact.EXECUTION_POSITION);
+        }
+        if (state.issue() != null) {
+            facts.add(ExecutionFact.ISSUE);
         }
         return facts;
     }

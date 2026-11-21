@@ -1,5 +1,6 @@
 package com.planloom.dayplan.service;
 
+import com.planloom.dayplan.model.enums.PlanItemKind;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
@@ -13,12 +14,12 @@ import java.util.Set;
  */
 public interface DayPlanItemLookupService {
     /**
-     * 正式计划当前版本中的生活计划项标识、业务日期和标题。
+     * 正式计划当前版本中的计划项身份、日期、种类、任务引用和标题。
      *
      * @author silas
      * @since 2026-11-20
      */
-    public record CurrentItem(long id, LocalDate date, String title) {
+    public record CurrentItem(long id, LocalDate date, String title, PlanItemKind kind, Long taskId) {
     }
 
     /**
@@ -38,10 +39,10 @@ public interface DayPlanItemLookupService {
     public Map<Long, String> titles(Set<Long> ids);
 
     /**
-     * 读取正式计划当前版本中的指定生活计划项。
+     * 读取正式计划当前版本中的指定计划项。
      *
      * @param id 计划项标识
-     * @return 当前生活计划项，不存在时为空
+     * @return 当前计划项，不存在时为空
      */
     public Optional<CurrentItem> currentItem(long id);
 }

@@ -136,6 +136,69 @@
     SELECT task_id, SUM(duration_millis) AS duration_millis, MIN(business_date) AS first_executed_date
     FROM facts GROUP BY task_id
   </select>
+  <select id="recentExecution" resultType="com.planloom.task.mapper.TaskMapper$RecentExecutionRow">
+    WITH snapshots AS (
+      SELECT i.*, row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS position
+      FROM plan_version_item i JOIN plan_version v ON v.id = i.plan_version_id
+      WHERE i.task_id = #{taskId}
+    ), entries AS (
+      SELECT 'PLAN_ITEM' AS kind, i.plan_item_id AS id, i.business_date, t.name AS title,
+        i.start_at AS planned_start_at, i.end_at AS planned_end_at,
+        e.status AS execution_status, e.estimated_progress, e.execution_position, e.issue,
+        CASE WHEN e.note_voided_at IS NULL THEN e.note END AS note, i.review_round, e.updated_at,
+        d.kind AS disposition, d.not_before_date
+      FROM snapshots i JOIN task t ON t.id = i.task_id
+      JOIN plan_item_execution e ON e.plan_item_id = i.plan_item_id
+      LEFT JOIN disposition d ON d.plan_item_id = i.plan_item_id AND d.cleared_at IS NULL
+      WHERE i.position = 1 AND (e.status != 'NOT_STARTED' OR e.estimated_progress IS NOT NULL
+        OR e.execution_position IS NOT NULL OR e.issue IS NOT NULL OR d.kind IS NOT NULL
+        OR (e.note IS NOT NULL AND e.note_voided_at IS NULL)
+        OR EXISTS (SELECT 1 FROM execution_segment s WHERE s.plan_item_id = i.plan_item_id AND s.voided_at IS NULL)
+        OR EXISTS (SELECT 1 FROM quick_feedback f WHERE f.plan_item_id = i.plan_item_id AND f.voided_at IS NULL))
+      UNION ALL
+      SELECT 'UNPLANNED_ACTIVITY', a.id, a.business_date, a.name, NULL, NULL, NULL,
+        a.estimated_progress, a.execution_position, a.issue,
+        CASE WHEN a.note_voided_at IS NULL THEN a.note END, a.review_round, a.updated_at,
+        d.kind, d.not_before_date
+      FROM unplanned_activity a LEFT JOIN disposition d ON d.unplanned_activity_id = a.id AND d.cleared_at IS NULL
+      WHERE a.task_id = #{taskId} AND a.voided_at IS NULL
+    ), dates AS (
+      SELECT business_date, COUNT(*) OVER () AS day_count FROM entries
+      GROUP BY business_date ORDER BY business_date DESC LIMIT 7
+    ), latest AS (
+      SELECT estimated_progress, business_date FROM entries WHERE estimated_progress IS NOT NULL
+      ORDER BY business_date DESC, updated_at DESC, id DESC LIMIT 1
+    ), recent AS (
+      SELECT e.*, dates.day_count,
+        CASE WHEN e.kind = 'PLAN_ITEM' THEN (
+          SELECT SUM(s.ended_at - s.started_at) FROM execution_segment s
+          WHERE s.plan_item_id = e.id AND s.voided_at IS NULL
+        ) ELSE (
+          SELECT SUM(s.ended_at - s.started_at) FROM execution_segment s
+          WHERE s.unplanned_activity_id = e.id AND s.voided_at IS NULL
+        ) END AS duration_millis
+      FROM dates JOIN entries e USING (business_date)
+    )
+    SELECT recent.kind, recent.id, recent.business_date, recent.title, business_day.zone_id, recent.planned_start_at,
+      recent.planned_end_at, recent.execution_status, recent.duration_millis, recent.estimated_progress,
+      recent.execution_position, recent.issue, recent.note, recent.review_round,
+      recent.disposition, recent.not_before_date, recent.day_count,
+      SUM(recent.duration_millis) OVER (PARTITION BY recent.business_date) AS day_millis,
+      latest.estimated_progress AS latest_progress, latest.business_date AS latest_progress_date
+    FROM recent JOIN business_day ON business_day.business_date = recent.business_date
+    LEFT JOIN latest ON 1 = 1
+    ORDER BY recent.business_date DESC, recent.planned_start_at IS NULL, recent.planned_start_at, recent.id
+  </select>
+  <select id="recentSegments" resultType="com.planloom.execution.model.entity.ExecutionSegment">
+    SELECT * FROM execution_segment WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
+    UNION ALL
+    SELECT * FROM execution_segment WHERE voided_at IS NULL AND unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds}))
+    ORDER BY started_at, id
+  </select>
+  <select id="recentQuickFeedback" resultType="com.planloom.execution.model.entity.QuickFeedback">
+    SELECT * FROM quick_feedback WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
+    ORDER BY id
+  </select>
   <select id="hasBusinessHistory" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM task WHERE parent_id = #{taskId})
         OR EXISTS(SELECT 1 FROM task_dependency WHERE task_id = #{taskId} OR depends_on_task_id = #{taskId})

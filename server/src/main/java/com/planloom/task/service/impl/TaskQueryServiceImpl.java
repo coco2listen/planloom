@@ -4,6 +4,21 @@ import com.planloom.task.mapper.TaskMapper.DependencyRow;
 import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
 import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
+import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
+import com.planloom.task.model.vo.TaskDetailVO.DispositionVO;
+import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;
+import com.planloom.common.model.enums.TimeRange;
+import com.planloom.execution.model.entity.ExecutionSegment;
+import com.planloom.execution.model.entity.QuickFeedback;
+import com.planloom.execution.model.enums.SegmentOwnerType;
+import com.planloom.execution.model.enums.SegmentState;
+import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.QuickFeedbackVO;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import com.planloom.task.model.enums.SchedulabilityStatus;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.vo.TaskBlockedActionVO;
@@ -133,13 +148,83 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
         TaskVO view = view(path, today, mcp);
+        List<RecentExecutionRow> history = tasks.recentExecution(taskId);
+        RecentExecutionRow latest = history.isEmpty() ? null : history.getFirst();
+        EstimatedProgressVO estimate = latest == null || latest.latestProgress() == null ? null
+            : new EstimatedProgressVO(latest.latestProgress(), latest.latestProgressDate());
         return new TaskDetailVO(view, new TaskStartedVO(first != null, first), subtasks,
             new SubtaskCountsVO(done, total),
             scheduling.predecessors(), scheduling.successors(), scheduling.attributions(), path.size() > 1,
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
-                subtreeMillis == null ? null : Duration.ofMillis(subtreeMillis).toSeconds()),
+                seconds(subtreeMillis), estimate),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED, List.of()),
-            List.of(), 0, null, List.of(), List.of());
+            recentExecutionDays(history), latest == null ? 0 : Math.toIntExact(latest.dayCount()),
+            null, List.of(), List.of());
+    }
+
+    private List<TaskExecutionDayVO> recentExecutionDays(List<RecentExecutionRow> history) {
+        List<Long> planIds = new ArrayList<>();
+        List<Long> activityIds = new ArrayList<>();
+        for (RecentExecutionRow row : history) {
+            (row.kind() == SegmentOwnerType.PLAN_ITEM ? planIds : activityIds).add(row.id());
+        }
+        Map<ExecutionOwner,
+            List<ExecutionSegment>> segments = tasks.recentSegments(planIds.toString(), activityIds.toString())
+                .stream().collect(Collectors.groupingBy(segment -> segment.getPlanItemId() == null
+                    ? new ExecutionOwner(SegmentOwnerType.UNPLANNED_ACTIVITY, segment.getUnplannedActivityId())
+                    : new ExecutionOwner(SegmentOwnerType.PLAN_ITEM, segment.getPlanItemId())));
+        Map<Long, List<QuickFeedbackVO>> feedback = tasks.recentQuickFeedback(planIds.toString()).stream()
+            .collect(Collectors.groupingBy(QuickFeedback::getPlanItemId,
+                Collectors.mapping(TaskQueryServiceImpl::quickFeedbackView, Collectors.toList())));
+        return history.stream().collect(Collectors.groupingBy(RecentExecutionRow::businessDate,
+            LinkedHashMap::new, Collectors.toList())).entrySet().stream()
+            .map(day -> new TaskExecutionDayVO(day.getKey(), seconds(day.getValue().getFirst().dayMillis()),
+                day.getValue().stream().map(row -> executionEntry(row, segments, feedback)).toList()))
+            .toList();
+    }
+
+    private static TaskExecutionEntryVO executionEntry(RecentExecutionRow row,
+        Map<ExecutionOwner, List<ExecutionSegment>> segments, Map<Long, List<QuickFeedbackVO>> feedback) {
+        String id = Long.toString(row.id());
+        ZoneId zone = ZoneId.of(row.zoneId());
+        TimeRange planned = row.plannedStartAt() == null ? null
+            : new TimeRange(at(row.plannedStartAt(), zone), at(row.plannedEndAt(), zone));
+        return new TaskExecutionEntryVO(row.kind(), id, row.title(), planned, row.executionStatus(),
+            seconds(row.durationMillis()), row.estimatedProgress(),
+            segments.getOrDefault(new ExecutionOwner(row.kind(), row.id()), List.of()).stream()
+                .map(segment -> new ExecutionSegmentVO(row.businessDate(), at(segment.getEndedAt(), zone), id,
+                    row.title(),
+                    row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
+                    segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
+                    segment.getVersion(), null, false))
+                .toList(),
+            row.kind() == SegmentOwnerType.PLAN_ITEM ? feedback.getOrDefault(row.id(), List.of()) : List.of(),
+            row.executionPosition(), row.issue(),
+            row.disposition() == null ? null : new DispositionVO(row.disposition(), row.notBeforeDate()),
+            row.note(), row.reviewRound(), null);
+    }
+
+    /**
+     * 按类型区分来自不同表的执行条目标识。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    private record ExecutionOwner(SegmentOwnerType kind, long id) {
+    }
+
+    private static QuickFeedbackVO quickFeedbackView(QuickFeedback record) {
+        return new QuickFeedbackVO(record.getKind(), Long.toString(record.getPlanItemId()),
+            Long.toString(record.getId()), record.getReasonableMinutes(), record.getReconsiderDate(),
+            record.getVersion(), false);
+    }
+
+    private static OffsetDateTime at(Long millis, ZoneId zone) {
+        return millis == null ? null : OffsetDateTime.ofInstant(Instant.ofEpochMilli(millis), zone);
+    }
+
+    private static Long seconds(Long millis) {
+        return millis == null ? null : Duration.ofMillis(millis).toSeconds();
     }
 
     @Override

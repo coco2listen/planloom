@@ -58,17 +58,21 @@ interface ExecutionDetailsVO {
   actualSeconds: number | null;
 }
 
+export type QuickFeedbackKind = 'TIME_SHORT' | 'TIME_LONG' | 'NOT_NOW';
+
+export interface QuickFeedbackVO {
+  quickFeedbackId: string;
+  planItemId: string;
+  version: number;
+  kind: QuickFeedbackKind;
+  reasonableMinutes: number | null;
+  reconsiderDate: string | null;
+  voided: boolean;
+}
+
 export interface PlanItemExecutionVO extends ExecutionDetailsVO {
   status: ExecutionStatus;
-  quickFeedback: {
-    quickFeedbackId: string;
-    planItemId: string;
-    version: number;
-    kind: 'TIME_SHORT' | 'TIME_LONG' | 'NOT_NOW';
-    reasonableMinutes: number | null;
-    reconsiderDate: string | null;
-    voided: boolean;
-  }[];
+  quickFeedback: QuickFeedbackVO[];
 }
 
 type UnplannedActivityAction = 'EDIT' | 'EDIT_DISPOSITION' | 'START_TIMER' | 'STOP_TIMER' | 'ADD_SEGMENT'
@@ -88,3 +92,11 @@ export interface UnplannedActivityVO extends ExecutionDetailsVO {
     reason: 'NOT_LINKED_TO_TASK' | 'CARRIES_REVIEW_PASS' | 'NOT_VOIDED' | 'TIMER_RUNNING' | 'LATER_ROUND_PASSED';
   }[];
 }
+
+export const statusLabels: Record<ExecutionStatus, string> = {
+  NOT_STARTED: '未开始', IN_PROGRESS: '进行中', COMPLETED: '已完成', INCOMPLETE: '未完成',
+};
+
+export const quickFeedbackLabels: Record<QuickFeedbackKind, string> = {
+  TIME_SHORT: '时间不够', TIME_LONG: '时间太长', NOT_NOW: '暂时不想做',
+};

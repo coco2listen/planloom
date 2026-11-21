@@ -20,7 +20,8 @@ export function errorMessage(error: unknown) {
     : error instanceof Error ? error.message : '操作失败，请重试。';
 }
 
-export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId', string>>;
+export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
+  | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate', string>>;
 type DayFieldName = keyof DayFields;
 
 function inputName(path: PropertyKey[]): DayFieldName | undefined {
@@ -30,6 +31,8 @@ function inputName(path: PropertyKey[]): DayFieldName | undefined {
   }
   if (field === 'endedAt') return 'end';
   if (field === 'activityTagId' || field === 'name' || field === 'note' || field === 'reason' || field === 'taskId' || field === 'kind') return field;
+  if (field === 'estimatedProgress' || field === 'executionPosition' || field === 'issue'
+    || field === 'reasonableMinutes' || field === 'reconsiderDate') return field;
   return undefined;
 }
 
@@ -42,6 +45,7 @@ export type DayForm = {
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   afterSave?: () => void;
   confirmationNote?: string;
+  refreshAfterConflict?: boolean;
   initialError?: unknown;
   retryKey?: string;
 };
@@ -173,6 +177,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
             void action.resolveConflict?.(problem).then((resolved) => { if (resolved) setError(null); });
           }}>保留我的修改</button>
         </div> : null}
+        {action.refreshAfterConflict && problem?.status === 409 && <button type="button" className="day-link"
+          disabled={saving} onClick={() => { void readLatest().then(success => { if (success) close(); }); }}>读取最新反馈</button>}
         {uncertain && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
           {readBack ? '已读取，可手动重试' : '读取最新结果'}
         </button>}

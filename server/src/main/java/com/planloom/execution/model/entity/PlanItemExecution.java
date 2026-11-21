@@ -22,6 +22,12 @@ public class PlanItemExecution {
     private Long planItemId;
     private ExecutionStatus status;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Integer estimatedProgress;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String executionPosition;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String issue;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String note;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long noteVoidedAt;

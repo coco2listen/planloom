@@ -6,6 +6,8 @@ import { reviewRefSchema, timeRangeSchema } from '../../dayplan/api/validation';
 export const activityNameMax = 200;
 export const executionNoteMax = 4000;
 
+export const quickFeedbackKindSchema = z.enum(['TIME_SHORT', 'TIME_LONG', 'NOT_NOW']);
+
 export const executionStatusSchema = z.enum(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'INCOMPLETE']);
 
 const baseVersion = z.int().min(0);
@@ -70,3 +72,12 @@ export const createPlanItemSegmentSchema = z.object({ baseVersion, timeRange: ti
 export const createUnplannedActivitySegmentSchema = z.object({ timeRange: timeRangeSchema });
 export const updateExecutionSegmentSchema = z.object({ baseVersion, timeRange: timeRangeSchema });
 export const versionedActionSchema = z.object({ baseVersion });
+export const createQuickFeedbackSchema = z.object({
+  kind: quickFeedbackKindSchema,
+  replaces: z.object({ quickFeedbackId: snowflakeIdSchema, baseVersion }).optional(),
+});
+export const updateQuickFeedbackSchema = z.object({
+  baseVersion,
+  reasonableMinutes: z.int().min(1).nullable().optional(),
+  reconsiderDate: z.iso.date().nullable().optional(),
+});

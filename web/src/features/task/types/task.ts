@@ -1,4 +1,6 @@
 import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
+import type { TimeRange } from '../../../types/business-time';
+import type { ExecutionSegmentVO, ExecutionStatus, QuickFeedbackVO, UnplannedActivityVO } from '../../execution/types/execution';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
 
 export const taskStatuses = { TODO: '待办', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消' } as const;
@@ -107,6 +109,30 @@ export interface TaskView {
   blockedActions: { action: TaskAction; reason: 'HAS_BUSINESS_HISTORY' | 'HAS_PENDING_CHANGE' }[];
 }
 
+export interface TaskExecutionEntry {
+  kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY';
+  id: string;
+  title: string;
+  plannedTimeRange: TimeRange | null;
+  executionStatus: ExecutionStatus | null;
+  actualSeconds: number | null;
+  estimatedProgress: number | null;
+  segments: ExecutionSegmentVO[];
+  quickFeedback: QuickFeedbackVO[];
+  executionPosition: string | null;
+  issue: string | null;
+  disposition: NonNullable<UnplannedActivityVO['disposition']> | null;
+  note: string | null;
+  reviewRound: number | null;
+  reviewPassConfirmedAt: string | null;
+}
+
+export interface TaskExecutionDay {
+  businessDate: string;
+  ownActualSeconds: number | null;
+  entries: TaskExecutionEntry[];
+}
+
 type Relation = { task: Ref; status: TaskStatus };
 export interface TaskDetail {
   task: TaskView;
@@ -121,7 +147,14 @@ export interface TaskDetail {
     result: 'SCHEDULABLE' | 'REVIEW_SCHEDULABLE' | 'NOT_PARTICIPATING' | 'NOT_SCHEDULABLE';
     reasons: (keyof typeof notSchedulableReasons)[];
   };
-  investment: { estimatedMinutes: number | null; ownActualSeconds: number | null; includingSubtasksSeconds: number | null };
+  investment: {
+    estimatedMinutes: number | null;
+    ownActualSeconds: number | null;
+    includingSubtasksSeconds: number | null;
+    latestEstimatedProgress?: { percent: number; businessDate: string };
+  };
   review: { needsReview: boolean; locked: boolean };
+  recentExecutionDays: TaskExecutionDay[];
   executionDayCount: number;
+  executionHistoryNextCursor: string | null;
 }

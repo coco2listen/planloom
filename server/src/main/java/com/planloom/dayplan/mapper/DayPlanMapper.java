@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -72,6 +73,14 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public default DayPlan plan(String date) {
         return selectOne(Wrappers.<DayPlan>query().eq("business_date", date));
     }
+
+    /**
+     * 从正式计划当前快照读取执行所需的计划项信息。
+     *
+     * @param id 稳定计划项标识
+     * @return 当前计划项，不存在时为 {@code null}
+     */
+    public CurrentItem currentExecutionItem(long id);
 
     /**
      * 批量读取草稿修订及操作来源。
