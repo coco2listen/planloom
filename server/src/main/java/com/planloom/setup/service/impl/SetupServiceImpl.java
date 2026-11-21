@@ -414,7 +414,7 @@ public class SetupServiceImpl implements SetupService {
         if (!routing.isReady() || configuredWorkspace == null) {
             throw conflict(ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
         }
-        Path location = Path.of(configuredWorkspace);
+        Path location = normalize(configuredWorkspace);
         return new PlanningSpaceVO(
             localPath(environment.home()),
             cloud(location),

@@ -10,10 +10,12 @@ from pathlib import Path
 import socket
 import sqlite3
 import stat
+import shutil
 import subprocess
 import tempfile
 import time
 import urllib.request
+from zipfile import ZipFile
 from urllib.error import HTTPError
 
 parser = argparse.ArgumentParser()
@@ -23,6 +25,8 @@ parser.add_argument("--existing-v1-jar", help="使用先前的 V1 JAR 创建规�
 suite = parser.add_mutually_exclusive_group()
 suite.add_argument("--recovery", action="store_true")
 suite.add_argument("--clock", action="store_true")
+suite.add_argument("--upgrade", action="store_true")
+suite.add_argument("--upgrade-recovery", action="store_true")
 args = parser.parse_args()
 artifact_dir = tempfile.TemporaryDirectory(prefix="planloom-setup-http-")
 root = Path(artifact_dir.name)
@@ -34,21 +38,24 @@ def set_clock(app_home, payload):
     pending.write_text(json.dumps(payload) if isinstance(payload, dict) else payload)
     pending.replace(app_home / "test-clock.json")
 
-def start(app_home, port, fixed, debug_port=None, user_home=None, jar=None):
+def start(app_home, port, fixed, debug_port=None, user_home=None, jar=None, production=False):
     app_home.mkdir(exist_ok=True)
     if not (app_home / "config.json").is_file():
         (app_home / "config.json").write_text(json.dumps({"port": port}))
-    set_clock(app_home, {"mode": "FIXED", "instant": fixed})
+    if not production:
+        set_clock(app_home, {"mode": "FIXED", "instant": fixed})
     log = (root / f"service-{len(logs)}.log").open("w")
     logs.append(log)
     java = [args.java, "--enable-native-access=ALL-UNNAMED"]
-    if user_home is not None:
-        java.append(f"-Duser.home={user_home}")
+    user_home = user_home or (root / "user-home")
+    user_home.mkdir(exist_ok=True)
+    java.append(f"-Duser.home={user_home}")
     if debug_port is not None:
         java.append(f"-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{debug_port}")
     child = subprocess.Popen([*java, "-jar", jar or args.jar],
         stdout=log, stderr=subprocess.STDOUT,
-        env={**os.environ,"PLANLOOM_HOME": str(app_home), "SPRING_PROFILES_ACTIVE": "test"})
+        env={**os.environ, "HOME": str(user_home), "CODEX_HOME": str(user_home / "codex"),
+             "PLANLOOM_HOME": str(app_home), "SPRING_PROFILES_ACTIVE": "prod" if production else "test"})
     children.append(child)
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
@@ -477,9 +484,293 @@ def verify_clock():
     }
 
 
+def upgrade_jar(extra_version=False):
+    target = root / ("upgrade-v3.jar" if extra_version else "upgrade-v2.jar")
+    shutil.copyfile(args.jar, target)
+    with ZipFile(target, "a") as archive:
+        for fixture in Path(__file__).with_name("migration").glob("V*__*.sql"):
+            archive.write(fixture, "BOOT-INF/classes/db/migration/" + fixture.name)
+        if extra_version:
+            archive.writestr("BOOT-INF/classes/db/migration/V3__extra_target.sql", "CREATE TABLE extra (id INTEGER);")
+    return target
+
+
+def verify_upgrade():
+    workspace = root / "upgrade-space"
+    app = root / "upgrade-app"
+    port = portnum()
+    clock = "2026-11-20T05:00:00Z"
+    child, _ = start(app, port, clock, jar=args.existing_v1_jar or args.jar)
+    body = {"name": "待升级空间", "location": str(workspace), "zoneId": "UTC", "boundaryTime": "04:00"}
+    call(port, "/api/setup", body, **csrf(port))
+    initial = compact(wait_setup(port))
+    day_path = "/api/days/2026-11-20"
+    tags = call(port, "/api/activity-tags")[1]["data"]["items"]
+    tag = next(item for item in tags if item["name"] == "运动")
+    security = {**csrf(port), "Idempotency-Key": "setup-upgrade-existing-data"}
+    activity = call(port, day_path + "/unplanned-activities",
+                    {"name": "升级前的散步", "activityTagId": tag["activityTagId"]}, **security)
+    activity_id = activity[1]["data"]["unplannedActivityId"]
+    stop(child)
+    before = digest(workspace)
+    target = upgrade_jar()
+    (app / "test-clock.json").unlink()
+    child, _ = start(app, port, clock, jar=target, production=True)
+    security = csrf(port)
+    body = {"location": str(workspace)}
+    check = call(port, "/api/setup/location-check", body, **security)
+    existing = check[1].get("data", {}).get("existingSpace", {})
+    result = {
+        "initial": initial,
+        "setupAtStartup": compact(call(port, "/api/setup")),
+        "businessAtStartup": compact(call(port, "/api/days/2026-11-20")),
+        "check": [check[0], existing.get("schemaCompatibility"), existing.get("schemaVersion"),
+                  existing.get("appSchemaVersion")],
+        "beforeConfirmationUnchanged": before == digest(workspace),
+        "explicitConfirmationRequired": compact(call(port, "/api/setup/existing", body, **security)),
+    }
+    confirmed = {**body, "confirmedUpgrade": {"fromSchemaVersion": "1", "toSchemaVersion": "2"}}
+    result["accepted"] = compact(call(port, "/api/setup/existing", confirmed, **security))
+    result["completed"] = compact(wait_setup(port))
+    result["businessReady"] = call(port, day_path)[0]
+    result["preservedActivities"] = [
+        [item["name"], item["unplannedActivityId"] == activity_id]
+        for item in call(port, day_path)[1].get("data", {}).get("unplannedActivities", [])
+    ]
+    with closing(sqlite3.connect(workspace / "planloom.db")) as db:
+        result["history"] = db.execute("SELECT version, success FROM flyway_schema_history").fetchall()
+        result["audit"] = db.execute("SELECT operation_type FROM operation_record ORDER BY id").fetchall()
+    result["extraFiles"] = sorted(set(digest(workspace)) - set(before) - {"planloom.db-wal", "planloom.db-shm"})
+    return result
+
+
+def upgrade_state(port):
+    data = call(port, "/api/setup")[1]["data"]
+    failure = data.get("failure", {})
+    return {
+        "status": data["status"],
+        "steps": [step["state"] for step in data["steps"]],
+        "failure": failure.get("code"),
+        "recoveryFileReported": failure.get("recoveryFile") is not None,
+    }
+
+
+def migration_history(file):
+    mode = "mode=ro&readonly_shm=1" if file.with_name(file.name + "-wal").exists() else "mode=ro&immutable=1"
+    with closing(sqlite3.connect(f"{file.as_uri()}?{mode}", uri=True)) as db:
+        return db.execute("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank").fetchall()
+
+
+def paused_upgrade(port, debug, mode, body, endpoint="/api/setup/existing"):
+    debugger = Path(__file__).with_name("SetupCrashBreakpoint.java")
+    listener = subprocess.Popen([args.java, "--add-modules", "jdk.jdi", str(debugger), str(debug), mode],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        if listener.stdout.readline().strip() != "ARMED":
+            raise RuntimeError("Could not arm " + mode)
+        accepted = call(port, endpoint, body, timeout=20, **csrf(port))
+        if accepted[0] != 200:
+            raise RuntimeError(f"Could not start {mode}: {accepted[0]} {accepted[1]}")
+        if listener.stdout.readline().strip() != "PAUSED " + mode:
+            raise RuntimeError(f"Could not stop at {mode}: {upgrade_state(port)}")
+        return listener, compact(accepted)
+    except BaseException:
+        listener.kill()
+        listener.wait(timeout=5)
+        raise
+
+
+def release_debugger(listener):
+    listener.stdin.close()
+    listener.wait(timeout=10)
+
+
+def verify_upgrade_recovery():
+    clock = "2026-11-20T05:00:00Z"
+    v1 = args.existing_v1_jar or args.jar
+    v2 = upgrade_jar()
+    v3 = upgrade_jar(extra_version=True)
+    port = portnum()
+    template = root / "template"
+    child, _ = start(root / "seed-app", port, clock, jar=v1)
+    call(port, "/api/setup", {"name": "原规划空间", "location": str(template), "zoneId": "UTC",
+                             "boundaryTime": "04:00"}, **csrf(port))
+    wait_setup(port)
+    stop(child)
+    result = {}
+    for case in ["CONFIRMATION", "BACKUP", "MIGRATION_FAILURE", "MIGRATION_EXIT", "CLEANUP", "COMMITTED_EXIT"]:
+        workspace = root / case
+        shutil.copytree(template, workspace)
+        file = workspace / "planloom.db"
+        app = root / (case + "-app")
+        debug = portnum()
+        child, _ = start(app, port, clock, debug, jar=v2)
+        headers = csrf(port)
+        body = {"location": str(workspace)}
+        accepted = {**body, "confirmedUpgrade": {"fromSchemaVersion": "1", "toSchemaVersion": "2"}}
+        check_path, existing_path = "/api/setup/location-check", "/api/setup/existing"
+        before = digest(workspace)
+        first_check = call(port, check_path, body, **headers)
+        outcome = {"readOnlyCheckPreservedFiles": before == digest(workspace),
+                   "initialCompatibility": first_check[1]["data"]["existingSpace"]["schemaCompatibility"]}
+        result[case] = outcome
+        user_file = workspace / ".planloom-upgrade-unrelated.db"
+        user_file.write_text("手动备份")
+        if case == "CONFIRMATION":
+            with closing(sqlite3.connect(file)) as writer:
+                writer.execute("PRAGMA wal_autocheckpoint=0")
+                writer.execute("UPDATE planning_space SET name='WAL 中的已提交名称'")
+                writer.commit()
+                before = digest(workspace)
+                check = call(port, check_path, body, **headers)
+                outcome["wal"] = [check[1]["data"]["existingSpace"]["name"], before == digest(workspace)]
+                writer.execute("UPDATE flyway_schema_history SET version='3'")
+                writer.commit()
+                before = digest(workspace)
+                outcome["staleVersionRejected"] = [compact(call(port, existing_path, accepted, **headers)),
+                                                   before == digest(workspace)]
+                newer_check = call(port, check_path, body, **headers)
+                outcome["newer"] = [newer_check[1]["data"]["existingSpace"]["schemaCompatibility"],
+                                    compact(call(port, existing_path, body, **headers)), before == digest(workspace)]
+                writer.execute("UPDATE flyway_schema_history SET version='1', checksum=0")
+                writer.commit()
+                before = digest(workspace)
+                unreadable_check = call(port, check_path, body, **headers)
+                outcome["unreadable"] = [
+                    unreadable_check[1]["data"]["existingSpace"]["schemaCompatibility"],
+                    compact(call(port, existing_path, body, **headers)), before == digest(workspace)]
+            shutil.copyfile(template / file.name, file)
+            call(port, check_path, body, **headers)
+            file.rename(workspace / "original.db")
+            shutil.copyfile(template / file.name, file)
+            before = digest(workspace)
+            outcome["replacedFile"] = [compact(call(port, existing_path, accepted, **headers)), before == digest(workspace)]
+            call(port, check_path, body, **headers)
+            outcome["wrongTarget"] = compact(call(port, existing_path,
+                {**body, "confirmedUpgrade": {"fromSchemaVersion": "1", "toSchemaVersion": "3"}}, **headers))
+            file.write_bytes(b"invalid SQLite file")
+            before = digest(workspace)
+            outcome["invalidMainFile"] = [compact(call(port, existing_path, body, **headers)),
+                                         before == digest(workspace)]
+            stop(child)
+            continue
+
+        if case == "MIGRATION_FAILURE":
+            with closing(sqlite3.connect(file)) as db:
+                db.execute("CREATE TABLE upgrade_fixture (id INTEGER PRIMARY KEY)")
+            outcome["accepted"] = compact(call(port, existing_path, accepted, **headers))
+            wait_setup(port)
+            outcome["stopped"] = upgrade_state(port)
+            details = call(port, "/api/setup")[1]["data"]["failure"]["recoveryFile"]
+            outcome["backupHistory"] = migration_history(Path(details["path"]))
+            outcome["history"] = migration_history(file)
+            outcome["business"] = compact(call(port, "/api/days/2026-11-20"))
+            stop(child)
+            continue
+
+        mode = {"BACKUP": "UPGRADE_BACKUP", "MIGRATION_EXIT": "UPGRADE_MIGRATION",
+                "CLEANUP": "UPGRADE_CLEANUP", "COMMITTED_EXIT": "UPGRADE_POST_MIGRATION"}[case]
+        listener, outcome["accepted"] = paused_upgrade(port, debug, mode, accepted)
+        backup = next(path for path in workspace.glob(".planloom-upgrade-*.db") if path != user_file)
+        inode = backup.stat().st_ino
+        if case == "BACKUP" or case == "CLEANUP":
+            subprocess.run(["chflags", "uchg", backup], check=True)
+        try:
+            if case.endswith("_EXIT"):
+                child.kill()
+                child.wait(timeout=10)
+            release_debugger(listener)
+            if case == "BACKUP":
+                wait_setup(port)
+                outcome["stopped"] = upgrade_state(port)
+                outcome["history"] = migration_history(file)
+                outcome["business"] = compact(call(port, "/api/days/2026-11-20"))
+                stop(child)
+                continue
+            if case == "CLEANUP":
+                wait_setup(port)
+                outcome["failure"] = upgrade_state(port)
+                outcome["healthAndBusiness"] = [compact(call(port, "/api/health")),
+                                                compact(call(port, "/api/days/2026-11-20"))]
+                outcome["recorded"] = json.loads((workspace / "planloom-upgrade.json").read_text())["phase"]
+                outcome["recoveryPathMatches"] = Path(
+                    call(port, "/api/setup")[1]["data"]["failure"]["recoveryFile"]["path"]) == backup.resolve()
+                stop(child)
+
+            before_backup = hashlib.sha256(backup.read_bytes()).hexdigest()
+            outcome["historyBeforeRestart"] = migration_history(file)
+            if case == "MIGRATION_EXIT":
+                child, _ = start(app, port, clock, jar=v3)
+                outcome["changedTarget"] = [upgrade_state(port),
+                    compact(call(port, "/api/setup/resume", body, **csrf(port))),
+                    migration_history(file)]
+                stop(child)
+                cloned = root / "moved-location"
+                shutil.copytree(workspace, cloned)
+                config = app / "config.json"
+                original_config = config.read_bytes()
+                config.write_text(json.dumps({"port": port, "workspace": str(cloned), "name": "原规划空间"}))
+                child, _ = start(app, port, clock, jar=v2)
+                outcome["changedLocation"] = [upgrade_state(port),
+                    compact(call(port, "/api/setup/resume", {"location": str(cloned)}, **csrf(port))),
+                    migration_history(cloned / file.name)]
+                stop(child)
+                config.write_bytes(original_config)
+            child, _ = start(app, port, clock, debug, jar=v2)
+            outcome["atRestart"] = upgrade_state(port)
+            backup_mtime = backup.stat().st_mtime_ns
+            outcome["backupBeforeResume"] = [inode == backup.stat().st_ino,
+                                             before_backup == hashlib.sha256(backup.read_bytes()).hexdigest()]
+            credentials = csrf(port)
+            if case == "CLEANUP":
+                outcome["cleanupRetryWhileBlocked"] = compact(call(port, "/api/setup/resume", body, **credentials))
+                wait_setup(port)
+                outcome["stillBlocked"] = upgrade_state(port)
+                subprocess.run(["chflags", "nouchg", backup], check=True)
+                parked = backup.with_suffix(".parked")
+                backup.rename(parked)
+                backup.write_text("用户后来创建的文件")
+                outcome["replacedBackupRetry"] = compact(call(port, "/api/setup/resume", body, **credentials))
+                wait_setup(port)
+                outcome["replacementPreserved"] = backup.read_text()
+                backup.unlink()
+                parked.rename(backup)
+                backup.unlink()
+            if case.endswith("_EXIT"):
+                listener, outcome["resumeResponse"] = paused_upgrade(port, debug, "UPGRADE_CLEANUP", body,
+                                                                      "/api/setup/resume")
+                try:
+                    outcome["backupAtCleanup"] = [inode == backup.stat().st_ino,
+                        before_backup == hashlib.sha256(backup.read_bytes()).hexdigest(),
+                        backup_mtime == backup.stat().st_mtime_ns]
+                finally:
+                    release_debugger(listener)
+            else:
+                outcome["resumeResponse"] = compact(call(port, "/api/setup/resume", body, **credentials))
+            outcome["finished"] = upgrade_state_after_wait(port)
+            service_log = Path(logs[-1].name).read_text()
+            outcome["flywayMigrateCallsOnResume"] = service_log.count("Current version of schema")
+            outcome["historyAfterResume"] = migration_history(file)
+            outcome["removedOnlyManagedBackup"] = [not backup.exists(), user_file.read_text()]
+            stop(child)
+        finally:
+            if backup.exists() and (case == "BACKUP" or case == "CLEANUP"):
+                subprocess.run(["chflags", "nouchg", backup], check=True)
+    return result
+
+
+def upgrade_state_after_wait(port):
+    wait_setup(port)
+    return upgrade_state(port)
+
+
 try:
     if args.recovery:
         assert_expected(verify_recovery(), "setup_recovery.expected.json")
+    elif args.upgrade_recovery:
+        assert_expected(verify_upgrade_recovery(), "setup_upgrade_recovery.expected.json")
+    elif args.upgrade:
+        assert_expected(verify_upgrade(), "setup_upgrade.expected.json")
     elif args.clock:
         assert_expected(verify_clock(), "setup_clock.expected.json")
     else:
