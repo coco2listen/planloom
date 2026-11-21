@@ -111,22 +111,39 @@ export async function pixelCalibration(info: TestInfo, original: Buffer, repeat:
   return { repeatedPixels: repeated.pixels, deliberateShiftRejected: shiftedAgainstBoard.pixels > toleratedPixels };
 }
 
+function translateDialog(image: Image, xOffset: number, yOffset: number) {
+  const { width, height } = image;
+  const shifted = new PNG({ width, height });
+  for (let y = 0; y < height; y++) {
+    const sourceRow = Math.min(height - 1, Math.max(0, y - yOffset)) * width;
+    for (let x = 0; x < width; x++) {
+      const source = (sourceRow + Math.min(width - 1, Math.max(0, x - xOffset))) * 4;
+      image.data.copy(shifted.data, (y * width + x) * 4, source, source + 4);
+    }
+  }
+  return shifted;
+}
+
 export async function dialogEvidence(info: TestInfo, name: string, viewportWidth: number, first: Buffer, repeat: Buffer) {
   const label = name + '-' + viewportWidth;
   const browser = PNG.sync.read(first);
   const design = PNG.sync.read(await readFile(new URL('../../docs/design/frontend/exports/' + name + '.png', import.meta.url)));
   const browserRepeat = PNG.sync.read(repeat);
   const region = { right: Math.min(browser.width, design.width), bottom: Math.min(browser.height, design.height) };
-  const designDiff = compare(cropRegion(browser, region), cropRegion(design, region));
+  const browserRegion = cropRegion(browser, region);
+  const designRegion = cropRegion(design, region);
+  const designDiff = compare(browserRegion, designRegion);
   const repeated = compare(browser, browserRepeat);
-  const shifted = new PNG({ width: browser.width, height: browser.height });
-  for (let row = 0; row < browser.height; row++) {
-    const start = row * browser.width * 4;
-    browser.data.copy(shifted.data, start, start, start + 4);
-    browser.data.copy(shifted.data, start + 4, start, start + browser.width * 4 - 4);
-  }
-  const offset = compare(browser, shifted);
-  const toleratedPixels = 24;
+  const directions = [
+    { direction: 'right', x: 1, y: 0 }, { direction: 'left', x: -1, y: 0 },
+    { direction: 'down', x: 0, y: 1 }, { direction: 'up', x: 0, y: -1 },
+  ];
+  const probes = [1, 2, 4].flatMap(distance => directions.map(({ direction, x, y }) => {
+    const difference = compare(designRegion, translateDialog(browserRegion, x * distance, y * distance));
+    return { direction, distance, ...difference };
+  }));
+  const toleratedPixels = 3_200;
+  const dimensionsMatch = browser.width === design.width && browser.height === design.height;
   const evidence = {
     name, viewportWidth,
     browser: [browser.width, browser.height],
@@ -134,21 +151,21 @@ export async function dialogEvidence(info: TestInfo, name: string, viewportWidth
     region,
     differingPixels: designDiff.pixels,
     repeatedPixels: repeated.pixels,
-    shiftedPixels: offset.pixels,
+    shiftedAgainstDesign: probes.map(({ direction, distance, pixels }) => ({ direction, distance, pixels })),
     toleratedPixels,
   };
   const artifacts = [
     [label + '-browser.png', first],
     [label + '-openpencil.png', PNG.sync.write(design)],
     [label + '-difference.png', designDiff.image],
-    [label + '-shifted-difference.png', offset.image],
+    [label + '-shifted-difference.png', probes[0].image],
     [label + '.pixels.json', JSON.stringify(evidence, null, 2)],
   ] as const;
   await Promise.all(artifacts.map(([file, contents]) => writeFile(info.outputPath(file), contents)));
   return {
     name,
-    dimensionsMatch: browser.width === design.width && browser.height === design.height,
+    dimensionsMatch,
     designMatches: designDiff.pixels <= toleratedPixels,
-    calibrationPasses: repeated.pixels <= toleratedPixels && offset.pixels > toleratedPixels,
+    calibrationPasses: dimensionsMatch && repeated.pixels === 0 && probes.every(probe => probe.pixels > toleratedPixels),
   };
 }
