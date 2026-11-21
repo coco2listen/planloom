@@ -173,6 +173,14 @@ public enum ProblemCode {
     SNAPSHOT_GENERATION_FAILED,
     /** 已有快照生成任务正在处理。 */
     SNAPSHOT_GENERATION_IN_PROGRESS,
+    /** 集成安装目录格式无效。 */
+    INTEGRATION_DIRECTORY_INVALID,
+    /** 集成安装目录不存在或不是目录。 */
+    INTEGRATION_DIRECTORY_NOT_FOUND,
+    /** 集成安装目录或写入位置不可访问。 */
+    INTEGRATION_DIRECTORY_NOT_WRITABLE,
+    /** 集成安装目录或写入位置落入受保护范围。 */
+    INTEGRATION_DIRECTORY_FORBIDDEN,
     /** 已有集成安装任务正在处理。 */
     INTEGRATION_INSTALL_IN_PROGRESS,
     /** 当前环境没有可用的集成安装器。 */

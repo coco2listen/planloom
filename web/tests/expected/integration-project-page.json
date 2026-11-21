@@ -1,0 +1,27 @@
+{
+  "validation": "请输入有效的目录绝对路径。重试",
+  "results": [
+    "Codex MCP · 已写入",
+    "Codex Skill · 安装成功",
+    "Claude Code MCP · 结果待核实",
+    "Claude Code Skill · 安装成功"
+  ],
+  "trust": "Codex MCP 已写入，目录尚未受信任。请在该目录首次打开 Codex 时选择信任。",
+  "input": "~/项目 & 对话",
+  "measured": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "horizontalOverflow": 0
+    }
+  ]
+}

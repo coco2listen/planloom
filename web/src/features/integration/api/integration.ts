@@ -5,14 +5,19 @@ import type { InstallIntegrationsDTO, IntegrationInstallResultVO, IntegrationSta
 
 export const integrationQueryKey = ['/api/integrations'] as const;
 const installIntegrationsSchema = z.strictObject({
+  directory: z.string().min(1).max(4096),
   items: z.array(z.strictObject({ client: z.enum(['CODEX', 'CLAUDE_CODE']), kind: z.enum(['MCP', 'SKILL']) }))
     .min(1).max(4).refine(items => new Set(items.map(item => item.client + ' ' + item.kind)).size === items.length),
 });
 
-export function useGetIntegrationStatus() {
+export const integrationDirectoryQueryKey = (directory?: string) =>
+  directory === undefined ? integrationQueryKey : [...integrationQueryKey, directory] as const;
+
+export function useGetIntegrationStatus(directory?: string) {
+  const params = directory === undefined ? '' : '?' + new URLSearchParams({ directory });
   return useQuery({
-    queryKey: integrationQueryKey,
-    queryFn: ({ signal }) => request<IntegrationStatusVO>(integrationQueryKey[0], { signal }),
+    queryKey: integrationDirectoryQueryKey(directory),
+    queryFn: ({ signal }) => request<IntegrationStatusVO>(integrationQueryKey[0] + params, { signal }),
     staleTime: 0,
     retry: false,
   });
