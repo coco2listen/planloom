@@ -5,6 +5,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useGoalDetail } from '../api/goals';
+import { GoalCompletionAction, GoalCompletionBanner } from '../components/GoalCompletionAction';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
 import { GoalLifecycleActions } from '../components/GoalLifecycleActions';
 import { GoalPendingChanges } from '../components/GoalPendingChanges';
@@ -43,8 +44,11 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
           <GoalStatusBadge status={goal.status}>{goalStatuses[goal.status]}</GoalStatusBadge>
           {goal.archivedAt && <GoalStatusBadge status="CANCELLED">已归档</GoalStatusBadge>}
         </div>
-        <GoalLifecycleActions goalId={goalId} target={{ kind: 'goal', id: goalId, name: goal.name, version: goal.version }}
-          allowed={goal.allowedActions} />
+        <div className="goal-lifecycle-controls">
+          <GoalLifecycleActions goalId={goalId} target={{ kind: 'goal', id: goalId, name: goal.name, version: goal.version }}
+            allowed={goal.allowedActions} />
+          <GoalCompletionAction key={goalId} goal={goal} />
+        </div>
       </div>
       <div className="goal-detail-meta">
         <span className="goal-priority-pill">优先级 {priorities[goal.priority]}</span>
@@ -56,6 +60,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     </header>
     <div className="goal-detail-grid">
       <div className="goal-detail-main" aria-label="目标路线">
+        {goal.status === 'COMPLETED' && <GoalCompletionBanner changedAt={goal.statusChangedAt} />}
         <GoalPendingChanges key={goalId} changes={pendingChanges} />
         {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} pending={milestonesWithChanges} />}
         <section className="goal-section panel">
@@ -92,6 +97,7 @@ const historyActions: Record<string, string> = {
   CREATE_PHASE: '新增阶段', UPDATE_PHASE: '更新阶段', UPDATE_PHASE_INFO: '更新阶段',
   CHANGE_GOAL_ROUTE: '变更路线', SWITCH_PHASE: '切换阶段',
   PAUSE_GOAL: '暂停目标', RESUME_GOAL: '恢复目标', CANCEL_GOAL: '取消目标',
+  COMPLETE_GOAL: '确认目标完成', UNDO_GOAL_COMPLETION: '撤销目标完成',
   ARCHIVE_GOAL: '归档目标', UNARCHIVE_GOAL: '取消归档',
   PAUSE_MILESTONE: '暂停里程碑', RESUME_MILESTONE: '恢复里程碑', CANCEL_MILESTONE: '取消里程碑',
   ACHIEVE_MILESTONE: '确认里程碑达成', UNDO_MILESTONE_ACHIEVEMENT: '纠正里程碑达成',

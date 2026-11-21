@@ -124,6 +124,7 @@ export interface Milestone {
 
 export interface GoalHeader {
   goalId: string;
+  statusChangedAt: string | null;
   version: number;
   allowedActions: string[];
   name: string;
