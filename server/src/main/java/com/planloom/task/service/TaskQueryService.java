@@ -63,6 +63,24 @@ public interface TaskQueryService {
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
 
     /**
+     * 批量读取到期复习轮次所需的原任务属性与复习可排程状态。
+     *
+     * @param taskIds 原任务标识
+     * @return 按标识索引的原任务事实
+     */
+    public Map<Long, ReviewTaskFacts> reviewFacts(Set<Long> taskIds);
+
+    /**
+     * 原任务完成后锁定的复习要求与当前排程条件。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record ReviewTaskFacts(PreviewRefVO task, String lockedScope, String completionCriteria,
+        SchedulabilityVO schedulability) {
+    }
+
+    /**
      * 确认全部任务引用仍存在。
      *
      * @param taskIds 待验证的任务标识

@@ -1,0 +1,53 @@
+package com.planloom.repetition.model.converter;
+
+import com.planloom.repetition.model.entity.ReviewPass;
+import com.planloom.repetition.model.entity.ReviewSequence;
+import com.planloom.repetition.model.enums.ReviewSequenceStatus;
+import com.planloom.repetition.model.vo.ReviewRoundStateVO;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 根据序列间隔与有效达标记录计算复习轮次。
+ *
+ * @author silas
+ * @since 2026-11-21
+ */
+public final class ReviewSequenceConverter {
+    private ReviewSequenceConverter() {}
+
+    /**
+     * 从每次达标的业务日期依次推导下一轮到期日。
+     *
+     * @param row 复习序列
+     * @param today 用于计算逾期的业务日期
+     * @param facts 此序列有效的达标记录
+     * @return 按轮排列的五条状态
+     */
+    public static List<ReviewRoundStateVO> rounds(ReviewSequence row, LocalDate today, List<ReviewPass> facts) {
+        Map<Integer, ReviewPass> byRound = facts.stream()
+            .collect(Collectors.toMap(ReviewPass::getRoundNo, Function.identity()));
+        List<Integer> intervals = List.of(row.intervalDays1(), row.intervalDays2(), row.intervalDays3(),
+            row.intervalDays4(), row.intervalDays5());
+        List<ReviewRoundStateVO> rounds = new ArrayList<>(intervals.size());
+        LocalDate baseline = row.baseBusinessDate();
+        for (int index = 0; index < intervals.size(); index++) {
+            int round = index + 1;
+            int days = intervals.get(index);
+            LocalDate due = baseline == null ? null : baseline.plusDays(days);
+            ReviewPass passed = byRound.get(round);
+            baseline = passed == null ? null : LocalDate.parse(passed.getCompletionBusinessDate());
+            Long overdue = passed == null && due != null && today.isAfter(due)
+                && row.status() == ReviewSequenceStatus.ACTIVE ? ChronoUnit.DAYS.between(due, today) : null;
+            rounds.add(new ReviewRoundStateVO(round, days, due, overdue, baseline,
+                passed == null ? null : Instant.ofEpochMilli(passed.getConfirmedAt())));
+        }
+        return List.copyOf(rounds);
+    }
+}

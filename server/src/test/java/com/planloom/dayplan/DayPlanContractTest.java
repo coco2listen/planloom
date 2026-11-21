@@ -35,6 +35,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -52,6 +53,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -124,6 +126,59 @@ class DayPlanContractTest {
         Files.writeString(caseHome.resolve("config.json"), "{\"port\":18095}");
         clock(caseHome, "2026-11-19T12:00:00Z");
         properties.add("PLANLOOM_HOME", caseHome::toString);
+    }
+
+    @Test
+    void dueReviewRoundReadsUseFixedQueryCountAndOneDeferredSnapshot() throws Exception {
+        int batchSize = 24;
+        ObjectNode input = json.createObjectNode().put("name", "复习归属");
+        ArrayNode definitions = input.putArray("tasks");
+        for (int index = 0; index < batchSize; index++) {
+            definitions.addObject().put("clientRef", "review-" + index).put("name", "复习 " + index)
+                .put("needsReview", true).putObject("attribution");
+        }
+        JsonNode taskIds = write(post("/api/goals"), "due-review", json.writeValueAsString(input), true)
+            .data().path("idMappings");
+        completeForReview(taskIds.path(0).path("id").asString());
+        String one = measureDueReviews();
+        for (int index = 1; index < batchSize; index++) {
+            completeForReview(taskIds.path(index).path("id").asString());
+        }
+        String many = measureDueReviews();
+
+        assertThat("单轮 " + one + "\n多轮 " + many + "\n").isEqualTo("""
+            单轮 HTTP 200，1 轮，查询 6，连接 1，[DEFERRED/false/true]
+            多轮 HTTP 200，24 轮，查询 6，连接 1，[DEFERRED/false/true]
+            """);
+    }
+
+    private void completeForReview(String taskId) throws Exception {
+        String path = "/api/tasks/" + taskId + "/complete";
+        String basis = write(post(path + "/preview"), "preview-" + taskId, "{\"baseVersion\":0}", false)
+            .data().path("previewBasis").asString();
+        ObjectNode command = json.createObjectNode().put("baseVersion", 0).put("previewBasis", basis);
+        Reply response = write(post(path), "complete-" + taskId, json.writeValueAsString(command), false);
+        if (response.status() != HttpStatus.OK.value()) {
+            throw new IllegalStateException(response.body().toString());
+        }
+    }
+
+    private String measureDueReviews() throws Exception {
+        Set<String> modes = new LinkedHashSet<>();
+        SqlObservation.Sample<Reply> read = queries.measure(
+            () -> read(get("/api/review-rounds/due").param("date", "2026-11-20")), sql -> true, statement -> {
+                Connection connection = statement.connection();
+                try {
+                    modes.add(connection.unwrap(SQLiteConnection.class).getCurrentTransactionMode() + "/"
+                        + connection.getAutoCommit() + "/"
+                        + TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+                } catch (SQLException failure) {
+                    throw new IllegalStateException(failure);
+                }
+            });
+        return "HTTP " + read.response().status() + "，"
+            + read.response().data().path("total").asInt() + " 轮，查询 " + read.statements() + "，连接 "
+            + read.connections() + "，" + modes;
     }
 
     @Test

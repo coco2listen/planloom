@@ -5,21 +5,18 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
+import com.planloom.repetition.model.converter.ReviewSequenceConverter;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
-import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -84,25 +81,8 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
     }
 
     private static ReviewSequenceVO view(ReviewSequence row, LocalDate today, List<ReviewPass> facts) {
-        Map<Integer, ReviewPass> byRound = facts.stream()
-            .collect(Collectors.toMap(ReviewPass::getRoundNo, Function.identity()));
-        List<Integer> intervals = List.of(row.intervalDays1(), row.intervalDays2(), row.intervalDays3(),
-            row.intervalDays4(), row.intervalDays5());
-        List<ReviewRoundStateVO> rounds = new ArrayList<>(intervals.size());
-        LocalDate baseline = row.baseBusinessDate();
-        for (int index = 0; index < intervals.size(); index++) {
-            int round = index + 1;
-            int days = intervals.get(index);
-            LocalDate due = baseline == null ? null : baseline.plusDays(days);
-            ReviewPass passed = byRound.get(round);
-            baseline = passed == null ? null : LocalDate.parse(passed.getCompletionBusinessDate());
-            Long overdue = passed == null && due != null && today.isAfter(due)
-                && row.status() == ReviewSequenceStatus.ACTIVE ? ChronoUnit.DAYS.between(due, today) : null;
-            rounds.add(new ReviewRoundStateVO(round, days, due, overdue, baseline,
-                passed == null ? null : Instant.ofEpochMilli(passed.getConfirmedAt())));
-        }
         Instant voidedAt = row.status() == ReviewSequenceStatus.VOIDED ? Instant.ofEpochMilli(row.updatedAt()) : null;
         return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.baseBusinessDate(),
-            List.copyOf(rounds), voidedAt, List.of());
+            ReviewSequenceConverter.rounds(row, today, facts), voidedAt, List.of());
     }
 }

@@ -278,6 +278,60 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     @Override
+    public Map<Long, ReviewTaskFacts> reviewFacts(Set<Long> taskIds) {
+        if (taskIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Task> records = tasks.selectList(Wrappers.<Task>query()
+            .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
+        AttributionFacts facts = attributionFacts(taskIds);
+        return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            HierarchyRow hierarchy = facts.hierarchy().get(task.id());
+            List<NotSchedulableReason> blockers = new ArrayList<>();
+            if (task.status() != TaskStatus.COMPLETED) {
+                blockers.add(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
+            }
+            if (hierarchy.blockedAncestor()) {
+                blockers.add(NotSchedulableReason.ANCESTOR_PAUSED_OR_CANCELLED);
+            }
+            List<TaskGoalLink> attributions = facts.links(hierarchy);
+            if (!attributions.isEmpty()
+                && attributions.stream().noneMatch(link -> isReviewPath(link, facts.references()))) {
+                blockers.add(NotSchedulableReason.NO_ACTIVE_ATTRIBUTION_PATH);
+            }
+            SchedulabilityVO schedulability = new SchedulabilityVO(blockers.isEmpty()
+                ? SchedulabilityStatus.REVIEW_SCHEDULABLE : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
+            return new ReviewTaskFacts(ref(RefTargetType.TASK, task.id(), task.name()), task.executionScope(),
+                task.completionCriteria(), schedulability);
+        }));
+    }
+
+    private static boolean isReviewPath(TaskGoalLink link, References refs) {
+        GoalRow goal = refs.goals().get(link.goalId());
+        boolean usableGoal = goal != null
+            && (goal.status() == Goal.Status.ACTIVE || goal.status() == Goal.Status.COMPLETED);
+        if (!usableGoal || !isReviewPhase(link.phaseId(), refs)) {
+            return false;
+        }
+        if (link.milestoneId() == null) {
+            return true;
+        }
+        MilestoneRow milestone = refs.milestones().get(link.milestoneId());
+        return milestone != null
+            && (milestone.status() == Milestone.Status.NOT_ACHIEVED || milestone.status() == Milestone.Status.ACHIEVED)
+            && isReviewPhase(milestone.phaseId(), refs);
+    }
+
+    private static boolean isReviewPhase(Long phaseId, References refs) {
+        if (phaseId == null) {
+            return true;
+        }
+        PhaseRow phase = refs.phases().get(phaseId);
+        return phase != null
+            && (phase.status() == Phase.Status.IN_PROGRESS || phase.status() == Phase.Status.COMPLETED);
+    }
+
+    @Override
     public boolean referencesExist(Set<Long> taskIds) {
         return taskIds.isEmpty() || tasks.countReferences(taskIds.toString()) == taskIds.size();
     }

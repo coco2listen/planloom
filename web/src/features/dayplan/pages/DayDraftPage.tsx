@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useDueReviewRounds } from '../../repetition/api/repetition';
 import { useState } from 'react';
 import * as api from '../api/dayplan';
 import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
@@ -31,6 +32,7 @@ const fieldLabels: Record<DraftItemField, string> = {
 export function DayDraftPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
   const draftRead = api.useGetDraft(date);
+  const dueRounds = useDueReviewRounds(date, !!draftRead.data);
   const [showHistory, setShowHistory] = useState(false);
   const history = api.useListDraftRevisions(date, showHistory || draftRead.data === null);
   const navigate = useNavigate();
@@ -217,6 +219,24 @@ export function DayDraftPage({ date }: { date: string }) {
             : !publishHint && <p className="muted">没有冲突</p>}
           {publishBlock === 'SCHEDULE_NOT_CONFIGURED' && !taskDraft && <Link className="day-link" to="/schedule">前往作息配置</Link>}
         </section>
+        {dueRounds.isError && <section className="panel stack">
+          <h2>到期复习</h2>
+          <p role="alert">{errorMessage(dueRounds.error)}</p>
+          <button type="button" className="button-secondary" onClick={() => void dueRounds.refetch()}>重新读取</button>
+        </section>}
+        {dueRounds.data && dueRounds.data.items.length > 0 && <section className="panel stack">
+          <h2>到期复习</h2>
+          <ul className="draft-due-rounds">
+            {dueRounds.data.items.map((round) => <li key={round.reviewSequenceId}>
+              <Link to="/tasks/$taskId" params={{ taskId: round.task.id }}>{round.task.name}</Link>
+              <small>第 {round.round} 轮 · {monthDay(round.dueDate)}到期
+                {round.overdueDays != null && ` · 逾期 ${round.overdueDays} 天`}</small>
+              {round.reviewSchedulable.result === 'NOT_SCHEDULABLE' && <small>
+                不可排程（{round.reviewSchedulable.reasons.map(reason => notSchedulableReasons[reason]).join('、')}）
+              </small>}
+            </li>)}
+          </ul>
+        </section>}
         {draft.aiRationale && <section className="panel stack">
           <h2>AI 取舍理由</h2>
           {draft.aiRationale.summary && <p>{draft.aiRationale.summary}</p>}
