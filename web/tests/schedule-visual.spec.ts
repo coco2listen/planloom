@@ -240,7 +240,12 @@ test('作息变体使用实际编辑状态输出正式双视口差异', async ({
   await record('配置历史');
   await page.keyboard.press('Escape');
   await historyDialog.waitFor({ state: 'hidden' });
-  const focusReturned = await history.evaluate((node) => node === document.activeElement);
+  const focusReturned = await history.evaluate(async (node) => {
+    // Radix 在关闭后的任务中归还焦点，弹窗已隐藏时该任务可能尚未运行。
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return node === document.activeElement;
+  });
 
   await page.getByRole('button', { name: '编辑周模板' }).click();
   const week = page.getByRole('dialog', { name: '编辑周模板' });
