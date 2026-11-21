@@ -29,6 +29,6 @@
   },
   {
     "state": "snapshot-unconfirmed",
-    "dialog": "- dialog \"已永久删除计划外活动「排查本地 MySQL 连接问题」\":\n  - heading \"已永久删除计划外活动「排查本地 MySQL 连接问题」\" [level=2]\n  - paragraph: 删除成功，快照清理结果尚未确认：暂时无法读取快照状态。\n  - paragraph: 旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果。若有残留，可重新生成或手动删除。\n  - link \"前往设置\":\n    - /url: /settings\n  - button \"知道了\"\n  - button \"关闭\""
+    "dialog": "- dialog \"已永久删除计划外活动「排查本地 MySQL 连接问题」\":\n  - heading \"已永久删除计划外活动「排查本地 MySQL 连接问题」\" [level=2]\n  - paragraph: 删除成功，快照清理结果尚未确认：暂时无法读取快照状态。\n  - paragraph: 旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果。若有残留，可重新生成或手动删除。\n  - link \"前往设置\":\n    - /url: /settings?category=data-snapshot\n  - button \"知道了\"\n  - button \"关闭\""
   }
 ]

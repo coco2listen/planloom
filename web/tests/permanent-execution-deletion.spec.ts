@@ -277,6 +277,14 @@ async function observeDialog(info: TestInfo, dialog: Locator, board: string, wid
   return dialogEvidence(info, board, width, first, repeat);
 }
 
+async function confirmationContent(dialog: Locator) {
+  return {
+    facts: await dialog.locator('.day-delete-fact').innerText(),
+    impact: await dialog.locator('fieldset > .muted').innerText(),
+    footer: await dialog.locator('footer > span').innerText(),
+  };
+}
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
   test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }, info) => {
     const businessDate = '2026-11-16'
@@ -300,10 +308,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     await segmentDelete.click()
     const confirmation = page.getByRole('dialog', { name: '永久删除执行时段？' })
     const visual = [await observeDialog(info, confirmation, 's5-delete-segment-confirm', viewport.width)]
+    const segmentConfirmation = await confirmationContent(confirmation)
     await confirmation.getByRole('button', { name: '取消', exact: true }).click()
     const cancellation = await data('GET', '/days/' + businessDate)
     expect(JSON.stringify({
       segmentsAfterCancel: cancellation.items[0].execution.segments.length,
+      confirmation: segmentConfirmation,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     }, null, 2) + '\n').toMatchSnapshot('s5-delete-layout-' + viewport.width + '.json')
 
@@ -363,6 +373,7 @@ test('复盘从已作废的快捷反馈、计划外活动备注进入确认并�
   const feedbackConfirm = page.getByRole('dialog', { name: '永久删除快捷反馈「暂时不想做」？' })
   const width = page.viewportSize()!.width
   const visual = [await observeDialog(info, feedbackConfirm, 's5-delete-feedback-confirm', width)]
+  const feedbackContent = await confirmationContent(feedbackConfirm)
   await feedbackConfirm.getByRole('button', { name: '永久删除' }).click()
   await page.getByText('已永久删除快捷反馈「暂时不想做」', { exact: true }).waitFor()
 
@@ -371,11 +382,13 @@ test('复盘从已作废的快捷反馈、计划外活动备注进入确认并�
   await sidebar.getByRole('button', { name: '永久删除', exact: true }).click()
   const noteConfirm = page.getByRole('dialog', { name: '永久删除备注？' })
   visual.push(await observeDialog(info, noteConfirm, 's5-delete-activity-note-confirm', width))
+  const noteContent = await confirmationContent(noteConfirm)
   await noteConfirm.getByRole('button', { name: '永久删除' }).click()
   await page.getByText('已永久删除备注', { exact: true }).waitFor()
   const day = await data('GET', '/days/' + date + '/review')
   expect(JSON.stringify({
     remaining: [day.items[0].item.execution.quickFeedback.length, day.unplannedActivities[0].note ?? null],
+    feedback: feedbackContent, note: noteContent,
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-review-browser.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
