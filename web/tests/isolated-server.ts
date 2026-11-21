@@ -6,6 +6,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { test as base } from '@playwright/test'
 import type { HealthVO } from '../src/features/settings/types/health'
@@ -26,6 +27,7 @@ type Service = {
   readWorkspace: () => Promise<PlanningSpaceVO>
   withoutDatabase: <T>(action: () => Promise<T>) => Promise<T>
   stopProcess: () => Promise<void>
+  restartInitialized: () => Promise<void>
   restartUninitialized: (instant?: string) => Promise<void>
   restartForSchemaUpgrade: () => Promise<void>
 }
@@ -50,10 +52,16 @@ async function stop(child: ChildProcess) {
   }
 }
 
-export const test = base.extend<{ service: Service; initialClock: string; debugSetup: boolean }>({
+export const test = base.extend<{
+  service: Service;
+  initialClock: string;
+  debugSetup: boolean;
+  faultAtomicSnapshot: boolean;
+}>({
+  faultAtomicSnapshot: [false, { option: true }],
   debugSetup: [false, { option: true }],
   initialClock: ['2026-11-19T04:00:00Z', { option: true }],
-  service: async ({ request, initialClock, debugSetup }, use, info) => {
+  service: async ({ request, initialClock, debugSetup, faultAtomicSnapshot }, use, info) => {
     const jar = process.env.PLANLOOM_TEST_JAR
     if (!jar || !(await stat(resolve(jar))).isFile()) {
       throw new Error('请将 PLANLOOM_TEST_JAR 指向打包后的服务 JAR')
@@ -99,8 +107,13 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
       }
       const health = () => read<HealthVO>('/api/health')
       const children: ChildProcess[] = []
+      const nativeFault = faultAtomicSnapshot ? resolve(directory, 'snapshot-atomic-fault.dylib') : undefined
+      if (nativeFault) {
+        const source = fileURLToPath(new URL('../../server/src/test/runtime/snapshot-atomic-fault.c', import.meta.url))
+        await promisify(execFile)('/usr/bin/clang', ['-dynamiclib', source, '-o', nativeFault])
+      }
 
-      async function launch(appHome: string, debug?: number, serviceJar = jarPath) {
+      async function launch(appHome: string, debug?: number, serviceJar = jarPath, initialized = false) {
         const descriptor = openSync(log, 'a', 0o600)
         let child: ChildProcess
         try {
@@ -113,7 +126,14 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
             '-jar', serviceJar,
             '--spring.profiles.active=test',
           ], {
-            env: { ...process.env, HOME: directory, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: claudeHome, PLANLOOM_HOME: appHome },
+            env: {
+              ...process.env,
+              HOME: directory, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: claudeHome, PLANLOOM_HOME: appHome,
+              ...(nativeFault ? {
+                DYLD_INSERT_LIBRARIES: nativeFault,
+                PLANLOOM_TEST_ATOMIC_FAILURE_FILE: resolve(home, 'refuse-snapshot-rename'),
+              } : {}),
+            },
             stdio: ['ignore', descriptor, descriptor],
           })
           children.push(child)
@@ -127,7 +147,7 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
           if (child.exitCode !== null || child.signalCode !== null) throw new Error('服务在通过健康检查前退出')
           const status = await health().catch(() => undefined)
           if (status) {
-            if (status.service !== 'planloom' || status.pid !== child.pid || status.initialized) {
+            if (status.service !== 'planloom' || status.pid !== child.pid || status.initialized !== initialized) {
               throw new Error('环回端口上的服务身份或初始化状态与本次隔离实例不符')
             }
             return child
@@ -147,6 +167,10 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
             await exited
           }, setClock,
           stopProcess: () => stop(child),
+          restartInitialized: async () => {
+            await stop(child)
+            child = await launch(home, debugPort, jarPath, true)
+          },
           restartUninitialized: async (instant = initialClock) => {
             await stop(child)
             const empty = await mkdir(resolve(directory, 'app-uninitialized'), { recursive: true })

@@ -202,8 +202,9 @@ final class SnapshotDocument {
     private static String duration(long seconds) {
         long hours = seconds / 3600;
         long minutes = seconds % 3600 / 60;
-        if (hours == 0)
+        if (hours == 0) {
             return minutes == 0 && seconds > 0 ? seconds + " 秒" : minutes + " 分钟";
+        }
         return hours + " 小时" + (minutes > 0 ? " " + minutes + " 分" : "");
     }
 
@@ -215,10 +216,12 @@ final class SnapshotDocument {
 
     private static List<String> feedback(String position, String issue, DispositionVO disposition) {
         List<String> values = new ArrayList<>();
-        if (position != null)
+        if (position != null) {
             values.add("位置「" + position + "」");
-        if (issue != null)
+        }
+        if (issue != null) {
             values.add("问题「" + issue + "」");
+        }
         if (disposition != null) {
             String label = switch (disposition.kind()) {
                 case CONTINUE -> "继续";
