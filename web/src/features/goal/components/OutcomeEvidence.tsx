@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, Info, X } from 'lucide-react';
+import { Circle, CircleCheck, Info, Pencil, X } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -7,6 +7,7 @@ import { Input } from '../../../components/ui/input';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useListTasks } from '../../task/api/tasks';
 import { useOutcomeEvidence } from '../api/outcome-evidence';
+import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
 import type { EvidenceSummary, Milestone, OutcomeCondition } from '../types/goal';
 
 type Evidence = NonNullable<OutcomeCondition['evidence']>;
@@ -118,7 +119,9 @@ function EvidenceEditor({ condition, trigger }: { condition: OutcomeCondition; t
   }
 
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild><button ref={trigger} className="goal-evidence-link" type="button">{label}</button></DialogTrigger>
+    <DialogTrigger asChild><button ref={trigger} className={evidence ? "goal-evidence-icon" : "goal-evidence-link"} type="button" aria-label={label}>
+      {evidence ? <Pencil size={16} aria-hidden="true" /> : label}
+    </button></DialogTrigger>
     <DialogContent className="goal-evidence-dialog goal-evidence-editor" showCloseButton={false} aria-describedby={undefined}>
       <EvidenceTitle disabled={busy}>{label}</EvidenceTitle>
       <form className="goal-evidence-form" onSubmit={save}>
@@ -187,29 +190,28 @@ function WithdrawEvidence({ condition, evidence, milestone, editor }: { conditio
   </EvidenceConfirmation>;
 }
 
-export function MilestoneEvidenceActions({ milestone }: { milestone: Milestone }) {
+export function MilestoneEvidenceActions({ milestone, menu }: { milestone: Milestone; menu?: GoalMenuDialog }) {
   const api = useOutcomeEvidence();
   const undo = milestone.allowedActions.includes('UNDO_ACHIEVEMENT');
   const allowed = milestone.allowedActions.includes('ACHIEVE') || undo;
   const missing = milestone.blockedActions.find(item => item.action === 'ACHIEVE' && item.reason === 'EVIDENCE_MISSING');
   if (!allowed && !missing) return null;
   if (missing) return <div className="goal-evidence-actions"><Button disabled>确认达成</Button>
-    <small className="goal-evidence-warning">{missing.missingCount} 条成果条件缺少证明</small></div>;
+    <small className="goal-evidence-warning"><Info size={14} aria-hidden="true" />{missing.missingCount} 条成果条件缺少证明</small></div>;
   const action = undo ? '纠正达成' : '确认达成';
-  return <div className="goal-evidence-actions">
-    <EvidenceConfirmation trigger={action} title={`${action}「${milestone.name}」？`} action={action}
-      baseVersion={milestone.version} primary
+  const confirmation = <EvidenceConfirmation trigger={action} title={`${action}「${milestone.name}」？`} action={action}
+      baseVersion={milestone.version} primary menu={menu}
       write={(version, headers) => api.achievement(milestone.milestoneId, version, undo ? 'undo-achievement' : 'achieve', headers)}>
       {undo ? <p>里程碑将回到未达成，已记录的成果证明和阶段历史会保留。</p>
         : milestone.conditions.length > 0
           ? <ul className="goal-evidence-acceptance">{milestone.conditions.map(condition =>
             <li key={condition.conditionId}><CircleCheck size={16} aria-hidden="true" />{condition.content}</li>)}</ul>
           : <p>请核对里程碑成果后确认。</p>}
-    </EvidenceConfirmation>
-  </div>;
+    </EvidenceConfirmation>;
+  return menu ? confirmation : <div className="goal-evidence-actions">{confirmation}</div>;
 }
 
-function EvidenceConfirmation({ trigger, title, action, warning = false, primary = false, baseVersion, write, children, fallback, footerNote }: {
+function EvidenceConfirmation({ trigger, title, action, warning = false, primary = false, baseVersion, write, children, fallback, footerNote, menu }: {
   trigger: string;
   title: string;
   action: string;
@@ -220,6 +222,7 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
   children: ReactNode;
   fallback?: RefObject<HTMLButtonElement | null>;
   footerNote?: string;
+  menu?: GoalMenuDialog;
 }) {
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(baseVersion);
@@ -236,6 +239,7 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
       saved.current = false;
       setVersion(baseVersion);
     } else {
+      menu?.close();
       key.clear();
     }
   }
@@ -247,6 +251,7 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
       await write(version, key.headers({ title, version }).headers);
       saved.current = true;
       setOpen(false);
+      menu?.close();
       key.clear();
       await api.refresh();
     } catch (error) {
@@ -255,14 +260,16 @@ function EvidenceConfirmation({ trigger, title, action, warning = false, primary
       setBusy(false);
     }
   }
+  useGoalMenuDialog(menu, () => toggle(true));
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild>{primary ? <Button type="button" variant={action === '纠正达成' ? 'outline' : 'default'}>{trigger}</Button>
-      : <button className="goal-evidence-link" type="button">{trigger}</button>}</DialogTrigger>
+    {!menu && <DialogTrigger asChild>{primary ? <Button type="button" variant={action === '纠正达成' ? 'outline' : 'default'}>{trigger}</Button>
+      : <button className="goal-evidence-link" type="button">{trigger}</button>}</DialogTrigger>}
     <DialogContent className="goal-evidence-dialog goal-evidence-confirm" data-withdraw={warning || undefined} showCloseButton={false}
       onCloseAutoFocus={event => {
-        if (fallback && saved.current) {
+        const target = menu?.trigger ?? (saved.current ? fallback : undefined);
+        if (target) {
           event.preventDefault();
-          fallback.current?.focus({ preventScroll: true });
+          target.current?.focus({ preventScroll: true });
         }
       }}>
       <EvidenceTitle disabled={busy}>{title}</EvidenceTitle>

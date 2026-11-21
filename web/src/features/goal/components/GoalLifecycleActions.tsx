@@ -7,20 +7,35 @@ import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useGoalLifecycle } from '../api/lifecycle';
 import type { Reference } from '../types/goal';
+import { useGoalMenuDialog, type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
 import { lifecycleActions, type ArchiveAction, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
 
 type Props = { goalId: string; target: LifecycleTarget; allowed: readonly string[] };
+const actions = ['PAUSE', 'RESUME', 'CANCEL', 'ARCHIVE', 'UNARCHIVE'] as const;
+
+function actionVerb(action: LifecycleAction | ArchiveAction) {
+  return action === 'ARCHIVE' ? '归档' : action === 'UNARCHIVE' ? '取消归档' : lifecycleActions[action];
+}
+
+export function goalLifecycleMenuEntries({ goalId, target, allowed }: Props): GoalMenuEntry[] {
+  const object = target.kind === 'goal' ? '目标' : '里程碑';
+  return actions.filter(action => allowed.includes(action)).map(action => ({
+    id: action, label: action === 'UNARCHIVE' ? '取消归档' : actionVerb(action) + object,
+    render: menu => <LifecycleActionButton goalId={goalId} target={target} action={action} menu={menu} />,
+  }));
+}
+
 type Preview = { data: LifecycleImpact; version: number };
 
 export function GoalLifecycleActions({ goalId, target, allowed }: Props) {
-  const available = (['PAUSE', 'RESUME', 'CANCEL', 'ARCHIVE', 'UNARCHIVE'] as const).filter(action => allowed.includes(action));
+  const available = actions.filter(action => allowed.includes(action));
   if (available.length === 0) return null;
   return <div className="goal-lifecycle-controls">
     {available.map(action => <LifecycleActionButton key={action} goalId={goalId} target={target} action={action} />)}
   </div>;
 }
 
-function LifecycleActionButton({ goalId, target, action }: Omit<Props, 'allowed'> & { action: LifecycleAction | ArchiveAction }) {
+function LifecycleActionButton({ goalId, target, action, menu }: Omit<Props, 'allowed'> & { action: LifecycleAction | ArchiveAction; menu?: GoalMenuDialog }) {
   const api = useGoalLifecycle(goalId);
   const idempotency = useIdempotencyKey();
   const [open, setOpen] = useState(false);
@@ -30,7 +45,7 @@ function LifecycleActionButton({ goalId, target, action }: Omit<Props, 'allowed'
   const [outdated, setOutdated] = useState(false);
   const [error, setError] = useState<unknown>();
   const archive = action === 'ARCHIVE' || action === 'UNARCHIVE';
-  const verb = action === 'ARCHIVE' ? '归档' : action === 'UNARCHIVE' ? '取消归档' : lifecycleActions[action];
+  const verb = actionVerb(action);
   const object = target.kind === 'goal' ? '目标' : '里程碑';
   const name = preview && ('goal' in preview.data ? preview.data.goal.name : preview.data.milestone.name) || target.name;
 
@@ -66,6 +81,7 @@ function LifecycleActionButton({ goalId, target, action }: Omit<Props, 'allowed'
     try {
       await api.apply(target, action, version, idempotency.headers({ action, version, basis }).headers, basis);
       setOpen(false);
+      menu?.close();
       idempotency.clear();
     } catch (failure) {
       if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
@@ -87,19 +103,26 @@ function LifecycleActionButton({ goalId, target, action }: Omit<Props, 'allowed'
       setError(undefined);
       void prepare();
     } else {
+      menu?.close();
       setPreview(undefined);
       idempotency.clear();
     }
   }
 
+  useGoalMenuDialog(menu, () => onToggle(true));
   return <Dialog open={open} onOpenChange={onToggle}>
-    <DialogTrigger asChild>
+    {!menu && <DialogTrigger asChild>
       <Button type="button" data-action={action.toLowerCase()} variant={action === 'CANCEL' ? 'destructive' : action === 'PAUSE' ? 'ghost' : 'outline'}
         aria-label={target.kind === 'milestone' ? `${verb}${object}「${target.name}」` : undefined}>
         {action === 'UNARCHIVE' ? verb : verb + object}
       </Button>
-    </DialogTrigger>
-    <DialogContent className="goal-lifecycle-dialog" showCloseButton={false}>
+    </DialogTrigger>}
+    <DialogContent className="goal-lifecycle-dialog" showCloseButton={false} onCloseAutoFocus={event => {
+      if (menu) {
+        event.preventDefault();
+        menu.trigger.current?.focus({ preventScroll: true });
+      }
+    }}>
       <div className="goal-lifecycle-dialog-heading">
         <DialogTitle>{verb}{object}「{name}」？</DialogTitle>
         <DialogClose className="list-plain-button" aria-label="关闭" disabled={busy || refreshing}><X size={16} aria-hidden /></DialogClose>
