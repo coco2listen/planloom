@@ -14,6 +14,7 @@ import com.planloom.audit.model.enums.HistoryEntityType;
 import com.planloom.audit.model.enums.HistoryField;
 import com.planloom.audit.model.enums.HistoryOperationType;
 import com.planloom.audit.model.vo.HistoryEntryVO;
+import com.planloom.audit.model.vo.HistoryEntryVO.ContentVersion;
 import com.planloom.audit.model.vo.HistoryEntryVO.Deletion;
 import com.planloom.audit.model.vo.HistoryEntryVO.HistoryChangeVO;
 import com.planloom.audit.model.vo.HistoryEntryVO.HistoryProposalVO;
@@ -35,6 +36,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -147,8 +149,10 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             ? mapper.ownedDeletions(scope.type(), scope.id(), ids).stream()
                 .collect(Collectors.groupingBy(DeletionRow::operationId))
             : Map.of();
+        Long currentContent = scope.type() == RefTargetType.RULE && revisions.stream().anyMatch(
+            EntityHistoryServiceImpl::changesRuleContent) ? mapper.ruleContentOperation(scope.id(), OPERATIONS) : null;
         Entries data = new Entries(revisions.stream().collect(Collectors.groupingBy(RevisionRow::operationId)),
-            proposals, applied, deletions, resolve(scope, revisions, proposals, deletions));
+            proposals, applied, deletions, resolve(scope, revisions, proposals, deletions), currentContent);
         return operations.stream().map(operation -> entry(scope, data, operation)).toList();
     }
 
@@ -166,9 +170,21 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             : revisions.stream().sorted(Comparator.comparing((RevisionRow row) -> row.entityType().name())
                 .thenComparingLong(RevisionRow::entityId).thenComparing(row -> HistoryField.stored(row.field())))
                 .map(row -> change(row, data.references())).toList();
+        ContentVersion version = null;
+        if (scope.type() == RefTargetType.RULE && proposed == null
+            && revisions.stream().anyMatch(EntityHistoryServiceImpl::changesRuleContent)) {
+            version =
+                Objects.equals(id, data.currentRuleContent()) ? ContentVersion.CURRENT : ContentVersion.SUPERSEDED;
+        }
         return new HistoryEntryVO(Long.toString(id), Instant.ofEpochMilli(operation.occurredAt()), operation.channel(),
             operation.clientLabel(), operation.operationType(), data.references().get(subject), changes, via(executed),
-            proposal(proposed), deletion == null ? null : Deletion.PERMANENT, null);
+            proposal(proposed), deletion == null ? null : Deletion.PERMANENT, version);
+    }
+
+    private static boolean changesRuleContent(RevisionRow row) {
+        HistoryField field = HistoryField.stored(row.field());
+        return row.entityType() == RefTargetType.RULE && (field == HistoryField.BODY || field == HistoryField.SCOPE)
+            && !Objects.equals(row.oldValue(), row.newValue());
     }
 
     private HistoryChangeVO change(RevisionRow row, References names) {
@@ -200,7 +216,7 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         Map<Long, EvidenceRow> evidence = evidenceIds.isEmpty() ? Map.of()
             : mapper.evidence(List.copyOf(evidenceIds)).stream()
                 .collect(Collectors.toMap(EvidenceRow::id, Function.identity()));
-        evidence.values().stream().map(EvidenceRow::taskId).filter(java.util.Objects::nonNull)
+        evidence.values().stream().map(EvidenceRow::taskId).filter(Objects::nonNull)
             .forEach(id -> collect.apply(RefTargetType.TASK, id));
         List<ScopeEntry> refs = keys.entrySet().stream()
             .map(entry -> new ScopeEntry(entry.getKey(), List.copyOf(entry.getValue()))).toList();
@@ -368,7 +384,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     }
 
     private record Entries(Map<Long, List<RevisionRow>> revisions, Map<Long, ProposalRow> proposals,
-        Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, References references) {
+        Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, References references,
+        Long currentRuleContent) {
     }
 
     private record Key(RefTargetType type, long id) {
