@@ -248,6 +248,9 @@ public class PendingChangeService {
     private PendingChange require(long id) {
         PendingChange change = mapper.find(id);
         if (change == null) {
+            if (audit.deleted(RESOURCE, id)) {
+                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");
+            }
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到待确认变更");
         }
         return change;

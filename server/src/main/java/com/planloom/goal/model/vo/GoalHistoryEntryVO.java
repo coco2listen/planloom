@@ -18,7 +18,18 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GoalHistoryEntryVO(String operationId, Instant occurredAt, OperationChannel channel,
     String clientLabel, String operationType, PreviewRefVO subject, List<FieldChangeVO> changes,
-    HistoryViaPendingChangeVO viaPendingChange, HistoryProposalVO proposal, Void deletion, Void contentVersion) {
+    HistoryViaPendingChangeVO viaPendingChange, HistoryProposalVO proposal, Deletion deletion, Void contentVersion) {
+    /**
+     * 历史中的删除类型。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public enum Deletion {
+        /** 历史主体已永久删除。 */
+        PERMANENT
+    }
+
     /**
      * 一次操作中的字段修订。
      *

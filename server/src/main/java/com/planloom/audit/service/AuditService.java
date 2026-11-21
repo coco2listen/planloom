@@ -144,4 +144,34 @@ public interface AuditService {
      * @return 带版本前缀的预览依据
      */
     public String previewBasis(String operationId, Object facts);
+
+    /**
+     * 清除被删对象自身的修订并留下无内容元数据。
+     *
+     * @param operation 操作标识
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param goalId 所属目标，若无所属目标则为空
+     * @param now 当前时刻
+     */
+    public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
+
+    /**
+     * 判断记录是否已永久删除。
+     *
+     * @param type 资源类型
+     * @param id 资源标识
+     * @return 是否有实体删除记录
+     */
+    public boolean deleted(String type, long id);
+
+    /**
+     * 读取对象曾以其名义保存的名称。
+     *
+     * @param type 对象类型
+     * @param id 对象标识
+     * @return 对象历史名称
+     */
+    public Set<String> previousNames(String type, long id);
+
 }

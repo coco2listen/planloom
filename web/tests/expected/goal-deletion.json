@@ -1,0 +1,118 @@
+{
+  "stale": [
+    409,
+    "PREVIEW_OUTDATED"
+  ],
+  "blocked": [
+    false,
+    [
+      "DEPENDENCY_REFERENCES"
+    ],
+    [
+      409,
+      "DELETION_BLOCKED"
+    ]
+  ],
+  "phase": [
+    1,
+    [
+      "后继"
+    ],
+    [
+      "先完成旧阶段。"
+    ],
+    [
+      200,
+      "SUCCESS"
+    ],
+    [
+      200,
+      "SUCCESS"
+    ],
+    [
+      410,
+      "RESOURCE_DELETED"
+    ]
+  ],
+  "milestone": [
+    1,
+    [
+      "应删里程碑的安排"
+    ],
+    [
+      200,
+      "SUCCESS"
+    ]
+  ],
+  "detail": [
+    [
+      "后继"
+    ],
+    [
+      "仍归入后继"
+    ]
+  ],
+  "decisionIdReturned": "string",
+  "storage": {
+    "deleted": [
+      {
+        "entity_type": "MILESTONE",
+        "field_name": null,
+        "owner_entity_type": "GOAL"
+      },
+      {
+        "entity_type": "OUTCOME_CONDITION",
+        "field_name": null,
+        "owner_entity_type": null
+      },
+      {
+        "entity_type": "OUTCOME_CONDITION",
+        "field_name": null,
+        "owner_entity_type": null
+      },
+      {
+        "entity_type": "PHASE",
+        "field_name": null,
+        "owner_entity_type": "GOAL"
+      }
+    ],
+    "revisions": [],
+    "route": [
+      {
+        "n": 0
+      }
+    ],
+    "links": [
+      {
+        "n": 0
+      }
+    ],
+    "decision": [
+      {
+        "question": "应删里程碑的安排",
+        "conclusion": "先完成旧阶段。",
+        "version": 2
+      }
+    ],
+    "audit": [
+      {
+        "operation_type": "DELETE_MILESTONE",
+        "entity_type": "DECISION",
+        "field_name": "links",
+        "n": 1
+      },
+      {
+        "operation_type": "DELETE_PHASE",
+        "entity_type": "DECISION",
+        "field_name": "links",
+        "n": 1
+      },
+      {
+        "operation_type": "DELETE_PHASE",
+        "entity_type": "GOAL",
+        "field_name": "route",
+        "n": 1
+      }
+    ]
+  }
+}

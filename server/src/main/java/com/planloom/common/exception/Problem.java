@@ -39,6 +39,7 @@ public final class Problem {
     private List<FieldError> lockedFields;
     private List<FieldError> routeChangeFields;
     private List<PreviewRefVO> missingConditions;
+    private List<DeletionBlockerVO> deletionBlockers;
     private String goalStatus;
     private String currentStatus;
     private String existingPendingChangeId;

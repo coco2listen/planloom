@@ -372,6 +372,12 @@
       SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
         p.target_type, p.target_id, NULL, NULL, NULL, p.id, p.change_type, p.status, p.resolved_at, NULL, NULL, NULL
       FROM relevant_changes p JOIN operation_record o ON o.id = p.proposed_operation_id
+      UNION ALL
+      SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
+        d.entity_type, d.entity_id, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+      FROM deletion_record d JOIN operation_record o ON o.id = d.operation_id
+      WHERE d.owner_entity_type = 'GOAL' AND d.owner_entity_id = #{goalId} AND d.field_name IS NULL
+        AND d.entity_type IN ('PHASE', 'MILESTONE')
     ), ranked AS (
       SELECT *, dense_rank() OVER (ORDER BY occurred_at DESC, id DESC) AS position FROM history_rows
     )

@@ -7,6 +7,7 @@ import com.planloom.decision.model.enums.DecisionStatus;
 import com.planloom.decision.model.enums.LinkTargetType;
 import com.planloom.decision.model.vo.DecisionListVO;
 import com.planloom.decision.model.vo.DecisionVO;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -44,4 +45,24 @@ public interface DecisionService {
      * @return 写入状态及当前决策
      */
     public Replay<DecisionVO> update(long id, UpdateDecisionDTO input, String key);
+
+    /**
+     * 预览会因对象删除而解除关联的决策。
+     *
+     * @param type 待删除的对象类型
+     * @param id 待删除的对象标识
+     * @return 需要移除关联的决策标识
+     */
+    public List<Long> linkedDecisions(LinkTargetType type, long id);
+
+    /**
+     * 解除决策关联并为受影响决策记录字段修订。
+     *
+     * @param type 待删除的对象类型
+     * @param id 待删除的对象标识
+     * @param operation 本次删除的审计操作
+     * @param now 操作时刻
+     */
+    public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now);
+
 }

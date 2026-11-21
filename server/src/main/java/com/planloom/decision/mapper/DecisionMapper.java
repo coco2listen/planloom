@@ -117,4 +117,14 @@ public interface DecisionMapper extends BaseMapper<Decision> {
     /** 决策的一条直接依赖及前置决策摘要。 */
     record DependencyRow(long decisionId, long id, String question, DecisionStatus status) {
     }
+
+    /**
+     * 查找链接指向指定对象的决策。
+     *
+     * @param type 待删除的关联类型
+     * @param id 待删除的关联标识
+     * @return 关联的决策标识
+     */
+    List<Long> linkedDecisionIds(@Param("type") LinkTargetType type, @Param("id") long id);
+
 }

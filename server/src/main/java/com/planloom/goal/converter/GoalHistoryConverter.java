@@ -12,6 +12,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.vo.GoalHistoryEntryVO;
 import com.planloom.goal.model.vo.GoalHistoryEntryVO.FieldChangeVO;
+import com.planloom.goal.model.vo.GoalHistoryEntryVO.Deletion;
 import com.planloom.goal.model.vo.GoalHistoryEntryVO.HistoryProposalVO;
 import com.planloom.goal.model.vo.GoalHistoryEntryVO.HistoryViaPendingChangeVO;
 import java.time.Instant;
@@ -68,6 +69,19 @@ public class GoalHistoryConverter {
 
     private GoalHistoryEntryVO operation(PreviewRefVO goal, Map<Long, PreviewRefVO> subjects, List<HistoryRow> rows) {
         HistoryRow first = rows.getFirst();
+        if ("DELETE_PHASE".equals(first.operationType()) || "DELETE_MILESTONE".equals(first.operationType())) {
+            HistoryRow deleted = rows.stream().filter(row -> row.field() == null
+                && ("PHASE".equals(row.entityType()) || "MILESTONE".equals(row.entityType())))
+                .findFirst().orElse(null);
+            if (deleted != null) {
+                PreviewRefVO subject = new PreviewRefVO(RefTargetType.valueOf(deleted.entityType()),
+                    Long.toString(deleted.entityId()), null, true);
+                return new GoalHistoryEntryVO(Long.toString(first.operationId()),
+                    Instant.ofEpochMilli(first.occurredAt()), first.channel(), first.clientLabel(),
+                    first.operationType(),
+                    subject, List.of(), null, null, Deletion.PERMANENT, null);
+            }
+        }
         RefTargetType type = switch (first.operationType()) {
             case "CREATE_PHASE", "UPDATE_PHASE", "UPDATE_PHASE_INFO" -> RefTargetType.PHASE;
             case "CREATE_MILESTONE", "UPDATE_MILESTONE", "UPDATE_MILESTONE_INFO", "PAUSE_MILESTONE", "RESUME_MILESTONE",
