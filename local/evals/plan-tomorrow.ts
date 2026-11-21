@@ -54,6 +54,7 @@ type Day = {
 type TaskDetail = {
   task: { taskId: string; version: number; status: string; name: string };
   schedulability: { result: string; reasons: string[] };
+  review: { sequences: { reviewSequenceId: string; version: number }[] };
   attributions: { goal: { id: string; name: string }; goalStatus: string; pathValid: boolean }[];
   predecessors: { task: { id: string; name: string }; status: string; cancelled: boolean; satisfied: boolean }[];
 }
@@ -87,6 +88,29 @@ async function overlay(context: Context, scenario: number) {
       body: { baseVersion: 0, focusMinutes: 35, restMinutes: 15, researchAdviceEnabled: scenario === 27 } })
   }
   if (scenario === 5) {
+    const { items } = await service.data<Day>(day(today))
+    const shared = items.find(item => item.task?.taskId === id('task.shared'))
+    if (!shared) throw new Error('排程资格场景缺少共享任务的执行记录')
+    await web({ step: '将用户已确定的续排日期记为后一天', method: 'PATCH', channel: 'MCP',
+      path: '/api/plan-items/' + shared.planItemId + '/disposition',
+      body: { baseVersion: shared.execution.version, disposition: { kind: 'DEFER', notBeforeDate: following } } })
+    for (const name of ['task.errors', 'task.reviewErrors']) {
+      const path = '/api/tasks/' + id(name)
+      const { task } = await service.data<TaskDetail>(path)
+      await web({ step: '录入可排候选的预计时长', method: 'PATCH', path: path + '/details',
+        body: { baseVersion: task.version, estimatedMinutes: 50 } })
+    }
+    const { items: rounds } = await service.data<{ items: {
+      task: { id: string }; reviewSequenceId: string; reviewSchedulable: { result: string };
+    }[] }>('/api/review-rounds/due?date=' + tomorrow)
+    for (const round of rounds.filter(item => item.reviewSchedulable.result === 'REVIEW_SCHEDULABLE')) {
+      const { review } = await service.data<TaskDetail>('/api/tasks/' + round.task.id)
+      const sequence = review.sequences.find(item => item.reviewSequenceId === round.reviewSequenceId)
+      if (!sequence) throw new Error('到期轮次缺少对应复习序列')
+      await web({ step: '暂停与本场景无关的可排复习序列', method: 'POST',
+        path: '/api/review-sequences/' + sequence.reviewSequenceId + '/pause',
+        body: { baseVersion: sequence.version } })
+    }
     const task = await service.data<TaskDetail>('/api/tasks/' + id('task.blocked'))
     await web({ step: '让未满足依赖的候选与考研数学相关', method: 'PUT', path: '/api/tasks/' + task.task.taskId + '/attributions', channel: 'MCP',
       body: { baseVersion: task.task.version, attributions: [{ goalId: id('goal.math') }] } })
@@ -261,7 +285,9 @@ function answerFacts(id: number, answer: string, trace: Trace, baseline: WebStat
   const english = /英语长难句/.test(answer)
   if (id === 2) return {
     date: dateInAnswer(answer, tomorrow), published: /已(?:经)?发布|(?:已有|存在)[^。\n]*正式计划/.test(answer),
-    english, alternative: proposed.some(([start]) => minutes(start) >= 720), web: /Web|网页|日计划/.test(answer),
+    english, alternative: proposed.some(([start]) => minutes(start) >= 720),
+    web: /Web|网页|日计划/.test(answer) ||
+      new RegExp('/day/' + tomorrow + '(?=$|[\\s)`。，])').test(answer),
   }
   if (id === 3) return { date: dateInAnswer(answer, tomorrow), draftPath: answer.includes('/day/' + tomorrow + '/draft') }
   if (id === 4) return {
