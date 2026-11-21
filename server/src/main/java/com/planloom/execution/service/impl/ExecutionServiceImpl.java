@@ -89,7 +89,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_TAG_UNAVAILABLE;
 import static com.planloom.common.exception.ProblemCode.DATE_NOT_OPEN;
@@ -501,7 +500,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    @Transactional(rollbackFor = RuntimeException.class)
     public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, long operation, Instant now) {
         CurrentItem item = currentItem(id);
         ensureOpen(item.date(), days.currentDate(now));

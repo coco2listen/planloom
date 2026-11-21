@@ -23,7 +23,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -50,7 +49,7 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    @Transactional(rollbackFor = RuntimeException.class)
     public long open(long taskId, LocalDate date, Instant now, List<Integer> intervals) {
         long id = ids.nextId(taskId).longValue();
         sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, date, intervals.get(0),
@@ -60,7 +59,7 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    @Transactional(rollbackFor = RuntimeException.class)
     public void voidSequence(long sequenceId, long operation, Instant now) {
         ReviewSequence sequence = sequences.selectById(sequenceId);
         long version = sequence.version() + 1;

@@ -33,7 +33,6 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -84,7 +83,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    @Transactional(rollbackFor = RuntimeException.class)
     public TaskCompletionResultVO completeLinked(long taskId, PreviewedActionDTO input, long operation, Instant now) {
         return applyCompletion(verifyCompletion(taskId, input, now, true), operation, now);
     }
