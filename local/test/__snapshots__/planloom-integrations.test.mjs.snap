@@ -256,8 +256,8 @@ exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
-                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills",
               },
               "expectedCount": 2,
               "installedCount": 2,
@@ -274,8 +274,8 @@ exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
-                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -284,12 +284,12 @@ exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
           },
         ],
         "directory": {
-          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
-          "path": "<sandbox>/项目 ; $ ' & [ ]",
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
         },
         "recordedDirectory": {
-          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
-          "path": "<sandbox>/项目 ; $ ' & [ ]",
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
         },
       },
     },
@@ -344,8 +344,8 @@ exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
-                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills",
               },
               "expectedCount": 2,
               "installedCount": 2,
@@ -362,8 +362,8 @@ exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
-                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -372,16 +372,16 @@ exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
           },
         ],
         "directory": {
-          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
-          "path": "<sandbox>/项目 ; $ ' & [ ]",
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
         },
         "recordedDirectory": {
-          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
-          "path": "<sandbox>/项目 ; $ ' & [ ]",
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
         },
       },
     },
-    "stderr": "请输入项目目录的绝对路径（直接回车使用：<sandbox>/项目 ; $ ' & [ ]）。
+    "stderr": "请输入项目目录的绝对路径（直接回车使用：<sandbox>/项目 ; $ ' & [ ]  ）。
 ",
   },
 }
