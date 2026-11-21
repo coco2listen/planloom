@@ -12,7 +12,12 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/** 在已有目标路线尾部新增未开始阶段。 */
+/**
+ * 在已有目标路线尾部新增未开始阶段。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record CreatePhaseDTO(
@@ -20,8 +25,7 @@ public record CreatePhaseDTO(
     @NotNull @Size(min = 1, max = 200) String name,
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String description,
     List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> predecessorPhaseIds,
-    List<@NotNull @Valid ConditionDTO> exitConditions
-) {
+    List<@NotNull @Valid ConditionDTO> exitConditions) {
     public CreatePhaseDTO {
         predecessorPhaseIds = predecessorPhaseIds == null ? List.of() : predecessorPhaseIds;
         exitConditions = exitConditions == null ? List.of() : exitConditions;

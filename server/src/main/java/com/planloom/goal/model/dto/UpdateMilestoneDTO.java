@@ -12,7 +12,12 @@ import org.openapitools.jackson.nullable.JsonNullable;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/** MCP 修改里程碑属性，延期须按重大操作单独提交。 */
+/**
+ * MCP 修改里程碑属性，延期须按重大操作单独提交。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record UpdateMilestoneDTO(
@@ -22,5 +27,5 @@ public record UpdateMilestoneDTO(
     JsonNullable<LocalDate> expectedDate,
     List<@NotNull @Valid ConditionDTO> conditions,
     @Size(min = 1, max = 2000) String aiNote,
-    @Pattern(regexp = "[0-9]{1,19}") String supersedesPendingChangeId
-) {}
+    @Pattern(regexp = "[0-9]{1,19}") String supersedesPendingChangeId) {
+}

@@ -15,7 +15,12 @@ import java.util.function.Function;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 
-/** 一个实体的待提交字段。仅收集请求中出现的字段，并在写事务内核对和记录修订。 */
+/**
+ * 一个实体的待提交字段。仅收集请求中出现的字段，并在写事务内核对和记录修订。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public final class FieldEdits {
     private final List<Change<?>> changes = new ArrayList<>();
 
@@ -28,11 +33,16 @@ public final class FieldEdits {
     }
 
     public <T> T submitNullable(String field, T before, JsonNullable<T> proposed, Function<T, FieldValue> display) {
+        return submitNullable(field, before, proposed, display, Function.identity());
+    }
+
+    public <T> T submitNullable(String field, T before, JsonNullable<T> proposed, Function<T, FieldValue> display,
+        Function<T, ?> stored) {
         if (proposed == null || !proposed.isPresent()) {
             return before;
         }
         T value = proposed.get();
-        changes.add(new Change<>(field, before, value, display));
+        changes.add(new Change<>(field, before, value, display, stored));
         return value;
     }
 
@@ -60,13 +70,14 @@ public final class FieldEdits {
         }
         if (!conflicts.isEmpty()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "修改字段已有更新",
-                problem -> problem.setVersionConflict(new VersionConflict(current, VersionConflict.OperationEnum.MODIFY, conflicts)));
+                problem -> problem
+                    .setVersionConflict(new VersionConflict(current, VersionConflict.OperationEnum.MODIFY, conflicts)));
         }
     }
 
     public void revise(AuditService audit, long operation, String type, long id, long version) {
-        changes.stream().filter(Change::changed).forEach(change ->
-            audit.revision(operation, type, id, version, change.field(), change.before(), change.after()));
+        changes.stream().filter(Change::changed).forEach(
+            change -> change.revise(audit, operation, type, id, version));
     }
 
     private static FieldValue scalar(Object value) {
@@ -78,7 +89,8 @@ public final class FieldEdits {
             case Boolean flag -> FieldValue.bool(flag);
             case Integer number -> FieldValue.integer(number.longValue());
             case Long number -> FieldValue.integer(number);
-            default -> throw new IllegalArgumentException("Unsupported revision value type " + value.getClass().getName());
+            default ->
+                throw new IllegalArgumentException("Unsupported revision value type " + value.getClass().getName());
         };
     }
 
@@ -87,13 +99,18 @@ public final class FieldEdits {
             problem -> problem.setFieldErrors(List.of(new FieldError(field, message))));
     }
 
-    private record Change<T>(String field, T before, T after, Function<T, FieldValue> display) {
+    private record Change<T>(String field, T before, T after, Function<T, FieldValue> display, Function<T, ?> stored) {
         boolean changed() {
             return !Objects.equals(before, after);
         }
 
         FieldValue displayValue(T value) {
             return value == null ? null : display.apply(value);
+        }
+
+        void revise(AuditService audit, long operation, String type, long id, long version) {
+            audit.revision(operation, type, id, version, field, before == null ? null : stored.apply(before),
+                after == null ? null : stored.apply(after));
         }
 
         VersionConflictField conflict(LastChange source) {

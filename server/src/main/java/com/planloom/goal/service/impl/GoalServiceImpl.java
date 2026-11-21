@@ -218,7 +218,9 @@ public class GoalServiceImpl implements GoalService {
                 .filter(Objects::nonNull).distinct().toList());
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
             milestones, conditions, evidenceTasks, stats(List.of(id), month).get(id),
-            mapper.milestoneTaskCounts(id), mapper.recentHistory(id));
+            mapper.milestoneTaskCounts(id),
+            mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
+                milestones.stream().map(Milestone::id).toList()));
     }
 
     private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {

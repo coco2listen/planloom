@@ -33,7 +33,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 目标路线的普通写入入口。 */
+/**
+ * 目标路线的普通写入入口。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -41,7 +46,8 @@ public class GoalEditController {
     private final GoalEditService edits;
 
     @McpTool("update_goal")
-    @Operation(summary = "修改目标属性", description = "Ordinary goal properties (05 Q12); merges by field against field revisions. The completion criteria of a completed goal are locked. A cancelled goal keeps editable properties (ticket 49 Q23).")
+    @Operation(summary = "修改目标属性",
+        description = "Ordinary goal properties (05 Q12); merges by field against field revisions. The completion criteria of a completed goal are locked. A cancelled goal keeps editable properties (ticket 49 Q23).")
     @PatchMapping("/goals/{goalId}")
     public Result<GoalUpdateResultVO> updateGoal(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
@@ -53,7 +59,8 @@ public class GoalEditController {
     }
 
     @McpTool(value = "create_phase", mcpOnly = true)
-    @Operation(summary = "新增未开始阶段", description = "MCP only. Appends a not-started phase after existing phases without changing existing relations (ticket 49 Q2); checked with recursive CTEs.")
+    @Operation(summary = "新增未开始阶段",
+        description = "MCP only. Appends a not-started phase after existing phases without changing existing relations (ticket 49 Q2); checked with recursive CTEs.")
     @PostMapping("/goals/{goalId}/phases")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<PhaseVO> createPhase(
@@ -65,7 +72,8 @@ public class GoalEditController {
     }
 
     @McpTool(value = "update_phase", mcpOnly = true)
-    @Operation(summary = "修改阶段（普通部分）", description = "MCP only. Name, description and the exit conditions of a not-started phase. Major parts are refused as a whole with 422 ROUTE_CHANGE_REQUIRED (ticket 49 Q6).")
+    @Operation(summary = "修改阶段（普通部分）",
+        description = "MCP only. Name, description and the exit conditions of a not-started phase. Major parts are refused as a whole with 422 ROUTE_CHANGE_REQUIRED (ticket 49 Q6).")
     @PatchMapping("/phases/{phaseId}")
     public Result<PhaseVO> updatePhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
@@ -98,7 +106,8 @@ public class GoalEditController {
     }
 
     @McpTool(value = "update_milestone", mcpOnly = true)
-    @Operation(summary = "修改里程碑（含预计时间）", description = "MCP only. Advancing or first setting the expected date applies (200); postponing or clearing it creates a MILESTONE_POSTPONE pending change (202) and must be the only business field (ticket 49 Q17). Condition edits are allowed only while the milestone phase has not started; other major parts are 422 ROUTE_CHANGE_REQUIRED.")
+    @Operation(summary = "修改里程碑（含预计时间）",
+        description = "MCP only. Advancing or first setting the expected date applies (200); postponing or clearing it creates a MILESTONE_POSTPONE pending change (202) and must be the only business field (ticket 49 Q17). Condition edits are allowed only while the milestone phase has not started; other major parts are 422 ROUTE_CHANGE_REQUIRED.")
     @PatchMapping("/milestones/{milestoneId}")
     public Result<MilestoneVO> updateMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,

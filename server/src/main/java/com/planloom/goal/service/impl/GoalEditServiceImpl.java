@@ -51,7 +51,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-/** 普通写入在同一事务内核对版本、写入字段与记录修订。 */
+/**
+ * 普通写入在同一事务内核对版本、写入字段与记录修订。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Service
 @RequiredArgsConstructor
 public class GoalEditServiceImpl implements GoalEditService {
@@ -62,6 +67,13 @@ public class GoalEditServiceImpl implements GoalEditService {
     private static final String PHASE = "PHASE";
     private static final String MILESTONE = "MILESTONE";
     private static final String OUTCOME_CONDITION = "OUTCOME_CONDITION";
+
+    private static final String COMPLETION_CRITERIA = "completionCriteria";
+    private static final String DEADLINE_DATE = "deadlineDate";
+    private static final String PRIORITY = "priority";
+    private static final String EXIT_CONDITIONS = "exitConditions";
+    private static final String CONDITIONS = "conditions";
+    private static final String EXPECTED_DATE = "expectedDate";
 
     private final AuditService audit;
     private final GoalMapper mapper;
@@ -74,7 +86,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     private final ObjectMapper json;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public GoalUpdateResultVO updateGoal(long goalId, UpdateGoalDTO input, String key, boolean mcp) {
         AuditService.Replay<GoalUpdateResultVO> replay = audit.replay(key, UPDATE_GOAL, mcp, input, goalId,
             record -> goalResult(requireGoal(record.resourceId()), mcp, mapper.hasGoalImpact(record.operationId())));
@@ -89,15 +101,15 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.submitNullable("description", current.description(), input.description()),
             edits.submitNullable("currentLevel", current.currentLevel(), input.currentLevel()),
             edits.submitNullable("expectedOutcome", current.expectedOutcome(), input.expectedOutcome()),
-            edits.submitNullable("completionCriteria", current.completionCriteria(), input.completionCriteria()),
-            edits.submitNullable("deadlineDate", current.deadlineDate(), input.deadlineDate()),
+            edits.submitNullable(COMPLETION_CRITERIA, current.completionCriteria(), input.completionCriteria()),
+            edits.submitNullable(DEADLINE_DATE, current.deadlineDate(), input.deadlineDate()),
             edits.submitNullable("resourceLimits", current.resourceLimits(), input.resourceLimits()),
-            edits.submit("priority", current.priority(), input.priority()),
+            edits.submit(PRIORITY, current.priority(), input.priority()),
             current.status(), current.archivedAt(), current.version() + 1, current.createdAt(), now.toEpochMilli());
         edits.check(audit, GOAL, goalId, current.version(), input.baseVersion());
-        if (current.status() == Goal.Status.COMPLETED && edits.changed("completionCriteria")) {
+        if (current.status() == Goal.Status.COMPLETED && edits.changed(COMPLETION_CRITERIA)) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "已完成目标的完成标准已锁定",
-                problem -> problem.setLockedFields(List.of(new FieldError("completionCriteria", "须先撤销完成"))));
+                problem -> problem.setLockedFields(List.of(new FieldError(COMPLETION_CRITERIA, "须先撤销完成"))));
         }
         long operation = audit.operation(UPDATE_GOAL, mcp, now);
         if (edits.changed()) {
@@ -106,11 +118,11 @@ public class GoalEditServiceImpl implements GoalEditService {
         }
         audit.record(key, UPDATE_GOAL, mcp, input, goalId, 200, GOAL, goalId, operation, now);
         return goalResult(edits.changed() ? next : current, mcp,
-            edits.changed("deadlineDate") || edits.changed("priority") || edits.changed("completionCriteria"));
+            edits.changed(DEADLINE_DATE) || edits.changed(PRIORITY) || edits.changed(COMPLETION_CRITERIA));
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PhaseVO createPhase(long goalId, CreatePhaseDTO input, String key) {
         AuditService.Replay<PhaseVO> replay = audit.replay(key, CREATE_PHASE, true, input, goalId,
             record -> phaseView(requirePhase(record.resourceId()), true));
@@ -153,7 +165,7 @@ public class GoalEditServiceImpl implements GoalEditService {
         initial(operation, PHASE, id, "name", phase.name());
         initial(operation, PHASE, id, "description", phase.description());
         initial(operation, PHASE, id, "status", phase.status());
-        insertConditions(operation, null, id, input.exitConditions(), now.toEpochMilli());
+        insertConditions(operation, null, id, newConditions(input.exitConditions()), now.toEpochMilli());
         long version = goal.version() + 1;
         mapper.updateRouteVersion(goalId, version, now.toEpochMilli());
         route.revise(audit, operation, GOAL, goalId, version);
@@ -162,14 +174,14 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PhaseVO updatePhase(long phaseId, UpdatePhaseDTO input, String key) {
         UpdateInfoDTO info = new UpdateInfoDTO(input.baseVersion(), input.name(), input.description());
         return editPhase(phaseId, info, input.exitConditions(), "updatePhase", true, input, key);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PhaseVO updatePhaseInfo(long phaseId, UpdateInfoDTO input, String key) {
         return editPhase(phaseId, input, null, "updatePhaseInfo", false, input, key);
     }
@@ -188,9 +200,9 @@ public class GoalEditServiceImpl implements GoalEditService {
         FieldEdits edits = new FieldEdits();
         String name = edits.submit("name", phase.name(), input.name());
         String description = edits.submitNullable("description", phase.description(), input.description());
-        submitConditions(edits, "exitConditions", current, conditions);
-        if (edits.changed("exitConditions") && phase.status() != Phase.Status.NOT_STARTED) {
-            throw routeChange("exitConditions", "阶段开始后，修改退出条件须提交重大路线变更");
+        List<EditCondition> replacement = submitConditions(edits, EXIT_CONDITIONS, current, conditions);
+        if (edits.changed(EXIT_CONDITIONS) && phase.status() != Phase.Status.NOT_STARTED) {
+            throw routeChange(EXIT_CONDITIONS, "阶段开始后，修改退出条件须提交重大路线变更");
         }
         edits.check(audit, PHASE, id, phase.version(), input.baseVersion());
 
@@ -198,8 +210,8 @@ public class GoalEditServiceImpl implements GoalEditService {
         long operation = audit.operation(operationName, mcp, now);
         if (edits.changed()) {
             long version = phase.version() + 1;
-            if (edits.changed("exitConditions")) {
-                replaceConditions(operation, null, id, current, conditions, now.toEpochMilli());
+            if (edits.changed(EXIT_CONDITIONS)) {
+                replaceConditions(operation, null, id, current, replacement, now.toEpochMilli());
             }
             mapper.updatePhaseInfo(new Phase(id, goal.id(), name, description, phase.status(), phase.completedAt(),
                 phase.skipConfirmedAt(), phase.displayOrder(), version, phase.createdAt(), now.toEpochMilli()));
@@ -210,7 +222,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MilestoneVO createMilestone(long goalId, CreateMilestoneDTO input, String key) {
         AuditService.Replay<MilestoneVO> replay = audit.replay(key, CREATE_MILESTONE, true, input, goalId,
             record -> milestoneView(requireMilestone(record.resourceId()), true));
@@ -228,29 +240,30 @@ public class GoalEditServiceImpl implements GoalEditService {
 
         Instant now = clock.instant();
         long id = identifiers.nextId(input).longValue();
-        Milestone milestone = new Milestone(id, goalId, phaseId, input.name(), input.description(), input.expectedDate(),
-            Milestone.Status.NOT_ACHIEVED, null, 0, now.toEpochMilli(), now.toEpochMilli());
+        Milestone milestone =
+            new Milestone(id, goalId, phaseId, input.name(), input.description(), input.expectedDate(),
+                Milestone.Status.NOT_ACHIEVED, null, 0, now.toEpochMilli(), now.toEpochMilli());
         mapper.insertMilestone(milestone);
         long operation = audit.operation(CREATE_MILESTONE, true, now);
         initial(operation, MILESTONE, id, "name", milestone.name());
         initial(operation, MILESTONE, id, "description", milestone.description());
         initial(operation, MILESTONE, id, "phase", phaseId == null ? null : phaseId.toString());
-        initial(operation, MILESTONE, id, "expectedDate", milestone.expectedDate());
+        initial(operation, MILESTONE, id, EXPECTED_DATE, milestone.expectedDate());
         initial(operation, MILESTONE, id, "status", milestone.status());
-        insertConditions(operation, id, null, input.conditions(), now.toEpochMilli());
+        insertConditions(operation, id, null, newConditions(input.conditions()), now.toEpochMilli());
         audit.record(key, CREATE_MILESTONE, true, input, goalId, 201, MILESTONE, id, operation, now);
         return milestoneView(milestone, true);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MilestoneVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key) {
         UpdateInfoDTO info = new UpdateInfoDTO(input.baseVersion(), input.name(), input.description());
         return editMilestone(milestoneId, info, input, key);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MilestoneVO updateMilestoneInfo(long milestoneId, UpdateInfoDTO input, String key) {
         return editMilestone(milestoneId, input, null, key);
     }
@@ -273,27 +286,27 @@ public class GoalEditServiceImpl implements GoalEditService {
         FieldEdits edits = new FieldEdits();
         String name = edits.submit("name", milestone.name(), input.name());
         String description = edits.submitNullable("description", milestone.description(), input.description());
-        LocalDate date = edits.submitNullable("expectedDate", milestone.expectedDate(), mcp ? mcpInput.expectedDate() : null);
+        LocalDate date =
+            edits.submitNullable(EXPECTED_DATE, milestone.expectedDate(), mcp ? mcpInput.expectedDate() : null);
         List<ConditionDTO> conditions = mcp ? mcpInput.conditions() : null;
         List<ConditionRow> current = conditions == null ? List.of() : mapper.conditions(List.of(), List.of(id));
-        submitConditions(edits, "conditions", current, conditions);
-        if (edits.changed("expectedDate") && milestone.expectedDate() != null
-            && (date == null || date.isAfter(milestone.expectedDate()))) {
-            if (input.name() != null || (input.description() != null && input.description().isPresent()) || conditions != null) {
+        List<EditCondition> replacement = submitConditions(edits, CONDITIONS, current, conditions);
+        boolean postponed =
+            milestone.expectedDate() != null && (date == null || date.isAfter(milestone.expectedDate()));
+        if (edits.changed(EXPECTED_DATE) && postponed) {
+            boolean hasDescription = input.description() != null && input.description().isPresent();
+            if (input.name() != null || hasDescription || conditions != null) {
                 throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.POSTPONE_NOT_COMBINABLE,
                     "里程碑延期必须单独提交");
             }
             edits.check(audit, MILESTONE, id, milestone.version(), input.baseVersion());
-            throw routeChange("expectedDate", "里程碑延期需要确认");
+            throw routeChange(EXPECTED_DATE, "里程碑延期需要确认");
         }
-        if (mcp && (mcpInput.aiNote() != null || mcpInput.supersedesPendingChangeId() != null)) {
-            String field = mcpInput.aiNote() != null ? "aiNote" : "supersedesPendingChangeId";
-            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "此字段仅适用于延期提议",
-                problem -> problem.setFieldErrors(List.of(new FieldError(field, "此字段仅适用于延期提议"))));
+        if (mcp) {
+            requireNoProposalMetadata(mcpInput);
         }
-        if (edits.changed("conditions") && (milestone.status() == Milestone.Status.ACHIEVED || milestone.phaseId() == null
-            || requirePhase(milestone.phaseId()).status() != Phase.Status.NOT_STARTED)) {
-            throw routeChange("conditions", "只有未开始阶段下的未达成里程碑可以普通修改成果条件");
+        if (edits.changed(CONDITIONS) && !canEditConditions(milestone)) {
+            throw routeChange(CONDITIONS, "只有未开始阶段下的未达成里程碑可以普通修改成果条件");
         }
         edits.check(audit, MILESTONE, id, milestone.version(), input.baseVersion());
 
@@ -301,28 +314,55 @@ public class GoalEditServiceImpl implements GoalEditService {
         long operation = audit.operation(operationName, mcp, now);
         if (edits.changed()) {
             long version = milestone.version() + 1;
-            if (edits.changed("conditions")) {
-                replaceConditions(operation, id, null, current, conditions, now.toEpochMilli());
+            if (edits.changed(CONDITIONS)) {
+                replaceConditions(operation, id, null, current, replacement, now.toEpochMilli());
             }
-            mapper.updateMilestoneInfo(new Milestone(id, milestone.goalId(), milestone.phaseId(), name, description, date,
-                milestone.status(), milestone.achievedAt(), version, milestone.createdAt(), now.toEpochMilli()));
+            mapper
+                .updateMilestoneInfo(new Milestone(id, milestone.goalId(), milestone.phaseId(), name, description, date,
+                    milestone.status(), milestone.achievedAt(), version, milestone.createdAt(), now.toEpochMilli()));
             edits.revise(audit, operation, MILESTONE, id, version);
         }
         audit.record(key, operationName, mcp, request, id, 200, MILESTONE, id, operation, now);
         return milestoneView(milestone, mcp);
     }
 
-    private void submitConditions(FieldEdits edits, String field, List<ConditionRow> current, List<ConditionDTO> proposed) {
-        if (proposed == null) {
-            return;
+    private boolean canEditConditions(Milestone milestone) {
+        if (milestone.status() == Milestone.Status.ACHIEVED || milestone.phaseId() == null) {
+            return false;
         }
-        List<ConditionDTO> before = current.stream().map(row -> new ConditionDTO(row.content(),
-            row.referencedMilestoneId() == null ? null : row.referencedMilestoneId().toString())).toList();
-        edits.submitNullable(field, before, JsonNullable.of(proposed), value -> FieldValue.text(json.writeValueAsString(value)));
+        return requirePhase(milestone.phaseId()).status() == Phase.Status.NOT_STARTED;
+    }
+
+    private static void requireNoProposalMetadata(UpdateMilestoneDTO input) {
+        String field = input.aiNote() != null ? "aiNote" : "supersedesPendingChangeId";
+        if (input.aiNote() != null || input.supersedesPendingChangeId() != null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "此字段仅适用于延期提议",
+                problem -> problem.setFieldErrors(List.of(new FieldError(field, "此字段仅适用于延期提议"))));
+        }
+    }
+
+    private List<EditCondition> submitConditions(FieldEdits edits, String field, List<ConditionRow> current,
+        List<ConditionDTO> proposed) {
+        if (proposed == null) {
+            return List.of();
+        }
+        List<EditCondition> before =
+            current.stream().map(row -> new EditCondition(row.id(), new ConditionDTO(row.content(),
+                row.referencedMilestoneId() == null ? null : row.referencedMilestoneId().toString()))).toList();
+        List<EditCondition> after = before.stream().map(EditCondition::data).toList().equals(proposed)
+            ? before : newConditions(proposed);
+        // 仅在父对象的修订中存储 ID，成果正文由条件自己的修订管理。
+        return edits.submitNullable(field, before, JsonNullable.of(after),
+            value -> FieldValue.text(json.writeValueAsString(value.stream().map(EditCondition::data).toList())),
+            value -> value.stream().map(condition -> Long.toString(condition.id())).toList());
+    }
+
+    private List<EditCondition> newConditions(List<ConditionDTO> inputs) {
+        return inputs.stream().map(input -> new EditCondition(identifiers.nextId(input).longValue(), input)).toList();
     }
 
     private void replaceConditions(long operation, Long milestoneId, Long phaseId, List<ConditionRow> old,
-        List<ConditionDTO> replacements, long now) {
+        List<EditCondition> replacements, long now) {
         for (ConditionRow row : old) {
             mapper.retireCondition(row.id(), now);
             audit.revision(operation, OUTCOME_CONDITION, row.id(), row.version() + 1, "retired", false, true);
@@ -330,22 +370,30 @@ public class GoalEditServiceImpl implements GoalEditService {
         insertConditions(operation, milestoneId, phaseId, replacements, now);
     }
 
-    private void insertConditions(long operation, Long milestoneId, Long phaseId, List<ConditionDTO> conditions, long now) {
+    private void insertConditions(long operation, Long milestoneId, Long phaseId, List<EditCondition> conditions,
+        long now) {
         int order = 0;
-        for (ConditionDTO condition : conditions) {
-            Long referencedId = condition.referencedMilestoneId() == null ? null : referenceId(condition.referencedMilestoneId());
+        for (EditCondition condition : conditions) {
+            ConditionDTO input = condition.data();
+            Long referencedId =
+                input.referencedMilestoneId() == null ? null : referenceId(input.referencedMilestoneId());
             if (referencedId != null) {
                 Milestone referenced = mapper.findMilestone(referencedId);
                 if (phaseId == null || referenced == null || !phaseId.equals(referenced.phaseId())) {
                     throw invalidReference("只有阶段退出条件可以引用本阶段的里程碑");
                 }
             }
-            long id = identifiers.nextId(condition).longValue();
-            mapper.insertCondition(new OutcomeCondition(id, milestoneId, phaseId, condition.content(), referencedId,
-                order++, 0, now, now));
-            initial(operation, OUTCOME_CONDITION, id, "content", condition.content());
-            initial(operation, OUTCOME_CONDITION, id, "referencedMilestone", referencedId == null ? null : referencedId.toString());
+            long id = condition.id();
+            mapper.insertCondition(
+                new OutcomeCondition(id, milestoneId, phaseId, input.content(), referencedId, order++, 0, now, now));
+            initial(operation, OUTCOME_CONDITION, id, "content", input.content());
+            initial(operation, OUTCOME_CONDITION, id, "referencedMilestone",
+                referencedId == null ? null : referencedId.toString());
         }
+    }
+
+    /** 本次替换中保留或新分配的条件标识。 */
+    private record EditCondition(long id, ConditionDTO data) {
     }
 
     private void initial(long operation, String type, long id, String field, Object value) {
@@ -428,19 +476,25 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     private static RouteRevision routeValue(List<Phase> phases, List<PhasePrecedence> edges) {
         return new RouteRevision(phases.stream().map(phase -> Long.toString(phase.id())).toList(), edges.stream()
-            .map(edge -> new RouteEdge(Long.toString(edge.predecessorPhaseId()), Long.toString(edge.successorPhaseId()))).toList());
+            .map(
+                edge -> new RouteEdge(Long.toString(edge.predecessorPhaseId()), Long.toString(edge.successorPhaseId())))
+            .toList());
     }
 
     private static FieldValue routeDisplay(RouteRevision value, Map<Long, Phase> phases) {
-        Function<String, PreviewRefVO> ref = id -> new PreviewRefVO(RefTargetType.PHASE, id, phases.get(Long.valueOf(id)).name(), false);
+        Function<String, PreviewRefVO> ref =
+            id -> new PreviewRefVO(RefTargetType.PHASE, id, phases.get(Long.valueOf(id)).name(), false);
         return FieldValue.route(new RouteValue(value.phases().stream().map(ref).toList(),
-            value.precedences().stream().map(edge ->
-                new RoutePrecedenceValue(ref.apply(edge.predecessor()), ref.apply(edge.successor()))).toList()));
+            value.precedences().stream()
+                .map(edge -> new RoutePrecedenceValue(ref.apply(edge.predecessor()), ref.apply(edge.successor())))
+                .toList()));
     }
 
-    private record RouteRevision(List<String> phases, List<RouteEdge> precedences) {}
+    private record RouteRevision(List<String> phases, List<RouteEdge> precedences) {
+    }
 
-    private record RouteEdge(String predecessor, String successor) {}
+    private record RouteEdge(String predecessor, String successor) {
+    }
 
     private Goal requireGoal(long goalId) {
         Goal goal = mapper.findGoal(goalId);
@@ -451,7 +505,9 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     private GoalUpdateResultVO goalResult(Goal goal, boolean mcp, boolean impact) {
-        GoalImpactVO counts = impact ? new GoalImpactVO(mapper.openMilestoneCount(goal.id()), mapper.todoTaskCount(goal.id())) : null;
-        return new GoalUpdateResultVO(views.header(goal, businessDays.today(), mcp, mapper.statusChangedAt(goal.id())), counts);
+        GoalImpactVO counts =
+            impact ? new GoalImpactVO(mapper.openMilestoneCount(goal.id()), mapper.todoTaskCount(goal.id())) : null;
+        return new GoalUpdateResultVO(views.header(goal, businessDays.today(), mcp, mapper.statusChangedAt(goal.id())),
+            counts);
     }
 }

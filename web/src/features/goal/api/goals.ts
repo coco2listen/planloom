@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { request } from '../../../lib/http';
-import { deadlines, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalSearch } from '../types/goal';
+import { deadlines, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalSearch, type GoalUpdateResult, type Milestone, type Phase } from '../types/goal';
 
 function enumValue<T extends string>(value: unknown, values: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(values, value) ? value as T : undefined;
@@ -55,4 +56,57 @@ export function useGoalDetail(id: string) {
     queryFn: ({ signal }) => request<GoalDetail>('/api/goals/' + encodeURIComponent(id), { signal })
       .then(response => response.data.data),
   });
+}
+
+const infoFields = {
+  baseVersion: z.number().int().min(0),
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().max(4000).nullable().optional(),
+};
+const infoPatch = z.strictObject(infoFields);
+const goalPatch = z.strictObject({
+  ...infoFields,
+  currentLevel: z.string().max(4000).nullable().optional(),
+  expectedOutcome: z.string().max(4000).nullable().optional(),
+  completionCriteria: z.string().max(4000).nullable().optional(),
+  deadlineDate: z.iso.date().nullable().optional(),
+  resourceLimits: z.string().max(4000).nullable().optional(),
+  priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional(),
+});
+
+export type GoalEditTarget =
+  | { kind: 'goal'; id: string }
+  | { kind: 'phase'; id: string }
+  | { kind: 'milestone'; id: string };
+
+export function useSaveGoalEdit(goalId: string) {
+  const query = useQueryClient();
+  const refresh = () => void query.invalidateQueries({ queryKey: ['goals'] });
+  async function save(target: GoalEditTarget, values: Record<string, unknown>, headers: HeadersInit) {
+    let updated: GoalUpdateResult | Phase | Milestone;
+    const options = { method: 'PATCH', headers };
+    const id = encodeURIComponent(target.id);
+    switch (target.kind) {
+      case 'goal':
+        updated = (await request<GoalUpdateResult>('/api/goals/' + id, { ...options, json: goalPatch.parse(values) })).data.data;
+        break;
+      case 'phase':
+        updated = (await request<Phase>('/api/phases/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
+        break;
+      case 'milestone':
+        updated = (await request<Milestone>('/api/milestones/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
+        break;
+    }
+    query.setQueryData<GoalDetail>(['goals', 'detail', goalId], detail => {
+      if (!detail) return detail;
+      const result = updated;
+      if ('goal' in result) return { ...detail, goal: result.goal };
+      if ('milestoneId' in result) return { ...detail,
+        milestones: detail.milestones.map(item => item.milestoneId === result.milestoneId ? result : item) };
+      return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId ? result : item) };
+    });
+    refresh();
+    return 'goal' in updated ? updated.impact : undefined;
+  }
+  return { save, refresh };
 }

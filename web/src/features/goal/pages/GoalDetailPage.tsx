@@ -5,6 +5,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useGoalDetail } from '../api/goals';
+import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
 import {
   goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type Milestone, type OutcomeCondition, type Phase,
 } from '../types/goal';
@@ -47,15 +48,15 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     </header>
     <div className="goal-detail-grid">
       <div className="goal-detail-main" aria-label="目标路线">
-        {milestones.length > 0 && <Milestones phases={phases} milestones={milestones} />}
+        {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} />}
         <section className="goal-section panel">
           <h2>阶段路线</h2>
           {phases.length === 0
             ? <p className="muted goal-empty-section">还没有阶段路线</p>
             : <div className="goal-phase-list">{phases.map(phase =>
-              <PhaseDetails key={phase.phaseId} phase={phase} phases={phases} milestones={milestones} />)}</div>}
+              <PhaseDetails key={phase.phaseId} goalId={goalId} phase={phase} phases={phases} milestones={milestones} />)}</div>}
         </section>
-        {milestones.length === 0 && <Milestones phases={phases} milestones={milestones} />}
+        {milestones.length === 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} />}
       </div>
       <StickySidebar className="goal-detail-sidebar" label="目标进度、属性与变更历史">
         <GoalProgress progress={detail.data.progress} />
@@ -68,12 +69,23 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
               {new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(entry.occurredAt))}
               {' · '}{entry.channel === 'MCP' ? 'AI 经 MCP' : entry.channel}
             </p>
-            <p>{entry.operationType === 'CREATE_GOAL' ? `创建目标「${entry.subject.name}」` : `更新目标「${entry.subject.name}」`}</p>
+            <p>{historyLabel(entry)}</p>
           </div>)}
         </section>
       </StickySidebar>
     </div>
   </main>;
+}
+
+
+const historyActions: Record<string, string> = {
+  CREATE_GOAL: '创建目标', UPDATE_GOAL: '更新目标',
+  CREATE_PHASE: '新增阶段', UPDATE_PHASE: '更新阶段', UPDATE_PHASE_INFO: '更新阶段',
+  CREATE_MILESTONE: '新增里程碑', UPDATE_MILESTONE: '更新里程碑', UPDATE_MILESTONE_INFO: '更新里程碑',
+};
+
+function historyLabel(entry: GoalDetail['recentHistory'][number]) {
+  return `${historyActions[entry.operationType] ?? '更新'}「${entry.subject.name}」`;
 }
 
 function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
@@ -105,20 +117,30 @@ function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
 
 function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
   const [expanded, setExpanded] = useState(false);
+  const [impact, setImpact] = useState<string>();
   return <section className="goal-section panel">
-    <h2>目标属性</h2>
+    <div className="goal-edit-heading">
+      <h2>目标属性</h2>
+      {data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
+        target={{ kind: 'goal', id: data.goalId }} data={data} goalId={data.goalId}
+        onSaved={(counts, fields) => {
+          setImpact(counts ? goalImpactMessage(counts, fields) : undefined);
+          if (counts) setExpanded(true);
+        }} />}
+    </div>
     <dl className="goal-attributes">
       <Attribute label="说明" value={data.description} />
       <Attribute label="期望成果" value={data.expectedOutcome} />
       <Attribute label="完成标准" value={data.completionCriteria} />
       {expanded && <>
-        <Attribute label="现有基础" value={data.currentLevel} />
+        <Attribute label="当前水平" value={data.currentLevel} />
         <Attribute label="资源限制" value={data.resourceLimits} />
         <Attribute label="优先级" value={priorities[data.priority]} />
         <Attribute label="截止日期" value={data.deadlineDate} />
       </>}
     </dl>
-    {(data.currentLevel || data.resourceLimits) &&
+    {impact && <Feedback>{impact}</Feedback>}
+    {(expanded || data.currentLevel || data.resourceLimits) &&
       <button className="goal-plain-button goal-attribute-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? '收起属性' : '查看全部属性'}
       </button>}
@@ -129,7 +151,7 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
   return <div><dt>{label}</dt><dd className={value ? undefined : 'muted'}>{value || '未填写'}</dd></div>;
 }
 
-function Milestones({ phases, milestones }: { phases: Phase[]; milestones: Milestone[] }) {
+function Milestones({ goalId, phases, milestones }: { goalId: string; phases: Phase[]; milestones: Milestone[] }) {
   return <section className="goal-section panel">
     <h2>里程碑</h2>
     {milestones.length === 0 && <p className="muted goal-empty-section">还没有里程碑</p>}
@@ -145,6 +167,9 @@ function Milestones({ phases, milestones }: { phases: Phase[]; milestones: Miles
         </small>
         <small className="muted">成果条件 {milestone.evidenceSummary.withEvidence}/{milestone.evidenceSummary.total} 条已有证明</small>
       </summary>
+      {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
+        target={{ kind: 'milestone', id: milestone.milestoneId }} data={milestone}
+        title="编辑里程碑" triggerText={`编辑里程碑「${milestone.name}」`} />}
       {milestone.description && <p>{milestone.description}</p>}
       <Conditions conditions={milestone.conditions} />
       {milestone.evidenceProblem && <p className="goal-overdue">有成果证明已失效</p>}
@@ -165,7 +190,7 @@ function Conditions({ conditions }: { conditions: OutcomeCondition[] }) {
   </ul>;
 }
 
-function PhaseDetails({ phase, phases, milestones }: { phase: Phase; phases: Phase[]; milestones: Milestone[] }) {
+function PhaseDetails({ goalId, phase, phases, milestones }: { goalId: string; phase: Phase; phases: Phase[]; milestones: Milestone[] }) {
   function names(ids: string[]) {
     return ids.map(id => phases.find(item => item.phaseId === id)).filter(item => item !== undefined)
       .map(item => item.name + '（' + phaseStatuses[item.status] + '）');
@@ -192,6 +217,9 @@ function PhaseDetails({ phase, phases, milestones }: { phase: Phase; phases: Pha
         <DialogTitle>{phase.name}</DialogTitle><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge>
         <DialogClose className="goal-plain-button goal-phase-close" aria-label="关闭"><X size={17} /></DialogClose>
       </div>
+      {phase.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
+        target={{ kind: 'phase', id: phase.phaseId }} data={phase}
+        title="编辑阶段" triggerText="编辑名称与说明" />}
       {phase.description && <p>{phase.description}</p>}
       <section><h3>前驱阶段</h3><p>{previous.join('、') || '无'}</p></section>
       <section><h3>后继阶段</h3><p>{next.join('、') || '无'}</p></section>

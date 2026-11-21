@@ -9,7 +9,12 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
-/** Web 与 MCP 共用的目标属性修改请求。 */
+/**
+ * Web 与 MCP 共用的目标属性修改请求。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record UpdateGoalDTO(
@@ -21,5 +26,5 @@ public record UpdateGoalDTO(
     JsonNullable<@Size(max = 4000) String> completionCriteria,
     JsonNullable<LocalDate> deadlineDate,
     JsonNullable<@Size(max = 4000) String> resourceLimits,
-    Priority priority
-) {}
+    Priority priority) {
+}

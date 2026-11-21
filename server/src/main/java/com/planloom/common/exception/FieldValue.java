@@ -87,9 +87,11 @@ public final class FieldValue {
         return value;
     }
 
-    public record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {}
+    public record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {
+    }
 
-    public record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {}
+    public record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {
+    }
 
     public static FieldValue scheduleSlots(List<SlotValue> slots) {
         FieldValue value = new FieldValue(FieldValueType.SCHEDULE_SLOTS);
