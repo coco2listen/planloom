@@ -78,11 +78,14 @@ async function checkStopped(port: number) {
   const job = spawnSync('/bin/launchctl', ['print', domain + '/' + label], {
     encoding: 'utf8', timeout: 5000,
   });
-  if (job.status === 0 && /\bpid = \d+/u.test(job.stdout)) {
-    fail('SERVICE_RUNNING', '请先停止运行中的 Planloom 再安装。');
-  }
-  if (job.error || (job.status !== 0 && !job.stderr.includes('Could not find service'))) {
+  if (job.error || (job.status !== 0 && !job.stderr?.includes('Could not find service'))) {
     fail('SERVICE_UNKNOWN', '无法确认 launchd 作业的状态。');
+  }
+  if (job.status === 0) {
+    const state = /^\s*state = (.+)$/mu.exec(job.stdout)?.[1];
+    if ((state !== 'not running' && state !== 'exited') || /^\s*pid = \d+$/mu.test(job.stdout)) {
+      fail('SERVICE_RUNNING', '请先停止运行中的 Planloom 并确认退出后再安装。');
+    }
   }
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {
