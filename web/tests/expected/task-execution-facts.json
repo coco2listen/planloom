@@ -138,7 +138,7 @@
     ]
   ],
   "count": 9,
-  "cursor": null,
+  "hasOlderHistory": true,
   "entryKeys": [
     "actualSeconds",
     "disposition",

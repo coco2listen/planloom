@@ -901,6 +901,9 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   const mcp = await send('POST', passRoute(eventual.seq, 5) + '/undo', { baseVersion: 5 }, true)
   const ended = await read<ReviewSequence>('POST', passRoute(eventual.seq, 5) + '/undo', { baseVersion: 5 })
   const missing = await send('POST', passRoute(eventual.seq, 5) + '/undo', { baseVersion: ended.version })
+  const history = await read<import('../src/features/audit/types/history').HistoryPage>(
+    'GET', '/history/REVIEW_SEQUENCE/' + eventual.seq + '?limit=2')
+  const statusHistory = history.items.map(entry => [entry.operationType, entry.changes.map(change => change.field)])
   const archive = await addActivity(abandoned, 1, date)
   await passActivity(abandoned, 1, 0, archive.unplannedActivityId)
   const undoCompletion = abandoned.taskPath + '/undo-completion'
@@ -926,6 +929,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
     older: [outcome(later), outcome(stillBlocked), outcome(mcp)],
     ended: [ended.status, ended.version, ended.rounds[4].dueDate, ended.rounds[4].passBusinessDate],
     invalid: [outcome(missing), outcome(voided)],
+    statusHistory,
     layout,
   }, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {

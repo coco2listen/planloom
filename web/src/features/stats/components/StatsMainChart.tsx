@@ -3,8 +3,15 @@ import {
   Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { displayTime } from '../../dayplan/components/DayFrame';
-import type { StatsVO } from '../types/stats';
+import type { StatsBucket, StatsVO } from '../types/stats';
 import { shortStatsDate, statsDuration } from './StatsDuration';
+
+function bucketLabel(bucket: StatsBucket, zone: string) {
+  const start = displayTime(bucket.startAt, zone);
+  const end = displayTime(bucket.endAt, zone);
+  if (!start.endsWith(':00') || !end.endsWith(':00')) return `${start}–${end}`;
+  return `${start.slice(0, 2)}–${end === '00:00' ? '24' : end.slice(0, 2)}`;
+}
 
 export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) {
   const day = data.period === 'DAY';
@@ -12,8 +19,8 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) 
   const empty = !measures.recordedSegmentCount && measures.plannedMinutes == null;
   const buckets = data.buckets.map(bucket => ({
     ...bucket,
-    label: day ? displayTime(bucket.startAt, zone) : shortStatsDate(bucket.businessDate),
-    expected: bucket.plannedMinutes == null ? null : bucket.plannedMinutes * 60,
+    label: day ? bucketLabel(bucket, zone) : shortStatsDate(bucket.businessDate),
+    expected: bucket.plannedMinutes ? bucket.plannedMinutes * 60 : null,
     weekend: !day && [0, 6].includes(new Date(bucket.businessDate + 'T12:00:00Z').getUTCDay()),
   }));
   const durationMax = Math.max(0, ...buckets.map(bucket => Math.max(bucket.actualSeconds ?? 0, bucket.expected ?? 0)));
@@ -32,12 +39,12 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) 
     {measures.recordedSegmentCount > 0 ? <div className="stats-chart-summary">
       <span><ChartSpline size={14} aria-hidden />{day
         ? `有记录 ${data.recordedBucketCount} 个时段` : `有记录 ${measures.recordedDateCount} 天`}</span>
-      {peakBucket && <span><Clock3 size={14} aria-hidden />最高 {day ? displayTime(peakBucket.startAt, zone)
+      {peakBucket && <span><Clock3 size={14} aria-hidden />最高 {day ? buckets.find(bucket => bucket.startAt === peakBucket.startAt)?.label
         : shortStatsDate(peakBucket.startDate)} {statsDuration(peakBucket.actualSeconds)}</span>}
       {measures.plannedActualShareBasisPoints != null && <span><FlagTriangleRight size={14} aria-hidden />
         计划内占比 {Math.round(measures.plannedActualShareBasisPoints / 100)}%</span>}
     </div> : !empty && <div className="stats-chart-summary">筛选范围内尚无执行记录。</div>}
-    <div className="stats-main-plot" data-segment-count={measures.recordedSegmentCount}>
+    <div className="stats-main-plot" data-segment-count={measures.recordedSegmentCount} data-bucket-count={buckets.length}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 800, height: 204 }}>
         <ComposedChart data={buckets} margin={{ top: 1, left: 0, bottom: 0, right: 0 }} accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--color-divider)" />
@@ -48,7 +55,7 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) 
           <YAxis width={56} ticks={ticks} domain={[0, top]} axisLine={false} tickLine={false}
             tickFormatter={value => value ? `${value / 3600} 小时` : '0'}
             tick={{ fill: 'var(--color-muted-foreground)', fontSize: 12 }} />
-          <Tooltip animationDuration={0} cursor={{ fill: 'var(--color-accent)', opacity: 0.25 }}
+          <Tooltip animationDuration={0} filterNull={false} cursor={{ fill: 'var(--color-accent)', opacity: 0.25 }}
             content={({ active, payload }) => {
               const bucket = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
               return active && bucket && !bucket.beyondAsOf ? <div className="panel stats-tooltip">

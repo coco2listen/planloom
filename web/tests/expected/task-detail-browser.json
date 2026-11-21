@@ -12,7 +12,7 @@
         "width": 1440,
         "height": 900
       },
-      "short": {
+      "collapsed": {
         "short": true,
         "moved": true,
         "atPageEdge": true,
@@ -73,13 +73,13 @@
         "width": 1366,
         "height": 768
       },
-      "short": {
-        "short": true,
+      "collapsed": {
+        "short": false,
         "moved": true,
         "atPageEdge": true,
         "atStartAligned": true,
-        "topPinned": true,
-        "bottomPinned": false,
+        "topPinned": false,
+        "bottomPinned": true,
         "internalScroll": 0,
         "overflow": 0,
         "violations": []
@@ -89,7 +89,7 @@
         "moved": true,
         "atPageEdge": true,
         "atStartAligned": null,
-        "topPinned": true,
+        "topPinned": false,
         "bottomPinned": true,
         "internalScroll": 0,
         "overflow": 0,

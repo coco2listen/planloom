@@ -130,6 +130,57 @@
     <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
     ORDER BY id
   </select>
+  <select id="reviewSequences" resultType="long">
+    SELECT id FROM review_sequence WHERE task_id = #{task}
+  </select>
+  <sql id="passScope">
+    review_sequence_id IN
+    <foreach collection="sequences" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </sql>
+  <sql id="passRows">
+    WITH r AS (SELECT operation_id, revoked_operation_id FROM review_pass WHERE <include refid="passScope"/>)
+  </sql>
+  <sql id="passIds">
+    SELECT operation_id FROM r
+    UNION
+    SELECT revoked_operation_id FROM r WHERE revoked_operation_id IS NOT NULL
+  </sql>
+  <select id="reviewPassOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    <include refid="passRows"/>
+    SELECT <include refid="operationColumns"/> FROM operation_record o
+    WHERE o.id IN (<include refid="passIds"/>)
+    <include refid="pageOrder"/>
+  </select>
+  <select id="reviewPassTotal" resultType="long">
+    <include refid="passRows"/>
+    SELECT count(*) FROM (<include refid="passIds"/>)
+  </select>
+  <select id="reviewPasses" resultType="com.planloom.audit.mapper.EntityHistoryMapper$ReviewPassRow">
+    SELECT operation_id, revoked_operation_id, review_sequence_id, round_no, completion_business_date,
+      plan_item_id, unplanned_activity_id FROM review_pass
+    WHERE <include refid="passScope"/> AND (
+      operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+      OR revoked_operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>)
+  </select>
+  <sql id="correctionScope">
+    <choose>
+      <when test="type.name() == 'TASK'">c.task_id = #{id}</when>
+      <otherwise>(c.from_goal_id = #{id} OR c.to_goal_id = #{id})</otherwise>
+    </choose>
+  </sql>
+  <select id="correctionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    SELECT DISTINCT <include refid="operationColumns"/>
+    FROM attribution_correction c JOIN operation_record o ON o.id = c.operation_id
+    WHERE <include refid="correctionScope"/>
+    <include refid="pageOrder"/>
+  </select>
+  <select id="correctionTotal" resultType="long">
+    SELECT count(DISTINCT c.operation_id) FROM attribution_correction c WHERE <include refid="correctionScope"/>
+  </select>
+  <select id="corrections" resultType="com.planloom.audit.mapper.EntityHistoryMapper$CorrectionRow">
+    SELECT operation_id, task_id, date_from, date_to, from_goal_id, to_goal_id FROM attribution_correction
+    WHERE operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
   <select id="deletions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$DeletionRow">
     SELECT operation_id, entity_type, entity_id, field_name FROM deletion_record f
     WHERE <include refid="revisionScope"/>

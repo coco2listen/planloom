@@ -5,6 +5,7 @@ import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.pendingchange.model.enums.PendingChangeStatus;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
+import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -162,6 +163,72 @@ public interface EntityHistoryMapper {
         @Param("operations") List<Long> operations);
 
     /**
+     * 读取任务历次复习序列的标识，包括已作废序列。
+     *
+     * @param task 任务标识
+     * @return 复习序列标识
+     */
+    public List<Long> reviewSequences(@Param("task") long task);
+
+    /**
+     * 分页读取确认与撤销达标的原始操作。
+     *
+     * @param sequences 复习序列标识
+     * @param before 分页游标
+     * @param limit 读取上限
+     * @return 按时间和标识降序的操作
+     */
+    public List<OperationRow> reviewPassOperations(@Param("sequences") List<Long> sequences,
+        @Param("before") Cursor before, @Param("limit") int limit);
+
+    /**
+     * 统计达标确认与撤销的唯一操作。
+     *
+     * @param sequences 复习序列标识
+     * @return 操作总数
+     */
+    public long reviewPassTotal(@Param("sequences") List<Long> sequences);
+
+    /**
+     * 批量展开已在当前页上的达标事实。
+     *
+     * @param sequences 复习序列标识
+     * @param operations 当前页的操作标识
+     * @return 确认或撤销操作出现在当前页的达标事实
+     */
+    public List<ReviewPassRow> reviewPasses(@Param("sequences") List<Long> sequences,
+        @Param("operations") List<Long> operations);
+
+    /**
+     * 按任务或更正发生时的目标关系分页。
+     *
+     * @param type 任务或目标引用类型
+     * @param id 任务或目标标识
+     * @param before 分页游标
+     * @param limit 读取上限
+     * @return 按时间和标识降序的更正操作
+     */
+    public List<OperationRow> correctionOperations(@Param("type") RefTargetType type, @Param("id") long id,
+        @Param("before") Cursor before, @Param("limit") int limit);
+
+    /**
+     * 统计相关的历史归属更正操作。
+     *
+     * @param type 任务或目标引用类型
+     * @param id 任务或目标标识
+     * @return 更正操作总数
+     */
+    public long correctionTotal(@Param("type") RefTargetType type, @Param("id") long id);
+
+    /**
+     * 批量展开已在当前页上的更正事实。
+     *
+     * @param operations 当前页的操作标识
+     * @return 历史归属更正事实
+     */
+    public List<CorrectionRow> corrections(@Param("operations") List<Long> operations);
+
+    /**
      * 批量核实指定引用的整行删除及字段清除事实。
      * 
      * @param scope 对象范围
@@ -297,6 +364,16 @@ public interface EntityHistoryMapper {
      * @since 2026-11-21
      */
     public record DeletionRow(long operationId, RefTargetType entityType, long entityId, String field) {
+    }
+
+    /** 一条达标及其可选撤销所用的操作、业务日期和承载记录。 */
+    public record ReviewPassRow(long operationId, Long revokedOperationId, long reviewSequenceId,
+        int roundNo, LocalDate completionBusinessDate, Long planItemId, Long unplannedActivityId) {
+    }
+
+    /** 历史归属更正与其发生时的关系。 */
+    public record CorrectionRow(long operationId, long taskId, LocalDate dateFrom, LocalDate dateTo,
+        long fromGoalId, Long toGoalId) {
     }
 
     /**

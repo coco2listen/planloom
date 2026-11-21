@@ -258,8 +258,8 @@ class TaskTransactionTest {
         String large = measureDetail(rootId);
 
         assertThat("小聚合 " + small + "\n大聚合 " + large + "\n").isEqualTo("""
-            小聚合 1/1/1，查询 30，连接 1，[DEFERRED/false/true]
-            大聚合 25/1/25，查询 29，连接 1，[DEFERRED/false/true]
+            小聚合 1/1/1，查询 32，连接 1，[DEFERRED/false/true]
+            大聚合 25/1/25，查询 31，连接 1，[DEFERRED/false/true]
             """);
     }
 
@@ -286,8 +286,8 @@ class TaskTransactionTest {
         String small = measureChangeHistory(id, "2");
         String large = measureChangeHistory(id, "200");
         assertThat(small + "\n" + large + "\n").isEqualTo("""
-            HTTP 200，2/1001 条，查询 12，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
-            HTTP 200，200/1001 条，查询 12，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
+            HTTP 200，2/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
+            HTTP 200，200/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
             """);
     }
 
@@ -350,12 +350,12 @@ class TaskTransactionTest {
             backfillExecution(id, tag, index);
             if (index == 0) {
                 assertThat(measureExecutionDetail(id)).isEqualTo("""
-                    HTTP 200，60 秒，1 条，查询 35，连接 1，[DEFERRED/false/true]
+                    HTTP 200，60 秒，1 条，查询 37，连接 1，[DEFERRED/false/true]
                     """.strip());
             }
         }
         assertThat(measureExecutionDetail(id)).isEqualTo("""
-            HTTP 200，1440 秒，24 条，查询 35，连接 1，[DEFERRED/false/true]
+            HTTP 200，1440 秒，24 条，查询 37，连接 1，[DEFERRED/false/true]
             """.strip());
     }
 

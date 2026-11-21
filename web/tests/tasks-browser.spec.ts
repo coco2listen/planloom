@@ -132,7 +132,7 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(size)
     await sidebarWheel(page, selector, 'up')
-    const short = await sidebarWheel(page, selector, 'down')
+    const collapsed = await sidebarWheel(page, selector, 'down')
     await sidebarWheel(page, selector, 'up')
     await sidebarWheel(page, selector, 'down', 3)
     await attributes.click()
@@ -140,7 +140,7 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
     const reverse = await sidebarWheel(page, selector, 'up', 2)
     const forward = await sidebarWheel(page, selector, 'down', 1)
     const up = await sidebarWheel(page, selector, 'up')
-    viewports.push({ size, short, down, reverse, forward, up })
+    viewports.push({ size, collapsed, down, reverse, forward, up })
     await attributes.click()
   }
   const readBack = await request.get(service.url + '/api' + new URL(page.url()).pathname, { headers: mcp })
