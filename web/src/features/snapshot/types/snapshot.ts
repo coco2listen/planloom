@@ -18,3 +18,8 @@ export interface SnapshotStatusVO {
   generationInProgress: boolean;
   cloudSync: CloudSyncVO;
 }
+
+export interface UpdateSnapshotSettingsDTO {
+  baseVersion: number;
+  includeNotes: boolean;
+}

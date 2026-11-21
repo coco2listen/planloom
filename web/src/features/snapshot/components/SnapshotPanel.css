@@ -5,3 +5,12 @@
 .snapshot-record summary { cursor: pointer; }
 .snapshot-record dl { margin-block: 8px; padding: 8px 12px; background: var(--color-secondary); border-radius: var(--radius-md); }
 .snapshot-record dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); padding-block: 4px; }
+
+.snapshot-switch-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.snapshot-switch { appearance: none; flex: none; width: 32px; height: 18px; border-radius: var(--radius-full); background: var(--color-muted-foreground); cursor: pointer; }
+.snapshot-switch::before { content: ""; display: block; width: 14px; height: 14px; margin: 2px; border-radius: var(--radius-full); background: var(--color-card); }
+.snapshot-switch:checked { background: var(--color-primary); }
+.snapshot-switch:checked::before { transform: translateX(14px); }
+.snapshot-switch:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+.snapshot-switch:disabled { opacity: .5; cursor: default; }
+.snapshot-switch-hint { color: var(--color-muted-foreground); font-size: var(--text-sm); }
