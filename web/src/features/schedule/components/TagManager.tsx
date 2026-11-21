@@ -28,7 +28,7 @@ type TagAction =
 
 export function TagManager({ close, reload, openWeek, openException, suspended }: {
   suspended: boolean;
-  close: () => void; reload: () => Promise<void>; openWeek: () => void; openException: (date: string) => void;
+  close: () => void; reload: () => Promise<void>; openWeek?: () => void; openException: (date: string) => void;
 }) {
   const list = useListActivityTags({ includeDisabled: true });
   const tags = list.data?.data.data.items ?? [];
@@ -103,7 +103,7 @@ export function TagManager({ close, reload, openWeek, openException, suspended }
           {blocked.weekTemplateSlotCount > 0 && <p>当前周模板有 {blocked.weekTemplateSlotCount} 个引用。</p>}
           {blocked.pendingTemplateSlotCount > 0 && <p>待生效周模板有 {blocked.pendingTemplateSlotCount} 个引用。</p>}
           {(blocked.weekTemplateSlotCount > 0 || blocked.pendingTemplateSlotCount > 0) &&
-            <div><button className="button-secondary" onClick={openWeek}>去调整周模板</button></div>}
+            <div><button className="button-secondary" disabled={!openWeek} onClick={openWeek}>去调整周模板</button></div>}
           {blocked.exceptionDates.map((date) => <div key={date}><button className="button-secondary"
             onClick={() => openException(date)}>去调整 {date} 作息例外</button></div>)}
         </div>}
