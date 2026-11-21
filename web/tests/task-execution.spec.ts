@@ -165,7 +165,7 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
   const taskId = await task('可记录执行的任务')
   await publish(taskId)
   await page.goto(service.url + '/day/' + date)
-  const timeLong = page.getByRole('checkbox', { name: '时间太长', exact: true })
+  const timeLong = page.getByRole('button', { name: '时间太长', exact: true })
   await timeLong.click()
   const extra = page.getByRole('button', { name: '附加信息', exact: true })
   await extra.click()
@@ -174,12 +174,13 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
   await detail.getByRole('button', { name: '保存' }).click()
   await detail.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: '35 分钟' }).waitFor()
-  await page.getByRole('checkbox', { name: '时间不够', exact: true }).click()
+  await page.getByRole('button', { name: '时间不够', exact: true }).click()
   const change = page.getByRole('dialog', { name: '替换快捷反馈' })
   const confirmation = await change.locator('p').first().innerText()
   await change.getByRole('button', { name: '确认替换' }).click()
   await change.waitFor({ state: 'hidden' })
-  const feedback = [await timeLong.isChecked(), await page.getByRole('checkbox', { name: '时间不够' }).isChecked()]
+  const feedback = await Promise.all([timeLong, page.getByRole('button', { name: '时间不够', exact: true })]
+    .map(async chip => await chip.getAttribute('aria-pressed') === 'true'))
   await page.getByRole('button', { name: '记录计划外活动' }).click()
   const create = page.getByRole('dialog', { name: '记录计划外活动' })
   await create.getByLabel('活动名称').fill('Web 关联活动')
@@ -268,7 +269,11 @@ test('计划项确认弹层可只标记执行或同时完成任务，关闭还�
   await task('SQL 优化与执行计划（第 36–50 题）', { parentTaskId: parent })
   await publish(parent)
   await page.goto(service.url + '/day/' + planDate)
-  const status = page.getByRole('combobox', { name: '执行状态' })
+  const status = page.getByRole('button', { name: '执行状态', exact: true })
+  const selectStatus = async (label: string) => {
+    await status.press('Enter')
+    await page.getByRole('menuitemradio', { name: label, exact: true }).click()
+  }
   const dialog = page.getByRole('dialog', { name: '把「刷 MySQL 面试题」标为已完成' })
   const reference = await readFile(new URL('./expected/task-completion-dialog-board.png', import.meta.url))
   const boardRegion = { left: 0, top: 0, right: 472, bottom: 556 }
@@ -279,7 +284,7 @@ test('计划项确认弹层可只标记执行或同时完成任务，关闭还�
   for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize({ width, height })
     await status.focus()
-    await status.selectOption('COMPLETED')
+    await selectStatus('已完成')
     await dialog.getByText('仍有未完成的子任务').waitFor()
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     const center = { left: (width - 472) / 2, top: (height - 556) / 2,
@@ -310,16 +315,16 @@ test('计划项确认弹层可只标记执行或同时完成任务，关闭还�
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('task-completion-dialog-formal.json')
   }
-  await status.selectOption('COMPLETED')
+  await selectStatus('已完成')
   await dialog.getByRole('button', { name: '确认', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   const afterOnly = await read<{ task: { status: string } }>('GET', '/tasks/' + parent)
   await Promise.all([
     page.waitForResponse(res => res.url().endsWith('/execution/status') && res.request().method() === 'POST'),
-    status.selectOption('IN_PROGRESS'),
+    selectStatus('进行中'),
   ])
-  await page.waitForFunction(() => document.querySelector<HTMLSelectElement>('[aria-label="执行状态"]')?.value === 'IN_PROGRESS')
-  await status.selectOption('COMPLETED')
+  await page.waitForFunction(() => document.querySelector('[aria-label="执行状态"] [data-status="IN_PROGRESS"]'))
+  await selectStatus('已完成')
   await dialog.getByRole('radio', { name: /同时确认任务完成/ }).check()
   let submitted = 0
   let release = () => {}
