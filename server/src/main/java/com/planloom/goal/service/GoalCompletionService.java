@@ -13,6 +13,8 @@ import com.planloom.goal.model.vo.GoalHeaderVO;
  */
 public interface GoalCompletionService {
     /**
+     * 预览目标完成及其关联影响。
+     *
      * @param id 目标标识
      * @param request 当前目标版本
      * @return 预览依据与受影响对象
@@ -20,6 +22,8 @@ public interface GoalCompletionService {
     public GoalCompletionPreviewVO preview(long id, VersionedActionDTO request);
 
     /**
+     * 校验并执行用户确认的目标完成操作。
+     *
      * @param id 目标标识
      * @param request 目标版本和已确认的预览依据
      * @param key 幂等键
@@ -28,6 +32,8 @@ public interface GoalCompletionService {
     public GoalHeaderVO complete(long id, PreviewedActionDTO request, String key);
 
     /**
+     * 撤销目标完成并恢复受本次完成影响的阶段。
+     *
      * @param id 目标标识
      * @param request 当前目标版本
      * @param key 幂等键

@@ -8,7 +8,10 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.converter.GoalReadConverter;
+import com.planloom.goal.service.RouteDeletionEligibility;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.GoalMapper.HistoryRow;
+import com.planloom.goal.mapper.RouteDeletionMapper;
 import com.planloom.goal.model.dto.CreateGoalDTO;
 import com.planloom.goal.model.dto.CreateGoalMilestoneDTO;
 import com.planloom.goal.model.dto.CreateGoalPhaseDTO;
@@ -18,6 +21,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import com.planloom.goal.model.entity.RouteRevision;
 import com.planloom.goal.model.vo.GoalCreatedVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalListItemVO;
@@ -50,6 +54,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -76,6 +81,8 @@ public class GoalServiceImpl implements GoalService {
 
     private final GoalMapper mapper;
     private final GoalReadConverter views;
+    private final RouteDeletionMapper deletionHistory;
+    private final RouteDeletionEligibility eligibility;
     private final PhaseGraphService graphs;
     private final TaskService tasks;
     private final AuditService audit;
@@ -153,7 +160,7 @@ public class GoalServiceImpl implements GoalService {
         }
         graphs.addPrecedences(goalId, edges);
         if (!phases.isEmpty()) {
-            initial(operation, "GOAL", goalId, "route", route(phases, edges));
+            initial(operation, "GOAL", goalId, "route", RouteRevision.of(phases, edges));
         }
     }
 
@@ -240,13 +247,19 @@ public class GoalServiceImpl implements GoalService {
         Set<Long> evidenceEdited = achieved.isEmpty() ? Set.of()
             : Set.copyOf(mapper.milestonesWithEvidenceEditsAfterAchievement(achieved));
         GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
+        List<HistoryRow> ordinaryHistory = mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
+            milestones.stream().map(Milestone::id).toList(),
+            conditions.stream().map(GoalMapper.ConditionRow::id).toList());
+        List<HistoryRow> recentHistory = Stream
+            .concat(ordinaryHistory.stream(), deletionHistory.recentDeletionHistory(id).stream())
+            .sorted(
+                Comparator.comparingLong(HistoryRow::occurredAt).thenComparingLong(HistoryRow::operationId).reversed())
+            .toList();
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
             milestones, conditions, evidenceTasks, aggregate,
-            mapper.milestoneTaskCounts(id), evidenceEdited,
-            mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
-                milestones.stream().map(Milestone::id).toList(),
-                conditions.stream().map(GoalMapper.ConditionRow::id).toList()),
-            aggregate.pending() ? pendingChanges.forGoal(id, mcp) : List.of());
+            mapper.milestoneTaskCounts(id), evidenceEdited, recentHistory,
+            aggregate.pending() ? pendingChanges.forGoal(id, mcp) : List.of(),
+            eligibility.forRoute(goal, phases, milestones, mcp));
     }
 
     private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {
@@ -365,30 +378,4 @@ public class GoalServiceImpl implements GoalService {
         return new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REFERENCE_INVALID, message);
     }
 
-    private static RouteValue route(List<Phase> phases, List<PhasePrecedence> edges) {
-        Map<Long, PreviewRefVO> refs = phases.stream().collect(Collectors.toMap(Phase::id,
-            phase -> new PreviewRefVO(RefTargetType.PHASE, Long.toString(phase.id()), phase.name(), false),
-            (a, b) -> a, LinkedHashMap::new));
-        return new RouteValue(List.copyOf(refs.values()), edges.stream().map(
-            edge -> new RoutePrecedenceValue(refs.get(edge.predecessorPhaseId()), refs.get(edge.successorPhaseId())))
-            .toList());
-    }
-
-    /**
-     * 审计记录中的阶段路线。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {
-    }
-
-    /**
-     * 审计记录中的一条阶段先后关系。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {
-    }
 }

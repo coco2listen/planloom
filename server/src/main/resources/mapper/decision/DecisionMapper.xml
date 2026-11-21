@@ -76,4 +76,11 @@
   <select id="deleted" resultType="boolean">
     SELECT EXISTS (SELECT 1 FROM deletion_record WHERE entity_type = 'DECISION' AND entity_id = #{id} AND field_name IS NULL)
   </select>
+    <select id="linkedDecisionIds" resultType="long">
+        SELECT decision_id FROM decision_link WHERE target_type = #{type} AND target_id = #{id} ORDER BY decision_id
+    </select>
+
+    <delete id="deleteTargetLinks">
+        DELETE FROM decision_link WHERE target_type = #{type} AND target_id = #{id}
+    </delete>
 </mapper>

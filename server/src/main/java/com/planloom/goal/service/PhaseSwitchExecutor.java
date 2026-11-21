@@ -36,6 +36,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExecutor.Switch, ProposalVO> {
     private final GoalMapper mapper;
+    private final RoutePreviewReferences references;
     private final GoalChangeSupport support;
     private final AuditService audit;
     private final OutcomeEvidenceReadService evidence;
@@ -48,6 +49,16 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
     @Override
     public Class<Switch> payloadType() {
         return Switch.class;
+    }
+
+    @Override
+    public ProposalVO store(ProposalVO proposal) {
+        return references.references(proposal, ProposalVO::mapRefs, true);
+    }
+
+    @Override
+    public ProposalVO display(ProposalVO proposal) {
+        return references.references(proposal, ProposalVO::mapRefs, false);
     }
 
     @Override

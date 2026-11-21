@@ -71,6 +71,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         Comparator.comparingLong(PhasePrecedence::predecessorPhaseId)
             .thenComparingLong(PhasePrecedence::successorPhaseId);
     private final GoalMapper mapper;
+    private final RoutePreviewReferences references;
     private final GoalChangeSupport support;
     private final TaskRouteAttributionService taskAttributions;
     private final AuditService audit;
@@ -84,6 +85,16 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
     @Override
     public Class<Route> payloadType() {
         return Route.class;
+    }
+
+    @Override
+    public ProposalVO store(ProposalVO proposal) {
+        return references.references(proposal, ProposalVO::mapRefs, true);
+    }
+
+    @Override
+    public ProposalVO display(ProposalVO proposal) {
+        return references.references(proposal, ProposalVO::mapRefs, false);
     }
 
     @Override

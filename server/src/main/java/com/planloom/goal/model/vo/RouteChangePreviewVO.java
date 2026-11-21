@@ -7,6 +7,7 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * 原始路线编辑、受影响后继及模拟后的路线。
@@ -23,6 +24,26 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
      * @since 2026-11-20
      */
     public record ProposalVO(RouteChangePreviewVO routeChange) implements PendingChangePreviewVO {
+        /**
+         * @param transform 引用映射
+         * @return 映射后的路线预览
+         */
+        public ProposalVO mapRefs(UnaryOperator<PreviewRefVO> transform) {
+            List<RouteEditPreviewVO> edits = routeChange.edits().stream()
+                .map(edit -> edit.mapRefs(transform)).toList();
+            List<SuccessorImpactVO> successors = routeChange.successorImpacts().stream()
+                .map(item -> new SuccessorImpactVO(transform.apply(item.phase()),
+                    item.unblockedBy().stream().map(transform).toList(), item.stillWaitingFor().stream()
+                        .map(transform).toList()))
+                .toList();
+            List<RoutePhaseVO> route = routeChange.resultingRoute().stream()
+                .map(item -> new RoutePhaseVO(transform.apply(item.phase()), item.status(),
+                    item.predecessors().stream().map(transform).toList()))
+                .toList();
+            return new ProposalVO(new RouteChangePreviewVO(previewBasis(), edits, successors, route,
+                routeChange.affectedTaskCount()));
+        }
+
         @Override
         public String previewBasis() {
             return routeChange.previewBasis();
@@ -64,6 +85,18 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
         @JsonSetter(nulls = Nulls.SET) PreviewRefVO successor, @JsonSetter(nulls = Nulls.SET) String newPhaseName,
         @JsonSetter(nulls = Nulls.SET) PreviewRefVO fromPhase, @JsonSetter(nulls = Nulls.SET) PreviewRefVO toPhase,
         List<ConditionPairVO> conditionsBefore, List<ConditionPairVO> conditionsAfter) {
+
+        private RouteEditPreviewVO mapRefs(UnaryOperator<PreviewRefVO> transform) {
+            return new RouteEditPreviewVO(kind, optional(phase, transform), optional(milestone, transform),
+                optional(predecessor, transform), optional(successor, transform), newPhaseName,
+                optional(fromPhase, transform), optional(toPhase, transform),
+                conditionsBefore.stream().map(item -> item.mapRefs(transform)).toList(),
+                conditionsAfter.stream().map(item -> item.mapRefs(transform)).toList());
+        }
+
+        private static PreviewRefVO optional(PreviewRefVO ref, UnaryOperator<PreviewRefVO> transform) {
+            return ref == null ? null : transform.apply(ref);
+        }
     }
 
     /**
@@ -74,6 +107,10 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
      */
     public record ConditionPairVO(String content,
         @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) PreviewRefVO referencedMilestone) {
+
+        private ConditionPairVO mapRefs(UnaryOperator<PreviewRefVO> transform) {
+            return new ConditionPairVO(content, RouteEditPreviewVO.optional(referencedMilestone, transform));
+        }
     }
 
     /**

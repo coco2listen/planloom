@@ -51,6 +51,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -193,8 +194,8 @@ class GoalTransactionTest {
             "下一请求 " + nextDay,
             concurrent) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
-                短路线 阶段 2／里程碑 1，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
-                长路线 阶段 24／里程碑 24，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
+                短路线 阶段 2／里程碑 1，查询 21，连接 1，[DEFERRED/false/true]，还有 1 天
+                长路线 阶段 24／里程碑 24，查询 21，连接 1，[DEFERRED/false/true]，还有 1 天
                 下一请求 DUE_TODAY
                 并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
                 """);
@@ -478,6 +479,78 @@ class GoalTransactionTest {
                 读回 1，原有证明，旧证明 true
                 原键重试 200，版本 2，证明 新证明
                 """);
+    }
+
+    @Test
+    void deletingPhaseRollsBackCleanupAndRetainsOnlyContentFreeHistoryOnRetry() throws Exception {
+        JsonNode route = data(send(create("cascade-create", """
+            {"name":"删除联验","phases":[{"clientRef":"a","name":"要删除的阶段","description":"应从历史移除",
+              "exitConditions":[{"content":"保留前确认条件"}]},{"clientRef":"b","name":"后继","predecessorRefs":["a"]}]}
+            """))).path("goal");
+        long goalId = route.path("goal").path("goalId").asLong();
+        JsonNode phase = route.path("phases").path(0);
+        long id = phase.path("phaseId").asLong();
+        long condition = phase.path("exitConditions").path(0).path("conditionId").asLong();
+        String path = "/api/phases/" + id;
+        String basis = data(send(webPost(path + "/deletion-preview", "cascade-preview")))
+            .path("previewBasis").asString();
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        MockHttpServletRequestBuilder request = delete(path).cookie(csrf)
+            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "cascade-delete")
+            .param("baseVersion", "0").param("previewBasis", basis);
+        sqlite("""
+            CREATE TRIGGER abort_route_deletion BEFORE DELETE ON phase WHEN OLD.id = %s
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_PHASE_FAILURE'); END
+            """.formatted(id));
+        MvcResult failed;
+        try {
+            failed = send(request);
+        } finally {
+            sqlite("DROP TRIGGER abort_route_deletion");
+        }
+        String rolledBack = deletionFacts(goalId, id, condition);
+        List<String> modes = new ArrayList<>();
+        Sample<MvcResult> success = sql.measure(() -> send(request),
+            statement -> statement.contains("delete from outcome_condition")
+                || statement.contains("delete from phase") || statement.contains("insert into deletion_record"),
+            statement -> modes.add(mode(statement)));
+        String committed = deletionFacts(goalId, id, condition);
+        JsonNode details = data(send(get(GOALS + "/" + goalId)));
+        JsonNode history = details.path("recentHistory").path(0);
+        assertThat(String.join("\n",
+            "回滚 " + failed.getResponse().getStatus() + " " + code(failed) + " " + rolledBack,
+            "重试 " + success.response().getResponse().getStatus() + " " + committed
+                + "，连接 " + success.connections() + "，事务 " + modes.stream().distinct().toList(),
+            "目标历史 " + history.path("operationType").asString() + " " + history.path("deletion").asString()
+                + " " + history.path("subject").path("name") + " " + history.path("subject").path("deleted"))
+            + "\n").isEqualTo("""
+                回滚 500 INTERNAL_ERROR [1, 1, 1, 4, 0, 0]
+                重试 200 [0, 0, 0, 0, 2, 1]，连接 1，事务 [IMMEDIATE/false/false]
+                目标历史 DELETE_PHASE PERMANENT null true
+                """);
+    }
+
+    private String deletionFacts(long goal, long phase, long condition) throws SQLException {
+        List<Integer> snapshot = new ArrayList<>();
+        try (Connection connection = routing.getResolvedDataSources().get(true).getConnection();
+            java.sql.Statement command = connection.createStatement();
+            var result = command.executeQuery("""
+                SELECT
+                  (SELECT count(*) FROM phase WHERE id = %s),
+                  (SELECT count(*) FROM phase_precedence WHERE predecessor_phase_id = %s),
+                  (SELECT count(*) FROM outcome_condition WHERE id = %s),
+                  (SELECT count(*) FROM field_revision WHERE entity_id IN (%s, %s)),
+                  (SELECT count(*) FROM deletion_record WHERE entity_id IN (%s, %s)),
+                  (SELECT count(*) FROM field_revision WHERE entity_type = 'GOAL' AND entity_id = %s
+                      AND field_name = 'route' AND entity_version > 0)
+                """.formatted(phase, phase, condition, phase, condition, phase, condition, goal))) {
+            if (result.next()) {
+                for (int index = 1; index <= result.getMetaData().getColumnCount(); index++) {
+                    snapshot.add(result.getInt(index));
+                }
+            }
+        }
+        return snapshot.toString();
     }
 
     private MockHttpServletRequestBuilder webPut(String path, String key, String body) throws Exception {

@@ -234,6 +234,48 @@
   .goal-condition-actions { grid-column: 2; justify-content: flex-start; }
 }
 
+.goal-phase-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.goal-milestone-menu { z-index: 50; min-width: 126px; padding: 4px; }
+.goal-milestone-menu [role="menuitem"] { cursor: pointer; border-radius: 4px; outline: none; padding: 6px 8px; }
+.goal-milestone-menu [data-highlighted] { background: var(--color-destructive-soft); }
+.goal-delete-trigger { color: var(--color-destructive); }
+.app-dialog.goal-deletion-dialog {
+  display: grid; width: min(520px, calc(100vw - 2rem)); padding: 23px; gap: 16px;
+  max-height: calc(100dvh - 2rem); overflow: auto; overflow-wrap: anywhere;
+  border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-card); color: var(--color-foreground);
+}
+.app-dialog.goal-deletion-dialog.goal-deletion-blocked { width: min(440px, calc(100vw - 2rem)); }
+.goal-deletion-close {
+  position: absolute; inset: 24px 24px auto auto; display: grid; place-items: center; width: 24px; height: 24px;
+}
+.goal-deletion-heading { padding-inline-end: 40px; display: grid; gap: 2px; }
+.goal-deletion-heading .section-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.goal-deletion-heading p, .goal-deletion-impact p { margin: 0; }
+.goal-deletion-heading p, .goal-deletion-impact { font-size: 13px; line-height: 20px; }
+.goal-deletion-heading p, .goal-deletion-group ul, .goal-deletion-group p { color: var(--color-foreground-soft); }
+.goal-deletion-impact { display: grid; gap: 8px; min-width: 0; }
+.goal-deletion-group { display: grid; grid-template-columns: minmax(0, 136px) minmax(0, 1fr); gap: 8px; }
+.goal-deletion-group + .goal-deletion-group { border-top: 1px solid var(--color-divider); padding-block-start: 4px; }
+.goal-deletion-group h3, .goal-delete-residue h3 { margin: 0; font-weight: 500; font-size: inherit; }
+.goal-deletion-group h3 span { color: var(--color-muted-foreground); }
+.goal-deletion-group ul { list-style: none; margin: 0; padding: 0; }
+.goal-delete-residue { display: grid; gap: 10px; }
+.goal-deletion-dialog:not(.goal-deletion-blocked) .goal-deletion-impact { padding-block-start: 4px; gap: 20px; }
+.goal-delete-residue > p, .goal-deletion-footer > small { font-size: 12px; line-height: 18px; }
+.goal-deletion-footer { flex-wrap: nowrap; gap: 8px; }
+.goal-deletion-footer > small { flex: 1; }
+.goal-deletion-footer button { min-height: 32px; flex-shrink: 0; border-radius: 8px; padding: 4px 13px; }
+.goal-deletion-footer .button-secondary { font-weight: 400; }
+.goal-deletion-dialog:not(.goal-deletion-blocked) .goal-deletion-footer { margin-block-start: -2px; }
+body:has(.goal-deletion-dialog) .goal-phase-dialog { visibility: hidden; }
+body:has(.goal-deletion-dialog) .app-dialog-overlay:has(+ .goal-phase-dialog) { opacity: 0; }
+.goal-deletion-success {
+  padding: 6px 12px; margin-block-end: 12px; border-radius: 8px;
+  color: var(--color-success-foreground); background: var(--color-muted);
+}
+@media (max-width: 390px) {
+  .goal-deletion-group { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
 .goal-completion-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .goal-completion-heading .section-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .goal-completion-heading p { margin: 4px 0 0; font-size: 13px; line-height: 20px; }

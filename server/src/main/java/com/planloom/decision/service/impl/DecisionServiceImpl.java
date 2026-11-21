@@ -152,6 +152,36 @@ public class DecisionServiceImpl implements DecisionService {
         return complete(key, UPDATE, input, id, HttpStatus.OK, id, operation, now);
     }
 
+    @Override
+    public List<Long> linkedDecisions(LinkTargetType type, long id) {
+        return mapper.linkedDecisionIds(type, id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now) {
+        List<Long> decisions = linkedDecisions(type, id);
+        if (decisions.isEmpty()) {
+            return;
+        }
+        Link target = new Link(type, id);
+        Map<Long, List<Link>> all = mapper.links(ids(decisions)).stream().collect(Collectors.groupingBy(
+            LinkRow::decisionId, Collectors.mapping(LinkRow::key, Collectors.toList())));
+        mapper.deleteTargetLinks(type, id);
+        for (Decision decision : mapper.selectByIds(decisions)) {
+            List<Link> before = all.get(decision.id());
+            List<Link> after = before.stream().filter(link -> !link.equals(target)).toList();
+            long version = decision.version() + 1;
+            mapper.update(Wrappers.<Decision>update().eq("id", decision.id())
+                .set("version", version).set("updated_at", now.toEpochMilli()));
+            audit.revision(operation, TYPE, decision.id(), version, LINKS, linkKeys(before), linkKeys(after));
+        }
+    }
+
+    private static List<DecisionLinkDTO> linkKeys(List<Link> links) {
+        return links.stream().map(link -> new DecisionLinkDTO(link.type(), Long.toString(link.id()))).toList();
+    }
+
     private List<Link> editLinks(long id, List<DecisionLinkDTO> input, FieldEdits fields) {
         if (input == null) {
             return List.of();
@@ -172,7 +202,7 @@ public class DecisionServiceImpl implements DecisionService {
 
     private List<Link> submitLinks(FieldEdits fields, List<Link> before, List<Link> after) {
         return fields.submitNullable(LINKS, before, JsonNullable.of(after), this::linkValues,
-            links -> links.stream().map(link -> new DecisionLinkDTO(link.type(), Long.toString(link.id()))).toList());
+            DecisionServiceImpl::linkKeys);
     }
 
     private List<Long> submitDependencies(FieldEdits fields, List<Long> before, List<Long> after) {

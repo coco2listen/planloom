@@ -130,4 +130,38 @@ public interface PendingChangeMapper {
     record Observation(long pendingId, String name, Long goalId, boolean deleted, Long supersededById,
         boolean stale, String goalStatus) {
     }
+
+    /**
+     * 查找以指定对象为主目标的终态提议。
+     *
+     * @param type 对象类型
+     * @param id 已删除对象的标识
+     * @return 对象作为主目标的终态提议，从新到旧
+     */
+    List<Long> terminalTarget(@Param("type") String type, @Param("id") long id);
+
+    /**
+     * 删除已进入终态的提议。
+     *
+     * @param id 要清理的终态提议标识
+     */
+    void deleteTerminal(long id);
+
+    /**
+     * 查找会被对象永久删除影响的待确认提议。
+     *
+     * @param key 绑定版本中的对象键
+     * @param type 对象类型
+     * @param id 对象标识
+     * @return 把对象作为主目标或直接影响对象的待确认提议标识
+     */
+    List<Long> referencing(@Param("key") String key, @Param("type") String type, @Param("id") long id);
+
+    /**
+     * 批量查找会被删除影响的对象。
+     *
+     * @param keys 目标下阶段和里程碑的对象键，JSON 数组
+     * @return 待确认提议所涉及的对象键
+     */
+    List<String> referencedKeys(String keys);
 }

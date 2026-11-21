@@ -114,4 +114,39 @@
     LEFT JOIN deletion_record d ON d.entity_type = p.target_type AND d.entity_id = p.target_id AND d.field_name IS NULL
     WHERE p.id IN (SELECT value FROM json_each(#{ids}))
   </select>
+    <select id="terminalTarget" resultType="long">
+        SELECT id FROM pending_change
+        WHERE target_type = #{type} AND target_id = #{id} AND status != 'PENDING'
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <delete id="deleteTerminal">
+        DELETE FROM pending_change WHERE id = #{id} AND status != 'PENDING'
+    </delete>
+
+    <!-- 整条模拟路线包含未参与本次编辑的阶段，仅检查直接编辑或实际后继影响中的引用。 -->
+    <sql id="routeReferences">
+        EXISTS (SELECT 1 FROM json_tree(p.preview, '$.routeChange') r
+          WHERE p.change_type = 'ROUTE_CHANGE' AND r.type = 'object'
+            AND (r.fullkey LIKE '$.routeChange.edits[%' OR r.fullkey LIKE '$.routeChange.successorImpacts[%')
+            AND (json_extract(r.value, '$.type') || ':' || json_extract(r.value, '$.id')) = ${objectKey})
+    </sql>
+
+    <select id="referencing" resultType="long">
+        SELECT p.id FROM pending_change p WHERE p.status = 'PENDING'
+          AND ((p.target_type = #{type} AND p.target_id = #{id})
+            OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = #{key})
+            OR <include refid="routeReferences"><property name="objectKey" value="#{key}"/></include>)
+        ORDER BY p.id
+    </select>
+
+    <select id="referencedKeys" resultType="string">
+        SELECT DISTINCT key.value FROM json_each(#{keys}) key WHERE EXISTS (
+          SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'
+            AND ((p.target_type || ':' || p.target_id) = key.value
+              OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = key.value)
+              OR <include refid="routeReferences"><property name="objectKey" value="key.value"/></include>)
+        )
+    </select>
+
 </mapper>

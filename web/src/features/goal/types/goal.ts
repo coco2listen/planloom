@@ -97,6 +97,7 @@ export interface Phase {
   name: string;
   description: string | null;
   status: keyof typeof phaseStatuses;
+  blockedActions: { action: string; reason: string }[];
   predecessorPhaseIds: string[];
   successorPhaseIds: string[];
   exitConditions: OutcomeCondition[];
@@ -167,7 +168,7 @@ export interface GoalDetail {
     operationType: string;
     occurredAt: string;
     channel: string;
-    subject: Reference;
+    subject: Reference & { deleted: boolean };
     viaPendingChange: { pendingChangeId: string; changeType: string } | null;
     proposal: { pendingChangeId: string; changeType: string; status: PendingChangeStatus } | null;
   }[];

@@ -1,10 +1,10 @@
 {
-  "operations": 76,
+  "operations": 80,
   "checks": {
-    "invalidBearer": 76,
-    "wrongHost": 76,
-    "foreignOrigin": 75,
-    "channel": 76
+    "invalidBearer": 80,
+    "wrongHost": 80,
+    "foreignOrigin": 79,
+    "channel": 80
   },
   "mismatches": []
 }
