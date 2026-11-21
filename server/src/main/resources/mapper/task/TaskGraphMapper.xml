@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.task.mapper.TaskGraphMapper">
+  <!-- 两表；以候选覆盖旧边，再递归遍历费效比可控的父子链与相关依赖路径。 -->
+  <select id="findViolation" resultType="com.planloom.task.mapper.TaskGraphMapper$ViolationRow">
+    WITH RECURSIVE
+    changed_parents(child, parent) AS (
+      SELECT json_extract(value, '$.taskId'), json_extract(value, '$.parentId') FROM json_each(#{parents})
+    ),
+    parent_edges(child, parent) AS (
+      SELECT id, parent_id FROM task WHERE parent_id IS NOT NULL AND id NOT IN (SELECT child FROM changed_parents)
+      UNION ALL
+      SELECT child, parent FROM changed_parents WHERE parent IS NOT NULL
+    ),
+    parent_paths(child, ancestor, path, is_cycle) AS (
+      SELECT child, parent, printf(',%d,%d,', child, parent), child = parent FROM parent_edges
+      UNION ALL
+      SELECT path.child, edge.parent, path.path || printf('%d,', edge.parent),
+        instr(path.path, printf(',%d,', edge.parent)) > 0
+      FROM parent_paths path JOIN parent_edges edge ON path.ancestor = edge.child
+      WHERE path.is_cycle = 0
+    ),
+    changed_dependencies(source, target) AS (
+      SELECT json_extract(value, '$.taskId'), json_extract(value, '$.dependsOnTaskId')
+      FROM json_each(#{dependencies})
+    ),
+    dependency_edges(source, target) AS (
+      SELECT task_id, depends_on_task_id FROM task_dependency
+      WHERE task_id NOT IN (SELECT value FROM json_each(#{replacedSources}))
+      UNION ALL
+      SELECT source, target FROM changed_dependencies
+    ),
+    reachable(source, target) AS (
+      SELECT source, target FROM changed_dependencies
+      UNION
+      SELECT path.source, edge.target
+      FROM reachable path JOIN dependency_edges edge ON path.target = edge.source
+    ),
+    cycle_start(source) AS (SELECT source FROM reachable WHERE source = target ORDER BY source LIMIT 1),
+    dependency_paths(source, target, path) AS (
+      SELECT edge.source, edge.target, printf(',%d,%d,', edge.source, edge.target)
+      FROM changed_dependencies edge JOIN cycle_start cycle ON edge.source = cycle.source
+      UNION ALL
+      SELECT path.source, edge.target, path.path || printf('%d,', edge.target)
+      FROM dependency_paths path JOIN dependency_edges edge ON path.target = edge.source
+      WHERE path.source != path.target
+        AND (edge.target = path.source OR instr(path.path, printf(',%d,', edge.target)) = 0)
+    ),
+    violations(relation, kind, path) AS (
+      SELECT 'TASK_PARENT', 'CYCLE', path FROM parent_paths WHERE is_cycle = 1
+      UNION ALL
+      SELECT 'TASK_DEPENDENCY', 'CYCLE', path FROM dependency_paths WHERE source = target
+      UNION ALL
+      SELECT 'TASK_DEPENDENCY', 'ANCESTOR', paths.path
+      FROM dependency_edges edge JOIN parent_paths paths ON paths.child = edge.source AND paths.ancestor = edge.target
+      UNION ALL
+      SELECT 'TASK_DEPENDENCY', 'DESCENDANT', paths.path
+      FROM dependency_edges edge JOIN parent_paths paths ON paths.child = edge.target AND paths.ancestor = edge.source
+    )
+    SELECT relation, kind, trim(path, ',') AS path FROM violations LIMIT 1
+  </select>
+
+  <insert id="insertDependency">
+    INSERT INTO task_dependency (task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at)
+    VALUES (#{taskId}, #{dependsOnTaskId}, #{unmetReason}, #{unmetReasonAt}, #{createdAt})
+  </insert>
+  <delete id="deleteDependencies">
+    DELETE FROM task_dependency WHERE task_id = #{taskId}
+  </delete>
+</mapper>

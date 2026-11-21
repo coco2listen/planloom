@@ -29,9 +29,11 @@ public record CreateGoalDTO(
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String resourceLimits,
     @JsonSetter(nulls = Nulls.FAIL) Priority priority,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalPhaseDTO> phases,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalMilestoneDTO> milestones) {
+    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalMilestoneDTO> milestones,
+    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalTaskDTO> tasks) {
     public CreateGoalDTO {
         phases = phases == null ? List.of() : phases;
         milestones = milestones == null ? List.of() : milestones;
+        tasks = tasks == null ? List.of() : tasks;
     }
 }

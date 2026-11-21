@@ -1,0 +1,172 @@
+import { DatabaseSync } from 'node:sqlite'
+import { expect, type APIResponse } from '@playwright/test'
+import type { TaskList } from '../src/features/task/types/task'
+import { test } from './isolated-server'
+
+type Created = {
+  goal: { goal: { goalId: string; version: number } };
+  idMappings: { clientRef: string; type: string; id: string }[];
+}
+type CreatedTask = { taskId: string; name: string; version: number; parent: { name: string } | null; root: { name: string } | null }
+
+async function summary(response: APIResponse) {
+  const body = await response.json()
+  return [response.status(), body.code, response.headers()['www-authenticate'] ?? null]
+}
+
+async function data<T>(response: APIResponse): Promise<T> {
+  const body = await response.json()
+  if (!response.ok()) throw new Error(`HTTP ${response.status()} ${JSON.stringify(body)}`)
+  return body.data as T
+}
+
+test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', async ({ page, request, service }) => {
+  await page.goto(service.url + '/setup')
+  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
+  await page.getByRole('button', { name: '确认创建' }).click()
+  await page.waitForURL(/\/day\/2026-11-19$/)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const webRead = { 'Sec-Fetch-Site': 'same-origin' }
+  const web = {
+    ...webRead, Origin: service.url,
+    'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value),
+  }
+  const invalid = { Authorization: 'Bearer invalid' }
+  const post = (path: string, key: string, input: object, headers: Record<string, string> = mcp) =>
+    page.request.post(service.url + '/api/' + path, { headers: { ...headers, 'Idempotency-Key': key }, data: input })
+  const get = (query = '', headers: Record<string, string> = mcp) =>
+    request.get(service.url + '/api/tasks' + query, { headers })
+  const tags = await data<{ items: { name: string; activityTagId: string }[] }>(
+    await request.get(service.url + '/api/activity-tags?category=TASK', { headers: webRead }))
+  const activityTagId = tags.items.find(tag => tag.name === '学习')!.activityTagId
+
+  const route = {
+    name: 'Java 后端',
+    phases: [{ clientRef: 'phase', name: '项目实践' }],
+    milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '完成订单服务' }],
+    tasks: [
+      { clientRef: 'child', name: 'Java 子任务', parentRef: 'parent', activityTagId, priority: 'HIGH', dueDate: '2026-11-23',
+        dependencies: [{ taskRef: 'prerequisite', unmetReason: '待接口就绪' }] },
+      { clientRef: 'parent', name: 'Java 父任务', activityTagId, attribution: { phaseRef: 'phase', milestoneRef: 'milestone' } },
+      { clientRef: 'prerequisite', name: '前置接口', attribution: {} },
+    ],
+  }
+  const createdGoal = await post('goals', 'create-java', route)
+  const routeData = await data<Created>(createdGoal)
+  const replay = await data<Created>(await post('goals', 'create-java', route))
+  const java = routeData.goal.goal.goalId
+  const refs = new Map(routeData.idMappings.map(item => [item.clientRef, item.id]))
+  const databaseGoal = await data<Created>(await post('goals', 'create-db', { name: '数据库专项' }))
+  const second = databaseGoal.goal.goal.goalId
+  const goalTask = await post('tasks', 'existing-attribution', {
+    name: 'Java 共享任务', activityTagId, priority: 'HIGH', dueDate: '2026-11-21',
+    dependencies: [{ dependsOnTaskId: refs.get('prerequisite') }],
+    attributions: [{ goalId: java }, { goalId: second }],
+  })
+  const shared = await data<CreatedTask>(goalTask)
+  const childResponse = await post('tasks', 'existing-parent', { name: '数据库子任务', parentTaskId: shared.taskId })
+  const child = await data<CreatedTask>(childResponse)
+  const independentResponse = await post('tasks/independent', 'independent', { name: '整理电脑文件' }, web)
+  const independent = await data<CreatedTask>(independentResponse)
+  const repeated = await data<CreatedTask>(await post('tasks/independent', 'independent', { name: '整理电脑文件' }, web))
+  await data<CreatedTask>(await post('tasks', 'paused', { name: '暂缓整理' }))
+  await data<CreatedTask>(await post('tasks', 'cancelled', { name: '可见的取消' }))
+  await data<CreatedTask>(await post('tasks', 'archived', { name: '归档的取消' }))
+
+  const graphCases = [
+    { key: 'self', tasks: [{ clientRef: 'a', name: '回滚任务', dependencies: [{ taskRef: 'a' }] }] },
+    { key: 'ancestor', tasks: [{ clientRef: 'a', name: '回滚任务' },
+      { clientRef: 'b', name: '回滚任务', parentRef: 'a', dependencies: [{ taskRef: 'a' }] }] },
+    { key: 'descendant', tasks: [{ clientRef: 'a', name: '回滚任务', dependencies: [{ taskRef: 'b' }] },
+      { clientRef: 'b', name: '回滚任务', parentRef: 'a' }] },
+    { key: 'parent-cycle', tasks: [{ clientRef: 'a', name: '回滚任务', parentRef: 'b' },
+      { clientRef: 'b', name: '回滚任务', parentRef: 'a' }] },
+    { key: 'dependency-cycle', tasks: [
+      { clientRef: 'a', name: '回滚任务', dependencies: [{ taskRef: 'b' }] },
+      { clientRef: 'b', name: '回滚任务', dependencies: [{ taskRef: 'c' }] },
+      { clientRef: 'c', name: '回滚任务', dependencies: [{ taskRef: 'a' }] },
+    ] },
+  ]
+  const graphErrors = []
+  for (const { key, tasks } of graphCases) {
+    const rejected = await post('goals', key, { name: '回滚目标', tasks })
+    const result = await rejected.json()
+    graphErrors.push([key, rejected.status(), result.code, result.graphViolation?.relation,
+      result.graphViolation?.kind, result.graphViolation?.path?.length])
+  }
+  const rollbackGoals = await data<{ total: number }>(await request.get(service.url + '/api/goals?q=回滚', { headers: mcp }))
+  const rollbackTasks = await data<TaskList>(await get('?q=回滚&status=ALL'))
+  const invalidAttribution = await post('tasks', 'invalid-attribution', {
+    name: '回滚任务', attributions: [{ goalId: second, phaseId: refs.get('phase') }],
+  })
+  const forbiddenType = await post('tasks', 'invalid-ref-type', {
+    name: '回滚任务', dependencies: [{ dependsOnTaskId: refs.get('phase') }],
+  })
+
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+  let history: unknown
+  try {
+    // 状态写入属于 04。仅在隔离库准备读取状态，归属区间和依赖由正式 MCP 创建。
+    db.exec(`UPDATE task SET status = 'PAUSED' WHERE name = '暂缓整理';
+      UPDATE task SET status = 'CANCELLED' WHERE name IN ('可见的取消', '归档的取消');
+      UPDATE task SET archived_at = updated_at WHERE name = '归档的取消';`)
+    history = {
+      periods: db.prepare(`SELECT t.name AS task, g.name AS goal, p.valid_from_at = t.created_at AS fromCreation,
+        p.valid_to_at IS NULL AS open FROM task_goal_period p
+        JOIN task t ON t.id = p.task_id JOIN goal g ON g.id = p.goal_id ORDER BY t.name, g.name`).all(),
+      dependencies: db.prepare(`SELECT d.unmet_reason AS reason, d.unmet_reason_at = t.created_at AS recordedAtCreation
+        FROM task_dependency d JOIN task t ON t.id = d.task_id WHERE d.unmet_reason IS NOT NULL`).all(),
+      invalidWrites: db.prepare(`SELECT COUNT(*) AS count FROM field_revision WHERE new_value LIKE '%回滚%'`).get(),
+    }
+  } finally {
+    db.close()
+  }
+
+  const queries = {
+    defaults: '',
+    all: '?status=ALL',
+    archivedDefaultStates: '?includeArchived=true',
+    allAndArchived: '?status=ALL&includeArchived=true',
+    cancelledAndArchived: '?status=CANCELLED&includeArchived=true',
+    started: '?started=STARTED',
+    notStartedCombined: `?q=jAvA&goalIds=${java}&goalIds=${second}&activityTagIds=${activityTagId}&priority=HIGH&priority=LOW&deadline=DUE_WITHIN_7_DAYS&status=TODO&status=PAUSED&started=NOT_STARTED`,
+    goalOrIndependent: `?goalIds=${second}&includeIndependent=true&deadline=NONE&sort=NAME`,
+    independent: '?includeIndependent=true',
+    dueRange: '?deadline=RANGE&deadlineFrom=2026-11-21&deadlineTo=2026-11-23',
+  }
+  const lists = Object.fromEntries(await Promise.all(Object.entries(queries).map(async ([key, query]) => {
+    const { items, total } = await data<TaskList>(await get(query))
+    return [key, { total, items: items.map(item => item.name) }]
+  })))
+  const items = (await data<TaskList>(await get())).items
+  const relationships = ['Java 子任务', 'Java 共享任务', '数据库子任务', '整理电脑文件'].map(name => {
+    const task = items.find(item => item.name === name)!
+    return { name, parent: task.parent?.name ?? null, started: task.started,
+      attributions: task.attributions.map(value => [value.goal.name, value.phase?.name ?? null, value.milestone?.name ?? null]) }
+  })
+  const observed = {
+    creation: [createdGoal.status(), goalTask.status(), childResponse.status(), independentResponse.status()],
+    mappings: routeData.idMappings.map(({ clientRef, type }) => [clientRef, type]),
+    versions: [routeData.goal.goal.version, shared.version, child.version, independent.version],
+    replay: [JSON.stringify(replay.idMappings) === JSON.stringify(routeData.idMappings), repeated.taskId === independent.taskId],
+    parentAndRoot: [child.parent?.name, child.root?.name],
+    relationships, graphErrors, rollback: [rollbackGoals.total, rollbackTasks.total],
+    invalidReferences: await Promise.all([invalidAttribution, forbiddenType].map(summary)),
+    history, lists,
+    invalidFilters: await Promise.all([
+      await get('?status='), await get('?status=ALL&status=TODO'), await get('?deadline=RANGE'),
+    ].map(summary)),
+    channels: await Promise.all([
+      await get('', webRead), await get(), await get('', invalid),
+      await post('tasks', 'denied-task', { name: '拒绝' }, web),
+      await post('tasks', 'invalid-task', { name: '拒绝' }, invalid),
+      await post('tasks/independent', 'denied-independent', { name: '拒绝' }),
+      await post('tasks/independent', 'invalid-independent', { name: '拒绝' }, invalid),
+      await post('tasks/independent', 'web-without-csrf', { name: '拒绝' }, webRead),
+      await post('goals', 'denied-goal', route, web),
+      await post('goals', 'invalid-goal', route, invalid),
+    ].map(summary)),
+  }
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('tasks-http.json')
+})

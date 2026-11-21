@@ -2,45 +2,6 @@
 .goal-page .page-title { font-size: 24px; line-height: 32px; }
 .goal-list-page .goal-page-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 4px 16px; }
 .goal-list-page .goal-page-heading p { font-size: var(--text-sm); line-height: var(--leading-sm); }
-.goal-filters { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 16px; font-size: var(--text-sm); line-height: var(--leading-sm); }
-.goal-filter-controls { display: flex; flex: 1 1 0; min-width: min(220px, 100%); flex-wrap: wrap; align-items: center; gap: 8px; }
-.goal-search, .goal-filter-chip, .goal-filter-trigger { display: inline-flex; align-items: center; min-height: 32px; }
-.goal-search, .goal-filter-chip {
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-card);
-}
-.goal-search { width: min(220px, 100%); padding-inline: 9px; gap: 8px; color: var(--color-muted-foreground); }
-.goal-search input:not([type="checkbox"]):not([type="radio"]) {
-  width: 100%; min-width: 0; outline: 0; border: 0; padding: 0;
-  font-size: var(--text-base); line-height: var(--leading-base); color: var(--color-foreground);
-}
-.goal-search input::placeholder { color: var(--color-muted-foreground); }
-.goal-search svg, .goal-filter-trigger svg { flex-shrink: 0; }
-.goal-search:focus-within { box-shadow: 0 0 0 1px var(--color-ring); }
-.goal-filter-trigger { gap: 6px; padding: 0 10px; max-width: 100%; text-align: left; color: var(--color-foreground-soft); }
-.goal-filter-chip { max-width: 100%; }
-.goal-filter-chip .goal-filter-trigger { min-height: 30px; padding-inline: 11px 9px; }
-.goal-filter-chip[data-applied="true"] { padding-inline-end: 3px; border-color: var(--color-primary); background: var(--color-accent); }
-.goal-filter-chip[data-applied="true"] .goal-filter-trigger { color: var(--color-accent-foreground); padding-inline-end: 6px; }
-.goal-filter-chip[data-applied="true"]::after { content: ""; width: 1px; height: 16px; background: var(--color-primary); }
-.goal-clear-chip { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-inline-start: 6px; }
-.goal-filter-controls > .goal-plain-button { padding: 2px; color: var(--color-primary); }
-.goal-plain-button { padding: 3px; color: var(--color-foreground-soft); }
-.goal-plain-button:hover { color: var(--color-foreground); }
-.goal-filter-chip .goal-clear-chip { color: var(--color-accent-foreground); }
-.goal-archived { display: inline-flex; align-items: center; gap: 8px; color: var(--color-foreground-soft); }
-.goal-archived input { appearance: none; width: 32px; height: 18px; border-radius: var(--radius-full); background: var(--color-muted-foreground); cursor: pointer; }
-.goal-archived input::before { content: ""; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: var(--color-card); transition: transform 120ms; }
-.goal-archived input:checked { background: var(--color-primary); }
-.goal-archived input:checked::before { transform: translateX(14px); }
-.goal-menu { min-width: 155px; padding: 5px; z-index: 20; }
-.goal-menu-item { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; }
-.goal-menu-item > span { width: 14px; }
-.goal-menu-item[data-highlighted], .goal-menu-item:hover { background: var(--color-accent); outline: 0; }
-.goal-menu-note, .goal-filter-note { padding: 4px 8px; font-size: var(--text-xs); }
-.goal-range { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; }
-.goal-range label { display: grid; gap: 4px; }
-.goal-range input { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px; }
-.goal-list-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-inline-start: auto; }
 .goal-list-page .goal-table { margin-top: 12px; }
 .goal-table { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-card); }
 .goal-table-row { display: grid; grid-template-columns: minmax(180px, 3fr) minmax(70px, .95fr) minmax(115px, 1.45fr) minmax(50px, .72fr) minmax(100px, 1.25fr) minmax(95px, 1.27fr);
