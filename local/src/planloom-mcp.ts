@@ -5,6 +5,7 @@ import { registerPlanTools } from "./mcp/plan.js";
 import { registerHealthTools } from "./mcp/health.js";
 import { registerCreateRuleTool } from "./mcp/rule-create.js";
 import { registerTaskTools } from "./mcp/task.js";
+import { registerReadContextTools } from "./mcp/read-context.js";
 
 serveStdio(() => {
   const server = new McpServer({ name: "planloom", version: "0.0.1" });
@@ -12,5 +13,6 @@ serveStdio(() => {
   registerPlanTools(server);
   registerCreateRuleTool(server);
   registerTaskTools(server);
+  registerReadContextTools(server);
   return server;
 });
