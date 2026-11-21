@@ -7,6 +7,7 @@ import com.planloom.schedule.model.vo.CoverageIssueVO;
 import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
 import com.planloom.settings.model.vo.BusinessDayConfigVO;
 import com.planloom.setup.model.vo.SetupLocationCheckVO;
+import com.planloom.snapshot.model.vo.SnapshotGenerationFailureVO;
 import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -50,6 +51,7 @@ public final class Problem {
     private String existingScheduleExceptionId;
     private ProblemActivityTagReferences activityTagReferences;
     private SetupLocationCheckVO locationCheck;
+    private SnapshotGenerationFailureVO snapshotFailure;
     private BusinessDayConfigVO scheduledBusinessDayConfig;
     private List<BusinessDayChangeBlockReason> businessDayChangeBlockingReasons;
 }

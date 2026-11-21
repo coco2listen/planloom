@@ -1,0 +1,25 @@
+package com.planloom.snapshot.service;
+
+import com.planloom.snapshot.model.vo.SnapshotStatusVO;
+
+/**
+ * 读取快照状态以及生成规划空间的 HTML 只读快照。
+ *
+ * @author silas
+ * @since 2026-11-21
+ */
+public interface SnapshotService {
+    /**
+     * 读取最近状态、备注开关和实际文件位置。
+     *
+     * @return 当前快照状态
+     */
+    public SnapshotStatusVO status();
+
+    /**
+     * 手动请求一致的快照并等待发布结果。
+     *
+     * @return 发布后读取的快照状态
+     */
+    public SnapshotStatusVO generate();
+}

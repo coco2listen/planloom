@@ -223,6 +223,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     @Override
+    public List<LocalDate> publishedDatesAfter(LocalDate date) {
+        return mapper.selectList(Wrappers.<DayPlan>lambdaQuery().select(DayPlan::getBusinessDate)
+            .gt(DayPlan::getBusinessDate, date.toString()).orderByAsc(DayPlan::getBusinessDate))
+            .stream().map(plan -> LocalDate.parse(plan.getBusinessDate())).toList();
+    }
+
+    @Override
     public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now) {
         return readDay(date, mcp, now, true);
     }

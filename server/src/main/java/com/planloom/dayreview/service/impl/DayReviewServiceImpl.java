@@ -67,7 +67,11 @@ public class DayReviewServiceImpl implements DayReviewService {
 
     @Override
     public DayReviewVO review(LocalDate date, boolean mcp) {
-        Instant now = clock.instant();
+        return review(date, mcp, clock.instant());
+    }
+
+    @Override
+    public DayReviewVO review(LocalDate date, boolean mcp, Instant now) {
         DayPlanVO plan = plans.readForReview(date, mcp, now);
         Stream<ExecutionSegmentVO> planned = plan.items().stream()
             .flatMap(item -> item.execution().segments().stream()).filter(segment -> !segment.voided());
