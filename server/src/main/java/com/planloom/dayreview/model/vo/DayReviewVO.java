@@ -14,5 +14,5 @@ import java.util.List;
  */
 public record DayReviewVO(BusinessDayVO day, FormalPlanSummaryVO formalPlan, List<PendingCheckVO> pendingChecks,
     DayReviewSummaryVO summary, List<DayReviewItemVO> items, List<UnplannedActivityVO> unplannedActivities,
-    ExecutionSegmentVO runningTimer) {
+    ExecutionSegmentVO runningTimer, DayReviewConfirmationStateVO confirmation) {
 }

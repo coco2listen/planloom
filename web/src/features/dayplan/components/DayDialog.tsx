@@ -49,6 +49,7 @@ export type DayForm = {
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   afterSave?: () => void;
   confirmationNote?: string;
+  dialogClassName?: string;
   refreshAfterConflict?: boolean;
   initialError?: unknown;
   retryKey?: string;
@@ -156,7 +157,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const draftChanged = problem?.code === 'DRAFT_CHANGED' || problem?.code === 'SCHEDULING_CONFLICTS_UNRESOLVED'
     || problem?.code === 'SCHEDULE_NOT_CONFIGURED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
-  return <Dialog title={action.title} close={cancel} busy={saving}
+  return <Dialog title={action.title} close={cancel} busy={saving} className={action.dialogClassName}
     initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
     <FormProvider {...form}>
     <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}

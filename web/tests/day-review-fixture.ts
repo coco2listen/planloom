@@ -116,3 +116,36 @@ export function seedReviewBoards(database: string) {
     db.close();
   }
 }
+
+export function seedConfirmableReviewActivity(database: string) {
+  const db = new DatabaseSync(database);
+  try {
+    const completed = at('2026-11-15', '17:00');
+    db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE;');
+    db.prepare(`UPDATE task SET name='JVM 内存模型', status='COMPLETED', completed_at=?, completed_business_date='2026-11-15',
+      needs_review=1, execution_scope=?, completion_criteria=? WHERE id=8`).run(completed,
+        '运行时数据区（堆、栈、方法区）、对象分配与 TLAB、happens–before 规则',
+        '不看笔记画出运行时数据区，并讲清 volatile 的可见性与有序性保证');
+    db.prepare("INSERT INTO review_sequence VALUES (8,8,'ACTIVE','2026-11-15',1,3,7,14,30,0,?,?)")
+      .run(completed, completed);
+    db.prepare(`UPDATE unplanned_activity SET is_review=1, review_sequence_id=8, review_round=1,
+      execution_position='讲到 happens–before' WHERE id=128`).run();
+    db.exec('COMMIT;');
+  } finally {
+    db.close();
+  }
+}
+
+export function recordedReviewConfirmation(database: string, date: string) {
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    return db.prepare(`SELECT confirmation.business_date AS businessDate,
+      operation.operation_type AS operationType, operation.channel,
+      confirmation.confirmed_at = operation.occurred_at AS timeMatches
+      FROM day_review_confirmation AS confirmation
+      JOIN operation_record AS operation ON operation.id = confirmation.operation_id
+      WHERE confirmation.business_date = ?`).all(date);
+  } finally {
+    db.close();
+  }
+}

@@ -8,6 +8,7 @@ import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
 import com.planloom.settings.model.vo.BusinessDayConfigVO;
 import com.planloom.setup.model.vo.SetupLocationCheckVO;
 import java.net.URI;
+import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public final class Problem {
     private List<FieldError> routeChangeFields;
     private List<PreviewRefVO> missingConditions;
     private List<DeletionBlockerVO> deletionBlockers;
+    private OffsetDateTime dayReviewConfirmedAt;
     private String goalStatus;
     private String currentStatus;
     private String existingPendingChangeId;

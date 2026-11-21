@@ -43,9 +43,11 @@ function shiftDate(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function DateBar({ day, badge, summary, controls, compactPicker, review }: {
+export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, compactPicker, review }: {
   day: BusinessDayVO;
   badge?: string;
+  badgeTone?: string;
+  badgesAfter?: ReactNode;
   summary: ReactNode;
   controls?: ReactNode;
   compactPicker?: boolean;
@@ -64,7 +66,8 @@ export function DateBar({ day, badge, summary, controls, compactPicker, review }
     <div className="muted day-caption">{year} 年 {Number(month)} 月</div>
     <div className="day-row">
       <h1>{Number(number)}日 <small>{weekday}</small></h1>
-      {badge && <span className="day-badge">{badge}</span>}
+      {badge && <span className="day-badge" data-tone={badgeTone}>{badge}</span>}
+      {badgesAfter}
       <nav className="day-actions" aria-label="日期导航">
         <button className="button-secondary day-icon" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}><ChevronLeft aria-hidden size={16} /></button>
         <button className="button-secondary day-icon" aria-label="后一天" onClick={() => go(shiftDate(date, 1))}><ChevronRight aria-hidden size={16} /></button>

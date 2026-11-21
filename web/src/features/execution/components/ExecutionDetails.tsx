@@ -496,9 +496,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         : <span className="muted">未关联任务</span>}
       </div>
       <p className="day-panel-note">不改变正式计划；关联任务后投入仍计入计划外实际投入。</p>
-      {actions.includes('EDIT') && <button type="button" className="day-link day-detail-action"
+      {actions.includes('EDIT') && <button type="button" className="day-link day-detail-action day-activity-edit"
         aria-label="编辑活动" disabled={commandsDisabled} onClick={editActivity}>编辑名称、标签与关联任务</button>}
-      {activity.review && <section className="day-review-scope" aria-label="复习范围与完成标准">
+      {activity.review && <section className="day-review-scope" data-passed={Boolean(activity.review.passedAt)} aria-label="复习范围与完成标准">
         <h3>复习范围与完成标准</h3>
         <dl className="day-review-requirements">
           <dt>锁定范围（原任务「{activity.review.sourceTaskName}」）</dt>
@@ -507,13 +507,18 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           <dd>{activity.review.completionCriteria || '未填写'}</dd>
         </dl>
         <p className="day-review-due">第 {activity.review.round} 轮 · {showDate(activity.review.dueDate)} 到期</p>
+        {activity.review.passedAt ? <>
+          <div className="day-row day-review-passed-row">
+            <span className="day-review-passed"><CircleCheck size={15} aria-hidden />
+              第 {activity.review.round} 轮已于 {displayBusinessTime(activity.review.passedAt, zone)} 确认达标
+            </span>
+            {reviewPassAction}
+          </div>
+          {canUndoReview && <p className="day-panel-note day-review-undo-hint">只能撤销该复习序列最近一次达标。之后的轮次已达标时，不能撤销这一轮。</p>}
+        </> : reviewPassAction}
       </section>}
     </section>}
     {item?.review && <ReviewRoundDetails review={item.review} zone={zone} action={reviewPassAction} />}
-    {activity && (activity.review?.passedAt || reviewPassAction) && <div className="day-actions">
-      {activity.review?.passedAt && <span className="day-badge">第 {activity.review.round} 轮已达标</span>}
-      {reviewPassAction}
-    </div>}
     {reviewError && <p role="alert" className="day-alert">{reviewError}</p>}
     <section className="day-detail-section" aria-label="执行概况">
       <h3>执行概况</h3>

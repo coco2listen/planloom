@@ -4,54 +4,11 @@
   .day-draft-page .day-sidebar { margin-left: 4px; }
 }
 
-.app-dialog:has([data-draft-decision]) { padding: 23px; }
-.app-dialog:has([data-draft-decision]) > .stack { gap: 16px; }
-.app-dialog:has([data-draft-decision]) [data-slot=dialog-title] {
-  min-height: 28px;
-  padding-inline-end: 40px;
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-}
-.day-dialog-form[data-draft-decision] { gap: 16px; }
 .draft-decision-body { display: grid; gap: 16px; }
 .draft-decision-body p { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .draft-decision-body label { font-size: var(--text-sm); line-height: var(--leading-sm); font-weight: var(--font-weight-medium); gap: 6px; }
 .draft-decision-body textarea { min-height: 56px; font-weight: var(--font-weight-normal); resize: none; }
-.draft-decision-summary {
-  margin: 0;
-  display: grid;
-  gap: 2px;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-muted);
-}
-.draft-decision-summary dt { font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--color-muted-foreground); }
-.draft-decision-summary dd { margin: 0; font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--font-weight-medium); }
-.day-dialog-form[data-draft-decision] footer { align-items: center; }
-.day-dialog-form[data-draft-decision] footer span { margin-inline-end: auto; font-size: var(--text-xs); line-height: var(--leading-xs); }
-.day-dialog-form[data-draft-decision] footer button { min-height: 32px; padding: 4px 13px; }
-.day-dialog-form[data-draft-decision] footer .button-danger {
-  background: var(--color-destructive);
-  color: var(--color-primary-foreground);
-}
-.draft-decision-close {
-  position: absolute;
-  inset: 24px 24px auto auto;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  color: var(--color-foreground-soft);
-  border-radius: var(--radius-sm);
-}
-.draft-decision-close:hover { background: var(--color-secondary); }
-
 .draft-decision-body textarea::placeholder { color: var(--color-foreground-soft); }
-.day-dialog-form[data-draft-decision] footer .button-secondary { font-weight: var(--font-weight-normal); }
-.day-dialog-form[data-draft-decision] footer .button-secondary:focus {
-  outline: 1px solid var(--color-border-strong);
-  outline-offset: 1px;
-}
 
 .draft-schedule-alert { display: flex; align-items: center; gap: 8px; padding: 0; background: transparent; }
 .draft-schedule-alert span { display: flex; align-items: center; gap: 8px; flex: 1; min-height: 36px; padding: 8px 12px; border-radius: 8px; background: var(--color-warning-soft); font-size: var(--text-sm); }
