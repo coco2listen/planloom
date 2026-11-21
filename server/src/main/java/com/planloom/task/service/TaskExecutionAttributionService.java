@@ -23,6 +23,13 @@ public interface TaskExecutionAttributionService {
     public void materialize(long segmentId, Long taskId, LocalDate businessDate, long startedAt);
 
     /**
+     * 在永久删除时段的事务中清理该时段的物化归属。
+     *
+     * @param segmentId 执行时段标识
+     */
+    public void removeForSegment(long segmentId);
+
+    /**
      * 用同一归属算法模拟更正，按时段标识稳定排列，便于校验预览依据。
      *
      * @param candidate 待确认的历史更正

@@ -54,6 +54,12 @@ public class TaskExecutionAttributionServiceImpl implements TaskExecutionAttribu
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void removeForSegment(long segmentId) {
+        goals.deleteForSegment(segmentId);
+    }
+
+    @Override
     public List<SegmentChange> preview(AttributionCorrection candidate) {
         long taskId = candidate.taskId();
         LocalDate from = candidate.dateFrom();
