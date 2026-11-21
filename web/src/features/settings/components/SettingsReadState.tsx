@@ -1,10 +1,13 @@
 import { CircleX } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
+import { useServiceUnavailable } from '../api/health';
 import './SettingsReadState.css';
 
 type SettingsReadStateProps = {
   read: {
     data: unknown;
+    dataUpdatedAt: number;
     isPending: boolean;
     isError: boolean;
     isFetching: boolean;
@@ -18,6 +21,8 @@ type SettingsReadStateProps = {
 };
 
 export function SettingsReadState({ read, label, rows, lastRowHeight, failure, stale }: SettingsReadStateProps) {
+  const disconnected = useServiceUnavailable();
+  if (disconnected) return <ConnectionReadStatus time={read.dataUpdatedAt} />;
   if (read.isPending) {
     return <div className="settings-loading" role="status" aria-label={label}>
       {Array.from({ length: rows }, (_, index) => <div key={index}

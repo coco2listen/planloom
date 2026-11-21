@@ -11,6 +11,11 @@
   ],
   "pendingDisabled": true,
   "writes": 1,
+  "decision": {
+    "previousBaseVersion": 1,
+    "resolvedBaseVersion": 2,
+    "newKey": true
+  },
   "heading": "我的演讲计划",
   "milestone": "里程碑「课堂演讲」更多操作",
   "milestoneDescription": "准备讲义",

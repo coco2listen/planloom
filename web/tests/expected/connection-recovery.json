@@ -1,0 +1,21 @@
+{
+  "offline": {
+    "input": "42",
+    "saveDisabled": true
+  },
+  "recovered": {
+    "http": 200,
+    "input": "42",
+    "saveDisabled": false
+  },
+  "cached": {
+    "hints": 1,
+    "readTimePresent": true
+  },
+  "empty": "暂无可用数据。",
+  "writesWhileDisconnected": 0,
+  "overflow": {
+    "1366": 0,
+    "1440": 0
+  }
+}

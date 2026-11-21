@@ -8,6 +8,8 @@
     "input": "42"
   },
   "firstStatus": 200,
+  "recoveredRead": 200,
+  "beforeManualReplay": 1,
   "attempts": 2,
   "preservedKey": true,
   "preservedBody": true,

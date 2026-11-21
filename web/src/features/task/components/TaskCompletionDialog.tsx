@@ -1,3 +1,5 @@
+import { useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -71,9 +73,10 @@ function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
 export function TaskCompletionDialog({ action, close, refresh }: {
   action: TaskCompletionAction;
   close: () => void;
-  refresh: () => Promise<unknown>;
+  refresh: (throwOnError?: boolean) => Promise<unknown>;
 }) {
   const { taskId, taskName, taskVersion, undo, plan } = action;
+  const disconnected = useServiceUnavailable();
   const dialogId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const intro = useRef<HTMLParagraphElement>(null);
@@ -82,6 +85,8 @@ export function TaskCompletionDialog({ action, close, refresh }: {
   const [alsoTask, setAlsoTask] = useState(false);
   const [error, setError] = useState<unknown>();
   const key = useIdempotencyKey();
+  const original = useRef<() => Promise<unknown>>(undefined);
+  const recovery = useWriteReadBack(() => refresh(true));
   const preview = useQuery({
     queryKey: ['task-completion-preview', dialogId, taskId, taskVersion, undo],
     queryFn: async ({ signal }) => {
@@ -100,33 +105,43 @@ export function TaskCompletionDialog({ action, close, refresh }: {
   const conflict = error instanceof ProblemError && error.problem.status === 409;
   const uncertain = error instanceof TransportError && error.uncertain;
 
+  function prepareWrite() {
+    if (plan && !alsoTask) {
+      const body = { baseVersion: plan.version, status: 'COMPLETED' as const,
+        stopRunningSegmentId: plan.stopRunningSegmentId };
+      return () => updatePlanItemExecutionStatus(plan.itemId, body, key.headers(body).headers);
+    }
+    if (!preview.data) return;
+    const { version, completion, undo: reversal } = preview.data;
+    if (plan && completion) {
+      const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
+        stopRunningSegmentId: plan.stopRunningSegmentId };
+      return () => completePlanItemWithTask(plan.itemId, body, key.headers(body).headers);
+    }
+    if (reversal) {
+      const body = { baseVersion: version, previewBasis: reversal.previewBasis };
+      return () => undoTaskCompletion(taskId, body, key.headers(body).headers);
+    }
+    if (completion) {
+      const body = { baseVersion: version, previewBasis: completion.previewBasis };
+      return () => completeTask(taskId, body, key.headers(body).headers);
+    }
+  }
+
   async function submit() {
-    if (pending.current || !ready || conflict) return;
+    if (disconnected || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
+    const send = original.current ?? prepareWrite();
+    if (!send) return;
     pending.current = true;
     setBusy(true);
     setError(undefined);
     try {
-      if (plan && !alsoTask) {
-        const body = { baseVersion: plan.version, status: 'COMPLETED' as const,
-          stopRunningSegmentId: plan.stopRunningSegmentId };
-        await updatePlanItemExecutionStatus(plan.itemId, body, key.headers(body).headers);
-      } else if (preview.data) {
-        const { version, completion, undo: reversal } = preview.data;
-        if (plan && completion) {
-          const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
-            stopRunningSegmentId: plan.stopRunningSegmentId };
-          await completePlanItemWithTask(plan.itemId, body, key.headers(body).headers);
-        } else if (reversal) {
-          const body = { baseVersion: version, previewBasis: reversal.previewBasis };
-          await undoTaskCompletion(taskId, body, key.headers(body).headers);
-        } else if (completion) {
-          const body = { baseVersion: version, previewBasis: completion.previewBasis };
-          await completeTask(taskId, body, key.headers(body).headers);
-        }
-      }
+      await send();
       await refresh();
       close();
     } catch (cause) {
+      original.current = cause instanceof TransportError && cause.uncertain ? send : undefined;
+      recovery.requireFor(cause);
       setError(cause);
     } finally {
       pending.current = false;
@@ -173,20 +188,22 @@ export function TaskCompletionDialog({ action, close, refresh }: {
       </label>
     </fieldset>}
     {preview.isFetching && <p role="status">正在读取任务影响…</p>}
-    {preview.error && <Feedback error={preview.error} retry={() => void readLatest()} />}
+    {preview.error && !uncertain && <Feedback error={preview.error} retry={() => void readLatest()} />}
     {preview.data?.completion && <>
       {plan && <strong className="task-completion-preview-label">同时确认任务完成时</strong>}
       <CompletionImpact preview={preview.data.completion} combined={!!plan} />
     </>}
     {preview.data?.undo && <UndoImpact preview={preview.data.undo} />}
-    {error != null && <Feedback error={error} retry={conflict ? () => void readLatest() : undefined} />}
+    {error != null && <Feedback error={error}
+      retry={recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
+    <Feedback error={recovery.error} />
     <footer>
       {preview.data?.completion && <p className="muted task-completion-footer-note">
         {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
       </p>}
       <button type="button" ref={cancel} className="button-secondary" onClick={close} disabled={busy}>{undo ? '返回' : '取消'}</button>
       <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={busy || !ready || conflict}>{busy ? '提交中…' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
+        disabled={disconnected || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
     </footer>
   </Dialog>;
 }

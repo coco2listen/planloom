@@ -1,3 +1,5 @@
+import { useServiceUnavailable } from '../../settings/api/health';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link } from '@tanstack/react-router';
 import { Calendar, FileText, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -44,6 +46,7 @@ function displayActivityDuration(seconds: number | null) {
 }
 
 export function DayPlanPage({ date }: { date: string }) {
+  const disconnected = useServiceUnavailable();
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
   const dueRounds = useDueReviewRounds(date, plan.data?.day.allowedActions.includes('CREATE_PLAN_ITEM') === true);
@@ -68,6 +71,7 @@ export function DayPlanPage({ date }: { date: string }) {
     return () => cancelAnimationFrame(frame);
   }, [data, date, returnView]);
   if (!data) return <div className="day-page page-frame">
+    <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error ? <div role="alert" className="day-alert">{errorMessage(plan.error)}
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>
       : <p role="status">正在读取日计划…</p>}
@@ -78,7 +82,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
   const enabledTags = (tags.data ?? []).filter((tag) => !tag.disabledAt);
   const planTags = enabledTags.filter(tag => tag.category === 'TASK' || tag.includeInPlan);
-  const commandsDisabled = commandPending || plan.isError;
+  const commandsDisabled = disconnected || commandPending || plan.isError;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
     ? items.find((item) => item.planItemId === selection.id) ?? items[0]
     : selection ? undefined : items[0];
@@ -159,6 +163,7 @@ export function DayPlanPage({ date }: { date: string }) {
         </Link>}
         {day.relation !== 'FUTURE' && <Link className="button-secondary" to="/day/$date/review" params={{ date }}>开始复盘</Link>}
       </>} />
+    <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
     {!day.scheduleConfigured && <div className="day-schedule-notice">

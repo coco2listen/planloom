@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+import { useOnServiceRecovery } from '../../settings/api/health';
 import { ProblemError } from '../../../lib/http';
 import type { LocalPath } from '../../setup/types/setup';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
@@ -64,14 +66,16 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
     },
   });
   const busy = install.isPending || read.isFetching;
-  const canInstall = connected && !read.isError && !busy;
+  const canInstall = connected && !read.isError && !busy && !isUncertainWrite(install.error);
   async function refresh() {
-    const next = await read.refetch();
+    const next = await read.refetch({ cancelRefetch: false });
     if (next.isSuccess) {
       setResults([]);
       install.reset();
     }
   }
+
+  useOnServiceRecovery(() => { if (isUncertainWrite(install.error)) void refresh(); });
 
   return <>
     <h2 className="section-title">AI 集成</h2>

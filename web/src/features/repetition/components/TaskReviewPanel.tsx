@@ -5,6 +5,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { getSchedulePage, schedulePageQueryKey } from '../../schedule/api/schedule';
 import { transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
@@ -66,9 +67,10 @@ function SequenceCard({ sequence, taskName, refresh }: {
   const [error, setError] = useState<unknown>();
   const active = useRef(false);
   const key = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
 
   async function write(action: 'pause' | 'resume' | 'intervals', baseVersion: number, intervals: ReviewInterval[] = []) {
-    if (active.current) return;
+    if (disconnected || active.current) return;
     active.current = true;
     setSubmitting(true);
     setError(undefined);
@@ -129,9 +131,9 @@ function SequenceCard({ sequence, taskName, refresh }: {
             save={intervals => void write('intervals', edit.version, intervals)} />
         </PopoverContent>}
       </Popover>}
-      {actions.includes('PAUSE') && <button type="button" className="button" disabled={submitting}
+      {actions.includes('PAUSE') && <button type="button" className="button" disabled={disconnected || submitting}
         onClick={() => void write('pause', sequence.version)}>暂停复习</button>}
-      {actions.includes('RESUME') && <button type="button" className="button-secondary" disabled={submitting}
+      {actions.includes('RESUME') && <button type="button" className="button-secondary" disabled={disconnected || submitting}
         onClick={() => void write('resume', sequence.version)}>恢复复习</button>}
     </div>}
   </section>;
@@ -151,6 +153,7 @@ function IntervalForm({ sequence, taskName, error, submitting, close, save }: {
   const changed = remaining.filter(round => values[round.round] !== undefined
     && Number(values[round.round]) !== round.intervalDays);
 
+  const disconnected = useServiceUnavailable();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (changed.length) save(changed.map(round => ({ round: round.round, days: Number(values[round.round]) })));
@@ -173,7 +176,7 @@ function IntervalForm({ sequence, taskName, error, submitting, close, save }: {
     <Feedback error={error} />
     <div className="task-review-actions">
       <button type="button" className="button" disabled={submitting} onClick={close}>取消</button>
-      <button type="submit" className="button-primary" disabled={submitting || !changed.length}>
+      <button type="submit" className="button-primary" disabled={disconnected || submitting || !changed.length}>
         {submitting ? '保存中…' : '保存间隔'}
       </button>
     </div>

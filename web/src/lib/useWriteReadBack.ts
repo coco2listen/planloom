@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useOnServiceRecovery } from '../features/settings/api/health';
 import { TransportError } from './http';
 
 export function isUncertainWrite(error: unknown): boolean {
@@ -34,6 +35,8 @@ export function useWriteReadBack(readLatest: () => Promise<unknown>) {
       setReading(false);
     }
   }
+
+  useOnServiceRecovery(() => { if (required) void read(); });
 
   return { required, reading, error, requireFor, read, clear };
 }

@@ -1,3 +1,5 @@
+import { useServiceUnavailable } from '../../settings/api/health';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, Navigate } from '@tanstack/react-router';
 import { Calendar, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -19,15 +21,16 @@ export function DayReviewPage({ date }: { date: string }) {
   const review = useGetDayReview(date);
   if (review.data?.day.relation === 'FUTURE') return <Navigate to="/day/$date" params={{ date }} replace />;
   if (!review.data) return <main className="day-page day-review-page page-frame">
+    <ConnectionReadStatus time={review.dataUpdatedAt} />
     {review.error ? <Feedback error={review.error} retry={() => void review.refetch()} />
       : <p role="status">正在读取复盘…</p>}
   </main>;
   return <DayReviewContent key={date} date={date} data={review.data}
-    error={review.error} recheck={() => void review.refetch()} />;
+    readAt={review.dataUpdatedAt} error={review.error} recheck={() => void review.refetch()} />;
 }
 
-function DayReviewContent({ date, data, error, recheck }: {
-  date: string; data: DayReviewVO; error: unknown; recheck: () => void;
+function DayReviewContent({ date, data, error, recheck, readAt }: {
+  date: string; data: DayReviewVO; readAt: number; error: unknown; recheck: () => void;
 }) {
   const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
   const refresh = useRefreshDay(date);
@@ -35,7 +38,7 @@ function DayReviewContent({ date, data, error, recheck }: {
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
-  const commandsDisabled = commands.pending || error != null;
+  const commandsDisabled = useServiceUnavailable() || commands.pending || error != null;
   const [selection, setSelection] = useState<ReviewSelection>();
   const active: ReviewSelection | undefined = selection ?? (items[0] && { kind: 'PLAN_ITEM', id: items[0].item.planItemId });
   const planItem = active?.kind === 'PLAN_ITEM' ? items.find(row => row.item.planItemId === active.id)?.item : undefined;
@@ -73,6 +76,7 @@ function DayReviewContent({ date, data, error, recheck }: {
         {!confirmation && <button type="button" className="button-primary" disabled={commandsDisabled}
           onClick={() => commands.openForm(confirmationForm(data))}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
       </>} />
+    <ConnectionReadStatus time={readAt} />
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />

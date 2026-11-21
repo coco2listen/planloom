@@ -108,5 +108,7 @@ export function useSaveGoalEdit(goalId: string) {
     refresh();
     return 'goal' in updated ? updated.impact : undefined;
   }
-  return { save, refresh };
+  const readLatest = () => query.refetchQueries({ queryKey: ['goals', 'detail', goalId] },
+    { throwOnError: true, cancelRefetch: false });
+  return { save, refresh, readLatest };
 }

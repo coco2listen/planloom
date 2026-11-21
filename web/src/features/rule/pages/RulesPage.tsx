@@ -1,3 +1,4 @@
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useState, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { useGetHealth } from '../../settings/api/health';
@@ -59,6 +60,7 @@ export function RulesPage({ children }: { children?: ReactNode }) {
           显示已停用
         </label>
       </header>
+      <ConnectionReadStatus time={query.dataUpdatedAt} />
       {query.isPending && <div className="rule-loading" role="status" aria-label="正在读取规则"><span /><span /><span /></div>}
       {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
       {showProposals ? <section className="rule-new-proposals" aria-labelledby="rule-proposals-heading">

@@ -1,3 +1,4 @@
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { FileText, FlagTriangleRight, GitFork, List, Lock, Milestone, Route } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Feedback } from '../../../components/common/Feedback';
@@ -79,6 +80,7 @@ export function DecisionSection() {
     {query.isPending && <div className="decision-loading" role="status" aria-label="正在读取决策">
       <span /><span /><span />
     </div>}
+    <ConnectionReadStatus time={query.dataUpdatedAt} />
     {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
     {data?.total === 0 && <div className="panel decision-empty"><List aria-hidden="true" />
       <strong>还没有决策</strong><p>在规划对话中记录决策后，可在这里查看。</p>

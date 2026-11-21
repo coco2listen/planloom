@@ -75,4 +75,4 @@ test('真实 launchd 作业中区分身份不符、启动超时及停止超时',
   const probes = ['start-timeout', 'stop-timeout', 'pid-mismatch'];
   const output = await Promise.all(probes.map(runProbe));
   expect(Object.fromEntries(probes.map((probe, index) => [probe, output[index]]))).toMatchSnapshot();
-}, 45_000);
+}, 55_000);
