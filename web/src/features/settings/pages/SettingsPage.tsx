@@ -8,6 +8,7 @@ import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
 } from '../api/settings';
 import { useGetHealth } from '../api/health';
+import { RuntimePanel } from '../components/RuntimePanel';
 import { SettingsReadState } from '../components/SettingsReadState';
 import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
 import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
@@ -72,7 +73,7 @@ export function SettingsPage() {
             <h3 id="snapshot-title" className="section-title">HTML 只读快照</h3>
           </section>
         </>}
-        {category === 'local-service' && <h2 className="section-title">本地服务</h2>}
+        <RuntimePanel active={category === 'local-service'} connected={connected} />
         {category === 'ai' && <IntegrationPanel connected={connected} />}
       </section>
     </div>
