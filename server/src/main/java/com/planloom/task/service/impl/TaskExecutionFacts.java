@@ -1,6 +1,5 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.execution.mapper.PlanItemExecutionMapper;
 import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.enums.ExecutionStatus;
 import com.planloom.execution.model.enums.SegmentOwnerType;
@@ -28,7 +27,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 在任务详情的读事务内批读执行来源，聚合子树及最近七个有记录的业务日期。
+ * 在任务详情的读事务内批读执行来源，聚合子树及按日期分页的执行历史。
  *
  * @author silas
  * @since 2026-11-21
@@ -36,9 +35,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class TaskExecutionFacts {
-    private static final int RECENT_DAY_LIMIT = 7;
     private final TaskMapper tasks;
-    private final PlanItemExecutionMapper executions;
     private final BusinessDayMapper days;
 
     Map<Long, DetailExecutionRow> totals(List<Task> subtree) {
@@ -56,14 +53,15 @@ class TaskExecutionFacts {
         return new DetailExecutionRow(left.taskId(), duration, earliest);
     }
 
-    List<RecentExecutionRow> recent(Task task) {
+    HistoryPage page(Task task, LocalDate before, int limit) {
         List<PlanSnapshotRow> snapshots = tasks.executionPlanSnapshots(task.id());
         List<ActivityHistoryRow> activities = tasks.executionActivityRows(task.id());
         List<Long> planIds = snapshots.stream().map(PlanSnapshotRow::id).toList();
         String planJson = planIds.toString();
         String activityJson = activities.stream().map(ActivityHistoryRow::id).toList().toString();
-        Map<Long, PlanItemExecution> states = planIds.isEmpty() ? Map.of() : executions.selectByIds(planIds).stream()
-            .collect(Collectors.toMap(PlanItemExecution::getPlanItemId, Function.identity()));
+        Map<Long, PlanItemExecution> states =
+            planIds.isEmpty() ? Map.of() : tasks.executionPlanStates(planJson).stream()
+                .collect(Collectors.toMap(PlanItemExecution::getPlanItemId, Function.identity()));
         Map<Owner, OwnerDurationRow> durations = tasks.executionOwnerDurations(planJson, activityJson).stream()
             .collect(Collectors.toMap(row -> Owner.of(row.planId(), row.activityId()), Function.identity()));
         Map<Owner, ExecutionDispositionRow> dispositions = tasks.executionDispositions(planJson, activityJson).stream()
@@ -92,24 +90,27 @@ class TaskExecutionFacts {
         }
 
         List<LocalDate> dates = entries.stream().map(Entry::date).distinct().sorted(Comparator.reverseOrder()).toList();
-        if (dates.isEmpty()) {
-            return List.of();
+        List<LocalDate> window = dates.stream().filter(date -> before == null || date.isBefore(before))
+            .limit((long)limit + 1).toList();
+        if (window.isEmpty()) {
+            return new HistoryPage(List.of(), dates.size(), null);
         }
-        Set<LocalDate> recent = Set.copyOf(dates.subList(0, Math.min(RECENT_DAY_LIMIT, dates.size())));
-        Map<String, String> zones = days.selectByIds(recent.stream().map(LocalDate::toString).toList()).stream()
+        Set<LocalDate> selected = Set.copyOf(window.subList(0, Math.min(limit, window.size())));
+        LocalDate nextBefore = window.size() > limit ? window.get(limit - 1) : null;
+        Map<String, String> zones = days.selectByIds(selected.stream().map(LocalDate::toString).toList()).stream()
             .collect(Collectors.toMap(BusinessDay::getBusinessDate, BusinessDay::getZoneId));
         Entry latest = entries.stream().filter(row -> row.progress() != null)
             .max(Comparator.comparing(Entry::date).thenComparingLong(Entry::updatedAt)
                 .thenComparingLong(row -> row.owner().id()))
             .orElse(null);
-        List<Entry> visible = entries.stream().filter(row -> recent.contains(row.date()))
+        List<Entry> visible = entries.stream().filter(row -> selected.contains(row.date()))
             .sorted(Comparator.comparing(Entry::date).reversed()
                 .thenComparing(Entry::startAt, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparingLong(row -> row.owner().id()))
             .toList();
         Map<LocalDate, Long> dayTotals = visible.stream().filter(row -> millis(durations, row.owner()) != null)
             .collect(Collectors.toMap(Entry::date, row -> millis(durations, row.owner()), Long::sum));
-        return visible.stream().map(row -> {
+        List<RecentExecutionRow> rows = visible.stream().map(row -> {
             ExecutionDispositionRow disposition = dispositions.get(row.owner());
             return new RecentExecutionRow(row.owner().kind(), row.owner().id(), row.date(), row.name(),
                 zones.get(row.date().toString()), row.startAt(), row.endAt(), row.status(),
@@ -119,6 +120,16 @@ class TaskExecutionFacts {
                 dates.size(), dayTotals.get(row.date()), latest == null ? null : latest.progress(),
                 latest == null ? null : latest.date());
         }).toList();
+        return new HistoryPage(rows, dates.size(), nextBefore);
+    }
+
+    /**
+     * 按同一读快照选出的完整日期及日期总量。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore) {
     }
 
     private static Long millis(Map<Owner, OwnerDurationRow> durations, Owner owner) {

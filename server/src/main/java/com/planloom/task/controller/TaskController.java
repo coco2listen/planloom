@@ -26,6 +26,7 @@ import com.planloom.task.model.enums.TaskStatusFilter;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskCompletionPreviewVO;
 import com.planloom.task.model.vo.TaskCompletionResultVO;
 import com.planloom.task.model.vo.TaskCompletionUndoPreviewVO;
@@ -38,6 +39,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.EnumSet;
@@ -173,6 +176,26 @@ public class TaskController {
     @GetMapping("/tasks/{taskId}")
     public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId, HttpServletRequest request) {
         return Result.success(tasks.detail(taskId(taskId), SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * Web 分页读取任务的有效执行历史，业务日内保持完整。
+     *
+     * @param taskId 任务标识
+     * @param before 上一页返回的游标
+     * @param limit 每页业务日期数量
+     * @return 该页历史、记录天数及后续游标
+     * @throws BusinessException 游标无效或任务不存在
+     */
+    @Operation(summary = "分页读取任务执行历史",
+        description = "Web only. Pages by business date in descending order with an opaque cursor; a date is never split, and pages never repeat or skip dates (ticket 49 Q20).")
+    @GetMapping("/tasks/{taskId}/execution-history")
+    public Result<TaskExecutionHistoryPageVO> listTaskExecutionHistory(
+        @PathVariable String taskId,
+        @RequestParam(required = false) String before,
+        @RequestParam(defaultValue = "14") @Min(1) @Max(30) int limit) {
+
+        return Result.success(tasks.executionHistory(taskId(taskId), before, limit));
     }
 
     /**

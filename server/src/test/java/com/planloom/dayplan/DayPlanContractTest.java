@@ -466,6 +466,95 @@ class DayPlanContractTest {
                     """);
     }
 
+    @Test
+    void taskHistoryReadsLargeSamplesWithoutQueriesPerDateOrSegment() throws Exception {
+        String tag = enableAndConfigure();
+        String draftId = lifeDraft(tag).path("draftId").asString();
+        write(post("/api/drafts/" + draftId + "/publish"), "history-publish", "{\"baseDraftVersion\":0}", false);
+        String taskId = write(post("/api/tasks"), "history-task", "{\"name\":\"长期任务\"}", true)
+            .data().path("taskId").asString();
+        populateStats(tag);
+        try (Connection connection = workspaceConnection(); PreparedStatement link = connection.prepareStatement(
+            "UPDATE unplanned_activity SET task_id = ? WHERE id = 1")) {
+            link.setString(1, taskId);
+            link.executeUpdate();
+        }
+        String detailPath = "/api/tasks/" + taskId;
+        String historyPath = detailPath + "/execution-history";
+        SqlObservation.Sample<Reply> smallDetail = queries.measure(() -> read(get(detailPath)), sql -> true);
+        SqlObservation.Sample<Reply> smallHistory = queries.measure(() -> read(get(historyPath)), sql -> true);
+        try (Connection connection = workspaceConnection(); PreparedStatement link = connection.prepareStatement(
+            "UPDATE unplanned_activity SET task_id = ?")) {
+            link.setString(1, taskId);
+            link.executeUpdate();
+        }
+        Set<String> statements = new LinkedHashSet<>();
+        long detailStart = System.nanoTime();
+        SqlObservation.Sample<Reply> detail =
+            queries.measure(() -> read(get(detailPath)), sql -> true, statement -> statements.add(statement.sql()));
+        long historyStart = System.nanoTime();
+        SqlObservation.Sample<Reply> history =
+            queries.measure(() -> read(get(historyPath)), sql -> true, statement -> statements.add(statement.sql()));
+        long finished = System.nanoTime();
+        System.getLogger(DayPlanContractTest.class.getName()).log(System.Logger.Level.INFO,
+            "执行历史 4,800 条时段。详情 {0} ms/{1} 字节；分页 {2} ms/{3} 字节。详情 SQL {4}；分页 SQL {5}",
+            TimeUnit.NANOSECONDS.toMillis(historyStart - detailStart),
+            json.writeValueAsBytes(detail.response().body()).length,
+            TimeUnit.NANOSECONDS.toMillis(finished - historyStart),
+            json.writeValueAsBytes(history.response().body()).length,
+            detail.statements(), history.statements());
+        assertThat("""
+            status: %d / %d
+            detail: %d days of %d / %d seconds
+            history: %d days of %d / %d segments on first day
+            extra queries: %d / %d
+            connections: %d / %d
+            indexes: %s
+            """.formatted(detail.response().status(), history.response().status(),
+            detail.response().data().path("recentExecutionDays").size(),
+            detail.response().data().path("executionDayCount").asInt(),
+            detail.response().data().path("investment").path("ownActualSeconds").asInt(),
+            history.response().data().path(ITEMS).size(), history.response().data().path("total").asInt(),
+            history.response().data().path(ITEMS).path(0).path("entries").path(0).path("segments").size(),
+            detail.statements() - smallDetail.statements(), history.statements() - smallHistory.statements(),
+            detail.connections(), history.connections(), explainTaskHistory(statements, taskId))).isEqualTo("""
+                status: 200 / 200
+                detail: 7 days of 20 / 144000 seconds
+                history: 14 days of 20 / 240 segments on first day
+                extra queries: 0 / 0
+                connections: 1 / 1
+                indexes: [ix_execution_segment_started, ix_unplanned_activity_task]
+                """);
+    }
+
+    private List<String> explainTaskHistory(Set<String> statements, String taskId) throws Exception {
+        Set<String> indexes = new TreeSet<>();
+        try (Connection connection = workspaceConnection()) {
+            for (String query : statements) {
+                boolean activities = query.contains("from unplanned_activity where task_id = ?");
+                boolean segments = query.startsWith("select * from execution_segment") && query.contains("json_each");
+                if (!activities && !segments) {
+                    continue;
+                }
+                try (PreparedStatement explain = connection.prepareStatement("EXPLAIN QUERY PLAN " + query)) {
+                    explain.setString(1, activities ? taskId : "[]");
+                    if (segments) {
+                        explain.setString(2, "[1,2,3,4,5,6,7]");
+                    }
+                    try (ResultSet rows = explain.executeQuery()) {
+                        while (rows.next()) {
+                            Matcher found = EXPLAIN_INDEX.matcher(rows.getString(4));
+                            if (found.find() && found.group(1).startsWith("ix_")) {
+                                indexes.add(found.group(1));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return List.copyOf(indexes);
+    }
+
     private void populateStats(String activityTag) throws Exception {
         try (Connection connection = workspaceConnection(); Statement sql = connection.createStatement()) {
             sql.execute("PRAGMA foreign_keys = ON");

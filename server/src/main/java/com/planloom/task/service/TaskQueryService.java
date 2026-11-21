@@ -3,6 +3,7 @@ package com.planloom.task.service;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
 import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
@@ -35,6 +36,16 @@ public interface TaskQueryService {
      * @return 任务详情
      */
     public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges);
+
+    /**
+     * 按业务日期倒序分页读取完整的任务执行记录。
+     *
+     * @param taskId 任务标识
+     * @param before 下一页游标
+     * @param limit 每页的业务日期数
+     * @return 任务执行历史及日期总量
+     */
+    public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
 
     /**
      * 读取排序、草稿保存及发布需要的当前排程条件和真实依赖状态。
