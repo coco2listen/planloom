@@ -303,7 +303,11 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   await page.waitForURL(planUrl)
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
   function position(before: number) {
-    return page.evaluate(position => ({ scrolled: position > 0, restored: window.scrollY === position }), before)
+    return page.evaluate(async position => {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      return { scrolled: position > 0, restored: window.scrollY === position }
+    }, before)
   }
   const restored = {
     businessDate: new URL(page.url()).pathname.split('/').at(-1),

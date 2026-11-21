@@ -21,7 +21,8 @@ export type TaskCompletionAction = {
 };
 
 function dateLabel(date: string) {
-  return `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
+  const [, month, day] = date.split('-');
+  return `${Number(month)}月${Number(day)}日`;
 }
 
 function CompletionImpact({ preview, combined }: { preview: TaskCompletionPreview; combined: boolean }) {
