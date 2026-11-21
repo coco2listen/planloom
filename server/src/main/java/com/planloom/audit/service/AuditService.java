@@ -15,13 +15,19 @@ import java.util.function.Function;
  */
 public interface AuditService {
     /**
-     * 重复提交时恢复的原 HTTP 状态码与重新读取的响应数据。
+     * 业务写入结果，幂等重放保留原 HTTP 状态码并重新读取响应数据。
      *
      * @param <T> 业务响应的数据类型
+     * @param status HTTP 状态码
+     * @param body 响应数据
+     * @param applied 是否为本次应用的业务变更
      * @author silas
      * @since 2026-11-20
      */
-    public record Replay<T>(int status, T body) {
+    public record Replay<T>(int status, T body, boolean applied) {
+        public Replay(int status, T body) {
+            this(status, body, true);
+        }
     }
 
     /**

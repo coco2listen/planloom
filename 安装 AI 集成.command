@@ -13,7 +13,7 @@ fi
 node_path=$(program_path node)
 if [[ -z "$node_path" && -t 0 ]]; then
   print -u2 -r -- '当前 PATH 找不到 Node。请输入 Node 24 的可执行绝对路径。'
-  read -r node_path
+  IFS= read -r node_path
 fi
 if [[ -z "$node_path" ]]; then
   print -r -- '{"error":"NODE_NOT_INSTALLED","detail":"当前 PATH 找不到可执行的 Node。"}'
@@ -57,7 +57,7 @@ if [[ -n "$default_directory" ]]; then
 else
   print -u2 -r -- '请输入项目目录的绝对路径。'
 fi
-read -r directory || exit 1
+IFS= read -r directory || exit 1
 directory=${directory:-$default_directory}
 
 exec "$node_path" "$installer" discover "$directory" "$node_path" "$(program_path codex)" "$(program_path claude)"
