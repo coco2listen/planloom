@@ -16,6 +16,12 @@ export function formatLocal(instant: string, zone: string) {
   return parts.replace(' ', 'T');
 }
 
+export function displayBusinessTime(instant: string, zone: string) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(instant));
+}
+
 export function displayTime(instant: string, zone: string) {
   return formatLocal(instant, zone).slice(11);
 }

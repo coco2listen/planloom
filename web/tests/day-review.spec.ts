@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 import type { DayReviewVO } from '../src/features/dayreview/types/dayreview';
+import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import { seedReviewBoards } from './day-review-fixture';
-import { designEvidence, variantEvidence } from './visual-evidence';
+import { componentEvidence, designEvidence, variantEvidence } from './visual-evidence';
 import { test } from './isolated-server';
 
 async function data(response: APIResponse) {
@@ -150,6 +151,142 @@ test('没有正式计划时只显示真实的计划外投入', async ({ page, se
       .toMatchSnapshot('day-review-unplanned-formal.json');
   }
 });
+
+test('过去复盘的补录、作废和恢复只重算执行事实', async ({ page, service }) => {
+  await service.setClock(exampleNow);
+  const { request, post } = await setupReview(page, service);
+  seedReviewBoards((await service.readWorkspace()).database.path);
+  await service.setClock('2026-11-17T05:00:00Z');
+  const read = async () => {
+    const day = await data(await request('days/' + reviewDate + '/review')) as DayReviewVO;
+    return {
+      relation: day.day.relation, frozen: day.day.planLayerFrozen, version: day.formalPlan?.versionNo,
+      minutes: day.summary.plannedMinutes, actual: day.summary.plannedActualSeconds,
+      total: day.summary.totalActualSeconds, running: day.summary.unfinishedSegmentCount,
+      planItems: day.items.map(({ item }) => [item.planItemId, item.timeRange.startAt, item.timeRange.endAt]),
+    };
+  };
+  const item = 'plan-items/25/execution-segments';
+  const initial = await read();
+  const timeRange = (start: string, end: string) => ({
+    start: { local: reviewDate + 'T' + start }, end: { local: reviewDate + 'T' + end },
+  });
+  const added = await data(await post(item, { baseVersion: 0, timeRange: timeRange('15:20', '15:40') })) as ExecutionSegmentVO;
+  const backfilled = await read();
+  const path = 'execution-segments/' + added.segmentId;
+  const voided = await data(await post(path + '/void', { baseVersion: added.version })) as ExecutionSegmentVO;
+  const afterVoid = await read();
+  await data(await post(path + '/restore', { baseVersion: voided.version }));
+  const restored = await read();
+  const rejected = await post(item, { baseVersion: 0, timeRange: timeRange('20:40', '21:10') });
+  const conflict = await rejected.json();
+  const afterReject = await read();
+  const facts = ({ planItems: _, ...rest }: Awaited<ReturnType<typeof read>>) => rest;
+  expect(JSON.stringify({
+    initial: facts(initial), backfilled: facts(backfilled), voided: facts(afterVoid),
+    restored: facts(restored), afterReject: facts(afterReject),
+    samePlanItems: [backfilled, afterVoid, restored, afterReject]
+      .map(day => JSON.stringify(day.planItems) === JSON.stringify(initial.planItems)),
+    rejected: [rejected.status(), conflict.code, conflict.segmentConflicts?.map((entry: { state: string; ownerName: string }) =>
+      [entry.state, entry.ownerName])],
+  }, null, 2) + '\n').toMatchSnapshot('s3-review-backfill-http.json');
+});
+
+test('复盘修正运行计时并重试补录，跨页读回同一执行事实', async ({ page, service }, info) => {
+  await service.setClock(exampleNow);
+  await page.clock.setFixedTime(new Date(exampleNow));
+  const { request } = await setupReview(page, service);
+  seedReviewBoards((await service.readWorkspace()).database.path);
+  const target = service.url + '/day/' + reviewDate;
+  const name = '回看 Spring 事务笔记';
+  const reviewRead = () => request('days/' + reviewDate + '/review').then(data) as Promise<DayReviewVO>;
+  const open = async () => {
+    await page.getByRole('button', { name: '记录计划外活动', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '记录计划外活动', exact: true });
+    await dialog.getByLabel('活动名称', { exact: true }).fill(name);
+    await dialog.getByLabel('活动标签', { exact: true }).selectOption({ label: '学习' });
+    await dialog.getByLabel('开始时刻', { exact: true }).fill(reviewDate + 'T20:40');
+    await dialog.getByLabel('结束时刻', { exact: true }).fill(reviewDate + 'T21:10');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await dialog.getByRole('alert').getByText(/的计时从.*仍在运行/).waitFor();
+    return dialog;
+  };
+  await page.goto(target);
+  const planConflict = await (await open()).getByRole('alert').innerText();
+  await page.goto(target + '/review');
+  const reminder = page.getByRole('region', { name: '待核对提醒' });
+  await reminder.waitFor();
+  const reminderControls = await Promise.all(['修正结束时刻', '现在停止'].map(label =>
+    reminder.getByRole('button', { name: label, exact: true }).count()));
+  await selectBoardItem(page);
+  const original = await open();
+  const conflict = await original.getByRole('alert').innerText();
+  const screenshots = await compareEditDialog(page, info, '记录计划外活动_与运行中计时重叠被拒绝');
+  await original.getByRole('button', { name: '修正结束时刻', exact: true }).click();
+  const correction = page.getByRole('dialog', { name: '修正结束时刻', exact: true });
+  await correction.getByLabel('结束时刻', { exact: true }).fill(reviewDate + 'T18:50');
+  await correction.getByRole('button', { name: '保存', exact: true }).click();
+  await correction.getByRole('alert').getByText(/结束时刻/).waitFor();
+  screenshots.push(...await compareEditDialog(page, info, '修正结束时刻'));
+  await correction.getByLabel('结束时刻', { exact: true }).fill(reviewDate + 'T20:35');
+  await correction.getByRole('button', { name: '保存', exact: true }).click();
+  await correction.waitFor({ state: 'hidden' });
+  await original.getByLabel('活动名称', { exact: true }).waitFor();
+  const preserved = await Promise.all(['活动名称', '开始时刻', '结束时刻'].map(label =>
+    original.getByLabel(label, { exact: true }).inputValue()));
+  const beforeRetry = await reviewRead();
+  await original.getByRole('button', { name: '保存', exact: true }).click();
+  await original.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name, exact: true }).click();
+  const detail = page.locator('.day-sidebar');
+  const reviewDetail = await detail.getByRole('region', { name: '执行概况' }).innerText();
+
+  await selectBoardItem(page);
+  await detail.getByRole('button', { name: '补录时段', exact: true }).click();
+  const backfill = page.getByRole('dialog', { name: '补录时段', exact: true });
+  await backfill.getByLabel('开始时刻', { exact: true }).fill(reviewDate + 'T15:20');
+  await backfill.getByLabel('结束时刻', { exact: true }).fill(reviewDate + 'T15:30');
+  await backfill.getByRole('button', { name: '保存', exact: true }).click();
+  await backfill.waitFor({ state: 'hidden' });
+  const afterBackfill = await reviewRead();
+  await page.getByRole('link', { name: '返回日计划', exact: true }).click();
+  await page.waitForURL(target);
+  await page.getByRole('button', { name, exact: true }).click();
+  const planDetail = await detail.getByRole('region', { name: '执行概况' }).innerText();
+  const planActivity = await data(await request('days/' + reviewDate)).then(day =>
+    day.unplannedActivities.find((entry: { name: string }) => entry.name === name));
+  expect(JSON.stringify({
+    reminderControls, conflict: [planConflict, conflict], preserved,
+    beforeRetry: [beforeRetry.runningTimer ?? null, beforeRetry.unplannedActivities.some(entry => entry.name === name)],
+    afterBackfill: [afterBackfill.formalPlan?.versionNo, afterBackfill.summary],
+    details: [reviewDetail, planDetail, planActivity.actualSeconds],
+    overflow: screenshots.map(({ viewport, variant, overflow }) => ({ viewport, variant, overflow })),
+  }, null, 2) + '\n').toMatchSnapshot('s3-review-backfill-browser.json');
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(screenshots.map(({ viewport, variant, withinTolerance }) =>
+      ({ viewport, variant, withinTolerance })), null, 2) + '\n').toMatchSnapshot('s3-review-backfill-formal.json');
+  }
+});
+
+async function compareEditDialog(page: Page, info: TestInfo, variant: string) {
+  const results = [];
+  for (const viewport of widths) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const screen = await page.screenshot({ animations: 'disabled' });
+    const path = viewport.width === 1440
+      ? '../../.scratch/planloom-clarify/assets/day-review-review/变体_' + variant + '.png'
+      : '../../.scratch/planloom-figma-ia/assets/review/narrow-formal/day-review_变体_' + variant + '.png';
+    const reference = await readFile(new URL(path, import.meta.url));
+    const height = variant === '修正结束时刻' ? 302 : 614;
+    const region = { left: (viewport.width - 520) / 2, right: (viewport.width + 520) / 2,
+      top: (viewport.height - height) / 2, bottom: (viewport.height + height) / 2 };
+    const measurement = await componentEvidence(info, variant + '-' + viewport.width, screen, reference, region, region);
+    results.push({ viewport, variant, withinTolerance: measurement.differingPixels <= visualTolerance,
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+  }
+  return results;
+}
 
 async function selectBoardItem(page: Page) {
   await page.locator('.review-plan-row').getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click();

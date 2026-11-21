@@ -551,3 +551,108 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   gap: 0.5rem;
   color: var(--color-success-foreground);
 }
+
+.app-dialog:has(.day-dialog-form[data-variant]) {
+  padding: 19px;
+  border-radius: var(--radius-lg);
+}
+.app-dialog:has(.day-dialog-form[data-variant]) [data-slot=dialog-title] {
+  font-size: 18px;
+  line-height: 28px;
+}
+.day-dialog-form[data-variant] footer { margin-top: 4px; }
+.day-dialog-form[data-variant] footer button { min-width: 56px; min-height: 32px; padding: 4px 12px; font-weight: 500; }
+.day-dialog-form[data-variant] small {
+  font-size: 12px;
+  line-height: 18px;
+}
+.day-dialog-form[data-variant] input:not([type=checkbox]),
+.day-dialog-form[data-variant] select {
+  min-height: 32px;
+  height: 32px;
+  min-width: 0;
+  padding: 4px 9px;
+}
+.day-dialog-form[data-variant] label {
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.day-dialog-form[data-variant] label:has(input:disabled) { color: var(--color-subtle-foreground); }
+.day-dialog-form[data-variant] input:read-only {
+  background: var(--color-neutral-soft);
+  color: var(--color-subtle-foreground);
+  border-color: transparent;
+}
+.day-dialog-form[data-variant=timer-correction] > p.muted,
+.day-dialog-form[data-variant=timer-correction] small {
+  font-size: 13px;
+  line-height: 20px;
+}
+.day-dialog-form[data-variant] textarea {
+  min-height: 56px;
+  height: 56px;
+  resize: none;
+}
+.day-dialog-form[data-variant] textarea::placeholder { color: var(--color-foreground-soft); }
+.day-dialog-form[data-variant=activity-create] input,
+.day-dialog-form[data-variant=activity-create] select,
+.day-dialog-form[data-variant=activity-create] textarea,
+.day-dialog-form[data-variant=activity-create] .day-local-time > span { font-size: 14px; line-height: 22px; }
+.day-temporal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.day-review-mark-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 32px; }
+.day-dialog-form[data-variant] .day-review-mark-row { gap: 8px; }
+.day-overlap-list { list-style: none; padding: 0; margin: 0; }
+.day-overlap-list > li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.day-overlap-list > li + li { margin-top: 8px; }
+.day-overlap-list button { flex: none; }
+.day-dialog-form[data-variant=activity-create] .day-conflict:has(.day-overlap-list button) { padding: 0; background: transparent; }
+.day-dialog-form[data-variant=activity-create] .day-overlap-list li:has(button) .day-overlap-text {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-destructive-soft);
+}
+.day-dialog-form[data-variant=activity-create] .day-overlap-list button { min-width: 112px; min-height: 32px; padding: 4px 10px; font-weight: 400; }
+.day-overlap-text { display: flex; align-items: flex-start; gap: 8px; }
+.day-overlap-text svg { flex: none; margin-top: 3px; }
+.day-dialog-form[data-variant] .day-conflict { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.day-dialog-form[data-correction-range=true] input[name=end] { border-color: var(--color-destructive); }
+.day-temporal-unsaved { margin-inline-end: auto; align-self: center; color: var(--color-muted-foreground); font-size: 12px; }
+.day-temporal-close {
+  position: absolute;
+  inset: 20px 20px auto auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--color-foreground-soft);
+  border-radius: var(--radius-sm);
+}
+.day-temporal-close:hover { background: var(--color-secondary); }
+.day-local-time { position: relative; }
+.day-local-time input { width: 100%; }
+.day-local-time > span {
+  position: absolute;
+  inset: 0 9px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.day-local-time:has(> span) input:not(:focus)::-webkit-datetime-edit,
+.day-local-time:has(> span) input:not(:focus)::-webkit-calendar-picker-indicator { opacity: 0; }
+.day-local-time:focus-within > span { display: none; }
+.day-dialog-form[data-variant] .day-review-mark input:disabled {
+  background: var(--color-neutral-soft);
+  border-color: var(--color-neutral-soft);
+  opacity: 1;
+}
+@media (max-width: 510px) {
+  .day-temporal-fields { grid-template-columns: 1fr; }
+  .day-overlap-list > li { flex-wrap: wrap; }
+  .day-dialog-form[data-variant=activity-create] .day-overlap-list li:has(button) .day-overlap-text { flex-basis: 100%; }
+}

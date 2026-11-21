@@ -215,7 +215,7 @@ test('初始化后记录计划外活动，处理运行中冲突并恢复作废�
   const stop = write(page, 'POST', /\/execution-segments\/\d+\/stop$/);
   const correction = dialog(page, '修正结束时刻');
   await correction.getByLabel('结束时刻', { exact: true }).fill(date + 'T12:05');
-  await correction.getByRole('button', { name: '停止计时', exact: true }).click();
+  await correction.getByRole('button', { name: '保存', exact: true }).click();
   const stopResponse = await stop;
   const stoppedActivity = await readActivity(page, '临时工作');
   await correction.waitFor({ state: 'hidden' });

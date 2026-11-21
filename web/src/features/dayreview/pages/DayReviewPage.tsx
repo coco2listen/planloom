@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { DateBar, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
-import { ExecutionDetails } from '../../execution/components/ExecutionDetails';
+import { getDayPlan } from '../../dayplan/api/dayplan';
+import { DayDialog } from '../../dayplan/components/DayDialog';
+import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
+import { createUnplannedForm, ExecutionDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
+import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
 import { ReviewTimeline, type ReviewSelection } from '../components/ReviewTimeline';
 import { useGetDayReview } from '../api/dayreview';
@@ -18,7 +22,7 @@ export function DayReviewPage({ date }: { date: string }) {
     {review.error ? <Feedback error={review.error} retry={() => void review.refetch()} />
       : <p role="status">正在读取复盘…</p>}
   </main>;
-  return <DayReviewContent date={date} data={review.data}
+  return <DayReviewContent key={date} date={date} data={review.data}
     error={review.error} recheck={() => void review.refetch()} />;
 }
 
@@ -26,6 +30,12 @@ function DayReviewContent({ date, data, error, recheck }: {
   date: string; data: DayReviewVO; error: unknown; recheck: () => void;
 }) {
   const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items } = data;
+  const refresh = useRefreshDay(date);
+  const { data: tags } = useDayActivityTags();
+  const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
+  const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
+  const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
+  const commandsDisabled = commands.pending || error != null;
   const [selection, setSelection] = useState<ReviewSelection>();
   const active: ReviewSelection | undefined = selection ?? (items[0] && { kind: 'PLAN_ITEM', id: items[0].item.planItemId });
   const planItem = active?.kind === 'PLAN_ITEM' ? items.find(row => row.item.planItemId === active.id)?.item : undefined;
@@ -38,6 +48,10 @@ function DayReviewContent({ date, data, error, recheck }: {
     setSelection(target);
     document.getElementById(`review-${target.kind}-${target.id}`)?.scrollIntoView({ block: 'nearest' });
   }
+
+  const createActivity = canCreateActivity && <button className="day-create-activity" type="button"
+    disabled={commandsDisabled || !enabledTags.length}
+    onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
     <DateBar day={day} compactPicker review badge="复盘 · 未确认"
@@ -52,12 +66,19 @@ function DayReviewContent({ date, data, error, recheck }: {
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
       <div className="day-main">
-        {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} locate={locate} />}
+        {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} locate={locate}
+          disabled={commandsDisabled || commands.timerReadPending}
+          correct={segment => void commands.correctReminder(segment.segmentId)}
+          stop={segment => void commands.run(stopTimerAction(segment))} />}
+        {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}
         <ReviewOverview data={data} />
         <section className="panel day-plan-card">
           <div className="day-panel-title">
             <h2>计划项</h2>
-            {formalPlan && <small className="muted">{past ? '业务日已结束，计划已冻结' : '计划层修改请在日计划中进行'}</small>}
+            <div className="day-actions">
+              {formalPlan && createActivity}
+              {formalPlan && <small className="muted">{past ? '业务日已结束，计划已冻结' : '计划层修改请在日计划中进行'}</small>}
+            </div>
           </div>
           {items.length === 0 && <div className="day-empty"><Calendar size={24} aria-hidden />
             <p>{formalPlan ? '此业务日期没有计划项' : '该日没有正式计划'}</p>
@@ -67,7 +88,9 @@ function DayReviewContent({ date, data, error, recheck }: {
         </section>
         <section className="panel day-plan-card">
           <div className="day-panel-title"><span className="review-section-title"><h2>计划外活动</h2>
-            <small className="muted">不改变正式计划</small></span></div>
+            <small className="muted">不改变正式计划</small></span>
+            {!formalPlan && createActivity}
+          </div>
           <div className="day-item-list">{unplannedActivities.map(row =>
             <ReviewActivityRow key={row.unplannedActivityId} activity={row} zone={zone}
               running={runningTimer} selected={activity === row} select={setSelection} />)}</div>
@@ -75,14 +98,16 @@ function DayReviewContent({ date, data, error, recheck }: {
         </section>
       </div>
       <DaySidebar className="day-sidebar">
-        {planItem && <ExecutionDetails key={planItem.planItemId} item={planItem} tags={[]} zone={zone}
-          running={runningTimer} commandsDisabled openForm={recheck} run={recheck} refresh={async () => recheck()}
+        {planItem && <ExecutionDetails key={planItem.planItemId} item={planItem} tags={enabledTags} zone={zone}
+          running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh}
           saved={error == null} taskTitle={planItem.task && <Link to="/tasks/$taskId"
             params={{ taskId: planItem.task.taskId }} className="day-task-link">{planItem.title}</Link>} />}
-        {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={[]} zone={zone}
-          running={runningTimer} commandsDisabled openForm={recheck} run={recheck} refresh={async () => recheck()} saved={error == null} />}
+        {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
+          running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null} />}
       </DaySidebar>
     </div>
+    {commands.forms.map((form, index) => <DayDialog key={index} action={form} close={commands.closeForm}
+      refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;
 }
 
@@ -118,8 +143,9 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
   </section>;
 }
 
-function ReviewPendingChecks({ checks, zone, locate }: {
+function ReviewPendingChecks({ checks, zone, locate, disabled, correct, stop }: {
   checks: PendingCheckVO[]; zone: string; locate: (item: ReviewSelection) => void;
+  disabled: boolean; correct: (segment: ExecutionSegmentVO) => void; stop: (segment: ExecutionSegmentVO) => void;
 }) {
   return <section className="review-checks" aria-label="待核对提醒">
     <TriangleAlert size={16} aria-hidden />
@@ -131,9 +157,14 @@ function ReviewPendingChecks({ checks, zone, locate }: {
           : <>仍为进行中{check.segment?.endedAt && `，最近执行时段 ${displayRange({
             startAt: check.segment.startedAt, endAt: check.segment.endedAt,
           }, zone)}`}</>}</p>
-        <button type="button" className="day-link" onClick={() => locate({ kind: check.ownerType, id: check.ownerId })}>
+        {check.kind === 'RUNNING_TIMER' && check.segment ? <div className="day-actions">
+          <button type="button" className="day-link" disabled={disabled}
+            onClick={() => correct(check.segment!)}>修正结束时刻</button>
+          <button type="button" className="button-secondary" disabled={disabled}
+            onClick={() => stop(check.segment!)}>现在停止</button>
+        </div> : <button type="button" className="day-link" onClick={() => locate({ kind: check.ownerType, id: check.ownerId })}>
           {check.ownerType === 'PLAN_ITEM' ? '定位到计划项' : '定位到计划外活动'}
-        </button>
+        </button>}
       </div>)}
       <small>计时和执行状态不会自动改变。</small>
     </div>
