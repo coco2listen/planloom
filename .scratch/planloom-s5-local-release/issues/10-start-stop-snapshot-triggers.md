@@ -27,3 +27,4 @@ Blocked by: 05, 08
 - Verified · 隔离打包 Java 进程发送 SIGTERM 后推进测试时钟跨越业务日界，实际文件未重写，离线 Chromium 无外部请求，显示七格等宽索引和隐私提示。[离线期望](../../../web/tests/expected/snapshot-stopped-offline.json)，截图见 /tmp/planloom-s5/evidence/10/browser/。业务时钟只用于这一隔离测试，正式 LaunchAgent 不设置。
 - 2026-11-21 · 评审修复决定：按本地服务 Q12，发布或失败记录提交后写出仅含路径与生成／失败信息的本地状态。停止服务后 `planloom status` 读取它，无需打开业务数据库。历史发行有文件时显示已有文件时间，失败状态按待核实呈现。
 - Verified · 正式包的独立本机再验捕获了最新失败后的 `planloom status`。服务停止且原快照路径被目录占用时，输出正确的文件路径、此前的生成时间和本次 `IO_ERROR`，保留该目录的用户文件。见 [真实启停期望](../../../local/test/__snapshots__/snapshot-lifecycle.test.mjs.snap) 与 `/tmp/planloom-s5/evidence/lifecycle-final/`。
+- Verified · 集成候选 `4db97876` 重新构建正式包，独立 launchd 启停用例通过。并行压力下曾记录启动结果未确认，此时 JVM 实际在 36.5 秒启动，超过 CLI 的 35 秒上限。浏览器负载结束后同包独立复验通过。日志 `/tmp/planloom-s5/evidence/actual-release-final/lifecycle-standalone.log` 和 `lifecycle-diagnostic-java.log`。

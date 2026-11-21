@@ -6,13 +6,13 @@
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| 18 张票闭环 | Unverified | [工单状态及各票验收清单](issues/) |
-| Standards 与 Spec 评审及修复 | Unverified | 集成评审待完成。 |
-| 集成 Java 25 `mvn verify` | Unverified | 见各工作树的定向和全量验证。 |
-| 集成前端类型检查、Vitest、Playwright 与 `local/` build/test | Unverified | 集成最终全量待完成。 |
+| 18 张票闭环 | Failed | 16 张 `resolved`。04 缺 Finder 的现场输出，18 的严格视觉未通过。见 [工单状态及各票验收清单](issues/)。 |
+| Standards 与 Spec 评审及修复 | Failed | 两个独立方向评审完毕，已修复适用的实现及测试问题。正式画板仍存在不一致，见下方两轴评审。 |
+| 集成 Java 25 `mvn verify` | Verified | `4db97876` 的 `mvn clean verify` 共 41 条通过，Spotless、p3c-pmd 与 `-Xlint:all` 同一构建通过。证据 `/tmp/planloom-s5/evidence/release-without/mvn.log`。 |
+| 集成前端类型检查、Vitest、Playwright 与 `local/` build/test | Verified | `4db97876` 的 Web build、typecheck、Vitest 1 条及 `local/` 常规 17 条通过。保留与移走 OpenAPI 两轮常规 Playwright 均为 173 通过、1 条严格专用用例跳过。正式发行构建与独立 launchd 启停通过。证据见 `/tmp/planloom-s5/evidence/release-ordinary/`、`release-without/` 与 `actual-release-final/lifecycle-standalone.log`。 |
 | 主题令牌 | Verified | OpenPencil 0.16.0 重新导出后执行 `cmp`，返回 0。路径 `/tmp/planloom-s5/evidence/s4-visual/theme.css`。 |
-| 严格视觉门禁 | Failed | 基点 S4 在 macOS 27.2.1、JDK 25、Playwright 1.65.1 的 Chromium、DPR 1 复跑为 115 通过、21 失败。失败位置、原图及差异图见 `/tmp/planloom-s5/evidence/s4-visual/` 与 [S4 失败清单](../planloom-s4-mcp-skills/assets/strict-visual-gate.md)。最终集成待复跑。 |
-| 移走 OpenAPI 后的全量验收 | Unverified | 集成代码与期望锁定后运行。 |
+| 严格视觉门禁 | Failed | `4db97876` 在 macOS 27.2.1、JDK 25、Playwright 1.65.1 的 Chromium、DPR 1 严格全量 150 通过、24 失败。21 项逐用例复现 S4，新增 12 的两个真实残留视口与 14 的删除弹窗对照。完整日志及原图／差异图见 `/tmp/planloom-s5/evidence/release-strict/`。S4 基点为 115 通过、21 失败，详情见 [S4 失败清单](../planloom-s4-mcp-skills/assets/strict-visual-gate.md)。 |
+| 移走 OpenAPI 后的全量验收 | Verified | 在独立工作树临时移走 `docs/contracts/openapi.yaml`。构建、后端、Web 与本地测试全部通过，恢复后 `git diff --exit-code` 返回 0。见 `/tmp/planloom-s5/evidence/release-without/status.log` 及 `restore.log`。 |
 | [S4 PR #7](https://github.com/coco2listen/planloom/pull/7) | 未合并 | GitHub 返回 `OPEN`、`isDraft:true`，基线仍为 `0ed9fbdf`。 |
 | S5 PR | 未创建 | 严格视觉门禁尚未通过。GitHub 查询 S5 分支的 PR 返回空；远端 `main` 仍为 `db43edbd`。 |
 
@@ -36,7 +36,8 @@
 
 - `task-detail` 的子任务删除画板 `0:75883` 显示「永久删除子任务」及匿名「新增子任务」。永久删除矩阵 §4.8 与第 51 号规则 Q16 要求清除已删任务的所有父任务修订，仅最后一位父任务保留匿名删除事实。14 用实际 HTTP 验证了此规则。OpenPencil 展开节点见 `/tmp/planloom-s5/evidence/18/deleted-child-board.json`。
 - `task-detail` 的「执行历史 加载更多」显示 4 个较近日，已定首次读取规则要求 7 日。目标详情部分旧画板的阶段路线在里程碑之前，已定行为要求里程碑在前。规则历史的正式画板显示已拒提议的字段块，`HistoryEntryVO.changes` 规定提议无字段变化。相关失败用例汇总见 [S4 视觉基点](../planloom-s4-mcp-skills/assets/strict-visual-gate.md)。
-- 14 的独立实测仍有三个对话框超过 7,000 像素门槛，两个视口横向溢出均为 0。证据 `/tmp/planloom-s5/evidence/permanent-goal-task-design/`。11 调整布局后以原 3,000 像素门槛复验通过。
+- 12 的时段、备注和快捷反馈确认及清理未确认已对齐所测正式画板。快照残留的两幅实测图仍比门槛多，正式图使用磁盘空间不足及样例路径，实测权限不足及隔离路径。原图、差异与 1／2／4 像素位移见 `/tmp/planloom-s5/12-calibrated-final.rnTUQk/`。
+- 14 的独立实测仍有三个对话框超过 7,000 像素门槛，两个视口横向溢出均为 0。按批准图的证据位于 `/tmp/planloom-s5/evidence/permanent-goal-task-strict-approved/`。11 调整布局后以原 3,000 像素门槛复验通过。
 
 ## 跨片清单
 
@@ -71,7 +72,7 @@
 | J12 | Verified | 13、14 预览纯读、版本和影响依据复核，12 的无关字段合并使用实际版本与删除记录。 |
 | J15 | Verified | 16 的手写接口与真实 HTTP 防护通过；既有生成器边界、统一 Result、Problem 和 202 结果沿用前四片回归。 |
 | J16 | Unverified | 两轴独立评审已进行。运行锁、响应必填字段、Controller、Service 归属及浏览器实测方法已修复；正式画板与实现差异仍阻止闭环。 |
-| J17 | Failed | 正式视觉基点复跑为 115 通过、21 失败，令牌逐字节一致。最终集成待复跑。 |
+| J17 | Failed | 最终集成严格视觉 150 通过、24 失败，OpenPencil 主题令牌逐字节一致。新增失败的 12 和 14 证据见上方正式画板对账。 |
 | J18 | Verified | 01、06 的四类设置键盘、吸顶和两个视口零溢出。跨片焦点与页面布局沿用全量 Playwright 用例。 |
 | J19 | Verified | 01、02 的真实 HTTP 与浏览器核实降级、脱离、未初始化及健康无路径。03 隔离库核实 WAL 与只读检查。 |
 | J21 | Verified | 各测试有独立目录、环境、端口和数据库，正式包拒绝测试时钟。业务时钟、并发及独立 MCP 运行沿用前片回归。 |
@@ -118,4 +119,4 @@
 
 17 用 `526ae4ea` 构建的正式包在默认目录更新了发行程序、`integration-programs.json`、`integration-directory.json`、安装与运行锁、`runtime-snapshot.json` 及 `runtime-last-normal-stop`，轮换了 `mcp-token`。启停刷新了 `~/Planloom/snapshot/planloom-snapshot.html`、快照状态行及通常的 SQLite 运行文件。服务在联验结束后停止并卸载了当次手动 launchd 作业。后续评审构建使用独立 HOME 和端口验证。
 
-授权项目 `/Users/silas/work-space/planloom` 保留 `.codex/config.toml` 中的项目级 MCP 注册与 `.agents/skills/goal-planning`、`.agents/skills/plan-tomorrow` 链接。真实 Codex 留下了正常会话记录。用户级 `~/.codex/config.toml` 与 `~/.agents/skills` 前后摘要一致。
+授权项目 `/Users/silas/work-space/planloom` 保留 `.codex/config.toml` 中的项目级 MCP 注册与 `.agents/skills/goal-planning`、`.agents/skills/plan-tomorrow` 链接。正式安装器使用了 `/private/tmp/planloom-integration-locks-501/` 的项目锁。真实 Codex 留下了正常会话记录，原生轨迹路径见 `/tmp/planloom-s5/evidence/17/native-observation.log`。用户级 `~/.codex/config.toml` 与 `~/.agents/skills` 前后摘要一致。
