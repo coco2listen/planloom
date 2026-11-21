@@ -16,6 +16,8 @@ type Service = {
   debugPort?: number
   crashProcess: () => Promise<void>
   home: string
+  userHome: string
+  codexHome: string
   workspace: string
   health: () => Promise<HealthVO>
   mcpToken: () => Promise<string>
@@ -68,8 +70,12 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
     async function run(directory: string, output: string) {
       const home = resolve(directory, 'app')
       const workspace = resolve(directory, 'workspace')
+      const codexHome = resolve(directory, 'codex-config')
+      const claudeHome = resolve(directory, '.claude')
       await mkdir(home)
       await mkdir(workspace)
+      await mkdir(codexHome)
+      await mkdir(claudeHome)
       const log = resolve(output, 'server.log')
       const port = await freePort()
       const debugPort = debugSetup ? await freePort() : undefined
@@ -105,7 +111,7 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
             '-jar', jarPath,
             '--spring.profiles.active=test',
           ], {
-            env: { ...process.env, PLANLOOM_HOME: appHome },
+            env: { ...process.env, HOME: directory, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: claudeHome, PLANLOOM_HOME: appHome },
             stdio: ['ignore', descriptor, descriptor],
           })
           children.push(child)
@@ -132,7 +138,7 @@ export const test = base.extend<{ service: Service; initialClock: string; debugS
       try {
         let child = await launch(home, debugPort)
         await use({
-          url, pid: child.pid!, home, workspace, health, debugPort,
+          url, pid: child.pid!, home, userHome: directory, codexHome, workspace, health, debugPort,
           crashProcess: async () => {
             const exited = once(child, 'exit')
             child.kill('SIGKILL')

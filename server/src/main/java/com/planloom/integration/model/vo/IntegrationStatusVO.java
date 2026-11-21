@@ -1,0 +1,18 @@
+package com.planloom.integration.model.vo;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * 双客户端真实配置的检查结果。
+ *
+ * @author silas
+ * @since 2026-11-21
+ */
+public record IntegrationStatusVO(
+    @NotNull @Size(min = 2, max = 2) List<@NotNull @Valid IntegrationClientStatusVO> clients,
+    @NotNull Instant checkedAt) {
+}

@@ -1,0 +1,80 @@
+{
+  "conflict": "「planloom」指向 /opt/homebrew/bin/other-mcp。请在客户端配置中移除或改名后重试。",
+  "partial": [
+    200,
+    [
+      {
+        "item": "CODEX MCP",
+        "outcome": "CONFLICT",
+        "conflict": {
+          "name": "planloom",
+          "existingTarget": "/opt/homebrew/bin/other-mcp"
+        }
+      },
+      {
+        "item": "CODEX SKILL",
+        "outcome": "INSTALLED"
+      },
+      {
+        "item": "CLAUDE_CODE MCP",
+        "outcome": "UNCONFIRMED"
+      },
+      {
+        "item": "CLAUDE_CODE SKILL",
+        "outcome": "INSTALLED"
+      }
+    ],
+    [
+      {
+        "client": "CODEX",
+        "compatibility": "VERIFIED",
+        "mcp": "CONFLICT",
+        "skills": "INSTALLED",
+        "installed": [
+          2,
+          2
+        ]
+      },
+      {
+        "client": "CLAUDE_CODE",
+        "compatibility": "UNVERIFIED",
+        "mcp": "NOT_INSTALLED",
+        "skills": "INSTALLED",
+        "installed": [
+          2,
+          2
+        ]
+      }
+    ]
+  ],
+  "feedback": [
+    "Codex MCP · 名称冲突",
+    "Codex Skill · 安装成功",
+    "Claude Code MCP · 结果待核实",
+    "Claude Code Skill · 安装成功"
+  ],
+  "unconfirmed": "安装已执行，重新读取配置时未能确认结果。",
+  "fresh": [
+    "部分安装",
+    "兼容性未验证"
+  ],
+  "failed": [
+    200,
+    [
+      {
+        "item": "CLAUDE_CODE MCP",
+        "outcome": "FAILED",
+        "failure": "EXECUTION_FAILED"
+      },
+      {
+        "item": "CLAUDE_CODE SKILL",
+        "outcome": "ALREADY_INSTALLED"
+      }
+    ]
+  ],
+  "failure": "执行失败。 请运行安装包内的「安装 AI 集成.command」。",
+  "unknown": "无法执行 Claude Code 配置检查。",
+  "confirmedSkills": "已安装 2 / 2 个",
+  "configPreserved": true,
+  "disclosure": false
+}
