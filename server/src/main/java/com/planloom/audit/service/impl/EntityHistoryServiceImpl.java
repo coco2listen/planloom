@@ -200,11 +200,18 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             .filter(row -> deletionType(operation.operationType()) == row.entityType()).findFirst().orElse(null);
         ReviewPassRow pass = data.passes().get(id);
         CorrectionRow correction = proposed == null ? data.corrections().get(id) : null;
-        Key subject = proposed != null ? new Key(proposed.targetType(), proposed.targetId())
-            : deletion != null ? new Key(deletion.entityType(), deletion.entityId())
-                : pass != null ? new Key(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId())
-                    : correction != null ? new Key(RefTargetType.TASK, correction.taskId())
-                        : subject(scope, revisions, operation.operationType());
+        Key subject;
+        if (proposed != null) {
+            subject = new Key(proposed.targetType(), proposed.targetId());
+        } else if (deletion != null) {
+            subject = new Key(deletion.entityType(), deletion.entityId());
+        } else if (pass != null) {
+            subject = new Key(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId());
+        } else if (correction != null) {
+            subject = new Key(RefTargetType.TASK, correction.taskId());
+        } else {
+            subject = subject(scope, revisions, operation.operationType());
+        }
         List<HistoryChangeVO> changes = new ArrayList<>();
         if (pass != null) {
             changes.add(passChange(pass, data.references(),
@@ -214,9 +221,10 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             changes.add(correctionChange(correction, data.references()));
         }
         if (proposed == null && deletion == null) {
-            revisions.stream().sorted(Comparator.comparing((RevisionRow row) -> row.entityType().name())
-                .thenComparingLong(RevisionRow::entityId).thenComparing(row -> HistoryField.stored(row.field())))
-                .map(row -> change(row, data.references())).forEach(changes::add);
+            revisions.stream().map(row -> change(row, data.references())).forEach(changes::add);
+            changes.sort(Comparator.comparing((HistoryChangeVO change) -> change.subject().type().name())
+                .thenComparingLong(change -> Long.parseLong(change.subject().id()))
+                .thenComparing(HistoryChangeVO::field));
         }
         ContentVersion version = null;
         if (scope.type() == RefTargetType.RULE && proposed == null

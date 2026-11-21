@@ -70,6 +70,22 @@
       "REVIEW_SEQUENCE_NOT_ACTIVE"
     ]
   ],
+  "statusHistory": [
+    [
+      "UNDO_REVIEW_PASS",
+      [
+        "STATUS",
+        "REVIEW_PASS"
+      ]
+    ],
+    [
+      "CONFIRM_REVIEW_PASS",
+      [
+        "STATUS",
+        "REVIEW_PASS"
+      ]
+    ]
+  ],
   "layout": [
     {
       "width": 1440,
