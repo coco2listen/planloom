@@ -1,5 +1,6 @@
 package com.planloom.goal.model.vo;
 
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import java.util.List;
 
 /**
@@ -8,6 +9,6 @@ import java.util.List;
  * @author silas
  * @since 2026-11-20
  */
-public record GoalDetailVO(GoalHeaderVO goal, List<PendingChangeSummaryVO> pendingChanges, List<PhaseVO> phases,
+public record GoalDetailVO(GoalHeaderVO goal, List<PendingChangeVO> pendingChanges, List<PhaseVO> phases,
     List<MilestoneVO> milestones, GoalProgressVO progress, List<GoalHistoryEntryVO> recentHistory) {
 }

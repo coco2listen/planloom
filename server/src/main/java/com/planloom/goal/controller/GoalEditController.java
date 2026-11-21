@@ -7,6 +7,8 @@ import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.goal.model.dto.CreateMilestoneDTO;
+import com.planloom.goal.model.dto.ChangeGoalRouteDTO;
+import com.planloom.goal.model.dto.SwitchPhaseDTO;
 import com.planloom.goal.model.dto.CreatePhaseDTO;
 import com.planloom.goal.model.dto.UpdateGoalDTO;
 import com.planloom.goal.model.dto.UpdateInfoDTO;
@@ -14,8 +16,11 @@ import com.planloom.goal.model.dto.UpdateMilestoneDTO;
 import com.planloom.goal.model.dto.UpdatePhaseDTO;
 import com.planloom.goal.model.vo.GoalUpdateResultVO;
 import com.planloom.goal.model.vo.MilestoneVO;
+import com.planloom.goal.model.vo.MilestoneWriteOutcomeVO;
 import com.planloom.goal.model.vo.PhaseVO;
+import com.planloom.goal.service.GoalChangeService;
 import com.planloom.goal.service.GoalEditService;
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -24,6 +29,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,6 +50,30 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class GoalEditController {
     private final GoalEditService edits;
+
+    private final GoalChangeService changes;
+
+    @McpTool(value = "change_goal_route", mcpOnly = true)
+    @Operation(summary = "提议重大路线变更")
+    @PostMapping("/goals/{goalId}/route-changes")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Result<PendingChangeVO> changeGoalRoute(
+        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody ChangeGoalRouteDTO input) {
+        return Result.pending(changes.route(id(goalId, "goalId"), input, key));
+    }
+
+    @McpTool(value = "switch_phase", mcpOnly = true)
+    @Operation(summary = "提议阶段切换")
+    @PostMapping("/goals/{goalId}/phase-switches")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Result<PendingChangeVO> switchPhase(
+        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody SwitchPhaseDTO input) {
+        return Result.pending(changes.switchPhase(id(goalId, "goalId"), input, key));
+    }
 
     @McpTool("update_goal")
     @Operation(summary = "修改目标属性",
@@ -109,12 +139,15 @@ public class GoalEditController {
     @Operation(summary = "修改里程碑（含预计时间）",
         description = "MCP only. Advancing or first setting the expected date applies (200); postponing or clearing it creates a MILESTONE_POSTPONE pending change (202) and must be the only business field (ticket 49 Q17). Condition edits are allowed only while the milestone phase has not started; other major parts are 422 ROUTE_CHANGE_REQUIRED.")
     @PatchMapping("/milestones/{milestoneId}")
-    public Result<MilestoneVO> updateMilestone(
+    public ResponseEntity<Result<MilestoneWriteOutcomeVO>> updateMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateMilestoneDTO input) {
 
-        return Result.success(edits.updateMilestone(id(milestoneId, "milestoneId"), input, key));
+        MilestoneWriteOutcomeVO result = edits.updateMilestone(id(milestoneId, "milestoneId"), input, key);
+        return result.outcome() == MilestoneWriteOutcomeVO.Outcome.PENDING_CHANGE
+            ? ResponseEntity.status(HttpStatus.ACCEPTED).body(Result.pending(result))
+            : ResponseEntity.ok(Result.success(result));
     }
 
     @Operation(summary = "修改里程碑名称与说明", description = "Web only (ticket 15 Q30 split).")

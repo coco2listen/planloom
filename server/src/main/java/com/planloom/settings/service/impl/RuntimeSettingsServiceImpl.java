@@ -1,6 +1,8 @@
 package com.planloom.settings.service.impl;
 
 import com.planloom.config.RoutingDataSource;
+import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
+import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.settings.model.enums.HealthServiceName;
 import com.planloom.settings.model.enums.HealthStatus;
 import com.planloom.settings.model.vo.AppShellVO;
@@ -30,6 +32,7 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     private final RoutingDataSource routing;
     private final Clock clock;
     private final BusinessDayService days;
+    private final PendingChangeService pendingChanges;
 
     @Override
     public HealthVO health() {
@@ -40,7 +43,11 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     @Override
     public AppShellVO appShell() {
         boolean ready = routing.isReady();
-        return new AppShellVO(ready ? days.today() : null, ready, 0, 0, 0);
+        if (!ready) {
+            return new AppShellVO(null, false, 0, 0, 0);
+        }
+        Counts counts = pendingChanges.counts();
+        return new AppShellVO(days.today(), true, counts.goals(), counts.rules(), counts.tasks());
     }
 
     @Override
