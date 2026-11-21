@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
+import { CalendarClock, ChartSpline, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
@@ -112,6 +112,7 @@ export function MainLayout() {
           <Link to="/tasks" search={{}} activeOptions={{ exact: false }}><ListTodo size={16} aria-hidden="true" />任务{taskCount > 0 && <span className="pending-change-nav-badge">{taskCount}</span>}</Link>
           <Link to="/schedule" search={{}}><MoonStar size={16} aria-hidden="true" />作息</Link>
           <Link to="/rules"><Workflow size={16} aria-hidden="true" />规则与决策{ruleCount > 0 && <span className="pending-change-nav-badge">{ruleCount}</span>}</Link>
+          <Link to="/stats" search={{}}><ChartSpline size={16} aria-hidden="true" />统计</Link>
         </nav>
         <div className="topbar-actions">
           <button className="connection" onClick={refresh} aria-label={connection + '，刷新状态'}>

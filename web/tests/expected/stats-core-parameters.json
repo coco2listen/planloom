@@ -1,0 +1,114 @@
+{
+  "defaults": [
+    200,
+    "MONTH",
+    "GOAL",
+    {
+      "startDate": "2026-11-01",
+      "endDate": "2026-11-30",
+      "asOfDate": "2026-11-19",
+      "complete": false
+    },
+    {
+      "kind": "ALL",
+      "ref": null
+    },
+    null,
+    null,
+    0
+  ],
+  "mcp": [
+    200,
+    "MONTH",
+    "GOAL",
+    {
+      "startDate": "2026-11-01",
+      "endDate": "2026-11-30",
+      "asOfDate": "2026-11-19",
+      "complete": false
+    },
+    {
+      "kind": "ALL",
+      "ref": null
+    },
+    null,
+    null,
+    0
+  ],
+  "explicit": [
+    200,
+    "MONTH",
+    "GOAL",
+    {
+      "startDate": "2026-11-01",
+      "endDate": "2026-11-30",
+      "asOfDate": "2026-11-19",
+      "complete": false
+    },
+    {
+      "kind": "ALL",
+      "ref": null
+    },
+    null,
+    null,
+    0
+  ],
+  "failures": [
+    [
+      "?period=YEAR",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      "?period=",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      "?anchor=2026-13-01",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      "?anchor=2026-11-20",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      "?filter=ABC",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      "?filter=UNASSIGNED&dimension=ACTIVITY_TAG",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      "?filter=100",
+      [
+        422,
+        "REFERENCE_INVALID"
+      ]
+    ],
+    [
+      "?dimension=TASK",
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ]
+  ]
+}
