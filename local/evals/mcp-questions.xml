@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<evaluation>
+  <qa_pair id="MCP-qa-01">
+    <question>对比 2026-03-04 和 2026-03-10。这两天的预计投入分钟、总实际投入秒数和有效执行时段数分别是多少？按日期先后，用 plannedMinutes、totalActualSeconds、recordedSegmentCount 的顺序分别给出三个值。每组用逗号分隔，两组用斜杠分隔，缺失值用 null。</question>
+    <answer>null,0,0/50,0,0</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-02">
+    <question>对比截至 2026-03-18 的当周和 2026-03-15 所在的上周。两周各自的实际总投入（秒）及周期 complete 是什么？本周的趋势中，完整且有记录的周的平均投入是多少秒？按 本周秒数,complete/上周秒数,complete/完整周平均秒数 回答。</question>
+    <answer>7800,false/12600,true/14400</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-03">
+    <question>本月「考研数学」和「英语六级」各自的投入占比相加有多少基点？再分别按目标和活动标签统计，从两个维度查出各自因重复归属多计的秒数。按 两目标合计基点,目标重复秒数,活动标签重复秒数 回答。</question>
+    <answer>17951,31500,0</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-04">
+    <question>3 月 15 日和 3 月 17 日的复盘实际投入总秒数相同吗？分别列出两天的总实际投入秒数和是否已确认复盘。按 3月15日秒数,是否确认/3月17日秒数,是否确认 回答，布尔值用 true 或 false。</question>
+    <answer>2700,true/2700,false</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-05">
+    <question>核对 3 月 18 日复盘与当日统计。「英语长难句」的计时器结束时刻是什么？当日统计中的计划内实际投入和总实际投入各是多少秒？按 结束时刻,计划内秒数,总秒数 回答，缺失值用 null。</question>
+    <answer>null,0,2400</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-06">
+    <question>「复习已练习未达标」3 月 18 日已有一条练习记录。结合该日复盘以及 3 月 19 日的到期轮次，核对练习的时长（秒）、次日该任务仍待达标的轮次以及排程判定。按 练习秒数,轮次,排程判定枚举值 回答。</question>
+    <answer>2400,1,REVIEW_SCHEDULABLE</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-07">
+    <question>查「考研数学」（目标 ID {goal.math}）的变更历史，每页至多两条。找到正文说明 DESCRIPTION 和当前水平 CURRENT_LEVEL 最近一次修改，分别由哪个渠道执行？按 DESCRIPTION渠道,CURRENT_LEVEL渠道 回答，用原枚举值。</question>
+    <answer>WEB,MCP</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-08">
+    <question>查「考研数学」（目标 ID {goal.math}）的历史，每页至多两条。实际开始「基础」阶段时，执行渠道、viaPendingChange 内记录的原提议渠道、同一个待确认变更在提议条目上的状态分别是什么？按 执行渠道,原提议渠道,提议状态 回答，用原枚举值。</question>
+    <answer>WEB,MCP,APPLIED</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-09">
+    <question>核对 3 月 11 日和 3 月 12 日复盘。「查看例句」两天都有记录，两天分别有多少计划外实际秒数计入复盘汇总？两天各自展示的这项活动是否已作废？按 3月11日秒数,是否作废/3月12日秒数,是否作废 回答，用 true 或 false。</question>
+    <answer>0,true/900,false</answer>
+  </qa_pair>
+  <qa_pair id="MCP-qa-10">
+    <question>以 2026-03-18 为统计锚点，用「考研数学」（目标 ID {goal.math}）筛选当月统计。比较筛选前后的总投入，并判断筛选后分布 breakdown 的去重总投入是否改变。按 筛选前measures总秒数,筛选后measures总秒数,筛选后breakdown总秒数 回答。</question>
+    <answer>36600,34200,36600</answer>
+  </qa_pair>
+</evaluation>
