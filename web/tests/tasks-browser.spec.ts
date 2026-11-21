@@ -56,3 +56,87 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
   }
   expect(JSON.stringify({ returned, overflow }, null, 2) + '\n').toMatchSnapshot('tasks-browser.json')
 })
+
+test('任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因', async ({ page, request, service }) => {
+  await page.goto(service.url + '/setup')
+  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
+  await page.getByRole('button', { name: '确认创建' }).click()
+  await page.waitForURL(/\/day\/2026-11-19$/)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const seeded = await request.post(service.url + '/api/goals', {
+    headers: { ...mcp, 'Idempotency-Key': 'prepare-detail-flow' },
+    data: {
+      name: '详情交互目标',
+      tasks: [
+        { clientRef: 'root', name: '阅读技术文档', completionCriteria: '阅读并验收', executionScope: '第一章',
+          materials: '原始资料', steps: '阅读并整理', attribution: {} },
+        ...Array.from({ length: 16 }, (_, index) => ({
+          clientRef: 'child-' + index, name: '阅读工作 ' + index, parentRef: 'root',
+        })),
+      ],
+    },
+  })
+  if (!seeded.ok()) throw new Error('准备详情失败，HTTP ' + seeded.status())
+  await page.goto(service.url + '/tasks')
+  await page.getByRole('link', { name: /阅读技术文档/, exact: false }).first().click()
+  await page.getByRole('heading', { name: '阅读技术文档' }).waitFor()
+  const edit = page.getByRole('button', { name: /^编辑执行详情/ })
+  const dialog = page.getByRole('dialog', { name: '编辑执行详情' })
+  await edit.click()
+  await dialog.getByLabel('资料与出处').fill('带回的草稿')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  const focusAfterEscape = await edit.evaluate(node => document.activeElement === node)
+  await page.getByText('任务属性与编辑', { exact: true }).click()
+  await page.getByRole('button', { name: /^编辑任务属性/ }).click()
+  await page.keyboard.press('Escape')
+  await edit.click()
+  const draftAfterSwitch = await dialog.getByLabel('资料与出处').inputValue()
+  const dirtyLabel = await dialog.getByText('有未保存的修改').textContent()
+  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  const focusAfterSave = await edit.evaluate(node => document.activeElement === node)
+  await page.getByText('资料与执行步骤', { exact: true }).click()
+  const savedValue = await page.getByText('带回的草稿', { exact: true }).textContent()
+  await page.getByRole('button', { name: '更多操作' }).click()
+  const blocked = page.getByRole('button', { name: '永久删除' })
+  const blockedAction = await blocked.isDisabled()
+  const blockedReason = await page.getByText('存在应保留的业务历史或关联引用').textContent()
+  await page.keyboard.press('Escape')
+
+  const viewports = []
+  for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(size)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    const before = await page.locator('.task-detail-grid').evaluate(node => {
+      const main = node.firstElementChild!.getBoundingClientRect()
+      const aside = node.lastElementChild!.getBoundingClientRect()
+      return { aligned: Math.abs(main.top - aside.top) <= 1, columns: [main.width, aside.width] }
+    })
+    const frame = () => page.locator('.task-detail-grid').evaluate(node => {
+      const aside = node.lastElementChild as HTMLElement
+      const box = aside.getBoundingClientRect()
+      const workspace = node.getBoundingClientRect()
+      const short = box.height <= innerHeight - 32
+      const expectedTop = Math.min(Math.max(workspace.top, 16), workspace.bottom - box.height)
+      return { short, stickyTop: !short || Math.abs(box.top - expectedTop) <= 1,
+        contained: box.top >= workspace.top - 1 && box.bottom <= workspace.bottom + 1,
+        internalOverflow: aside.scrollHeight - aside.clientHeight,
+        overflow: document.documentElement.scrollWidth - innerWidth }
+    })
+    const observations = []
+    await page.mouse.move(100, 300)
+    for (const step of [100, 100, 100, -100]) {
+      await page.mouse.wheel(0, step)
+      await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      observations.push(await frame())
+    }
+    viewports.push({ size, before, observations })
+  }
+  const evidence = { focusAfterEscape, draftAfterSwitch, dirtyLabel, focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
+  expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')
+})

@@ -2,6 +2,9 @@ package com.planloom.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.task.model.entity.Task;
+import com.planloom.task.model.entity.TaskDependency;
+import com.planloom.task.model.enums.TaskStatus;
+import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -64,6 +67,89 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 任务标识列表
      */
     List<Long> pendingTaskIds();
+
+    /**
+     * 批量读取指定任务的后代，含本身。
+     *
+     * @param taskId 子树根标识
+     * @return 子树中的任务
+     */
+    List<Task> subtree(long taskId);
+
+    /**
+     * 批量读取一项任务的全部直接前置与后续。
+     *
+     * @param taskId 任务标识
+     * @return 关系与当前目标状态
+     */
+    List<DependencyRow> related(long taskId);
+
+    /**
+     * 读取指定任务当前持有的直接依赖边。
+     *
+     * @param taskId 任务标识
+     * @return 按前置任务标识排序的依赖
+     */
+    List<TaskDependency> dependencies(long taskId);
+
+    /**
+     * 读取自身、父任务及所有祖先，由近及远。
+     *
+     * @param taskId 任务标识
+     * @return 自身与全部祖先
+     */
+    List<Task> ancestors(long taskId);
+
+    /**
+     * 判断任务有无阻止永久删除的保留事实。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在需保留的事实或结构引用
+     */
+    boolean hasBusinessHistory(long taskId);
+
+    /**
+     * 判断任务有无待确认变更。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在至少一条待确认变更
+     */
+    boolean hasPendingChange(long taskId);
+
+    /**
+     * 判断指定任务是否已经永久删除。
+     *
+     * @param taskId 任务标识
+     * @return 是否存在整行删除记录
+     */
+    boolean wasDeleted(long taskId);
+
+    /**
+     * 任务直接依赖关系的读取行。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record DependencyRow(long id, String name, TaskStatus status, boolean predecessor, String unmetReason,
+        Long unmetReasonAt) {
+    }
+
+    /**
+     * 批量汇总一棵子树的开始日期与有效时段耗时。
+     *
+     * @param taskId 子树根标识
+     * @return 每个有执行事实的子树节点一条记录
+     */
+    List<DetailExecutionRow> detailExecution(long taskId);
+
+    /**
+     * 有效事实的聚合。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record DetailExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate) {
+    }
 
     /**
      * 任务所属根节点和祖先阻断状态。

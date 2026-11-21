@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type APIResponse } from '@playwright/test'
-import type { TaskList } from '../src/features/task/types/task'
+import type { TaskList, TaskDetail as RelationDetail } from '../src/features/task/types/task'
 import { test } from './isolated-server'
 
 type Created = {
@@ -175,4 +175,131 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
     ].map(summary)),
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('tasks-http.json')
+})
+
+test('任务详情读取和生命周期使用各自的正式渠道', async ({ page, service }) => {
+  await page.goto(service.url + '/setup')
+  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
+  await page.getByRole('button', { name: '确认创建' }).click()
+  await page.waitForURL(/\/day\/2026-11-19$/)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const web = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url,
+    'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value) }
+  const url = service.url + '/api/tasks'
+  const created = await data<CreatedTask>(await page.request.post(url, {
+    headers: { ...mcp, 'Idempotency-Key': 'detail-task' }, data: { name: '任务详情验收' },
+  }))
+  const task = url + '/' + created.taskId
+  const mcpInvalid = { Authorization: 'Bearer invalid' }
+  const webCsrfMissing = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
+  const read = (headers: Record<string, string>) => page.request.get(task, { headers })
+  const patch = (suffix: string, key: string, input: object, headers: Record<string, string>) =>
+    page.request.patch(task + suffix, { headers: { ...headers, 'Idempotency-Key': key }, data: input })
+  const action = (name: string, key: string, baseVersion: number, headers: Record<string, string>) =>
+    page.request.post(task + '/' + name, { headers: { ...headers, 'Idempotency-Key': key }, data: { baseVersion } })
+  const webEdit = await data<RelationDetail['task']>(
+    await patch('/details', 'web-criteria', { baseVersion: 0, completionCriteria: '逐项验收' }, web))
+  const mcpMerge = await data<RelationDetail['task']>(
+    await patch('', 'mcp-description', { baseVersion: 0, description: '说明保留' }, mcp))
+  const clash = await patch('', 'same-field', { baseVersion: 0, completionCriteria: '覆盖已有标准' }, mcp)
+  const conflict = await clash.json()
+  const clear = await data<RelationDetail['task']>(
+    await patch('/details', 'clear-criteria', { baseVersion: 2, completionCriteria: null }, web))
+  const transitions = []
+  const sequence: [string, Record<string, string>][] = [
+    ['pause', web], ['resume', mcp], ['cancel', web], ['restore', mcp],
+    ['pause', mcp], ['resume', web], ['cancel', mcp], ['restore', web],
+  ]
+  for (const [index, [name, headers]] of sequence.entries()) {
+    const result = await data<RelationDetail['task']>(await action(name, 'transition-' + index, 3 + index, headers))
+    transitions.push([result.status, result.version])
+    if (index === 6) {
+      const locked = await patch('/details', 'cancelled-criteria', { baseVersion: 10, completionCriteria: '越过锁定' }, web)
+      transitions.push([locked.status(), (await locked.json()).code])
+    }
+  }
+  const illegal = await action('restore', 'illegal-restore', 11, mcp)
+  const after = await data<RelationDetail>(await read(mcp))
+  const csrfRejected = await Promise.all(['pause', 'resume', 'cancel', 'restore']
+    .map(name => action(name, 'csrf-' + name, 11, webCsrfMissing).then(summary)))
+  const invalidToken = await Promise.all(['pause', 'resume', 'cancel', 'restore']
+    .map(name => action(name, 'invalid-' + name, 11, mcpInvalid).then(summary)))
+  const channels = await Promise.all([
+    read(webCsrfMissing), read(mcp), read(mcpInvalid), read({ Origin: 'https://example.invalid' }),
+    patch('', 'mcp-only', { baseVersion: 11, name: '拒绝' }, web),
+    patch('', 'mcp-invalid', { baseVersion: 11, name: '拒绝' }, mcpInvalid),
+    patch('/details', 'web-only', { baseVersion: 11, name: '拒绝' }, mcp),
+    patch('/details', 'web-invalid', { baseVersion: 11, name: '拒绝' }, mcpInvalid),
+    patch('/details', 'web-csrf', { baseVersion: 11, name: '拒绝' }, webCsrfMissing),
+    patch('/details', 'web-foreign-fields', { baseVersion: 11, dependencies: [] }, web),
+    patch('', 'mcp-foreign-fields', { baseVersion: 11, attributions: [] }, mcp),
+  ].map(async response => summary(await response)))
+  const observed = {
+    updates: [webEdit.version, mcpMerge.version, mcpMerge.completionCriteria, mcpMerge.description,
+      clear.version, clear.completionCriteria],
+    conflict: [clash.status(), conflict.code, conflict.versionConflict?.currentVersion,
+      conflict.versionConflict?.fields.map((field: { field: string }) => field.field)],
+    transitions,
+    illegalAndReadback: [illegal.status(), (await illegal.json()).code, after.task.status, after.task.version],
+    channels, csrfRejected, invalidToken,
+  }
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('task-detail-status.json')
+})
+
+test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及独立的归属和祖先阻断', async ({ page, request, service }) => {
+  await page.goto(service.url + '/setup')
+  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
+  await page.getByRole('button', { name: '确认创建' }).click()
+  await page.waitForURL(/\/day\/2026-11-19$/)
+  const base = service.url + '/api'
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const write = (method: 'post' | 'patch', path: string, key: string, input: object) =>
+    request[method](base + path, { headers: { ...mcp, 'Idempotency-Key': key }, data: input })
+  const create = (key: string, input: object) => write('post', '/tasks', key, input).then(data<CreatedTask>)
+  const load = (id: string, headers = mcp as Record<string, string>) =>
+    request.get(base + '/tasks/' + id, { headers }).then(data<RelationDetail>)
+  const goal = async (key: string, name: string) => data<Created>(await write('post', '/goals', key, { name }))
+  const first = (await goal('first-route', '进行中的目标')).goal.goal.goalId
+  const second = (await goal('second-route', '另一个目标')).goal.goal.goalId
+  const root = await create('detail-root', { name: '根任务', attributions: [{ goalId: first }] })
+  const child = await create('detail-child', { name: '子任务', parentTaskId: root.taskId })
+  const other = await create('cross-goal-task', { name: '跨目标任务', attributions: [{ goalId: second }] })
+  const proposals = await Promise.all([
+    write('patch', '/tasks/' + root.taskId, 'root-depends-on-other', {
+      baseVersion: 0, dependencies: [{ dependsOnTaskId: other.taskId, unmetReason: '等待另一项工作' }],
+    }),
+    write('patch', '/tasks/' + other.taskId, 'other-depends-on-root', {
+      baseVersion: 0, dependencies: [{ dependsOnTaskId: root.taskId, unmetReason: '等待另一项工作' }],
+    }),
+  ])
+  const outcomes = (await Promise.all(proposals.map(async response => {
+    const body = await response.json()
+    return [response.status(), body.code, body.graphViolation?.relation ?? null, body.graphViolation?.kind ?? null]
+  }))).sort((a, b) => Number(a[0]) - Number(b[0]))
+  const winner = proposals[0].ok() ? root : other
+  const predecessor = winner.taskId === root.taskId ? other : root
+  const before = await load(winner.taskId)
+  const afterRejected = await load(predecessor.taskId)
+  const rejectedAsAncestor = await write('patch', '/tasks/' + child.taskId, 'child-depends-on-root', {
+    baseVersion: 0, dependencies: [{ dependsOnTaskId: root.taskId }],
+  })
+  await data(await write('post', '/tasks/' + predecessor.taskId + '/cancel', 'cancel-prerequisite', { baseVersion: 0 }))
+  const after = await load(winner.taskId)
+  const childDetail = await load(child.taskId)
+  const webRoot = await load(root.taskId, { 'Sec-Fetch-Site': 'same-origin' })
+  const state = (detail: RelationDetail) => detail.predecessors.map(value =>
+    [value.status, value.satisfied, value.cancelled, value.unmetReason?.text, value.unmetReason?.recordedAt ?? null])
+  const evidence = {
+    outcomes, before: state(before), after: state(after),
+    versionsAndEdges: [before.task.version, afterRejected.task.version, afterRejected.predecessors.length, afterRejected.successors.length],
+    rootDetail: [webRoot.subtasks.map(value => value.task.name), webRoot.subtaskCounts, webRoot.task.blockedActions],
+    child: [childDetail.task.parent?.name, childDetail.task.root?.name, childDetail.inheritedFromRoot,
+      childDetail.attributions.map(value => [value.goal.name, value.pathValid])],
+    ancestorBlock: childDetail.schedulability.reasons.includes('ANCESTOR_PAUSED_OR_CANCELLED') === (predecessor.taskId === root.taskId),
+    cycleAndAncestor: [rejectedAsAncestor.status(), (await rejectedAsAncestor.json()).code],
+    schedulabilityWithUnmet: after.schedulability,
+  }
+  expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-graph.json')
 })

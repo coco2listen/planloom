@@ -1,4 +1,4 @@
-import type { DueHint, Priority } from '../../goal/types/goal';
+import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
 
 export const taskStatuses = { TODO: '待办', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消' } as const;
@@ -73,4 +73,55 @@ export interface IndependentTaskInput {
   dueDate?: string;
   estimatedMinutes?: number;
   completionCriteria?: string;
+}
+
+export const taskTransitionLabels = {
+  PAUSE: '暂停任务', RESUME: '恢复任务', CANCEL: '取消任务', RESTORE: '恢复任务',
+} as const;
+export type TaskTransition = keyof typeof taskTransitionLabels;
+type TaskAction = TaskTransition | 'UPDATE_DETAILS' | 'COMPLETE' | 'UNDO_COMPLETION' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE' | 'CORRECT_ATTRIBUTION';
+export type TaskField = 'NAME' | 'ACTIVITY_TAG' | 'DESCRIPTION' | 'PRIORITY' | 'DUE_DATE' | 'ESTIMATED_MINUTES'
+  | 'COMPLETION_CRITERIA' | 'EXECUTION_SCOPE' | 'MATERIALS' | 'STEPS' | 'NEEDS_REVIEW';
+
+export interface TaskView {
+  taskId: string;
+  version: number;
+  name: string;
+  activityTag: ActivityTagRefVO | null;
+  description: string | null;
+  priority: Priority;
+  dueDate: string | null;
+  estimatedMinutes: number | null;
+  completionCriteria: string | null;
+  executionScope: string | null;
+  materials: string | null;
+  steps: string | null;
+  needsReview: boolean;
+  status: TaskStatus;
+  archivedAt: string | null;
+  parent: Ref | null;
+  root: Ref | null;
+  dueHint?: DueHint;
+  lockedFields: TaskField[];
+  allowedActions: TaskAction[];
+  blockedActions: { action: TaskAction; reason: 'HAS_BUSINESS_HISTORY' | 'HAS_PENDING_CHANGE' }[];
+}
+
+type Relation = { task: Ref; status: TaskStatus };
+export interface TaskDetail {
+  task: TaskView;
+  started: { started: boolean; firstExecutedDate: string | null };
+  subtasks: (Relation & { ownActualSeconds: number | null })[];
+  subtaskCounts: { done: number; total: number };
+  predecessors: (Relation & { satisfied: boolean; cancelled: boolean; unmetReason?: { text: string; recordedAt: string } })[];
+  successors: Relation[];
+  attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; milestoneStatus: keyof typeof milestoneStatuses | null; pathValid: boolean })[];
+  inheritedFromRoot: boolean;
+  schedulability: {
+    result: 'SCHEDULABLE' | 'REVIEW_SCHEDULABLE' | 'NOT_PARTICIPATING' | 'NOT_SCHEDULABLE';
+    reasons: (keyof typeof notSchedulableReasons)[];
+  };
+  investment: { estimatedMinutes: number | null; ownActualSeconds: number | null; includingSubtasksSeconds: number | null };
+  review: { needsReview: boolean; locked: boolean };
+  executionDayCount: number;
 }
