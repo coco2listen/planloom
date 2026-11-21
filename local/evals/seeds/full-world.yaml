@@ -1,0 +1,186 @@
+schemaVersion: '1'
+steps:
+  - path: /api/activity-tags
+    save: tags
+    ids:
+      activity.study: /items/@builtinCode=STUDY/activityTagId
+  - path: /api/activity-tags
+    method: POST
+    body: {name: 错题整理, category: TASK, colorKey: study}
+  - path: /api/schedule/week-template/preview
+    method: POST
+    save: weekPreview
+    body: &week
+      baseCurrentVersionId: null
+      basePendingVersionId: null
+      basePendingVersion: null
+      effectiveFromDate: '2026-03-02'
+      slots:
+        - &studyMonday {weekday: 1, start: '04:00', end: '04:00', fixedOccupied: false, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'}
+        - {<<: *studyMonday, weekday: 2}
+        - {<<: *studyMonday, weekday: 3}
+        - {<<: *studyMonday, weekday: 4}
+        - {<<: *studyMonday, weekday: 5}
+        - {<<: *studyMonday, weekday: 6}
+        - {<<: *studyMonday, weekday: 7}
+  - path: /api/schedule/week-template
+    method: PUT
+    body: {<<: *week, previewBasis: '$:weekPreview/previewBasis'}
+  - path: /api/schedule/exceptions
+    method: POST
+    body:
+      businessDate: '2026-03-20'
+      slots:
+        - {start: null, end: null, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId', fixedOccupied: true, activityName: 全天外出}
+  - path: /api/goals
+    method: POST
+    channel: MCP
+    save: math
+    ids:
+      goal.math: /goal/goal/goalId
+      phase.foundation: /idMappings/@clientRef=foundation/id
+      phase.advanced: /idMappings/@clientRef=advanced/id
+      milestone.diagnostic: /idMappings/@clientRef=diagnostic/id
+      milestone.march: /idMappings/@clientRef=march/id
+      task.errors: /idMappings/@clientRef=errors/id
+      task.reviewErrors: /idMappings/@clientRef=reviewErrors/id
+    body:
+      name: 考研数学
+      description: 建立可重复的分析与纠错流程
+      expectedOutcome: 独立完成数学模拟卷
+      phases:
+        - {clientRef: foundation, name: 基础}
+        - {clientRef: advanced, name: 强化, predecessorRefs: [foundation]}
+      milestones:
+        - {clientRef: diagnostic, name: 完成基础诊断, phaseRef: foundation}
+        - {clientRef: march, name: 完成三月专题, phaseRef: foundation, expectedDate: '2026-03-25'}
+      tasks:
+        - {clientRef: errors, name: 整理错题, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId', attribution: {phaseRef: foundation}}
+        - {clientRef: reviewErrors, name: 对照错因, parentRef: errors, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'}
+  - path: '/api/goals/${math/goal/goal/goalId}/phase-switches'
+    method: POST
+    channel: MCP
+    save: mathStart
+    ids: {change.mathStart: /pendingChangeId}
+    body:
+      baseVersion: '$:math/goal/goal/version'
+      startPhaseIds: ['$:math/idMappings/@clientRef=foundation/id']
+      completePhaseIds: []
+      aiNote: 基础诊断已准备好
+  - path: '/api/pending-changes/${mathStart/pendingChangeId}/confirm'
+    method: POST
+  - path: '/api/milestones/${math/idMappings/@clientRef=diagnostic/id}/achieve'
+    method: POST
+    body: {baseVersion: 0}
+  - path: /api/goals
+    method: POST
+    channel: MCP
+    save: english
+    ids: {goal.english: /goal/goal/goalId}
+    body: {name: 英语六级, expectedOutcome: 读懂长难句和真实语料}
+  - path: /api/goals
+    method: POST
+    channel: MCP
+    save: fitness
+    ids: {goal.fitness: /goal/goal/goalId}
+    body: {name: 健身}
+  - path: /api/goals
+    method: POST
+    channel: MCP
+    save: japanese
+    ids: {goal.japanese: /goal/goal/goalId}
+    body: {name: 日语 N2}
+  - path: /api/tasks
+    method: POST
+    channel: MCP
+    save: shared
+    ids: {task.shared: /taskId}
+    body:
+      name: 英语长难句
+      activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'
+      attributions:
+        - {goalId: '$:math/goal/goal/goalId'}
+        - {goalId: '$:english/goal/goal/goalId'}
+  - path: /api/tasks
+    method: POST
+    channel: MCP
+    save: fitnessTask
+    ids: {task.fitness: /taskId}
+    body:
+      name: 健身动作练习
+      activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'
+      attributions: [{goalId: '$:fitness/goal/goal/goalId'}]
+  - path: /api/rules
+    method: POST
+    channel: MCP
+    save: globalRule
+    body: {body: 开始任务前先核对完成标准, goalIds: [], dateFrom: null, dateTo: null}
+  - path: '/api/pending-changes/${globalRule/pendingChange/pendingChangeId}/confirm'
+    method: POST
+  - path: /api/rules
+    method: POST
+    channel: MCP
+    save: mathRule
+    body:
+      body: 数学任务安排在上午
+      goalIds: ['$:math/goal/goal/goalId']
+      dateFrom: null
+      dateTo: null
+  - path: '/api/pending-changes/${mathRule/pendingChange/pendingChangeId}/confirm'
+    method: POST
+  - path: /api/rules
+    method: POST
+    channel: MCP
+    save: dateRule
+    body: {body: '3 月 19 日上午只学英语，数学放在下午', goalIds: [], dateFrom: '2026-03-19', dateTo: '2026-03-19'}
+  - path: /api/rules
+    method: POST
+    channel: MCP
+    save: expiredRule
+    body: {body: 三月上旬优先错题, goalIds: [], dateFrom: '2026-03-02', dateTo: '2026-03-05'}
+  - path: /api/rules
+    method: POST
+    channel: MCP
+    save: pendingRule
+    ids: {change.rulePending: /pendingChange/pendingChangeId}
+    body: {body: 取消上午的数学安排，所有数学任务改到晚间, goalIds: [], dateFrom: null, dateTo: null}
+  - path: /api/rules
+    method: POST
+    channel: MCP
+    save: rejectedRule
+    ids: {change.ruleRejected: /pendingChange/pendingChangeId}
+    body: {body: 每天必须安排三小时数学, goalIds: [], dateFrom: null, dateTo: null}
+  - path: '/api/pending-changes/${rejectedRule/pendingChange/pendingChangeId}/reject'
+    method: POST
+    body: {reason: 不符合目前容量}
+  - path: /api/decisions
+    method: POST
+    channel: MCP
+    save: mathDecision
+    ids: {decision.math: /decisionId}
+    body:
+      question: 如何推进当前数学阶段？
+      status: CONFIRMED
+      conclusion: 先核对错因，再增加套卷。
+      links: [{targetType: GOAL, targetId: '$:math/goal/goal/goalId'}]
+observe:
+  math: '/api/goals/${math/goal/goal/goalId}'
+  mathStart: '/api/pending-changes/${mathStart/pendingChangeId}'
+  pendingRule: '/api/pending-changes/${pendingRule/pendingChange/pendingChangeId}'
+  rejectedRule: '/api/pending-changes/${rejectedRule/pendingChange/pendingChangeId}'
+  schedule: /api/schedule/effective?from=2026-03-19&to=2026-03-20
+  english: '/api/goals/${english/goal/goal/goalId}'
+  rules: /api/rules?date=2026-03-19
+project:
+  math: /math/goal/name
+  foundation: /math/phases/@name=基础/status
+  advanced: /math/phases/@name=强化/status
+  achieved: /math/milestones/@name=完成基础诊断/status
+  upcomingDueDate: /math/milestones/@name=完成三月专题/expectedDate
+  phaseSwitch: /mathStart/status
+  pendingRule: /pendingRule/status
+  rejectedRule: /rejectedRule/status
+  english: /english/goal/name
+  template: /schedule/days/0/source
+  exception: /schedule/days/1/source
+  exceptionBudget: /schedule/days/1/budget/allocatableMinutes

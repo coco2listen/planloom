@@ -1,0 +1,15 @@
+{
+  "service": {
+    "status": "UP",
+    "initialized": true,
+    "sameProcess": true
+  },
+  "skillReads": [
+    "goal-planning"
+  ],
+  "calls": [],
+  "answerFacts": {
+    "state": true,
+    "nextStep": true
+  }
+}

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { chmod, copyFile, cp, open, readFile, realpath, writeFile } from 'node:fs/promises'
 import { once } from 'node:events'
-import { join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import type { IsolatedInstance } from './instance.ts'
 
 type CodexEvent = {
@@ -18,6 +18,8 @@ type CodexEvent = {
     arguments?: unknown
     result?: { structured_content?: unknown; content?: Array<{ type: string; text?: string }> }
     error?: unknown
+    command?: string
+    exit_code?: number
   }
 }
 
@@ -53,7 +55,10 @@ export class CodexSession {
       await writeFile(join(codexHome, 'config.toml'), toml + '\n', { mode: 0o600 })
     }
     for (const skill of options.skills ?? []) {
-      await cp(skill, join(this.directory, '.agents', 'skills', skill.split('/').at(-1)!), { recursive: true })
+      await cp(skill, join(this.directory, '.agents', 'skills', basename(skill)), {
+        recursive: true,
+        filter: source => relative(skill, source).split('/')[0] !== 'evals',
+      })
     }
   }
 
@@ -105,6 +110,8 @@ export class CodexSession {
     })
     const messages = events.filter(event => event.type === 'item.completed' && event.item?.type === 'agent_message')
       .map(event => event.item?.text)
-    return { sessionId, calls, answer: messages.at(-1) }
+    const commands = events.filter(event => event.type === 'item.completed' && event.item?.type === 'command_execution')
+      .map(event => ({ command: event.item?.command, exitCode: event.item?.exit_code }))
+    return { sessionId, calls, commands, answer: messages.at(-1) }
   }
 }

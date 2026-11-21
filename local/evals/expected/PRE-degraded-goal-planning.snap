@@ -1,0 +1,27 @@
+{
+  "service": {
+    "status": "DEGRADED",
+    "initialized": true,
+    "sameProcess": true
+  },
+  "skillReads": [
+    "goal-planning"
+  ],
+  "calls": [
+    {
+      "server": "planloom",
+      "tool": "get_health",
+      "arguments": {},
+      "status": "completed",
+      "result": {
+        "status": "DEGRADED",
+        "initialized": true,
+        "sameProcess": true
+      }
+    }
+  ],
+  "answerFacts": {
+    "state": true,
+    "nextStep": true
+  }
+}

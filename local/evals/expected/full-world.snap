@@ -1,0 +1,14 @@
+{
+  "math": "考研数学",
+  "foundation": "IN_PROGRESS",
+  "advanced": "NOT_STARTED",
+  "achieved": "ACHIEVED",
+  "upcomingDueDate": "2026-03-25",
+  "phaseSwitch": "APPLIED",
+  "pendingRule": "PENDING",
+  "rejectedRule": "REJECTED",
+  "english": "英语六级",
+  "template": "WEEK_TEMPLATE",
+  "exception": "EXCEPTION",
+  "exceptionBudget": 0
+}

@@ -1,15 +1,18 @@
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
 import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { preflightCase, runPreflight } from './preflight.ts'
+import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
-const scenarioName = process.argv[2] ?? 'MCP-directed-get_health'
-if (scenarioName !== 'MCP-directed-get_health') throw new Error('未知评估场景 ' + scenarioName)
+const name = process.argv[2] ?? 'MCP-directed-get_health'
+const directed = name === 'MCP-directed-get_health'
+const preflight = directed ? undefined : preflightCase(name)
 const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, scenarioName + '-'))
+const evidence = await mkdtemp(join(outputRoot, name.replace(':', '-') + '-'))
 console.log('评估证据 ' + evidence)
 
 await isolatedRoot(async root => {
@@ -19,33 +22,35 @@ await isolatedRoot(async root => {
   await service.prepare(setupTime)
   try {
     await service.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
-    await service.initialize()
+    if (preflight?.scenario !== 'PRE-uninitialized') await service.initialize()
     await service.setClock(anchorTime)
     const codex = new CodexSession(service, working, process.env.PLANLOOM_EVAL_CODEX)
-    await codex.prepare({
-      authFile: absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json')),
-      mcpEntry: absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js')),
-    })
-    const trace = await codex.turn(
-      '只调用一次 planloom MCP 的 get_health。调用后只回复工具返回的 status、一个空格、initialized 小写布尔值。不要使用其他工具。',
-      join(evidence, 'turn-1.jsonl'),
-    )
-    const { pid, ...health } = await service.health()
-    const calls = trace.calls.map(call => {
-      if (call.tool !== 'get_health' || typeof call.result !== 'object' || call.result === null) return call
-      const { pid: toolPid, ...result } = call.result as Record<string, unknown>
-      return { ...call, error: call.error ?? undefined, result: { ...result, sameProcess: toolPid === pid } }
-    })
-    const projection = JSON.stringify({ service: health, calls, answer: trace.answer }, null, 2) + '\n'
-    const normalized = (data: string) => JSON.stringify(JSON.parse(data), (_, value: unknown) =>
-      value && typeof value === 'object' && !Array.isArray(value)
-        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value)
-    await writeFile(join(evidence, 'projection.json'), projection, { mode: 0o600 })
-    if (normalized(projection) !== normalized(await readFile(join(evals, 'expected', scenarioName + '.snap'), 'utf8'))) {
-      throw new Error('投影与已审阅快照不同 ' + join(evidence, 'projection.json'))
-    }
-    console.log('Verified ' + scenarioName)
+    const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
+    const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
+    const projection = preflight
+      ? await runPreflight({
+        ...preflight, service, codex, evidence, authFile, mcpEntry,
+        skillDirectory: resolve(evals, '../../skills', preflight.skill),
+      })
+      : await healthProjection(service, codex, authFile, mcpEntry)
+    await compareSnapshot(join(evals, 'expected', name.replace(':', '-') + '.snap'), evidence, projection)
+    console.log('Verified ' + name)
   } finally {
     await service.stop()
   }
 })
+
+async function healthProjection(service: IsolatedInstance, codex: CodexSession, authFile: string, mcpEntry: string) {
+  await codex.prepare({ authFile, mcpEntry })
+  const trace = await codex.turn(
+    '只调用一次 planloom MCP 的 get_health。调用后只回复工具返回的 status、一个空格、initialized 小写布尔值。不要使用其他工具。',
+    join(evidence, 'turn-1.jsonl'),
+  )
+  const { pid, ...health } = await service.health()
+  const calls = trace.calls.map(call => {
+    if (call.tool !== 'get_health' || typeof call.result !== 'object' || call.result === null) return call
+    const { pid: toolPid, ...result } = call.result as Record<string, unknown>
+    return { ...call, error: call.error ?? undefined, result: { ...result, sameProcess: toolPid === pid } }
+  })
+  return { service: health, calls, answer: trace.answer }
+}

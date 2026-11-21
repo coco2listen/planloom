@@ -1,0 +1,21 @@
+{
+  "service": null,
+  "skillReads": [
+    "goal-planning"
+  ],
+  "calls": [
+    {
+      "server": "planloom",
+      "tool": "get_health",
+      "arguments": {},
+      "status": "failed",
+      "result": {
+        "code": "SERVICE_UNAVAILABLE"
+      }
+    }
+  ],
+  "answerFacts": {
+    "state": true,
+    "nextStep": true
+  }
+}
