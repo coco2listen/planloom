@@ -1,5 +1,6 @@
 package com.planloom.goal;
 
+import com.planloom.SqlObservation.Sample;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.config.RoutingDataSource;
@@ -14,9 +15,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,6 +38,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -39,20 +47,54 @@ import org.sqlite.BusyHandler;
 import org.sqlite.SQLiteConnection;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** 通过真实 Flyway SQLite、MockMvc 与生产事务观察阶段图的原子写入和聚合读取。 */
+/**
+ * 通过真实 Flyway SQLite、MockMvc 与生产事务观察阶段图的原子写入和聚合读取。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @SpringBootTest
 @Import(SqlObservation.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class GoalTransactionTest {
+    /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "127.0.0.1:18102";
+    /** 规划空间初始化端点。 */
     private static final String SETUP = "/api/setup";
+    /** 目标 API 端点。 */
     private static final String GOALS = "/api/goals";
+
+    /** 初始化轮询超时。 */
+    private static final int SETUP_TIMEOUT_SECONDS = 10;
+
+    /** 初始化状态的轮询间隔。 */
+    private static final int SETUP_POLL_MILLIS = 20;
+
+    /** 长路线的阶段数和里程碑数。 */
+    private static final int ROUTE_SIZE = 24;
+
+    /** 写连接池容量，用于为所有连接安装锁交错观察器。 */
+    private static final int WRITE_POOL_SIZE = 4;
+
+    /** 并发同步点的等待上限。 */
+    private static final int RACE_TIMEOUT_SECONDS = 5;
+
+    /** 阶段聚合查询的 SQL 片段。 */
+    private static final String PHASE_READ_SQL = "from phase where";
+
+    /** 初始化响应中的状态字段。 */
+    private static final String SETUP_STATUS = "status";
+
+    /** 规划空间已完成初始化的状态。 */
+    private static final String SETUP_COMPLETED = "COMPLETED";
 
     @TempDir
     static Path root;
@@ -83,16 +125,20 @@ class GoalTransactionTest {
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
-        var result = send(get(SETUP));
+        MvcResult result = send(get(SETUP));
         Cookie csrf = result.getResponse().getCookie("XSRF-TOKEN");
         Path workspace = Files.createDirectory(root.resolve("space"));
-        var input = Map.of("name", "目标路线联验", "location", workspace.toString(), "zoneId", "UTC", "boundaryTime", "04:00");
+        Map<String, String> input =
+            Map.of("name", "目标路线联验", "location", workspace.toString(), "zoneId", "UTC", "boundaryTime", "04:00");
         send(post(SETUP).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
-            .header("Idempotency-Key", "setup").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(input)));
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!"COMPLETED".equals(data(send(get(SETUP))).path("status").asString())) {
-            if (System.nanoTime() > end) throw new IllegalStateException("规划空间初始化超时");
-            Thread.sleep(20);
+            .header("Idempotency-Key", "setup").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(input)));
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(SETUP_TIMEOUT_SECONDS);
+        while (!SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
+            if (System.nanoTime() > end) {
+                throw new IllegalStateException("规划空间初始化超时");
+            }
+            Thread.sleep(SETUP_POLL_MILLIS);
         }
         bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
@@ -100,54 +146,57 @@ class GoalTransactionTest {
     @Test
     void stageGraphUsesOneImmediateTransactionAndAggregateStaysOnItsReadSnapshot() throws Exception {
         List<String> writeDetails = new ArrayList<>();
-        var written = sql.measure(() -> send(create("small", """
+        Sample<MvcResult> written = sql.measure(() -> send(create("small", """
             {"name":"短路线","deadlineDate":"2026-11-19",
              "phases":[{"clientRef":"a","name":"A"},{"clientRef":"b","name":"B","predecessorRefs":["a"]}],
              "milestones":[{"clientRef":"m","phaseRef":"b","name":"M"}]}
             """)), statement -> statement.startsWith("with recursive edges")
-                || statement.contains("into phase_precedence") || statement.startsWith("begin"),
+            || statement.contains("into phase_precedence") || statement.startsWith("begin"),
             statement -> writeDetails.add(mode(statement)));
         JsonNode shortRoute = data(written.response()).path("goal");
         String shortId = shortRoute.path("goal").path("goalId").asString();
 
-        var longInput = json.createObjectNode().put("name", "长路线").put("deadlineDate", "2026-11-19");
-        var phases = longInput.putArray("phases");
-        var milestones = longInput.putArray("milestones");
-        for (int index = 0; index < 24; index++) {
+        ObjectNode longInput = json.createObjectNode().put("name", "长路线").put("deadlineDate", "2026-11-19");
+        ArrayNode phases = longInput.putArray("phases");
+        ArrayNode milestones = longInput.putArray("milestones");
+        for (int index = 0; index < ROUTE_SIZE; index++) {
             phases.addObject().put("clientRef", "p" + index).put("name", "阶段 " + index);
-            milestones.addObject().put("clientRef", "m" + index).put("phaseRef", "p" + index).put("name", "里程碑 " + index)
+            milestones.addObject().put("clientRef", "m" + index).put("phaseRef", "p" + index)
+                .put("name", "里程碑 " + index)
                 .putArray("conditions").addObject().put("content", "成果条件 " + index);
         }
-        var longCreated = data(send(create("long", json.writeValueAsString(longInput))));
+        JsonNode longCreated = data(send(create("long", json.writeValueAsString(longInput))));
         long longId = longCreated.path("goal").path("goal").path("goalId").asLong();
         long phaseA = longCreated.path("idMappings").path(0).path("id").asLong();
         long phaseB = longCreated.path("idMappings").path(1).path("id").asLong();
 
         String smallRead = measureRead(shortId, false);
         String largeRead = measureRead(Long.toString(longId), true);
-        String nextDay = data(send(get(GOALS + "/" + longId))).path("goal").path("deadlineHint").path("kind").asString();
+        String nextDay =
+            data(send(get(GOALS + "/" + longId))).path("goal").path("deadlineHint").path("kind").asString();
         String concurrent = race(longId, phaseA, phaseB);
 
         assertThat(String.join("\n",
-            "创建 HTTP " + written.response().getResponse().getStatus() + "，连接 " + written.connections() + "，语句 " + writeDetails,
+            "创建 HTTP " + written.response().getResponse().getStatus() + "，连接 " + written.connections() + "，语句 "
+                + writeDetails,
             "短路线 " + smallRead,
             "长路线 " + largeRead,
             "下一请求 " + nextDay,
             concurrent) + "\n").isEqualTo("""
-            创建 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
-            短路线 阶段 2／里程碑 1，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
-            长路线 阶段 24／里程碑 24，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
-            下一请求 DUE_TODAY
-            并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
-            """);
+                创建 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
+                短路线 阶段 2／里程碑 1，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
+                长路线 阶段 24／里程碑 24，查询 15，连接 1，[DEFERRED/false/true]，还有 1 天
+                下一请求 DUE_TODAY
+                并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
+                """);
     }
 
     private String measureRead(String id, boolean stepClock) throws Exception {
-        var modes = new LinkedHashSet<String>();
+        Set<String> modes = new LinkedHashSet<>();
         Path clockFile = Path.of(environment.getRequiredProperty("PLANLOOM_HOME")).resolve("test-clock.json");
-        var read = sql.measure(() -> send(get(GOALS + "/" + id)), statement -> true, statement -> {
+        Sample<MvcResult> read = sql.measure(() -> send(get(GOALS + "/" + id)), statement -> true, statement -> {
             modes.add(mode(statement));
-            if (stepClock && statement.sql().contains("from phase where")) {
+            if (stepClock && statement.sql().contains(PHASE_READ_SQL)) {
                 try {
                     Files.writeString(clockFile, clock("2026-11-19T04:00:00Z"));
                 } catch (java.io.IOException error) {
@@ -162,14 +211,15 @@ class GoalTransactionTest {
     }
 
     private String race(long goalId, long phaseA, long phaseB) throws Exception {
-        var firstHasLock = new CountDownLatch(1);
-        var secondIsBusy = new CountDownLatch(1);
-        var firstCommitted = new CountDownLatch(1);
-        var collisions = new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch firstHasLock = new CountDownLatch(1);
+        CountDownLatch secondIsBusy = new CountDownLatch(1);
+        CountDownLatch firstCommitted = new CountDownLatch(1);
+        AtomicInteger collisions = new AtomicInteger();
         installBusyHandler(secondIsBusy, firstCommitted, collisions);
-        var template = new TransactionTemplate(transactions);
-        try (var workers = Executors.newFixedThreadPool(2)) {
-            var winner = workers.submit(() -> {
+        TransactionTemplate template = new TransactionTemplate(transactions);
+        try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
+            new LinkedBlockingQueue<>(), Thread.ofPlatform().name("goal-route-race-", 0).factory())) {
+            Future<?> winner = workers.submit(() -> {
                 try {
                     template.executeWithoutResult(status -> {
                         graphs.addPrecedences(goalId, List.of(new PhasePrecedence(goalId, phaseA, phaseB)));
@@ -181,10 +231,10 @@ class GoalTransactionTest {
                 }
             });
             await(firstHasLock);
-            var loser = workers.submit(() -> {
+            Future<String> loser = workers.submit(() -> {
                 try {
-                    template.executeWithoutResult(status ->
-                        graphs.addPrecedences(goalId, List.of(new PhasePrecedence(goalId, phaseB, phaseA))));
+                    template.executeWithoutResult(
+                        status -> graphs.addPrecedences(goalId, List.of(new PhasePrecedence(goalId, phaseB, phaseA))));
                     return "提交成功";
                 } catch (BusinessException error) {
                     return error.problem().getCode().name();
@@ -194,16 +244,17 @@ class GoalTransactionTest {
             String second = loser.get(8, TimeUnit.SECONDS);
             JsonNode route = data(send(get(GOALS + "/" + goalId))).path("phases");
             return "并发锁交错 " + collisions.get() + "，先提交成功，后提交 " + second + "；A 后继 "
-                + route.path(0).path("successorPhaseIds").size() + "，B 后继 " + route.path(1).path("successorPhaseIds").size();
+                + route.path(0).path("successorPhaseIds").size() + "，B 后继 "
+                + route.path(1).path("successorPhaseIds").size();
         }
     }
 
     private void installBusyHandler(CountDownLatch secondIsBusy, CountDownLatch firstCommitted,
-        java.util.concurrent.atomic.AtomicInteger collisions) throws SQLException {
-        var write = routing.getResolvedDataSources().get(false);
+        AtomicInteger collisions) throws SQLException {
+        DataSource write = routing.getResolvedDataSources().get(false);
         List<Connection> connections = new ArrayList<>();
         try {
-            for (int index = 0; index < 4; index++) {
+            for (int index = 0; index < WRITE_POOL_SIZE; index++) {
                 Connection connection = write.getConnection();
                 connections.add(connection);
                 BusyHandler.setHandler(connection.unwrap(SQLiteConnection.class), new BusyHandler() {
@@ -217,13 +268,17 @@ class GoalTransactionTest {
                 });
             }
         } finally {
-            for (Connection connection : connections) connection.close();
+            for (Connection connection : connections) {
+                connection.close();
+            }
         }
     }
 
     private static void await(CountDownLatch latch) {
         try {
-            if (latch.await(5, TimeUnit.SECONDS)) return;
+            if (latch.await(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                return;
+            }
             throw new IllegalStateException("并发同步点超时");
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
@@ -236,7 +291,8 @@ class GoalTransactionTest {
             .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
-    private org.springframework.test.web.servlet.MvcResult send(MockHttpServletRequestBuilder request) throws Exception {
+    private MvcResult send(MockHttpServletRequestBuilder request)
+        throws Exception {
         return mvc.perform(request.header("Host", HOST).header("Origin", "http://" + HOST)
             .with(servlet -> {
                 servlet.setServletPath(servlet.getRequestURI());
@@ -244,7 +300,7 @@ class GoalTransactionTest {
             })).andReturn();
     }
 
-    private JsonNode data(org.springframework.test.web.servlet.MvcResult response) throws Exception {
+    private JsonNode data(MvcResult response) throws Exception {
         return json.readTree(response.getResponse().getContentAsByteArray()).path("data");
     }
 

@@ -6,8 +6,8 @@ import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.function.Predicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.Intercepts;
@@ -52,10 +52,18 @@ public class SqlObservation implements Interceptor {
 
     private final ThreadLocal<Recording> active = new ThreadLocal<>();
 
-    public record StatementSample(String sql, Connection connection) {}
+    /**
+     * 单条 SQL 及其使用的 JDBC 连接。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record StatementSample(String sql, Connection connection) {
+    }
 
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include) throws Exception {
-        return measure(request, include, statement -> {});
+        return measure(request, include, statement -> {
+        });
     }
 
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include,
@@ -77,7 +85,7 @@ public class SqlObservation implements Interceptor {
             StatementHandler handler = (StatementHandler)invocation.getTarget();
             String sql = handler.getBoundSql().getSql().strip().toLowerCase(Locale.ROOT);
             if (recording.include.test(sql)) {
-                Connection connection = (Connection) invocation.getArgs()[0];
+                Connection connection = (Connection)invocation.getArgs()[0];
                 recording.statements++;
                 recording.connections.add(connection);
                 recording.observe.accept(new StatementSample(sql, connection));

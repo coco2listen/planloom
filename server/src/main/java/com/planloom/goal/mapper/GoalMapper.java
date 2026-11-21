@@ -12,21 +12,64 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/** 目标路线写入、整图校验与批量聚合读取。 */
+/**
+ * 目标路线写入、整图校验与批量聚合读取。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Mapper
 public interface GoalMapper {
+    /**
+     * 保存目标。
+     *
+     * @param goal 目标记录
+     */
     void insertGoal(Goal goal);
 
+    /**
+     * 保存阶段。
+     *
+     * @param phase 阶段记录
+     */
     void insertPhase(Phase phase);
 
+    /**
+     * 保存里程碑。
+     *
+     * @param milestone 里程碑记录
+     */
     void insertMilestone(Milestone milestone);
 
+    /**
+     * 保存成果条件。
+     *
+     * @param condition 成果条件记录
+     */
     void insertCondition(OutcomeCondition condition);
 
+    /**
+     * 保存阶段先后关系。
+     *
+     * @param precedence 阶段先后关系
+     */
     void insertPrecedence(PhasePrecedence precedence);
 
+    /**
+     * 检查加入候选关系后的完整阶段图。
+     *
+     * @param goalId 目标标识
+     * @param added 候选阶段关系
+     * @return 成环时以逗号分隔的路径，否则为 null
+     */
     String findPrecedenceCycle(@Param("goalId") long goalId, @Param("added") List<PhasePrecedence> added);
 
+    /**
+     * 按标识读取目标。
+     *
+     * @param id 目标标识
+     * @return 目标记录，缺失时为 null
+     */
     Goal findGoal(long id);
 
     void updateGoalProperties(Goal goal);
@@ -43,8 +86,20 @@ public interface GoalMapper {
 
     void updateRouteVersion(@Param("id") long id, @Param("version") long version, @Param("now") long now);
 
+    /**
+     * 读取目标下的阶段。
+     *
+     * @param goalId 目标标识
+     * @return 排序后的阶段
+     */
     List<Phase> phases(long goalId);
 
+    /**
+     * 读取目标内的阶段先后关系。
+     *
+     * @param goalId 目标标识
+     * @return 阶段关系列表
+     */
     List<PhasePrecedence> precedences(long goalId);
 
     Milestone findMilestone(long id);
@@ -55,47 +110,174 @@ public interface GoalMapper {
 
     boolean deleted(@Param("type") String type, @Param("id") long id);
 
+    /**
+     * 读取目标下的里程碑。
+     *
+     * @param goalId 目标标识
+     * @return 里程碑列表
+     */
     List<Milestone> milestones(long goalId);
 
-    List<ConditionRow> conditions(@Param("phaseIds") List<Long> phaseIds, @Param("milestoneIds") List<Long> milestoneIds);
+    /**
+     * 批量读取阶段与里程碑对应的成果条件。
+     *
+     * @param phaseIds 阶段标识
+     * @param milestoneIds 里程碑标识
+     * @return 成果条件及当前证明
+     */
+    List<ConditionRow> conditions(@Param("phaseIds") List<Long> phaseIds,
+        @Param("milestoneIds") List<Long> milestoneIds);
 
+    /**
+     * 批量读取成果证明所关联的任务。
+     *
+     * @param ids 任务标识
+     * @return 任务名称及状态
+     */
     List<EvidenceTaskRow> evidenceTasks(List<Long> ids);
 
+    /**
+     * 按目标聚合任务状态。
+     *
+     * @param ids 目标标识
+     * @return 已完成及全部任务数
+     */
     List<CountsRow> taskCounts(List<Long> ids);
 
+    /**
+     * 按目标聚合里程碑状态。
+     *
+     * @param ids 目标标识
+     * @return 已达成及全部里程碑数
+     */
     List<CountsRow> milestoneCounts(List<Long> ids);
 
+    /**
+     * 按目标聚合累计与当月投入。
+     *
+     * @param ids 目标标识
+     * @param monthStart 当月起始业务日，含当日
+     * @param nextMonth 下月起始业务日，不含当日
+     * @return 目标投入时长
+     */
     List<InvestmentRow> investment(@Param("ids") List<Long> ids, @Param("monthStart") LocalDate monthStart,
         @Param("nextMonth") LocalDate nextMonth);
 
+    /**
+     * 找出存在待确认变更的目标。
+     *
+     * @param ids 目标标识
+     * @return 存在待确认变更的目标标识
+     */
     List<Long> pendingGoalIds(List<Long> ids);
 
+    /**
+     * 读取目标下各里程碑的任务数。
+     *
+     * @param goalId 目标标识
+     * @return 各里程碑对应的任务数
+     */
     List<MilestoneTaskCount> milestoneTaskCounts(long goalId);
 
+    /**
+     * 读取符合结构化筛选条件的目标。
+     *
+     * @param filters 结构化筛选条件
+     * @param today 当前业务日
+     * @param dueEnd 近期到期窗口末日
+     * @return 匹配的目标
+     */
     List<Goal> list(@Param("filters") GoalListQueryDTO filters, @Param("today") LocalDate today,
         @Param("dueEnd") LocalDate dueEnd);
 
+    /**
+     * 读取目标最新状态修订时间。
+     *
+     * @param goalId 目标标识
+     * @return 时间戳，缺失时为 null
+     */
     Long statusChangedAt(long goalId);
 
+    /**
+     * 读取目标近期审计记录。
+     *
+     * @param goalId 目标标识
+     * @return 近期操作及相关字段修订
+     */
     List<HistoryRow> recentHistory(long goalId);
 
+    /**
+     * 读取创建操作所记录的标识映射。
+     *
+     * @param operationId 审计操作标识
+     * @return JSON 格式的映射
+     */
     String creationMappings(long operationId);
 
+    /**
+     * 合并后的目标进度、投入与待确认状态。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     record GoalStatsRow(long goalId, long tasksDone, long tasksTotal, long milestonesDone, long milestonesTotal,
-        Long totalInvestment, Long monthInvestment, boolean pending) {}
+        Long totalInvestment, Long monthInvestment, boolean pending) {
+    }
 
-    record CountsRow(long goalId, long done, long total) {}
+    /**
+     * 单个目标的已完成数与总数。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record CountsRow(long goalId, long done, long total) {
+    }
 
-    record InvestmentRow(long goalId, Long total, Long month) {}
+    /**
+     * 单个目标的总投入与月度投入。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record InvestmentRow(long goalId, Long total, Long month) {
+    }
 
-    record EvidenceTaskRow(long id, String name, String status) {}
+    /**
+     * 成果证明关联的任务及其状态。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record EvidenceTaskRow(long id, String name, String status) {
+    }
 
-    record MilestoneTaskCount(long milestoneId, long count) {}
+    /**
+     * 单个里程碑关联的任务数。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record MilestoneTaskCount(long milestoneId, long count) {
+    }
 
+    /**
+     * 成果条件及其当前成果证明。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     record ConditionRow(long id, Long milestoneId, Long phaseId, String content, Long referencedMilestoneId,
         long version, Long evidenceId, String evidenceContent, String linkUrl, String localPath, Long taskId,
-        Long recordedAt, Long evidenceChangedAt) {}
+        Long recordedAt, Long evidenceChangedAt) {
+    }
 
+    /**
+     * 目标近期操作及名称修订。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     record HistoryRow(long operationId, long occurredAt, OperationChannel channel, String clientLabel,
-        String operationType, String oldValue, String newValue) {}
+        String operationType, String oldValue, String newValue) {
+    }
 }
