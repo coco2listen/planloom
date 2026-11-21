@@ -8,6 +8,7 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
@@ -82,6 +83,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskServiceImpl implements TaskService {
     /** 审计中的任务对象类型。 */
     private static final String TASK = "TASK";
+    /** 审计和版本合并使用的整组归属字段。 */
+    private static final String ATTRIBUTIONS = "attributions";
 
     private final TaskMapper tasks;
     private final TaskGoalLinkMapper links;
@@ -156,9 +159,7 @@ public class TaskServiceImpl implements TaskService {
             throw invalid(ProblemCode.REFERENCE_INVALID, "父任务或依赖任务不存在");
         }
         validateActivityTags(activityTagIds);
-        References references = goals.references(attributionIds(attributions, TaskAttributionDTO::goalId),
-            attributionIds(attributions, TaskAttributionDTO::phaseId),
-            attributionIds(attributions, TaskAttributionDTO::milestoneId));
+        References references = attributionReferences(attributions);
         for (NestedTask nested : input) {
             validateAttributions(nested.request().attributions(), references);
             tasks.insert(newTask(nested, time));
@@ -191,6 +192,52 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(rollbackFor = RuntimeException.class)
     public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request, String key) {
         return edit(id, request, null, key);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request, String key) {
+        String operationName = "updateTaskAttributions";
+        Instant now = clock.instant();
+        LocalDate today = businessDays.currentDate(now);
+        Replay<TaskVO> replay = audit.replay(key, operationName, true, request, id,
+            saved -> queries.view(saved.resourceId(), today, true));
+        if (replay != null) {
+            return replay.body();
+        }
+        Task task = requireTask(id);
+        if (task.archivedAt() != null) {
+            throw locked("status");
+        }
+        if (task.parentId() != null) {
+            throw invalid(ProblemCode.ATTRIBUTION_INVALID, "子任务继承根任务归属");
+        }
+
+        List<TaskGoalLink> current = rootLinks(id);
+        List<TaskAttributionDTO> proposed = request.attributions().stream().map(TaskServiceImpl::normalizeAttribution)
+            .sorted(Comparator.comparingLong(value -> Long.parseLong(value.goalId()))).toList();
+        Set<Long> goalIds = attributionIds(proposed, TaskAttributionDTO::goalId);
+        if (goalIds.size() != proposed.size()) {
+            throw invalid(ProblemCode.ATTRIBUTION_INVALID, "同一任务不可重复指定目标归属");
+        }
+        List<TaskAttributionDTO> previous = current.stream().map(TaskServiceImpl::attributionValue).toList();
+        List<TaskAttributionDTO> addedOrChanged = proposed.stream().filter(value -> !previous.contains(value)).toList();
+        validateAttributions(addedOrChanged, attributionReferences(addedOrChanged));
+        FieldEdits edits = new FieldEdits();
+        submitAttributions(edits, previous, proposed);
+        edits.check(audit, TASK, id, task.version(), request.baseVersion());
+
+        long operation = audit.operation(operationName, true, now);
+        if (edits.changed()) {
+            long time = now.toEpochMilli();
+            long version = task.version() + 1;
+            replaceLinks(id, current, addedOrChanged, goalIds, time);
+            updatePeriods(tasks.subtree(id), goalIds, time);
+            tasks.update(Wrappers.<Task>update().eq("id", id).set("version", version).set("updated_at", time));
+            edits.revise(audit, operation, TASK, id, version);
+        }
+        audit.record(key, operationName, true, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
+        return queries.view(id, today, true);
     }
 
     @Override
@@ -315,11 +362,8 @@ public class TaskServiceImpl implements TaskService {
                     throw invalid(ProblemCode.ATTRIBUTION_INVALID, "设置父任务前必须明确清除自身归属");
                 }
                 if (!cleared.isEmpty()) {
-                    List<TaskAttributionDTO> previous =
-                        cleared.stream().map(TaskServiceImpl::attributionValue).toList();
-                    edits.submitNullable("attributions", previous, JsonNullable.of(List.<TaskAttributionDTO>of()),
-                        value -> FieldValue.references(value.stream()
-                            .map(item -> new PreviewRefVO(RefTargetType.GOAL, item.goalId(), null, false)).toList()));
+                    submitAttributions(edits, cleared.stream().map(TaskServiceImpl::attributionValue).toList(),
+                        List.of());
                 }
             }
         }
@@ -364,7 +408,8 @@ public class TaskServiceImpl implements TaskService {
         if (!parents.isEmpty()) {
             changes.cleared().forEach(link -> links.deleteById(link.id()));
             long root = tasks.ancestors(id).getLast().id();
-            updatePeriods(tasks.subtree(id), rootLinks(root), time);
+            Set<Long> inherited = rootLinks(root).stream().map(TaskGoalLink::goalId).collect(Collectors.toSet());
+            updatePeriods(tasks.subtree(id), inherited, time);
         }
     }
 
@@ -377,9 +422,8 @@ public class TaskServiceImpl implements TaskService {
             previous == null ? time : previous.createdAt());
     }
 
-    private void updatePeriods(List<Task> subtree, List<TaskGoalLink> currentLinks, long time) {
+    private void updatePeriods(List<Task> subtree, Set<Long> goalIds, long time) {
         Set<Long> taskIds = subtree.stream().map(Task::id).collect(Collectors.toSet());
-        Set<Long> goalIds = currentLinks.stream().map(TaskGoalLink::goalId).collect(Collectors.toSet());
         Map<Long, List<TaskGoalPeriod>> openByTask = periods.selectList(Wrappers.<TaskGoalPeriod>query()
             .in("task_id", taskIds).isNull("valid_to_at")).stream()
             .collect(Collectors.groupingBy(TaskGoalPeriod::taskId));
@@ -389,6 +433,7 @@ public class TaskServiceImpl implements TaskService {
                 if (goalIds.contains(period.goalId())) {
                     retained.add(period.goalId());
                 } else if (period.validFromAt() == time) {
+                    // 同一毫秒生效的后续变更覆盖空区间。
                     periods.deleteById(period.id());
                 } else {
                     periods.update(Wrappers.<TaskGoalPeriod>update().eq("id", period.id()).set("valid_to_at", time));
@@ -403,7 +448,43 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private List<TaskGoalLink> rootLinks(long id) {
-        return links.selectList(Wrappers.<TaskGoalLink>query().eq("task_id", id).orderByAsc("id"));
+        return links.selectList(Wrappers.<TaskGoalLink>query().eq("task_id", id).orderByAsc("goal_id"));
+    }
+
+    private static void submitAttributions(FieldEdits edits, List<TaskAttributionDTO> previous,
+        List<TaskAttributionDTO> proposed) {
+        edits.submitNullable(ATTRIBUTIONS, previous, JsonNullable.of(proposed),
+            value -> FieldValue.references(value.stream()
+                .map(item -> new PreviewRefVO(RefTargetType.GOAL, item.goalId(), null, false)).toList()));
+    }
+
+    private References attributionReferences(List<TaskAttributionDTO> values) {
+        return goals.references(attributionIds(values, TaskAttributionDTO::goalId),
+            attributionIds(values, TaskAttributionDTO::phaseId),
+            attributionIds(values, TaskAttributionDTO::milestoneId));
+    }
+
+    private static TaskAttributionDTO normalizeAttribution(TaskAttributionDTO value) {
+        return new TaskAttributionDTO(Long.toString(id(value.goalId(), ProblemCode.ATTRIBUTION_INVALID)),
+            idText(optionalAttributionId(value.phaseId())), idText(optionalAttributionId(value.milestoneId())));
+    }
+
+    private void replaceLinks(long taskId, List<TaskGoalLink> current, List<TaskAttributionDTO> changed,
+        Set<Long> goalIds, long time) {
+        Map<Long, TaskGoalLink> existing =
+            current.stream().collect(Collectors.toMap(TaskGoalLink::goalId, Function.identity()));
+        current.stream().filter(link -> !goalIds.contains(link.goalId())).forEach(link -> links.deleteById(link.id()));
+        for (TaskAttributionDTO value : changed) {
+            TaskGoalLink before = existing.get(Long.parseLong(value.goalId()));
+            if (before == null) {
+                insertAttribution(taskId, value, time);
+            } else {
+                links.update(Wrappers.<TaskGoalLink>update().eq("id", before.id())
+                    .set("phase_id", optionalAttributionId(value.phaseId()))
+                    .set("milestone_id", optionalAttributionId(value.milestoneId()))
+                    .set("version", before.version() + 1).set("updated_at", time));
+            }
+        }
     }
 
     private static TaskAttributionDTO attributionValue(TaskGoalLink link) {
@@ -514,10 +595,14 @@ public class TaskServiceImpl implements TaskService {
 
     private void saveAttributions(NestedTask nested, long time) {
         for (TaskAttributionDTO attribution : nested.request().attributions()) {
-            links.insert(new TaskGoalLink(nextId(attribution), nested.taskId(),
-                id(attribution.goalId(), ProblemCode.ATTRIBUTION_INVALID), optionalAttributionId(attribution.phaseId()),
-                optionalAttributionId(attribution.milestoneId()), 0, time, time));
+            insertAttribution(nested.taskId(), attribution, time);
         }
+    }
+
+    private void insertAttribution(long taskId, TaskAttributionDTO attribution, long time) {
+        links.insert(new TaskGoalLink(nextId(attribution), taskId,
+            id(attribution.goalId(), ProblemCode.ATTRIBUTION_INVALID), optionalAttributionId(attribution.phaseId()),
+            optionalAttributionId(attribution.milestoneId()), 0, time, time));
     }
 
     private void savePeriods(List<NestedTask> input, long time) {

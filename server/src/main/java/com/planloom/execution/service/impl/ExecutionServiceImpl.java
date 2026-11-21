@@ -62,6 +62,7 @@ import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.service.TaskExecutionAttributionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
 import java.time.Clock;
@@ -159,6 +160,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final BusinessDayService days;
     private final Clock clock;
     private final DayPlanItemLookupService items;
+    private final TaskExecutionAttributionService attributions;
     private final ExecutionSegmentMapper segments;
     private final IdentifierGenerator ids;
     private final PlanItemExecutionMapper executions;
@@ -307,6 +309,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                     insertSegment(
                         null,
                         record.getId(),
+                        taskId,
                         date,
                         resolve(request.timeRange(), day, now),
                         operation,
@@ -735,7 +738,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                 throw new BusinessException(CONFLICT, EXECUTION_NOT_RESUMED, "请先确认恢复执行");
             }
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
-            long segmentId = insertSegment(id, null, item.date(), new SegmentRange(now, null), operation, now);
+            long segmentId =
+                insertSegment(id, null, item.taskId(), item.date(), new SegmentRange(now, null), operation, now);
             changeExecutionStatus(record, IN_PROGRESS, operation, now);
             return segmentId;
         });
@@ -752,7 +756,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             requireCurrentDate(date, now);
             checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, List.of());
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
-            return insertSegment(null, id, date, new SegmentRange(now, null), operation, now);
+            return insertSegment(null, id, record.getTaskId(), date, new SegmentRange(now, null), operation, now);
         });
     }
 
@@ -788,7 +792,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             List<Change> changes = execution.getStatus() == NOT_STARTED
                 ? List.of(new Change("status", NOT_STARTED, IN_PROGRESS)) : List.<Change>of();
             checkVersion(PLAN_EXECUTION, id, execution.getVersion(), request.baseVersion(), false, changes);
-            long segmentId = insertSegment(id, null, item.date(), range, operation, now);
+            long segmentId = insertSegment(id, null, item.taskId(), item.date(), range, operation, now);
             startExecutionIfNeeded(execution, operation, now);
             return segmentId;
         });
@@ -802,7 +806,8 @@ public class ExecutionServiceImpl implements ExecutionService {
             UnplannedActivity record = activity(id, false);
             requireActive(record.getVoidedAt());
             LocalDate date = LocalDate.parse(record.getBusinessDate());
-            return insertSegment(null, id, date, resolve(request.timeRange(), days.day(date), now), operation, now);
+            return insertSegment(null, id, record.getTaskId(), date, resolve(request.timeRange(), days.day(date), now),
+                operation, now);
         });
     }
 
@@ -828,10 +833,18 @@ public class ExecutionServiceImpl implements ExecutionService {
             checkVersion(SEGMENT, id, record.getVersion(), request.baseVersion(), true, List.of(change));
             requireNoOverlap(overlaps(range.start().toEpochMilli(), range.end().toEpochMilli(), id));
             if (change.changed()) {
-                record.setStartedAt(range.start().toEpochMilli());
+                long updatedStart = range.start().toEpochMilli();
+                boolean startChanged = updatedStart != record.getStartedAt();
+                record.setStartedAt(updatedStart);
                 record.setEndedAt(range.end().toEpochMilli());
                 record.setUpdatedAt(now.toEpochMilli());
                 requireUpdated(record.getVersion(), segments.updateById(record));
+                if (startChanged) {
+                    Long taskId = record.getPlanItemId() == null
+                        ? activity(record.getUnplannedActivityId(), false).getTaskId()
+                        : items.historicalTaskId(record.getPlanItemId());
+                    attributions.materialize(id, taskId, day.date(), updatedStart);
+                }
                 revise(operation, SEGMENT, id, record.getVersion(), List.of(change));
             }
             return id;
@@ -973,7 +986,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
-    private long insertSegment(Long planId, Long activityId, LocalDate date, SegmentRange range,
+    private long insertSegment(Long planId, Long activityId, Long taskId, LocalDate date, SegmentRange range,
         long operation, Instant now) {
         long start = range.start().toEpochMilli();
         Long end = range.end() == null ? null : range.end().toEpochMilli();
@@ -989,6 +1002,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         segment.setCreatedAt(now.toEpochMilli());
         segment.setUpdatedAt(now.toEpochMilli());
         segments.insert(segment);
+        attributions.materialize(segment.getId(), taskId, date, start);
         audit.revision(operation, SEGMENT, segment.getId(), 0, "startedAt", null, offset(start));
         if (end != null) {
             audit.revision(operation, SEGMENT, segment.getId(), 0, "endedAt", null, offset(end));

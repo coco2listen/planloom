@@ -42,4 +42,9 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     public Optional<CurrentItem> currentItem(long id) {
         return Optional.ofNullable(mapper.currentExecutionItem(id));
     }
+
+    @Override
+    public Long historicalTaskId(long id) {
+        return mapper.historicalTaskId(id);
+    }
 }

@@ -168,6 +168,14 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public List<ItemTitle> historicalTitles(@Param("ids") Set<Long> ids);
 
     /**
+     * 按稳定计划项标识查询其最后一次出现的正式计划快照中的任务。
+     *
+     * @param id 稳定计划项标识
+     * @return 正式计划项关联的任务，没有关联时为 {@code null}
+     */
+    public Long historicalTaskId(long id);
+
+    /**
      * 查找该草稿最近的 Web 拒绝操作。
      *
      * @param id 被拒绝的草稿标识

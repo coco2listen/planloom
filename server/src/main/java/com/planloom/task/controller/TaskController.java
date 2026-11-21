@@ -12,6 +12,7 @@ import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.task.model.dto.CreateIndependentTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
+import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
@@ -41,6 +42,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -193,6 +195,26 @@ public class TaskController {
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDetailsDTO request) {
         return Result.success(tasks.updateDetails(taskId(taskId), request, key));
+    }
+
+    /**
+     * 替换根任务的当前归属。
+     *
+     * @param taskId 任务标识
+     * @param key 幂等键
+     * @param request 完整归属与版本依据
+     * @return 写入后的任务
+     * @throws BusinessException 版本冲突、任务状态或归属不合法
+     */
+    @McpTool(value = "update_task_attributions", mcpOnly = true)
+    @Operation(summary = "修改任务当前归属",
+        description = "MCP only. Root tasks only; closes and opens attribution periods; historical investment is unchanged (05 Q9).")
+    @PutMapping("/tasks/{taskId}/attributions")
+    public Result<TaskVO> updateTaskAttributions(@PathVariable String taskId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody UpdateTaskAttributionsDTO request) {
+
+        return Result.success(tasks.updateAttributions(taskId(taskId), request, key));
     }
 
     /**
