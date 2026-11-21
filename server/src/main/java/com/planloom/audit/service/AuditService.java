@@ -157,6 +157,30 @@ public interface AuditService {
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
 
     /**
+     * 擦除字段修订，仅保留不含内容的删除元数据。
+     *
+     * @param operation 操作标识
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param field 已删除字段
+     * @param now 当前时刻
+     * @param relatedFields 连带清理的字段状态修订
+     */
+    public void recordFieldDeletion(long operation, String type, long id, String field, Instant now,
+        String... relatedFields);
+
+    /**
+     * 读取仍可能晚于客户端版本的字段永久删除操作。
+     *
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param field 字段
+     * @param baseVersion 客户端基准版本
+     * @return 字段永久删除的真实来源
+     */
+    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion);
+
+    /**
      * 判断记录是否已永久删除。
      *
      * @param type 资源类型

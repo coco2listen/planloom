@@ -10,5 +10,5 @@ import com.baomidou.mybatisplus.annotation.TableId;
  * @since 2026-11-20
  */
 public record DeletionRecord(@TableId(type = IdType.INPUT) long id, String entityType, long entityId,
-    Long operationId, Long deletedAt, String ownerEntityType, Long ownerEntityId) {
+    String fieldName, Long operationId, Long deletedAt, String ownerEntityType, Long ownerEntityId) {
 }

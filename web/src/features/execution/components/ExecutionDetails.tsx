@@ -1,5 +1,6 @@
 import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
+import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
 import { Link } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
 import { useRef, useState, type ReactNode } from 'react';
@@ -237,6 +238,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
   const [completion, setCompletion] = useState<TaskCompletionAction>();
+  const { report: reportDeletion, resultDialog } = usePermanentDeletionResult();
   const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
   const canAddSegment = actions.includes('ADD_SEGMENT');
@@ -407,6 +409,30 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     });
   }
 
+  function deleteSegment(segment: ExecutionSegmentVO) {
+    const range = displayRange({ startAt: segment.startedAt, endAt: segment.endedAt! }, zone);
+    openForm({
+      title: '永久删除执行时段？', submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
+      confirmationNote: '此操作不可撤销',
+      content: <><p>{ownerName} · {range}</p>
+        <p className="muted">这段时段及其修订历史将被删除，实际耗时与统计将重新计算。</p></>,
+      submit: (_, key) => api.deleteExecutionSegment(segment.segmentId, segment.version, idempotencyHeaders(key)),
+      afterSave: () => { void reportDeletion('已永久删除执行时段 ' + range); },
+    });
+  }
+
+  function deleteNote() {
+    openForm({
+      title: '永久删除备注？', submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
+      confirmationNote: '此操作不可撤销',
+      content: <><p>{ownerName}</p><p className="muted">这条备注及其修订历史将被删除。</p></>,
+      submit: (_, key) => item
+        ? api.deletePlanItemNote(id, version, idempotencyHeaders(key))
+        : api.deleteUnplannedActivityNote(id, version, idempotencyHeaders(key)),
+      afterSave: () => { void reportDeletion('已永久删除备注'); },
+    });
+  }
+
   function activityAction() {
     openForm({
       title: isVoid ? '撤销活动作废' : '作废计划外活动', submitLabel: isVoid ? '确认撤销作废' : '确认作废',
@@ -570,6 +596,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
                 <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentAction(segment)}>
                   {segment.voided ? '撤销作废' : '作废时段'}
                 </button>
+                <button type="button" className="day-link day-delete-action" disabled={commandsDisabled}
+                  onClick={() => deleteSegment(segment)}>永久删除</button>
               </div>
             </details>}
             {segment.state === 'RUNNING' && <button type="button" className="day-link" disabled={commandsDisabled}
@@ -582,7 +610,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     </section>
     <section className="day-detail-section" aria-label="执行反馈">
       <h3>执行反馈</h3>
-      {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
+      {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} reportDeletion={reportDeletion} />}
       {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
         <summary><span className="day-feedback-closed">位置、问题与处置意愿</span>
           <span className="day-feedback-open">收起反馈详情</span><ChevronDown size={16} aria-hidden /></summary>
@@ -598,7 +626,11 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
               {note?.voided && <span className="day-badge">已作废</span>}</p>}
           {note && !isVoid && <details className="day-note-actions">
             <summary className="day-item-icon" aria-label="备注操作"><Ellipsis aria-hidden size={16} /></summary>
-            <button type="button" className="day-link" disabled={commandsDisabled} onClick={noteAction}>{note.voided ? '撤销备注作废' : '作废备注'}</button>
+            <div className="day-actions">
+              <button type="button" className="day-link" disabled={commandsDisabled} onClick={noteAction}>{note.voided ? '撤销备注作废' : '作废备注'}</button>
+              <button type="button" className="day-link day-delete-action" disabled={commandsDisabled}
+                onClick={deleteNote}>永久删除</button>
+            </div>
           </details>}
         </div>
       </div>
@@ -627,6 +659,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <p className="day-panel-note">请先撤销达标，再作废活动</p>
       </div>}
     </section>}
+    {resultDialog}
   </section>;
 }
 
@@ -674,11 +707,12 @@ function InlineNote({ text, disabled, save }: { text: string; disabled: boolean;
   </form>;
 }
 
-function QuickFeedback({ item, commandsDisabled, openForm, run }: {
+function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }: {
   item: DayPlanItemVO;
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
+  reportDeletion: (title: string) => Promise<void>;
 }) {
   const feedback = item.execution.quickFeedback;
   const available = item.allowedActions.includes('ADD_QUICK_FEEDBACK');
@@ -689,6 +723,17 @@ function QuickFeedback({ item, commandsDisabled, openForm, run }: {
       refreshAfterConflict: true,
       submit: (_, key) => api.setQuickFeedbackVoided(row.quickFeedbackId, voided,
         actionVersion(row.version), idempotencyHeaders(key)),
+    });
+  }
+
+  function deleteFeedback(row: QuickFeedbackVO) {
+    const label = quickFeedbackLabels[row.kind];
+    openForm({
+      title: `永久删除快捷反馈「${label}」？`, submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
+      confirmationNote: '此操作不可撤销',
+      content: <p>这条快捷反馈的附加信息和修订历史将一并删除。</p>,
+      submit: (_, key) => api.deleteQuickFeedback(row.quickFeedbackId, row.version, idempotencyHeaders(key)),
+      afterSave: () => { void reportDeletion(`已永久删除快捷反馈「${label}」`); },
     });
   }
 
@@ -747,6 +792,8 @@ function QuickFeedback({ item, commandsDisabled, openForm, run }: {
         <span className="day-voided">{quickFeedbackLabels[row.kind]}</span>
         <span className="day-badge">已作废</span>
         <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => setVoided(row, false)}>撤销作废</button>
+        <button type="button" className="day-link day-delete-action" disabled={commandsDisabled}
+          onClick={() => deleteFeedback(row)}>永久删除</button>
       </div>)}
     </div>
   </div>;

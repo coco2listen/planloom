@@ -151,8 +151,34 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now) {
         revisions.delete(Wrappers.<FieldRevision>query().eq("entity_type", type).eq("entity_id", id));
-        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, operation,
+        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, null, operation,
             now.toEpochMilli(), goalId == null ? null : "GOAL", goalId));
+    }
+
+    @Override
+    public void recordFieldDeletion(long operation, String type, long id, String field, Instant now,
+        String... relatedFields) {
+        Set<String> fields = Stream.concat(Stream.of(field), Arrays.stream(relatedFields))
+            .collect(Collectors.toSet());
+        revisions.delete(Wrappers.<FieldRevision>query().eq("entity_type", type).eq("entity_id", id)
+            .in("field_name", fields));
+        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, field, operation,
+            now.toEpochMilli(), null, null));
+    }
+
+    @Override
+    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion) {
+        DeletionRecord deletion = deletions.selectOne(Wrappers.<DeletionRecord>query()
+            .eq("entity_type", type).eq("entity_id", id).eq("field_name", field)
+            .orderByDesc("id").last("LIMIT 1"));
+        if (deletion == null) {
+            return Optional.empty();
+        }
+        // 能读到的字段修订都发生于最近一次永久删除之后。
+        boolean afterDeletion = revisions.exists(Wrappers.<FieldRevision>query()
+            .eq("entity_type", type).eq("entity_id", id).eq("field_name", field)
+            .le("entity_version", baseVersion));
+        return afterDeletion ? Optional.empty() : Optional.of(source(deletion.operationId()));
     }
 
     @Override

@@ -26,6 +26,10 @@ export function restoreUnplannedActivity(id: string, payload: VersionedActionDTO
   return request<UnplannedActivityVO>(`/api/unplanned-activities/${id}/restore`, { method: 'POST', json: payload, headers });
 }
 
+export function deleteUnplannedActivityNote(id: string, baseVersion: number, headers: HeadersInit) {
+  return request<null>(`/api/unplanned-activities/${id}/note?baseVersion=${baseVersion}`, { method: 'DELETE', headers });
+}
+
 export function voidUnplannedActivityNote(id: string, payload: VersionedActionDTO, headers: HeadersInit) {
   return request<UnplannedActivityVO>(`/api/unplanned-activities/${id}/note/void`, { method: 'POST', json: payload, headers });
 }
@@ -52,6 +56,10 @@ export function completePlanItemWithTask(id: string, payload: {
     `/api/plan-items/${id}/execution/complete-with-task`, { method: 'POST', json: payload, headers });
 }
 
+export function deletePlanItemNote(id: string, baseVersion: number, headers: HeadersInit) {
+  return request<null>(`/api/plan-items/${id}/execution/note?baseVersion=${baseVersion}`, { method: 'DELETE', headers });
+}
+
 export function voidPlanItemNote(id: string, payload: VersionedActionDTO, headers: HeadersInit) {
   return request<DayPlanItemVO>(`/api/plan-items/${id}/execution/note/void`, { method: 'POST', json: payload, headers });
 }
@@ -66,6 +74,10 @@ export function createQuickFeedback(id: string, payload: z.output<typeof createQ
 
 export function updateQuickFeedback(id: string, payload: z.output<typeof updateQuickFeedbackSchema>, headers: HeadersInit) {
   return request<QuickFeedbackVO>(`/api/quick-feedback/${id}`, { method: 'PATCH', json: payload, headers });
+}
+
+export function deleteQuickFeedback(id: string, baseVersion: number, headers: HeadersInit) {
+  return request<null>(`/api/quick-feedback/${id}?baseVersion=${baseVersion}`, { method: 'DELETE', headers });
 }
 
 export function setQuickFeedbackVoided(id: string, voided: boolean, payload: VersionedActionDTO, headers: HeadersInit) {
@@ -99,6 +111,10 @@ export function createUnplannedActivityExecutionSegment(id: string, payload: Cre
 
 export function updateExecutionSegment(id: string, payload: UpdateExecutionSegmentDTO, headers: HeadersInit) {
   return request<ExecutionSegmentVO>(`/api/execution-segments/${id}`, { method: 'PATCH', json: payload, headers });
+}
+
+export function deleteExecutionSegment(id: string, baseVersion: number, headers: HeadersInit) {
+  return request<null>(`/api/execution-segments/${id}?baseVersion=${baseVersion}`, { method: 'DELETE', headers });
 }
 
 export function voidExecutionSegment(id: string, payload: VersionedActionDTO, headers: HeadersInit) {
