@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=24.22.1 <25" },
+  "bin": { "planloom-integrations": "dist/planloom-integrations.js" },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && chmod +x dist/planloom-integrations.js",
     "test": "npm run build && vitest run"
   },
   "dependencies": {

@@ -15,13 +15,24 @@ Blocked by: 01
 
 ## 验收条件
 
-- [ ] 先实测 `codex mcp add/get` 在临时 `HOME`、`CODEX_HOME` 下的读写位置、冲突检测与幂等，结果记入 Comments。
-- [ ] 隔离环境覆盖：路径探测、符号链接稳定入口、路径含空格和特殊字符、程序未安装、路径失效、执行失败、重复安装（不重写、报告已安装）、同名 MCP 或 Skill 指向别处（报告冲突并逐字节保留原配置，其他项照常完成）、拒绝不支持的安装项。每种情况的结构化输出存为快照。
-- [ ] 用户输入只经参数数组传递。兼容 `#!/usr/bin/env node`。输出、日志和配置中没有令牌或凭据。真实用户配置保持原样。
-- [ ] 安装后在独立对话目录，用正常审批实测已安装的 MCP 和两个主 Skill，并且能在仓库外使用。
-- [ ] Claude Code 保留安装入口，兼容性始终为 `UNVERIFIED`。同名注册无法可靠判定时按冲突处理。
+- [x] 先实测 `codex mcp add/get` 在临时 `HOME`、`CODEX_HOME` 下的读写位置、冲突检测与幂等，结果记入 Comments。
+- [x] 隔离环境覆盖：路径探测、符号链接稳定入口、路径含空格和特殊字符、程序未安装、路径失效、执行失败、重复安装（不重写、报告已安装）、同名 MCP 或 Skill 指向别处（报告冲突并逐字节保留原配置，其他项照常完成）、拒绝不支持的安装项。每种情况的结构化输出存为快照。
+- [x] 用户输入只经参数数组传递。兼容 `#!/usr/bin/env node`。输出、日志和配置中没有令牌或凭据。真实用户配置保持原样。
+- [x] 安装后在独立对话目录，用正常审批实测已安装的 MCP 和两个主 Skill，并且能在仓库外使用。
+- [x] Claude Code 保留安装入口，兼容性始终为 `UNVERIFIED`。同名注册无法可靠判定时按冲突处理。
 
 ## 验收追踪
 
 - 用户故事 2、3、4、5、6、7。验收清单 I2（`codex mcp add/get`）、I3（正式安装保留审批设置）、J25、J26、J27（安装器逻辑）。
 - [S4 spec](../spec.md) 实现决策「共用安装器」 · [ADR 0009](../../../docs/adr/0009-skill-and-mcp-distribution.md) · [技术选型 Q18、Q22](../../planloom-clarify/issues/13-tech-selection.md)。
+
+
+## Comments
+
+### 2026-11-21 实现与验收
+
+- 先用 Codex CLI 0.169.0 在相互独立的临时 `HOME`、`CODEX_HOME`、`PLANLOOM_HOME` 验证官方 CLI。显式设置 `CODEX_HOME` 时，首次 `get --json planloom` 在 stderr 返回 `Error: No MCP server named 'planloom' found.`，退出码为 1。注册写入 `$CODEX_HOME/config.toml`，临时 `$HOME/.codex` 未产生配置。包含空格、分号和美元符号的路径参数能原样读回。重复执行同参数 `add` 的文件字节相同，但 `add` 对已有同名项且参数不同时会覆盖配置。安装器据此先读后写，并在相同配置时跳过 `add`。
+- 终端入口只保存 `command -v` 返回且通过可执行文件检查的绝对路径。用 zsh 验证 alias 的返回为定义文本，function 的返回为函数名，均不符合绝对路径检查。记录写入 `integration-programs.json`，发现新的有效入口时原子更新。Web 调用 `planloom-integrations status` 或 `install <client> <kind> …`，只接收契约枚举。Node 目录置于子进程显式 `PATH` 的第一项，用于 `#!/usr/bin/env node`。安装使用独立 SQLite 写锁串行处理命令和 Web 发起的写入，安装器进程退出即自动释放锁。
+- `npm run test --workspace @planloom/local` 通过 7 个测试，其中安装器 6 个。安装、幂等与两类冲突使用真实 Codex CLI，测试配置中的原有审批与沙箱设置、冲突配置字节及重跑时的文件修改时间均有快照。Skill 冲突同时核对既有链接仍指向原目录，另一 Skill 和 MCP 正常安装。执行失败使用只在隔离目录生成的 Node 客户端替身，stdout、stderr 和结果快照均无合成凭据。未记录、路径失效、含空格及特殊字符的稳定符号链接入口、不支持及重复请求也有快照。
+- 在仓库外的独立目录实际调用 `安装 AI 集成.command`，从隔离应用目录注册构建产物和两个 Skill。启动打包的 Planloom JAR 后，使用同一隔离注册并分别运行两次 `codex --ask-for-approval on-request exec --json --sandbox read-only`。认证文件副本限临时 Codex 目录，权限为 `0600`。未设置 MCP 自动批准覆盖。两份原生会话 JSONL 各有对应 Skill 的 `<skill>` 注入。公开 JSONL 均记录首个 Planloom 调用 `planloom/get_health` 完成，返回 `UP`、`initialized: false`，PID 与直接读取 JAR 的结果相同。两次会话均以 `turn.completed` 结束，引导到 `/setup`，没有业务写入。两次使用前后的临时 Codex 配置逐字节一致。
+- 所有安装、配置变更及 Codex 对话都使用临时目录。会话验收使用的 PATH 也发现了实际 Claude Code，安装器只在隔离目录查询和处理其条目，验收没有使用 Claude Code 会话。Claude Code 始终报告 `UNVERIFIED`，同名记录的文本输出无法证明参数边界或用户范围时保守报告冲突。Finder 双击后的实际 PATH 和 launchd 运行的正式安装版留在 S5 联验。
