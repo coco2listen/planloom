@@ -272,7 +272,7 @@ test.describe('正式画板', () => {
         const top = Math.round(bounds.y);
         const refLeft = (viewport.width - 520) / 2;
         const refTop = Math.round((viewport.height - height) / 2);
-        const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal';
+        const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate';
         const reference = await readFile(new URL(
           '../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + board + '.png', import.meta.url));
         const { differingPixels } = await componentEvidence(info, caseName + '-' + viewport.width, screen, reference,

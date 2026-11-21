@@ -29,6 +29,6 @@ Blocked by: 12
 - Verified · `GoalTransactionTest` 用 MockMvc 和真实 SQLite 覆盖两条跨模块路径。在写入快照失效序号时注入故障，目标删除的 Task 和 Rule 状态回滚，任务删除的 Decision 关联回滚。同键重试成功。Java 25 `mvn verify` 的 40 条用例通过。PMD 仍打印既有 p3c 解析诊断，构建成功。
 - Verified · 隔离打包服务启动所有业务模块后，Playwright 从详情进入确认和阻断对话框，覆盖删除成功、快照状态未确认及返回任务列表。目标预览、任务预览及任务快照状态未确认分别保存 1440×900 与 1366×768 的浏览器截图证据，横向溢出均为 0。见 [浏览器期望](../../../web/tests/expected/permanent-goal-task-browser.json)和 [OpenPencil 覆盖](../../planloom-clarify/assets/api-coverage/s5-14-permanent-goal-task-deletion.md)。
 - 已与工单 18 同步任务历史画板 `0:75883` 的差异。画板仍显示已删除子任务的新增条目，数据库矩阵要求随子任务修订一起清除。实现和验收按已定的历史清理规则。
-- Failed · 同对象、同空状态、双视口的独立正式弹窗比对未过 7,000 像素门槛。目标预览为 13,400/13,407，任务预览为 14,596/14,797，任务清理未确认为 11,851/11,853。所有实际横向溢出均为 0。正式图、浏览器图和差异见 `/tmp/planloom-s5/evidence/permanent-goal-task-design/`。结果计入 18 的视觉门禁。
+- Failed · 合入共用删除结果弹窗后，以获批正式导出复验同对象、同空状态。1440×900／1366×768 的目标预览差 13,400／13,407 像素，任务预览差 20,745／16,015 像素，任务清理未确认均差 7,390 像素，均超过 7,000 像素门槛。三个浏览器弹窗高度分别为 268、268、270 像素，画板分别为 235、284、232 像素。常规 Playwright 3 条通过，横向溢出均为 0。严格证据见 `/tmp/planloom-s5/evidence/permanent-goal-task-strict-approved/`，结果计入工单 18 的视觉门禁。
 - 2026-11-21 · 全量回归核实原有目标详情样例符合新删除条件。Web `allowedActions` 增加 `DELETE`，MCP 原期望不变。复查前后实际 HTTP 只有这个字段的改动后，更新 `goals-http.json`。
 - 2026-11-21 · 评审发现目标和任务都要按顺序核对幂等、版本与预览。保留在各自 Service，因为两者锁定及清理的业务对象不同。复用审计及异常类型，按工程规范保留独立的模块事务。
