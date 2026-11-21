@@ -559,6 +559,61 @@ class GoalTransactionTest {
                 """);
     }
 
+    @Test
+    void permanentGoalDeletionRollsBackTaskAndRuleChangesWhenStaleMarkFails() throws Exception {
+        String goalId = data(send(create("rollback-delete-goal", "{\"name\":\"跨模块删除回滚\"}")))
+            .path("goal").path("goal").path("goalId").asString();
+        String taskId = data(send(write(post("/api/tasks"), "rollback-delete-task", """
+            {"name":"回滚后仍归属","attributions":[{"goalId":"%s"}]}
+            """.formatted(goalId)))).path("taskId").asString();
+        String ruleId = data(send(write(post("/api/rules"), "rollback-delete-rule", """
+            {"body":"回滚后仍生效","goalIds":["%s"],"dateFrom":"2026-11-18","dateTo":"2026-11-30"}
+            """.formatted(goalId)))).path("rule").path("ruleId").asString();
+        String path = GOALS + "/" + goalId;
+        String basis = data(send(webPost(path + "/deletion-preview", "rollback-deletion-preview")))
+            .path("previewBasis").asString();
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
+            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-deletion")
+            .param("baseVersion", "0").param("previewBasis", basis);
+        sqlite("""
+            CREATE TRIGGER abort_goal_stale_mark BEFORE UPDATE OF invalidation_seq ON snapshot_state
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_GOAL_FAILURE'); END
+            """);
+        MvcResult failed;
+        try {
+            failed = send(removal);
+        } finally {
+            sqlite("DROP TRIGGER abort_goal_stale_mark");
+        }
+        JsonNode rolledBack = data(send(get(path)));
+        JsonNode taskBefore = data(send(get("/api/tasks/" + taskId)));
+        JsonNode ruleBefore = ruleById(ruleId);
+        MvcResult applied = send(removal);
+        JsonNode taskAfter = data(send(get("/api/tasks/" + taskId)));
+        JsonNode ruleAfter = ruleById(ruleId);
+        assertThat(String.join("\n",
+            "故障 " + failed.getResponse().getStatus() + " " + code(failed),
+            "回滚 " + rolledBack.path("goal").path("name").asString() + " "
+                + taskBefore.path("task").path("version").asInt() + " " + ruleBefore.path("status").asString(),
+            "同键重试 " + applied.getResponse().getStatus() + " "
+                + taskAfter.path("task").path("version").asInt() + " " + ruleAfter.path("status").asString())
+            + "\n").isEqualTo("""
+                故障 500 INTERNAL_ERROR
+                回滚 跨模块删除回滚 0 ACTIVE
+                同键重试 200 1 DISABLED
+                """);
+    }
+
+    private JsonNode ruleById(String ruleId) throws Exception {
+        for (JsonNode rule : data(send(get("/api/rules").param("includeDisabled", "true"))).path("items")) {
+            if (ruleId.equals(rule.path("ruleId").asString())) {
+                return rule;
+            }
+        }
+        throw new IllegalStateException("规则未返回：" + ruleId);
+    }
+
     private String deletionFacts(long goal, long phase, long condition) throws SQLException {
         List<Integer> snapshot = new ArrayList<>();
         try (Connection connection = routing.getResolvedDataSources().get(true).getConnection();

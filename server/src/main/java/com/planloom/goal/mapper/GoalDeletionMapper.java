@@ -1,5 +1,6 @@
 package com.planloom.goal.mapper;
 
+import com.planloom.goal.mapper.RouteDeletionMapper.Condition;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -13,6 +14,19 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface GoalDeletionMapper {
+    /**
+     * @param phases 阶段标识 JSON 数组
+     * @param milestones 里程碑标识 JSON 数组
+     * @return 包括退役记录的成果条件
+     */
+    List<Condition> conditions(@Param("phases") String phases, @Param("milestones") String milestones);
+
+    /**
+     * @param id 目标标识
+     * @return 是否存在物化投入归属
+     */
+    boolean hasInvestments(long id);
+
     /**
      * @param id 目标标识
      * @return 已归属于目标的全部执行时段

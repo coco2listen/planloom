@@ -49,6 +49,14 @@ public class GoalTaskAttributionService {
 
     /**
      * @param goalId 待删除的目标
+     * @return 随目标永久删除的归属区间
+     */
+    public List<TaskGoalPeriod> periodsForGoal(long goalId) {
+        return periods.selectList(Wrappers.<TaskGoalPeriod>query().eq("goal_id", goalId).orderByAsc("id"));
+    }
+
+    /**
+     * @param goalId 待删除的目标
      * @param operation 删除操作
      * @param now 操作时刻
      */

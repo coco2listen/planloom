@@ -16,6 +16,8 @@ import com.planloom.goal.model.vo.EvidenceSummaryVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalHeaderVO;
 import com.planloom.goal.model.vo.GoalHeaderVO.Action;
+import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
+import com.planloom.goal.model.vo.GoalHeaderVO.BlockedActionVO;
 import com.planloom.goal.model.vo.GoalListItemVO;
 import com.planloom.goal.model.vo.GoalProgressVO;
 import com.planloom.goal.model.vo.GoalProgressVO.MilestoneCountsVO;
@@ -28,6 +30,7 @@ import com.planloom.goal.model.vo.OutcomeConditionVO.OutcomeEvidenceVO;
 import com.planloom.goal.model.vo.PhaseVO;
 import com.planloom.goal.service.OutcomeEvidenceReadService;
 import com.planloom.goal.service.RouteDeletionEligibility.Restrictions;
+import com.planloom.goal.service.GoalDeletionService;
 import com.planloom.goal.service.OutcomeEvidenceReadService.Check;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import java.time.Instant;
@@ -40,6 +43,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,7 +53,10 @@ import org.springframework.stereotype.Component;
  * @since 2026-11-20
  */
 @Component
+@RequiredArgsConstructor
 public class GoalReadConverter {
+    private final GoalDeletionService goalDeletion;
+
     public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today) {
         return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), goal.status(),
             goal.archivedAt() != null, stats.pending(), goal.priority(), goal.deadlineDate(), deadlineHint(goal, today),
@@ -146,12 +153,17 @@ public class GoalReadConverter {
             }
             actions.add(goal.archivedAt() == null ? Action.ARCHIVE : Action.UNARCHIVE);
         }
+        List<BlockReason> restrictions = mcp ? List.of() : goalDeletion.restrictions(goal.id());
+        if (!mcp && restrictions.isEmpty()) {
+            actions.add(Action.DELETE);
+        }
         return new GoalHeaderVO(Long.toString(goal.id()), goal.version(), goal.name(), goal.status(),
             instant(goal.archivedAt()),
             instant(statusChangedAt), goal.description(), goal.currentLevel(), goal.expectedOutcome(),
             goal.completionCriteria(),
             goal.deadlineDate(), goal.resourceLimits(), goal.priority(), deadlineHint(goal, today),
-            List.copyOf(actions), List.of());
+            List.copyOf(actions),
+            restrictions.stream().map(reason -> new BlockedActionVO(Action.DELETE, reason)).toList());
     }
 
     private static PhaseVO phase(Phase phase, List<String> predecessors, List<String> successors,

@@ -1,6 +1,9 @@
 package com.planloom.task.controller;
 
 import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldError;
+import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.task.model.vo.TaskDeletionPreviewVO;
@@ -10,7 +13,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,7 +47,7 @@ public class TaskDeletionController {
     public Result<TaskDeletionPreviewVO> previewTaskDeletion(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
 
-        return Result.success(service.preview(com.planloom.goal.service.GoalChangeSupport.id(id)));
+        return Result.success(service.preview(parseId(id)));
     }
 
     /**
@@ -52,7 +57,8 @@ public class TaskDeletionController {
      * @param key 幂等键
      * @return 删除结果
      */
-    @Operation(summary = "永久删除任务及其关联数据", description = "Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+    @Operation(summary = "永久删除任务及其关联数据",
+        description = "Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
     @DeleteMapping("/tasks/{id}")
     public ResponseEntity<Result<Void>> deleteTask(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,
@@ -60,10 +66,20 @@ public class TaskDeletionController {
         @RequestParam("previewBasis") @Pattern(regexp = "pv1:[a-f0-9]{64}") String previewBasis,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key) {
 
-        Replay<Void> outcome = service.delete(com.planloom.goal.service.GoalChangeSupport.id(id), new PreviewedActionDTO(baseVersion, previewBasis), key);
+        Replay<Void> outcome = service.delete(parseId(id),
+            new PreviewedActionDTO(baseVersion, previewBasis), key);
         if (outcome.applied()) {
             snapshots.refreshAfterCommit();
         }
         return ResponseEntity.status(outcome.status()).body(Result.success(null));
+    }
+    private static long parseId(String id) {
+        try {
+            return Long.parseLong(id);
+        } catch (NumberFormatException invalid) {
+            String message = "记录标识超出允许范围";
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message,
+                problem -> problem.setFieldErrors(List.of(new FieldError("id", message))));
+        }
     }
 }

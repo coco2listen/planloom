@@ -136,12 +136,17 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         Task parent = path.size() > 1 ? path.get(1) : null;
         Task root = parent == null ? null : path.getLast();
         ActivityTagRefVO tag = task.activityTagId() == null ? null : schedule.tagRef(task.activityTagId().toString());
+        List<TaskBlockedActionVO> restrictions = blockedActions(taskId, mcp, hasPendingChange);
+        List<TaskAction> available = new ArrayList<>(actions(task, mcp));
+        if (!mcp && restrictions.isEmpty()) {
+            available.add(TaskAction.DELETE);
+        }
         return new TaskVO(Long.toString(taskId), task.version(), task.name(), tag, task.description(),
             task.priority(), task.dueDate(), task.estimatedMinutes(), task.completionCriteria(),
             task.executionScope(), task.materials(), task.steps(), task.needsReview(), task.status(),
             instant(task.archivedAt()), instant(task.completedAt()), task.completedBusinessDate(),
             instant(tasks.statusChangedAt(taskId)), taskRef(parent), taskRef(root), dueHint(task, today),
-            TaskField.lockedAt(task.status()), actions(task, mcp), blockedActions(taskId, mcp, hasPendingChange));
+            TaskField.lockedAt(task.status()), List.copyOf(available), restrictions);
     }
 
     @Override
@@ -161,7 +166,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .filter(Objects::nonNull).reduce(Long::sum).orElse(null);
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
-        TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
+        TaskVO view = view(path, today, mcp, !mcp && tasks.hasPendingChange(taskId));
         TaskExecutionFacts.HistoryPage recent = executionFacts.page(task, null, RECENT_EXECUTION_DAYS);
         List<RecentExecutionRow> history = recent.rows();
         RecentExecutionRow latest = history.isEmpty() ? null : history.getFirst();

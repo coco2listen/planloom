@@ -46,6 +46,8 @@ import tools.jackson.databind.ObjectMapper;
 public class AuditServiceImpl implements AuditService {
     /** 以提议为资源的写入可能因永久删除其主目标而无法读回。 */
     private static final String PENDING_CHANGE = "PENDING_CHANGE";
+    /** 重放目标、任务或提议写入时，整行删除优先于普通回读。 */
+    private static final Set<String> DELETABLE_REPLAY_RESOURCES = Set.of("GOAL", "TASK", PENDING_CHANGE);
 
     private final AuditMapper mapper;
     private final OperationRecordMapper operations;
@@ -75,8 +77,14 @@ public class AuditServiceImpl implements AuditService {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.IDEMPOTENCY_KEY_REUSED,
                 "该幂等键已用于其他请求");
         }
-        if (PENDING_CHANGE.equals(saved.getResourceType()) && deleted(PENDING_CHANGE, saved.getResourceId())) {
-            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");
+        String type = saved.getResourceType();
+        if (type != null && saved.getResourceId() != null && DELETABLE_REPLAY_RESOURCES.contains(type)) {
+            DeletionRecord deletion = deletions.selectOne(Wrappers.<DeletionRecord>query().eq("entity_type", type)
+                .eq("entity_id", saved.getResourceId()).isNull("field_name"));
+            if (deletion != null && !Objects.equals(deletion.operationId(), saved.getOperationId())) {
+                String message = PENDING_CHANGE.equals(type) ? "该提议已永久删除" : "该对象已永久删除";
+                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, message);
+            }
         }
         ReplayRecord resource = new ReplayRecord(
             saved.getResourceType(),

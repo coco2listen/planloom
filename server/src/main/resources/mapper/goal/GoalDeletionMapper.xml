@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.goal.mapper.GoalDeletionMapper">
+    <select id="conditions" resultType="com.planloom.goal.mapper.RouteDeletionMapper$Condition">
+        SELECT id, content, version FROM outcome_condition
+        WHERE phase_id IN (SELECT value FROM json_each(#{phases}))
+           OR milestone_id IN (SELECT value FROM json_each(#{milestones}))
+        ORDER BY id
+    </select>
+    <select id="hasInvestments" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM execution_segment_goal WHERE goal_id = #{id})
+    </select>
     <select id="investments" resultType="com.planloom.goal.mapper.GoalDeletionMapper$Investment">
         SELECT s.id, s.business_date, CASE WHEN s.voided_at IS NULL THEN
           (s.ended_at - s.started_at) / 1000 END AS seconds
@@ -8,7 +17,7 @@
         WHERE g.goal_id = #{id} ORDER BY s.id
     </select>
     <select id="corrections" resultType="long">
-        SELECT id FROM attribution_correction 
+        SELECT id FROM attribution_correction
         WHERE from_goal_id = #{id} OR to_goal_id = #{id} ORDER BY id
     </select>
     <select id="completions" resultType="com.planloom.goal.mapper.GoalDeletionMapper$Acceptance">

@@ -4,8 +4,10 @@ import com.planloom.audit.service.AuditService;
 import com.planloom.pendingchange.mapper.PendingChangeMapper;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 由关联对象的永久删除事务清理以该对象为主目标的终态提议。
@@ -18,9 +20,23 @@ import org.springframework.stereotype.Service;
 public class PendingChangeDeletionService {
     private final PendingChangeMapper mapper;
     private final AuditService audit;
+    private final ObjectMapper json;
 
     public List<Long> references(String type, long id) {
         return mapper.referencing(type + ":" + id, type, id);
+    }
+
+    /**
+     * @param goal 目标标识
+     * @param phases 目标阶段标识
+     * @param milestones 目标里程碑标识
+     * @return 是否存在需要先处理的提议
+     */
+    public boolean referencesAny(long goal, List<Long> phases, List<Long> milestones) {
+        List<String> keys = Stream.concat(Stream.of("GOAL:" + goal),
+            Stream.concat(phases.stream().map(id -> "PHASE:" + id), milestones.stream().map(id -> "MILESTONE:" + id)))
+            .toList();
+        return !referencedKeys(json.writeValueAsString(keys)).isEmpty();
     }
 
     public List<String> referencedKeys(String keys) {

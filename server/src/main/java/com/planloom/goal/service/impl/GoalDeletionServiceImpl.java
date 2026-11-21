@@ -22,6 +22,7 @@ import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.vo.GoalDeletionPreviewVO;
+import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
 import com.planloom.goal.service.GoalDeletionService;
 import com.planloom.goal.service.RouteDeletionResidue;
 import com.planloom.goal.service.RouteDeletionResidue.Matches;
@@ -36,7 +37,6 @@ import com.planloom.task.service.GoalTaskAttributionService.AffectedTask;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -68,6 +68,23 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     private final SnapshotStateService snapshots;
     private final BusinessDayService days;
     private final Clock clock;
+
+    @Override
+    public List<BlockReason> restrictions(long id) {
+        List<Long> phases = goals.phases(id).stream().map(Phase::id).toList();
+        List<Long> milestones = goals.milestones(id).stream().map(Milestone::id).toList();
+        List<BlockReason> restrictions = new ArrayList<>();
+        if (facts.hasInvestments(id) || !facts.corrections(id).isEmpty() || !facts.completions(id).isEmpty()
+            || !route.proved(phases.toString(), milestones.toString()).isEmpty()
+            || !facts.acceptances("PHASE", phases.toString()).isEmpty()
+            || !facts.acceptances("MILESTONE", milestones.toString()).isEmpty()) {
+            restrictions.add(BlockReason.HAS_BUSINESS_HISTORY);
+        }
+        if (pending.referencesAny(id, phases, milestones)) {
+            restrictions.add(BlockReason.HAS_PENDING_CHANGE);
+        }
+        return restrictions;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -105,9 +122,11 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         pending.removeTerminal(impact.terminal(), operation, now);
         decisions.unlinkDeletedTarget(LinkTargetType.GOAL, id, operation, now);
         route.deleteConditions(impact.conditions().toString());
-        impact.conditions().forEach(condition -> audit.recordDeletion(operation, "OUTCOME_CONDITION", condition, null, now));
+        impact.conditions()
+            .forEach(condition -> audit.recordDeletion(operation, "OUTCOME_CONDITION", condition, null, now));
         goals.precedences(id).forEach(goals::deletePrecedence);
-        impact.milestones().forEach(milestone -> removeRouteTarget(LinkTargetType.MILESTONE, milestone, id, operation, now));
+        impact.milestones()
+            .forEach(milestone -> removeRouteTarget(LinkTargetType.MILESTONE, milestone, id, operation, now));
         impact.phases().forEach(phase -> removeRouteTarget(LinkTargetType.PHASE, phase, id, operation, now));
         goals.deleteById(id);
         audit.recordDeletion(operation, "GOAL", id, null, now);
@@ -132,30 +151,32 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         List<Milestone> milestones = goals.milestones(id);
         List<Long> phaseIds = phases.stream().map(Phase::id).toList();
         List<Long> milestoneIds = milestones.stream().map(Milestone::id).toList();
-        List<Condition> conditions = Stream.concat(
-            phaseIds.stream().flatMap(phase -> route.conditions(phase, true).stream()),
-            milestoneIds.stream().flatMap(milestone -> route.conditions(milestone, false).stream())).toList();
+        List<Condition> conditions = facts.conditions(phaseIds.toString(), milestoneIds.toString());
         List<Long> conditionIds = conditions.stream().map(Condition::id).toList();
         List<Long> pendingIds = relatedProposals(id, phaseIds, milestoneIds, false);
         List<Long> terminal = relatedProposals(id, phaseIds, milestoneIds, true);
         Blockers blockers = blockers(goal, conditionIds, phaseIds, milestoneIds, pendingIds);
         List<AffectedTask> affectedTasks = tasks.affected(id);
         List<GoalScopeChange> affectedRules = rules.affectedByGoalDeletion(id);
-        Matches mentions = residue.find(RefTargetType.GOAL, id, goal.name(), conditionIds, terminal, phaseIds, milestoneIds);
+        Matches mentions =
+            residue.find(RefTargetType.GOAL, id, goal.name(), conditionIds, terminal, phaseIds, milestoneIds);
         List<List<Long>> decisionReferences = Stream.concat(
             Stream.of(decisions.linkedDecisions(LinkTargetType.GOAL, id)),
             Stream.concat(phaseIds.stream().map(phase -> decisions.linkedDecisions(LinkTargetType.PHASE, phase)),
                 milestoneIds.stream().map(milestone -> decisions.linkedDecisions(LinkTargetType.MILESTONE, milestone))))
             .toList();
         String basis = audit.previewBasis(OPERATION, List.of(goal.id(), goal.version(), phases, milestones, conditions,
-            goals.precedences(id), pendingIds, terminal, blockers, affectedTasks, affectedRules, decisionReferences,
+            goals.precedences(id), pendingIds, terminal, blockers, affectedTasks, tasks.periodsForGoal(id),
+            affectedRules,
+            decisionReferences,
             mentions.facts()));
         GoalDeletionPreviewVO preview = new GoalDeletionPreviewVO(basis, blockers.items().isEmpty(), blockers.items(),
             phases.stream().map(row -> ref(RefTargetType.PHASE, row.id(), row.name())).toList(),
             milestones.stream().map(row -> ref(RefTargetType.MILESTONE, row.id(), row.name())).toList(),
             conditions.size(), taskRefs(affectedTasks, true), taskRefs(affectedTasks, false),
             affectedRules.stream().filter(change -> change.remaining().goalIds().isEmpty())
-                .map(GoalScopeChange::ref).toList(), mentions.notice());
+                .map(GoalScopeChange::ref).toList(),
+            mentions.notice());
         return new Impact(preview, phaseIds, milestoneIds, conditionIds, terminal);
     }
 
@@ -187,7 +208,8 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         if (!history.isEmpty()) {
             items.add(new DeletionBlockerVO(kind, history.size(), null,
                 history.stream().map(event -> days.currentDate(Instant.ofEpochMilli(event.occurredAt())))
-                    .distinct().sorted().toList(), List.of()));
+                    .distinct().sorted().toList(),
+                List.of()));
         }
     }
 
@@ -201,7 +223,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         return Stream.concat(proposals("GOAL", id, terminal), Stream.concat(
             phases.stream().flatMap(phase -> proposals("PHASE", phase, terminal)),
             milestones.stream().flatMap(milestone -> proposals("MILESTONE", milestone, terminal))))
-            .distinct().sorted(terminal ? Comparator.reverseOrder() : Comparator.naturalOrder()).toList();
+            .distinct().toList();
     }
 
     private Stream<Long> proposals(String type, long id, boolean terminal) {

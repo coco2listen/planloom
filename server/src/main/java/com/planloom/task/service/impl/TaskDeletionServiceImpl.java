@@ -35,6 +35,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -117,12 +118,15 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         Blockers blockers = blockers(id, pendingIds);
         List<TaskGoalLink> attributions = links.selectList(Wrappers.<TaskGoalLink>query()
             .eq("task_id", id).orderByAsc("goal_id"));
+        List<TaskGoalPeriod> attributionPeriods = periods.selectList(Wrappers.<TaskGoalPeriod>query()
+            .eq("task_id", id).orderByAsc("id"));
         List<Long> goalIds = attributions.stream().map(TaskGoalLink::goalId).toList();
         List<PreviewRefVO> goalRefs = goals.previewReferences(Set.copyOf(goalIds)).values().stream()
-            .sorted(java.util.Comparator.comparingLong(goal -> Long.parseLong(goal.id()))).toList();
+            .sorted(Comparator.comparingLong(goal -> Long.parseLong(goal.id()))).toList();
         Matches mentions = residue.find(RefTargetType.TASK, id, task.name(), List.of(), terminal);
-        String basis = audit.previewBasis(OPERATION, List.of(id, task.version(), attributions, goalRefs, pendingIds,
-            terminal, blockers, decisions.linkedDecisions(LinkTargetType.TASK, id), mentions.facts()));
+        String basis = audit.previewBasis(OPERATION,
+            List.of(id, task.version(), attributions, attributionPeriods, goalRefs, pendingIds,
+                terminal, blockers, decisions.linkedDecisions(LinkTargetType.TASK, id), mentions.facts()));
         return new Impact(new TaskDeletionPreviewVO(basis, blockers.items().isEmpty(), blockers.items(), goalRefs,
             mentions.notice()), terminal);
     }

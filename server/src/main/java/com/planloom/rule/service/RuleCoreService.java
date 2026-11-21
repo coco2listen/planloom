@@ -13,6 +13,7 @@ import com.planloom.pendingchange.service.PendingChangeExecutor.Prepared;
 import com.planloom.pendingchange.service.PendingChangeExecutor.Execution;
 import com.planloom.rule.mapper.RuleMapper;
 import com.planloom.rule.mapper.RuleMapper.ReferencedGoal;
+import com.planloom.rule.mapper.RuleMapper.RuleGoal;
 import com.planloom.rule.model.entity.Rule;
 import com.planloom.rule.model.entity.Rule.DisabledReason;
 import com.planloom.rule.model.entity.Rule.Status;
@@ -29,10 +30,12 @@ import com.planloom.rule.model.vo.RuleStatusPreviewVO.EnableProposalVO;
 import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
@@ -216,9 +219,15 @@ public class RuleCoreService {
      * @return 删除会改变适用范围的规则
      */
     public List<GoalScopeChange> affectedByGoalDeletion(long goalId) {
-        return mapper.rulesScopedToGoal(goalId).stream().map(id -> {
-            Rule rule = require(id);
-            Scope scope = storedScope(rule, currentGoals(id));
+        List<Long> affected = mapper.rulesScopedToGoal(goalId);
+        if (affected.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<Long>> goals = mapper.scopeGoals(affected.toString()).stream()
+            .collect(
+                Collectors.groupingBy(RuleGoal::ruleId, Collectors.mapping(RuleGoal::goalId, Collectors.toList())));
+        return mapper.findByIds(affected).stream().sorted(Comparator.comparingLong(Rule::id)).map(rule -> {
+            Scope scope = new Scope(goals.get(rule.id()), rule.dateFrom(), rule.dateTo());
             return new GoalScopeChange(rule, scope,
                 new Scope(scope.goalIds().stream().filter(goal -> goal != goalId).toList(),
                     scope.dateFrom(), scope.dateTo()));
@@ -234,7 +243,7 @@ public class RuleCoreService {
         for (GoalScopeChange change : affectedByGoalDeletion(goalId)) {
             Rule rule = change.rule();
             boolean emptied = change.remaining().goalIds().isEmpty();
-            modifyRule(rule, change.remaining(), emptied ? Status.DISABLED : rule.status(),
+            modifyRule(rule, change.original(), change.remaining(), emptied ? Status.DISABLED : rule.status(),
                 emptied ? DisabledReason.GOAL_SCOPE_EMPTIED : rule.disabledReason(), operation, now);
         }
     }
@@ -249,7 +258,12 @@ public class RuleCoreService {
 
     private long modifyRule(Rule rule, Scope scope, Status status, DisabledReason disabledReason, long operation,
         Instant now) {
-        Scope before = storedScope(rule, currentGoals(rule.id()));
+        return modifyRule(rule, storedScope(rule, currentGoals(rule.id())), scope, status, disabledReason, operation,
+            now);
+    }
+
+    private long modifyRule(Rule rule, Scope before, Scope scope, Status status, DisabledReason disabledReason,
+        long operation, Instant now) {
         if (before.equals(scope) && status == rule.status()) {
             return rule.id();
         }

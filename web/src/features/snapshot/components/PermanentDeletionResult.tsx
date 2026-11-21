@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
@@ -9,13 +9,18 @@ import './PermanentDeletionResult.css';
 
 type DeletionResult = { title: string; status?: SnapshotStatusVO };
 
-export function usePermanentDeletionResult() {
+export function usePermanentDeletionResult(onDismiss?: () => void) {
   const [result, setResult] = useState<DeletionResult>();
   const success = result?.status && ['CURRENT', 'REMOVED', 'NONE'].includes(result.status.fileState);
 
+  const finish = useEffectEvent(() => onDismiss?.());
+
   useEffect(() => {
     if (!success) return;
-    const timer = window.setTimeout(() => setResult(undefined), 4000);
+    const timer = window.setTimeout(() => {
+      setResult(undefined);
+      finish();
+    }, 4000);
     return () => window.clearTimeout(timer);
   }, [result, success]);
 
@@ -31,7 +36,12 @@ export function usePermanentDeletionResult() {
   const residue = result?.status?.residue;
   const resultDialog = result && (success
     ? <p className="snapshot-deletion-toast" role="status"><CircleCheck size={16} aria-hidden />{result.title}</p>
-    : <Dialog open onOpenChange={open => { if (!open) setResult(undefined); }}>
+    : <Dialog open onOpenChange={open => {
+      if (!open) {
+        setResult(undefined);
+        onDismiss?.();
+      }
+    }}>
       <DialogContent className="snapshot-deletion-result">
         <DialogTitle>{result.title}</DialogTitle>
         <DialogDescription>{residue
@@ -43,6 +53,7 @@ export function usePermanentDeletionResult() {
           <dl><SettingsPathRow label="快照文件" value={residue.file} /></dl>
         </>}
         <p className="muted">可在设置中查看快照状态并重试清理。</p>
+        {onDismiss && <p>关闭后返回列表。</p>}
         <div className="snapshot-deletion-buttons">
           <Link className="button-secondary" to="/settings">前往设置</Link>
           <DialogClose asChild><button type="button" className="button-primary">知道了</button></DialogClose>

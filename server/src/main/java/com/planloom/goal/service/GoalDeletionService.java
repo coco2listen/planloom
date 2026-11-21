@@ -3,6 +3,8 @@ package com.planloom.goal.service;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.goal.model.vo.GoalDeletionPreviewVO;
+import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
+import java.util.List;
 
 /**
  * 预览并永久删除目标。
@@ -11,6 +13,12 @@ import com.planloom.goal.model.vo.GoalDeletionPreviewVO;
  * @since 2026-11-21
  */
 public interface GoalDeletionService {
+    /**
+     * @param id 目标标识
+     * @return 目标标题所需的删除限制
+     */
+    public List<BlockReason> restrictions(long id);
+
     /**
      * @param id 目标标识
      * @return 删除影响和确认依据
