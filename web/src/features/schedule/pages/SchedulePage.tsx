@@ -393,7 +393,7 @@ function EffectiveDay({ day, zone, savedWeek, effectiveWeek }: {
         <span className="schedule-caption">{weekdays[weekDay - 1]} · {time.format(start)}–次日 {time.format(end)}
           {day.source === 'EXCEPTION' && ' · 作息例外'}</span>
       </div>
-      {day.slots.some(slot => slot.fixedOccupied) && <span className="schedule-caption row"><span className="schedule-fixed-key" />固定占用</span>}
+      {day.slots.some(slot => slot.fixedOccupied) && <span className="schedule-caption row schedule-fixed-legend"><span className="schedule-fixed-key" />固定占用</span>}
     </div>
     {day.slots.length ? <>
       <div className="schedule-strip" aria-label="有效作息色带">
@@ -439,7 +439,7 @@ function EffectiveDay({ day, zone, savedWeek, effectiveWeek }: {
           <td><span><span className="schedule-saved-tag-dot" aria-hidden="true" style={{ background: tagColor(slot.activityTag, true) }} />
             {slot.activityTag.name}</span></td>
           <td><span>{slot.activityName ?? '—'}</span></td>
-          <td>{slot.fixedOccupied ? '固定' : slot.allocatable ? '可分配' : '不可分配'}</td>
+          <td>{slot.fixedOccupied ? '固定' : slot.allocatable ? '可分配' : <span className="schedule-caption">不可分配</span>}</td>
         </tr>)}</tbody>
       </table>
       <p className="schedule-coverage schedule-caption">{coverage}</p>
