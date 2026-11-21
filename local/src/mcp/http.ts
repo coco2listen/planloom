@@ -44,8 +44,8 @@ function unavailable(): PlanloomError {
   });
 }
 
-function invalidResponse(status: number): PlanloomError {
-  return new PlanloomError("response", {
+export function invalidResponse(status: number): PlanloomError {
+  return new PlanloomError(status >= 200 && status < 300 ? "uncertain" : "response", {
     type: "urn:planloom:problem:invalid-service-response",
     title: "Planloom 服务响应无效",
     status: 502,
@@ -117,9 +117,11 @@ export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>>
   responses: Schemas;
 };
 
-export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
+async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
+  body: string | undefined,
 ): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
+  request.signal?.throwIfAborted();
   const { origin, token } = await connection();
   const url = new URL(request.path, origin);
   if (url.origin !== new URL(origin).origin || !url.pathname.startsWith("/api/")) {
@@ -129,7 +131,6 @@ export async function requestPlanloom<Schemas extends Readonly<Record<number, z.
   const headers = new Headers(request.headers);
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("Accept", "application/json, application/problem+json");
-  const body = request.body === undefined ? undefined : JSON.stringify(request.body);
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
   }
@@ -166,4 +167,37 @@ export async function requestPlanloom<Schemas extends Readonly<Record<number, z.
     throw invalidResponse(response.status);
   }
   return { status: response.status, data: result.data.data as z.output<Schemas[keyof Schemas]> };
+}
+
+
+export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
+  request: PlanloomRequest<Schemas>,
+  retryUncertain = false,
+): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
+  const body = request.body === undefined ? undefined : JSON.stringify(request.body);
+  try {
+    return await sendPlanloom(request, body);
+  } catch (error) {
+    if (!retryUncertain || !(error instanceof PlanloomError) || error.kind !== "uncertain") {
+      throw error;
+    }
+    request.signal?.throwIfAborted();
+  }
+
+  try {
+    return await sendPlanloom(request, body);
+  } catch (error) {
+    request.signal?.throwIfAborted();
+    if (error instanceof PlanloomError && error.kind === "business" && error.problem.status !== 401
+      && error.problem.status !== 403) {
+      throw error;
+    }
+    throw new PlanloomError("uncertain", {
+      type: "urn:planloom:problem:result-unverified",
+      title: "写入结果待核实",
+      status: 503,
+      code: "RESULT_UNVERIFIED",
+      detail: "无法确认写入结果。请使用读取工具核实当前状态，再决定是否重新提交。",
+    });
+  }
 }
