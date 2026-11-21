@@ -10,13 +10,21 @@ Blocked by: None (can start immediately)
 ## 验收条件
 
 - [ ] 发行物结构和两个 `.command` 的实测记录。Finder 双击时的实际 `PATH`、Java 和 Node 版本，以及路径失效提示，均有命令输出证据。
-- [ ] 含空格、中文和特殊字符的安装目录可以完成安装和启动。
-- [ ] 有运行中实例时安装被阻止，程序文件不变。
-- [ ] 绑定地址只有 `127.0.0.1`。端口冲突时明确报告，不静默换端口。
-- [ ] 正式安装版发现测试时钟文件或相关变量时拒绝启用，测试时钟和 `PLANLOOM_HOME` 不注入正式 LaunchAgent。
-- [ ] 证据来自真实安装，记录观察环境。
+- [x] 含空格、中文和特殊字符的安装目录可以完成安装和启动。
+- [x] 有运行中实例时安装被阻止，程序文件不变。
+- [x] 绑定地址只有 `127.0.0.1`。端口冲突时明确报告，不静默换端口。
+- [x] 正式安装版发现测试时钟文件或相关变量时拒绝启用，测试时钟和 `PLANLOOM_HOME` 不注入正式 LaunchAgent。
+- [x] 证据来自真实安装，记录观察环境。
 
 ## 验收追踪
 
 - 用户故事 1、2、3。
 - [S5 spec](../spec.md)「正式安装与进程身份」 · [ADR 0008](../../../docs/adr/0008-local-service-launchd-and-request-protection.md) · [ADR 0009](../../../docs/adr/0009-skill-and-mcp-distribution.md) · [ADR 0013](../../../docs/adr/0013-test-business-clock.md) · [技术选型与发布](../../planloom-clarify/issues/13-tech-selection.md)。
+
+## Comments
+
+- 2026-11-21 · 实现决定：按技术选型确认 Q19 打包 JAR、由锁文件安装的 Node 生产依赖和独立 `.command`。在应用目录分代暂存程序并原子切换稳定路径，保留已有 `config.json`。以 launchd PID 和环回端口共同保护运行中的程序，安装入口不调用 AI 注册。
+- 2026-11-21 · 实现决定：按 Q22.10、Q22.13 记录命令运行时的 PATH。没有找到入口时，终端可输入绝对路径。Java 记录实际路径，Codex、Claude Code、Node 保留稳定入口。
+- Verified · macOS 27.2.1（26B131，arm64）构建发行包并在默认应用目录安装。独立 HOME、CODEX_HOME、配置、端口的正式布局启动实测包含中文、空格与 `&`。Web 与 API 同端口，`lsof` 只显示 127.0.0.1。运行中拒绝安装，退出 1，JAR 摘要比对通过。`/tmp/planloom-s5/evidence/04/` 下有发行结构、安装输出、健康响应、运行中拒绝和安装制品摘要。隔离 Expect Test 另覆盖配置原字节、端口冲突和测试时钟文件／环境拒绝。
+- Unverified · Finder 已观察到两个发行入口，Terminal 的计算机控制权限拒绝读取双击后的输出。系统 PATH 下主动传入实际 Java/Node/客户端入口的正式安装已验证，但该调用不等同于 Finder 实测。AI 集成脚本的项目级安装与双击证据继续在 15 号票核验。
+- 2026-11-21 · 自主决定：先用 04 已验证的发行物推进 05 的 CLI 与 launchd 实测，保留 04 的 Finder 证据缺口与合并门禁。
