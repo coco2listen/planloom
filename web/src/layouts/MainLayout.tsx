@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, MoonStar, Settings2 } from 'lucide-react';
+import { CalendarClock, Goal, MoonStar, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useGetHealth } from '../features/settings/api/health';
 import { queryClient } from '../app/providers';
@@ -72,6 +72,7 @@ export function MainLayout() {
         <a className="brand-link" href="/day" aria-label="Planloom 首页"><Brand /></a>
         <nav aria-label="主导航">
           <a href="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</a>
+          <Link to="/goals" search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" />目标</Link>
           <Link to="/schedule" search={{}}><MoonStar size={16} aria-hidden="true" />作息</Link>
         </nav>
         <div className="topbar-actions">

@@ -28,6 +28,7 @@ public final class Problem {
     private final String detail;
     private final ProblemCode code;
     private List<FieldError> fieldErrors;
+    private GraphViolation graphViolation;
     private VersionConflict versionConflict;
     private List<SegmentConflict> segmentConflicts;
     private DraftChanged draftChanged;
