@@ -6,9 +6,9 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0;
 }
 .rules-header { justify-content: space-between; min-height: 32px; margin-block-end: -4px; }
-.rules-header h2, .rule-new-proposals h3 { font-size: var(--text-lg); font-weight: 600; }
+.rules-header h2, .rule-new-proposals h3 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 600; }
 .rules-header-title { column-gap: 9px; }
-.rules-header-title p, .rules-switch { font-size: var(--text-sm); }
+.rules-header-title p, .rules-switch { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .rules-switch { display: inline-flex; align-items: center; gap: 9px; color: var(--color-foreground-soft); cursor: pointer; }
 .rules-switch input {
   appearance: none; display: inline-grid; align-content: center; width: 32px; height: 18px;
@@ -33,7 +33,8 @@
 .rule-card-footer { justify-content: space-between; min-height: 32px; }
 .rule-card-actions { justify-content: flex-end; gap: 4px; margin-inline-start: auto; }
 .rule-edit, .rule-card-actions .button-secondary {
-  min-height: 32px; padding: 4px 13px; line-height: 22px; font-weight: 400; color: var(--color-foreground-soft);
+  min-height: 32px; padding: 4px 13px; border-radius: var(--radius-md); line-height: var(--leading-base);
+  font-weight: 400; color: var(--color-foreground-soft);
 }
 .rule-edit { padding-inline: 14px; }
 .rule-card-actions .button-secondary { color: var(--color-foreground); }
@@ -46,7 +47,7 @@
 .rule-scope-dimension > span:first-of-type { margin-inline-start: 1px; }
 .rule-scope-dimension + .rule-scope-dimension { position: relative; padding-inline-start: 14px; }
 .rule-scope-dimension + .rule-scope-dimension::before {
-  content: ''; position: absolute; inset-inline-start: 0; height: 12px; border-inline-start: 1px solid var(--color-border);
+  content: ''; position: absolute; inset-inline-start: 0; height: 12px; border-inline-start: 1px solid var(--color-divider);
 }
 .rule-scope-value, .rule-scope-cleared {
   border-radius: var(--radius-full); padding: 3px 8px; overflow-wrap: anywhere;
@@ -54,10 +55,12 @@
 .rule-scope-value { background: var(--color-secondary); color: var(--color-foreground-soft); }
 .rule-scope-cleared { width: fit-content; }
 .rules-list .pending-change-card { inset-block-start: 0; padding: 15px; }
-.rules-list .pending-change-card header small { font-size: var(--text-sm); }
+.rules-list .pending-change-card header small { line-height: var(--leading-sm); }
 .rules-list .pending-change-card header > svg { width: 18px; height: 18px; margin: 0; }
 .rules-list .pending-change-card .pending-change-badge { line-height: 18px; }
-.rules-list .pending-change-card footer button { padding: 4px 13px; line-height: 22px; font-weight: 400; }
+.rules-list .pending-change-card footer button {
+  padding: 4px 13px; border-radius: var(--radius-md); line-height: var(--leading-base); font-weight: 400;
+}
 .rules-list .pending-change-card footer .button-primary { font-weight: 500; }
 .rules-list .pending-change-note strong { font-weight: 400; min-width: 46px; }
 .rules-list .pending-change-note p { text-spacing-trim: space-all; color: var(--color-foreground-soft); }
