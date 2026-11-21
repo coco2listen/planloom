@@ -73,8 +73,9 @@
     ]
   ],
   "failure": "执行失败。 请运行安装包内的「安装 AI 集成.command」。",
-  "unknown": "无法执行 Claude Code 配置检查。",
+  "unknown": "无法识别安装状态检查的结果。",
   "confirmedSkills": "已安装 2 / 2 个",
-  "configPreserved": true,
+  "projectConfigPreserved": true,
+  "userConfigPreserved": true,
   "disclosure": false
 }

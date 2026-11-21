@@ -21,6 +21,7 @@ import java.util.List;
 public record SkillIntegrationStatusVO(
     @NotNull IntegrationState state,
     @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) @PositiveOrZero Integer installedCount,
-    @Positive int expectedCount, @NotNull LocalPath directory, @NotNull List<IntegrationConflictVO> conflicts,
+    @Positive int expectedCount, @JsonSetter(nulls = Nulls.SET) LocalPath directory,
+    @NotNull List<IntegrationConflictVO> conflicts,
     @JsonSetter(nulls = Nulls.SET) IntegrationCheckFailureReason checkFailure) {
 }

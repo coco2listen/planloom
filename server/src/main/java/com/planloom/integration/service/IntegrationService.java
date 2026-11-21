@@ -15,9 +15,10 @@ public interface IntegrationService {
     /**
      * 实时检查各客户端的安装状态。
      *
+     * @param directory 待校验目录，省略时使用已记录目录
      * @return 各客户端的实际状态或已知检查失败原因
      */
-    public IntegrationStatusVO status();
+    public IntegrationStatusVO status(String directory);
 
     /**
      * 安装所选项目并检查安装后的实际状态。

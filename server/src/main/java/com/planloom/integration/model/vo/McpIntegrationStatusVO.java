@@ -8,7 +8,7 @@ import com.planloom.integration.model.enums.IntegrationState;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * MCP 用户级注册状态及冲突或检查失败信息。
+ * MCP 项目级注册状态及冲突或检查失败信息。
  *
  * @author silas
  * @since 2026-11-21

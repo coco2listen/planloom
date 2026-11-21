@@ -11,5 +11,6 @@ import java.util.List;
  * @author silas
  * @since 2026-11-21
  */
-public record InstallIntegrationsDTO(@NotNull @Size(min = 1, max = 4) List<@NotNull @Valid IntegrationItemDTO> items) {
+public record InstallIntegrationsDTO(@NotNull @Size(min = 1, max = 4096) String directory,
+    @NotNull @Size(min = 1, max = 4) List<@NotNull @Valid IntegrationItemDTO> items) {
 }
