@@ -49,8 +49,12 @@ public class SnapshotContentService {
     public Content read(Instant now) {
         SnapshotState basis = state.selectById(1L);
         LocalDate today = days.currentDate(now);
-        List<DayReviewVO> dates = Stream.concat(today.minusDays(6).datesUntil(today.plusDays(1)),
+        List<DayReviewVO> dates = Stream.concat(firstDate(today).datesUntil(today.plusDays(1)),
             plans.publishedDatesAfter(today).stream()).map(date -> reviews.forSnapshot(date, now)).toList();
         return new Content(basis, now, today, days.day(today).zone(), dates);
+    }
+
+    static LocalDate firstDate(LocalDate today) {
+        return today.minusDays(6);
     }
 }
