@@ -846,7 +846,26 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   const outcome = (reply: Awaited<ReturnType<typeof send>>) => [reply.status, reply.body.code]
   const remove = () => send('DELETE', '/plan-items/' + carrier.planItemId + '?basePlanVersion=' + carrier.planVersion)
   const planBlocked = await remove()
-  if (planBlocked.status !== 409) throw new Error('有效复习达标应阻止删除：' + JSON.stringify(planBlocked.body))
+  type TaskDetail = import('../src/features/task/types/task').TaskDetail
+  type TaskExecutionHistoryPage = import('../src/features/task/types/task').TaskExecutionHistoryPage
+  const reviewHistory = async () => {
+    const entries = (days: TaskDetail['recentExecutionDays']) => days.flatMap(day => day.entries.map(entry =>
+      [entry.kind, entry.reviewRound, entry.executionStatus, entry.actualSeconds, entry.reviewPassConfirmedAt]))
+    const detail = await read<TaskDetail>('GET', scheduled.taskPath)
+    const history = await read<TaskExecutionHistoryPage>('GET', scheduled.taskPath + '/execution-history')
+    return { recent: entries(detail.recentExecutionDays), paged: entries(history.items) }
+  }
+  const browserReviewHistory = async () => {
+    await page.goto(service.url + scheduled.taskPath)
+    await page.getByRole('heading', { name: /^执行历史/ }).waitFor()
+    const facts = page.locator('.task-history-facts > div:has(> dt:text-is("复习")) dd')
+    return {
+      labels: await facts.allTextContents(),
+      confirmations: await facts.locator('time').evaluateAll(times => times.map(time => time.getAttribute('datetime'))),
+    }
+  }
+  const withPlanPass = await reviewHistory()
+  const shownPlanPass = await browserReviewHistory()
   await page.goto(service.url + '/day/' + date)
   const undoAction = page.getByRole('button', { name: '撤销达标', exact: true })
   await undoAction.waitFor()
@@ -872,6 +891,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   await undoDialog.getByRole('button', { name: '确认撤销', exact: true }).click()
   await undoDialog.waitFor({ state: 'hidden' })
   const afterPlanUndo = (await read<DayPlanVO>('GET', plan)).items[0]
+  const afterPlanPassRevoked = await reviewHistory()
   const removed = await remove()
   const addActivity = (owner: Awaited<ReturnType<typeof make>>, round: number, day: string) =>
     read<{ unplannedActivityId: string; version: number }>('POST', '/days/' + day + '/unplanned-activities', {
@@ -882,11 +902,14 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   const activity = await addActivity(scheduled, 1, date)
   const result = await passActivity(scheduled, 1, 2, activity.unplannedActivityId)
   await read('POST', '/review-sequences/' + scheduled.seq + '/pause', { baseVersion: result.version })
+  const withActivityPass = await reviewHistory()
+  const shownActivityPass = await browserReviewHistory()
   const activityPath = '/unplanned-activities/' + activity.unplannedActivityId
   const voidBefore = await send('POST', activityPath + '/void', { baseVersion: activity.version })
   const unmark = await send('PATCH', activityPath, { baseVersion: activity.version, review: null })
   const view = await read<DayPlanVO>('GET', plan)
   const paused = await read<ReviewSequence>('POST', passRoute(scheduled.seq, 1) + '/undo', { baseVersion: result.version + 1 })
+  const afterActivityPassRevoked = await reviewHistory()
   const voidAfter = await send('POST', activityPath + '/void', { baseVersion: activity.version })
   await service.setClock('2027-02-20T04:00:00Z')
   const dates = ['2026-11-17', '2026-11-20', '2026-11-27', '2026-12-11', '2027-01-10']
@@ -922,6 +945,8 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   }
   expect(JSON.stringify({
     markers,
+    reviewHistory: { withPlanPass, afterPlanPassRevoked, withActivityPass, afterActivityPassRevoked,
+      shownPlanPass, shownActivityPass },
     planBlocked: outcome(planBlocked), planStill: [afterPlanUndo.planVersion, afterPlanUndo.review?.passedAt, afterPlanUndo.execution.status],
     removed: outcome(removed),
     activity: [outcome(voidBefore), outcome(unmark), view.unplannedActivities[0].blockedActions,

@@ -125,7 +125,7 @@ function ScopeOptions({ choices, selected, change }: {
 }
 
 function GoalOptions({ selected, change }: { selected: string; change: (id: string) => void }) {
-  const goals = useListGoals({ includeArchived: true });
+  const goals = useListGoals({ status: 'all', includeArchived: true });
   const choices = goals.data?.items.map(goal => ({ id: goal.goalId, name: goal.name })) ?? [];
   return <ScopeOptions choices={choices} selected={selected} change={change} />;
 }

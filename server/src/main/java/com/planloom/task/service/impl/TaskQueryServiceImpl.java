@@ -266,7 +266,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             row.kind() == SegmentOwnerType.PLAN_ITEM ? feedback.getOrDefault(row.id(), List.of()) : List.of(),
             row.executionPosition(), row.issue(),
             row.disposition() == null ? null : new DispositionVO(row.disposition(), row.notBeforeDate()),
-            row.note(), row.reviewRound(), null);
+            row.note(), row.reviewRound(),
+            row.reviewPassConfirmedAt() == null ? null : Instant.ofEpochMilli(row.reviewPassConfirmedAt()));
     }
 
     /**

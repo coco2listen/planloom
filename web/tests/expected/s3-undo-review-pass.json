@@ -4,6 +4,88 @@
     "revoked": 1,
     "revocationKept": 1
   },
+  "reviewHistory": {
+    "withPlanPass": {
+      "recent": [
+        [
+          "PLAN_ITEM",
+          1,
+          "NOT_STARTED",
+          null,
+          "2026-11-17T02:05:00Z"
+        ]
+      ],
+      "paged": [
+        [
+          "PLAN_ITEM",
+          1,
+          "NOT_STARTED",
+          null,
+          "2026-11-17T02:05:00Z"
+        ]
+      ]
+    },
+    "afterPlanPassRevoked": {
+      "recent": [],
+      "paged": []
+    },
+    "withActivityPass": {
+      "recent": [
+        [
+          "UNPLANNED_ACTIVITY",
+          1,
+          null,
+          null,
+          "2026-11-17T02:05:00Z"
+        ]
+      ],
+      "paged": [
+        [
+          "UNPLANNED_ACTIVITY",
+          1,
+          null,
+          null,
+          "2026-11-17T02:05:00Z"
+        ]
+      ]
+    },
+    "afterActivityPassRevoked": {
+      "recent": [
+        [
+          "UNPLANNED_ACTIVITY",
+          1,
+          null,
+          null,
+          null
+        ]
+      ],
+      "paged": [
+        [
+          "UNPLANNED_ACTIVITY",
+          1,
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    "shownPlanPass": {
+      "labels": [
+        "第 1 轮 · 已达标"
+      ],
+      "confirmations": [
+        "2026-11-17T02:05:00Z"
+      ]
+    },
+    "shownActivityPass": {
+      "labels": [
+        "第 1 轮 · 已达标"
+      ],
+      "confirmations": [
+        "2026-11-17T02:05:00Z"
+      ]
+    }
+  },
   "planBlocked": [
     409,
     "PLAN_ITEM_HAS_EXECUTION_FACTS"

@@ -2,8 +2,10 @@ package com.planloom.stats.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.stats.model.dto.StatsQueryDTO.StatsDimension;
-import com.planloom.stats.model.dto.StatsQueryDTO.StatsPeriod;
+import com.planloom.stats.model.enums.StatsCategoryKind;
+import com.planloom.stats.model.enums.StatsDimension;
+import com.planloom.stats.model.enums.StatsFilterKind;
+import com.planloom.stats.model.enums.StatsPeriod;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,36 +21,6 @@ public record StatsVO(StatsPeriod period, StatsDimension dimension, LocalDate cu
     StatsFilterVO filter, StatsMeasuresVO measures, List<StatsBucketVO> buckets, long recordedBucketCount,
     @JsonInclude(ALWAYS) StatsPeakVO peakBucket, StatsTrendVO trend, StatsBreakdownVO breakdown,
     @JsonInclude(ALWAYS) StatsRunningSegmentVO runningSegment) {
-
-    /**
-     * 统计面板明确区分全量、未归属和具体对象。
-     *
-     * @author silas
-     * @since 2026-11-21
-     */
-    public enum StatsFilterKind {
-        /** 全量。 */
-        ALL,
-        /** 实际未归属目标。 */
-        UNASSIGNED,
-        /** 一个已有分类对象。 */
-        OBJECT
-    }
-
-    /**
-     * 分类投入卡片的分类类型。
-     *
-     * @author silas
-     * @since 2026-11-21
-     */
-    public enum StatsCategoryKind {
-        /** 目标。 */
-        GOAL,
-        /** 活动标签。 */
-        ACTIVITY_TAG,
-        /** 未归属目标。 */
-        UNASSIGNED
-    }
 
     /** 起止日期均含，asOfDate 为本周期统计时实际截断到的日期。 */
     public record StatsRangeVO(LocalDate startDate, LocalDate endDate, LocalDate asOfDate, boolean complete) {

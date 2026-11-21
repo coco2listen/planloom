@@ -355,7 +355,7 @@ public interface TaskMapper extends BaseMapper<Task> {
     record RecentExecutionRow(SegmentOwnerType kind, long id, LocalDate businessDate, String title, String zoneId,
         Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
         Integer estimatedProgress, String executionPosition, String issue, String note, Integer reviewRound,
-        DispositionKind disposition, LocalDate notBeforeDate,
+        Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
         long dayCount, Long dayMillis, Integer latestProgress, LocalDate latestProgressDate) {
     }
 

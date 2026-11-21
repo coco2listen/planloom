@@ -317,6 +317,9 @@ function TaskHistoryEntry({ entry }: { entry: TaskExecutionEntry }) {
       <span className="task-history-progress">估计进度 {entry.estimatedProgress == null ? '未填写' : entry.estimatedProgress + '%'}</span>
     </div>
     <dl className="task-history-row task-history-facts">
+      {entry.reviewRound != null && <Fact label="复习" value={<>第 {entry.reviewRound} 轮
+        {entry.reviewPassConfirmedAt && <> · <time dateTime={entry.reviewPassConfirmedAt}>已达标</time></>}
+      </>} />}
       {recorded.length > 0 && <Fact label="执行时段" value={recorded.join('、')} />}
       {feedback.length > 0 && <Fact label="快捷反馈" value={feedback.join('、')} />}
       {entry.executionPosition && <Fact label="执行位置" value={entry.executionPosition} />}

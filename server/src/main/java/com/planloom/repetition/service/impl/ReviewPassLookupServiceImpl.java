@@ -40,6 +40,26 @@ public class ReviewPassLookupServiceImpl implements ReviewPassLookupService {
         return carriers(ids, "unplanned_activity_id", ReviewPass::getUnplannedActivityId);
     }
 
+    @Override
+    public CarrierConfirmations confirmations(Set<Long> planItemIds, Set<Long> activityIds) {
+        if (planItemIds.isEmpty() && activityIds.isEmpty()) {
+            return new CarrierConfirmations(Map.of(), Map.of());
+        }
+        List<ReviewPass> carried = passes.selectList(Wrappers.<ReviewPass>query().isNull("revoked_at")
+            .and(owners -> owners.apply("plan_item_id IN (SELECT value FROM json_each({0}))", planItemIds.toString())
+                .or().apply("unplanned_activity_id IN (SELECT value FROM json_each({0}))", activityIds.toString())));
+        Map<Long, Long> planItems = HashMap.newHashMap(Math.min(carried.size(), planItemIds.size()));
+        Map<Long, Long> activities = HashMap.newHashMap(Math.min(carried.size(), activityIds.size()));
+        for (ReviewPass pass : carried) {
+            if (pass.getPlanItemId() != null) {
+                planItems.merge(pass.getPlanItemId(), pass.getConfirmedAt(), Math::max);
+            } else {
+                activities.merge(pass.getUnplannedActivityId(), pass.getConfirmedAt(), Math::max);
+            }
+        }
+        return new CarrierConfirmations(planItems, activities);
+    }
+
     private Map<Long, CarrierPass> carriers(Set<Long> ids, String column, Function<ReviewPass, Long> owner) {
         if (ids.isEmpty()) {
             return Map.of();

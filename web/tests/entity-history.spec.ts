@@ -232,8 +232,7 @@ test('计划配置、执行专用历史和同版本接入不生成对象历史�
     data: { location: service.workspace },
   })
   const adoption = await adopted.json()
-  if (!adopted.ok()) throw new Error('同版本接入失败 ' + JSON.stringify(adoption))
-  const adoptionHistories = await history()
+  const adoptionHistories = adopted.ok() ? await history() : null
   const observed = {
     normalWrites: { template: Boolean(templateSaved), boundary: Boolean(preview.previewBasis),
       activity: [activity.version, voided.voided, restored.voided, execution[0]?.entries[0]?.title] },

@@ -44,7 +44,7 @@ class WorkspaceDatabase {
     /** 规划空间中 SQLite 主数据库的文件名。 */
     static final String DATABASE_NAME = "planloom.db";
     /** 当前应用可直接接入的数据库结构版本。 */
-    static final String SCHEMA_VERSION = "2";
+    static final String SCHEMA_VERSION = "1";
     private final RoutingDataSource routing;
     private final PlatformTransactionManager transactions;
     private final PlanningSpaceMapper spaces;

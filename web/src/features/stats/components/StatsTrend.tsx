@@ -22,7 +22,7 @@ export function StatsTrend({ data }: { data: StatsVO }) {
   const points = trend.points.map(point => ({
     ...point,
     label: periodLabel(point.startDate, period),
-    expected: point.plannedMinutes ? point.plannedMinutes * 60 : null,
+    expected: point.plannedMinutes == null ? null : point.plannedMinutes * 60,
   }));
   const incomplete = points.find(point => !point.complete);
   const peak = trend.peak;
@@ -61,7 +61,7 @@ export function StatsTrend({ data }: { data: StatsVO }) {
             return active && point ? <div className="panel stats-tooltip">
               <strong>{point.label} · {point.complete ? '已结束' : '不完整'}</strong>
               <span>实际 {statsDuration(point.actualSeconds)}</span>
-              <span>预计 {statsDuration(point.plannedMinutes == null ? null : point.plannedMinutes * 60)}</span>
+              <span>预计 {statsDuration(point.expected)}</span>
             </div> : null;
           }} />}
           <Line dataKey="actualSeconds" name="实际" stroke="var(--color-label-practice-accent)" strokeOpacity={0.7}

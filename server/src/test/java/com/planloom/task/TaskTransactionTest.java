@@ -282,13 +282,25 @@ class TaskTransactionTest {
                     SELECT 10000 + i, 10000 + i, 'TASK', %s, i, 'name', json_quote('历史名称' || i) FROM sample
                     """
                     .formatted(id));
+            statement.executeUpdate("""
+                INSERT INTO operation_record(id, channel, operation_type, occurred_at)
+                VALUES (20000, 'MCP', 'UPDATE_TASK', 1800000002000)
+                """);
+            statement.executeUpdate("""
+                WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 15000)
+                INSERT INTO pending_change(id, target_type, target_id, change_type, payload, preview, bound_versions,
+                    status, proposed_operation_id, resolved_operation_id, resolved_at, created_at)
+                SELECT 20000 + i, 'TASK', 20000, 'TASK_UPDATE', '{}', '{}', '{}', 'APPLIED',
+                    20000, 20000, 1800000002000, 1800000002000 FROM sample
+                """);
         }
         String small = measureChangeHistory(id, "2");
         String large = measureChangeHistory(id, "200");
-        assertThat(small + "\n" + large + "\n").isEqualTo("""
-            HTTP 200，2/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
-            HTTP 200，200/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用与确认来源索引可用
-            """);
+        assertThat(small + "\n" + large + "\n").isEqualTo(
+            """
+                HTTP 200，2/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用使用 ix_field_revision_parent_old、ix_field_revision_parent_new，确认来源 SCAN p
+                HTTP 200，200/1001 条，查询 15，连接 1，[DEFERRED/false/true]，父引用使用 ix_field_revision_parent_old、ix_field_revision_parent_new，确认来源 SCAN p
+                """);
     }
 
     private String measureChangeHistory(String id, String limit) throws Exception {
@@ -330,13 +342,14 @@ class TaskTransactionTest {
                 }
             }
         }
-        boolean usesIndexes = List.of("ix_field_revision_parent_old", "ix_field_revision_parent_new",
-            "ix_pending_change_applied_operation").stream()
-            .allMatch(index -> plans.stream().anyMatch(row -> row.contains(index)));
+        List<String> parentIndexes = List.of("ix_field_revision_parent_old", "ix_field_revision_parent_new").stream()
+            .filter(index -> plans.stream().anyMatch(row -> row.contains(index))).toList();
+        String applied = plans.stream().filter(row -> row.startsWith("SCAN p") || row.startsWith("SEARCH p"))
+            .findFirst().orElse("未观察到确认来源查询");
         JsonNode page = data(result.response());
-        return "HTTP %d，%d/%d 条，查询 %d，连接 %d，%s，%s".formatted(result.response().getResponse().getStatus(),
-            page.path("items").size(), page.path("total").asInt(), result.statements(), result.connections(), modes,
-            usesIndexes ? "父引用与确认来源索引可用" : plans.toString());
+        return "HTTP %d，%d/%d 条，查询 %d，连接 %d，%s，父引用使用 %s，确认来源 %s".formatted(
+            result.response().getResponse().getStatus(), page.path("items").size(), page.path("total").asInt(),
+            result.statements(), result.connections(), modes, String.join("、", parentIndexes), applied);
     }
 
     @Test

@@ -27,6 +27,24 @@ public interface ReviewPassLookupService {
     public Map<Long, CarrierPass> activities(Set<Long> ids);
 
     /**
+     * 批量读取执行历史所需的有效达标确认时间。
+     *
+     * @param planItemIds 正式计划项标识
+     * @param activityIds 计划外活动标识
+     * @return 分别按两种承载记录标识索引的确认时间
+     */
+    public CarrierConfirmations confirmations(Set<Long> planItemIds, Set<Long> activityIds);
+
+    /**
+     * 计划项与计划外活动的有效达标确认时间，均为 Unix 毫秒时间戳。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record CarrierConfirmations(Map<Long, Long> planItems, Map<Long, Long> activities) {
+    }
+
+    /**
      * 仍有效的达标与撤销条件。
      *
      * @author silas

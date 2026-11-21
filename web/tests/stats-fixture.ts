@@ -130,7 +130,7 @@ export function seedStatsFacts(database: string) {
 }
 
 /** 正式画板的 11 月曲线，未结束计时与不同统计状态来自同一隔离库。 */
-export function seedStatsBoard(database: string) {
+export function seedStatsBoard(database: string, { archivedDevOps = false } = {}) {
   withStatsSeed(database, (db, tag) => {
     const november = [
       [60, 30, 120], [90, 0, 120], [120, 20, 150], [60, 0, 120], [80, 40, 120], [60, 0, 120], [30, 30, 60],
@@ -143,6 +143,9 @@ export function seedStatsBoard(database: string) {
       if (outside) execution(db, number, number * 100 + 2, tag, 420, outside, false, []);
     }
     execution(db, 16, 1900, tag, 570, null, false, []);
+    if (archivedDevOps) {
+      db.prepare("UPDATE goal SET status = 'COMPLETED', archived_at = updated_at WHERE id = 20").run();
+    }
   });
 }
 

@@ -72,9 +72,12 @@ test('统计去重、历史归属、最后正式版本与修正后重新计算',
 
 test('统计页面按目标筛选更新指标和主图，保留缺失与零值的区别', async ({ page, service }, info) => {
   await setupStats(page, service);
-  seedStatsBoard((await service.readWorkspace()).database.path);
+  seedStatsBoard((await service.readWorkspace()).database.path, { archivedDevOps: true });
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '统计', exact: true }).click();
   const chart = page.locator('.stats-main-plot');
+  const trend = page.getByRole('region', { name: '跨周期趋势' });
+  const expectedDots = '.recharts-line-dot[stroke="var(--color-label-free-accent)"]';
+  const expectedPoints = async () => [await chart.locator(expectedDots).count(), await trend.locator(expectedDots).count()];
   await page.getByLabel('统计口径', { exact: true }).getByText('21 小时 0 分', { exact: true }).waitFor();
   await chart.locator('.recharts-surface').first().waitFor();
   const kpis = () => page.locator('.stats-kpis div').allTextContents();
@@ -104,13 +107,18 @@ test('统计页面按目标筛选更新指标和主图，保留缺失与零值�
   await page.getByRole('button', { name: '统计范围', exact: true }).click();
   await page.getByRole('button', { name: '空目标', exact: true }).click();
   await page.getByRole('button', { name: '统计范围', exact: true }).getByText('空目标').waitFor();
-  const empty = await kpis();
+  const empty = { kpis: await kpis(), expectedPoints: await expectedPoints() };
+  await page.getByRole('button', { name: '统计范围', exact: true }).click();
+  const archivedGoal = page.getByRole('button', { name: 'DevOps', exact: true });
+  await archivedGoal.click({ timeout: 3_000 });
+  await page.getByRole('button', { name: '统计范围', exact: true }).getByText('DevOps').waitFor();
+  const archived = { kpis: await kpis(), expectedPoints: await expectedPoints() };
 
   await page.goto(service.url + '/stats?period=MONTH&anchor=2026-10-01');
   await page.getByText('没有正式计划', { exact: true }).waitFor();
-  const noPlan = await kpis();
+  const noPlan = { kpis: await kpis(), expectedPoints: await expectedPoints() };
 
-  expect(JSON.stringify({ all, filtered, empty, noPlan, samples }, null, 2) + '\n').toMatchSnapshot('stats-core-browser.json');
+  expect(JSON.stringify({ all, filtered, empty, archived, noPlan, samples }, null, 2) + '\n').toMatchSnapshot('stats-core-browser.json');
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('stats-core-formal.json');
   }

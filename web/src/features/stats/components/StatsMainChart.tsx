@@ -20,7 +20,7 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) 
   const buckets = data.buckets.map(bucket => ({
     ...bucket,
     label: day ? bucketLabel(bucket, zone) : shortStatsDate(bucket.businessDate),
-    expected: bucket.plannedMinutes ? bucket.plannedMinutes * 60 : null,
+    expected: bucket.plannedMinutes == null ? null : bucket.plannedMinutes * 60,
     weekend: !day && [0, 6].includes(new Date(bucket.businessDate + 'T12:00:00Z').getUTCDay()),
   }));
   const durationMax = Math.max(0, ...buckets.map(bucket => Math.max(bucket.actualSeconds ?? 0, bucket.expected ?? 0)));
@@ -60,7 +60,7 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) 
               const bucket = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
               return active && bucket && !bucket.beyondAsOf ? <div className="panel stats-tooltip">
                 <strong>{bucket.label}</strong>
-                <span>预计 {statsDuration(bucket.plannedMinutes == null ? null : bucket.plannedMinutes * 60)}</span>
+                <span>预计 {statsDuration(bucket.expected)}</span>
                 <span>计划内 {statsDuration(bucket.plannedActualSeconds)}</span>
                 <span>计划外 {statsDuration(bucket.unplannedActualSeconds)}</span>
                 <span>合计 {statsDuration(bucket.actualSeconds)}</span>
