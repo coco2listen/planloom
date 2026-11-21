@@ -4,7 +4,22 @@
       "stale": [
         409,
         "VERSION_CONFLICT",
-        "DELETE"
+        "DELETE",
+        [
+          [
+            "reasonableMinutes",
+            {
+              "type": "INTEGER",
+              "integer": 40
+            },
+            false,
+            {
+              "changedAt": "2026-11-19T04:00:00Z",
+              "channel": "WEB",
+              "clientLabel": null
+            }
+          ]
+        ]
       ],
       "deleted": [
         200,
@@ -32,7 +47,22 @@
       "stale": [
         409,
         "VERSION_CONFLICT",
-        "DELETE"
+        "DELETE",
+        [
+          [
+            "noteVoided",
+            {
+              "type": "BOOLEAN",
+              "boolean": true
+            },
+            false,
+            {
+              "changedAt": "2026-11-19T04:00:00Z",
+              "channel": "WEB",
+              "clientLabel": null
+            }
+          ]
+        ]
       ],
       "deleted": [
         200,
@@ -60,7 +90,22 @@
       "stale": [
         409,
         "VERSION_CONFLICT",
-        "DELETE"
+        "DELETE",
+        [
+          [
+            "noteVoided",
+            {
+              "type": "BOOLEAN",
+              "boolean": true
+            },
+            false,
+            {
+              "changedAt": "2026-11-19T04:00:00Z",
+              "channel": "WEB",
+              "clientLabel": null
+            }
+          ]
+        ]
       ],
       "deleted": [
         200,
@@ -139,6 +184,24 @@
     [
       "activityTagId",
       "name"
+    ]
+  ],
+  "postDeletionMerge": [
+    [
+      [
+        200,
+        "SUCCESS"
+      ],
+      [
+        200,
+        "SUCCESS"
+      ]
+    ],
+    [
+      "删除后新增计划备注",
+      "其他标签页更新的问题",
+      "删除后新增活动备注",
+      "其他标签页更新的名称"
     ]
   ],
   "deletion": [

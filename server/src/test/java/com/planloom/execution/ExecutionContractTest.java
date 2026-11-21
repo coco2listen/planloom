@@ -230,7 +230,8 @@ class ExecutionContractTest {
         String execution = item + "/execution";
         Reply plan = send(patch(execution), execution, "plan-note", "{\"baseVersion\":0,\"note\":\"计划备注\"}");
         String feedbacks = item + "/quick-feedback";
-        Reply feedback = send(post(feedbacks), feedbacks, "feedback", "{\"kind\":\"TIME_LONG\",\"reasonableMinutes\":30}");
+        Reply feedback =
+            send(post(feedbacks), feedbacks, "feedback", "{\"kind\":\"TIME_LONG\",\"reasonableMinutes\":30}");
         String create = DAY + "/unplanned-activities";
         Reply activity = send(post(create), create, "activity",
             activityInput("活动", firstTag(), ",\"note\":\"活动备注\",\"timeRange\":" + range("10:00", "10:30")));

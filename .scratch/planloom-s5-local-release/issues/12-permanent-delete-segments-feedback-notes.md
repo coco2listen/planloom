@@ -1,6 +1,6 @@
 # 12: 永久删除（一）：执行时段、快捷反馈与两类备注
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08
 
 ## What to build
@@ -14,13 +14,23 @@ Blocked by: 08
 
 ## 验收条件
 
-- [ ] 以 Playwright `request` 和 `isolated-server.ts` 启动的隔离打包服务为主入口，期望文件放在 `web/tests/expected/`。每类删除验证版本冲突，以及幂等重放后的最终业务观测。
-- [ ] 删除矩阵：被删字段的修订和历史引用已清除，允许的删除元数据保留。普通写入返回 410，删除同键重放返回 200。
-- [ ] 永久删除失效与关闭备注失效可以并存。删除提交在替换前或替换后发生，文件最终都正确。
-- [ ] MockMvc 加真实 SQLite，验证事务回滚，以及快照刷新失败不影响已提交的删除。
-- [ ] Web 删除确认、残留提示和「尚未确认」提示有 Playwright 页面快照。
+- [x] 以 Playwright `request` 和 `isolated-server.ts` 启动的隔离打包服务为主入口，期望文件放在 `web/tests/expected/`。每类删除验证版本冲突，以及幂等重放后的最终业务观测。
+- [x] 删除矩阵：被删字段的修订和历史引用已清除，允许的删除元数据保留。普通写入返回 410，删除同键重放返回 200。
+- [x] 永久删除失效与关闭备注失效可以并存。删除提交在替换前或替换后发生，文件最终都正确。
+- [x] MockMvc 加真实 SQLite，验证事务回滚，以及快照刷新失败不影响已提交的删除。
+- [x] Web 删除确认、残留提示和「尚未确认」提示有 Playwright 页面快照。
 
 ## 验收追踪
 
 - 用户故事 21、22。
 - [S5 spec](../spec.md)「永久删除与残留」 · [数据库设计 `snapshot_state`](../../../docs/design/database/schema.md#snapshot_state) · [HTML 只读快照与本地服务规则 Q7](../../planloom-clarify/issues/07-snapshot-and-service.md)。
+
+## Comments
+
+- 实现决定 · 删除 Service 在同一 SQLite 写事务中处理业务行、物化目标归属、字段修订、删除记录、幂等记录和快照失效。仅首次成功提交调用统一快照刷新入口。13 号票复用 `ExecutionService.deleteSegmentFacts`，13、14 号票复用 Web 的 `usePermanentDeletionResult`。日计划项本身和计划外活动备注的承载活动保留。
+- 实现决定 · 备注清除删除 `note` 与 `noteVoided` 的修订，删除元数据使用 `field_name=note`。普通写入每次增加版本都写字段修订，永久删除的版本无修订。备注版本冲突可由基准后的版本缺口识别，并经 `deletion_record.operation_id` 读取实际修改来源。复验旧基准写回被拒绝，删除后取得的基准仍能合并独立字段修改。无数据库迁移。
+- Verified · 隔离打包服务的四个真实 HTTP 删除核对版本冲突、拒绝 MCP 与缺失 CSRF、运行中时段阻断、同键重放 200、已删除实体写入及重放 410、元数据、归属和剩余业务。见 [时段矩阵](../../../web/tests/expected/s5-delete-execution-segment.json)及[反馈和备注矩阵](../../../web/tests/expected/s5-delete-feedback-notes.json)。
+- Verified · 真实删除与关闭备注在发布前提交，旧临时文件被淘汰，读取后重新发布。两类失效标志并存期间序号累积，保留最早失效时刻。替换后提交删除时，最终正式文件亦清除被删内容并保留承载活动。见[替换前](../../../web/tests/expected/s5-delete-snapshot-before-transaction.json)和[替换后](../../../web/tests/expected/s5-delete-snapshot-after-replace.json)。
+- Verified · MockMvc 加真实 SQLite 在四种删除写入幂等记录时模拟失败，确认业务行、审计、失效序号和正式文件一起保持原状。快照读取失败且旧文件可移除时，删除仍返回 200，原键重放 200，文件状态为 `REMOVED`。见 `ExecutionContractTest.permanentDeletionRollsBackBeforeCommitAndKeepsSuccessWhenSnapshotRefreshFails`。
+- Verified · Playwright 从打包服务验证日计划确认、实际文件残留及读回未确认，1440×900 和 1366×768 分别有页面基线，横向溢出均为 0。复盘页面覆盖快捷反馈、活动备注确认和成功 Toast。两个视口的截图分别保存，以后由浏览器回归比对。正式画板依据及覆盖见 [OpenPencil 核对记录](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
+- Verified · Java 25 的 `mvn verify` 通过，38 个测试通过。Web 构建和类型检查通过。PMD 6.55.0 仍记录已有的 p3c 解析兼容诊断，Maven 门禁返回成功。

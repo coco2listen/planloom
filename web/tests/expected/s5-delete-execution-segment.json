@@ -4,10 +4,33 @@
     "CHANNEL_FORBIDDEN",
     null
   ],
+  "withoutCsrf": [
+    403,
+    "REQUEST_REJECTED",
+    null
+  ],
   "stale": [
     409,
     "VERSION_CONFLICT",
-    null
+    "DELETE",
+    [
+      [
+        "timeRange",
+        {
+          "type": "TIME_RANGE",
+          "timeRange": {
+            "endAt": "2026-11-19T04:25:00Z",
+            "startAt": "2026-11-19T04:10:00Z"
+          }
+        },
+        false,
+        {
+          "changedAt": "2026-11-19T05:00:00Z",
+          "channel": "WEB",
+          "clientLabel": null
+        }
+      ]
+    ]
   ],
   "deletion": [
     200,
@@ -17,6 +40,11 @@
   "replay": [
     200,
     "SUCCESS",
+    null
+  ],
+  "runningDelete": [
+    409,
+    "TIMER_RUNNING",
     null
   ],
   "ordinaryReplay": [

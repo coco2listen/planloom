@@ -6,7 +6,8 @@
     "since": null,
     "note": true,
     "html": true,
-    "owner": true
+    "owner": true,
+    "temporary": []
   },
   "samples": [
     {
@@ -16,7 +17,8 @@
       "since": null,
       "note": true,
       "html": true,
-      "owner": true
+      "owner": true,
+      "temporary": []
     },
     [
       [
@@ -36,6 +38,7 @@
     "since": null,
     "note": false,
     "html": false,
-    "owner": true
+    "owner": true,
+    "temporary": []
   }
 }
