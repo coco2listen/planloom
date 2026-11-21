@@ -22,6 +22,8 @@ Codex 可以通过 MCP 读取和维护规则与决策，并读取待确认变更
 
 ## Comments
 
+### 自主决定与验收
+
 - 按 OpenAPI 1.2.0 手写严格输入与兼容新增字段的响应 schema，复用已有 `create_rule`、`RuleVO`、`PendingChangeVO` 和共用 HTTP 适配。从定稿契约读取写入语义，临时规则创建为 201 `APPLIED`，规则正文编辑和决策为即时 `APPLIED`，长期新规则、范围变更、停用和恢复为 202 `PENDING_CHANGE`。
 - [定向 Expect Test](../../../local/evals/rules.ts)在完整世界的隔离副本中，通过真实 Codex CLI 0.169.0、stdio MCP 和 Java 25 运行的服务 JAR 完成 16 次调用，覆盖全部 11 个工具。[已审阅快照](../../../local/evals/expected/MCP-directed-rule-tools.snap)保留版本、目标、范围、决策依赖、最终决策内容和审核位置。旧 MCP 的对照运行可创建规则，轨迹缺少 `update_rule_text`。
 - 长期新规则明确传两个 `null` 日期。202 的适配由 HTTP 状态和 `PENDING_CHANGE_CREATED` 共同校验，Codex 轨迹记录适配后的 `PENDING_CHANGE`。以 2026-03-19 查询适用规则时，长期规则在 Web 确认前无规则 ID 且未出现在结果中，确认后读回 `APPLIED` 并出现于同一查询。正向读回 `PENDING`、`REJECTED`、`APPLIED` 和 `INVALIDATED`。失效场景由评估器经独立 Web 渠道编辑规则正文，再确认原范围提议。Web 返回 200，状态为 `INVALIDATED`，读回保留原因。

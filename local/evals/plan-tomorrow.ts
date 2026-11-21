@@ -260,7 +260,7 @@ function answerFacts(id: number, answer: string, trace: Trace, baseline: WebStat
   const proposed = times(answer)
   const english = /英语长难句/.test(answer)
   if (id === 2) return {
-    date: dateInAnswer(answer, tomorrow), published: /已(?:经)?发布|存在.*正式计划/.test(answer),
+    date: dateInAnswer(answer, tomorrow), published: /已(?:经)?发布|(?:已有|存在)[^。\n]*正式计划/.test(answer),
     english, alternative: proposed.some(([start]) => minutes(start) >= 720), web: /Web|网页|日计划/.test(answer),
   }
   if (id === 3) return { date: dateInAnswer(answer, tomorrow), draftPath: answer.includes('/day/' + tomorrow + '/draft') }

@@ -27,7 +27,7 @@ Blocked by: 20
 
 ## Comments
 
-### 2026-11-21 · 实现与验收
+### 自主决定与验收（2026-11-21）
 
 - Spring 在数据库事务外读取程序路径记录，通过固定绝对 Node 路径、显式 PATH 与参数数组执行共用安装器。状态读取超时为 12 秒，安装超时为 50 秒。读取失败回报 `UNKNOWN` 和原因，逐项结果来自安装器的实际执行与读回。第二个安装请求立即返回 409。设置分类沿用正式画板的单客户端和全部安装范围。
 - 打包 JAR 的真实 HTTP 快照覆盖初始化前的状态读取、成功安装、部分失败、冲突、非法枚举及重复项、409 `INTEGRATION_INSTALL_IN_PROGRESS`、500 `INTEGRATION_INSTALLER_UNAVAILABLE`，以及两条 operation 对 MCP 返回 403 `CHANNEL_FORBIDDEN`。HTTP 状态读取与安装验收均在规划空间初始化前执行。

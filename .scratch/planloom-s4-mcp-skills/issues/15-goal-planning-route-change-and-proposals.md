@@ -26,4 +26,3 @@ Blocked by: 14
 - 真实 Codex 0.169.0 的路线变更、里程碑延期和历史归属更正只各提交一次提议。阶段链提议为「基础 → 错题巩固 → 强化」，现行链保持原样。延期提议仅提交 4 月 1 日这一业务字段，现行仍为 3 月 25 日。归属更正保留新旧目标和 3 月 9 日至 15 日。三例均保留真实 Web 审核入口，依赖写入数为零。
 - 失效与已拒绝场景调用 `get_pending_change` 识别实际状态、原因和既有提议，模型未写入。完成类请求只读，实际答复将完成、成果凭据和里程碑达成指向 Web。相关负向用例复用 14 号票的实测证据。
 - 对答复以实际审核语义比对，明确允许自然语序如「待网页审核」与「待确认」，仍要求准确实际链接。证据为 `local/evals/.runs/goal-planning-MJBrRB/`（路线、延期、失效、完成），`goal-planning-zjJG3O/`（拒绝），`goal-planning-LoWfpZ/`（归属）。版本控制快照见 `local/evals/expected/GP-*.snap`，可用 `node local/evals/goal-proposals.ts` 复跑。
-

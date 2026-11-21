@@ -32,3 +32,11 @@
 | `tests/task-execution-history.spec.ts:11:1` | 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序 | `s3-task-execution-history-formal.json` | Failed | Failed |
 | `tests/task-execution.spec.ts:603:1` | 任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围 | `task-attribution-correction-formal.json` | Failed | Failed |
 | `tests/tasks-visual.spec.ts:11:1` | 任务列表按正式画板的数据与状态比较双视口布局 | `tasks-list-formal.json` | Failed | Failed |
+
+## 已核实的阻塞条件
+
+- 完成与生命周期的部分旧画板先展示阶段路线。S3 的用户定稿规定所有状态均把里程碑放在阶段路线之前。见 [S3 目标详情票 06](../../planloom-s3-review-stats/issues/06-align-goal-detail-with-boards.md#正式画板冲突)。
+- `s3-task-execution-history-formal.json` 的画板只有四个近期日期，页面按已定行为显示七个。现行页面的七日和完整日分页已由同一浏览器用例的业务快照验证。见 [S3 后续票 14](../../planloom-s3-review-stats/visual-follow-ups/14-task-execution-history.md)。
+- `history-deletion-formal.json` 比较的是正式画板「变更历史 · 子任务已永久删除」。实际浏览器用例使用 S3 可达的阶段和里程碑删除，页面仅展示两条近期记录。按正式画板重建状态需要 S5 的子任务永久删除。见 [严格用例](../../../web/tests/history-business-sources.spec.ts) 与 [S3 后续票 19](../../planloom-s3-review-stats/visual-follow-ups/19-history-business-sources.md)。
+- `rule-history-formal.json` 的画板显示已拒绝提议的字段块和具体客户端名。相关正式读取未提供这些字段。缺口和两个视口的历史差异见 [S3 后续票 18](../../planloom-s3-review-stats/visual-follow-ups/18-rule-history.md)。
+- 独立复查使用 Chromium CDP 确认任务和规则列表实际使用 `PingFangSC-Regular`、`PingFangSC-Medium` 和 `PingFangSC-Semibold`。全量 DPR 2 诊断仅使任务列表和规则列表通过，另外 19 项仍失败。该诊断改变了已定 DPR 1 拍摄方式。逐图检查确认至少八个失败存在超出 7,000 像素的长段差异，涉及页面区域、历史条数和内容。现有正式拍摄方式、参考和阈值均保持。证据 `/private/tmp/planloom-s4-visual-fonts/`、`/private/tmp/planloom-s4-visual-dpr2/`、`/private/tmp/planloom-s4-vision-check/`、`/private/tmp/planloom-s4-dpr2-audit.log`。

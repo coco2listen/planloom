@@ -23,6 +23,8 @@ Codex 用户注册 Planloom MCP 后，可以在对话中读取本机 Planloom �
 
 ## Comments
 
+### 自主决定与验收
+
 - 在根 npm workspace 增加 `@planloom/local`，通过 Node 24 启动编译后的 `local/dist/planloom-mcp.js`。SDK 固定为探针实测的 v2.4.0，`serveStdio` 保持默认兼容模式。HTTP 客户端固定 IPv4 loopback 且不跟随重定向，每次读取本机端口和令牌。缺失的真实默认配置按服务约定使用端口 18080。显式隔离配置无效时立即返回 `INVALID_LOCAL_CONFIGURATION`。
 - 用独立 `HOME`、`CODEX_HOME`、`PLANLOOM_HOME`、规划空间和随机端口，复制已授权凭据到权限为 `0600` 的临时目录，运行 Codex CLI 0.169.0 与 Java 25 隔离服务。由实际 MCP 事件存档 [健康检查快照](../assets/01-health-codex.snap)，两个健康状态的 PID 均与隔离 JAR 一致。还观察到 HTTP 401 及原始错误细节、停服提示、同一注册在服务令牌轮换后成功、无效隔离路径明确失败。使用结束后仅清理本次临时实例。
 - 契约 1.2.0 的 `HealthVO` 四个核心字段均不可空。使用独立 loopback HTTP 测试端点向同一持续运行的 stdio MCP 返回含新增 `null` 字段的响应，确认它保留该字段，也确认同一 MCP 进程能重新读取令牌，且 401 在原始 MCP 结果中标记 `isError: true`。

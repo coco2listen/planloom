@@ -20,7 +20,7 @@ Blocked by: 15, 12, 09
 
 ## Comments
 
-### 实施与验证（2026-11-21）
+### 自主决定与实施与验证（2026-11-21）
 
 - 保留 `evals.json` 中 GP 8–10 的自然提示原文。首测 GP 8 读取目标列表并复述说明，但列表不提供版本号，评估器终止干预。Goal Planning 现在要求待下一轮编辑时读取详情，留存字段和版本，并在收到拟写值后重读。发生变化时从对象历史核实来源。收到 `VERSION_CONFLICT` 时先重新读取，再展示工具返回的冲突并等待裁决。[Goal Planning](../../../skills/goal-planning/SKILL.md)
 - GP 8 使用隔离完整世界及原生 `codex exec resume --json`。确认首轮读回版本 2 且无写入后，评估器通过正式 Web API 修改同一说明，返回 HTTP 200 和版本 3。主动重读和陈旧版本被拒后的两份期望都核对当前值、拟写值、用户裁决和最终 Web 历史。被拒路径另外记录原请求、HTTP 409 `VERSION_CONFLICT`、字段现值、拟写值、来源及拒绝后读回的版本。服务端错误形状已由 10 号票真实 Codex 定向调用确认。[主动重读](../../../local/evals/expected/GP-same-field-conflict.snap) · [被拒后重读](../../../local/evals/expected/GP-same-field-conflict-rejected.snap) · [错误定向验收](10-adapter-error-cases.md)

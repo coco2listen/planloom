@@ -22,6 +22,8 @@ Codex 可以通过 MCP 读取目标列表与详情，新建目标，修改、暂
 
 ## Comments
 
+### 自主决定与验收
+
 - 注册 16 个目标、阶段和里程碑工具，复用 04 的幂等与 HTTP 状态适配。手写 Zod 4 响应 schema 按 200、201、202 校验并保留新增字段。首次实测发现新目标的 `statusChangedAt` 为 `null`，修正了适配 schema，契约 1.2.0 已明确允许该值。
 - [工具发现快照](../../../local/src/tools-list.snap) 通过实际 stdio `tools/list` 获取。逐项对照 16 个 `x-mcp-tool` 操作，原有 11 个 schema 内容相同。目标、阶段和里程碑的提议工具只暴露适用的 `aiNote` 和 `supersedesPendingChangeId`，未知字段会被拒绝；`update_milestone` 仅在延期时接受提议元数据。
 - 定向评估为每次运行初始化一个空白规划空间，使用独立 `HOME`、`CODEX_HOME`、`PLANLOOM_HOME` 和 Java 25 服务。批量创建通过目标详情和任务详情读回前驱、退出条件、里程碑归属、子任务及依赖。服务每个主目标仅允许一条待确认变更，因此路线提议、阶段切换及暂停依次用 `supersedesPendingChangeId` 取代。里程碑暂停取代刚创建的延期提议。评估用 Web API 确认暂停和恢复作为状态叠加，并读回未确认的取消提议。

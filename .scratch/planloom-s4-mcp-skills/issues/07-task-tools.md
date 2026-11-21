@@ -22,6 +22,8 @@ Codex 可以通过 MCP 列出任务并读取详情（含近期执行聚合），
 
 ## Comments
 
+### 自主决定与验收
+
 - 沿用手写 Zod 4 和共用 HTTP 适配。任务详情保留服务返回的近期执行聚合，以及原有游标和其他业务字段。普通写入包装为 `APPLIED`，历史归属更正保留服务返回的 HTTP 202 `PENDING_CHANGE` 和审核路径。当前归属替换继续走独立入口。
 - 定向验收复用 `full-world` 模板的副本，通过正式 Web API 为共享任务记录一次 720 秒的计划外活动，再由隔离 Codex CLI 0.169.0 通过 stdio 调用全部 10 个工具。切换任务状态时使用前一次写入的版本。正式 API 读回保存的任务属性、当前归属和历史提议。历史更正涵盖 2026-03-17，原目标为考研数学，新目标为英语六级。第二次独立提议返回 HTTP 409 `PENDING_CHANGE_EXISTS` 和原待确认变更 ID。
 - [定向 Expect Test](../../../local/evals/tasks.ts) 与[已审阅快照](../../../local/evals/expected/MCP-directed-task-tools.snap)记录真实调用及读回。运行 `npm run build -w @planloom/local` 后，使用 Java 25 和真实服务 JAR 执行 `node local/evals/tasks.ts`。旧 MCP 注册的对照运行没有发出任何任务调用。
