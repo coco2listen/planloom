@@ -71,9 +71,12 @@ test('对象历史按索引游标分页并按发生时的父任务关系归属',
 test('历史值反映真实字段类型及同操作的多字段变化', async ({ page, service }) => {
   const { data, createTask, createGoal, mcp } = await goalTestSession(page, service)
   const goal = (await createGoal({
-    name: '学习项目', deadlineDate: '2026-12-10',
-    phases: [{ clientRef: 'study', name: '阶段 A' }, { clientRef: 'practice', name: '阶段 B', predecessorRefs: ['study'] }],
-    milestones: [{ clientRef: 'results', name: '提交报告', conditions: [{ content: '结论有依据' }] }],
+    name: '学习项目', deadlineDate: '2026-12-10', description: '整理学习材料',
+    currentLevel: '掌握基础', expectedOutcome: '形成独立报告', resourceLimits: '每周四小时',
+    phases: [{ clientRef: 'study', name: '阶段 A', exitConditions: [{ content: '审核报告', referencedMilestoneRef: 'results' }] },
+      { clientRef: 'practice', name: '阶段 B', predecessorRefs: ['study'] }],
+    milestones: [{ clientRef: 'results', phaseRef: 'study', name: '提交报告', expectedDate: '2026-12-05',
+      conditions: [{ content: '结论有依据' }] }],
   })).goal
   const goalId = goal.goal.goalId as string
   const phaseId = goal.phases[0].phaseId as string
@@ -82,15 +85,29 @@ test('历史值反映真实字段类型及同操作的多字段变化', async ({
   const task = await createTask({
     name: '学习概念', dueDate: '2026-11-30', priority: 'HIGH', estimatedMinutes: 45,
     completionCriteria: '完成题集', needsReview: true, activityTagId: tagId,
+    executionScope: '题集第一章', materials: '学习笔记', steps: '通读后自测',
     dependencies: [{ dependsOnTaskId: predecessor, unmetReason: '需要先读资料' }],
     attributions: [{ goalId, phaseId }],
   })
-  const decision = await data('POST', '/decisions', { question: '什么时候考试', status: 'PENDING',
+  const child = await createTask({ name: '习题复查', parentTaskId: task })
+  const prerequisites = await data('POST', '/decisions', { question: '如何复习', status: 'CONFIRMED', conclusion: '先完成题集' }, mcp)
+  const decision = await data('POST', '/decisions', { question: '什么时候考试', status: 'CONFIRMED', conclusion: '十二月中旬',
+    dependsOnDecisionIds: [prerequisites.decisionId],
     links: [{ targetType: 'TASK', targetId: task }] }, mcp)
   const rule = await data('POST', '/rules', { body: '先完成规定任务', goalIds: [goalId], dateFrom: null, dateTo: null }, mcp)
   const applied = await data('POST', '/pending-changes/' + rule.pendingChange.pendingChangeId + '/confirm')
-  const condition = goal.milestones[0].conditions[0].conditionId
-  await data('PUT', '/outcome-conditions/' + condition + '/evidence', { baseVersion: 0, content: '复核了支持结论的资料' })
+  const milestone = goal.milestones[0]
+  const evidencePath = '/outcome-conditions/' + milestone.conditions[0].conditionId + '/evidence'
+  await data('PUT', evidencePath, { baseVersion: 0, content: '复核了支持结论的资料' })
+  await data('POST', evidencePath + '/withdraw', { baseVersion: 1 })
+  await data('PATCH', '/milestones/' + milestone.milestoneId, { baseVersion: 0, conditions: [{ content: '结论有复现实证' }] }, mcp)
+  const archived = await createTask({ name: '复习后归档的任务', needsReview: true })
+  const archivedPath = '/tasks/' + archived
+  const preview = await data('POST', archivedPath + '/complete/preview', { baseVersion: 0 })
+  const { reviewSequenceId } = await data('POST', archivedPath + '/complete', { baseVersion: 0, previewBasis: preview.previewBasis })
+  await data('POST', archivedPath + '/archive', { baseVersion: 1 })
+  const activityTag = await data('POST', '/activity-tags', { name: '日常步行', category: 'LIFE', colorKey: 'exercise', includeInPlan: true })
+  await data('POST', '/activity-tags/' + activityTag.activityTagId + '/disable', { baseVersion: 0 })
   await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 40, restMinutes: 5, researchAdviceEnabled: true })
   await data('PATCH', '/repetition/settings', { baseVersion: 0, round1Days: 2, round2Days: 4, round3Days: 8, round4Days: 15, round5Days: 31 })
   await configureTomorrow(data, tagId)
@@ -103,6 +120,10 @@ test('历史值反映真实字段类型及同操作的多字段变化', async ({
     data('GET', '/history/DECISION/' + decision.decisionId), data('GET', '/history/RULE/' + applied.target.id),
     data('GET', '/history/SCHEDULE_SETTING/current'), data('GET', '/history/REPETITION_SETTING/current'),
     data('GET', '/history/SCHEDULE_EXCEPTION/' + exception.exceptionId),
+    data('GET', '/history/TASK/' + archived),
+    data('GET', '/history/TASK/' + child),
+    data('GET', '/history/REVIEW_SEQUENCE/' + reviewSequenceId),
+    data('GET', '/history/ACTIVITY_TAG/' + activityTag.activityTagId),
   ]) as HistoryPage[]
   const goalDetail = await data('GET', '/goals/' + goalId)
   const normalize = (value: unknown) => JSON.stringify(value, (key, matched) =>

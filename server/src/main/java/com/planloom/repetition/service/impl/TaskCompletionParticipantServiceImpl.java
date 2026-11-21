@@ -48,11 +48,12 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public long open(long taskId, LocalDate date, Instant now, List<Integer> intervals) {
+    public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals) {
         long id = ids.nextId(taskId).longValue();
         sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, date, intervals.get(0),
             intervals.get(1), intervals.get(2), intervals.get(3), intervals.get(4), 0,
             now.toEpochMilli(), now.toEpochMilli()));
+        audit.revision(operation, "REVIEW_SEQUENCE", id, 0, "baseBusinessDate", null, date);
         return id;
     }
 

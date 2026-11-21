@@ -30,7 +30,7 @@ public class EntityHistoryController {
 
     /**
      * 分页读取对象的变更历史。
-     * 
+     *
      * @param entityType 对象类型
      * @param entityId 对象标识
      * @param before 游标

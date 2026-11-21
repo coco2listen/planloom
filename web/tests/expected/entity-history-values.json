@@ -2,8 +2,65 @@
   "sameGoalStream": true,
   "independentSources": [
     {
-      "total": 2,
+      "total": 4,
       "entries": [
+        {
+          "operation": "UPDATE_MILESTONE",
+          "channel": "MCP",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "OUTCOME_CONDITION",
+              "RETIRED",
+              {
+                "type": "BOOLEAN",
+                "boolean": false
+              },
+              {
+                "type": "BOOLEAN",
+                "boolean": true
+              }
+            ],
+            [
+              "OUTCOME_CONDITION",
+              "CONTENT",
+              null,
+              {
+                "type": "TEXT",
+                "text": "结论有复现实证"
+              }
+            ]
+          ]
+        },
+        {
+          "operation": "WITHDRAW_OUTCOME_EVIDENCE",
+          "channel": "WEB",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "OUTCOME_CONDITION",
+              "EVIDENCE",
+              {
+                "type": "EVIDENCE",
+                "evidence": {
+                  "evidence": {
+                    "deleted": false,
+                    "id": "<id>",
+                    "name": null,
+                    "type": "OUTCOME_EVIDENCE"
+                  },
+                  "content": "复核了支持结论的资料",
+                  "linkUrl": null,
+                  "localPath": null,
+                  "task": null
+                }
+              },
+              null
+            ]
+          ]
+        },
         {
           "operation": "RECORD_OUTCOME_EVIDENCE",
           "channel": "WEB",
@@ -49,11 +106,47 @@
             ],
             [
               "GOAL",
+              "DESCRIPTION",
+              null,
+              {
+                "type": "TEXT",
+                "text": "整理学习材料"
+              }
+            ],
+            [
+              "GOAL",
+              "CURRENT_LEVEL",
+              null,
+              {
+                "type": "TEXT",
+                "text": "掌握基础"
+              }
+            ],
+            [
+              "GOAL",
+              "EXPECTED_OUTCOME",
+              null,
+              {
+                "type": "TEXT",
+                "text": "形成独立报告"
+              }
+            ],
+            [
+              "GOAL",
               "DEADLINE_DATE",
               null,
               {
                 "type": "DATE",
                 "date": "2026-12-10"
+              }
+            ],
+            [
+              "GOAL",
+              "RESOURCE_LIMITS",
+              null,
+              {
+                "type": "TEXT",
+                "text": "每周四小时"
               }
             ],
             [
@@ -133,12 +226,58 @@
               }
             ],
             [
+              "MILESTONE",
+              "PHASE",
+              null,
+              {
+                "type": "REFERENCE",
+                "reference": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "阶段 A",
+                  "type": "PHASE"
+                }
+              }
+            ],
+            [
+              "MILESTONE",
+              "EXPECTED_DATE",
+              null,
+              {
+                "type": "DATE",
+                "date": "2026-12-05"
+              }
+            ],
+            [
               "OUTCOME_CONDITION",
               "CONTENT",
               null,
               {
                 "type": "TEXT",
                 "text": "结论有依据"
+              }
+            ],
+            [
+              "OUTCOME_CONDITION",
+              "CONTENT",
+              null,
+              {
+                "type": "TEXT",
+                "text": "审核报告"
+              }
+            ],
+            [
+              "OUTCOME_CONDITION",
+              "REFERENCED_MILESTONE",
+              null,
+              {
+                "type": "REFERENCE",
+                "reference": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "提交报告",
+                  "type": "MILESTONE"
+                }
               }
             ],
             [
@@ -182,8 +321,30 @@
       ]
     },
     {
-      "total": 1,
+      "total": 2,
       "entries": [
+        {
+          "operation": "CREATE_TASK",
+          "channel": "MCP",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "TASK",
+              "PARENT",
+              null,
+              {
+                "type": "REFERENCE",
+                "reference": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "学习概念",
+                  "type": "TASK"
+                }
+              }
+            ]
+          ]
+        },
         {
           "operation": "CREATE_TASK",
           "channel": "MCP",
@@ -260,6 +421,33 @@
             ],
             [
               "TASK",
+              "EXECUTION_SCOPE",
+              null,
+              {
+                "type": "TEXT",
+                "text": "题集第一章"
+              }
+            ],
+            [
+              "TASK",
+              "MATERIALS",
+              null,
+              {
+                "type": "TEXT",
+                "text": "学习笔记"
+              }
+            ],
+            [
+              "TASK",
+              "STEPS",
+              null,
+              {
+                "type": "TEXT",
+                "text": "通读后自测"
+              }
+            ],
+            [
+              "TASK",
               "NEEDS_REVIEW",
               null,
               {
@@ -327,7 +515,7 @@
               null,
               {
                 "type": "ENUM",
-                "enumValue": "PENDING"
+                "enumValue": "CONFIRMED"
               }
             ],
             [
@@ -337,6 +525,15 @@
               {
                 "type": "TEXT",
                 "text": "什么时候考试"
+              }
+            ],
+            [
+              "DECISION",
+              "CONCLUSION",
+              null,
+              {
+                "type": "TEXT",
+                "text": "十二月中旬"
               }
             ],
             [
@@ -361,7 +558,14 @@
               null,
               {
                 "type": "REFERENCE_LIST",
-                "references": []
+                "references": [
+                  {
+                    "deleted": false,
+                    "id": "<id>",
+                    "name": "如何复习",
+                    "type": "DECISION"
+                  }
+                ]
               }
             ]
           ]
@@ -586,6 +790,240 @@
                     "startLocal": "2026-11-20T04:00"
                   }
                 ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "total": 3,
+      "entries": [
+        {
+          "operation": "ARCHIVE_TASK",
+          "channel": "WEB",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "TASK",
+              "ARCHIVED",
+              {
+                "type": "BOOLEAN",
+                "boolean": false
+              },
+              {
+                "type": "BOOLEAN",
+                "boolean": true
+              }
+            ]
+          ]
+        },
+        {
+          "operation": "COMPLETE_TASK",
+          "channel": "WEB",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "TASK",
+              "STATUS",
+              {
+                "type": "ENUM",
+                "enumValue": "TODO"
+              },
+              {
+                "type": "ENUM",
+                "enumValue": "COMPLETED"
+              }
+            ]
+          ]
+        },
+        {
+          "operation": "CREATE_TASK",
+          "channel": "MCP",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "TASK",
+              "NAME",
+              null,
+              {
+                "type": "TEXT",
+                "text": "复习后归档的任务"
+              }
+            ],
+            [
+              "TASK",
+              "PRIORITY",
+              null,
+              {
+                "type": "ENUM",
+                "enumValue": "MEDIUM"
+              }
+            ],
+            [
+              "TASK",
+              "STATUS",
+              null,
+              {
+                "type": "ENUM",
+                "enumValue": "TODO"
+              }
+            ],
+            [
+              "TASK",
+              "NEEDS_REVIEW",
+              null,
+              {
+                "type": "BOOLEAN",
+                "boolean": true
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "total": 1,
+      "entries": [
+        {
+          "operation": "CREATE_TASK",
+          "channel": "MCP",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "TASK",
+              "NAME",
+              null,
+              {
+                "type": "TEXT",
+                "text": "习题复查"
+              }
+            ],
+            [
+              "TASK",
+              "PRIORITY",
+              null,
+              {
+                "type": "ENUM",
+                "enumValue": "MEDIUM"
+              }
+            ],
+            [
+              "TASK",
+              "STATUS",
+              null,
+              {
+                "type": "ENUM",
+                "enumValue": "TODO"
+              }
+            ],
+            [
+              "TASK",
+              "NEEDS_REVIEW",
+              null,
+              {
+                "type": "BOOLEAN",
+                "boolean": false
+              }
+            ],
+            [
+              "TASK",
+              "PARENT",
+              null,
+              {
+                "type": "REFERENCE",
+                "reference": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "学习概念",
+                  "type": "TASK"
+                }
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "total": 1,
+      "entries": [
+        {
+          "operation": "COMPLETE_TASK",
+          "channel": "WEB",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "REVIEW_SEQUENCE",
+              "BASE_BUSINESS_DATE",
+              null,
+              {
+                "type": "DATE",
+                "date": "2026-11-19"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "total": 2,
+      "entries": [
+        {
+          "operation": "DISABLE_ACTIVITY_TAG",
+          "channel": "WEB",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "ACTIVITY_TAG",
+              "DISABLED",
+              {
+                "type": "BOOLEAN",
+                "boolean": false
+              },
+              {
+                "type": "BOOLEAN",
+                "boolean": true
+              }
+            ]
+          ]
+        },
+        {
+          "operation": "CREATE_ACTIVITY_TAG",
+          "channel": "WEB",
+          "applied": null,
+          "status": null,
+          "changes": [
+            [
+              "ACTIVITY_TAG",
+              "NAME",
+              null,
+              {
+                "type": "TEXT",
+                "text": "日常步行"
+              }
+            ],
+            [
+              "ACTIVITY_TAG",
+              "COLOR_KEY",
+              null,
+              {
+                "type": "ENUM",
+                "enumValue": "exercise"
+              }
+            ],
+            [
+              "ACTIVITY_TAG",
+              "INCLUDE_IN_PLAN",
+              null,
+              {
+                "type": "BOOLEAN",
+                "boolean": true
               }
             ]
           ]
