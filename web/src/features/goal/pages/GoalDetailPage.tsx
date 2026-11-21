@@ -184,11 +184,13 @@ function Milestones({ goalId, phases, milestones, pending }: { goalId: string; p
         </small>
         <small className="muted">成果条件 {milestone.evidenceSummary.withEvidence}/{milestone.evidenceSummary.total} 条已有证明</small>
       </summary>
-      {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
-        target={{ kind: 'milestone', id: milestone.milestoneId }} data={milestone}
-        title="编辑里程碑" triggerText={`编辑里程碑「${milestone.name}」`} />}
-      <GoalLifecycleActions goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId,
-        name: milestone.name, version: milestone.version }} allowed={milestone.allowedActions} />
+      <div className="goal-milestone-actions">
+        {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
+          target={{ kind: 'milestone', id: milestone.milestoneId }} data={milestone}
+          title="编辑里程碑" triggerText={`编辑里程碑「${milestone.name}」`} />}
+        <GoalLifecycleActions goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId,
+          name: milestone.name, version: milestone.version }} allowed={milestone.allowedActions} />
+      </div>
       {milestone.description && <p>{milestone.description}</p>}
       <Conditions conditions={milestone.conditions} />
       {milestone.evidenceProblem && <p className="goal-overdue">有成果证明已失效</p>}
