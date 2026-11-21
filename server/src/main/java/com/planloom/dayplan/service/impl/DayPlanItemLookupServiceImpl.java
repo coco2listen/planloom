@@ -1,12 +1,18 @@
 package com.planloom.dayplan.service.impl;
 
+import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.mapper.DayPlanMapper;
 import com.planloom.dayplan.mapper.PlanItemMapper;
 import com.planloom.dayplan.model.entity.DayPlan;
 import com.planloom.dayplan.model.entity.PlanItem;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
+import com.planloom.repetition.model.vo.ReviewRoundVO.RoundPlanItemVO;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.model.entity.Task;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,5 +81,22 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     @Override
     public Long historicalTaskId(long id) {
         return mapper.historicalTaskId(id);
+    }
+
+    @Override
+    public Map<ReviewRoundKey, List<RoundPlanItemVO>> reviewRoundItems(LocalDate date, Set<Long> sequenceIds) {
+        if (sequenceIds.isEmpty()) {
+            return Map.of();
+        }
+        DayPlan plan = mapper.plan(date.toString());
+        if (plan == null) {
+            return Map.of();
+        }
+        return mapper.reviewRoundItems(plan.getId(), plan.getCurrentVersionNo(), sequenceIds.toString()).stream()
+            .collect(Collectors.groupingBy(row -> new ReviewRoundKey(row.sequenceId(), row.round()),
+                Collectors.mapping(row -> new RoundPlanItemVO(Long.toString(row.itemId()),
+                    new TimeRange(Instant.ofEpochMilli(row.startAt()).atOffset(ZoneOffset.UTC),
+                        Instant.ofEpochMilli(row.endAt()).atOffset(ZoneOffset.UTC))),
+                    Collectors.toList())));
     }
 }

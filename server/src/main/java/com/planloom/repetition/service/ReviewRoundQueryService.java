@@ -2,6 +2,7 @@ package com.planloom.repetition.service;
 
 import com.planloom.repetition.model.vo.DueReviewRoundListVO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
+import com.planloom.repetition.model.vo.ReviewRoundVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
 import java.time.LocalDate;
 import java.util.Map;
@@ -30,6 +31,25 @@ public interface ReviewRoundQueryService {
      * @return 现存复习轮次及其排程事实
      */
     public Map<ReviewRoundKey, PlanningRoundFacts> planningFacts(Set<ReviewRoundKey> keys, LocalDate date);
+
+    /**
+     * 按日期批量回读执行载体关联的轮次，包含已暂停及历史序列。
+     *
+     * @param keys 序列与轮次的键
+     * @param date 承载记录所属业务日期
+     * @return 按键索引的轮次详情
+     */
+    public Map<ReviewRoundKey, ReviewRoundVO> rounds(Set<ReviewRoundKey> keys, LocalDate date);
+
+    /**
+     * 校验拟关联到计划外活动的轮次。
+     *
+     * @param taskId 承载活动明确关联的原任务
+     * @param key 序列与轮次的键
+     * @param date 活动所属业务日期
+     * @throws com.planloom.common.exception.BusinessException 引用不存在、不匹配或轮次未确定时
+     */
+    public void validateActivityRound(long taskId, ReviewRoundKey key, LocalDate date);
 
     /**
      * 复习轮次的稳定标识。

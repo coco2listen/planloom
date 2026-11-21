@@ -93,6 +93,26 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
         @Param("versionNo") int versionNo);
 
     /**
+     * 读取正式计划指定版本中引用目标序列的计划项。
+     *
+     * @param planId 正式计划标识
+     * @param versionNo 正式计划的有效版本号
+     * @param sequenceIds JSON 数组形式的序列标识
+     * @return 按时段和标识排序的同轮计划项
+     */
+    public List<RoundPlanRow> reviewRoundItems(@Param("planId") long planId, @Param("versionNo") int versionNo,
+        @Param("sequenceIds") String sequenceIds);
+
+    /**
+     * 对应计划版本快照中的复习承载记录。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record RoundPlanRow(long sequenceId, int round, long itemId, long startAt, long endAt) {
+    }
+
+    /**
      * 批量读取草稿修订及操作来源。
      *
      * @param draftIds 待查询的草稿标识列表，不能为空

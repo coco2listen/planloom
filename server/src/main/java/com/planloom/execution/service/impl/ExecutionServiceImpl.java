@@ -58,6 +58,10 @@ import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.execution.model.vo.UnplannedActivityBlockedActionVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.repetition.model.dto.ReviewRefDTO;
+import com.planloom.repetition.model.vo.ReviewRoundVO;
+import com.planloom.repetition.service.ReviewRoundQueryService;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
@@ -141,6 +145,8 @@ public class ExecutionServiceImpl implements ExecutionService {
      * 活动标签标识在字段修订与版本冲突中的字段名。
      */
     private static final String ACTIVITY_TAG_ID_FIELD = "activityTagId";
+    /** 复习关联在活动字段修订及版本冲突中的字段名。 */
+    private static final String REVIEW_FIELD = "review";
     /**
      * 执行时段在审计与幂等记录中的实体类型。
      */
@@ -169,6 +175,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final UnplannedActivityMapper activities;
     private final QuickFeedbackMapper feedback;
     private final TaskQueryService taskQueries;
+    private final ReviewRoundQueryService reviewRounds;
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
@@ -258,9 +265,11 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(UnplannedActivity::getActivityTagId).collect(Collectors.toSet()));
         Map<Long, PlanTaskFacts> linkedTasks = taskQueries.planFacts(records.stream()
             .map(UnplannedActivity::getTaskId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<ReviewRoundKey, ReviewRoundVO> reviewByKey = reviewRounds.rounds(records.stream()
+            .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
         return records.stream()
             .map(activity -> activityView(activity, currentDate, tags.get(activity.getActivityTagId()),
-                byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, mcp))
+                byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, reviewByKey, mcp))
             .toList();
     }
 
@@ -278,12 +287,8 @@ public class ExecutionServiceImpl implements ExecutionService {
             id -> activityView(activity(id, true), today), operation -> {
                 ensureOpen(date, today);
                 Long taskId = linkedTaskId(request.taskId());
-                if (request.review() != null) {
-                    if (taskId == null) {
-                        throw BusinessException.legacyUnprocessableContent(NOT_LINKED_TO_TASK, "标记为复习前需要关联任务");
-                    }
-                    throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "复习标记当前不可用");
-                }
+                ReviewRoundKey review = reviewKey(request.review());
+                validateActivityReview(taskId, review, date);
                 Day day = days.fix(date);
                 Long tag = enabledTag(request.activityTagId());
                 String name = activityName(request.name());
@@ -293,6 +298,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 record.setName(name);
                 record.setActivityTagId(tag);
                 record.setTaskId(taskId);
+                setActivityReview(record, review);
                 record.setNote(request.note());
                 record.setVersion(0L);
                 record.setCreatedAt(now.toEpochMilli());
@@ -302,6 +308,9 @@ public class ExecutionServiceImpl implements ExecutionService {
                 audit.revision(operation, ACTIVITY, record.getId(), 0, ACTIVITY_TAG_ID_FIELD, null, tag.toString());
                 if (taskId != null) {
                     audit.revision(operation, ACTIVITY, record.getId(), 0, "taskId", null, taskId.toString());
+                }
+                if (review != null) {
+                    audit.revision(operation, ACTIVITY, record.getId(), 0, REVIEW_FIELD, null, reviewValue(review));
                 }
                 if (request.note() != null) {
                     audit.revision(operation, ACTIVITY, record.getId(), 0, "note", null, request.note());
@@ -329,8 +338,8 @@ public class ExecutionServiceImpl implements ExecutionService {
             resource -> activityView(activity(resource, true), today), operation -> {
                 UnplannedActivity record = activity(id, false);
                 requireActive(record.getVoidedAt());
-                if (request.review().isPresent() || request.disposition().isPresent()) {
-                    throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "复习标记或处置意愿当前不可用");
+                if (request.disposition().isPresent()) {
+                    throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "处置意愿当前不可用");
                 }
                 ArrayList<Change> changes = new ArrayList<>();
                 String name = record.getName();
@@ -339,6 +348,12 @@ public class ExecutionServiceImpl implements ExecutionService {
                 if (request.taskId().isPresent()) {
                     taskId = linkedTaskId(request.taskId().orElse(null));
                     changes.add(new Change("taskId", text(record.getTaskId()), text(taskId)));
+                }
+                ReviewRoundKey previousReview = reviewKey(record);
+                ReviewRoundKey review = previousReview;
+                if (request.review().isPresent()) {
+                    review = reviewKey(request.review().orElse(null));
+                    changes.add(new Change(REVIEW_FIELD, reviewValue(previousReview), reviewValue(review)));
                 }
                 List<Change> feedbackChanges = executionChanges(record.getEstimatedProgress(),
                     record.getExecutionPosition(), record.getIssue(),
@@ -363,10 +378,14 @@ public class ExecutionServiceImpl implements ExecutionService {
                     throw invalid("name", "至少提交一个可修改字段");
                 }
                 checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, changes);
+                if (!Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId)) {
+                    validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
+                }
                 if (changes.stream().anyMatch(Change::changed)) {
                     record.setName(name);
                     record.setActivityTagId(tag);
                     record.setTaskId(taskId);
+                    setActivityReview(record, review);
                     record.setEstimatedProgress(request.estimatedProgress().orElse(record.getEstimatedProgress()));
                     record.setExecutionPosition(request.executionPosition().orElse(record.getExecutionPosition()));
                     record.setIssue(request.issue().orElse(record.getIssue()));
@@ -694,6 +713,42 @@ public class ExecutionServiceImpl implements ExecutionService {
             changes.add(new Change("issue", currentIssue, issue.orElse(null)));
         }
         return changes;
+    }
+
+    private static ReviewRoundKey reviewKey(ReviewRefDTO input) {
+        if (input == null) {
+            return null;
+        }
+        try {
+            return new ReviewRoundKey(Long.parseLong(input.reviewSequenceId()), input.round());
+        } catch (NumberFormatException invalidId) {
+            throw BusinessException.legacyUnprocessableContent(REFERENCE_INVALID, "复习序列标识无效");
+        }
+    }
+
+    private static ReviewRoundKey reviewKey(UnplannedActivity record) {
+        return record.getReviewSequenceId() == null ? null
+            : new ReviewRoundKey(record.getReviewSequenceId(), record.getReviewRound());
+    }
+
+    private static String reviewValue(ReviewRoundKey key) {
+        return key == null ? null : key.sequenceId() + ":" + key.round();
+    }
+
+    private void validateActivityReview(Long taskId, ReviewRoundKey key, LocalDate date) {
+        if (key == null) {
+            return;
+        }
+        if (taskId == null) {
+            throw BusinessException.legacyUnprocessableContent(NOT_LINKED_TO_TASK, "标记为复习前需要关联任务");
+        }
+        reviewRounds.validateActivityRound(taskId, key, date);
+    }
+
+    private static void setActivityReview(UnplannedActivity record, ReviewRoundKey review) {
+        record.setIsReview(review != null);
+        record.setReviewSequenceId(review == null ? null : review.sequenceId());
+        record.setReviewRound(review == null ? null : review.round());
     }
 
     private Long linkedTaskId(String value) {
@@ -1161,13 +1216,18 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today) {
+        ReviewRoundKey key = reviewKey(activity);
+        Map<ReviewRoundKey, ReviewRoundVO> reviewByKey = key == null ? Map.of()
+            : reviewRounds.rounds(Set.of(key), LocalDate.parse(activity.getBusinessDate()));
         return activityView(activity, today, schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
-            activity.getTaskId() == null ? Map.of() : taskQueries.planFacts(Set.of(activity.getTaskId())), false);
+            activity.getTaskId() == null ? Map.of() : taskQueries.planFacts(Set.of(activity.getTaskId())),
+            reviewByKey, false);
     }
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today,
-        ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks, boolean mcp) {
+        ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks,
+        Map<ReviewRoundKey, ReviewRoundVO> reviewByKey, boolean mcp) {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         boolean voided = activity.getVoidedAt() != null;
         String id = Long.toString(activity.getId());
@@ -1196,10 +1256,12 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         TaskRefVO task = linked == null ? null
             : new TaskRefVO(text(activity.getTaskId()), linked.name(), linked.goalPath());
+        ReviewRoundKey review = reviewKey(activity);
         return new UnplannedActivityVO(tag, actualSeconds(records),
             mcp ? List.of() : allowed, mcp ? List.of() : blocked, date,
             activity.getEstimatedProgress(), activity.getExecutionPosition(), activity.getIssue(), activity.getName(),
             noteView(activity.getNote(), activity.getNoteVoidedAt()),
+            review == null ? null : reviewByKey.get(review),
             records.stream().map(segment -> segmentView(segment, activity.getName())).toList(), task, id,
             activity.getVersion(), voided);
     }

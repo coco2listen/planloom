@@ -83,6 +83,16 @@
         ) WHERE position = 1
     </select>
 
+    <select id="reviewRoundItems" resultType="com.planloom.dayplan.mapper.DayPlanMapper$RoundPlanRow">
+        SELECT i.review_sequence_id AS sequence_id, i.review_round AS round, i.plan_item_id AS item_id,
+               i.start_at, i.end_at
+        FROM plan_version v
+        JOIN plan_version_item i ON i.plan_version_id = v.id
+        WHERE v.day_plan_id = #{planId} AND v.version_no = #{versionNo}
+          AND i.review_sequence_id IN (SELECT value FROM json_each(#{sequenceIds}))
+        ORDER BY i.start_at, i.plan_item_id
+    </select>
+
     <select id="historicalTaskId" resultType="java.lang.Long">
         SELECT i.task_id
         FROM plan_version_item i
