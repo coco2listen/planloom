@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { historyDaySchema, writeHistory } from './seed-history.ts'
 
 const stepSchema = z.strictObject({
   at: z.iso.datetime().optional(),
@@ -17,6 +18,12 @@ const stepSchema = z.strictObject({
 const worldSchema = z.strictObject({
   schemaVersion: z.literal('1'),
   steps: z.array(stepSchema),
+  history: z.strictObject({
+    days: z.array(historyDaySchema),
+    taskId: z.string(),
+    activityTagId: z.string(),
+  }).optional(),
+  afterHistory: z.array(stepSchema).default([]),
   observe: z.record(z.string(), z.string()),
   project: z.record(z.string(), z.string()),
   // 初始化默认对象在没有写入结果时从读取列表获得稳定标识。
@@ -32,7 +39,9 @@ function locate(source: unknown, pointer: string): unknown {
     const key = rawKey.replaceAll('~1', '/').replaceAll('~0', '~')
     if (Array.isArray(node) && key.startsWith('@')) {
       const [field, value] = key.slice(1).split('=')
-      const matches = node.filter(row => row && typeof row === 'object' && String(row[field]) === value)
+      const matches = node.filter(row => {
+        try { return String(locate(row, '/' + field.split('.').join('/'))) === value } catch { return false }
+      })
       if (matches.length === 1) return matches[0]
     }
     if (typeof node !== 'object' || node === null || !Object.hasOwn(node, key)) {
@@ -45,6 +54,11 @@ function locate(source: unknown, pointer: string): unknown {
 
 function lookup(state: State, expression: string) {
   const [step, ...pointer] = expression.split('/')
+  if (step === 'id') {
+    const reference = pointer.join('/')
+    for (const [id, label] of state.ids) if (label === reference) return id
+    throw new Error('种子尚未保存稳定 ID ' + reference)
+  }
   if (!state.results.has(step)) throw new Error('种子尚未保存结果 ' + step)
   return locate(state.results.get(step), pointer.length === 0 ? '' : '/' + pointer.join('/'))
 }
@@ -100,7 +114,7 @@ async function observe(instance: IsolatedInstance, world: World, state: State) {
     }
   }
   const replaceIds = (_: string, value: unknown) => typeof value === 'string' ? state.ids.get(value) ?? value : value
-  const projected = Object.fromEntries(Object.entries(world.project).map(([key, pointer]) => [key, locate(results, pointer)]))
+  const projected = Object.fromEntries(Object.entries(world.project).map(([key, pointer]) => [key, locate(results, String(resolveValue(state, pointer)))]))
   return JSON.parse(JSON.stringify(projected, replaceIds)) as unknown
 }
 
@@ -112,7 +126,7 @@ export async function buildWorld(options: {
   const world = worldSchema.parse(parse(source.toString('utf8'), { merge: true }))
   const hash = createHash('sha256')
   const inputs = [source, await readFile(options.jar), reference,
-    await readFile(new URL(import.meta.url)), await readFile(new URL('./instance.ts', import.meta.url)),
+    await readFile(new URL(import.meta.url)), await readFile(new URL('./instance.ts', import.meta.url)), await readFile(new URL('./seed-history.ts', import.meta.url)),
     JSON.stringify({ schema: world.schemaVersion, setupTime, anchorTime, zone: 'Asia/Shanghai', boundary: '04:00' })]
   for (const input of inputs) hash.update(createHash('sha256').update(input).digest())
   const fingerprint = hash.digest('hex')
@@ -129,6 +143,11 @@ export async function buildWorld(options: {
       await instance.start(options.jar)
       await instance.initialize()
       const state = await applySteps(instance, world.steps)
+      if (world.history) {
+        await writeHistory(instance, world.history.days, String(resolveValue(state, world.history.taskId)),
+          String(resolveValue(state, world.history.activityTagId)));
+      }
+      await applySteps(instance, world.afterHistory, state)
       await instance.setClock(anchorTime)
       const actual = await observe(instance, world, state)
       const projection = options.log + '.projection.json'
@@ -156,4 +175,13 @@ export async function buildWorld(options: {
     }
   })
   return { template, disposition: 'built', fingerprint }
+}
+
+export async function copyWorld(instance: IsolatedInstance, template: string, instant = anchorTime) {
+  const ids = z.array(z.tuple([z.string(), z.string()])).parse(
+    JSON.parse(await readFile(join(dirname(template), 'ids.json'), 'utf8')),
+  )
+  await instance.prepare(instant, true)
+  await cp(template, join(instance.workspace, 'planloom.db'), { errorOnExist: true, force: false })
+  return { ids: new Map(ids), results: new Map<string, unknown>() }
 }
