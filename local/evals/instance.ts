@@ -1,0 +1,208 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, open, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { isAbsolute, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+
+export const setupTime = '2026-03-01T13:30:00Z'
+export const anchorTime = '2026-03-18T13:30:00Z'
+export const midnightTime = '2026-03-18T17:30:00Z'
+
+type Health = { service: 'planloom'; pid: number; status: 'UP' | 'DEGRADED'; initialized: boolean }
+type PlanningSpace = { name: string; location: { path: string }; database: { path: string } }
+type ApiResponse<T> = { status: number; body: T }
+
+export async function isolatedRoot<T>(use: (root: string) => Promise<T>): Promise<T> {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'planloom-s4-'))
+  try {
+    return await use(root)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function freePort() {
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  await new Promise<void>((done, fail) => server.close(error => error ? fail(error) : done()))
+  if (!address || typeof address === 'string') throw new Error('无法分配环回端口')
+  return address.port
+}
+
+export class IsolatedInstance {
+  readonly home: string
+  readonly app: string
+  readonly workspace: string
+  readonly log: string
+  readonly env: NodeJS.ProcessEnv
+  readonly name = 'Planloom S4'
+  #url = ''
+  #child?: ChildProcess
+  #initialized = false
+
+  constructor(root: string, log: string) {
+    this.home = join(root, 'home')
+    this.app = join(root, 'app')
+    this.workspace = join(root, 'workspace')
+    this.log = log
+    this.env = {
+      HOME: this.home,
+      CODEX_HOME: join(root, 'codex'),
+      PLANLOOM_HOME: this.app,
+      PATH: process.env.PATH,
+      LANG: 'en_US.UTF-8',
+      TMPDIR: join(root, 'tmp'),
+    }
+  }
+
+  async prepare(instant: string, initialized = false) {
+    for (const path of [this.home, this.app, this.workspace, this.env.CODEX_HOME!, this.env.TMPDIR!]) {
+      await mkdir(path, { mode: 0o700 })
+    }
+    await this.setClock(instant)
+    this.#initialized = initialized
+  }
+
+  async setClock(instant: string) {
+    const path = join(this.app, 'test-clock.json')
+    const next = path + '.next'
+    await writeFile(next, JSON.stringify({ mode: 'FIXED', instant }), { mode: 0o600 })
+    await rename(next, path)
+  }
+
+  async start(jar: string) {
+    if (this.#child) throw new Error('隔离服务已经启动')
+    const port = await freePort()
+    this.#url = 'http://127.0.0.1:' + port
+    await writeFile(join(this.app, 'config.json'), JSON.stringify({
+      port,
+      ...(this.#initialized ? { workspace: this.workspace, name: this.name } : {}),
+    }), { mode: 0o600 })
+
+    const log = await open(this.log, 'a', 0o600)
+    try {
+      const java = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/java') : 'java'
+      this.#child = spawn(java, [
+        '--enable-native-access=ALL-UNNAMED',
+        '-Duser.home=' + this.home,
+        '-Duser.timezone=Asia/Shanghai',
+        '-jar', await realpath(jar), '--spring.profiles.active=test',
+      ], { env: this.env, cwd: this.home, stdio: ['ignore', log.fd, log.fd] })
+      await once(this.#child, 'spawn')
+    } finally {
+      await log.close()
+    }
+    const deadline = Date.now() + 45_000
+    while (Date.now() < deadline) {
+      const health = await this.health().catch(() => undefined)
+      if (health) {
+        if (health.service !== 'planloom' || health.pid !== this.#child.pid ||
+          health.initialized !== this.#initialized || health.status !== 'UP') {
+          throw new Error('服务健康状态或进程身份与本次隔离实例不符')
+        }
+        if (this.#initialized) await this.verifyWorkspace()
+        return
+      }
+      if (this.#child.exitCode !== null || this.#child.signalCode !== null) break
+      await delay(100)
+    }
+    throw new Error('隔离服务未通过健康检查，日志在 ' + this.log)
+  }
+
+  async stop() {
+    const child = this.#child
+    if (!child) return
+    this.#child = undefined
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) return
+    const exited = once(child, 'exit')
+    child.kill('SIGTERM')
+    if (!await Promise.race([exited.then(() => true), delay(15_000, false, { ref: false })])) {
+      child.kill('SIGKILL')
+      await exited
+      throw new Error('隔离服务未正常停服，不能用来生成模板')
+    }
+  }
+
+  async initialize() {
+    await this.data('/api/setup', {
+      method: 'POST',
+      body: { boundaryTime: '04:00', name: this.name, location: this.workspace, zoneId: 'Asia/Shanghai' },
+    })
+    const deadline = Date.now() + 30_000
+    while (Date.now() < deadline) {
+      const setup = await this.data<{ status: string; failure?: unknown }>('/api/setup')
+      if (setup.status === 'COMPLETED') {
+        await this.verifyWorkspace()
+        this.#initialized = true
+        return
+      }
+      if (setup.status !== 'IN_PROGRESS') throw new Error('初始化失败 ' + JSON.stringify(setup.failure ?? setup.status))
+      await delay(100)
+    }
+    throw new Error('初始化超时')
+  }
+
+  async health() {
+    return this.data<Health>('/api/health')
+  }
+
+  async verifyWorkspace() {
+    const space = await this.data<PlanningSpace>('/api/planning-space')
+    if (space.name !== this.name || space.location.path !== this.workspace ||
+      space.database.path !== join(this.workspace, 'planloom.db')) {
+      throw new Error('服务返回的规划空间与本次隔离实例不符')
+    }
+    return space
+  }
+
+  async token() {
+    return (await readFile(join(this.app, 'mcp-token'), 'utf8')).trim()
+  }
+
+  async request<T = unknown>(path: string, options: {
+    method?: string; body?: unknown; channel?: 'WEB' | 'MCP'; idempotencyKey?: string
+  } = {}): Promise<ApiResponse<T>> {
+    if (!this.#url || !path.startsWith('/api/')) throw new Error('需要隔离服务的 API 路径')
+    const { method = 'GET', body, channel = 'WEB', idempotencyKey } = options
+    const headers: Record<string, string> = {}
+    if (channel === 'MCP') {
+      headers.Authorization = 'Bearer ' + await this.token()
+    } else {
+      headers.Origin = this.#url
+      headers['Sec-Fetch-Site'] = 'same-origin'
+      if (method !== 'GET') {
+        const response = await fetch(this.#url + '/api/setup', { headers, signal: AbortSignal.timeout(5000) })
+        const token = response.headers.getSetCookie().find(value => value.startsWith('XSRF-TOKEN='))?.split(';')[0]
+        if (!token) throw new Error('隔离服务没有签发 CSRF Cookie')
+        headers.Cookie = token
+        headers['X-XSRF-TOKEN'] = decodeURIComponent(token.slice('XSRF-TOKEN='.length))
+        await response.body?.cancel()
+      }
+    }
+    if (method !== 'GET') headers['Idempotency-Key'] = idempotencyKey ?? randomUUID()
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const response = await fetch(this.#url + path, {
+      method, headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+      redirect: 'error',
+    })
+    return { status: response.status, body: await response.json() as T }
+  }
+
+  async data<T = unknown>(path: string, options?: Parameters<IsolatedInstance['request']>[1]): Promise<T> {
+    const { status, body } = await this.request<{ data: T; code: string; detail?: string }>(path, options)
+    if (status >= 300) throw new Error(`${path} HTTP ${status} ${body.code} ${body.detail ?? ''}`)
+    return body.data
+  }
+}
+
+export function absoluteSetting(name: string, fallback?: string): string {
+  const value = process.env[name] ?? fallback
+  if (!value || !isAbsolute(value)) throw new Error(name + ' 必须指向绝对路径')
+  return value
+}
