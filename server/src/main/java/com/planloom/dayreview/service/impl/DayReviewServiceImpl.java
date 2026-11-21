@@ -67,12 +67,15 @@ public class DayReviewServiceImpl implements DayReviewService {
 
     @Override
     public DayReviewVO review(LocalDate date, boolean mcp) {
-        return review(date, mcp, clock.instant());
+        return aggregate(date, mcp, plans.readForReview(date, mcp, clock.instant()));
     }
 
     @Override
-    public DayReviewVO review(LocalDate date, boolean mcp, Instant now) {
-        DayPlanVO plan = plans.readForReview(date, mcp, now);
+    public DayReviewVO forSnapshot(LocalDate date, Instant now) {
+        return aggregate(date, false, plans.readForSnapshot(date, now));
+    }
+
+    private DayReviewVO aggregate(LocalDate date, boolean mcp, DayPlanVO plan) {
         Stream<ExecutionSegmentVO> planned = plan.items().stream()
             .flatMap(item -> item.execution().segments().stream()).filter(segment -> !segment.voided());
         Stream<ExecutionSegmentVO> unplanned =

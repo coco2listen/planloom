@@ -26,11 +26,10 @@ public interface DayReviewService {
      * 在一次跨业务日期读取中复用调用方采样的时刻。
      *
      * @param date 业务日期
-     * @param mcp 是否为 MCP 请求
      * @param now 本次读取的业务时刻
      * @return 复盘聚合数据
      */
-    public DayReviewVO review(LocalDate date, boolean mcp, Instant now);
+    public DayReviewVO forSnapshot(LocalDate date, Instant now);
 
     /**
      * 记录业务日期的首次复盘确认及幂等结果。

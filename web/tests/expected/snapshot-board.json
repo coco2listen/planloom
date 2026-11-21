@@ -1,0 +1,37 @@
+{
+  "settings": [
+    "HTML 只读快照\n快照状态\n尚未生成\n手动生成\n生成位置\n~/workspace/snapshot/planloom-snapshot.html\n复制\n快照内容\n包含备注与反馈\n\n快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。",
+    "HTML 只读快照\n快照状态\n已生成\n11月18日 22:41\n手动生成\n快照文件\n~/workspace/snapshot/planloom-snapshot.html\n复制\n快照内容\n包含备注与反馈\n生成记录\n查看详情\n\n快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。"
+  ],
+  "dates": [
+    "#day-2026-11-12",
+    "#day-2026-11-13",
+    "#day-2026-11-14",
+    "#day-2026-11-15",
+    "#day-2026-11-16",
+    "#day-2026-11-17",
+    "#day-2026-11-18",
+    "#day-2026-11-19"
+  ],
+  "firstDay": "11月12日\n星期四\n已发布 · 第 2 版\n复盘 · 已确认\n11月13日 03:40\n08:30–09:20\n50 分钟\nMySQL 索引原理\nJava 后端\n备注：先看了 B+ 树页结构，覆盖索引留到下一轮\n已完成\n实际 50 分钟 · 进度 100%\n09:30–11:00\n1 小时 30 分\n实现订单接口\nJava 后端\n反馈：位置「公司工位」；问题「取消订单的幂等键还没想清楚」\n已完成\n实际 1 小时 25 分 · 进度 90%\n11:10–12:00\n50 分钟\n刷 MySQL 面试题\nJava 后端\n备注：只做完 12 道，锁相关的题目留到明天\n反馈：快捷反馈「时间不够」\n未完成\n实际 45 分钟 · 进度 40%\n23:30–次日 00:15\n45 分钟\n整理面试笔记\nJava 后端\n备注：把索引与事务的要点合并成一页\n已完成\n实际 45 分钟 · 进度 60%\n计划外活动\n12:40–13:10\n30 分钟\n排查本地 MySQL 连接问题\n实践 · 关联任务：实现订单接口\n备注：连接池参数与文档不一致",
+  "futurePlan": 1,
+  "privateFields": [],
+  "layouts": [
+    {
+      "width": 1440,
+      "withinTolerance": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "settingsOverflow": 0,
+      "snapshotOverflow": 0
+    },
+    {
+      "width": 1366,
+      "withinTolerance": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true,
+      "settingsOverflow": 0,
+      "snapshotOverflow": 0
+    }
+  ]
+}
