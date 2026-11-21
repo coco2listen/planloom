@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type APIResponse } from '@playwright/test'
 import type { TaskList } from '../src/features/task/types/task'
@@ -59,6 +60,7 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
   const refs = new Map(routeData.idMappings.map(item => [item.clientRef, item.id]))
   const databaseGoal = await data<Created>(await post('goals', 'create-db', { name: '数据库专项' }))
   const second = databaseGoal.goal.goal.goalId
+  const repeatedGoal = await data<Created>(await post('goals', 'create-db', { name: '数据库专项', tasks: [] }))
   const goalTask = await post('tasks', 'existing-attribution', {
     name: 'Java 共享任务', activityTagId, priority: 'HIGH', dueDate: '2026-11-21',
     dependencies: [{ dependsOnTaskId: refs.get('prerequisite') }],
@@ -111,7 +113,11 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
     db.exec(`UPDATE task SET status = 'PAUSED' WHERE name = '暂缓整理';
       UPDATE task SET status = 'CANCELLED' WHERE name IN ('可见的取消', '归档的取消');
       UPDATE task SET archived_at = updated_at WHERE name = '归档的取消';`)
+    const legacyShape = ['createGoal', null, { name: '数据库专项', phases: [], milestones: [] }]
+    const legacyFingerprint = createHash('sha256').update(JSON.stringify(legacyShape)).digest('hex')
+    const saved = db.prepare("SELECT request_fingerprint FROM idempotency_record WHERE idempotency_key = 'create-db'").get()
     history = {
+      existingGoalIdempotency: [saved?.request_fingerprint === legacyFingerprint, repeatedGoal.goal.goal.goalId === second],
       periods: db.prepare(`SELECT t.name AS task, g.name AS goal, p.valid_from_at = t.created_at AS fromCreation,
         p.valid_to_at IS NULL AS open FROM task_goal_period p
         JOIN task t ON t.id = p.task_id JOIN goal g ON g.id = p.goal_id ORDER BY t.name, g.name`).all(),

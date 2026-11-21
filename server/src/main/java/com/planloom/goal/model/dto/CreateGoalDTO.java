@@ -1,5 +1,6 @@
 package com.planloom.goal.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.planloom.goal.model.entity.Goal.Priority;
@@ -30,7 +31,8 @@ public record CreateGoalDTO(
     @JsonSetter(nulls = Nulls.FAIL) Priority priority,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalPhaseDTO> phases,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalMilestoneDTO> milestones,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalTaskDTO> tasks) {
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonSetter(nulls = Nulls.FAIL) List<
+        @NotNull @Valid CreateGoalTaskDTO> tasks) {
     public CreateGoalDTO {
         phases = phases == null ? List.of() : phases;
         milestones = milestones == null ? List.of() : milestones;

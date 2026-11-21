@@ -21,6 +21,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [fields, setFields] = useState<Fields>({});
   const [error, setError] = useState<unknown>();
   const writing = useRef(false);
@@ -29,6 +30,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
   function close(next: boolean) {
     if (writing.current) return;
     if (next) {
+      setDirty(false);
       setFields({});
       setError(undefined);
       idempotency.clear();
@@ -82,7 +84,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
     <DialogContent className="task-create-dialog" showCloseButton={false}>
       <DialogTitle>新建独立任务</DialogTitle>
       <DialogDescription className="muted">独立任务不归属任何目标。归属目标、子任务与依赖由 Goal Planning 对话维护。</DialogDescription>
-      <form onSubmit={event => void submit(event)}>
+      <form onSubmit={event => void submit(event)} onChange={() => setDirty(true)}>
         <fieldset disabled={pending}>
           <label className="task-form-wide">名称（必填）
             <Input name="name" required maxLength={200} placeholder="输入任务名称" aria-invalid={!!fields.name} />
@@ -106,6 +108,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
         {Object.entries(fields).filter(([field]) => field !== 'name' && field !== 'estimatedMinutes')
           .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
         <footer>
+          {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
           <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>取消</Button>
           <Button type="submit" disabled={pending}>{pending ? '新建中…' : '新建'}</Button>
         </footer>

@@ -154,6 +154,10 @@
     ]
   ],
   "history": {
+    "existingGoalIdempotency": [
+      true,
+      true
+    ],
     "periods": [
       {
         "task": "Java 共享任务",

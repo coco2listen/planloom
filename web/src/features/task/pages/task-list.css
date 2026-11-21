@@ -77,9 +77,10 @@
   border-radius: var(--radius-md);
   background: var(--color-card);
 }
-.task-create-dialog small { color: var(--color-warning); }
+.task-create-dialog small[role="alert"] { color: var(--color-warning); }
 .task-form-wide { grid-column: 1 / -1; }
-.task-create-dialog footer { display: flex; justify-content: end; gap: 8px; margin-top: 16px; }
+.task-create-dialog footer { display: flex; justify-content: end; align-items: center; gap: 8px; margin-top: 16px; }
+.task-create-dialog footer small { margin-inline-end: auto; }
 .task-toast {
   position: fixed;
   right: 24px;
