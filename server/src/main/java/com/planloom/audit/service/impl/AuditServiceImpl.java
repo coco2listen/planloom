@@ -82,7 +82,7 @@ public class AuditServiceImpl implements AuditService {
             saved.getResourceType(),
             saved.getResourceId(),
             saved.getOperationId());
-        return new Replay<>(saved.getHttpStatus(), readBack.apply(resource));
+        return new Replay<>(saved.getHttpStatus(), readBack.apply(resource), false);
     }
 
     @Override

@@ -856,7 +856,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         checkPlanFields(plan, id, request.basePlanVersion(), old, changed, false);
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
-        if (!old.equals(changed)) {
+        boolean applied = !old.equals(changed);
+        if (applied) {
             advancePlan(
                 plan,
                 items.stream().map(item -> item.planItemId() == id ? changed : item).toList(),
@@ -864,7 +865,8 @@ public class DayPlanServiceImpl implements DayPlanService {
                 now);
             audit.revision(operationId, ITEM, id, plan.getVersion() + 1, "timeRange", range(old), range(changed));
         }
-        return saved(key, operation, false, request, id, 200, ITEM, id, operationId, now, item(id));
+        audit.record(key, operation, false, request, id, 200, ITEM, id, operationId, now);
+        return new Replay<>(200, item(id), applied);
     }
 
     @Override
