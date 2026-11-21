@@ -38,6 +38,7 @@ public final class Problem {
     private QuickFeedbackVO conflictingQuickFeedback;
     private List<FieldError> lockedFields;
     private List<FieldError> routeChangeFields;
+    private List<PreviewRefVO> missingConditions;
     private String goalStatus;
     private String currentStatus;
     private String existingPendingChangeId;

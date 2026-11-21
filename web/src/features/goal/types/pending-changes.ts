@@ -24,7 +24,9 @@ export type GoalPendingChange = PendingChange & (
     previewBasis: string; milestone: Reference; fromDate: string; toDate: string | null; linkedTaskCount: number;
   } }
   | { changeType: 'PHASE_SWITCH'; phaseSwitch: {
-    previewBasis: string; complete: { phase: Reference; missingCount: number }[]; start: Reference[];
+    previewBasis: string;
+    complete: { phase: Reference; missingCount: number; exitConditions: { condition: Reference; valid: boolean }[] }[];
+    start: Reference[];
   } }
   | { changeType: 'ROUTE_CHANGE'; routeChange: {
     previewBasis: string;

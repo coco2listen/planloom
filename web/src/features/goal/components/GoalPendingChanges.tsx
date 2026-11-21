@@ -58,7 +58,12 @@ function GoalPendingChangeImpact({ change }: { change: GoalPendingChange }) {
       const { complete, start } = change.phaseSwitch;
       return <div className="goal-pending-impact">
         {complete.length > 0 && <div><strong>完成阶段</strong><ul>
-          {complete.map(item => <li key={item.phase.id}>{item.phase.name}{item.missingCount > 0 && ' · 缺少 ' + item.missingCount + ' 条成果证明'}</li>)}
+          {complete.map(item => <li key={item.phase.id}>{item.phase.name}
+            {item.exitConditions.some(condition => !condition.valid) && <ul>
+              {item.exitConditions.filter(condition => !condition.valid).map(({ condition }) =>
+                <li key={condition.id}>{condition.name} · 提议时缺少有效证明</li>)}
+            </ul>}
+          </li>)}
         </ul></div>}
         {start.length > 0 && <p><strong>启动阶段</strong> · {start.map(phase => phase.name).join('、')}</p>}
       </div>;

@@ -8,8 +8,9 @@ import { useGoalDetail } from '../api/goals';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
 import { GoalLifecycleActions } from '../components/GoalLifecycleActions';
 import { GoalPendingChanges } from '../components/GoalPendingChanges';
+import { evidenceCount, EvidenceConditions, MilestoneEvidenceActions } from '../components/OutcomeEvidence';
 import {
-  goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type Milestone, type OutcomeCondition, type Phase,
+  goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type Milestone, type Phase,
 } from '../types/goal';
 import { deadlineHint, investment } from './goal-display';
 import { readGoalListView } from './goal-list-state';
@@ -93,6 +94,8 @@ const historyActions: Record<string, string> = {
   PAUSE_GOAL: '暂停目标', RESUME_GOAL: '恢复目标', CANCEL_GOAL: '取消目标',
   ARCHIVE_GOAL: '归档目标', UNARCHIVE_GOAL: '取消归档',
   PAUSE_MILESTONE: '暂停里程碑', RESUME_MILESTONE: '恢复里程碑', CANCEL_MILESTONE: '取消里程碑',
+  ACHIEVE_MILESTONE: '确认里程碑达成', UNDO_MILESTONE_ACHIEVEMENT: '纠正里程碑达成',
+  RECORD_OUTCOME_EVIDENCE: '记录成果证明', WITHDRAW_OUTCOME_EVIDENCE: '撤回成果证明',
   CREATE_MILESTONE: '新增里程碑', UPDATE_MILESTONE: '更新里程碑', UPDATE_MILESTONE_INFO: '更新里程碑',
 };
 
@@ -182,7 +185,7 @@ function Milestones({ goalId, phases, milestones, pending }: { goalId: string; p
           {phases.find(phase => phase.phaseId === milestone.phaseId)?.name ?? '未归入阶段'}
           {milestone.expectedDate && ' · 预计 ' + milestone.expectedDate}
         </small>
-        <small className="muted">成果条件 {milestone.evidenceSummary.withEvidence}/{milestone.evidenceSummary.total} 条已有证明</small>
+        <small className="muted">成果条件 {evidenceCount(milestone.evidenceSummary)}</small>
       </summary>
       <div className="goal-milestone-actions">
         {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
@@ -192,23 +195,12 @@ function Milestones({ goalId, phases, milestones, pending }: { goalId: string; p
           name: milestone.name, version: milestone.version }} allowed={milestone.allowedActions} />
       </div>
       {milestone.description && <p>{milestone.description}</p>}
-      <Conditions conditions={milestone.conditions} />
-      {milestone.evidenceProblem && <p className="goal-overdue">有成果证明已失效</p>}
+      <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} />
+      {milestone.evidenceProblem && <p className="goal-evidence-warning">当前证明存在问题；已达成状态不会自动撤销</p>}
       {milestone.evidenceModifiedAfterAchievement && <p className="muted">证明在达成后有修改</p>}
+      <MilestoneEvidenceActions milestone={milestone} />
     </details>)}
   </section>;
-}
-
-function Conditions({ conditions }: { conditions: OutcomeCondition[] }) {
-  if (conditions.length === 0) return null;
-  return <ul className="goal-conditions">
-    {conditions.map(condition => <li key={condition.conditionId}>
-      <div>{condition.content}</div>
-      <small className="muted">{condition.referencedMilestone ? '里程碑：' + condition.referencedMilestone.name
-        : condition.evidence?.task ? '已完成任务：' + condition.evidence.task.name
-          : condition.evidence?.content || '缺少成果证明'}</small>
-    </li>)}
-  </ul>;
 }
 
 function PhaseDetails({ goalId, phase, phases, milestones }: { goalId: string; phase: Phase; phases: Phase[]; milestones: Milestone[] }) {
@@ -225,7 +217,7 @@ function PhaseDetails({ goalId, phase, phases, milestones }: { goalId: string; p
     <DialogTrigger asChild>
       <button ref={trigger} type="button" className="goal-phase-trigger">
         <span className="goal-node-heading"><strong>{phase.name}</strong><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge></span>
-        <small className="muted">退出条件 {phase.evidenceSummary.withEvidence}/{phase.evidenceSummary.total} 条已有证明</small>
+        <small className="muted">退出条件 {evidenceCount(phase.evidenceSummary)}</small>
         <ChevronRight className="goal-phase-chevron" size={16} aria-hidden="true" />
       </button>
     </DialogTrigger>
@@ -246,7 +238,7 @@ function PhaseDetails({ goalId, phase, phases, milestones }: { goalId: string; p
       <section><h3>后继阶段</h3><p>{next.join('、') || '无'}</p></section>
       <section>
         <h3>退出条件</h3>
-        {phase.exitConditions.length > 0 ? <Conditions conditions={phase.exitConditions} /> : <p className="muted">还没有退出条件</p>}
+        {phase.exitConditions.length > 0 ? <EvidenceConditions conditions={phase.exitConditions} milestones={milestones} /> : <p className="muted">还没有退出条件</p>}
       </section>
       <section>
         <h3>归入本阶段的里程碑</h3>

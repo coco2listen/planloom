@@ -32,7 +32,7 @@
   "phase": {
     "predecessor": "前驱阶段\n\n无",
     "successors": 20,
-    "conditions": "退出条件\n提交基础测验\n里程碑：基础测验",
+    "conditions": "退出条件\n提交基础测验\n里程碑：基础测验 · 缺少达成确认",
     "milestones": "归入本阶段的里程碑\n基础测验\n未达成",
     "focusRestored": true
   },
@@ -63,7 +63,7 @@
         "internalScroll": 0
       },
       {
-        "pageY": 1417,
+        "pageY": 1449,
         "sidebarTop": -783,
         "sidebarBottom": 720,
         "heightClass": "长",
@@ -71,7 +71,7 @@
         "internalScroll": 0
       },
       {
-        "pageY": 1317,
+        "pageY": 1349,
         "sidebarTop": -683,
         "sidebarBottom": 820,
         "heightClass": "长",
@@ -105,7 +105,7 @@
         "internalScroll": 0
       },
       {
-        "pageY": 1285,
+        "pageY": 1317,
         "sidebarTop": -651,
         "sidebarBottom": 852,
         "heightClass": "长",
@@ -113,7 +113,7 @@
         "internalScroll": 0
       },
       {
-        "pageY": 1185,
+        "pageY": 1217,
         "sidebarTop": -551,
         "sidebarBottom": 952,
         "heightClass": "长",

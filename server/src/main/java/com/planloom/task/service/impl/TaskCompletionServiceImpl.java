@@ -11,6 +11,8 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.goal.service.OutcomeEvidenceReadService;
+import com.planloom.goal.service.OutcomeEvidenceReadService.TaskEvidence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.settings.service.BusinessDayService;
@@ -54,6 +56,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
     private final TaskMapper tasks;
     private final TaskQueryService queries;
     private final TaskCompletionParticipant repetition;
+    private final OutcomeEvidenceReadService outcomeEvidence;
     private final BusinessDayService days;
     private final Clock clock;
     private final AuditService audit;
@@ -210,7 +213,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
             .filter(row -> row.status() != ReviewSequenceStatus.VOIDED).findFirst().orElse(null);
         List<Descendant> successors = tasks.related(task.id()).stream().filter(row -> !row.predecessor())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
-        List<PreviewRefVO> evidence = List.of();
+        List<TaskEvidence> evidence = outcomeEvidence.supportedByTask(task.id());
         List<?> sequenceBasis = sequence == null ? List.of() : List.of(sequence.reviewSequenceId(),
             sequence.version(), sequence.rounds().stream().filter(round -> round.passConfirmedAt() != null)
                 .map(round -> List.of(round.round(), round.passBusinessDate(), round.passConfirmedAt())).toList());
@@ -221,7 +224,8 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         int passed = sequence == null ? 0
             : (int)sequence.rounds().stream().filter(round -> round.passConfirmedAt() != null).count();
         TaskCompletionUndoPreviewVO preview = new TaskCompletionUndoPreviewVO(basis, sequenceRef, passed,
-            successors.stream().map(Descendant::task).toList(), evidence);
+            successors.stream().map(Descendant::task).toList(),
+            evidence.stream().map(TaskEvidence::condition).toList());
         return new Undo(preview, sequence == null ? null : Long.valueOf(sequence.reviewSequenceId()));
     }
 

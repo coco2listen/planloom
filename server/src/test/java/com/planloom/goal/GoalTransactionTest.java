@@ -52,6 +52,7 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 /**
@@ -428,6 +429,61 @@ class GoalTransactionTest {
     private MockHttpServletRequestBuilder webPost(String path, String key) throws Exception {
         Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
         return post(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key);
+    }
+
+    @Test
+    void replacingEvidenceRollsBackWithdrawalWhenNewRowFails() throws Exception {
+        JsonNode created = data(send(create("evidence-create", """
+            {"name":"证明回滚","milestones":[{"clientRef":"m","name":"发布","conditions":[{"content":"服务上线"}]}]}
+            """))).path("goal");
+        String goal = GOALS + "/" + created.path("goal").path("goalId").asString();
+        String conditionId = created.path("milestones").path(0).path("conditions").path(0)
+            .path("conditionId").asString();
+        String path = "/api/outcome-conditions/" + conditionId + "/evidence";
+        String currentId = data(send(webPut(path, "evidence-record", """
+            {"baseVersion":0,"content":"原有证明"}
+            """))).path("evidence").path("evidenceId").asString();
+        String replacement = """
+            {"baseVersion":1,"content":"新证明"}
+            """;
+        sqlite("""
+            CREATE TRIGGER abort_replacement_evidence BEFORE INSERT ON outcome_evidence
+            WHEN NEW.outcome_condition_id = %s
+              AND (SELECT withdrawn_at FROM outcome_evidence WHERE id = %s) IS NOT NULL
+            BEGIN SELECT RAISE(ABORT, 'TEST_EVIDENCE_INSERT_FAILURE'); END
+            """.formatted(conditionId, currentId));
+        List<String> order = new ArrayList<>();
+        Sample<MvcResult> failed;
+        try {
+            failed = sql.measure(() -> send(webPut(path, "evidence-replace", replacement)),
+                statement -> statement.startsWith("update outcome_evidence")
+                    || statement.startsWith("insert into outcome_evidence"),
+                statement -> order.add(statement.sql().startsWith("update") ? "撤回" : "写入"));
+        } finally {
+            sqlite("DROP TRIGGER abort_replacement_evidence");
+        }
+        JsonNode kept = data(send(get(goal))).path("milestones").path(0).path("conditions").path(0);
+        MvcResult retried = send(webPut(path, "evidence-replace", replacement));
+        JsonNode changed = data(retried);
+
+        assertThat(String.join("\n",
+            "故障 " + failed.response().getResponse().getStatus() + " " + code(failed.response())
+                + "，一条连接 " + failed.connections() + "，" + order,
+            "读回 " + kept.path("version").asInt() + "，" + kept.path("evidence").path("content").asString()
+                + "，旧证明 " + kept.path("evidence").path("evidenceId").asString().equals(currentId),
+            "原键重试 " + retried.getResponse().getStatus() + "，版本 " + changed.path("version").asInt()
+                + "，证明 " + changed.path("evidence").path("content").asString())
+            + "\n").isEqualTo("""
+                故障 500 INTERNAL_ERROR，一条连接 1，[撤回, 写入]
+                读回 1，原有证明，旧证明 true
+                原键重试 200，版本 2，证明 新证明
+                """);
+    }
+
+    private MockHttpServletRequestBuilder webPut(String path, String key, String body) throws Exception {
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        return put(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private void sqlite(String statement) throws SQLException {
