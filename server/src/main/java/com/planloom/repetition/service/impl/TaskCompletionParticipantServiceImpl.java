@@ -15,6 +15,7 @@ import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -68,7 +69,7 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
     }
 
     @Override
-    public List<ReviewSequenceVO> sequences(long taskId, LocalDate today) {
+    public List<ReviewSequenceVO> sequences(long taskId, LocalDate today, boolean web) {
         List<ReviewSequence> rows = sequences.selectList(Wrappers.<ReviewSequence>query()
             .eq("task_id", taskId).orderByDesc("created_at", "id"));
         if (rows.isEmpty()) {
@@ -77,12 +78,8 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
         Map<Long, List<ReviewPass>> bySequence = passes.selectList(Wrappers.<ReviewPass>query()
             .in("review_sequence_id", rows.stream().map(ReviewSequence::id).toList()).isNull("revoked_at")).stream()
             .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
-        return rows.stream().map(row -> view(row, today, bySequence.getOrDefault(row.id(), List.of()))).toList();
-    }
-
-    private static ReviewSequenceVO view(ReviewSequence row, LocalDate today, List<ReviewPass> facts) {
-        Instant voidedAt = row.status() == ReviewSequenceStatus.VOIDED ? Instant.ofEpochMilli(row.updatedAt()) : null;
-        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.baseBusinessDate(),
-            ReviewSequenceConverter.rounds(row, today, facts), voidedAt, List.of());
+        return rows.stream().sorted(Comparator.comparing(ReviewSequence::status))
+            .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web))
+            .toList();
     }
 }

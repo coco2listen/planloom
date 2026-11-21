@@ -85,8 +85,8 @@ test('目标详情就地审核并显示实际结果，导航在待确认清空�
   await card.getByRole('button', { name: '重新校验', exact: true }).waitFor()
   await page.unroute(firstRevalidate)
 
-  const edit = page.getByRole('button', { name: '编辑里程碑「完成订单服务」' })
-  await edit.click()
+  await page.getByRole('button', { name: '里程碑「完成订单服务」更多操作' }).click()
+  await page.getByRole('menuitem', { name: '编辑名称与说明' }).click()
   await page.getByLabel('说明', { exact: true }).fill('准备压测')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await card.getByText(/可能已失效/).waitFor()
@@ -133,7 +133,7 @@ test('目标详情就地审核并显示实际结果，导航在待确认清空�
   await captureLocal('执行中', 992, 70, 232)
   release()
   await page.locator('.pending-change-toast').waitFor()
-  await page.getByText('项目实践 · 预计 2026-12-15', { exact: true }).waitFor()
+  await page.getByText('项目实践 · 预计 12月15日', { exact: true }).waitFor()
   await badge.waitFor({ state: 'hidden' })
   await capture('确认执行成功-1440', 'goal-detail_变体_确认执行成功', 1440,
     { left: 500, right: 940, top: 60, bottom: 108 })
@@ -142,8 +142,11 @@ test('目标详情就地审核并显示实际结果，导航在待确认清空�
     badge: await badge.allTextContents(), pendingCards: await card.count(),
   }
   const board = Object.fromEntries(pixels.map(({ label, differingPixels }) => [label, differingPixels <= 7_000]))
-  expect(JSON.stringify({ before, stale, rejectForm, inFlight, invalidated, uncertain, failed, success, overflow, board }, null, 2) + '\n')
+  expect(JSON.stringify({ before, stale, rejectForm, inFlight, invalidated, uncertain, failed, success, overflow }, null, 2) + '\n')
     .toMatchSnapshot('pending-change-browser.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(board, null, 2) + '\n').toMatchSnapshot('pending-change-formal.json')
+  }
   await info.attach('审核卡片像素差异', { body: JSON.stringify(pixels), contentType: 'application/json' })
 })
 

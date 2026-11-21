@@ -4,6 +4,7 @@ import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewRoundStateVO;
+import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -21,6 +22,26 @@ import java.util.stream.Collectors;
  */
 public final class ReviewSequenceConverter {
     private ReviewSequenceConverter() {}
+
+    /**
+     * 根据业务日期和有效达标记录组装复习序列。
+     *
+     * @param row 复习序列
+     * @param today 查询所用的业务日期
+     * @param facts 此序列有效的达标记录
+     * @param web 是否返回 Web 专属写操作
+     * @return 渠道可见的序列
+     */
+    public static ReviewSequenceVO view(ReviewSequence row, LocalDate today, List<ReviewPass> facts, boolean web) {
+        Instant voidedAt = row.status() == ReviewSequenceStatus.VOIDED ? Instant.ofEpochMilli(row.updatedAt()) : null;
+        List<String> actions = web ? switch (row.status()) {
+            case ACTIVE -> List.of("PAUSE", "ADJUST_INTERVALS");
+            case PAUSED -> List.of("RESUME", "ADJUST_INTERVALS");
+            case ENDED, VOIDED -> List.of();
+        } : List.of();
+        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.baseBusinessDate(),
+            rounds(row, today, facts), voidedAt, actions);
+    }
 
     /**
      * 从每次达标的业务日期依次推导下一轮到期日。

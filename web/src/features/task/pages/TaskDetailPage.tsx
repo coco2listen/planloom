@@ -12,6 +12,7 @@ import { quickFeedbackLabels, statusLabels } from '../../execution/types/executi
 import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
+import { TaskReviewPanel } from '../../repetition/components/TaskReviewPanel';
 import { transitionTask, useTaskDetail } from '../api/tasks';
 import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
@@ -23,8 +24,6 @@ import {
 import { readTaskListView } from './task-list-state';
 import './task-list.css';
 import './task-detail.css';
-
-const reviewStatuses = { ACTIVE: '进行中', PAUSED: '已暂停', ENDED: '已结束', VOIDED: '已作废' } as const;
 
 const dispositionLabels = { CONTINUE: '继续', DEFER: '延期', PAUSE: '暂停', CANCEL: '取消' } as const;
 
@@ -48,6 +47,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   async function refresh() {
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['tasks'] }),
+      cache.invalidateQueries({ queryKey: ['due-review-rounds'] }),
       cache.invalidateQueries({ queryKey: ['goals'] }),
       cache.invalidateQueries({ queryKey: ['app-shell'] }),
       cache.invalidateQueries({ queryKey: ['pending-changes'] }),
@@ -206,23 +206,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           </div>}
         </section>
         <TaskAttributions data={data} refresh={refresh} />
-        <section className="panel task-detail-section task-review-panel">
-          <h2>复习</h2>
-          <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
-            + (data.review.locked ? '（已锁定）' : '')} /></dl>
-          {!data.review.locked && <small className="muted">{data.review.needsReview
-            ? '确认任务完成后开启复习序列，并锁定「需要复习」。'
-            : '设为「是」后，确认任务完成时开启复习序列。'}</small>}
-          {data.review.sequences.map(sequence => <section className="task-review-sequence" key={sequence.reviewSequenceId}>
-            <h3>复习序列 <span className="task-badge">{reviewStatuses[sequence.status]}</span></h3>
-            <p className="muted">基准：{shortDate(sequence.baseBusinessDate)} 确认完成</p>
-            <ol>{sequence.rounds.map(round => <li key={round.round}>
-              <strong>第 {round.round} 轮</strong> <span>间隔 {round.intervalDays} 天</span>
-              <small className="muted">{round.dueDate ? `到期 ${shortDate(round.dueDate)}` : `上一轮完成后 ${round.intervalDays} 天`}</small>
-              {round.passBusinessDate && <small>{shortDate(round.passBusinessDate)} 达标</small>}
-            </li>)}</ol>
-          </section>)}
-        </section>
+        <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh} />
         <details className="panel task-detail-section task-detail-collapse task-attributes-panel">
           <summary>任务属性与编辑 <ChevronDown size={16} aria-hidden="true" /></summary>
           <TaskEditDialog task={task} section="attributes" refresh={refresh} />

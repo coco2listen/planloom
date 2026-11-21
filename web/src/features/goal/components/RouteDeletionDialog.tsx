@@ -1,5 +1,4 @@
-import { Ellipsis, X } from 'lucide-react';
-import { DropdownMenu } from 'radix-ui';
+import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -8,7 +7,9 @@ import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useRouteDeletion, type DeletionBlocker, type DeletionPreview, type DeletionTarget, type ResidualTextMatch } from '../api/route-deletion';
 
-type Props = { goalId: string; target: DeletionTarget; onDeleted: (target: Pick<DeletionTarget, 'kind' | 'name'>) => void };
+import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
+
+type Props = { menu?: GoalMenuDialog; goalId: string; target: DeletionTarget; onDeleted: (target: Pick<DeletionTarget, 'kind' | 'name'>) => void };
 
 const blockerLabels: Record<DeletionBlocker['kind'], string> = {
   TASK_ATTRIBUTIONS: '任务归属', OUTCOME_EVIDENCE: '成果证明', PHASE_SWITCH_HISTORY: '阶段切换',
@@ -37,13 +38,11 @@ function residueLabel(match: ResidualTextMatch) {
   return (residueEntities[match.entityType] ?? match.entityType) + ' · ' + (residueFields[key] ?? key) + suffix;
 }
 
-export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
+export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) {
   const api = useRouteDeletion(goalId);
   const idempotency = useIdempotencyKey();
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
-  const openingFromMenu = useRef(false);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -79,6 +78,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
       setOutdated(false);
       void prepare();
     } else {
+      menu?.close();
       loading.current?.abort();
       idempotency.clear();
     }
@@ -94,6 +94,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
       await api.remove(target, version, basis, idempotency.headers({ version, basis }).headers);
       deleted.current = true;
       setOpen(false);
+      menu?.close();
       idempotency.clear();
     } catch (failure) {
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(failure.problem.code)) {
@@ -107,30 +108,13 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
     }
   }
 
+  useGoalMenuDialog(menu, () => toggle(true));
   return <Dialog open={open} onOpenChange={toggle}>
-    {target.kind === 'phase' ? <DialogTrigger asChild>
+    {!menu && <DialogTrigger asChild>
       <Button type="button" variant="ghost" className="goal-delete-trigger" aria-label={'永久删除阶段「' + target.name + '」'}>
         永久删除
       </Button>
-    </DialogTrigger> : <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>
-        <Button ref={menuTrigger} type="button" variant="ghost" size="icon-sm" aria-label={'里程碑「' + target.name + '」更多操作'}>
-          <Ellipsis size={16} aria-hidden />
-        </Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="panel goal-milestone-menu" align="end" sideOffset={4}
-          onCloseAutoFocus={event => {
-            if (openingFromMenu.current) event.preventDefault();
-            openingFromMenu.current = false;
-          }}>
-          <DropdownMenu.Item className="goal-delete-trigger" onSelect={() => {
-            openingFromMenu.current = true;
-            toggle(true);
-          }}>永久删除</DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>}
+    </DialogTrigger>}
     <DialogContent className={'goal-deletion-dialog' + (blocked ? ' goal-deletion-blocked' : '')} showCloseButton={false}
       onOpenAutoFocus={event => {
         event.preventDefault();
@@ -141,9 +125,9 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
           event.preventDefault();
           onDeleted({ kind: target.kind, name });
           api.reload();
-        } else if (menuTrigger.current) {
+        } else if (menu) {
           event.preventDefault();
-          menuTrigger.current.focus({ preventScroll: true });
+          menu.trigger.current?.focus({ preventScroll: true });
         }
       }}>
       <DialogClose className="list-plain-button goal-deletion-close" aria-label="关闭" disabled={sending}>

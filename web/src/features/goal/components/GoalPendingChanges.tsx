@@ -61,7 +61,7 @@ function GoalPendingChangeImpact({ change, phases, milestones }: {
             <span className="goal-pending-after">变更后 <b>{toDate ? dateLabel(toDate) : '清空预计日期'}</b></span>
           </div>
         </div>
-        <p className="muted">关联影响：关联任务 {linkedTaskCount} 个</p>
+        <p className="muted">关联影响：关联任务 {linkedTaskCount} 个，不改变任务状态和已有计划</p>
       </>;
     }
     case 'PHASE_SWITCH': {

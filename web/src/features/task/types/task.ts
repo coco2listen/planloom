@@ -1,3 +1,4 @@
+import type { ReviewSequence } from '../../repetition/types/repetition';
 import type { TaskAttributionProposal } from './attribution-correction';
 import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
 import type { TimeRange } from '../../../types/business-time';
@@ -190,18 +191,4 @@ export interface TaskCompletionResult {
   completedBusinessDate: string;
   reviewSequenceStarted: boolean;
   reviewSequenceId: string | null;
-}
-
-interface ReviewSequence {
-  reviewSequenceId: string;
-  status: 'ACTIVE' | 'PAUSED' | 'ENDED' | 'VOIDED';
-  baseBusinessDate: string;
-  voidedAt: string | null;
-  rounds: {
-    round: number;
-    intervalDays: number;
-    dueDate: string | null;
-    passBusinessDate: string | null;
-    passConfirmedAt: string | null;
-  }[];
 }

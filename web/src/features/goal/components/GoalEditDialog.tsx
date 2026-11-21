@@ -8,6 +8,7 @@ import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import type { Problem } from '../../../types/api';
 import { useSaveGoalEdit, type GoalEditTarget } from '../api/goals';
+import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
 import { priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
 
 const labels = {
@@ -30,6 +31,7 @@ type Props = {
   goalId: string;
   title: string;
   triggerText: string;
+  menu?: GoalMenuDialog;
   onSaved?: (impact: GoalImpact | undefined, changed: Field[]) => void;
 };
 
@@ -64,7 +66,7 @@ function fieldValue(value: unknown): string {
   return '';
 }
 
-export function GoalEditDialog({ target, data, goalId, title, triggerText, onSaved }: Props) {
+export function GoalEditDialog({ target, data, goalId, title, triggerText, onSaved, menu }: Props) {
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [baseline, setBaseline] = useState<Draft>(() => initialValues(data));
@@ -96,6 +98,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
     if (writing.current) return;
     if (next && changed.length === 0 && !conflict) reset();
     setOpen(next);
+    if (!next) menu?.close();
   }
 
   function resolve(field: Field, current: string, keepMine: boolean) {
@@ -109,7 +112,10 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
     else {
       setBaseVersion(conflict.currentVersion);
       setConflict(undefined);
-      if (fields.every(field => nextBaseline[field] === nextDraft[field])) setOpen(false);
+      if (fields.every(field => nextBaseline[field] === nextDraft[field])) {
+        setOpen(false);
+        menu?.close();
+      }
     }
   }
 
@@ -127,6 +133,7 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
       setRetryFields(undefined);
       setBaseline(draft);
       setOpen(false);
+      menu?.close();
       idempotency.clear();
     } catch (cause) {
       if (cause instanceof ProblemError && cause.problem.code === 'VERSION_CONFLICT' && cause.problem.versionConflict?.fields.length) {
@@ -143,12 +150,13 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
     }
   }
 
+  useGoalMenuDialog(menu, () => changeOpen(true));
   return <Dialog open={open} onOpenChange={changeOpen}>
-    <DialogTrigger asChild><Button ref={trigger} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>
+    {!menu && <DialogTrigger asChild><Button ref={trigger} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>}
     <DialogContent className="goal-edit-dialog" aria-describedby={undefined} showCloseButton={false}
       onCloseAutoFocus={event => {
         event.preventDefault();
-        trigger.current?.focus({ preventScroll: true });
+        (menu?.trigger ?? trigger).current?.focus({ preventScroll: true });
       }}>
       <DialogTitle>{title}</DialogTitle>
       <form className="goal-edit-form" onSubmit={event => void submit(event)} aria-busy={pending}>

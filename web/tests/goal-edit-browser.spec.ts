@@ -18,6 +18,7 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   const detailUrl = service.url + '/goals/' + id
   const api = service.url + '/api/goals/' + id
   await page.goto(detailUrl)
+  await page.getByRole('button', { name: '查看全部属性' }).click()
   const goalEdit = page.getByRole('button', { name: '编辑目标属性' })
   await goalEdit.click()
   const goalDialog = page.getByRole('dialog', { name: '编辑目标属性' })
@@ -67,8 +68,9 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   releaseWrite()
   await goalDialog.waitFor({ state: 'hidden' })
 
-  const milestone = page.getByRole('button', { name: '编辑里程碑「模拟演讲」' })
+  const milestone = page.getByRole('button', { name: '里程碑「模拟演讲」更多操作' })
   await milestone.click()
+  await page.getByRole('menuitem', { name: '编辑名称与说明' }).click()
   const milestoneDialog = page.getByRole('dialog', { name: '编辑里程碑' })
   await milestoneDialog.getByLabel('名称', { exact: true }).fill('小组演讲')
   await milestoneDialog.getByLabel('说明', { exact: true }).fill('准备讲义')
@@ -84,7 +86,7 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   const milestoneDescription = await page.getByText('准备讲义', { exact: true }).textContent()
   const observed = { impact, choices, focusReturned, restored, pendingDisabled, writes,
     heading: await page.getByRole('heading', { level: 1 }).textContent(),
-    milestone: await page.getByRole('button', { name: '编辑里程碑「课堂演讲」' }).textContent(),
+    milestone: await page.getByRole('button', { name: '里程碑「课堂演讲」更多操作' }).getAttribute('aria-label'),
     milestoneDescription,
     dialogOverflow,
   }
