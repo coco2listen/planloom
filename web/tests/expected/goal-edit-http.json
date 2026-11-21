@@ -47,6 +47,39 @@
     "status": 200,
     "name": "Java 基础",
     "version": 2,
-    "description": "每周三次"
+    "description": "每周三次",
+    "history": [
+      {
+        "operation": "UPDATE_GOAL",
+        "channel": "WEB",
+        "changes": [
+          [
+            "DESCRIPTION",
+            null,
+            {
+              "type": "TEXT",
+              "text": "每周三次"
+            }
+          ]
+        ]
+      },
+      {
+        "operation": "UPDATE_GOAL",
+        "channel": "MCP",
+        "changes": [
+          [
+            "NAME",
+            {
+              "type": "TEXT",
+              "text": "Java 后端"
+            },
+            {
+              "type": "TEXT",
+              "text": "Java 基础"
+            }
+          ]
+        ]
+      }
+    ]
   }
 ]
