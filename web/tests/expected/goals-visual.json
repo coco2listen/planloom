@@ -23,6 +23,24 @@
       "deliberateShiftRejected": true
     }
   ],
+  "detailVisual": [
+    {
+      "width": 1440,
+      "withinBoardTolerance": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true
+    },
+    {
+      "width": 1366,
+      "withinBoardTolerance": true,
+      "repeatedPixels": 0,
+      "deliberateShiftRejected": true
+    }
+  ],
+  "emptyInvestment": [
+    "未记录耗时",
+    "未记录耗时"
+  ],
   "list": {
     "path": "/goals?q=java&priority=high&sort=DEADLINE",
     "first": "Java 目标 01",
