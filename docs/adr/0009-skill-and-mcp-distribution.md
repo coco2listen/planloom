@@ -2,9 +2,9 @@
 
 AI 通过 MCP 与 Skill 参与规划对话（只能经 REST 调用 Spring Boot）。决定：MCP 与 CLI 用 TypeScript，位于 `local/`；MCP 用 `@modelcontextprotocol/server` v2、stdio 传输，`serveStdio` 保持默认 `legacy: 'serve'`。[MCP 传输探针验证](../../.scratch/planloom-clarify/issues/23-mcp-transport-probe.md) 实测 Codex（`read-only` 沙箱）不限制 stdio MCP 进程访问 `127.0.0.1`，因此不需要 HTTP 兜底；Claude Code 协商 `2026-07-28`，Codex 协商 `2025-06-18`，默认的 `legacy` 模式两者都能用。细节见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) Q8、Q9、Q18、Q22、Q29–Q31。
 
-Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `description`（Codex 只读这两项）。用户级安装为符号链接：`~/.agents/skills/<name>`（Codex）与 `~/.claude/skills/<name>`（Claude Code）；MCP 用户级注册，运行安装目录中的预构建程序，不依赖 `npx`，不使用项目级 `.mcp.json`，配置中不写入 Bearer Token。
+Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `description`（Codex 只读这两项）。（安装位置已由下文「2026-11-21 修订 · 改为项目级安装」取代）用户级安装为符号链接：`~/.agents/skills/<name>`（Codex）与 `~/.claude/skills/<name>`（Claude Code）；MCP 用户级注册，运行安装目录中的预构建程序，不依赖 `npx`，不使用项目级 `.mcp.json`，配置中不写入 Bearer Token。
 
-安装由唯一实现 `local/` 下的独立 bin `planloom-integrations` 完成，输出 JSON：`.command` 脚本直接调用，`/settings` 的「AI 集成」区域由 Spring Boot 以子进程调用，不维护两份实现。MCP 注册优先用客户端官方 CLI（`claude mcp add --scope user`、`codex mcp add`），不直接改写用户的 JSON 或 TOML。
+安装由唯一实现 `local/` 下的独立 bin `planloom-integrations` 完成，输出 JSON：`.command` 脚本直接调用，`/settings` 的「AI 集成」区域由 Spring Boot 以子进程调用，不维护两份实现。MCP 注册优先用客户端官方 CLI（`claude mcp add --scope user`、`codex mcp add`），不直接改写用户的 JSON 或 TOML。Codex 的项目级 MCP 例外见下文修订。
 
 ## Consequences
 
@@ -19,6 +19,19 @@ Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `descript
 ## 2026-11-21 修订 · 安装后的正常审批验收
 
 Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒绝需要交互审批的 MCP 写入。经确认，仅安装后的正常审批主链改用同一真实客户端的 `codex app-server --stdio`。验收从仓库外的隔离会话目录加载已安装的 MCP 与两个主 Skill，使用 `workspace-write` 和 `on-request`。测试驱动逐项响应真实的 MCP 工具审批请求，仅批准该场景已明确授权的一次 `create_goal` 和一次 `replace_draft`，其余审批请求拒绝。验收保留用户级配置中的审批设置，使用正常审批流程，核对原生 JSONL 的请求、响应与工具结果，并通过 Web API 读回写入。见 [S4 整体验收票据](../../.scratch/planloom-s4-mcp-skills/issues/22-verify-s4-and-reconcile.md)。
+
+## 2026-11-21 修订 · 改为项目级安装
+
+用户决定：产品只支持项目级安装，不再提供用户级安装。用户在 `/settings` 的「AI 集成」区输入一个目录的绝对路径，服务端校验后，「一键安装全部」把 MCP 与 Skill 安装到该目录。
+
+- **单一目录**：应用目录只记录一个安装目录。换目录就重新安装，旧目录中的文件保留，页面提示用户自行处理。产品不再读写用户级的 MCP 注册与 Skill 链接，S4 时期留下的用户级条目也不迁移、不清理。
+- **安装位置**：Codex 的 MCP 写入 `<目录>/.codex/config.toml`，Skill 链接到 `<目录>/.agents/skills/<name>`。Claude Code 的 MCP 用官方 `claude mcp add --scope project` 写入 `<目录>/.mcp.json`，Skill 链接到 `<目录>/.claude/skills/<name>`。原决定中「不使用项目级 `.mcp.json`」失效。
+- **Codex 的 MCP 例外**：Codex CLI 0.169.0 的 `codex mcp add` 没有项目级选项，在项目目录中执行仍输出 `Added global MCP server '<name>'.` 并写入用户级配置。因此安装器直接读写 `<目录>/.codex/config.toml`，只增改 `mcp_servers.planloom` 一个表，其他内容保持逐字节不变，写入用同目录原子替换。冲突检测、串行锁、写后重读等约束保持不变。
+- **目录信任**：实测 Codex 0.169.0 只在用户级配置中把项目标为 `trust_level = "trusted"` 时，才读取项目级 `.codex/config.toml`。`-c projects."<目录>".trust_level="trusted"` 覆盖对 `codex mcp list` 不生效。产品不写用户级配置，信任交给 Codex 首次打开该目录时自行询问。状态区分「已写入，目录尚未受信任」与「已安装」。
+- **路径输入的安全约束**：原约束「只接受枚举、不接受路径或命令」放宽为只多接受一个目录路径。该路径必须是绝对路径，且是已存在、可写的目录，以 `realpath` 后的实际位置为准；不能是应用目录、规划空间或系统目录。安装器只写入上面列出的固定相对位置。路径只经参数数组传给安装器，不经 shell。
+- **`安装 AI 集成.command`**：改为先询问目录，默认使用已记录的目录，再调用同一安装器。
+- **设计依据**：用户决定这次不修改 `planloom.fig`，由代码直接约束。AI 集成卡沿用现有组件与页面布局规则，在卡内增加目录输入、校验结果与状态说明。设置设计记录（clarify 39 第 37 行）中的「安装到用户级配置」相关文案，以本修订为准。这一区域的视觉基线改由审阅实际截图后接受，不再与画板对图。
+- **Unverified**：Codex 0.169.0 是否从 `<目录>/.agents/skills` 加载项目级 Skill，以及 Skill 的加载是否依赖目录信任；Claude Code 项目级安装的兼容性。
 
 ## Considered Options
 

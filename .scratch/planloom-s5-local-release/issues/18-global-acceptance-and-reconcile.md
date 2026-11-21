@@ -1,0 +1,22 @@
+# 18: 全局验收与对账
+
+Status: ready-for-agent
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17
+
+## What to build
+
+从实际安装、真实服务和前四片的业务入口完成整个产品的联合验收，并对每一项验收清单给出结果和证据。
+
+## 验收条件
+
+- [ ] 用 `planloom stop` 停止服务后，直接从实际文件打开快照，核验没有外部请求、窗口日期的等宽锚点和隐私提示。
+- [ ] 复跑主题令牌逐字节一致性和各片的浏览器视觉门禁（包括 S4 遗留的严格视觉门禁 Failed 项），保留环境、差异图和结果。
+- [ ] 全量回归：后端 `mvn verify`（含 Spotless、p3c-pmd、`-Xlint:all`），前端类型检查、Vitest 和 Playwright，以及 `local/` 的构建和测试。
+- [ ] 契约独立性：临时移走 `docs/contracts/openapi.yaml`，运行上述全量构建和测试，通过后恢复文件。这是一次性验收，不设常驻测试。
+- [ ] 新建 `verification.md`，按[实现阶段验收清单](../../planloom-clarify/assets/implementation-acceptance.md)逐项登记 S5 项和跨片联验项的主入口、Verified / Failed / Unverified 结果与证据，探针和用户入口的实测证据分开保留。发现的契约缺陷登记为 `needs-triage`。
+- [ ] 审阅全部期望快照的变化、最终集成 diff，以及代码结构文档和相关索引的同步情况。
+
+## 验收追踪
+
+- 用户故事 1–27 的整体联验。
+- [S5 spec](../spec.md)「测试决定」 · [切片决策](../../planloom-clarify/issues/22-afk-rules-and-slices.md)。
