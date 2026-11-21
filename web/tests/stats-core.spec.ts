@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { expect, type APIResponse, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { StatsVO } from '../src/features/stats/types/stats';
-import { seedStatsBoard, seedStatsFacts } from './stats-fixture';
+import { readData, seedStatsBoard, seedStatsFacts, setupStats } from './stats-fixture';
 import { componentEvidence } from './visual-evidence';
 import { readFile } from 'node:fs/promises';
 import { test } from './isolated-server';
@@ -33,33 +32,6 @@ test('统计参数默认值、未来日期和非法筛选的 HTTP 契约', async
     failures,
   }, null, 2) + '\n').toMatchSnapshot('stats-core-parameters.json');
 });
-
-const now = '2026-11-16T06:20:00Z';
-
-async function setupStats(page: Page, service: {
-  url: string; workspace: string; mcpToken: () => Promise<string>; setClock(instant: string): Promise<void>;
-}) {
-  await service.setClock(now);
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByLabel('日界', { exact: true }).selectOption('04:00');
-  await page.getByRole('button', { name: '确认创建', exact: true }).click();
-  await page.waitForURL(/\/day\/2026-11-16$/);
-  const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
-  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
-  const api = service.url + '/api/';
-  const read = (path: string, headers: Record<string, string> = web) => page.request.get(api + path, { headers });
-  const write = (verb: 'PATCH' | 'POST', path: string, payload: unknown) =>
-    page.request.fetch(api + path, { method: verb, data: payload, headers: { ...web, 'Idempotency-Key': randomUUID() } });
-  return { read, write, mcp };
-}
-
-async function readData<T>(response: APIResponse): Promise<T> {
-  if (!response.ok()) throw new Error(`HTTP ${response.status()} ${await response.text()}`);
-  return (await response.json()).data;
-}
 
 test('统计去重、历史归属、最后正式版本与修正后重新计算', async ({ page, service }) => {
   const { read, write, mcp } = await setupStats(page, service);
@@ -103,7 +75,7 @@ test('统计页面按目标筛选更新指标和主图，保留缺失与零值�
   seedStatsBoard((await service.readWorkspace()).database.path);
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '统计', exact: true }).click();
   const chart = page.locator('.stats-main-plot');
-  await page.getByText('21 小时 0 分', { exact: true }).waitFor();
+  await page.getByLabel('统计口径', { exact: true }).getByText('21 小时 0 分', { exact: true }).waitFor();
   await chart.locator('.recharts-surface').first().waitFor();
   const kpis = () => page.locator('.stats-kpis div').allTextContents();
   const visiblePoints = () => chart.locator('.recharts-bar-rectangle path').count();
