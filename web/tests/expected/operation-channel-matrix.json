@@ -6,6 +6,7 @@
       "invalidBearer": 58,
       "wrongHost": 58,
       "foreignOrigin": 57,
+      "crossSite": 57,
       "channel": 58
     },
     "mismatches": []
@@ -17,6 +18,7 @@
       "invalidBearer": 79,
       "wrongHost": 79,
       "foreignOrigin": 79,
+      "crossSite": 79,
       "channel": 158
     },
     "mismatches": []

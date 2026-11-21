@@ -7,7 +7,7 @@
 本轮以集成提交 `792f5fed` 的产品代码构建 JAR，并运行含 19 号票新增验收的测试。
 
 - **Verified** · [S2 打包主链](../../web/tests/s2-journey.spec.ts)和[期望快照](../../web/tests/expected/s2-packaged-journey.json)。同一独立 `PLANLOOM_HOME` 的 JAR 进程从未初始化走到已初始化，健康检查的 PID 与子进程相同，规划空间位置、数据库位置及应用目录均归同一隔离实例。MCP Bearer 创建目标、阶段、里程碑、父子任务并提交阶段切换。用户在 Web 将提议由 `PENDING` 确认到 `APPLIED`，徽标由 1 消失，再在次日草稿新增任务并发布第 1 版。时钟推进后以浏览器开启计时并组合完成。任务与执行记录均完成，计时停止，当次有效投入 900 秒，子任务仍为 `TODO`。任务详情显示进行中的复习序列，五轮间隔为 1、3、7、14、30 天。目标为 1 / 2 项已完成。规则与决策页分别读回当日生效的临时规则和已确认的决策结论。所有动作走实际 HTTP 或浏览器，取证直接来自 JAR 响应和渲染页面。
-- **Verified** · [认证及渠道快照](../../web/tests/expected/operation-channel-matrix.json)。独立手写清单有 58 条 S1 独占行及 79 条 S2 行，其中 S2 行含 S1 清单既有但在 S2 扩展的入口。S2 含 42 个 Web 专属、24 个共享和 13 个 MCP 专属入口，各 79 条无效 Bearer、错误 Host、跨站 Origin，以及 158 个合法凭据的 Web/MCP 渠道组合均符合预期。未初始化探针观察允许渠道抵达初始化门槛，各票用初始化实例验证实际业务读写与共享 DTO 的字段防护。另以冻结契约静态核对 79 / 79 个路由及渠道。运行时和测试均独立于 YAML。
+- **Verified** · [认证及渠道快照](../../web/tests/expected/operation-channel-matrix.json)。独立手写清单有 58 条 S1 独占行及 79 条 S2 行，其中 S2 行含 S1 清单既有但在 S2 扩展的入口。S2 含 42 个 Web 专属、24 个共享和 13 个 MCP 专属入口，各 79 条无效 Bearer、错误 Host、错误 Origin、跨站 Fetch Metadata，以及 158 个合法凭据的 Web/MCP 渠道组合均符合预期。未初始化探针观察允许渠道抵达初始化门槛，各票用初始化实例验证实际业务读写与共享 DTO 的字段防护。另以冻结契约静态核对 79 / 79 个路由及渠道。运行时和测试均独立于 YAML。
 - **Verified** · JDK 25 `clean verify` 通过 28 项测试、Spotless 和 p3c。Web 构建通过。Vitest 通过 1 项。契约静态和负例门禁通过。真实 JAR 常规 Playwright 通过 88 项。构建日志在本次工作目录上一级的 `19-maven.log`、`19-build.log`、`19-vitest.log`、`19-contract.log` 和 `19-full.log`。
 - **Failed** · 严格视觉使用 1440×900 和 1366×768、Chromium、DPR 1、`zh-CN`、`Asia/Shanghai`。全部含 `PLANLOOM_ENFORCE_FORMAL_VISUAL` 的测试文件合跑，33 条中 24 条通过，9 条失败。失败含 S1 已有的作息默认画板差异一条。具体像素、未实现的混合状态和已通过的子场景见下表。阈值及失败项的期望快照保持原值。日志和画面、差异图、像素计数保留在本次工作目录上一级的 `19-strict.log` 和 `19-strict/`。
 
@@ -18,7 +18,7 @@
 | A1 | Verified | 打包 HTTP。79 条 S2 operation 均为 401 `MCP_TOKEN_INVALID`，带 `WWW-Authenticate: Bearer`。MCP `isError` 转换交 S4。 |
 | A2 | Verified | 打包 HTTP。真实 Bearer 对全部 S2 Web 专属方法返回 403 `CHANNEL_FORBIDDEN`。 |
 | A3 | Verified | 打包 HTTP。同源 Web 对全部 S2 MCP 专属方法返回 403 `CHANNEL_FORBIDDEN`。 |
-| A4 | Verified | 打包 HTTP。79 条 S2 operation 的坏 Host、跨站 Origin 分别拒绝。各票另验已初始化 Web 写入的缺 CSRF 和跨站拒绝，健康检查例外由 S1 的 `request-protection.json` 验证。 |
+| A4 | Verified | 打包 HTTP。79 条 S2 operation 的错误 Host、错误 Origin、跨站 Fetch Metadata 各自被拒绝。各票另验已初始化 Web 写入的缺 CSRF 和跨站拒绝，健康检查例外由 S1 的 `request-protection.json` 验证。 |
 | A5 | Verified | 打包 HTTP。共享方法两个合法渠道均通过渠道层，`goal-edit-http.json`、`goal-lifecycle-channel.json`、`task-detail-status.json`、`rule-channels.json` 分别记录共享入口的业务结果及越权字段、显式 null 的 400。MCP 读模型专属动作裁剪见 01、03、06 等票。 |
 | A6 | Verified · S2；Unverified · S4 | 打包 HTTP。Web 提交 `aiNote` 或 `supersedesPendingChangeId`、MCP 提交 `previewBasis` 均按渠道拒绝。MCP 工具 schema 与真实适配待 S4。证据见 `goal-edit-http.json`、`goal-lifecycle-channel.json`、`rule-channels.json`。 |
 | B2 | Verified | 打包 HTTP。阶段、里程碑删除同键 200，无重复删除。普通写入与清理主目标提议的写入重放 410。快照类删除待 S5。见 `goal-deletion.json`。 |

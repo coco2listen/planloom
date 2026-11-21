@@ -46,7 +46,7 @@ test('所有已交付 operation 在初始化前按契约执行认证与渠道校
   const mcp = 'Bearer ' + await service.mcpToken()
   const matrices = []
   for (const [slice, cases] of [['S1', s1ChannelCases], ['S2', s2ChannelCases]] as const) {
-    const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, channel: 0 }
+    const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, crossSite: 0, channel: 0 }
     const mismatches: string[] = []
     for (const [operation, method, route, channel] of cases) {
       const url = service.url + route.replace(/\{businessDate\}/g, '2026-11-20').replace(/\{[^}]+\}/g, '1')
@@ -64,9 +64,12 @@ test('所有已交付 operation 在初始化前按契约执行认证与渠道校
       else mismatches.push(operation + ' wrong Host: ' + JSON.stringify(host))
 
       if (operation !== 'getHealth') {
-        const origin = await rejection(await send({ Origin: 'https://example.invalid', 'Sec-Fetch-Site': 'cross-site' }))
+        const origin = await rejection(await send({ ...sameOrigin, Origin: 'https://example.invalid' }))
         if (origin.status === 403 && origin.code === 'REQUEST_REJECTED' && origin.problem) checks.foreignOrigin++
         else mismatches.push(operation + ' foreign Origin: ' + JSON.stringify(origin))
+        const site = await rejection(await send({ ...sameOrigin, 'Sec-Fetch-Site': 'cross-site' }))
+        if (site.status === 403 && site.code === 'REQUEST_REJECTED' && site.problem) checks.crossSite++
+        else mismatches.push(operation + ' cross-site Fetch Metadata: ' + JSON.stringify(site))
       }
 
       // S2 在同一未初始化实例中逐一检查两个合法凭据渠道。
