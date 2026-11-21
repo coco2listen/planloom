@@ -10,8 +10,8 @@ import { withPublicationBreakpoint } from './snapshot-publication-breakpoint'
 import { dialogEvidence } from './visual-evidence'
 
 const date = '2026-11-19'
-const timeRange = (from: string, to: string) => ({
-  start: { local: date + 'T' + from }, end: { local: date + 'T' + to },
+const timeRange = (from: string, to: string, businessDate = date) => ({
+  start: { local: businessDate + 'T' + from }, end: { local: businessDate + 'T' + to },
 })
 
 function conflict(response: { status: number; body: { code: string; versionConflict?: {
@@ -84,25 +84,27 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-execution-segment.json')
 })
 
-async function planForDeletion(page: Page, service: Parameters<typeof goalTestSession>[1]) {
-  await service.setClock('2026-11-18T13:00:00Z')
-  const session = await goalTestSession(page, service, '2026-11-18')
+async function planForDeletion(page: Page, service: Parameters<typeof goalTestSession>[1],
+  { businessDate = date, taskName = '核对删除记录' } = {}) {
+  const previousDate = new Date(Date.parse(businessDate + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10)
+  await service.setClock(previousDate + 'T13:00:00Z')
+  const session = await goalTestSession(page, service, previousDate)
   const { data, mcp, createTask } = session
   const tags = (await data('GET', '/activity-tags')).items
   const activityTagId = tags.find((row: { builtinCode: string }) => row.builtinCode === 'STUDY').activityTagId
-  const taskId = await createTask({ name: '核对删除记录', activityTagId })
+  const taskId = await createTask({ name: taskName, activityTagId })
   const slots = Array.from({ length: 7 }, (_, index) => ({ start: '04:00', end: '04:00',
     weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId }))
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
-    effectiveFromDate: date, slots }
+    effectiveFromDate: businessDate, slots }
   const preview = await data('POST', '/schedule/week-template/preview', schedule)
   await data('PUT', '/schedule/week-template', { ...schedule, previewBasis: preview.previewBasis })
-  const draft = await data('PUT', '/days/' + date + '/draft', {
+  const draft = await data('PUT', '/days/' + businessDate + '/draft', {
     draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-    items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00') }],
+    items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00', businessDate) }],
   }, mcp)
   await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
-  await service.setClock(date + 'T04:00:00Z')
+  await service.setClock(businessDate + 'T04:00:00Z')
   return { ...session, activityTagId, id: draft.items[0].planItemId as string }
 }
 
@@ -277,19 +279,21 @@ async function observeDialog(info: TestInfo, dialog: Locator, board: string, wid
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
   test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }, info) => {
-    const { data, web, id } = await planForDeletion(page, service)
-    await service.setClock(date + 'T04:10:00Z')
+    const businessDate = '2026-11-16'
+    const { data, web, id } = await planForDeletion(page, service, { businessDate, taskName: '刷 MySQL 面试题' })
+    await service.setClock(businessDate + 'T04:10:00Z')
     const item = '/plan-items/' + id
     await data('PATCH', item + '/execution', { baseVersion: 0, note: '随计划删除的备注' })
-    await data('POST', item + '/execution-segments', {
-      baseVersion: 1, timeRange: timeRange('11:58', '12:06'),
+    const segment = await data('POST', item + '/execution-segments', {
+      baseVersion: 1, timeRange: timeRange('11:58', '12:06', businessDate),
     })
+    await data('POST', '/execution-segments/' + segment.segmentId + '/void', { baseVersion: segment.version })
     const snapshot = await data('GET', '/snapshot')
     if (!snapshot.includeNotes) await data('PATCH', '/snapshot/settings', { baseVersion: snapshot.version, includeNotes: true })
     await data('POST', '/snapshot/generate', undefined, web, '')
     const file = join(service.workspace, 'snapshot/planloom-snapshot.html')
     await page.setViewportSize(viewport)
-    await page.goto(service.url + '/day/' + date)
+    await page.goto(service.url + '/day/' + businessDate)
     const segmentMenu = page.locator('summary[aria-label="执行时段操作"]')
     const segmentDelete = page.locator('.day-segment').getByRole('button', { name: '永久删除', exact: true })
     await segmentMenu.click()
@@ -297,7 +301,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     const confirmation = page.getByRole('dialog', { name: '永久删除执行时段？' })
     const visual = [await observeDialog(info, confirmation, 's5-delete-segment-confirm', viewport.width)]
     await confirmation.getByRole('button', { name: '取消', exact: true }).click()
-    const cancellation = await data('GET', '/days/' + date)
+    const cancellation = await data('GET', '/days/' + businessDate)
     expect(JSON.stringify({
       segmentsAfterCancel: cancellation.items[0].execution.segments.length,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),

@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useState } from 'react';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { CircleCheck, TriangleAlert, X } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
 import { SettingsPathRow } from '../../settings/components/SettingsPathRow';
@@ -11,6 +11,7 @@ type DeletionResult = { title: string; status?: SnapshotStatusVO };
 
 export function usePermanentDeletionResult(onDismiss?: () => void) {
   const [result, setResult] = useState<DeletionResult>();
+  const acknowledge = useRef<HTMLButtonElement>(null);
   const success = result?.status && ['CURRENT', 'REMOVED', 'NONE'].includes(result.status.fileState);
 
   const finish = useEffectEvent(() => onDismiss?.());
@@ -48,7 +49,8 @@ export function usePermanentDeletionResult(onDismiss?: () => void) {
         onDismiss?.();
       }
     }}>
-      <DialogContent className="snapshot-deletion-result">
+      <DialogContent className="snapshot-deletion-result" showCloseButton={false}
+        onOpenAutoFocus={event => { event.preventDefault(); acknowledge.current?.focus(); }}>
         <DialogTitle>{result.title}</DialogTitle>
         <DialogDescription className="snapshot-deletion-warning"><TriangleAlert size={16} aria-hidden />
           {warning}
@@ -60,8 +62,9 @@ export function usePermanentDeletionResult(onDismiss?: () => void) {
         {onDismiss && <p>关闭后返回列表。</p>}
         <div className="snapshot-deletion-buttons">
           <Link className="button-secondary" to="/settings" search={{ category: 'data-snapshot' }}>前往设置</Link>
-          <DialogClose asChild><button type="button" className="button-primary">知道了</button></DialogClose>
+          <DialogClose asChild><button ref={acknowledge} type="button" className="button-primary">知道了</button></DialogClose>
         </div>
+        <DialogClose type="button" className="snapshot-deletion-close" aria-label="关闭"><X aria-hidden size={14} /></DialogClose>
       </DialogContent>
     </Dialog>);
 

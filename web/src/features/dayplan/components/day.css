@@ -721,6 +721,17 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 }
 
 .app-dialog.day-permanent-delete { width: min(440px, calc(100vw - 32px)); }
-.day-delete-fact { padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-secondary); overflow-wrap: anywhere; }
-.day-delete-fact span { color: var(--color-muted-foreground); font-size: .75rem; }
-.day-delete-fact p { margin: 2px 0 0; }
+.day-permanent-delete .day-dialog-form fieldset > .muted { font-size: 13px; line-height: 20px; color: var(--color-foreground-soft); }
+.day-permanent-delete .draft-decision-close { inset: 23px 23px auto auto; }
+.day-permanent-delete .draft-decision-close svg { width: 14px; height: 14px; }
+.day-permanent-delete .day-dialog-form footer .button-secondary:not(:focus-visible) { outline: none; }
+.day-delete-fact {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.day-delete-fact span { color: var(--color-muted-foreground); font-size: 12px; line-height: 18px; }
+.day-delete-fact p { margin: 0; line-height: 22px; font-weight: 500; }
