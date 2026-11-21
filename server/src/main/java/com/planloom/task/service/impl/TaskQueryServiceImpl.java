@@ -1,12 +1,14 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.audit.model.enums.HistoryEntityType;
+import com.planloom.audit.service.EntityHistoryService;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
 import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
 import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
-import com.planloom.task.model.vo.TaskDetailVO.DispositionVO;
+import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;
@@ -106,6 +108,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     /** 业务日期范围包含今天在内连续七日。 */
     private static final int LAST_WEEK_OFFSET = 6;
 
+    private final EntityHistoryService changeHistory;
     private final TaskMapper tasks;
     private final TaskExecutionFacts executionFacts;
     private final TaskCompletionParticipant repetition;
@@ -163,7 +166,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
                 repetition.sequences(taskId, today, !mcp)),
             recentExecutionDays(history), latest == null ? 0 : Math.toIntExact(latest.dayCount()),
-            null, pendingChanges, List.of());
+            null, pendingChanges, changeHistory.recent(HistoryEntityType.TASK, taskId));
     }
 
     private List<TaskExecutionDayVO> recentExecutionDays(List<RecentExecutionRow> history) {

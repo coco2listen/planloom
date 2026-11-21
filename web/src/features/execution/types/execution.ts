@@ -47,13 +47,18 @@ export interface ExecutionStatusCountsVO {
   lifeItemCount: number;
 }
 
+export interface DispositionVO {
+  kind: 'CONTINUE' | 'DEFER' | 'PAUSE' | 'CANCEL';
+  notBeforeDate: string | null;
+}
+
 interface ExecutionDetailsVO {
   version: number;
   estimatedProgress: number | null;
   executionPosition: string | null;
   issue: string | null;
   note?: { text: string; voided: boolean };
-  disposition?: { kind: 'CONTINUE' | 'DEFER' | 'PAUSE' | 'CANCEL'; notBeforeDate: string | null };
+  disposition?: DispositionVO;
   segments: ExecutionSegmentVO[];
   actualSeconds: number | null;
 }

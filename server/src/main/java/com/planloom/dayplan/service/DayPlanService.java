@@ -55,6 +55,16 @@ public interface DayPlanService {
     public DayPlanItemVO item(long id);
 
     /**
+     * 读取指定渠道的正式计划项和执行信息。
+     *
+     * @param id 计划项标识
+     * @param mcp 是否为 MCP 渠道
+     * @param now 本次请求的业务时刻
+     * @return 当前正式计划项视图
+     */
+    public DayPlanItemVO item(long id, boolean mcp, Instant now);
+
+    /**
      * 读取当前草稿以及与最近一次 AI 更新前基准修订相比的差异。
      *
      * @param date 目标业务日期

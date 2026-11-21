@@ -1,0 +1,276 @@
+{
+  "before": [
+    [
+      422,
+      "REFERENCE_INVALID"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      true,
+      true
+    ]
+  ],
+  "first": [
+    201,
+    {
+      "status": "ACTIVE",
+      "version": 1,
+      "rounds": [
+        [
+          "2026-11-17",
+          "2026-11-17"
+        ],
+        [
+          "2026-11-20",
+          null
+        ],
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "status": "ACTIVE",
+      "version": 1,
+      "rounds": [
+        [
+          "2026-11-17",
+          "2026-11-17"
+        ],
+        [
+          "2026-11-20",
+          null
+        ],
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    }
+  ],
+  "submitDisabled": true,
+  "replay": [
+    [
+      201,
+      "SUCCESS"
+    ],
+    {
+      "status": "ACTIVE",
+      "version": 1,
+      "rounds": [
+        [
+          "2026-11-17",
+          "2026-11-17"
+        ],
+        [
+          "2026-11-20",
+          null
+        ],
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    }
+  ],
+  "repeat": [
+    409,
+    "REVIEW_ROUND_ALREADY_PASSED"
+  ],
+  "sameDay": [
+    [
+      "2026-11-17T02:00:00Z",
+      "NOT_STARTED",
+      false
+    ],
+    [
+      "2026-11-17T02:00:00Z",
+      "NOT_STARTED",
+      false
+    ]
+  ],
+  "invalid": [
+    [
+      409,
+      "RECORD_VOIDED"
+    ],
+    [
+      409,
+      "REVIEW_ROUND_NOT_CURRENT"
+    ],
+    [
+      422,
+      "REVIEW_ROUND_ORDER"
+    ],
+    [
+      422,
+      "REVIEW_NOT_DUE"
+    ],
+    [
+      409,
+      "REVIEW_SEQUENCE_NOT_ACTIVE"
+    ],
+    [
+      409,
+      "REVIEW_ROUND_ALREADY_PASSED"
+    ]
+  ],
+  "remaining": [
+    [
+      [
+        201,
+        "SUCCESS"
+      ],
+      {
+        "status": "ACTIVE",
+        "version": 2,
+        "rounds": [
+          [
+            "2026-11-17",
+            "2026-11-17"
+          ],
+          [
+            "2026-11-20",
+            "2026-11-21"
+          ],
+          [
+            "2026-11-28",
+            null
+          ],
+          [
+            null,
+            null
+          ],
+          [
+            null,
+            null
+          ]
+        ]
+      }
+    ],
+    [
+      [
+        201,
+        "SUCCESS"
+      ],
+      {
+        "status": "ACTIVE",
+        "version": 5,
+        "rounds": [
+          [
+            "2026-11-17",
+            "2026-11-17"
+          ],
+          [
+            "2026-11-20",
+            "2026-11-21"
+          ],
+          [
+            "2026-11-28",
+            "2026-11-28"
+          ],
+          [
+            "2026-12-12",
+            null
+          ],
+          [
+            null,
+            null
+          ]
+        ]
+      }
+    ],
+    [
+      [
+        201,
+        "SUCCESS"
+      ],
+      {
+        "status": "ACTIVE",
+        "version": 6,
+        "rounds": [
+          [
+            "2026-11-17",
+            "2026-11-17"
+          ],
+          [
+            "2026-11-20",
+            "2026-11-21"
+          ],
+          [
+            "2026-11-28",
+            "2026-11-28"
+          ],
+          [
+            "2026-12-12",
+            "2026-12-12"
+          ],
+          [
+            "2027-01-11",
+            null
+          ]
+        ]
+      }
+    ],
+    [
+      [
+        201,
+        "SUCCESS"
+      ],
+      {
+        "status": "ENDED",
+        "version": 7,
+        "rounds": [
+          [
+            "2026-11-17",
+            "2026-11-17"
+          ],
+          [
+            "2026-11-20",
+            "2026-11-21"
+          ],
+          [
+            "2026-11-28",
+            "2026-11-28"
+          ],
+          [
+            "2026-12-12",
+            "2026-12-12"
+          ],
+          [
+            "2027-01-11",
+            "2027-01-11"
+          ]
+        ]
+      }
+    ]
+  ]
+}
