@@ -199,7 +199,8 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         LocalDate today = plan.preview().completionBusinessDate();
         days.fix(today);
         changeStatus(task, TaskStatus.COMPLETED, now, today, now, operation);
-        Long sequenceId = task.needsReview() ? repetition.open(task.id(), today, now, plan.intervals()) : null;
+        Long sequenceId =
+            task.needsReview() ? repetition.open(task.id(), operation, today, now, plan.intervals()) : null;
         if (sequenceId != null) {
             audit.revision(operation, TASK, task.id(), task.version() + 1, SEQUENCE, null, sequenceId);
         }

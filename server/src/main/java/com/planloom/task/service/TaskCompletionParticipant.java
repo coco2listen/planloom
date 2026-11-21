@@ -23,12 +23,13 @@ public interface TaskCompletionParticipant {
      * 在调用方写事务内开启复习序列。
      *
      * @param taskId 已确认完成的任务
+     * @param operation 任务完成的操作记录
      * @param date 本次完成的业务日期
      * @param now 任务完成时刻
      * @param intervals 本次确认使用的五轮间隔
      * @return 新序列标识
      */
-    public long open(long taskId, LocalDate date, Instant now, List<Integer> intervals);
+    public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals);
 
     /**
      * 在调用方写事务内作废本次完成所开启的序列。
