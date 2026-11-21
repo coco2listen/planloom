@@ -27,11 +27,12 @@ Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒�
 - **单一目录**：应用目录只记录一个安装目录。换目录就重新安装，旧目录中的文件保留，页面提示用户自行处理。产品不再读写用户级的 MCP 注册与 Skill 链接，S4 时期留下的用户级条目也不迁移、不清理。
 - **安装位置**：Codex 的 MCP 写入 `<目录>/.codex/config.toml`，Skill 链接到 `<目录>/.agents/skills/<name>`。Claude Code 的 MCP 用官方 `claude mcp add --scope project` 写入 `<目录>/.mcp.json`，Skill 链接到 `<目录>/.claude/skills/<name>`。原决定中「不使用项目级 `.mcp.json`」失效。
 - **Codex 的 MCP 例外**：Codex CLI 0.169.0 的 `codex mcp add` 没有项目级选项，在项目目录中执行仍输出 `Added global MCP server '<name>'.` 并写入用户级配置。因此安装器直接读写 `<目录>/.codex/config.toml`，只增改 `mcp_servers.planloom` 一个表，其他内容保持逐字节不变，写入用同目录原子替换。冲突检测、串行锁、写后重读等约束保持不变。
-- **目录信任**：实测 Codex 0.169.0 只在用户级配置中把项目标为 `trust_level = "trusted"` 时，才读取项目级 `.codex/config.toml`。`-c projects."<目录>".trust_level="trusted"` 覆盖对 `codex mcp list` 不生效。产品不写用户级配置，信任交给 Codex 首次打开该目录时自行询问。状态区分「已写入，目录尚未受信任」与「已安装」。
+- **目录信任**：实测 Codex 0.169.0 只在用户级配置中把项目标为 `trust_level = "trusted"` 时，才读取项目级 `.codex/config.toml`。安装器只读项目的信任状态。`-c projects."<目录>".trust_level="trusted"` 覆盖对 `codex mcp list` 不生效。产品不写用户级配置，信任交给 Codex 首次打开该目录时自行询问。状态区分「已写入，目录尚未受信任」与「已安装」。
 - **路径输入的安全约束**：原约束「只接受枚举、不接受路径或命令」放宽为只多接受一个目录路径。该路径必须是绝对路径，且是已存在、可写的目录，以 `realpath` 后的实际位置为准；不能是应用目录、规划空间或系统目录。安装器只写入上面列出的固定相对位置。路径只经参数数组传给安装器，不经 shell。
 - **`安装 AI 集成.command`**：改为先询问目录，默认使用已记录的目录，再调用同一安装器。
 - **设计依据**：用户决定这次不修改 `planloom.fig`，由代码直接约束。AI 集成卡沿用现有组件与页面布局规则，在卡内增加目录输入、校验结果与状态说明。设置设计记录（clarify 39 第 37 行）中的「安装到用户级配置」相关文案，以本修订为准。这一区域的视觉基线改由审阅实际截图后接受，不再与画板对图。
-- **Unverified**：Codex 0.169.0 是否从 `<目录>/.agents/skills` 加载项目级 Skill，以及 Skill 的加载是否依赖目录信任；Claude Code 项目级安装的兼容性。
+- **Verified · Skill 发现**：隔离 `HOME`、`CODEX_HOME` 下，真实 Codex 0.169.0 的 `app-server --stdio` 在一次会话中用 `skills/list` 重新扫描三个独立项目。目录信任分别为 `trusted`、`untrusted` 和未设置。三者均从项目内的 `.agents/skills` 发现两个主 Skill，`enabled = true`。未发送用户消息。MCP 提示等待目录信任，Skill 状态按链接的写入和读回结果显示。见 [S5 15 号票证据](../../.scratch/planloom-s5-local-release/issues/15-project-scoped-ai-integration.md#comments)。
+- **Unverified**：Claude Code 项目级安装的兼容性、从 launchd 启动的正式安装版经 Web 入口的真实 Codex 联验，以及 Finder 双击 AI 集成脚本的实际环境。历史用户级 `codex mcp add/get` 的验证范围已被项目级安装修订取代。
 
 ## Considered Options
 

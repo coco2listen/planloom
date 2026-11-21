@@ -65,26 +65,22 @@
       "loading": [
         {
           "width": 1440,
-          "overflow": 0,
-          "withinBoardTolerance": true
+          "overflow": 0
         },
         {
           "width": 1366,
-          "overflow": 0,
-          "withinBoardTolerance": true
+          "overflow": 0
         }
       ],
       "controlsWhileLoading": 0,
       "failed": [
         {
           "width": 1440,
-          "overflow": 0,
-          "withinBoardTolerance": true
+          "overflow": 0
         },
         {
           "width": 1366,
-          "overflow": 0,
-          "withinBoardTolerance": true
+          "overflow": 0
         }
       ],
       "recovered": 200,

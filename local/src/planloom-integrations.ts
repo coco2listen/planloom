@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   accessSync, constants, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
   realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parse, stringify, TomlError } from 'smol-toml';
+import { getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
 
 const clients = ['CODEX', 'CLAUDE_CODE'] as const;
 const skillNames = ['goal-planning', 'plan-tomorrow'] as const;
@@ -27,7 +30,8 @@ type Check =
   | { state: 'CONFLICT'; conflict: Conflict }
   | { state: 'UNKNOWN'; checkFailure: CheckFailure };
 type McpCheck = Check &
-  { ambiguousArgs?: true; disabled?: true };
+  { disabled?: true };
+type McpStatus = Check | { state: 'WRITTEN_UNTRUSTED' };
 type FailureCode = 'PROGRAM_NOT_INSTALLED' | 'PATH_INVALID' | 'EXECUTION_FAILED' | 'TIMEOUT' | 'VERIFICATION_FAILED';
 type Result = Item & (
   | { outcome: 'INSTALLED' | 'ALREADY_INSTALLED' | 'UNCONFIRMED' }
@@ -39,7 +43,7 @@ type SkillStatus = {
   state: Check['state'] | 'PARTIAL';
   installedCount: number | null;
   expectedCount: number;
-  directory: LocalPath;
+  directory?: LocalPath;
   conflicts: Conflict[];
   checkFailure?: CheckFailure;
 };
@@ -129,22 +133,85 @@ function readPrograms(path: string): Programs {
   return programs;
 }
 
-function savePrograms(path: string, programs: Programs) {
-  const content = JSON.stringify(programs, null, 2) + '\n';
+function readOptionalFile(path: string) {
   try {
-    if (readFileSync(path, 'utf-8') === content) return;
+    return readFileSync(path);
   } catch (error) {
-    if (errorCode(error) !== 'ENOENT') throw error;
+    if (errorCode(error) === 'ENOENT') return undefined;
+    throw error;
   }
+}
 
-  const temporaryDirectory = mkdtempSync(join(dirname(path), '.integration-programs-'));
-  const temporaryFile = join(temporaryDirectory, 'paths.json');
+function saveAtomically(path: string, content: Buffer, previous: Buffer | undefined, mode = 0o600) {
+  if (previous?.equals(content)) return;
+  const temporaryDirectory = mkdtempSync(join(dirname(path), '.planloom-integration-'));
+  const temporaryFile = join(temporaryDirectory, 'next');
   try {
-    writeFileSync(temporaryFile, content, { mode: 0o600 });
+    writeFileSync(temporaryFile, content, { mode, flush: true });
+    const current = readOptionalFile(path);
+    if (previous ? !current?.equals(previous) : current !== undefined) {
+      throw new InstallerError('INSTALL_CONFIG_CHANGED');
+    }
     renameSync(temporaryFile, path);
   } finally {
     rmSync(temporaryDirectory, { recursive: true, force: true });
   }
+}
+
+function saveRecord(path: string, value: unknown) {
+  saveAtomically(path, Buffer.from(JSON.stringify(value, null, 2) + '\n'), readOptionalFile(path));
+}
+
+function contained(directory: string, path: string) {
+  const rest = relative(directory, path);
+  return !isAbsolute(rest) && rest !== '..' && !rest.startsWith('../');
+}
+
+function canonicalOrSelf(path: string) {
+  try {
+    return realpathSync.native(path);
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return path;
+    throw error;
+  }
+}
+
+function writableDirectory(path: string) {
+  const stat = statSync(path);
+  if (!stat.isDirectory() || (stat.mode & 0o222) === 0) {
+    throw new InstallerError('INTEGRATION_DIRECTORY_NOT_WRITABLE');
+  }
+  try {
+    accessSync(path, constants.R_OK | constants.W_OK | constants.X_OK);
+  } catch {
+    throw new InstallerError('INTEGRATION_DIRECTORY_NOT_WRITABLE');
+  }
+}
+
+function fixedDirectory(project: string, components: string[]) {
+  if (realpathSync.native(project) !== project) {
+    throw new InstallerError('INTEGRATION_DIRECTORY_FORBIDDEN');
+  }
+  let current = project;
+  for (const component of components) {
+    current = join(current, component);
+    const info = lstatSync(current, { throwIfNoEntry: false });
+    if (!info) continue;
+    if (!info.isDirectory() || realpathSync.native(current) !== current) {
+      throw new InstallerError('INTEGRATION_DIRECTORY_FORBIDDEN');
+    }
+    writableDirectory(current);
+  }
+  return current;
+}
+
+function fixedFile(directory: string, name: string) {
+  const path = join(directory, name);
+  const info = lstatSync(path, { throwIfNoEntry: false });
+  if (info && (!info.isFile() || info.nlink !== 1 || realpathSync.native(path) !== path)) {
+    throw new InstallerError('INTEGRATION_DIRECTORY_FORBIDDEN');
+  }
+  return { path, info };
 }
 
 function parseItems(args: string[]): Item[] {
@@ -189,7 +256,7 @@ function skillStates(directory: string, app: string): Check[] {
   });
 }
 
-function skillStatus(directory: LocalPath, checks: Check[]): SkillStatus {
+function skillStatus(directory: LocalPath | undefined, checks: Check[]): SkillStatus {
   const conflicts = checks.flatMap((check) => check.state === 'CONFLICT' ? [check.conflict] : []);
   const failed = checks.find((check) => check.state === 'UNKNOWN');
   const expectedCount = skillNames.length;
@@ -201,38 +268,56 @@ function skillStatus(directory: LocalPath, checks: Check[]): SkillStatus {
   return { ...counts, state: installedCount === 0 ? 'NOT_INSTALLED' : 'PARTIAL' };
 }
 
-function codexRegistration(stdout: string, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
-  const found = record(json(stdout));
-  if (found?.name !== serverName) return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
-  const transport = record(found.transport);
-  if (!transport) return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
-  if (transport.type === 'stdio' && node && transport.command === node &&
-    Array.isArray(transport.args) && transport.args.length === 1 && transport.args[0] === entry &&
-    record(transport.env)?.PLANLOOM_HOME === isolatedHome) {
-    if (found.enabled === false) return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED', disabled: true };
-    if (found.enabled !== true) return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
+function sameProgram(value: unknown, recorded: string | undefined) {
+  if (value === recorded) return recorded !== undefined;
+  if (!recorded || !absolute(value)) return false;
+  try {
+    return realpathSync.native(value) === realpathSync.native(recorded);
+  } catch {
+    return false;
+  }
+}
+
+function registration(found: unknown, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
+  const config = record(found);
+  const env = record(config?.env);
+  const sameCommand = sameProgram(config?.command, node);
+  if (sameCommand && config && Array.isArray(config.args) &&
+      config.args.length === 1 && config.args[0] === entry && config.url === undefined &&
+      (config.type === undefined || config.type === 'stdio') &&
+      (isolatedHome === undefined ? !env?.PLANLOOM_HOME : env?.PLANLOOM_HOME === isolatedHome)) {
+    if (config.enabled === false) {
+      return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED', disabled: true };
+    }
     return { state: 'INSTALLED' };
   }
-  const target = transport.command === node && Array.isArray(transport.args) ? transport.args[0] : transport.command;
+  const target = sameCommand && Array.isArray(config?.args) ? config.args[0] : config?.command;
   return { state: 'CONFLICT', conflict: conflict(serverName, target) };
 }
 
-function claudeRegistration(stdout: string, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
-  const fields = new Map(stdout.split('\n').flatMap((line) => {
-    const match = /^\s*(Command|Args|Scope|Type):\s*(.+)\s*$/u.exec(line);
-    return match ? [[match[1], match[2].trim()] as const] : [];
-  }));
-  const command = fields.get('Command');
-  const environment = stdout.split('\n').find((line) => line.startsWith('    PLANLOOM_HOME='))?.trim();
-  const expectedEnvironment = isolatedHome === undefined ? undefined : 'PLANLOOM_HOME=' + isolatedHome;
-  // Claude Code 以空格拼接 Args，含空格时无法确认参数边界。
-  if (node && command === node && fields.get('Args') === entry &&
-    fields.get('Type') === 'stdio' && environment === expectedEnvironment &&
-    /^User(?: config| scope)?\b/i.test(fields.get('Scope') ?? '')) {
-    if (!/\s/u.test(entry)) return { state: 'INSTALLED' };
-    return { state: 'CONFLICT', conflict: conflict(serverName, entry), ambiguousArgs: true };
+function configData(bytes: Buffer, codex: boolean) {
+  const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const config = record(codex ? parse(content, { integersAsBigInt: true }) : JSON.parse(content));
+  if (!config) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  return config;
+}
+
+function insertInlineRegistration(previous: Buffer, command: string, entry: string, isolatedHome?: string) {
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  const ast = parseTOML(source);
+  for (const statement of ast.body[0].body) {
+    if (statement.type !== 'TOMLKeyValue' || statement.value.type !== 'TOMLInlineTable' ||
+        statement.key.keys.length !== 1 || getStaticTOMLValue(statement.key)[0] !== 'mcp_servers') continue;
+    const inline = statement.value;
+    const last = inline.body.at(-1);
+    const offset = last?.range[1] ?? inline.range[0] + 1;
+    const environment = isolatedHome === undefined ? '' : ', env = { PLANLOOM_HOME = ' + JSON.stringify(isolatedHome) + ' }';
+    const insertion = (last ? ', ' : ' ') + serverName + ' = { command = ' + JSON.stringify(command) +
+      ', args = ' + JSON.stringify([entry]) + environment + ' }';
+    const byteOffset = Buffer.byteLength(source.slice(0, offset)) + previous.length - Buffer.byteLength(source);
+    return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteOffset)]);
   }
-  return { state: 'CONFLICT', conflict: conflict(serverName, command === node ? fields.get('Args') : command) };
+  throw new InstallerError('INVALID_PROJECT_CONFIG');
 }
 
 function acquireInstallLock(path: string) {
@@ -249,26 +334,53 @@ function acquireInstallLock(path: string) {
   }
 }
 
+function acquireProjectLock(project: string) {
+  // 不在项目或用户配置中写入锁文件。不同应用实例通过实际目录的设备号和 inode 共用锁。
+  const lockDirectory = join(realpathSync.native('/tmp'), 'planloom-integration-locks-' + process.getuid?.());
+  try {
+    mkdirSync(lockDirectory, { mode: 0o700 });
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST') throw error;
+  }
+  const info = lstatSync(lockDirectory);
+  if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0) {
+    throw new InstallerError('INSTALLER_UNAVAILABLE');
+  }
+  const { dev, ino } = statSync(project, { bigint: true });
+  const key = createHash('sha256').update(dev + ':' + ino).digest('hex');
+  return acquireInstallLock(fixedFile(lockDirectory, key + '.sqlite').path);
+}
+
 class IntegrationInstaller {
   readonly #home: string;
   readonly #app: string;
   readonly #isolation: string | undefined;
   readonly #programsPath: string;
+  readonly #recordedPath: string;
   readonly #entry: string;
   #programs: Programs;
 
   constructor() {
-    this.#home = homedir();
+    this.#home = realpathSync.native(homedir());
     this.#isolation = process.env.PLANLOOM_HOME;
-    this.#app = this.#isolation ?? join(this.#home, 'Library/Application Support/Planloom');
-    if (!absolute(this.#home) || !absolute(this.#app) ||
-      !statSync(this.#app, { throwIfNoEntry: false })?.isDirectory()) {
+    const configured = this.#isolation ?? join(this.#home, 'Library/Application Support/Planloom');
+    if (!absolute(configured) || !statSync(configured, { throwIfNoEntry: false })?.isDirectory()) {
       throw new InstallerError('INVALID_PLANLOOM_HOME');
     }
+    this.#app = realpathSync.native(configured);
     accessSync(this.#app, constants.R_OK | constants.W_OK | constants.X_OK);
     this.#entry = join(this.#app, 'local/dist/planloom-mcp.js');
     this.#programsPath = join(this.#app, 'integration-programs.json');
+    this.#recordedPath = join(this.#app, 'integration-directory.json');
     this.#programs = readPrograms(this.#programsPath);
+  }
+
+  recordedDirectory() {
+    const bytes = readOptionalFile(this.#recordedPath);
+    if (!bytes) return null;
+    const path = json(bytes.toString('utf-8'));
+    if (!absolute(path)) throw new InstallerError('INVALID_DIRECTORY_RECORD');
+    return path;
   }
 
   #program(client: Client) {
@@ -280,45 +392,104 @@ class IntegrationInstaller {
     return { path, displayPath: directory ? displayPath + '/' : displayPath };
   }
 
-  #skillsDirectory(client: Client) {
-    return join(this.#home, client === 'CODEX' ? '.agents' : '.claude', 'skills');
+  #codexHome() {
+    return resolve(this.#home, process.env.CODEX_HOME || '.codex');
   }
 
-  #call(path: string, args: string[]) {
+  #validateDirectory(input: string) {
+    if (!absolute(input) || input.length > 4096) throw new InstallerError('INTEGRATION_DIRECTORY_INVALID');
+    let project: string;
+    try {
+      project = realpathSync.native(input);
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT' || errorCode(error) === 'ENOTDIR') {
+        throw new InstallerError('INTEGRATION_DIRECTORY_NOT_FOUND');
+      }
+      if (errorCode(error) === 'ELOOP') throw new InstallerError('INTEGRATION_DIRECTORY_INVALID');
+      throw new InstallerError('INTEGRATION_DIRECTORY_NOT_WRITABLE');
+    }
+    if (!absolute(project)) throw new InstallerError('INTEGRATION_DIRECTORY_INVALID');
+    if (!statSync(project).isDirectory()) throw new InstallerError('INTEGRATION_DIRECTORY_NOT_FOUND');
+
+    const spaceConfig = readOptionalFile(join(this.#app, 'config.json'));
+    const workspace = spaceConfig && record(JSON.parse(spaceConfig.toString('utf-8')))?.workspace;
+    const protectedPaths = [
+      this.#app, ...(absolute(workspace) ? [workspace] : []),
+      this.#codexHome(), ...['.codex', '.agents', '.claude'].map(name => join(this.#home, name)),
+      ...(process.env.CLAUDE_CONFIG_DIR ? [resolve(this.#home, process.env.CLAUDE_CONFIG_DIR)] : []),
+    ].map(canonicalOrSelf);
+    const systemPaths = [
+      '/System', '/Library', '/Applications', '/bin', '/sbin', '/usr', '/opt', '/dev',
+      '/etc', '/var', '/Volumes/Preboot', '/private/etc', '/private/var',
+    ].map(canonicalOrSelf);
+    const temporaryRoots = ['/tmp', '/var/folders'].map(canonicalOrSelf);
+    const temporary = temporaryRoots.some(root => project !== root && contained(root, project));
+    const system = systemPaths.some(path => contained(path, project));
+    const product = protectedPaths.some(path => contained(path, project));
+    const systemRoots = ['/', '/private', '/Users', '/Volumes', '/cores', '/tmp', '/var/folders'].map(canonicalOrSelf);
+    if (project === this.#home || systemRoots.includes(project) || product || (system && !temporary)) {
+      throw new InstallerError('INTEGRATION_DIRECTORY_FORBIDDEN');
+    }
+    writableDirectory(project);
+
+    for (const client of clients) {
+      this.#mcpFile(client, project);
+      this.#skillsDirectory(client, project);
+    }
+    return project;
+  }
+
+  #skillsDirectory(client: Client, project: string) {
+    return fixedDirectory(project, [client === 'CODEX' ? '.agents' : '.claude', 'skills']);
+  }
+
+  #mcpFile(client: Client, project: string) {
+    return client === 'CODEX' ? fixedFile(fixedDirectory(project, ['.codex']), 'config.toml')
+      : fixedFile(fixedDirectory(project, []), '.mcp.json');
+  }
+
+  #trust(project: string) {
+    try {
+      const source = readOptionalFile(join(this.#codexHome(), 'config.toml'));
+      if (!source) return false;
+      const projects = record(configData(source, true).projects);
+      if (projects && Object.hasOwn(projects, project)) return record(projects[project])?.trust_level === 'trusted';
+      // Codex 0.169.0 优先匹配工作目录，再查找 Git 仓库根。
+      for (let parent = dirname(project); parent !== dirname(parent); parent = dirname(parent)) {
+        if (lstatSync(join(parent, '.git'), { throwIfNoEntry: false })) {
+          return record(projects?.[parent])?.trust_level === 'trusted';
+        }
+      }
+      return false;
+    } catch {
+      return undefined;
+    }
+  }
+
+  #callClaude(path: string, args: string[], project: string) {
     const pathEntries = programNames.flatMap((name) => {
       const program = this.#programs[name];
       return program && !dirname(program).includes(':') ? [dirname(program)] : [];
     });
-    return spawnSync(path, args, {
-      cwd: this.#app,
-      env: {
-        HOME: this.#home,
-        CODEX_HOME: process.env.CODEX_HOME,
-        CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR,
-        PATH: [...new Set([...pathEntries, '/usr/bin', '/bin', '/usr/sbin', '/sbin'])].join(':'),
-        LANG: 'en_US.UTF-8',
-      },
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 5000,
-      killSignal: 'SIGKILL',
-      maxBuffer: 1024 * 1024,
-    });
-  }
-
-  #clientConfigLock(client: Client) {
-    const codex = client === 'CODEX';
-    const configured = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR;
-    const defaultDirectory = codex ? join(this.#home, '.codex') : this.#home;
-    // Claude Code 显式传入空值时仍改用配置目录内的 .claude.json。
-    const directory = configured === '' && !codex ? join(this.#home, '.claude')
-      : configured ? resolve(this.#app, configured) : defaultDirectory;
-    // 显式 CODEX_HOME 不存在时，官方 CLI 会报错。保留其路径语义。
-    if (!codex || !configured) mkdirSync(directory, { recursive: true });
-    const config = join(realpathSync(directory), codex ? 'config.toml' : '.claude.json');
-    // Codex 会沿 config.toml 的符号链接写入，共用同一目标时也需要共用锁。
-    const target = lstatSync(config, { throwIfNoEntry: false }) ? realpathSync(config) : config;
-    return join(dirname(target), '.planloom-install-' + basename(target) + '.sqlite');
+    const home = mkdtempSync(join(this.#app, '.integration-claude-'));
+    try {
+      return spawnSync(path, args, {
+        cwd: project,
+        env: {
+          HOME: home,
+          CLAUDE_CONFIG_DIR: join(home, '.claude'),
+          PATH: [...new Set([...pathEntries, '/usr/bin', '/bin', '/usr/sbin', '/sbin'])].join(':'),
+          LANG: 'en_US.UTF-8',
+        },
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 5000,
+        killSignal: 'SIGKILL',
+        maxBuffer: 1024 * 1024,
+      });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   }
 
   #mcpPathFailure(): FailureCode | undefined {
@@ -328,95 +499,90 @@ class IntegrationInstaller {
     return undefined;
   }
 
-  #mcpStatus(client: Client): Check {
-    const { disabled, ambiguousArgs, ...status } = this.#readMcp(client);
-    if (status.state === 'INSTALLED' && this.#mcpPathFailure()) {
-      return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
-    }
-    return status;
-  }
-
-  #readMcp(client: Client): McpCheck {
-    const program = this.#program(client);
-    if (program.program !== 'AVAILABLE' || !program.programPath) {
+  #mcpStatus(client: Client, project: string): McpStatus {
+    const { disabled, ...status } = this.#readMcp(client, project);
+    if (status.state !== 'INSTALLED') return status;
+    if (this.#mcpPathFailure() || this.#program(client).program !== 'AVAILABLE') {
       return { state: 'UNKNOWN', checkFailure: 'PROGRAM_UNAVAILABLE' };
     }
-    const codex = client === 'CODEX';
-    const result = this.#call(program.programPath, ['mcp', 'get', ...(codex ? ['--json'] : []), serverName]);
-    if (result.error) {
-      return { state: 'UNKNOWN', checkFailure: errorCode(result.error) === 'ETIMEDOUT' ? 'TIMEOUT' : 'EXECUTION_FAILED' };
-    }
-    if (result.status === 0) {
-      return codex
-        ? codexRegistration(result.stdout, this.#programs.node, this.#entry, this.#isolation)
-        : claudeRegistration(result.stdout, this.#programs.node, this.#entry, this.#isolation);
-    }
-    const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean);
-    const missingCodex = output[0] === "Error: No MCP server named 'planloom' found.";
-    const missingClaude = output[0] === 'No MCP server found with name: planloom' ||
-      /^No MCP server named "planloom"\. (?:Run `claude mcp add` to add one\.|Did you mean "[\w-]+"\? Run `claude mcp list` to see all\.|Configured servers: .+)$/u
-        .test(output[0] ?? '') && !output[0]?.includes('awaiting approval');
-    if (result.status === 1 && output.length === 1 && (codex ? missingCodex : missingClaude)) {
-      return { state: 'NOT_INSTALLED' };
-    }
-    if (!codex && output.some((text) => /^(?:planloom:|No MCP server named "planloom"\.)/m.test(text))) {
-      return { state: 'CONFLICT', conflict: conflict(serverName, undefined) };
-    }
-    return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
+    if (client !== 'CODEX') return status;
+    const trusted = this.#trust(project);
+    if (trusted === undefined) return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
+    return trusted ? status : { state: 'WRITTEN_UNTRUSTED' };
   }
 
-  status() {
+  #readMcp(client: Client, project: string): McpCheck {
+    try {
+      const { path } = this.#mcpFile(client, project);
+      const bytes = readOptionalFile(path);
+      if (!bytes) return { state: 'NOT_INSTALLED' };
+      const data = configData(bytes, client === 'CODEX');
+      const servers = data[client === 'CODEX' ? 'mcp_servers' : 'mcpServers'];
+      if (servers === undefined) return { state: 'NOT_INSTALLED' };
+      const entries = record(servers);
+      if (!entries) return { state: 'CONFLICT', conflict: conflict(serverName, undefined) };
+      if (!Object.hasOwn(entries, serverName)) return { state: 'NOT_INSTALLED' };
+      return registration(entries[serverName], this.#programs.node, this.#entry, this.#isolation);
+    } catch (error) {
+      return { state: 'UNKNOWN', checkFailure:
+        error instanceof SyntaxError || error instanceof TomlError || error instanceof InstallerError && error.code === 'INVALID_PROJECT_CONFIG'
+          ? 'UNPARSEABLE_OUTPUT' : 'EXECUTION_FAILED' };
+    }
+  }
+
+  status(input?: string) {
+    const recorded = this.recordedDirectory();
+    const selected = input ?? recorded;
+    const project = selected === null ? null : this.#validateDirectory(selected);
     return {
+      directory: project ? this.#localPath(project) : null,
+      recordedDirectory: recorded ? this.#localPath(recorded) : null,
       clients: clients.map((client) => {
-        const directory = this.#skillsDirectory(client);
+        const directory = project ? this.#skillsDirectory(client, project) : undefined;
         const { program, programPath } = this.#program(client);
         return {
           client,
           program,
           ...(programPath ? { programPath: this.#localPath(programPath) } : {}),
           compatibility: client === 'CODEX' ? 'VERIFIED' : 'UNVERIFIED',
-          mcp: this.#mcpStatus(client),
-          skills: skillStatus(this.#localPath(directory, true), skillStates(directory, this.#app)),
+          mcp: project ? this.#mcpStatus(client, project) : { state: 'NOT_INSTALLED' },
+          skills: skillStatus(directory ? this.#localPath(directory, true) : undefined,
+            directory ? skillStates(directory, this.#app) : []),
         };
       }),
       checkedAt: new Date().toISOString(),
     };
   }
 
-  install(items: Item[], discovered?: Programs) {
-    const appLock = acquireInstallLock(join(this.#app, '.integration-install.sqlite'));
-    const configLocks = new Map<string, DatabaseSync>();
-    const inaccessible = new Set<Client>();
+  install(input: string, items: Item[], discovered?: Programs) {
+    const appLock = acquireInstallLock(fixedFile(this.#app, '.integration-install.sqlite').path);
     try {
-      this.#programs = { ...readPrograms(this.#programsPath), ...discovered };
-      // 请求中的项目顺序不同，也按固定客户端顺序获取锁。
-      for (const client of clients) {
-        if (!items.some(item => item.client === client && item.kind === 'MCP') ||
-          this.#program(client).program !== 'AVAILABLE') continue;
-        try {
-          const path = this.#clientConfigLock(client);
-          if (!configLocks.has(path)) configLocks.set(path, acquireInstallLock(path));
-        } catch (error) {
-          if (error instanceof InstallerError && error.code === 'INSTALLER_BUSY') throw error;
-          inaccessible.add(client);
+      const project = this.#validateDirectory(input);
+      const projectLock = acquireProjectLock(project);
+      try {
+        if (this.#validateDirectory(project) !== project) {
+          throw new InstallerError('INTEGRATION_DIRECTORY_FORBIDDEN');
         }
+        this.#programs = { ...readPrograms(this.#programsPath), ...discovered };
+        if (discovered) saveRecord(this.#programsPath, this.#programs);
+        saveRecord(this.#recordedPath, project);
+        const results = items.map(item => item.kind === 'SKILL' ? this.#installSkills(item, project)
+          : this.#installMcp(item, project));
+        return { items: results, status: this.status(project) };
+      } finally {
+        projectLock.close();
       }
-      if (discovered) savePrograms(this.#programsPath, this.#programs);
-      const results = items.map((item) => item.kind === 'SKILL' ? this.#installSkills(item)
-        : inaccessible.has(item.client) ? failure(item, 'EXECUTION_FAILED') : this.#installMcp(item));
-      return { items: results, status: this.status() };
     } finally {
-      for (const lock of configLocks.values()) lock.close();
       appLock.close();
     }
   }
 
-  #installMcp(item: Item): Result {
+  #installMcp(item: Item, project: string): Result {
     const program = this.#program(item.client);
     if (program.program !== 'AVAILABLE' || !program.programPath) {
       return failure(item, program.program === 'PATH_INVALID' ? 'PATH_INVALID' : 'PROGRAM_NOT_INSTALLED');
     }
-    const current = this.#readMcp(item.client);
+    const current = this.#readMcp(item.client, project);
     if (current.disabled) {
       return failure(item, 'VERIFICATION_FAILED', 'Codex 已禁用 Planloom MCP。请在 Codex 中启用后重新检查。');
     }
@@ -425,26 +591,67 @@ class IntegrationInstaller {
     const pathFailure = this.#mcpPathFailure();
     const node = this.#programs.node;
     if (pathFailure || !node) return failure(item, pathFailure ?? 'PROGRAM_NOT_INSTALLED');
-    if (current.state === 'UNKNOWN') return failure(item, current.checkFailure === 'TIMEOUT' ? 'TIMEOUT' : 'EXECUTION_FAILED');
+    if (current.state === 'UNKNOWN') return failure(item, 'EXECUTION_FAILED');
     if (current.state === 'INSTALLED') return { ...item, outcome: 'ALREADY_INSTALLED' };
-    const flags = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
-    const scope = item.client === 'CODEX' ? [] : ['--scope', 'user', '--transport', 'stdio'];
-    const result = this.#call(program.programPath, ['mcp', 'add', ...scope, serverName, ...flags, '--', node, this.#entry]);
-    const actual = this.#readMcp(item.client);
+
+    let written = false;
+    let timedOut = false;
+    try {
+      if (item.client === 'CODEX') {
+        written = this.#writeCodex(project, node);
+      } else {
+        this.#mcpFile('CLAUDE_CODE', project);
+        const environment = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
+        const result = this.#callClaude(program.programPath,
+          ['mcp', 'add', '--scope', 'project', '--transport', 'stdio', serverName, ...environment, '--', node, this.#entry],
+          project);
+        written = result.status === 0;
+        timedOut = errorCode(result.error) === 'ETIMEDOUT';
+      }
+    } catch {
+      // 写入返回失败时仍读回可观察结果。
+    }
+    const actual = this.#readMcp(item.client, project);
     if (actual.state === 'INSTALLED') {
       const pathFailure = this.#mcpPathFailure();
       return pathFailure ? failure(item, pathFailure) : { ...item, outcome: 'INSTALLED' };
     }
-    if (actual.state === 'CONFLICT' && !(actual.ambiguousArgs && result.status === 0)) {
-      return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
-    }
-    if (result.status === 0) return { ...item, outcome: 'UNCONFIRMED' };
-    if (errorCode(result.error) === 'ETIMEDOUT') return failure(item, 'TIMEOUT');
-    return failure(item, 'EXECUTION_FAILED');
+    if (actual.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
+    if (written) return { ...item, outcome: 'UNCONFIRMED' };
+    return failure(item, timedOut ? 'TIMEOUT' : 'EXECUTION_FAILED');
   }
 
-  #installSkills(item: Item): Result {
-    const directory = this.#skillsDirectory(item.client);
+  #writeCodex(project: string, command: string) {
+    const directory = fixedDirectory(project, ['.codex']);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const { path, info } = this.#mcpFile('CODEX', project);
+    const previous = readOptionalFile(path);
+    if (previous) {
+      const servers = configData(previous, true).mcp_servers;
+      const registrations = record(servers);
+      if (servers !== undefined && (!registrations || Object.hasOwn(registrations, serverName))) return false;
+    }
+    const entry = {
+      command,
+      args: [this.#entry],
+      ...(this.#isolation === undefined ? {} : { env: { PLANLOOM_HOME: this.#isolation } }),
+    };
+    const addition = stringify({ mcp_servers: { [serverName]: entry } });
+    let content = Buffer.concat([previous ?? Buffer.alloc(0), Buffer.from('\n' + addition + '\n')]);
+    try {
+      configData(content, true);
+    } catch (error) {
+      if (!previous || !(error instanceof TomlError)) throw error;
+      // 内联表必须在原位置扩展。通过语法节点定位插入点，不重排配置。
+      content = insertInlineRegistration(previous, command, this.#entry, this.#isolation);
+      configData(content, true);
+    }
+    saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+    return true;
+  }
+
+  #installSkills(item: Item, project: string): Result {
+    const directory = this.#skillsDirectory(item.client, project);
     const before = skillStates(directory, this.#app);
     if (before.every((check) => check.state === 'INSTALLED')) return { ...item, outcome: 'ALREADY_INSTALLED' };
     const program = this.#program(item.client);
@@ -462,7 +669,8 @@ class IntegrationInstaller {
           failed = true;
           continue;
         }
-        mkdirSync(directory, { recursive: true });
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        this.#skillsDirectory(item.client, project);
         symlinkSync(source, join(directory, name), 'dir');
       } catch (error) {
         if (errorCode(error) !== 'EEXIST') failed = true;
@@ -481,27 +689,32 @@ function failure(item: Item, code: FailureCode, detail?: string): Result {
 }
 
 function execute([command, ...args]: string[]) {
-  if (command === 'status' && !args.length) return new IntegrationInstaller().status();
+  if (command === 'recorded-directory' && !args.length) return new IntegrationInstaller().recordedDirectory();
+  if (command === 'status' && args.length <= 1) return new IntegrationInstaller().status(args[0]);
   if (command === 'install') {
-    const items = parseItems(args);
-    return new IntegrationInstaller().install(items);
+    const [directory = '', ...selection] = args;
+    const items = parseItems(selection);
+    return new IntegrationInstaller().install(directory, items);
   }
-  if (command === 'discover' && args.length === programNames.length) {
+  if (command === 'discover' && args.length === programNames.length + 1) {
+    const [directory, ...paths] = args;
     const discovered: Programs = {};
     for (const [index, name] of programNames.entries()) {
-      const candidate = args[index];
+      const candidate = paths[index];
       if (candidate === '') continue;
       if (!absolute(candidate) || !executable(candidate)) throw new InstallerError('INVALID_DISCOVERED_PATH');
       discovered[name] = candidate;
     }
     if (!discovered.node) throw new InstallerError('NODE_NOT_INSTALLED');
-    return new IntegrationInstaller().install(allItems(), discovered);
+    return new IntegrationInstaller().install(directory, allItems(), discovered);
   }
   throw new InstallerError('INVALID_COMMAND');
 }
 
 try {
-  console.log(JSON.stringify(execute(process.argv.slice(2))));
+  const args = process.argv.slice(2);
+  const result = execute(args);
+  console.log(args[0] === 'recorded-directory' && result !== null ? result : JSON.stringify(result));
 } catch (error) {
   process.exitCode = 1;
   console.log(JSON.stringify({ error: error instanceof InstallerError ? error.code : 'INSTALLER_UNAVAILABLE' }));

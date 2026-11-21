@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.config.RoutingDataSource;
 import com.planloom.setup.model.enums.LocalPath;
 import com.planloom.setup.model.vo.PlanningSpaceVO;
 import com.planloom.setup.service.SetupService;
@@ -45,8 +44,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -73,7 +70,6 @@ public class SnapshotServiceImpl implements SnapshotService {
     private final SnapshotStateMapper state;
     private final SnapshotContentService contents;
     private final SetupService setup;
-    private final RoutingDataSource routing;
     private final PlatformTransactionManager transactions;
     private final Clock clock;
     private final ReentrantLock generation = new ReentrantLock(true);
@@ -110,14 +106,9 @@ public class SnapshotServiceImpl implements SnapshotService {
         return refresh(false);
     }
 
-    /**
-     * 已有规划空间启用后，清理中断遗留的临时 HTML 并重新核实失效。
-     */
-    @EventListener(ApplicationReadyEvent.class)
-    void recoverOnStartup() {
-        if (routing.isReady()) {
-            refresh(true);
-        }
+    @Override
+    public boolean refreshOnStartup() {
+        return refresh(true);
     }
 
     private boolean refresh(boolean recover) {
@@ -126,9 +117,6 @@ public class SnapshotServiceImpl implements SnapshotService {
             PlanningSpaceVO space = setup.planningSpace();
             if (recover) {
                 cleanPending(destination(space).getParent());
-                if (state.selectById(ROW_ID).getStaleSinceAt() == null) {
-                    return true;
-                }
             }
             generateLocked(space);
             return true;

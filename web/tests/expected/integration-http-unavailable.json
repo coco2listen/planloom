@@ -3,6 +3,8 @@
   "read": [
     200,
     "SUCCESS",
+    null,
+    null,
     [
       [
         "CODEX",

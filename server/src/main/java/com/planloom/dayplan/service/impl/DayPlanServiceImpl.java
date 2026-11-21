@@ -240,7 +240,12 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private enum ReadMode {
-        PLAN, REVIEW, SNAPSHOT
+        /** 日计划读取。 */
+        PLAN,
+        /** 在线复盘读取，隐藏未来事实。 */
+        REVIEW,
+        /** HTML 快照读取，包含未来正式计划。 */
+        SNAPSHOT
     }
 
     private DayPlanVO readDay(LocalDate date, boolean mcp, Instant now, ReadMode mode) {

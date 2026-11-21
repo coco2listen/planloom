@@ -29,4 +29,10 @@ public interface SnapshotService {
      * @return 此次是否成功发布
      */
     public boolean refreshAfterCommit();
+    /**
+     * 启动时清理可识别的临时 HTML，并在同一次生成中处理遗留失效与当前快照。
+     *
+     * @return 是否已发布
+     */
+    public boolean refreshOnStartup();
 }

@@ -53,6 +53,10 @@ test('已打开设置区分数据库异常、连接中断和规划空间未初�
     const ai = page.getByRole('region', { name: 'AI 集成', exact: true });
     const install = ai.getByRole('button', { name: '安装全部', exact: true });
     await install.waitFor();
+    const integrationDirectory = ai.getByRole('textbox', { name: '项目目录' });
+    const integrationDirectoryEnabled = await integrationDirectory.isEnabled();
+    await integrationDirectory.fill(resolve(service.userHome, '项目'));
+    const integrationCheckEnabled = await ai.getByRole('button', { name: '检查目录' }).isEnabled();
     const integrationInstallEnabled = await install.isEnabled();
     const workspaceRead = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planning-space');
     await page.getByRole('link', { name: '数据与快照', exact: true }).click();
@@ -69,6 +73,8 @@ test('已打开设置区分数据库异常、连接中断和规划空间未初�
       pathMatches: path === config.workspace && path === service.workspace,
       businessChangeEnabled,
       degradedVisual,
+      integrationDirectoryEnabled,
+      integrationCheckEnabled,
       integrationInstallEnabled,
       copyAvailable: await copy.isEnabled(),
     };

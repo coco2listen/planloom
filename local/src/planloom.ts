@@ -17,7 +17,7 @@ type LaunchJob = {
   signal?: string;
 };
 type Inspection =
-  | { kind: 'RUNNING' | 'UNMANAGED'; up: boolean; pid: number }
+  | { kind: 'RUNNING' | 'UNMANAGED'; up: boolean; initialized: boolean; pid: number }
   | { kind: 'STOPPED' | 'EXITED' | 'CONFLICT' | 'UNKNOWN' };
 
 const startTimeout = 35_000;
@@ -48,6 +48,7 @@ class Runtime {
   readonly label: string;
   readonly target: string;
   readonly port: number;
+  readonly workspace?: string;
   readonly address: string;
   readonly logs: string;
   readonly manual: string;
@@ -68,6 +69,7 @@ class Runtime {
       throw new Error('Planloom 本地配置的端口无效。');
     }
     this.port = config.port;
+    this.workspace = typeof config.workspace === 'string' && isAbsolute(config.workspace) ? config.workspace : undefined;
     this.address = 'http://127.0.0.1:' + this.port;
     this.logs = this.isolated ? join(this.app, 'logs') : join(this.home, 'Library/Logs/Planloom');
     this.manual = join(this.app, this.label + '.plist');
@@ -114,11 +116,16 @@ class Runtime {
     try {
       const response = await fetch(this.address + '/api/health', { signal: AbortSignal.timeout(1000) });
       if (response.ok) {
-        const { data } = await response.json() as { data?: { service?: string; pid?: number; status?: string } };
+        const { data } = await response.json() as { data?: { service?: string; pid?: number; status?: string; initialized?: boolean } };
         if (data?.service === 'planloom' && Number.isSafeInteger(data.pid) && data.pid! > 0 &&
           (data.status === 'UP' || data.status === 'DEGRADED')) {
           if (job === undefined) return { kind: 'UNKNOWN' };
-          return { kind: job?.pid === data.pid ? 'RUNNING' : 'UNMANAGED', up: data.status === 'UP', pid: data.pid! };
+          return {
+            kind: job?.pid === data.pid ? 'RUNNING' : 'UNMANAGED',
+            up: data.status === 'UP',
+            initialized: data.initialized === true,
+            pid: data.pid!,
+          };
         }
       }
     } catch {
@@ -190,19 +197,41 @@ class Runtime {
     if (this.#launchctl(['kill', 'SIGTERM', this.target]).status !== 0) {
       throw new Error('停止结果未确认。日志：' + this.logs);
     }
-    return this.#waitFor('stop');
+    return this.#waitFor('stop', current.pid, current.initialized);
   }
 
-  async #waitFor(action: 'start' | 'stop') {
+  #snapshotReceipt(pid: number, phase: 'START' | 'STOP') {
+    try {
+      const receipt = JSON.parse(readFileSync(join(this.app, 'runtime-snapshot.json'), 'utf8'));
+      if (receipt?.pid === pid && receipt.phase === phase &&
+        (receipt.result === 'PUBLISHED' || receipt.result === 'FAILED' || receipt.result === 'SKIPPED')) {
+        return receipt.result as 'PUBLISHED' | 'FAILED' | 'SKIPPED';
+      }
+    } catch {
+      // 读回报告时，缺失或无效结果保持未确认。
+    }
+    return undefined;
+  }
+
+  async #waitFor(action: 'start' | 'stop', stoppingPid?: number, initialized = false) {
     const deadline = performance.now() + (action === 'start' ? startTimeout : stopTimeout);
     do {
       const job = this.job();
       const state = await this.inspect(job);
-      if (action === 'start' && state.kind === 'RUNNING') return this.report(state, job, 0, false);
+      if (action === 'start' && state.kind === 'RUNNING') {
+        const snapshot = this.#snapshotReceipt(state.pid, 'START');
+        if (snapshot === 'FAILED') console.log('启动后快照生成失败。日志：' + this.logs);
+        if (!state.initialized || snapshot) return this.report(state, job, 0, false);
+      }
       if (action === 'start' && (state.kind === 'EXITED' || state.kind === 'CONFLICT' || state.kind === 'UNMANAGED')) {
         return this.report(state, job, 1, false);
       }
       if (action === 'stop' && (state.kind === 'STOPPED' || state.kind === 'EXITED' || state.kind === 'CONFLICT')) {
+        if (initialized && stoppingPid !== undefined) {
+          const snapshot = this.#snapshotReceipt(stoppingPid, 'STOP');
+          if (snapshot === 'FAILED') console.log('停止前快照生成失败。日志：' + this.logs);
+          if (!snapshot) console.log('停止前快照生成结果未确认。日志：' + this.logs);
+        }
         console.log('Planloom 已停止。');
         return 0;
       }
@@ -243,6 +272,11 @@ class Runtime {
       console.log('启动方式：' + mode);
       console.log('服务地址：' + this.address);
       console.log('日志：' + this.logs);
+      const file = this.workspace && join(this.workspace, 'snapshot/planloom-snapshot.html');
+      const snapshot = file && statSync(file, { throwIfNoEntry: false });
+      if (file && snapshot && snapshot.isFile()) {
+        console.log('快照：' + file + '（最后写入 ' + snapshot.mtime.toISOString() + '）');
+      }
     }
     return code;
   }

@@ -1,7 +1,9 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
-import { tmpdir } from 'node:os';
+import {
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
+  realpathSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -9,278 +11,234 @@ import { expect, test } from 'vitest';
 
 const local = fileURLToPath(new URL('../', import.meta.url));
 const command = resolve(local, '../安装 AI 集成.command');
+const entry = join(local, 'dist/planloom-integrations.js');
 const approval = '# original\napproval_policy = "on-request"\nsandbox_mode = "read-only"\n';
 const skillNames = ['goal-planning', 'plan-tomorrow'];
-const codex = spawnSync('/bin/zsh', ['-fc', 'command -v codex'], { encoding: 'utf-8' }).stdout?.trim() ?? '';
-const realCodexTest = test.skipIf(!codex.startsWith('/'));
-const claude = spawnSync('/bin/zsh', ['-fc', 'command -v claude'], { encoding: 'utf-8' }).stdout?.trim() ?? '';
+const codexItems = ['CODEX', 'MCP', 'CODEX', 'SKILL'];
 
-function sandbox(t) {
-  const root = mkdtempSync(join(tmpdir(), 'planloom test ; $ \' '));
+function fixture(t) {
+  const root = realpathSync(mkdtempSync('/tmp/planloom-integration-'));
   t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, 'home');
   const codexHome = join(root, 'codex');
   const app = join(root, 'app');
   const bin = join(root, 'bin');
-  const cwd = join(root, 'conversation');
-  const dist = join(app, 'local', 'dist');
+  const project = join(root, "项目 ; $ ' & [ ]");
+  const workspace = join(root, 'workspace');
   const config = join(codexHome, 'config.toml');
+  const globalSkills = join(home, '.agents', 'skills');
+  const projectConfig = join(project, '.codex', 'config.toml');
+  const installer = join(app, 'local/dist/planloom-integrations.js');
   const programs = join(app, 'integration-programs.json');
-  const installer = join(dist, 'planloom-integrations.js');
-  const mcp = join(dist, 'planloom-mcp.js');
-  const env = { HOME: home, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: join(root, 'claude'), PLANLOOM_HOME: app, PATH: [bin, '/usr/bin', '/bin'].join(':') };
-  for (const path of [home, codexHome, bin, cwd, dist]) mkdirSync(path, { recursive: true });
-  const packageFile = join(app, 'local', 'package.json');
-  writeFileSync(packageFile, '{"type":"module"}');
-  if (existsSync(join(local, 'dist', 'planloom-integrations.js'))) {
-    copyFileSync(join(local, 'dist', 'planloom-integrations.js'), installer);
+  const mcp = join(app, 'local/dist/planloom-mcp.js');
+  const env = { HOME: home, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: join(root, 'claude'),
+    PLANLOOM_HOME: app, PATH: [bin, '/usr/bin', '/bin'].join(':') };
+  for (const path of [home, codexHome, bin, project, workspace, globalSkills, join(app, 'local/dist')]) {
+    mkdirSync(path, { recursive: true });
   }
+  symlinkSync(entry, installer);
   writeFileSync(mcp, 'export {};\n');
+  writeFileSync(join(app, 'config.json'), JSON.stringify({ port: 18080, workspace, name: '隔离规划空间' }));
   for (const skill of skillNames) {
     const dir = join(app, 'skills', skill);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'SKILL.md'), '# Fixture\n');
   }
   writeFileSync(config, approval);
+  writeFileSync(join(globalSkills, 'existing'), 'original bytes');
   symlinkSync(process.execPath, join(bin, 'node'));
-  if (codex.startsWith('/')) symlinkSync(codex, join(bin, 'codex'));
-
-  function run(file, args, environment = env) {
-    return spawnSync(file, args, { cwd, env: environment, encoding: 'utf-8', timeout: 20000 });
+  symlinkSync('/usr/bin/true', join(bin, 'codex'));
+  function pathRecord(value) {
+    writeFileSync(programs, JSON.stringify({ node: join(bin, 'node'), codex: join(bin, 'codex'), ...value }));
   }
-
-  function snapshot(observed) {
-    const normalized = JSON.stringify(observed, null, 2)
-      .replaceAll(root, '<sandbox>')
-      .replace(/"checkedAt": "[^"]+"/g, '"checkedAt": "<check time>"');
-    expect(JSON.parse(normalized)).toMatchSnapshot();
+  pathRecord();
+  function run(file, args, input) {
+    return spawnSync(file, args, { cwd: root, env, encoding: 'utf-8', timeout: 18000, input });
   }
-
   function observe(result) {
     return { exit: result.status, stderr: result.stderr, output: JSON.parse(result.stdout || 'null') };
   }
-
-  return { root, home, app, bin, config, programs, installer, mcp, cwd, env, run, snapshot, observe,
-    install: (...args) => run(process.execPath, [installer, ...args], { ...env, PATH: '/usr/bin:/bin' }),
-    pathRecord: (value) => writeFileSync(programs, JSON.stringify({ node: join(bin, 'node'), ...value })),
-    realCodex: (...args) => run(codex, args),
-    realClaude: (...args) => run(claude, args),
+  function snapshot(observed) {
+    const canonical = JSON.stringify(observed, null, 2).replaceAll(root, '<sandbox>')
+      .replace(/"checkedAt": "[^"]+"/g, '"checkedAt": "<check time>"');
+    expect(JSON.parse(canonical)).toMatchSnapshot();
+  }
+  return { root, home, app, bin, project, workspace, config, globalSkills, projectConfig, env, mcp,
+    installer, pathRecord, run, observe, snapshot,
+    call: (...args) => observe(run(process.execPath, [installer, ...args])),
+    setupToml: (text) => {
+      mkdirSync(join(project, '.codex'), { recursive: true });
+      writeFileSync(projectConfig, text);
+    },
   };
 }
 
-realCodexTest('快捷安装保留稳定入口路径、转义路径并按真实配置报告重跑', (t) => {
-  const test = sandbox(t);
-  const first = test.run(command, []);
-  const configAfter = readFileSync(test.config, 'utf-8');
-  const before = lstatSync(test.config, { bigint: true });
-  const second = test.run(command, []);
-  test.snapshot({
-    first: test.observe(first),
-    second: test.observe(second),
-    programPaths: existsSync(test.programs) ? JSON.parse(readFileSync(test.programs, 'utf-8')) : null,
-    registration: JSON.parse(test.realCodex('mcp', 'get', '--json', 'planloom').stdout || 'null')?.transport,
-    skills: skillNames.map((skill) => {
-      const path = join(test.home, '.agents', 'skills', skill);
-      return existsSync(path) ? readlinkSync(path) : null;
-    }),
-    approvalsPreserved: configAfter.startsWith(approval),
-    configUnchangedOnRerun: configAfter === readFileSync(test.config, 'utf-8') &&
-      before.mtimeNs === lstatSync(test.config, { bigint: true }).mtimeNs,
-  });
-});
-
-test('区分未记录的程序与已失效的稳定路径', (t) => {
-  const test = sandbox(t);
-  const missing = test.install('install', 'CODEX', 'MCP');
-  const removed = join(test.bin, 'old-codex');
-  symlinkSync(join(test.root, 'removed-codex'), removed);
-  test.pathRecord({ codex: removed });
-  const invalid = test.install('install', 'CODEX', 'MCP');
-  test.snapshot({ missing: test.observe(missing), invalid: test.observe(invalid) });
-});
-
-test('通过记录路径找到辅助 Node，执行失败时不返回客户端原始输出', (t) => {
-  const test = sandbox(t);
-  const client = join(test.bin, 'broken-codex');
-  const reached = join(test.root, 'node-executed');
-  writeFileSync(client, `#!/usr/bin/env node
-require('node:fs').writeFileSync(${JSON.stringify(reached)}, process.execPath)
-console.error('SYNTHETIC_TEST_CREDENTIAL_FROM_CLIENT')
-process.exitCode = 7
-`, { mode: 0o700 });
-  test.pathRecord({ codex: client });
-  test.snapshot({
-    outcome: test.observe(test.install('install', 'CODEX', 'MCP')),
-    nodeExecuted: existsSync(reached),
-    approvalConfigUnchanged: approval === readFileSync(test.config, 'utf-8'),
-  });
-});
-
-realCodexTest('同名 MCP 指向其他程序时逐字节保留配置，同时安装两个 Skill', (t) => {
-  const test = sandbox(t);
-  const credential = 'SYNTHETIC_MCP_ENV_CREDENTIAL';
-  const prepare = test.realCodex('mcp', 'add', 'planloom', '--env', 'API_KEY=' + credential, '--', '/usr/bin/true');
-  const before = readFileSync(test.config, 'utf-8');
-  test.pathRecord({ codex: join(test.bin, 'codex') });
-  const result = test.install('install', 'CODEX', 'MCP', 'CODEX', 'SKILL');
-  test.snapshot({
-    prepareExit: prepare.status,
-    configUnchanged: before === readFileSync(test.config, 'utf-8'),
-    credentialsInOutput: (result.stdout + result.stderr).includes(credential),
-    observed: test.observe(result),
-  });
-});
-
-realCodexTest('同名 Skill 指向其他目录时保留链接，同时安装另一个 Skill 和 MCP', (t) => {
-  const test = sandbox(t);
-  const other = join(test.root, 'other skill');
-  mkdirSync(other);
-  const directory = join(test.home, '.agents', 'skills');
-  mkdirSync(directory, { recursive: true });
-  const existing = join(directory, 'goal-planning');
-  symlinkSync(other, existing, 'dir');
-  test.pathRecord({ codex: join(test.bin, 'codex') });
-  test.snapshot({
-    observed: test.observe(test.install('install', 'CODEX', 'SKILL', 'CODEX', 'MCP')),
-    existing: readlinkSync(existing),
-    added: readlinkSync(join(directory, 'plan-tomorrow')),
-  });
-});
-
-test('在写入路径记录和客户端配置前拒绝不支持与重复的安装项', (t) => {
-  const test = sandbox(t);
+test('项目目录校验返回拒绝原因，并解析合法目录的别名', (t) => {
+  const f = fixture(t);
+  const readonly = join(f.root, 'read-only');
+  const alias = join(f.root, 'alias');
+  const forbidden = join(f.root, 'forbidden-alias');
+  mkdirSync(readonly, { mode: 0o500 });
+  symlinkSync(f.project, alias);
+  symlinkSync(f.workspace, forbidden);
   const results = [
-    ['CODEX', 'MCP', '--config', 'unexpected'],
-    ['OTHER', 'MCP'],
-    ['CODEX', 'SHELL'],
-    ['CODEX', 'SKILL', 'CODEX', 'SKILL'],
-    ['CODEX'],
-    [],
-  ].map((items) => test.observe(test.install('install', ...items)));
-  test.snapshot({
-    results,
-    programsWritten: existsSync(test.programs),
-    configUnchanged: approval === readFileSync(test.config, 'utf-8'),
+    'relative', join(f.root, 'missing'), f.config, readonly, forbidden, f.app, f.home, '/System', alias,
+  ].map(path => [path, f.call('status', path)]);
+  chmodSync(readonly, 0o700);
+  f.snapshot(results);
+});
+
+test('首次写入与读回幂等、保留 TOML 原字节、记录单一目录并保留旧项目', (t) => {
+  const f = fixture(t);
+  const original = Buffer.from('# 中文注释\r\nmodel = "fixture"\r\n[mcp_servers.other]\r\ncommand = "node" # other\r\n', 'utf-8');
+  f.setupToml(original);
+  const first = f.call('install', f.project, ...codexItems);
+  const bytes = readFileSync(f.projectConfig);
+  const mtime = lstatSync(f.projectConfig, { bigint: true }).mtimeNs;
+  const repeated = f.call('install', f.project, ...codexItems);
+  const sameMtime = mtime === lstatSync(f.projectConfig, { bigint: true }).mtimeNs;
+  // 用隔离配置模拟用户在 Codex 确认信任。
+  const trustedConfig = approval + '\n[projects.' + JSON.stringify(f.project) + ']\ntrust_level = "trusted"\n';
+  writeFileSync(f.config, trustedConfig);
+  const trusted = f.call('status');
+  const secondProject = join(f.root, '新的 project');
+  mkdirSync(secondProject);
+  const moved = f.call('install', secondProject, ...codexItems);
+  f.snapshot({ first, repeated, trusted, moved,
+    originalTomlBytes: bytes.subarray(0, original.length).equals(original),
+    idempotentModificationTime: sameMtime,
+    oldFilesRemain: bytes.equals(readFileSync(f.projectConfig)) && skillNames.every(name =>
+      readlinkSync(join(f.project, '.agents/skills', name)) === join(f.app, 'skills', name)),
+    userConfigUntouchedByInstaller: trustedConfig === readFileSync(f.config, 'utf-8'),
+    globalSkills: readFileSync(join(f.globalSkills, 'existing'), 'utf-8'),
+    userSkillCreated: existsSync(join(f.globalSkills, 'goal-planning')),
   });
 });
 
-realCodexTest('两个 Planloom 应用争用同一隔离 Codex 配置时不会覆盖先发注册', { timeout: 15_000 }, async (t) => {
-  const first = sandbox(t);
-  const second = sandbox(t);
-  const entered = join(first.root, 'add-entered');
-  const release = join(first.root, 'finish-add');
-  const delayedClient = join(first.bin, 'delayed-codex');
-  writeFileSync(delayedClient, `#!/usr/bin/env node
-const { spawnSync } = require('node:child_process');
-const { existsSync, writeFileSync } = require('node:fs');
-const { setTimeout: delay } = require('node:timers/promises');
-async function main() {
-  const args = process.argv.slice(2);
-  if (args[0] === 'mcp' && args[1] === 'add') {
-    writeFileSync(${JSON.stringify(entered)}, '');
-    while (!existsSync(${JSON.stringify(release)})) await delay(10);
-  }
-  process.exitCode = spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).status ?? 1;
-}
-void main();
+test('向已有 MCP 内联表写入 Planloom，保留其余 TOML 字节', (t) => {
+  const f = fixture(t);
+  const prefix = '# 中文注释\r\n"mcp_servers" = { other = { command = "/usr/bin/true" }';
+  const suffix = ' } # existing\r\nmodel = "fixture"\r\n';
+  f.setupToml(prefix + suffix);
+  const installed = f.call('install', f.project, 'CODEX', 'MCP');
+  const actual = readFileSync(f.projectConfig, 'utf-8');
+  f.snapshot({ installed: installed.output.items, mcp: installed.output.status.clients[0].mcp,
+    preserved: actual.startsWith(prefix) && actual.endsWith(suffix),
+    addedInsideOriginalTable: actual.slice(prefix.length, -suffix.length).includes('planloom = {') });
+});
+
+test('同名 MCP 与 Skill 冲突均不覆盖，其余 Skill 可安装，输出不含凭据', (t) => {
+  const f = fixture(t);
+  const credential = 'SYNTHETIC_MCP_ENV_CREDENTIAL';
+  const original = 'mcp_servers."planloom" = { command = "/usr/bin/false", env = { TOKEN = "' + credential + '" } }\n';
+  f.setupToml(original);
+  const dir = join(f.project, '.agents/skills');
+  mkdirSync(dir, { recursive: true });
+  const existing = join(dir, 'goal-planning');
+  symlinkSync(f.workspace, existing);
+  const observed = f.call('install', f.project, ...codexItems);
+  f.snapshot({ observed, originalToml: readFileSync(f.projectConfig, 'utf-8') === original,
+    existing: readlinkSync(existing), added: readlinkSync(join(dir, 'plan-tomorrow')),
+    leakedCredential: JSON.stringify(observed).includes(credential) });
+});
+
+test('隔离项目的安装目标不能经符号链接落到用户配置', (t) => {
+  const f = fixture(t);
+  symlinkSync(f.env.CODEX_HOME, join(f.project, '.codex'));
+  symlinkSync(join(f.home, '.agents'), join(f.project, '.agents'));
+  const before = readFileSync(f.config);
+  const directorySymlinks = f.call('install', f.project, ...codexItems);
+  rmSync(join(f.project, '.codex'));
+  rmSync(join(f.project, '.agents'));
+  mkdirSync(join(f.project, '.codex'));
+  symlinkSync(f.config, f.projectConfig);
+  const fileSymlink = f.call('install', f.project, 'CODEX', 'MCP');
+  f.snapshot({ directorySymlinks, fileSymlink, userConfigUnchanged: before.equals(readFileSync(f.config)),
+    userSkillCreated: existsSync(join(f.globalSkills, 'goal-planning')) });
+});
+
+test('快捷入口提示输入目录，回车使用已记录目录', (t) => {
+  const f = fixture(t);
+  const selected = f.project + '  ';
+  mkdirSync(selected);
+  const first = f.run(command, [], selected + '\n');
+  const repeated = f.run(command, [], '\n');
+  f.pathRecord({ node: process.execPath });
+  const alternateNodeEntry = f.call('install', selected, 'CODEX', 'MCP').output.items;
+  f.snapshot({ first: f.observe(first), repeated: f.observe(repeated), alternateNodeEntry });
+});
+
+test('禁用的注册保留原配置并报告重新启用方法', (t) => {
+  const f = fixture(t);
+  f.call('install', f.project, 'CODEX', 'MCP');
+  const disabled = readFileSync(f.projectConfig, 'utf-8').replace('[mcp_servers.planloom]\n',
+    '[mcp_servers.planloom]\nenabled = false\n');
+  writeFileSync(f.projectConfig, disabled);
+  f.snapshot({ install: f.call('install', f.project, 'CODEX', 'MCP'),
+    configUnchanged: disabled === readFileSync(f.projectConfig, 'utf-8') });
+});
+
+test('报告缺失或失效的稳定入口，并保持已有注册', (t) => {
+  const f = fixture(t);
+  f.pathRecord({ codex: undefined });
+  const missing = f.call('install', f.project, 'CODEX', 'MCP').output.items;
+  f.pathRecord({ codex: join(f.bin, 'removed-codex') });
+  const stale = f.call('install', f.project, 'CODEX', 'MCP').output.items;
+  f.pathRecord();
+  f.call('install', f.project, 'CODEX', 'MCP');
+  const before = readFileSync(f.projectConfig);
+  rmSync(f.mcp);
+  const missingEntry = f.call('install', f.project, 'CODEX', 'MCP').output.items;
+  f.snapshot({ missing, stale, missingEntry, preserved: before.equals(readFileSync(f.projectConfig)) });
+});
+
+test('先检查安装项与目录，在确认前不写入项目', (t) => {
+  const f = fixture(t);
+  const invalid = [['CODEX', 'MCP', '--config', 'unexpected'], ['OTHER', 'MCP'],
+    ['CODEX', 'SHELL'], ['CODEX', 'SKILL', 'CODEX', 'SKILL'], ['CODEX'], []]
+    .map(items => f.call('install', f.project, ...items));
+  f.snapshot({ invalid, projectConfigCreated: existsSync(f.projectConfig), recorded: f.call('recorded-directory') });
+});
+
+test('两个应用把目录别名解析到同一项目，安装由共用锁串行化', { timeout: 15000 }, async (t) => {
+  const first = fixture(t);
+  const second = fixture(t);
+  const signal = join(first.root, 'entered');
+  const release = join(first.root, 'release');
+  const cli = join(first.bin, 'claude');
+  writeFileSync(cli, `#!/usr/bin/env node
+const fs = require('node:fs')
+fs.writeFileSync(${JSON.stringify(signal)}, '')
+const timer = setInterval(() => {
+  if (!fs.existsSync(${JSON.stringify(release)})) return
+  clearInterval(timer)
+  const args = process.argv.slice(2)
+  const at = args.indexOf('--')
+  fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{type:'stdio',command:args[at+1],args:args.slice(at+2),env:{PLANLOOM_HOME:${JSON.stringify(first.app)}}}}}))
+}, 10)
 `, { mode: 0o700 });
-  first.pathRecord({ codex: delayedClient });
-  second.pathRecord({ codex: join(second.bin, 'codex') });
-  const args = ['install', 'CODEX', 'MCP'];
-  const child = spawn(process.execPath, [first.installer, ...args], { cwd: first.cwd, env: first.env });
+  first.pathRecord({ claude: cli });
+  const child = spawn(process.execPath, [first.installer, 'install', first.project, 'CLAUDE_CODE', 'MCP'],
+    { cwd: first.root, env: first.env });
   const closed = once(child, 'close');
   let stdout = '';
   child.stdout.setEncoding('utf-8').on('data', chunk => { stdout += chunk; });
-
-  const deadline = Date.now() + 4000;
+  const alias = join(second.root, 'project alias');
+  symlinkSync(first.project, alias);
   try {
-    while (!existsSync(entered)) {
-      if (child.exitCode !== null || Date.now() >= deadline) throw new Error('首个请求未进入官方 CLI 写入阶段');
+    const deadline = Date.now() + 4000;
+    while (!existsSync(signal)) {
+      if (child.exitCode !== null || Date.now() >= deadline) throw new Error('未调用项目级 Claude Code CLI');
       await delay(10);
     }
-    // 两个不同的 HOME 通过显式 CODEX_HOME 指向同一配置，第二个使用目录别名。
-    const alias = join(second.root, 'shared-codex');
-    rmSync(second.config);
-    symlinkSync(first.config, second.config);
-    symlinkSync(second.env.CODEX_HOME, alias, 'dir');
-    const secondEnv = { ...second.env, CODEX_HOME: alias };
-    const concurrent = second.run(process.execPath, [second.installer, ...args], secondEnv);
+    const busy = second.call('install', alias, 'CODEX', 'MCP');
     writeFileSync(release, '');
-    const [firstExit] = await closed;
-    const before = readFileSync(first.config, 'utf-8');
-    const retry = second.run(process.execPath, [second.installer, ...args], secondEnv);
-    const registration = JSON.parse(first.realCodex('mcp', 'get', '--json', 'planloom').stdout || 'null');
-    first.snapshot({
-      firstExit,
-      firstItems: JSON.parse(stdout || 'null')?.items,
-      concurrent: { exit: concurrent.status, response: JSON.parse(concurrent.stdout || 'null')?.error },
-      retryItems: JSON.parse(retry.stdout || 'null')?.items?.map(({ outcome }) => outcome),
-      configUnchangedOnRetry: before === readFileSync(first.config, 'utf-8'),
-      registration: registration?.transport,
-    });
+    const [exit] = await closed;
+    const response = JSON.parse(stdout);
+    first.snapshot({ first: [exit, response.items, response.status.clients[1].compatibility],
+      busy, retry: second.call('install', alias, 'CODEX', 'MCP').output.items });
   } finally {
     writeFileSync(release, '');
     await closed;
   }
-});
-
-realCodexTest('禁用本应用 MCP 时保留配置并指出安全的启用步骤', (t) => {
-  const test = sandbox(t);
-  test.pathRecord({ codex: join(test.bin, 'codex') });
-  test.install('install', 'CODEX', 'MCP');
-  const before = readFileSync(test.config, 'utf-8');
-  // Codex 只通过配置设置 enabled，置于 MCP 表内而非其 env 子表内。
-  const disabled = before.replace('[mcp_servers.planloom]\n', '[mcp_servers.planloom]\nenabled = false\n');
-  writeFileSync(test.config, disabled);
-  const status = JSON.parse(test.install('status').stdout);
-  const attempt = JSON.parse(test.install('install', 'CODEX', 'MCP').stdout);
-  test.snapshot({
-    status: status.clients[0].mcp,
-    items: attempt.items,
-    statusAfter: attempt.status.clients[0].mcp,
-    configUnchanged: disabled === readFileSync(test.config, 'utf-8'),
-    enabled: JSON.parse(test.realCodex('mcp', 'get', '--json', 'planloom').stdout).enabled,
-  });
-});
-
-realCodexTest('已注册 MCP 在 Node 或 MCP 入口失效时报告路径已失效', (t) => {
-  const test = sandbox(t);
-  test.pathRecord({ codex: join(test.bin, 'codex') });
-  test.install('install', 'CODEX', 'MCP');
-  const before = readFileSync(test.config, 'utf-8');
-  const node = join(test.bin, 'node');
-  const attempt = () => {
-    const result = JSON.parse(test.install('install', 'CODEX', 'MCP').stdout);
-    return { items: result.items, status: result.status.clients[0].mcp };
-  };
-  rmSync(node);
-  const missingNode = attempt();
-  symlinkSync(process.execPath, node);
-  rmSync(test.mcp);
-  test.snapshot({
-    missingNode,
-    missingEntry: attempt(),
-    configUnchanged: before === readFileSync(test.config, 'utf-8'),
-  });
-});
-
-test.skipIf(!claude.startsWith('/'))('Claude Code 新增注册读回无法确认参数边界时报告待核实，重跑保留同名项', { timeout: 30_000 }, (t) => {
-  const test = sandbox(t);
-  const client = join(test.bin, 'claude');
-  symlinkSync(claude, client);
-  test.pathRecord({ claude: client });
-  const attempt = () => JSON.parse(test.install('install', 'CLAUDE_CODE', 'MCP').stdout);
-  const first = attempt();
-  const config = join(test.env.CLAUDE_CONFIG_DIR, '.claude.json');
-  const registration = () => JSON.parse(readFileSync(config, 'utf-8')).mcpServers?.planloom;
-  const before = registration();
-  const retry = attempt();
-  test.snapshot({
-    first: first.items,
-    confirmedByClient: test.realClaude('mcp', 'get', 'planloom').status,
-    compatibility: first.status.clients[1].compatibility,
-    retry: retry.items,
-    registration: registration(),
-    registrationUnchanged: JSON.stringify(before) === JSON.stringify(registration()),
-  });
 });

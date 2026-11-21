@@ -1,205 +1,95 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Claude Code 新增注册读回无法确认参数边界时报告待核实，重跑保留同名项 1`] = `
+exports[`两个应用把目录别名解析到同一项目，安装由共用锁串行化 1`] = `
 {
-  "compatibility": "UNVERIFIED",
-  "confirmedByClient": 0,
-  "first": [
-    {
-      "client": "CLAUDE_CODE",
-      "kind": "MCP",
-      "outcome": "UNCONFIRMED",
-    },
-  ],
-  "registration": {
-    "args": [
-      "<sandbox>/app/local/dist/planloom-mcp.js",
-    ],
-    "command": "<sandbox>/bin/node",
-    "env": {
-      "PLANLOOM_HOME": "<sandbox>/app",
-    },
-    "type": "stdio",
-  },
-  "registrationUnchanged": true,
-  "retry": [
-    {
-      "client": "CLAUDE_CODE",
-      "conflict": {
-        "existingTarget": "<sandbox>/app/local/dist/planloom-mcp.js",
-        "name": "planloom",
-      },
-      "kind": "MCP",
-      "outcome": "CONFLICT",
-    },
-  ],
-}
-`;
-
-exports[`两个 Planloom 应用争用同一隔离 Codex 配置时不会覆盖先发注册 1`] = `
-{
-  "concurrent": {
+  "busy": {
     "exit": 1,
-    "response": "INSTALLER_BUSY",
+    "output": {
+      "error": "INSTALLER_BUSY",
+    },
+    "stderr": "",
   },
-  "configUnchangedOnRetry": true,
-  "firstExit": 0,
-  "firstItems": [
+  "first": [
+    0,
+    [
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "MCP",
+        "outcome": "INSTALLED",
+      },
+    ],
+    "UNVERIFIED",
+  ],
+  "retry": [
     {
       "client": "CODEX",
       "kind": "MCP",
       "outcome": "INSTALLED",
     },
   ],
-  "registration": {
-    "args": [
-      "<sandbox>/app/local/dist/planloom-mcp.js",
-    ],
-    "command": "<sandbox>/bin/node",
-    "cwd": null,
-    "env": {
-      "PLANLOOM_HOME": "<sandbox>/app",
+}
+`;
+
+exports[`先检查安装项与目录，在确认前不写入项目 1`] = `
+{
+  "invalid": [
+    {
+      "exit": 1,
+      "output": {
+        "error": "INVALID_INSTALL_ITEMS",
+      },
+      "stderr": "",
     },
-    "env_vars": [],
-    "type": "stdio",
-  },
-  "retryItems": [
-    "CONFLICT",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INVALID_INSTALL_ITEMS",
+      },
+      "stderr": "",
+    },
+    {
+      "exit": 1,
+      "output": {
+        "error": "INVALID_INSTALL_ITEMS",
+      },
+      "stderr": "",
+    },
+    {
+      "exit": 1,
+      "output": {
+        "error": "INVALID_INSTALL_ITEMS",
+      },
+      "stderr": "",
+    },
+    {
+      "exit": 1,
+      "output": {
+        "error": "INVALID_INSTALL_ITEMS",
+      },
+      "stderr": "",
+    },
+    {
+      "exit": 1,
+      "output": {
+        "error": "INVALID_INSTALL_ITEMS",
+      },
+      "stderr": "",
+    },
   ],
-}
-`;
-
-exports[`区分未记录的程序与已失效的稳定路径 1`] = `
-{
-  "invalid": {
+  "projectConfigCreated": false,
+  "recorded": {
     "exit": 0,
-    "output": {
-      "items": [
-        {
-          "client": "CODEX",
-          "failure": {
-            "code": "PATH_INVALID",
-          },
-          "kind": "MCP",
-          "outcome": "FAILED",
-        },
-      ],
-      "status": {
-        "checkedAt": "<check time>",
-        "clients": [
-          {
-            "client": "CODEX",
-            "compatibility": "VERIFIED",
-            "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
-            },
-            "program": "PATH_INVALID",
-            "programPath": {
-              "displayPath": "<sandbox>/bin/old-codex",
-              "path": "<sandbox>/bin/old-codex",
-            },
-            "skills": {
-              "conflicts": [],
-              "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
-              },
-              "expectedCount": 2,
-              "installedCount": 0,
-              "state": "NOT_INSTALLED",
-            },
-          },
-          {
-            "client": "CLAUDE_CODE",
-            "compatibility": "UNVERIFIED",
-            "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
-            },
-            "program": "NOT_INSTALLED",
-            "skills": {
-              "conflicts": [],
-              "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
-              },
-              "expectedCount": 2,
-              "installedCount": 0,
-              "state": "NOT_INSTALLED",
-            },
-          },
-        ],
-      },
-    },
-    "stderr": "",
-  },
-  "missing": {
-    "exit": 0,
-    "output": {
-      "items": [
-        {
-          "client": "CODEX",
-          "failure": {
-            "code": "PROGRAM_NOT_INSTALLED",
-          },
-          "kind": "MCP",
-          "outcome": "FAILED",
-        },
-      ],
-      "status": {
-        "checkedAt": "<check time>",
-        "clients": [
-          {
-            "client": "CODEX",
-            "compatibility": "VERIFIED",
-            "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
-            },
-            "program": "NOT_INSTALLED",
-            "skills": {
-              "conflicts": [],
-              "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
-              },
-              "expectedCount": 2,
-              "installedCount": 0,
-              "state": "NOT_INSTALLED",
-            },
-          },
-          {
-            "client": "CLAUDE_CODE",
-            "compatibility": "UNVERIFIED",
-            "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
-            },
-            "program": "NOT_INSTALLED",
-            "skills": {
-              "conflicts": [],
-              "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
-              },
-              "expectedCount": 2,
-              "installedCount": 0,
-              "state": "NOT_INSTALLED",
-            },
-          },
-        ],
-      },
-    },
+    "output": null,
     "stderr": "",
   },
 }
 `;
 
-exports[`同名 MCP 指向其他程序时逐字节保留配置，同时安装两个 Skill 1`] = `
+exports[`同名 MCP 与 Skill 冲突均不覆盖，其余 Skill 可安装，输出不含凭据 1`] = `
 {
-  "configUnchanged": true,
-  "credentialsInOutput": false,
+  "added": "<sandbox>/app/skills/plan-tomorrow",
+  "existing": "<sandbox>/workspace",
+  "leakedCredential": false,
   "observed": {
     "exit": 0,
     "output": {
@@ -207,7 +97,7 @@ exports[`同名 MCP 指向其他程序时逐字节保留配置，同时安装两
         {
           "client": "CODEX",
           "conflict": {
-            "existingTarget": "/usr/bin/true",
+            "existingTarget": "/usr/bin/false",
             "name": "planloom",
           },
           "kind": "MCP",
@@ -215,8 +105,12 @@ exports[`同名 MCP 指向其他程序时逐字节保留配置，同时安装两
         },
         {
           "client": "CODEX",
+          "conflict": {
+            "existingTarget": "<sandbox>/workspace",
+            "name": "goal-planning",
+          },
           "kind": "SKILL",
-          "outcome": "INSTALLED",
+          "outcome": "CONFLICT",
         },
       ],
       "status": {
@@ -227,7 +121,7 @@ exports[`同名 MCP 指向其他程序时逐字节保留配置，同时安装两
             "compatibility": "VERIFIED",
             "mcp": {
               "conflict": {
-                "existingTarget": "/usr/bin/true",
+                "existingTarget": "/usr/bin/false",
                 "name": "planloom",
               },
               "state": "CONFLICT",
@@ -238,91 +132,15 @@ exports[`同名 MCP 指向其他程序时逐字节保留配置，同时安装两
               "path": "<sandbox>/bin/codex",
             },
             "skills": {
-              "conflicts": [],
-              "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
-              },
-              "expectedCount": 2,
-              "installedCount": 2,
-              "state": "INSTALLED",
-            },
-          },
-          {
-            "client": "CLAUDE_CODE",
-            "compatibility": "UNVERIFIED",
-            "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
-            },
-            "program": "NOT_INSTALLED",
-            "skills": {
-              "conflicts": [],
-              "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
-              },
-              "expectedCount": 2,
-              "installedCount": 0,
-              "state": "NOT_INSTALLED",
-            },
-          },
-        ],
-      },
-    },
-    "stderr": "",
-  },
-  "prepareExit": 0,
-}
-`;
-
-exports[`同名 Skill 指向其他目录时保留链接，同时安装另一个 Skill 和 MCP 1`] = `
-{
-  "added": "<sandbox>/app/skills/plan-tomorrow",
-  "existing": "<sandbox>/other skill",
-  "observed": {
-    "exit": 0,
-    "output": {
-      "items": [
-        {
-          "client": "CODEX",
-          "conflict": {
-            "existingTarget": "<sandbox>/other skill",
-            "name": "goal-planning",
-          },
-          "kind": "SKILL",
-          "outcome": "CONFLICT",
-        },
-        {
-          "client": "CODEX",
-          "kind": "MCP",
-          "outcome": "INSTALLED",
-        },
-      ],
-      "status": {
-        "checkedAt": "<check time>",
-        "clients": [
-          {
-            "client": "CODEX",
-            "compatibility": "VERIFIED",
-            "mcp": {
-              "state": "INSTALLED",
-            },
-            "program": "AVAILABLE",
-            "programPath": {
-              "displayPath": "<sandbox>/bin/codex",
-              "path": "<sandbox>/bin/codex",
-            },
-            "skills": {
               "conflicts": [
                 {
-                  "existingTarget": "<sandbox>/other skill",
+                  "existingTarget": "<sandbox>/workspace",
                   "name": "goal-planning",
                 },
               ],
               "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
               },
               "expectedCount": 2,
               "installedCount": 1,
@@ -333,15 +151,14 @@ exports[`同名 Skill 指向其他目录时保留链接，同时安装另一个 
             "client": "CLAUDE_CODE",
             "compatibility": "UNVERIFIED",
             "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
+              "state": "NOT_INSTALLED",
             },
             "program": "NOT_INSTALLED",
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -349,106 +166,48 @@ exports[`同名 Skill 指向其他目录时保留链接，同时安装另一个 
             },
           },
         ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
       },
     },
     "stderr": "",
   },
+  "originalToml": true,
 }
 `;
 
-exports[`在写入路径记录和客户端配置前拒绝不支持与重复的安装项 1`] = `
+exports[`向已有 MCP 内联表写入 Planloom，保留其余 TOML 字节 1`] = `
 {
-  "configUnchanged": true,
-  "programsWritten": false,
-  "results": [
+  "addedInsideOriginalTable": true,
+  "installed": [
     {
-      "exit": 1,
-      "output": {
-        "error": "INVALID_INSTALL_ITEMS",
-      },
-      "stderr": "",
-    },
-    {
-      "exit": 1,
-      "output": {
-        "error": "INVALID_INSTALL_ITEMS",
-      },
-      "stderr": "",
-    },
-    {
-      "exit": 1,
-      "output": {
-        "error": "INVALID_INSTALL_ITEMS",
-      },
-      "stderr": "",
-    },
-    {
-      "exit": 1,
-      "output": {
-        "error": "INVALID_INSTALL_ITEMS",
-      },
-      "stderr": "",
-    },
-    {
-      "exit": 1,
-      "output": {
-        "error": "INVALID_INSTALL_ITEMS",
-      },
-      "stderr": "",
-    },
-    {
-      "exit": 1,
-      "output": {
-        "error": "INVALID_INSTALL_ITEMS",
-      },
-      "stderr": "",
+      "client": "CODEX",
+      "kind": "MCP",
+      "outcome": "INSTALLED",
     },
   ],
+  "mcp": {
+    "state": "WRITTEN_UNTRUSTED",
+  },
+  "preserved": true,
 }
 `;
 
-exports[`已注册 MCP 在 Node 或 MCP 入口失效时报告路径已失效 1`] = `
+exports[`快捷入口提示输入目录，回车使用已记录目录 1`] = `
 {
-  "configUnchanged": true,
-  "missingEntry": {
-    "items": [
-      {
-        "client": "CODEX",
-        "failure": {
-          "code": "PATH_INVALID",
-        },
-        "kind": "MCP",
-        "outcome": "FAILED",
-      },
-    ],
-    "status": {
-      "checkFailure": "EXECUTION_FAILED",
-      "state": "UNKNOWN",
+  "alternateNodeEntry": [
+    {
+      "client": "CODEX",
+      "kind": "MCP",
+      "outcome": "ALREADY_INSTALLED",
     },
-  },
-  "missingNode": {
-    "items": [
-      {
-        "client": "CODEX",
-        "failure": {
-          "code": "PATH_INVALID",
-        },
-        "kind": "MCP",
-        "outcome": "FAILED",
-      },
-    ],
-    "status": {
-      "checkFailure": "EXECUTION_FAILED",
-      "state": "UNKNOWN",
-    },
-  },
-}
-`;
-
-exports[`快捷安装保留稳定入口路径、转义路径并按真实配置报告重跑 1`] = `
-{
-  "approvalsPreserved": true,
-  "configUnchangedOnRerun": true,
+  ],
   "first": {
     "exit": 0,
     "output": {
@@ -487,7 +246,7 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             "client": "CODEX",
             "compatibility": "VERIFIED",
             "mcp": {
-              "state": "INSTALLED",
+              "state": "WRITTEN_UNTRUSTED",
             },
             "program": "AVAILABLE",
             "programPath": {
@@ -497,8 +256,8 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills",
               },
               "expectedCount": 2,
               "installedCount": 2,
@@ -509,15 +268,14 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             "client": "CLAUDE_CODE",
             "compatibility": "UNVERIFIED",
             "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
+              "state": "NOT_INSTALLED",
             },
             "program": "NOT_INSTALLED",
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -525,27 +283,20 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             },
           },
         ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
+        },
       },
     },
-    "stderr": "",
+    "stderr": "请输入项目目录的绝对路径。
+",
   },
-  "programPaths": {
-    "codex": "<sandbox>/bin/codex",
-    "node": "<sandbox>/bin/node",
-  },
-  "registration": {
-    "args": [
-      "<sandbox>/app/local/dist/planloom-mcp.js",
-    ],
-    "command": "<sandbox>/bin/node",
-    "cwd": null,
-    "env": {
-      "PLANLOOM_HOME": "<sandbox>/app",
-    },
-    "env_vars": [],
-    "type": "stdio",
-  },
-  "second": {
+  "repeated": {
     "exit": 0,
     "output": {
       "items": [
@@ -583,7 +334,7 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             "client": "CODEX",
             "compatibility": "VERIFIED",
             "mcp": {
-              "state": "INSTALLED",
+              "state": "WRITTEN_UNTRUSTED",
             },
             "program": "AVAILABLE",
             "programPath": {
@@ -593,8 +344,8 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.agents/skills",
               },
               "expectedCount": 2,
               "installedCount": 2,
@@ -605,15 +356,14 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             "client": "CLAUDE_CODE",
             "compatibility": "UNVERIFIED",
             "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
+              "state": "NOT_INSTALLED",
             },
             "program": "NOT_INSTALLED",
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]  /.claude/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -621,55 +371,70 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
             },
           },
         ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]  ",
+          "path": "<sandbox>/项目 ; $ ' & [ ]  ",
+        },
       },
     },
-    "stderr": "",
+    "stderr": "请输入项目目录的绝对路径（直接回车使用：<sandbox>/项目 ; $ ' & [ ]  ）。
+",
   },
-  "skills": [
-    "<sandbox>/app/skills/goal-planning",
-    "<sandbox>/app/skills/plan-tomorrow",
-  ],
 }
 `;
 
-exports[`禁用本应用 MCP 时保留配置并指出安全的启用步骤 1`] = `
+exports[`报告缺失或失效的稳定入口，并保持已有注册 1`] = `
 {
-  "configUnchanged": true,
-  "enabled": false,
-  "items": [
+  "missing": [
     {
       "client": "CODEX",
       "failure": {
-        "code": "VERIFICATION_FAILED",
-        "detail": "Codex 已禁用 Planloom MCP。请在 Codex 中启用后重新检查。",
+        "code": "PROGRAM_NOT_INSTALLED",
       },
       "kind": "MCP",
       "outcome": "FAILED",
     },
   ],
-  "status": {
-    "checkFailure": "EXECUTION_FAILED",
-    "state": "UNKNOWN",
-  },
-  "statusAfter": {
-    "checkFailure": "EXECUTION_FAILED",
-    "state": "UNKNOWN",
-  },
+  "missingEntry": [
+    {
+      "client": "CODEX",
+      "failure": {
+        "code": "PATH_INVALID",
+      },
+      "kind": "MCP",
+      "outcome": "FAILED",
+    },
+  ],
+  "preserved": true,
+  "stale": [
+    {
+      "client": "CODEX",
+      "failure": {
+        "code": "PATH_INVALID",
+      },
+      "kind": "MCP",
+      "outcome": "FAILED",
+    },
+  ],
 }
 `;
 
-exports[`通过记录路径找到辅助 Node，执行失败时不返回客户端原始输出 1`] = `
+exports[`禁用的注册保留原配置并报告重新启用方法 1`] = `
 {
-  "approvalConfigUnchanged": true,
-  "nodeExecuted": true,
-  "outcome": {
+  "configUnchanged": true,
+  "install": {
     "exit": 0,
     "output": {
       "items": [
         {
           "client": "CODEX",
           "failure": {
-            "code": "EXECUTION_FAILED",
+            "code": "VERIFICATION_FAILED",
+            "detail": "Codex 已禁用 Planloom MCP。请在 Codex 中启用后重新检查。",
           },
           "kind": "MCP",
           "outcome": "FAILED",
@@ -687,14 +452,14 @@ exports[`通过记录路径找到辅助 Node，执行失败时不返回客户端
             },
             "program": "AVAILABLE",
             "programPath": {
-              "displayPath": "<sandbox>/bin/broken-codex",
-              "path": "<sandbox>/bin/broken-codex",
+              "displayPath": "<sandbox>/bin/codex",
+              "path": "<sandbox>/bin/codex",
             },
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.agents/skills/",
-                "path": "<sandbox>/home/.agents/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -705,15 +470,14 @@ exports[`通过记录路径找到辅助 Node，执行失败时不返回客户端
             "client": "CLAUDE_CODE",
             "compatibility": "UNVERIFIED",
             "mcp": {
-              "checkFailure": "PROGRAM_UNAVAILABLE",
-              "state": "UNKNOWN",
+              "state": "NOT_INSTALLED",
             },
             "program": "NOT_INSTALLED",
             "skills": {
               "conflicts": [],
               "directory": {
-                "displayPath": "~/.claude/skills/",
-                "path": "<sandbox>/home/.claude/skills",
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
               },
               "expectedCount": 2,
               "installedCount": 0,
@@ -721,9 +485,461 @@ exports[`通过记录路径找到辅助 Node，执行失败时不返回客户端
             },
           },
         ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
       },
     },
     "stderr": "",
   },
+}
+`;
+
+exports[`隔离项目的安装目标不能经符号链接落到用户配置 1`] = `
+{
+  "directorySymlinks": {
+    "exit": 1,
+    "output": {
+      "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
+    },
+    "stderr": "",
+  },
+  "fileSymlink": {
+    "exit": 1,
+    "output": {
+      "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
+    },
+    "stderr": "",
+  },
+  "userConfigUnchanged": true,
+  "userSkillCreated": false,
+}
+`;
+
+exports[`项目目录校验返回拒绝原因，并解析合法目录的别名 1`] = `
+[
+  [
+    "relative",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_INVALID",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/missing",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_NOT_FOUND",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/codex/config.toml",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_NOT_FOUND",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/read-only",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_NOT_WRITABLE",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/forbidden-alias",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/app",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/home",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "/System",
+    {
+      "exit": 1,
+      "output": {
+        "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
+      },
+      "stderr": "",
+    },
+  ],
+  [
+    "<sandbox>/alias",
+    {
+      "exit": 0,
+      "output": {
+        "checkedAt": "<check time>",
+        "clients": [
+          {
+            "client": "CODEX",
+            "compatibility": "VERIFIED",
+            "mcp": {
+              "state": "NOT_INSTALLED",
+            },
+            "program": "AVAILABLE",
+            "programPath": {
+              "displayPath": "<sandbox>/bin/codex",
+              "path": "<sandbox>/bin/codex",
+            },
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 0,
+              "state": "NOT_INSTALLED",
+            },
+          },
+          {
+            "client": "CLAUDE_CODE",
+            "compatibility": "UNVERIFIED",
+            "mcp": {
+              "state": "NOT_INSTALLED",
+            },
+            "program": "NOT_INSTALLED",
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 0,
+              "state": "NOT_INSTALLED",
+            },
+          },
+        ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+        "recordedDirectory": null,
+      },
+      "stderr": "",
+    },
+  ],
+]
+`;
+
+exports[`首次写入与读回幂等、保留 TOML 原字节、记录单一目录并保留旧项目 1`] = `
+{
+  "first": {
+    "exit": 0,
+    "output": {
+      "items": [
+        {
+          "client": "CODEX",
+          "kind": "MCP",
+          "outcome": "INSTALLED",
+        },
+        {
+          "client": "CODEX",
+          "kind": "SKILL",
+          "outcome": "INSTALLED",
+        },
+      ],
+      "status": {
+        "checkedAt": "<check time>",
+        "clients": [
+          {
+            "client": "CODEX",
+            "compatibility": "VERIFIED",
+            "mcp": {
+              "state": "WRITTEN_UNTRUSTED",
+            },
+            "program": "AVAILABLE",
+            "programPath": {
+              "displayPath": "<sandbox>/bin/codex",
+              "path": "<sandbox>/bin/codex",
+            },
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 2,
+              "state": "INSTALLED",
+            },
+          },
+          {
+            "client": "CLAUDE_CODE",
+            "compatibility": "UNVERIFIED",
+            "mcp": {
+              "state": "NOT_INSTALLED",
+            },
+            "program": "NOT_INSTALLED",
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 0,
+              "state": "NOT_INSTALLED",
+            },
+          },
+        ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+      },
+    },
+    "stderr": "",
+  },
+  "globalSkills": "original bytes",
+  "idempotentModificationTime": true,
+  "moved": {
+    "exit": 0,
+    "output": {
+      "items": [
+        {
+          "client": "CODEX",
+          "kind": "MCP",
+          "outcome": "INSTALLED",
+        },
+        {
+          "client": "CODEX",
+          "kind": "SKILL",
+          "outcome": "INSTALLED",
+        },
+      ],
+      "status": {
+        "checkedAt": "<check time>",
+        "clients": [
+          {
+            "client": "CODEX",
+            "compatibility": "VERIFIED",
+            "mcp": {
+              "state": "WRITTEN_UNTRUSTED",
+            },
+            "program": "AVAILABLE",
+            "programPath": {
+              "displayPath": "<sandbox>/bin/codex",
+              "path": "<sandbox>/bin/codex",
+            },
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/新的 project/.agents/skills/",
+                "path": "<sandbox>/新的 project/.agents/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 2,
+              "state": "INSTALLED",
+            },
+          },
+          {
+            "client": "CLAUDE_CODE",
+            "compatibility": "UNVERIFIED",
+            "mcp": {
+              "state": "NOT_INSTALLED",
+            },
+            "program": "NOT_INSTALLED",
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/新的 project/.claude/skills/",
+                "path": "<sandbox>/新的 project/.claude/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 0,
+              "state": "NOT_INSTALLED",
+            },
+          },
+        ],
+        "directory": {
+          "displayPath": "<sandbox>/新的 project",
+          "path": "<sandbox>/新的 project",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/新的 project",
+          "path": "<sandbox>/新的 project",
+        },
+      },
+    },
+    "stderr": "",
+  },
+  "oldFilesRemain": true,
+  "originalTomlBytes": true,
+  "repeated": {
+    "exit": 0,
+    "output": {
+      "items": [
+        {
+          "client": "CODEX",
+          "kind": "MCP",
+          "outcome": "ALREADY_INSTALLED",
+        },
+        {
+          "client": "CODEX",
+          "kind": "SKILL",
+          "outcome": "ALREADY_INSTALLED",
+        },
+      ],
+      "status": {
+        "checkedAt": "<check time>",
+        "clients": [
+          {
+            "client": "CODEX",
+            "compatibility": "VERIFIED",
+            "mcp": {
+              "state": "WRITTEN_UNTRUSTED",
+            },
+            "program": "AVAILABLE",
+            "programPath": {
+              "displayPath": "<sandbox>/bin/codex",
+              "path": "<sandbox>/bin/codex",
+            },
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 2,
+              "state": "INSTALLED",
+            },
+          },
+          {
+            "client": "CLAUDE_CODE",
+            "compatibility": "UNVERIFIED",
+            "mcp": {
+              "state": "NOT_INSTALLED",
+            },
+            "program": "NOT_INSTALLED",
+            "skills": {
+              "conflicts": [],
+              "directory": {
+                "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+                "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+              },
+              "expectedCount": 2,
+              "installedCount": 0,
+              "state": "NOT_INSTALLED",
+            },
+          },
+        ],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+        "recordedDirectory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+          "path": "<sandbox>/项目 ; $ ' & [ ]",
+        },
+      },
+    },
+    "stderr": "",
+  },
+  "trusted": {
+    "exit": 0,
+    "output": {
+      "checkedAt": "<check time>",
+      "clients": [
+        {
+          "client": "CODEX",
+          "compatibility": "VERIFIED",
+          "mcp": {
+            "state": "INSTALLED",
+          },
+          "program": "AVAILABLE",
+          "programPath": {
+            "displayPath": "<sandbox>/bin/codex",
+            "path": "<sandbox>/bin/codex",
+          },
+          "skills": {
+            "conflicts": [],
+            "directory": {
+              "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+              "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+            },
+            "expectedCount": 2,
+            "installedCount": 2,
+            "state": "INSTALLED",
+          },
+        },
+        {
+          "client": "CLAUDE_CODE",
+          "compatibility": "UNVERIFIED",
+          "mcp": {
+            "state": "NOT_INSTALLED",
+          },
+          "program": "NOT_INSTALLED",
+          "skills": {
+            "conflicts": [],
+            "directory": {
+              "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+              "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+            },
+            "expectedCount": 2,
+            "installedCount": 0,
+            "state": "NOT_INSTALLED",
+          },
+        },
+      ],
+      "directory": {
+        "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+        "path": "<sandbox>/项目 ; $ ' & [ ]",
+      },
+      "recordedDirectory": {
+        "displayPath": "<sandbox>/项目 ; $ ' & [ ]",
+        "path": "<sandbox>/项目 ; $ ' & [ ]",
+      },
+    },
+    "stderr": "",
+  },
+  "userConfigUntouchedByInstaller": true,
+  "userSkillCreated": false,
 }
 `;

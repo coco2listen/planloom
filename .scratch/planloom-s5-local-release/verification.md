@@ -61,6 +61,10 @@
 | J30 | Unverified | 集成主入口待核实。 |
 | J31 | Unverified | 02 打包 JAR 验证真实断连、无缓存及原键重放。正式令牌和全部操作联验待完成。 |
 
+## 项目级 AI 集成
+
+[S5 15 号票](issues/15-project-scoped-ai-integration.md#comments) 以隔离项目目录、共用安装器、真实 JAR 的 Web 和 Codex 0.169.0 核验项目级安装。S4 验收对账中 H1 ⑫、I2、I3、J25–J27 以及安装主链里涉及用户级配置注册和链接的结论，均已被 [ADR 0009 项目级修订](../../docs/adr/0009-skill-and-mcp-distribution.md#2026-11-21-修订--改为项目级安装) 取代。S4 真实业务审批证据仍保留。S5 的真实用户级配置和 Skill 前后摘要一致。正式 launchd 版的 Web 到 Codex 业务联验、Claude Code 兼容性及 Finder 双击保持 Unverified。
+
 ## 用户环境
 
 安装入口在 `~/Library/Application Support/Planloom/` 创建了程序、稳定入口、应用目录内的手动 plist、路径记录和运行锁，并创建了 `~/Library/Logs/Planloom/`。应用原有规划空间配置保留。此前用于其他程序的 `~/.local/bin/planloom` 仍存在，正式版入口在应用目录的 `local/bin/planloom`。04、05 的实际系统测试作业已确认路径后清理。

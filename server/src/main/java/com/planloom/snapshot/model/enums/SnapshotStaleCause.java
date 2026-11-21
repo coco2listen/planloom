@@ -7,5 +7,8 @@ package com.planloom.snapshot.model.enums;
  * @since 2026-11-21
  */
 public enum SnapshotStaleCause {
-    PERMANENT_DELETION, NOTES_EXCLUDED
+    /** 永久删除了可能出现在快照中的内容。 */
+    PERMANENT_DELETION,
+    /** 已关闭快照中的备注与反馈。 */
+    NOTES_EXCLUDED
 }
