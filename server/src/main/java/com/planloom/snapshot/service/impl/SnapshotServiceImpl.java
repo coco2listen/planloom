@@ -140,8 +140,10 @@ public class SnapshotServiceImpl implements SnapshotService {
         LocalPath file = new LocalPath(space.location().displayPath() + "/" + FILE,
             Path.of(space.location().path()).resolve(FILE).toString());
         List<SnapshotStaleCause> causes = new ArrayList<>(2);
-        if (row.getStaleByDeletion()) causes.add(SnapshotStaleCause.PERMANENT_DELETION);
-        if (row.getStaleByNotesExcluded()) causes.add(SnapshotStaleCause.NOTES_EXCLUDED);
+        if (row.getStaleByDeletion())
+            causes.add(SnapshotStaleCause.PERMANENT_DELETION);
+        if (row.getStaleByNotesExcluded())
+            causes.add(SnapshotStaleCause.NOTES_EXCLUDED);
         SnapshotFileState fileState = causes.isEmpty()
             ? Files.isRegularFile(Path.of(file.path()), LinkOption.NOFOLLOW_LINKS) ? SnapshotFileState.CURRENT
                 : SnapshotFileState.NONE
@@ -151,7 +153,8 @@ public class SnapshotServiceImpl implements SnapshotService {
             : new SnapshotFailureVO(at(row.getLastFailureAt()), row.getLastFailureCode(), row.getLastFailureDetail());
         SnapshotResidueVO residue = fileState == SnapshotFileState.RESIDUE
             ? new SnapshotResidueVO(at(row.getResidueAt()), causes, file) : null;
-        return new SnapshotStatusVO(file, row.getIncludeNotes(), row.getVersion(), fileState, at(row.getLastSuccessAt()),
+        return new SnapshotStatusVO(file, row.getIncludeNotes(), row.getVersion(), fileState,
+            at(row.getLastSuccessAt()),
             failure, at(row.getStaleSinceAt()), causes, residue, generation.isLocked(), space.cloudSync());
     }
 

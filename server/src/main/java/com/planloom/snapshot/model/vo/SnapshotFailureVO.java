@@ -9,4 +9,5 @@ import java.time.OffsetDateTime;
  * @author silas
  * @since 2026-11-21
  */
-public record SnapshotFailureVO(OffsetDateTime at, SnapshotFailureCode code, String detail) {}
+public record SnapshotFailureVO(OffsetDateTime at, SnapshotFailureCode code, String detail) {
+}

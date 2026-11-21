@@ -37,7 +37,8 @@ public class SnapshotContentService {
      * @since 2026-11-21
      */
     public record Content(SnapshotState basis, Instant generatedAt, LocalDate today, ZoneId zone,
-        List<DayReviewVO> dates) {}
+        List<DayReviewVO> dates) {
+    }
 
     /**
      * 确定窗口并按日期读取已保存事实。包含当前业务日期前六日以及已发布未来计划。

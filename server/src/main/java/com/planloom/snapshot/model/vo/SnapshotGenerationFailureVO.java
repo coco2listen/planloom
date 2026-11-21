@@ -10,4 +10,5 @@ import com.planloom.snapshot.model.enums.SnapshotFileState;
  * @since 2026-11-21
  */
 public record SnapshotGenerationFailureVO(SnapshotFailureCode code, String detail, SnapshotFileState fileState,
-    SnapshotResidueVO residue) {}
+    SnapshotResidueVO residue) {
+}

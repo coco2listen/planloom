@@ -11,4 +11,5 @@ import java.util.List;
  * @author silas
  * @since 2026-11-21
  */
-public record SnapshotResidueVO(OffsetDateTime detectedAt, List<SnapshotStaleCause> causes, LocalPath file) {}
+public record SnapshotResidueVO(OffsetDateTime detectedAt, List<SnapshotStaleCause> causes, LocalPath file) {
+}

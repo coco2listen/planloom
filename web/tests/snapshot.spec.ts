@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
+import { seedSnapshotBoard } from './snapshot-board-fixture';
+import { designEvidence } from './visual-evidence';
 
 test.use({ initialClock: '2026-11-18T14:41:00Z' });
 
@@ -32,7 +34,7 @@ test('手动生成的本地快照有七个日期、只读事实和经过转义�
       layouts.push(await offline.getByRole('navigation', { name: '日期索引' }).evaluate(index => ({
         width: innerWidth,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        widths: [...new Set(Array.from(index.querySelectorAll('a'), link => link.getBoundingClientRect().width))].length,
+        widths: [...new Set(Array.from(index.querySelectorAll('a'), link => Math.round(link.getBoundingClientRect().width)))].length,
       })));
     }
     expect(JSON.stringify({
@@ -45,6 +47,50 @@ test('手动生成的本地快照有七个日期、只读事实和经过转义�
       literalScriptFound: html.includes(name), privatePaths: html.includes(service.workspace),
       layouts,
     }, null, 2) + '\n').toMatchSnapshot('snapshot-offline.json');
+  } finally {
+    await context.close();
+  }
+});
+
+test('设置经打包服务生成八格快照并对照正式画板', async ({ page, service, browser }, info) => {
+  await goalTestSession(page, service, '2026-11-18');
+  const draft = '未发布草稿私有文本';
+  const details = '任务详情私有文本';
+  seedSnapshotBoard((await service.readWorkspace()).database.path, draft, details);
+  await page.goto(service.url + '/settings?category=data-snapshot');
+  const panel = page.getByRole('region', { name: 'HTML 只读快照' });
+  await panel.getByText('尚未生成', { exact: true }).waitFor();
+  const before = await panel.innerText();
+  await panel.getByRole('button', { name: '手动生成' }).click();
+  await panel.getByText('已生成', { exact: true }).waitFor();
+  const after = await panel.innerText();
+  const file = join(service.workspace, 'snapshot', 'planloom-snapshot.html');
+  const html = await readFile(file, 'utf8');
+  const context = await browser.newContext({ offline: true });
+  try {
+    const offline = await context.newPage();
+    await offline.goto(pathToFileURL(file).href);
+    const layouts = [];
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport);
+      await offline.setViewportSize(viewport);
+      await page.evaluate(() => document.fonts.ready);
+      await offline.evaluate(() => document.fonts.ready);
+      await info.attach('数据与快照-' + viewport.width, { body: await page.screenshot(), contentType: 'image/png' });
+      const { differingPixels } = await designEvidence(info, 'snapshot', viewport.width,
+        await offline.screenshot({ animations: 'disabled' }));
+      layouts.push({ width: viewport.width, withinTolerance: differingPixels <= 7_000,
+        settingsOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        snapshotOverflow: await offline.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+    }
+    const index = offline.getByRole('navigation', { name: '日期索引' });
+    expect(JSON.stringify({
+      settings: [before, after].map(text => text.replaceAll(service.workspace, '<规划空间>')),
+      dates: await index.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+      firstDay: await offline.locator('#day-2026-11-12').innerText(),
+      futurePlan: await offline.locator('#day-2026-11-19').getByText('已发布 · 第 1 版').count(),
+      privateFields: [draft, details].filter(text => html.includes(text)), layouts,
+    }, null, 2) + '\n').toMatchSnapshot('snapshot-board.json');
   } finally {
     await context.close();
   }

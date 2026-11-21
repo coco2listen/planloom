@@ -45,17 +45,19 @@ final class SnapshotDocument {
         boolean includeNotes = content.basis().getIncludeNotes();
         String tokens = css("theme.css").replaceFirst("@theme \\{", ":root {");
         StringBuilder html = new StringBuilder(20_000);
-        html.append("""
-            <!doctype html>
-            <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-            <title>日计划快照 · Planloom</title><style>
-            """).append(tokens).append(css("document.css")).append("""
-            </style></head><body><main><header class="document-header">
-            <h1><span class="brand" aria-hidden="true">P</span>Planloom <span>日计划快照</span></h1>
-            <span class="badge neutral offline">只读 · 离线</span>
-            <p class="generated">
-            """);
+        html.append(
+            """
+                <!doctype html>
+                <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+                <title>日计划快照 · Planloom</title><style>
+                """)
+            .append(tokens).append(css("document.css")).append("""
+                </style></head><body><main><header class="document-header">
+                <h1><span class="brand" aria-hidden="true">P</span>Planloom <span>日计划快照</span></h1>
+                <span class="badge neutral offline">只读 · 离线</span>
+                <p class="generated">
+                """);
         html.append("生成于 ").append(GENERATED.format(content.generatedAt().atZone(content.zone()))).append(" (")
             .append(escape(content.zone().getId())).append(")<span class=\"separator\"></span>业务日期 ")
             .append(HEADER_DATE.format(content.today())).append("""
@@ -64,7 +66,7 @@ final class SnapshotDocument {
                 <p>需要查看最新数据或修改时，在终端运行 <code>planloom start</code>，再打开 Planloom。</p></aside>
                 <p class="privacy">
                 """).append(includeNotes ? "此本地 HTML 文件可直接读取，可能含计划、备注等私人信息，请勿上传或分享。"
-                    : "此本地 HTML 文件可直接读取，任务和目标名称仍可能含私人信息，请勿上传或分享。")
+                : "此本地 HTML 文件可直接读取，任务和目标名称仍可能含私人信息，请勿上传或分享。")
             .append("</p></header><nav aria-label=\"日期索引\"><h2>日期索引</h2><div class=\"links\" style=\"--columns:")
             .append(Math.min(8, content.dates().size())).append("\">");
         for (DayReviewVO review : content.dates()) {
@@ -83,9 +85,11 @@ final class SnapshotDocument {
         LocalDate date = review.day().businessDate();
         ZoneId zone = ZoneId.of(review.day().zoneId());
         html.append("<section id=\"day-").append(date).append("\"><header><h2>").append(DATE.format(date))
-            .append("</h2><span class=\"muted\">").append(WEEKDAY.format(date)).append("</span><div class=\"day-badges\">");
+            .append("</h2><span class=\"muted\">").append(WEEKDAY.format(date))
+            .append("</span><div class=\"day-badges\">");
         if (review.formalPlan() != null) {
-            html.append("<span class=\"badge info\">已发布 · 第 ").append(review.formalPlan().versionNo()).append(" 版</span>");
+            html.append("<span class=\"badge info\">已发布 · 第 ").append(review.formalPlan().versionNo())
+                .append(" 版</span>");
         }
         if (review.confirmation() == null) {
             html.append("<span class=\"badge neutral\">复盘 · 未确认</span>");
@@ -146,7 +150,8 @@ final class SnapshotDocument {
         html.append("</small></div></article>");
     }
 
-    private static void renderActivity(StringBuilder html, UnplannedActivityVO activity, ZoneId zone, boolean includeNotes) {
+    private static void renderActivity(StringBuilder html, UnplannedActivityVO activity, ZoneId zone,
+        boolean includeNotes) {
         String times = activity.segments().stream().filter(segment -> !segment.voided())
             .map(segment -> range(segment.startedAt(), segment.endedAt(), zone)).collect(Collectors.joining("<br>"));
         html.append("<article><div class=\"times\">").append(times.isEmpty() ? "未记录时段" : times);
@@ -188,7 +193,8 @@ final class SnapshotDocument {
     private static String duration(long seconds) {
         long hours = seconds / 3600;
         long minutes = seconds % 3600 / 60;
-        if (hours == 0) return minutes == 0 && seconds > 0 ? seconds + " 秒" : minutes + " 分钟";
+        if (hours == 0)
+            return minutes == 0 && seconds > 0 ? seconds + " 秒" : minutes + " 分钟";
         return hours + " 小时" + (minutes > 0 ? " " + minutes + " 分" : "");
     }
 
@@ -200,8 +206,10 @@ final class SnapshotDocument {
 
     private static List<String> feedback(String position, String issue, DispositionVO disposition) {
         List<String> values = new ArrayList<>();
-        if (position != null) values.add("位置「" + position + "」");
-        if (issue != null) values.add("问题「" + issue + "」");
+        if (position != null)
+            values.add("位置「" + position + "」");
+        if (issue != null)
+            values.add("问题「" + issue + "」");
         if (disposition != null) {
             String label = switch (disposition.kind()) {
                 case CONTINUE -> "继续";

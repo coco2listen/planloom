@@ -16,4 +16,5 @@ import java.util.List;
 public record SnapshotStatusVO(LocalPath file, boolean includeNotes, long version, SnapshotFileState fileState,
     OffsetDateTime lastSuccessAt, SnapshotFailureVO lastFailure, OffsetDateTime staleSinceAt,
     List<SnapshotStaleCause> staleCauses, SnapshotResidueVO residue, boolean generationInProgress,
-    CloudSyncVO cloudSync) {}
+    CloudSyncVO cloudSync) {
+}
