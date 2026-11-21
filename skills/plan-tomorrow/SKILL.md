@@ -31,7 +31,7 @@ description: 在 Planloom 中安排或调整下一个业务日期的候选日计
 
 ## 3. 生成复习候选
 
-从本 Skill 所在目录读取 [Review Scheduler](references/review-scheduler/SKILL.md) 并执行其中的步骤。向子流程提供目标业务日期、已核实的作息预算和其他已决定的优先级。将返回的复习块、完整范围、同轮关联关系与未安排原因纳入同一份草稿。
+从本 Skill 所在目录实际打开并读取 [Review Scheduler](references/review-scheduler/SKILL.md)，再按其步骤查询到期轮次。向子流程提供目标业务日期、已核实的作息预算和其他已决定的优先级。将复习块、完整范围、同轮关联关系与未安排原因纳入同一份候选。对照子流程核对整轮覆盖后，按第 5 节的授权边界保存。
 
 ## 4. 汇总候选和必要裁决
 
