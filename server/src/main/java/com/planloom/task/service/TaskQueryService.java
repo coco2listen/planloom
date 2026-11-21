@@ -75,7 +75,7 @@ public interface TaskQueryService {
      * @since 2026-11-20
      */
     record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
-        Instant statusChangedAt, List<PredecessorVO> predecessors) {
+        Instant statusChangedAt, List<PredecessorVO> predecessors, boolean completable) {
     }
 
     /**

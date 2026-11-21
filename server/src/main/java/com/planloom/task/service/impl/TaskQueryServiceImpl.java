@@ -70,6 +70,7 @@ import com.planloom.task.model.vo.TaskListItemVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.task.service.TaskQueryService;
+import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -105,6 +106,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private static final int LAST_WEEK_OFFSET = 6;
 
     private final TaskMapper tasks;
+    private final TaskCompletionParticipant repetition;
     private final TaskGoalLinkMapper links;
     private final GoalAttributionService goalReferences;
     private final ScheduleService schedule;
@@ -157,7 +159,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             scheduling.predecessors(), scheduling.successors(), scheduling.attributions(), path.size() > 1,
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
                 seconds(subtreeMillis), estimate),
-            new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED, List.of()),
+            new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
+                repetition.sequences(taskId, today)),
             recentExecutionDays(history), latest == null ? 0 : Math.toIntExact(latest.dayCount()),
             null, List.of(), List.of());
     }
@@ -269,7 +272,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
                 schedulability(task, path, attributions, facts.references()),
                 instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
-                predecessors.getOrDefault(task.id(), List.of()));
+                predecessors.getOrDefault(task.id(), List.of()), task.canComplete());
         }));
     }
 

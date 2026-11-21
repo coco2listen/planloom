@@ -12,6 +12,7 @@ import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import { transitionTask, useTaskDetail } from '../api/tasks';
+import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
   notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
@@ -19,6 +20,8 @@ import {
 import { readTaskListView } from './task-list-state';
 import './task-list.css';
 import './task-detail.css';
+
+const reviewStatuses = { ACTIVE: '进行中', PAUSED: '已暂停', ENDED: '已结束', VOIDED: '已作废' } as const;
 
 const dispositionLabels = { CONTINUE: '继续', DEFER: '延期', PAUSE: '暂停', CANCEL: '取消' } as const;
 
@@ -40,7 +43,12 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [taskId]);
 
   async function refresh() {
-    await cache.invalidateQueries({ queryKey: ['tasks'] });
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: ['tasks'] }),
+      cache.invalidateQueries({ queryKey: ['goals'] }),
+      cache.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
+        && query.queryKey[0].startsWith('/api/days/') }),
+    ]);
   }
 
   return <main className="page-frame task-detail-page">
@@ -64,11 +72,12 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
   const { task, started } = data;
   const estimate = data.investment.latestEstimatedProgress;
   const [message, setMessage] = useState<unknown>();
-  const [submitting, setSubmitting] = useState<TaskTransition>();
+  const [submitting, setSubmitting] = useState<TaskTransition | 'ARCHIVE' | 'UNARCHIVE'>();
+  const [completion, setCompletion] = useState<TaskCompletionAction>();
   const active = useRef(false);
   const actionKey = useIdempotencyKey();
 
-  async function transition(action: TaskTransition) {
+  async function transition(action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE') {
     if (active.current) return;
     active.current = true;
     setSubmitting(action);
@@ -86,7 +95,12 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
     }
   }
 
+  function openCompletion(undo: boolean) {
+    setCompletion({ taskId: task.taskId, taskName: task.name, taskVersion: task.version, undo });
+  }
+
   return <>
+    {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
     <header className="task-detail-head">
       <div className="task-detail-title">
         <h1 className="page-title">{task.name}</h1>
@@ -99,11 +113,19 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             data-danger={action === 'CANCEL' || undefined} onClick={() => void transition(action)}>
             {submitting === action ? '提交中…' : taskTransitionLabels[action]}
           </button>)}
-        {task.blockedActions.length > 0 && <Popover>
+        {task.allowedActions.includes('COMPLETE') && <button type="button" className="button-primary task-detail-action"
+          disabled={submitting !== undefined} onClick={() => openCompletion(false)}>确认任务完成</button>}
+        {task.allowedActions.includes('UNDO_COMPLETION') && <button type="button" className="button task-detail-action"
+          disabled={submitting !== undefined} onClick={() => openCompletion(true)}>撤销完成</button>}
+        {task.allowedActions.includes('UNARCHIVE') && <button type="button" className="button task-detail-action"
+          disabled={submitting !== undefined} onClick={() => void transition('UNARCHIVE')}>取消归档</button>}
+        {(task.blockedActions.length > 0 || task.allowedActions.includes('ARCHIVE')) && <Popover>
           <PopoverTrigger asChild><button type="button" className="button task-detail-more" aria-label="更多操作">
             <Ellipsis size={16} aria-hidden="true" />
           </button></PopoverTrigger>
           <PopoverContent className="task-action-blockers" align="end">
+            {task.allowedActions.includes('ARCHIVE') && <button type="button" className="button"
+              disabled={submitting !== undefined} onClick={() => void transition('ARCHIVE')}>归档任务</button>}
             {task.blockedActions.some(item => item.action === 'DELETE') &&
               <div>
                 <button type="button" className="button" disabled aria-describedby="task-delete-reason">永久删除</button>
@@ -119,12 +141,14 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
         </span>}
         <span className="task-badge task-detail-priority" data-priority={task.priority}>优先级 {priorities[task.priority]}</span>
         <span><CalendarDays size={15} aria-hidden="true" />期限 {task.dueDate ?? '未设置'}</span>
-        <span className="muted">{started.started ? `已开始 · 首次执行 ${shortDate(started.firstExecutedDate)}` : '未开始'}</span>
+        <span className="muted">{task.completedBusinessDate ? `${shortDate(task.completedBusinessDate)} 确认完成` : started.started ? `已开始 · 首次执行 ${shortDate(started.firstExecutedDate)}` : '未开始'}</span>
       </div>
     </header>
     {message != null && <Feedback error={message} />}
     <div className="task-detail-grid">
       <div className="task-detail-main">
+        {task.archivedAt && <p className="task-detail-state">已归档：任务列表默认不显示，可以取消归档。</p>}
+        {task.completedBusinessDate && <p className="task-detail-state">已于 {shortDate(task.completedBusinessDate)} 确认完成。完成标准与执行详情已锁定，修改需要先撤销完成确认。</p>}
         {task.status === 'PAUSED' && <p className="task-detail-state">任务已暂停。本任务及其子任务不参与排程，已有计划项与执行记录保留。</p>}
         {task.status === 'CANCELLED' && <p className="task-detail-state">任务已取消。依赖本任务的后续任务将显示「依赖已取消」。</p>}
         <section className="panel task-detail-section">
@@ -181,6 +205,15 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
             + (data.review.locked ? '（已锁定）' : '')} /></dl>
           {!data.review.locked && <small className="muted">设为「是」后，确认任务完成时开启复习序列。</small>}
+          {data.review.sequences.map(sequence => <section className="task-review-sequence" key={sequence.reviewSequenceId}>
+            <h3>复习序列 <span className="task-badge">{reviewStatuses[sequence.status]}</span></h3>
+            <p className="muted">基准：{shortDate(sequence.baseBusinessDate)} 确认完成</p>
+            <ol>{sequence.rounds.map(round => <li key={round.round}>
+              <strong>第 {round.round} 轮</strong> <span>间隔 {round.intervalDays} 天</span>
+              <small className="muted">{round.dueDate ? `到期 ${shortDate(round.dueDate)}` : `上一轮完成后 ${round.intervalDays} 天`}</small>
+              {round.passBusinessDate && <small>{shortDate(round.passBusinessDate)} 达标</small>}
+            </li>)}</ol>
+          </section>)}
         </section>
         <details className="panel task-detail-section task-detail-collapse">
           <summary>任务属性与编辑 <ChevronDown size={14} aria-hidden="true" /></summary>

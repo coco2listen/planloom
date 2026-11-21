@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { createQuickFeedbackSchema, updateQuickFeedbackSchema } from './validation';
 import { request } from '../../../lib/http';
+import type { TaskCompletionResult } from '../../task/types/task';
 import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
 import type {
   CreatePlanItemSegmentDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
@@ -39,6 +40,16 @@ export function updatePlanItemExecution(id: string, payload: UpdatePlanItemExecu
 
 export function updatePlanItemExecutionStatus(id: string, payload: UpdateExecutionStatusDTO, headers: HeadersInit) {
   return request<DayPlanItemVO>(`/api/plan-items/${id}/execution/status`, { method: 'POST', json: payload, headers });
+}
+
+export function completePlanItemWithTask(id: string, payload: {
+  baseVersion: number;
+  taskBaseVersion: number;
+  taskPreviewBasis: string;
+  stopRunningSegmentId?: string;
+}, headers: HeadersInit) {
+  return request<{ planItem: DayPlanItemVO; task: TaskCompletionResult }>(
+    `/api/plan-items/${id}/execution/complete-with-task`, { method: 'POST', json: payload, headers });
 }
 
 export function voidPlanItemNote(id: string, payload: VersionedActionDTO, headers: HeadersInit) {

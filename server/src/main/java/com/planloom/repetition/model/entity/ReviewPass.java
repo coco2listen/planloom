@@ -13,5 +13,9 @@ import lombok.Setter;
 @Setter
 public class ReviewPass {
     private Long id;
+    private Long reviewSequenceId;
+    private Integer roundNo;
     private String completionBusinessDate;
+    private Long confirmedAt;
+
 }
