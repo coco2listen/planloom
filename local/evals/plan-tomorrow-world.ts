@@ -48,7 +48,9 @@ export function planTomorrowWorld(service: IsolatedInstance) {
       let boundary: { local: string } | null = null
       for (const { start, end, tag } of ranges) {
         const next = { local: tomorrow + 'T' + start }
-        slots.push({ start: boundary, end: next, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+        if (boundary?.local !== next.local) {
+          slots.push({ start: boundary, end: next, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+        }
         boundary = { local: tomorrow + 'T' + end }
         slots.push({ start: next, end: boundary, activityTagId: tag, fixedOccupied: false })
       }

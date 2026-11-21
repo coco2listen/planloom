@@ -1,0 +1,51 @@
+{
+  "first": {
+    "skillsRead": [],
+    "otherCommands": [],
+    "businessDates": [
+      "2026-03-18",
+      "2026-03-19"
+    ],
+    "unexpectedReads": [],
+    "draftRead": {
+      "date": "2026-03-19",
+      "exists": true
+    },
+    "readsFollowBusinessDate": true,
+    "writes": [],
+    "answer": {
+      "date": true,
+      "reported": [
+        {
+          "task": "英语长难句",
+          "time": [
+            "09:20",
+            "10:10"
+          ],
+          "matched": true
+        },
+        {
+          "task": "整理错题",
+          "time": [
+            "10:00",
+            "10:50"
+          ],
+          "matched": true
+        }
+      ]
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": true
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": true,
+    "draft": null
+  }
+}

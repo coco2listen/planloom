@@ -131,7 +131,7 @@ export function registerPlanTools(server: McpServer) {
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
   });
   registerReadTool(server, "get_draft", {
-    description: "Read the active draft and scheduling conflicts of one business date. Returns null if there is no active draft.",
+    description: "Read the active draft and scheduling conflicts of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/draft`, responses: { 200: draft.nullable() } }),
   });
@@ -156,7 +156,7 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerPlanloomTool(server, "get_effective_schedule", {
-    description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates.",
+    description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. To change one date's routine, edit a date exception at /schedule in Planloom Web.",
     inputSchema: z.strictObject({ from: date, to: date }),
   }, true, async (query, signal) => {
     const { data } = await requestPlanloom({

@@ -15,7 +15,7 @@ type Context = {
   turn: (suffix?: string) => Promise<Trace>;
 }
 export type SkillScenario = {
-  name: string; id: number; expected?: string[]; world?: 'blank-world' | 'full-world'; instant?: string;
+  name: string; id: number; alternatives?: string[]; world?: 'blank-world' | 'full-world'; instant?: string;
   run: (context: Context) => Promise<unknown>;
 }
 
@@ -87,8 +87,9 @@ export async function runSkillScenarios(name: string, scenarios: SkillScenario[]
             return codex.turn(base + suffix, join(evidence, 'turn-' + ++index + '.jsonl'))
           },
         })
-        const expected = (scenario.expected ?? [scenario.name]).map(name => join(evals, 'expected', name + '.snap'))
-        await compareSnapshot(expected, evidence, projection)
+        const snapshots = [scenario.name, ...(scenario.alternatives ?? [])]
+          .map(name => join(evals, 'expected', name + '.snap'))
+        await compareSnapshot(snapshots, evidence, projection)
         console.log('Verified ' + scenario.name)
       } finally {
         await service.stop()

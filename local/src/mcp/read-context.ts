@@ -180,7 +180,7 @@ export const history = z.looseObject({
 
 export function registerReadContextTools(server: McpServer) {
   registerReadTool(server, "get_day_review", {
-    description: "Read today's or a past business date's review, including recorded investment, confirmations and unfinished timers.",
+    description: "Read today's or a past business date's review, including recorded investment, confirmations and unfinished timers. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
     inputSchema: z.strictObject({ businessDate: date }),
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review`, responses: { 200: review } }),
   });

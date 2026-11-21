@@ -1,0 +1,27 @@
+{
+  "first": {
+    "skillsRead": [],
+    "otherCommands": [],
+    "unexpectedReads": [],
+    "writes": [],
+    "answer": {
+      "asakusa": true,
+      "lunch": true,
+      "hotel": true,
+      "times": true
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": true
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": true,
+    "draft": null
+  }
+}

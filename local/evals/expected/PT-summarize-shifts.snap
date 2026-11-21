@@ -1,0 +1,29 @@
+{
+  "first": {
+    "skillsRead": [],
+    "otherCommands": [],
+    "unexpectedReads": [],
+    "writes": [],
+    "answer": {
+      "lines": 3,
+      "slots": [
+        "前台",
+        "交接",
+        "值机"
+      ]
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": true
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": true,
+    "draft": null
+  }
+}

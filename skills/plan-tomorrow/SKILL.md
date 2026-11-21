@@ -1,6 +1,6 @@
 ---
 name: plan-tomorrow
-description: 在 Planloom 中安排或调整下一个业务日期的候选日计划。用户要根据今天的执行、明天的作息、任务优先级、待复习内容或已有草稿，预览、生成或修改明天的具体安排时使用。只查看已保存的计划、复盘、作息或到期轮次时直接查询 MCP。长期目标与阶段路线的规划交给 Goal Planning。
+description: 在 Planloom 中安排或调整下一个业务日期的候选日计划。用户要根据今天的执行、明天的作息、任务优先级、待复习内容或已有草稿，预览、生成或修改明天的具体安排时使用。只查看已保存的计划、复盘、作息或到期轮次时直接查询 MCP。作息例外、草稿发布和复习达标的入口属于 Web 导航帮助，直接依据 MCP 工具说明回答。长期目标与阶段路线的规划交给 Goal Planning。
 ---
 
 # Plan Tomorrow
@@ -9,9 +9,9 @@ description: 在 Planloom 中安排或调整下一个业务日期的候选日计
 
 ## 1. 确定请求和日期
 
-1. 区分查看、预览与保存。只查看已有事实时直接用 Planloom MCP 的读取工具。「先给我看看怎么排」「别保存」只给预览。「帮我安排明天」可以在必要裁决结束后保存首份草稿。已有草稿按第 5 节确认差异。
+1. 区分查看、预览与保存。只查看已有事实时直接用 Planloom MCP 的读取工具。「先给我看看怎么排」「别保存」只给预览。「帮我安排明天」在必要裁决结束后保存首份草稿；「出候选」「暂不发布」允许保存候选草稿，发布需在 Web 另行操作。已有草稿按第 5 节确认差异。
 2. 本次规划的第一项 Planloom 操作是在 `planloom` MCP 服务器调用 `get_health`。工具未注册时提示用户用「安装 AI 集成.command」为当前客户端安装 Planloom MCP。`SERVICE_UNAVAILABLE` 时提示用户执行 `planloom start`，由用户启动后再继续。`DEGRADED` 时说明数据库不可用，停止业务调用。`initialized: false` 时引导用户在 Web 完成 `/setup`。其他预检失败按实际原因说明。只在服务正常且已初始化时继续。所有业务对象 ID 按工具 schema 传十进制字符串。
-3. 调用 `get_business_day_settings`。用 `currentBusinessDay.businessDate` 读取今天，用 `nextBusinessDay.businessDate` 作为唯一的草稿日期。使用目标业务日期的业务时区与实际起止时刻安排跨午夜时段。用户明确指定的日期和下一个业务日期不一致时，说明差异，待用户确认要安排下一个业务日期后再继续。
+3. 调用 `get_business_day_settings`。用 `currentBusinessDay.businessDate` 读取今天，用 `nextBusinessDay.businessDate` 作为唯一的草稿日期。使用目标业务日期的业务时区与实际起止时刻安排跨午夜时段。用户给出的具体日历日期和下一个业务日期不一致时，说明差异，待用户确认要安排下一个业务日期后再继续。
 4. 用目标日期调用 `get_day_plan`。已有 `formalPlan` 时只提供对话中的调整建议，能在 Web 做的局部调整由用户完成。需要候选草稿时调用 `get_draft`，取得活动草稿、版本和当前冲突。`data: null` 表示没有活动草稿。最近被拒且与本次相关的草稿及理由可经 `list_draft_revisions` 查询。
 
 ## 2. 读今天的事实和明天的约束
