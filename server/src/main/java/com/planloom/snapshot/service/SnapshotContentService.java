@@ -1,19 +1,11 @@
 package com.planloom.snapshot.service;
 
-import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.dayreview.model.vo.DayReviewVO;
-import com.planloom.dayreview.service.DayReviewService;
-import com.planloom.settings.service.BusinessDayService;
-import com.planloom.snapshot.mapper.SnapshotStateMapper;
 import com.planloom.snapshot.model.entity.SnapshotState;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.stream.Stream;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 用一个只读事务读取快照窗口的日计划、复盘与执行事实。
@@ -21,15 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
  * @author silas
  * @since 2026-11-21
  */
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
-public class SnapshotContentService {
-    private final SnapshotStateMapper state;
-    private final DayPlanService plans;
-    private final DayReviewService reviews;
-    private final BusinessDayService days;
-
+public interface SnapshotContentService {
     /**
      * 一份只读快照内容及其一致读取的状态依据。
      *
@@ -46,15 +30,15 @@ public class SnapshotContentService {
      * @param now 本次生成采样的时刻
      * @return 同一个 SQLite 读快照中的状态与内容
      */
-    public Content read(Instant now) {
-        SnapshotState basis = state.selectById(1L);
-        LocalDate today = days.currentDate(now);
-        List<DayReviewVO> dates = Stream.concat(firstDate(today).datesUntil(today.plusDays(1)),
-            plans.publishedDatesAfter(today).stream()).map(date -> reviews.forSnapshot(date, now)).toList();
-        return new Content(basis, now, today, days.day(today).zone(), dates);
-    }
+    public Content read(Instant now);
 
-    static LocalDate firstDate(LocalDate today) {
+    /**
+     * 从当前业务日期向前数六日，统一快照读取和复盘刷新范围。
+     *
+     * @param today 快照使用的业务日期
+     * @return 窗口最早包含的日期
+     */
+    public static LocalDate firstDate(LocalDate today) {
         return today.minusDays(6);
     }
 }

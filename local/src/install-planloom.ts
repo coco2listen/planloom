@@ -6,7 +6,7 @@ import {
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { lockLocalFile } from './local-file-lock.js';
 
 const label = 'com.planloom.local';
 const payload = ['server.jar', 'local', 'skills'] as const;
@@ -50,13 +50,13 @@ function escapeXml(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function plist(home: string, app: string, java: string, logs: string) {
+function plist(home: string, app: string, java: string, logs: string, login: boolean) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key><string>${label}</string>
-  <key>RunAtLoad</key><false/>
+  <key>RunAtLoad</key><${login}/>
   <key>ProgramArguments</key>
   <array>
     <string>${escapeXml(java)}</string>
@@ -73,19 +73,22 @@ function plist(home: string, app: string, java: string, logs: string) {
 `;
 }
 
-async function checkStopped(port: number) {
+async function checkStopped(port: number, manual: string, automatic: string) {
   const domain = 'gui/' + process.getuid!();
-  const job = spawnSync('/bin/launchctl', ['print', domain + '/' + label], {
+  const target = domain + '/' + label;
+  const job = spawnSync('/bin/launchctl', ['print', target], {
     encoding: 'utf8', timeout: 5000,
   });
   if (job.error || (job.status !== 0 && !job.stderr?.includes('Could not find service'))) {
     fail('SERVICE_UNKNOWN', '无法确认 launchd 作业的状态。');
   }
   if (job.status === 0) {
-    const state = /^\s*state = (.+)$/mu.exec(job.stdout)?.[1];
-    if ((state !== 'not running' && state !== 'exited') || /^\s*pid = \d+$/mu.test(job.stdout)) {
+    const state = /^\tstate = (.+)$/mu.exec(job.stdout)?.[1];
+    if ((state !== 'not running' && state !== 'exited') || /^\tpid = \d+$/mu.test(job.stdout)) {
       fail('SERVICE_RUNNING', '请先停止运行中的 Planloom 并确认退出后再安装。');
     }
+    const path = /^\tpath = (.+)$/mu.exec(job.stdout)?.[1];
+    if (path !== manual && path !== automatic) fail('SERVICE_UNKNOWN', '无法确认 launchd 作业属于本次安装。');
   }
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -97,6 +100,24 @@ async function checkStopped(port: number) {
     if (error.code === 'EADDRINUSE') fail('PORT_IN_USE', '端口 ' + port + ' 已有监听进程。');
     fail('SERVICE_UNKNOWN', '无法核实服务端口 ' + port + '。');
   });
+  return job.status === 0 ? target : undefined;
+}
+
+function existingLoginConfiguration(path: string, app: string) {
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (!file) return false;
+  if (file.isFile()) {
+    const read = spawnSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', path], {
+      encoding: 'utf8', timeout: 5000,
+    });
+    if (read.status === 0) {
+      const config = JSON.parse(read.stdout);
+      if (config.Label === label && config.RunAtLoad === true && config.KeepAlive === undefined &&
+          config.WorkingDirectory === app && Array.isArray(config.ProgramArguments) &&
+          config.ProgramArguments.at(-1) === join(app, 'server.jar')) return true;
+    }
+  }
+  fail('INSTALL_PATH_CONFLICT', '已有其他启动配置：' + path);
 }
 
 async function install([release, javaPath, codex, claude, node = process.execPath]: string[]) {
@@ -121,16 +142,19 @@ async function install([release, javaPath, codex, claude, node = process.execPat
   mkdirSync(app, { recursive: true, mode: 0o700 });
   mkdirSync(logs, { recursive: true, mode: 0o700 });
 
-  const lock = new DatabaseSync(join(app, '.runtime.sqlite'), { timeout: 500 });
+  const releaseLock = await lockLocalFile(join(app, '.runtime.lock'));
+  if (!releaseLock) fail('SERVICE_BUSY', 'Planloom 正在更改服务配置，请稍后重试。');
   try {
-    lock.exec('BEGIN IMMEDIATE');
     const config = join(app, 'config.json');
     const hasConfig = lstatSync(config, { throwIfNoEntry: false });
     const port = hasConfig ? JSON.parse(readFileSync(config, 'utf8')).port : 18080;
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       fail('INVALID_CONFIG', '应用配置的监听端口无效。');
     }
-    await checkStopped(port);
+    const manual = join(app, label + '.plist');
+    const automatic = join(home, 'Library/LaunchAgents', label + '.plist');
+    const loadedJob = await checkStopped(port, manual, automatic);
+    const login = existingLoginConfiguration(automatic, app);
 
     const directory = mkdtempSync(join(app, '.program-'));
     const current = join(app, 'current');
@@ -144,6 +168,10 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     try {
       for (const name of payload) cpSync(join(release, name), join(directory, name), { recursive: true, verbatimSymlinks: true });
       for (const name of payload) ensureLink(join(app, name), join('current', name));
+      // launchd 保留已加载的参数，即使同一路径的 plist 已更新。
+      if (loadedJob && spawnSync('/bin/launchctl', ['bootout', loadedJob], { timeout: 5000 }).status !== 0) {
+        fail('SERVICE_UNKNOWN', '无法卸载已停止的 Planloom 作业。');
+      }
 
       const programConfig = join(app, 'integration-programs.json');
       const prior = lstatSync(programConfig, { throwIfNoEntry: false })
@@ -152,7 +180,8 @@ async function install([release, javaPath, codex, claude, node = process.execPat
         ...prior, node, ...(codex ? { codex } : {}), ...(claude ? { claude } : {}),
       }, null, 2) + '\n');
       if (!hasConfig) atomicFile(config, JSON.stringify({ port }) + '\n');
-      atomicFile(join(app, label + '.plist'), plist(home, app, java, logs));
+      atomicFile(manual, plist(home, app, java, logs, false));
+      if (login) atomicFile(automatic, plist(home, app, java, logs, true));
       symlinkSync(directory.slice(app.length + 1), next);
       renameSync(next, current);
     } catch (error) {
@@ -174,7 +203,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     console.log(javaVersion + '（' + java + '）');
     console.log('Node ' + nodeVersion + '（' + node + '）');
   } finally {
-    lock.close();
+    await releaseLock();
   }
 }
 

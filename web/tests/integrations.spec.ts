@@ -20,7 +20,9 @@ test('初始化前可实时读取未知的 AI 集成状态，且安装器不可�
   const body = await status.json() as { code: string; data?: IntegrationStatusVO }
   const sample = {
     initialized: (await service.health()).initialized,
-    read: [status.status(), body.code, body.data?.directory, body.data?.recordedDirectory, body.data?.clients?.map(
+    directory: body.data?.directory,
+    recordedDirectory: body.data?.recordedDirectory,
+    read: [status.status(), body.code, body.data?.clients?.map(
       ({ client, program, compatibility, mcp, skills }) => [
         client, program, compatibility, mcp['state'], mcp['checkFailure'], skills['state'],
         skills['installedCount'], skills['expectedCount'], skills['checkFailure'],
