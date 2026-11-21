@@ -121,7 +121,7 @@ public class PendingChangeService {
      */
     @Transactional(readOnly = true)
     public PendingChangeVO get(long id, boolean mcp) {
-        return view(require(id), mcp);
+        return view(require(id, false), mcp);
     }
 
     /**
@@ -197,11 +197,11 @@ public class PendingChangeService {
         };
         Instant now = clock.instant();
         AuditService.Replay<PendingChangeVO> replay = audit.replay(key, operationName, false, input, id,
-            record -> view(require(record.resourceId()), false));
+            record -> view(require(record.resourceId(), true), false));
         if (replay != null) {
             return replay.body();
         }
-        PendingChange change = require(id);
+        PendingChange change = require(id, true);
         if (change.status() != PendingChangeStatus.PENDING) {
             throw resolved();
         }
@@ -238,17 +238,17 @@ public class PendingChangeService {
         }
         if (status != PendingChangeStatus.PENDING) {
             resolve(change, status, reason, targetId, operation, now);
-            change = require(id);
+            change = require(id, true);
         }
         audit.record(key, operationName, false, input, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
         PendingChangeBlockReason block = prepared == null ? null : prepared.blockReason();
         return view(change, preview, false, block, false, context(List.of(change)));
     }
 
-    private PendingChange require(long id) {
+    private PendingChange require(long id, boolean write) {
         PendingChange change = mapper.find(id);
         if (change == null) {
-            if (audit.deleted(RESOURCE, id)) {
+            if (write && audit.deleted(RESOURCE, id)) {
                 throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");
             }
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到待确认变更");

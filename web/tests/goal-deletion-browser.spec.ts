@@ -90,14 +90,16 @@ test('目标详情读回删除阻断和文字残留，显式确认且关闭恢�
   await blocked.getByText('阶段切换', { exact: false }).first().waitFor();
   await measure('phase', blocked);
   const blockerGroups = await blocked.locator('.goal-deletion-group h3').allTextContents();
-  const blockedButtons = await blocked.getByRole('button').allTextContents();
+  const blockedButtons = await blocked.locator('footer').getByRole('button').allTextContents();
   await blocked.getByRole('button', { name: '知道了' }).click();
   await blocked.waitFor({ state: 'hidden' });
   const phaseRestored = await activeLabel();
   await page.getByRole('dialog', { name: '项目实践' }).getByRole('button', { name: '关闭' }).click();
 
-  const milestoneEntry = page.getByRole('button', { name: '永久删除里程碑「完成 50 道 MySQL 面试题」' });
+  const milestoneEntry = page.getByRole('button', { name: '里程碑「完成 50 道 MySQL 面试题」更多操作' });
+  const menuItem = page.getByRole('menuitem', { name: '永久删除' });
   await milestoneEntry.click();
+  await menuItem.click();
   const dialog = page.getByRole('dialog', { name: '永久删除里程碑「完成 50 道 MySQL 面试题」？' });
   const snippet = dialog.getByText('「……完成 50 道 MySQL 面试题后再开始投递简历。」', { exact: true });
   await snippet.waitFor();
@@ -107,8 +109,9 @@ test('目标详情读回删除阻断和文字残留，显式确认且关闭恢�
   await dialog.waitFor({ state: 'hidden' });
   const milestoneRestored = await activeLabel();
   await milestoneEntry.click();
+  await menuItem.click();
   await dialog.getByRole('button', { name: '永久删除', exact: true }).click();
-  const notice = page.getByRole('status').filter({ hasText: '里程碑已永久删除' });
+  const notice = page.getByRole('status').filter({ hasText: '已永久删除里程碑' });
   await notice.waitFor();
   await milestoneEntry.waitFor({ state: 'hidden' });
   const deletedFocus = await activeLabel();

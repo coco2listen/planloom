@@ -1,0 +1,53 @@
+{
+  "layout": [
+    {
+      "kind": "phase",
+      "viewport": 1440,
+      "width": 440,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "phase",
+      "viewport": 1366,
+      "width": 440,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "milestone",
+      "viewport": 1440,
+      "width": 520,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "milestone",
+      "viewport": 1366,
+      "width": 520,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  ],
+  "blockerGroups": [
+    "任务归属 3",
+    "成果证明 1",
+    "阶段切换 1"
+  ],
+  "blockedButtons": [
+    "知道了"
+  ],
+  "phaseRestored": "永久删除阶段「项目实践」",
+  "previewText": "「……完成 50 道 MySQL 面试题后再开始投递简历。」",
+  "milestoneRestored": "永久删除里程碑「完成 50 道 MySQL 面试题」",
+  "status": "里程碑已永久删除",
+  "deletedFocus": "Java 后端"
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "phase",
+    "viewport": 1440,
+    "withinTolerance": true
+  },
+  {
+    "kind": "phase",
+    "viewport": 1366,
+    "withinTolerance": true
+  },
+  {
+    "kind": "milestone",
+    "viewport": 1440,
+    "withinTolerance": true
+  },
+  {
+    "kind": "milestone",
+    "viewport": 1366,
+    "withinTolerance": true
+  }
+]

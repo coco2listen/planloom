@@ -47,7 +47,7 @@ export function useRouteDeletion(goalId: string) {
 
   function reload() {
     void cache.invalidateQueries({ queryKey: ['goals'] });
-    void cache.invalidateQueries({ queryKey: ['rules'] });
+    void cache.invalidateQueries({ queryKey: ['decisions'] });
     void cache.invalidateQueries({ queryKey: ['app-shell'] });
   }
 

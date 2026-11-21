@@ -44,6 +44,9 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
+    /** 以提议为资源的写入可能因永久删除其主目标而无法读回。 */
+    private static final String PENDING_CHANGE = "PENDING_CHANGE";
+
     private final AuditMapper mapper;
     private final OperationRecordMapper operations;
     private final IdempotencyRecordMapper requests;
@@ -71,6 +74,9 @@ public class AuditServiceImpl implements AuditService {
             || !saved.getRequestFingerprint().equals(fingerprint(operationId, request, scope))) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.IDEMPOTENCY_KEY_REUSED,
                 "该幂等键已用于其他请求");
+        }
+        if (PENDING_CHANGE.equals(saved.getResourceType()) && deleted(PENDING_CHANGE, saved.getResourceId())) {
+            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");
         }
         ReplayRecord resource = new ReplayRecord(
             saved.getResourceType(),

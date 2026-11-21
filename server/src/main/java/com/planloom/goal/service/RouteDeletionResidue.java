@@ -55,8 +55,9 @@ public class RouteDeletionResidue {
             mapper.phaseText(terms, type == RefTargetType.PHASE ? target : "[]"),
             mapper.milestoneText(terms, type == RefTargetType.MILESTONE ? target : "[]"),
             mapper.taskText(terms), mapper.decisionText(terms), mapper.draftText(terms),
-            mapper.draftRevisionText(terms), mapper.draftRevisionItemText(terms),
+            mapper.draftRevisionText(terms), mapper.draftRevisionItemText(terms), mapper.planVersionItemText(terms),
             mapper.draftRevisionUnscheduledText(terms), mapper.pendingChangeText(terms, proposals.toString()),
+            mapper.pendingRouteInputText(terms, proposals.toString()),
             mapper.ruleText(terms), mapper.planItemExecutionText(terms), mapper.unplannedActivityText(terms),
             mapper.outcomeConditionText(terms, conditions.toString()), mapper.outcomeEvidenceText(terms))
             .flatMap(List::stream).sorted(BY_LOCATION).toList();
@@ -66,8 +67,8 @@ public class RouteDeletionResidue {
         for (TextMatch match : current) {
             String typeName = "PLAN_ITEM_EXECUTION".equals(match.entityType()) ? "PLAN_ITEM" : match.entityType();
             shown.add(new SubjectField(typeName, match.entityId(), match.field(), match.content()));
-            boolean draftItem = match.entityId() != match.occurrenceId();
-            String field = draftItem ? match.field() + " · 修订 " + match.occurrenceId() : match.field();
+            boolean versioned = match.entityId() != match.occurrenceId();
+            String field = versioned ? match.field() + " · 修订 " + match.occurrenceId() : match.field();
             notices.add(new ResidualTextMatchVO(match.entityType(), Long.toString(match.entityId()), field,
                 snippet(match.content(), names)));
         }

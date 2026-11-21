@@ -131,6 +131,23 @@ public interface RouteDeletionMapper {
     List<TextMatch> draftRevisionItemText(@Param("names") String names);
 
     /**
+     * 匹配正式计划各版本的生活活动名称。
+     *
+     * @param names 当前及曾用名称 JSON 数组
+     * @return 匹配到的活动名称
+     */
+    List<TextMatch> planVersionItemText(String names);
+
+    /**
+     * 匹配路线提议的用户输入名称、说明及条件正文。
+     *
+     * @param names 当前及曾用名称 JSON 数组
+     * @param excluded 随本次删除清理的标识 JSON 数组
+     * @return 匹配到的提议输入
+     */
+    List<TextMatch> pendingRouteInputText(@Param("names") String names, @Param("excluded") String excluded);
+
+    /**
      * 按名称匹配DRAFT_REVISION_UNSCHEDULED的自由文本。
      *
      * @param names 当前及曾用名称 JSON 数组

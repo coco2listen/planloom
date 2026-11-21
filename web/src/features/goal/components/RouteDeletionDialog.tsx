@@ -1,3 +1,5 @@
+import { Ellipsis, X } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -6,7 +8,7 @@ import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useRouteDeletion, type DeletionBlocker, type DeletionPreview, type DeletionTarget, type ResidualTextMatch } from '../api/route-deletion';
 
-type Props = { goalId: string; target: DeletionTarget; onDeleted: (kind: DeletionTarget['kind']) => void };
+type Props = { goalId: string; target: DeletionTarget; onDeleted: (target: Pick<DeletionTarget, 'kind' | 'name'>) => void };
 
 const blockerLabels: Record<DeletionBlocker['kind'], string> = {
   TASK_ATTRIBUTIONS: '任务归属', OUTCOME_EVIDENCE: '成果证明', PHASE_SWITCH_HISTORY: '阶段切换',
@@ -16,7 +18,7 @@ const blockerLabels: Record<DeletionBlocker['kind'], string> = {
 const residueEntities: Record<string, string> = {
   GOAL: '目标', PHASE: '阶段', MILESTONE: '里程碑', TASK: '任务', DECISION: '决策', DRAFT: '草稿',
   DRAFT_REVISION: '草稿修订', DRAFT_REVISION_ITEM: '草稿计划项', DRAFT_REVISION_UNSCHEDULED: '草稿未安排任务',
-  PENDING_CHANGE: '待确认变更', RULE: '规则', PLAN_ITEM_EXECUTION: '计划项', UNPLANNED_ACTIVITY: '计划外活动',
+  PLAN_VERSION_ITEM: '正式计划版本', PENDING_CHANGE: '待确认变更', RULE: '规则', PLAN_ITEM_EXECUTION: '计划项', UNPLANNED_ACTIVITY: '计划外活动',
   OUTCOME_CONDITION: '成果条件', OUTCOME_EVIDENCE: '成果证明', FIELD_REVISION: '字段修订',
 };
 const residueFields: Record<string, string> = {
@@ -28,6 +30,7 @@ const residueFields: Record<string, string> = {
 };
 
 function residueLabel(match: ResidualTextMatch) {
+  if (match.field.startsWith('payload.')) return '待确认变更 · 路线编辑输入';
   const [field, revision] = match.field.split(' · 修订 ');
   const [key, side] = field.split('.');
   const suffix = side ? (side === 'before' ? '（变更前）' : '（变更后）') : revision ? ' · 修订 ' + revision : '';
@@ -39,6 +42,9 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
   const idempotency = useIdempotencyKey();
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
+  const openingFromMenu = useRef(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
@@ -102,18 +108,47 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
   }
 
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild>
-      <Button type="button" variant="ghost" className="goal-delete-trigger" aria-label={'永久删除' + label + '「' + target.name + '」'}>
+    {target.kind === 'phase' ? <DialogTrigger asChild>
+      <Button type="button" variant="ghost" className="goal-delete-trigger" aria-label={'永久删除阶段「' + target.name + '」'}>
         永久删除
       </Button>
-    </DialogTrigger>
+    </DialogTrigger> : <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <Button ref={menuTrigger} type="button" variant="ghost" size="icon-sm" aria-label={'里程碑「' + target.name + '」更多操作'}>
+          <Ellipsis size={16} aria-hidden />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="panel goal-milestone-menu" align="end" sideOffset={4}
+          onCloseAutoFocus={event => {
+            if (openingFromMenu.current) event.preventDefault();
+            openingFromMenu.current = false;
+          }}>
+          <DropdownMenu.Item className="goal-delete-trigger" onSelect={() => {
+            openingFromMenu.current = true;
+            toggle(true);
+          }}>永久删除</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>}
     <DialogContent className={'goal-deletion-dialog' + (blocked ? ' goal-deletion-blocked' : '')} showCloseButton={false}
-      onCloseAutoFocus={event => {
-        if (!deleted.current) return;
+      onOpenAutoFocus={event => {
         event.preventDefault();
-        onDeleted(target.kind);
-        api.reload();
+        cancel.current?.focus();
+      }}
+      onCloseAutoFocus={event => {
+        if (deleted.current) {
+          event.preventDefault();
+          onDeleted({ kind: target.kind, name });
+          api.reload();
+        } else if (menuTrigger.current) {
+          event.preventDefault();
+          menuTrigger.current.focus({ preventScroll: true });
+        }
       }}>
+      <DialogClose className="list-plain-button goal-deletion-close" aria-label="关闭" disabled={sending}>
+        <X size={14} aria-hidden />
+      </DialogClose>
       <div className="goal-deletion-heading">
         <DialogTitle>{blocked ? '不能永久删除' : '永久删除'}{label}「{name}」{blocked ? '' : '？'}</DialogTitle>
         <DialogDescription>
@@ -129,7 +164,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted }: Props) {
       <footer className="goal-lifecycle-footer goal-deletion-footer">
         {preview?.result.deletable && <small>永久删除不能撤销；只保留不含被删内容的操作记录。</small>}
         {blocked && target.kind === 'phase' && <small>阶段不设归档；不再推进时，可以在 Goal Planning 对话中提议取消该阶段。</small>}
-        <DialogClose asChild><Button type="button" variant={blocked ? 'default' : 'outline'} disabled={sending}>
+        <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} disabled={sending}>
           {blocked ? '知道了' : '取消'}
         </Button></DialogClose>
         {!preview && error !== undefined && <Button type="button" onClick={() => void prepare()}>重新预览</Button>}

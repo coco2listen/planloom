@@ -45,7 +45,8 @@ public class RoutePreviewReferences {
             .collect(Collectors.toMap(RoutePreviewReferences::key, Function.identity()));
         return map.apply(proposal, ref -> {
             PreviewRefVO resolved = current.get(key(ref));
-            if (resolved == null || resolved.name() == null && !resolved.deleted()) {
+            boolean existing = resolved != null && (resolved.name() != null || resolved.deleted());
+            if (!existing) {
                 // 新增阶段尚未落库，预览应保留提议中的原始输入。
                 return ref;
             }

@@ -24,8 +24,9 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
   const [deletionNotice, setDeletionNotice] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
-  function onRouteDeleted(kind: 'phase' | 'milestone') {
-    setDeletionNotice(kind === 'phase' ? '阶段已永久删除' : '里程碑已永久删除');
+  function onRouteDeleted({ kind, name }: { kind: 'phase' | 'milestone'; name: string }) {
+    const label = kind === 'phase' ? '阶段' : '里程碑';
+    setDeletionNotice('已永久删除' + label + '「' + name + '」');
     window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
   }
   const previous = readGoalListView();
@@ -187,7 +188,7 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
 }
 
 function Milestones({ goalId, phases, milestones, pending, onDeleted }: {
-  goalId: string; phases: Phase[]; milestones: Milestone[]; pending: Set<string>; onDeleted: (kind: 'phase' | 'milestone') => void;
+  goalId: string; phases: Phase[]; milestones: Milestone[]; pending: Set<string>; onDeleted: (target: { kind: 'phase' | 'milestone'; name: string }) => void;
 }) {
   return <section className="goal-section panel">
     <h2>里程碑</h2>
@@ -224,7 +225,7 @@ function Milestones({ goalId, phases, milestones, pending, onDeleted }: {
 }
 
 function PhaseDetails({ goalId, phase, phases, milestones, onDeleted }: {
-  goalId: string; phase: Phase; phases: Phase[]; milestones: Milestone[]; onDeleted: (kind: 'phase' | 'milestone') => void;
+  goalId: string; phase: Phase; phases: Phase[]; milestones: Milestone[]; onDeleted: (target: { kind: 'phase' | 'milestone'; name: string }) => void;
 }) {
   function names(ids: string[]) {
     return ids.map(id => phases.find(item => item.phaseId === id)).filter(item => item !== undefined)
@@ -252,13 +253,6 @@ function PhaseDetails({ goalId, phase, phases, milestones, onDeleted }: {
         <DialogTitle>{phase.name}</DialogTitle><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge>
         <DialogClose className="list-plain-button goal-phase-close" aria-label="关闭"><X size={17} /></DialogClose>
       </div>
-      <div className="goal-phase-actions">
-      {phase.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
-        target={{ kind: 'phase', id: phase.phaseId }} data={phase}
-        title="编辑阶段" triggerText="编辑名称与说明" />}
-      {(phase.allowedActions.includes('DELETE') || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
-        goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={onDeleted} />}
-      </div>
       {phase.description && <p>{phase.description}</p>}
       <section><h3>前驱阶段</h3><p>{previous.join('、') || '无'}</p></section>
       <section><h3>后继阶段</h3><p>{next.join('、') || '无'}</p></section>
@@ -272,6 +266,13 @@ function PhaseDetails({ goalId, phase, phases, milestones, onDeleted }: {
           {item.name}<GoalStatusBadge status={item.status}>{milestoneStatuses[item.status]}</GoalStatusBadge>
         </li>)}</ul> : <p className="muted">无</p>}
       </section>
+      <div className="goal-phase-actions">
+      {phase.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
+        target={{ kind: 'phase', id: phase.phaseId }} data={phase}
+        title="编辑阶段" triggerText="编辑名称与说明" />}
+      {(phase.allowedActions.includes('DELETE') || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
+        goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={onDeleted} />}
+      </div>
     </DialogContent>
   </Dialog>;
 }

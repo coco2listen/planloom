@@ -91,6 +91,22 @@
         WHERE j.type = 'text' AND <include refid="matchesName"/>
     </select>
 
+    <select id="planVersionItemText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
+        SELECT 'PLAN_VERSION_ITEM' AS entity_type, t.plan_item_id AS entity_id, t.plan_version_id AS occurrence_id,
+            'lifeTitle' AS field, j.value AS content
+        FROM plan_version_item t, json_each(json_object('lifeTitle', t.life_title)) j
+        WHERE j.type = 'text' AND <include refid="matchesName"/>
+    </select>
+
+    <select id="pendingRouteInputText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
+        SELECT 'PENDING_CHANGE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id,
+            'payload.' || j.fullkey AS field, j.value AS content
+        FROM pending_change t, json_tree(t.payload, '$.edits') j
+        WHERE t.change_type = 'ROUTE_CHANGE' AND j.type = 'text' AND j.key IN ('name', 'description', 'content')
+          AND <include refid="matchesName"/>
+          AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
+    </select>
+
     <select id="draftRevisionUnscheduledText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
         SELECT 'DRAFT_REVISION_UNSCHEDULED' AS entity_type, t.task_id AS entity_id, t.draft_revision_id AS occurrence_id, j.key AS field, j.value AS content
         FROM draft_revision_unscheduled t, json_each(json_object('reason', t.reason)) j

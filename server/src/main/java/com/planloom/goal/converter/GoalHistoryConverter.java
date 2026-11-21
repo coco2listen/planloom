@@ -40,6 +40,10 @@ import tools.jackson.databind.ObjectMapper;
 public class GoalHistoryConverter {
     private static final String PHASES = "phases";
     private static final String PRECEDENCES = "precedences";
+    /** 阶段永久删除操作。 */
+    private static final String DELETE_PHASE = "DELETE_PHASE";
+    /** 里程碑永久删除操作。 */
+    private static final String DELETE_MILESTONE = "DELETE_MILESTONE";
 
     private final ObjectMapper json;
 
@@ -69,7 +73,7 @@ public class GoalHistoryConverter {
 
     private GoalHistoryEntryVO operation(PreviewRefVO goal, Map<Long, PreviewRefVO> subjects, List<HistoryRow> rows) {
         HistoryRow first = rows.getFirst();
-        if ("DELETE_PHASE".equals(first.operationType()) || "DELETE_MILESTONE".equals(first.operationType())) {
+        if (DELETE_PHASE.equals(first.operationType()) || DELETE_MILESTONE.equals(first.operationType())) {
             HistoryRow deleted = rows.stream().filter(row -> row.field() == null
                 && ("PHASE".equals(row.entityType()) || "MILESTONE".equals(row.entityType())))
                 .findFirst().orElse(null);
