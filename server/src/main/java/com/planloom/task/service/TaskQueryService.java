@@ -12,8 +12,11 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 任务读取能力，供写入回读及任务列表使用。
@@ -47,6 +50,32 @@ public interface TaskQueryService {
      */
     record SchedulingFacts(SchedulabilityVO schedulability, List<TaskAttributionVO> attributions,
         List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
+    }
+
+    /**
+     * 在调用方事务内批量读取计划项关联任务的状态、显示归属和直接前置。
+     *
+     * @param taskIds 待查任务标识
+     * @return 按标识索引的现存任务事实
+     */
+    public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
+
+    /**
+     * 确认全部任务引用仍存在。
+     *
+     * @param taskIds 待验证的任务标识
+     * @return 全部任务都存在时为真
+     */
+    public boolean referencesExist(Set<Long> taskIds);
+
+    /**
+     * 供草稿和正式计划复用的任务事实。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
+        Instant statusChangedAt, List<PredecessorVO> predecessors) {
     }
 
     /**

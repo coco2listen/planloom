@@ -35,6 +35,40 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<LifecycleTaskRow> lifecycleTasks(@Param("goalId") long goalId, @Param("milestoneId") Long milestoneId);
 
     /**
+     * 批量读取所选任务的直接前置。
+     *
+     * @param ids 任务标识 JSON 列表
+     * @return 当前前置关系与实际状态
+     */
+    List<PlanPredecessorRow> planPredecessors(String ids);
+
+    /**
+     * 批量读取所选任务的最近一次状态修订。
+     *
+     * @param ids 任务标识 JSON 列表
+     * @return 有状态修订的任务及修订时刻
+     */
+    List<StatusChangeRow> planStatusChanges(String ids);
+
+    /**
+     * 输入任务及其直接前置的读取行。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record PlanPredecessorRow(long taskId, long id, String name, TaskStatus status) {
+    }
+
+    /**
+     * 任务的最近一次状态修订时刻。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record StatusChangeRow(long taskId, long occurredAt) {
+    }
+
+    /**
      * 统计带引用的任务是否都已存在。
      *
      * @param ids 任务标识 JSON 列表

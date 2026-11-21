@@ -39,11 +39,24 @@
     </select>
 
     <select id="snapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$DraftSnapshot">
-        SELECT r.id AS revision_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at, i.life_title, i.ai_reason
+        SELECT r.id AS revision_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at, i.life_title, i.ai_reason, i.kind, i.task_id
         FROM draft_revision r
         JOIN draft_revision_item i ON i.draft_revision_id = r.id
         WHERE r.draft_id IN <foreach collection="draftIds" item="id" open="(" separator="," close=")">#{id}</foreach> AND r.revision_no &gt;= #{from}
         ORDER BY r.revision_no, i.start_at, i.plan_item_id
+    </select>
+
+    <insert id="insertUnscheduled">
+        INSERT INTO draft_revision_unscheduled (draft_revision_id, task_id, reason)
+        VALUES (#{revision}, #{taskId}, #{reason})
+    </insert>
+
+    <select id="unscheduled" resultType="com.planloom.dayplan.mapper.DayPlanMapper$UnscheduledRow">
+        SELECT omitted.draft_revision_id AS revision_id, CAST(task.id AS TEXT) AS task_id, task.name, omitted.reason
+        FROM draft_revision_unscheduled omitted JOIN task ON task.id = omitted.task_id
+        WHERE omitted.draft_revision_id IN
+        <foreach collection="revisions" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY omitted.draft_revision_id, omitted.task_id
     </select>
 
     <select id="draftItemIdentities" resultType="long">

@@ -27,5 +27,6 @@ public record DraftItemVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
     @NotNull @Min(0) Integer plannedMinutes,
     @NotNull @Valid TimeRange timeRange,
-    @NotNull String title) {
+    @NotNull String title,
+    @Valid TaskRefVO task) {
 }
