@@ -11,3 +11,5 @@
 | 自环或多跳成环，决策状态独立于重大操作确认 | `createDecision`、`updateDecision` | 正式 SQLite、MockMvc 强制交错两笔实际 HTTP 请求，显式递归 CTE 与写入共用一个 `IMMEDIATE` 连接。真实 HTTP 验证 `GRAPH_INVALID` 后仍能读到原决策，以及已确认决策关联的规则仍须通过预览或待确认提议。 |
 
 两个视口的参考 PNG 裁区为正式画板中位于首屏下方的 `Decisions` 节点，节点尺寸分别为 1376×981 与 1302×981。采用仓库自带 OpenPencil 字体预加载脚本以 `--font-policy strict` 导出，透明像素铺上正式页面背景色 `#F8F7F6`。Playwright 使用同一浏览器视口、DPR 1、S1 的 `pixelmatch` 阈值与 7,000 像素门槛。校验只比较本票的决策区，规则区已有独立的验收与证据。
+
+打包服务实测两个视口均为 6,779 个差异像素，均通过 7,000 像素门槛，横向溢出均为 0。
