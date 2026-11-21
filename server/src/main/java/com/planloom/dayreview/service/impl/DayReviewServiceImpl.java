@@ -130,7 +130,7 @@ public class DayReviewServiceImpl implements DayReviewService {
         if (row == null) {
             return null;
         }
-        Map<String, Set<Long>> entities = new HashMap<>();
+        Map<String, Set<Long>> entities = HashMap.newHashMap(4);
         addEntities(entities, "PLAN_ITEM_EXECUTION", plan.items().stream().map(DayPlanItemVO::planItemId));
         addEntities(entities, "UNPLANNED_ACTIVITY",
             plan.unplannedActivities().stream().map(UnplannedActivityVO::unplannedActivityId));

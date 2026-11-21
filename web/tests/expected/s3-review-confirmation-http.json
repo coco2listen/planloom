@@ -33,6 +33,16 @@
     "CHANNEL_FORBIDDEN",
     null
   ],
+  "invalidBearer": [
+    401,
+    "MCP_TOKEN_INVALID",
+    null
+  ],
+  "withoutCsrf": [
+    403,
+    "REQUEST_REJECTED",
+    null
+  ],
   "repeat": [
     409,
     "DAY_REVIEW_ALREADY_CONFIRMED",
