@@ -36,8 +36,8 @@ public class ReviewPassDeletionService {
      * @return 按标识排序的达标简要信息
      */
     public List<Pass> forActivity(long id) {
-        return passes.selectList(Wrappers.<ReviewPass>lambdaQuery().eq(ReviewPass::getUnplannedActivityId, id)
-            .orderByAsc(ReviewPass::getId)).stream().map(
+        return passes.selectList(Wrappers.<ReviewPass>query().eq("unplanned_activity_id", id)
+            .orderByAsc("id")).stream().map(
                 pass -> new Pass(pass.getId(), pass.getReviewSequenceId(), pass.getRoundNo(), pass.getRevokedAt()))
             .toList();
     }
@@ -49,7 +49,7 @@ public class ReviewPassDeletionService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void removeRevokedForActivity(long id) {
-        passes.delete(Wrappers.<ReviewPass>lambdaQuery().eq(ReviewPass::getUnplannedActivityId, id)
-            .isNotNull(ReviewPass::getRevokedAt));
+        passes.delete(Wrappers.<ReviewPass>query().eq("unplanned_activity_id", id)
+            .isNotNull("revoked_at"));
     }
 }

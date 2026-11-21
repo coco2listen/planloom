@@ -1,0 +1,34 @@
+[
+  {
+    "width": 1440,
+    "state": "preview",
+    "overflow": 0,
+    "dialog": "- dialog \"永久删除计划外活动「排查本地 MySQL 连接问题」？\":\n  - heading \"永久删除计划外活动「排查本地 MySQL 连接问题」？\" [level=2]\n  - paragraph: 该活动已作废，没有有效的复习达标，可以永久删除。\n  - heading \"将删除 2\" [level=3]\n  - list:\n    - listitem: 计划外活动「排查本地 MySQL 连接问题」及其备注\n    - listitem: 执行时段 1 段（均已作废）\n  - heading \"以下文字提到了该名称，删除后不会自动修改\" [level=3]\n  - heading \"计划外活动 · 备注\" [level=3]\n  - paragraph: 「排查本地 MySQL 连接问题后再联调下单接口。」\n  - paragraph: 按名称匹配，可能遗漏简称、旧名称或间接提及。没有匹配不代表没有残留。只读的历史在删除后仍可能显示这些文字。\n  - contentinfo:\n    - text: 永久删除不能撤销。只保留不含被删内容的操作记录。\n    - button \"取消\"\n    - button \"永久删除\"\n  - button \"关闭\""
+  },
+  {
+    "width": 1440,
+    "state": "blocked",
+    "overflow": 0,
+    "dialog": "- dialog \"不能永久删除计划外活动「排查本地 MySQL 连接问题」\":\n  - heading \"不能永久删除计划外活动「排查本地 MySQL 连接问题」\" [level=2]\n  - paragraph: 预览时该活动已不是作废状态，可能已在其他窗口恢复。\n  - heading \"原因\" [level=3]\n  - list:\n    - listitem: 未作废：只能永久删除已作废的计划外活动\n  - contentinfo:\n    - text: 关闭后重新读取该活动\n    - button \"知道了\"\n  - button \"关闭\""
+  },
+  {
+    "width": 1366,
+    "state": "preview",
+    "overflow": 0,
+    "dialog": "- dialog \"永久删除计划外活动「排查本地 MySQL 连接问题」？\":\n  - heading \"永久删除计划外活动「排查本地 MySQL 连接问题」？\" [level=2]\n  - paragraph: 该活动已作废，没有有效的复习达标，可以永久删除。\n  - heading \"将删除 2\" [level=3]\n  - list:\n    - listitem: 计划外活动「排查本地 MySQL 连接问题」及其备注\n    - listitem: 执行时段 1 段（均已作废）\n  - heading \"以下文字提到了该名称，删除后不会自动修改\" [level=3]\n  - heading \"计划外活动 · 备注\" [level=3]\n  - paragraph: 「排查本地 MySQL 连接问题后再联调下单接口。」\n  - paragraph: 按名称匹配，可能遗漏简称、旧名称或间接提及。没有匹配不代表没有残留。只读的历史在删除后仍可能显示这些文字。\n  - contentinfo:\n    - text: 永久删除不能撤销。只保留不含被删内容的操作记录。\n    - button \"取消\"\n    - button \"永久删除\"\n  - button \"关闭\""
+  },
+  {
+    "width": 1366,
+    "state": "blocked",
+    "overflow": 0,
+    "dialog": "- dialog \"不能永久删除计划外活动「排查本地 MySQL 连接问题」\":\n  - heading \"不能永久删除计划外活动「排查本地 MySQL 连接问题」\" [level=2]\n  - paragraph: 预览时该活动已不是作废状态，可能已在其他窗口恢复。\n  - heading \"原因\" [level=3]\n  - list:\n    - listitem: 未作废：只能永久删除已作废的计划外活动\n  - contentinfo:\n    - text: 关闭后重新读取该活动\n    - button \"知道了\"\n  - button \"关闭\""
+  },
+  {
+    "state": "outdated",
+    "message": "预览已过期，请核对更新后的结果。"
+  },
+  {
+    "state": "snapshot-unconfirmed",
+    "dialog": "- dialog \"已永久删除计划外活动「排查本地 MySQL 连接问题」\":\n  - heading \"已永久删除计划外活动「排查本地 MySQL 连接问题」\" [level=2]\n  - paragraph: 删除成功，快照清理结果尚未确认\n  - paragraph: 可在设置中查看快照状态并重试清理。\n  - link \"前往设置\":\n    - /url: /settings\n  - button \"知道了\"\n  - button \"关闭\""
+  }
+]

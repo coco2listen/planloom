@@ -31,7 +31,7 @@ const residueFields: Record<string, string> = {
   note: '备注', executionPosition: '执行位置', issue: '问题', content: '内容', linkUrl: '链接', localPath: '本地路径',
 };
 
-function residueLabel(match: ResidualTextMatch) {
+export function residueLabel(match: ResidualTextMatch) {
   if (match.field.startsWith('payload.')) return '待确认变更 · 路线编辑输入';
   const [field, revision] = match.field.split(' · 修订 ');
   const [key, side] = field.split('.');

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -40,6 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -216,6 +218,73 @@ class ExecutionContractTest {
                   ["TODO",3,["VOIDED"],"COMPLETED",2,"ENDED"]
                 ]
                 """));
+    }
+
+    @Test
+    void activityDeletionRollsBackWhenRecordingIdempotencyFails() throws Exception {
+        Files.writeString(home.resolve("test-clock.json"),
+            "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
+        initializeWorkspace("UTC");
+        String task = createReviewTask();
+        Reply completed = send(post(task + "/complete"), task + "/complete", "complete",
+            completionInput(task, "/complete", "{\"baseVersion\":1}", 1));
+        String sequence = completed.body().path("data").path("reviewSequenceId").asString();
+        clock("12:00:00");
+        String input = """
+            {"name":"回滚样本","activityTagId":"%s","taskId":"%s","review":{"reviewSequenceId":"%s","round":1},
+            "timeRange":%s,"note":"应保留"}
+            """.formatted(firstTag(), task.substring(task.lastIndexOf('/') + 1), sequence, range("10:00", "10:30"));
+        String collection = DAY + "/unplanned-activities";
+        JsonNode activity = send(post(collection), collection, "activity", input).body().path("data");
+        String id = activity.path("unplannedActivityId").asString();
+        String carrier = "/api/review-sequences/" + sequence + "/rounds/1/pass";
+        send(post(carrier), carrier, "pass", """
+            {"baseVersion":0,"carrier":{"unplannedActivityId":"%s"}}
+            """.formatted(id));
+        send(post(carrier + "/undo"), carrier + "/undo", "undo", "{\"baseVersion\":1}");
+        String path = ACTIVITY + id;
+        JsonNode voided = send(post(path + "/void"), path + "/void", "void", ZERO).body().path("data");
+        String location = path + "/deletion-preview";
+        JsonNode preview = send(post(location), location, "preview", "").body().path("data");
+        List<Long> before = activityDeletionStorage();
+        executeOnIsolatedDatabase("""
+            CREATE TRIGGER reject_activity_delete_replay BEFORE INSERT ON idempotency_record
+            WHEN NEW.idempotency_key = 'delete-activity'
+            BEGIN SELECT RAISE(ABORT, 'TEST_IDEMPOTENCY_ERROR'); END
+            """);
+        Reply failure = send(delete(path).param("baseVersion", voided.path("version").asString())
+            .param("previewBasis", preview.path("previewBasis").asString()), path, "delete-activity", "");
+        JsonNode preserved = findActivity(day(), id);
+        JsonNode after = send(post(location), location, "preview-rollback", "").body().path("data");
+
+        Object projection = List.of(failure.status(), failure.body().path("code").asString(),
+            preserved.path("note").path("text").asString(), before, activityDeletionStorage(),
+            after.path("revokedReviewPassCount").asInt(),
+            after.path("previewBasis").equals(preview.path("previewBasis")));
+        assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree(
+            """
+                [500,"INTERNAL_ERROR","应保留",[1,1,1,0,0,0],[1,1,1,0,0,0],1,true]
+                """));
+    }
+
+    private static List<Long> activityDeletionStorage() throws Exception {
+        Path database = home.resolve("workspace").resolve("planloom.db");
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+            Statement statement = connection.createStatement();
+            ResultSet state = statement.executeQuery("""
+                SELECT (SELECT COUNT(*) FROM unplanned_activity),
+                       (SELECT COUNT(*) FROM execution_segment),
+                       (SELECT COUNT(*) FROM review_pass),
+                       (SELECT COUNT(*) FROM deletion_record),
+                       (SELECT COUNT(*) FROM operation_record WHERE operation_type = 'DELETE_UNPLANNED_ACTIVITY'),
+                       COALESCE((SELECT invalidation_seq FROM snapshot_state), 0)
+                """)) {
+            if (!state.next()) {
+                throw new IllegalStateException("缺少隔离删除事务观测");
+            }
+            return List.of(state.getLong(1), state.getLong(2), state.getLong(3), state.getLong(4), state.getLong(5),
+                state.getLong(6));
+        }
     }
 
     private String createReviewTask() throws Exception {

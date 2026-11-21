@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { ResidualTextMatch } from '../../goal/api/route-deletion';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
 import type {
@@ -96,6 +97,17 @@ export interface UnplannedActivityVO extends ExecutionDetailsVO {
     action: UnplannedActivityAction;
     reason: 'NOT_LINKED_TO_TASK' | 'CARRIES_REVIEW_PASS' | 'NOT_VOIDED' | 'TIMER_RUNNING' | 'LATER_ROUND_PASSED';
   }[];
+}
+
+export interface UnplannedActivityDeletionPreviewVO {
+  unplannedActivityId: string;
+  previewBasis: string;
+  deletable: boolean;
+  blockedReasons: UnplannedActivityVO['blockedActions'][number]['reason'][];
+  segmentCount: number;
+  dispositionCount: number;
+  revokedReviewPassCount: number;
+  residualTextMatches: ResidualTextMatch[];
 }
 
 export const statusLabels: Record<ExecutionStatus, string> = {

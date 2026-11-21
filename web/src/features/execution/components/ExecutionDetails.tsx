@@ -1,3 +1,4 @@
+import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
 import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
@@ -222,11 +223,12 @@ type DetailsProps = Owner & {
   future?: boolean;
   saved?: boolean;
   taskTitle?: ReactNode;
+  reportActivityDeletion?: (title: string) => Promise<void>;
   planActions?: { editTime: () => void; remove: () => void };
 };
 
 export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
-  future, saved, taskTitle, planActions }: DetailsProps) {
+  future, saved, taskTitle, planActions, reportActivityDeletion }: DetailsProps) {
   const execution = item?.execution ?? activity!;
   const version = execution.version;
   const actions: readonly (DayPlanItemVO['allowedActions'][number] | UnplannedActivityVO['allowedActions'][number])[] =
@@ -651,9 +653,14 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     {item?.aiReason && <section className="day-detail-section day-item-reason">
       <h3>AI 安排理由</h3><p>{item.aiReason}</p>
     </section>}
-    {activity && (actions.includes('VOID') || actions.includes('RESTORE')) && <section className="day-detail-section">
-      <button type="button" className="day-link day-detail-action" disabled={commandsDisabled}
-        onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>
+    {activity && (actions.includes('VOID') || actions.includes('RESTORE') || activityPassBlocksVoid) && <section className="day-detail-section">
+      {(actions.includes('VOID') || actions.includes('RESTORE')) && <button type="button" className="day-link day-detail-action" disabled={commandsDisabled}
+        onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>}
+      {canDelete && reportActivityDeletion && <UnplannedActivityDeletion activity={activity} disabled={commandsDisabled} refresh={refresh}
+        onDeleted={name => {
+          void reportActivityDeletion('已永久删除计划外活动「' + name + '」');
+          void refresh();
+        }} />}
       {activityPassBlocksVoid && <div>
         <button className="day-link" type="button" disabled>作废活动</button>
         <p className="day-panel-note">请先撤销达标，再作废活动</p>

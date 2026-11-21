@@ -1205,7 +1205,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private UnplannedActivity activity(long id, boolean replay) {
         UnplannedActivity activity = activities.selectById(id);
         if (activity == null) {
-            throw missing(replay, "找不到计划外活动");
+            throw missing(replay || audit.deleted(ACTIVITY, id), "找不到计划外活动");
         }
         return activity;
     }
@@ -1451,6 +1451,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         ArrayList<UnplannedActivityBlockedActionVO> blocked = new ArrayList<>();
         if (voided) {
             allowed.add(UnplannedActivityAction.RESTORE);
+            allowed.add(UnplannedActivityAction.DELETE);
         } else {
             allowed.add(UnplannedActivityAction.EDIT);
             allowed.add(UnplannedActivityAction.ADD_SEGMENT);
@@ -1484,6 +1485,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             allowed.add(UnplannedActivityAction.CONFIRM_REVIEW_PASS);
         }
         if (carried != null) {
+            allowed.remove(UnplannedActivityAction.DELETE);
             allowed.remove(UnplannedActivityAction.VOID);
             blocked.removeIf(block -> block.action() == UnplannedActivityAction.VOID);
             blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,

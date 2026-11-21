@@ -38,7 +38,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class UnplannedActivityDeletionService {
+    /** 永久删除活动的契约操作标识。 */
     private static final String OPERATION = "deleteUnplannedActivity";
+    /** 审计中计划外活动的实体类型。 */
     private static final String RESOURCE = "UNPLANNED_ACTIVITY";
 
     private final UnplannedActivityMapper activities;
@@ -99,7 +101,13 @@ public class UnplannedActivityDeletionService {
         for (long segment : impact.segmentIds()) {
             execution.deleteSegmentFacts(segment, operation, now);
         }
-        dispositions.delete(Wrappers.<Disposition>lambdaQuery().eq(Disposition::getUnplannedActivityId, id));
+        dispositions.delete(Wrappers.<Disposition>query().eq("unplanned_activity_id", id));
+        for (long disposition : impact.dispositionIds()) {
+            audit.recordDeletion(operation, "DISPOSITION", disposition, null, now);
+        }
+        for (long pass : impact.revokedPassIds()) {
+            audit.recordDeletion(operation, "REVIEW_PASS", pass, null, now);
+        }
         activities.deleteById(id);
         audit.recordDeletion(operation, RESOURCE, id, null, now);
         snapshots.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
@@ -109,10 +117,10 @@ public class UnplannedActivityDeletionService {
 
     private Impact inspect(UnplannedActivity activity) {
         long id = activity.getId();
-        List<ExecutionSegment> rows = segments.selectList(Wrappers.<ExecutionSegment>lambdaQuery()
-            .eq(ExecutionSegment::getUnplannedActivityId, id).orderByAsc(ExecutionSegment::getId));
-        List<Disposition> dispositionsForActivity = dispositions.selectList(Wrappers.<Disposition>lambdaQuery()
-            .eq(Disposition::getUnplannedActivityId, id).orderByAsc(Disposition::getId));
+        List<ExecutionSegment> rows = segments.selectList(Wrappers.<ExecutionSegment>query()
+            .eq("unplanned_activity_id", id).orderByAsc("id"));
+        List<Disposition> dispositionsForActivity = dispositions.selectList(Wrappers.<Disposition>query()
+            .eq("unplanned_activity_id", id).orderByAsc("id"));
         List<Pass> reviewPasses = passes.forActivity(id);
         List<UnplannedActivityBlockReason> blockers = new ArrayList<>(3);
         if (activity.getVoidedAt() == null) {
@@ -135,10 +143,11 @@ public class UnplannedActivityDeletionService {
             rows.stream().map(row -> List.of(row.getId(), row.getVersion())).toList(),
             dispositionsForActivity.stream().map(row -> List.of(row.getId(), row.getVersion())).toList(),
             reviewPasses, allText));
-        int revoked = Math.toIntExact(reviewPasses.stream().filter(pass -> pass.revokedAt() != null).count());
+        List<Long> revoked = reviewPasses.stream().filter(pass -> pass.revokedAt() != null).map(Pass::id).toList();
         return new Impact(new UnplannedActivityDeletionPreviewVO(Long.toString(id), basis, blockers.isEmpty(), blockers,
-            rows.size(), dispositionsForActivity.size(), revoked, visible),
-            rows.stream().map(ExecutionSegment::getId).toList());
+            rows.size(), dispositionsForActivity.size(), revoked.size(), visible),
+            rows.stream().map(ExecutionSegment::getId).toList(),
+            dispositionsForActivity.stream().map(Disposition::getId).toList(), revoked);
     }
 
     private UnplannedActivity load(long id) {
@@ -149,6 +158,7 @@ public class UnplannedActivityDeletionService {
         return activity;
     }
 
-    private record Impact(UnplannedActivityDeletionPreviewVO preview, List<Long> segmentIds) {
+    private record Impact(UnplannedActivityDeletionPreviewVO preview, List<Long> segmentIds, List<Long> dispositionIds,
+        List<Long> revokedPassIds) {
     }
 }

@@ -6,7 +6,7 @@ import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
 import type {
   CreatePlanItemSegmentDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
   ExecutionSegmentVO, QuickFeedbackVO, StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
-  UnplannedActivityVO, UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
+  UnplannedActivityDeletionPreviewVO, UnplannedActivityVO, UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
   UpdateUnplannedActivityDTO, VersionedActionDTO,
 } from '../types/execution';
 
@@ -24,6 +24,17 @@ export function voidUnplannedActivity(id: string, payload: VersionedActionDTO, h
 
 export function restoreUnplannedActivity(id: string, payload: VersionedActionDTO, headers: HeadersInit) {
   return request<UnplannedActivityVO>(`/api/unplanned-activities/${id}/restore`, { method: 'POST', json: payload, headers });
+}
+
+export function previewUnplannedActivityDeletion(id: string, signal?: AbortSignal) {
+  return request<UnplannedActivityDeletionPreviewVO>(`/api/unplanned-activities/${id}/deletion-preview`, {
+    method: 'POST', signal,
+  });
+}
+
+export function deleteUnplannedActivity(id: string, baseVersion: number, previewBasis: string, headers: HeadersInit) {
+  const query = new URLSearchParams({ baseVersion: String(baseVersion), previewBasis });
+  return request<null>(`/api/unplanned-activities/${id}?${query}`, { method: 'DELETE', headers });
 }
 
 export function deleteUnplannedActivityNote(id: string, baseVersion: number, headers: HeadersInit) {

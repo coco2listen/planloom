@@ -595,7 +595,8 @@ public class ExecutionController {
      * @param activityId 活动标识
      * @return 该活动的当前删除预览
      */
-    @Operation(summary = "预览永久删除计划外活动")
+    @Operation(summary = "预览永久删除计划外活动",
+        description = "Web-only preview without side effects: deletion scope, blockers, related records and free-text residue matches (schema.md 4.8).")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/deletion-preview")
     public Result<UnplannedActivityDeletionPreviewVO> previewUnplannedActivityDeletion(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
@@ -611,7 +612,8 @@ public class ExecutionController {
      * @param key 幂等键
      * @return 删除或重放成功的响应
      */
-    @Operation(summary = "永久删除计划外活动")
+    @Operation(summary = "永久删除计划外活动",
+        description = "Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
     @DeleteMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<Void> deleteUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
