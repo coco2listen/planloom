@@ -1,0 +1,20 @@
+[
+  {
+    "name": "s5-delete-segment-confirm",
+    "dimensionsMatch": true,
+    "designMatches": true,
+    "calibrationPasses": true
+  },
+  {
+    "name": "s5-delete-snapshot-residue",
+    "dimensionsMatch": true,
+    "designMatches": true,
+    "calibrationPasses": true
+  },
+  {
+    "name": "s5-delete-snapshot-unconfirmed",
+    "dimensionsMatch": true,
+    "designMatches": true,
+    "calibrationPasses": true
+  }
+]
