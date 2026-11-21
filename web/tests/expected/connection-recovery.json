@@ -13,6 +13,7 @@
     "readTimePresent": true
   },
   "empty": "暂无可用数据。",
+  "writesWhileDisconnected": 0,
   "overflow": {
     "1366": 0,
     "1440": 0

@@ -87,9 +87,14 @@ test('断连禁用已打开的编辑提交，恢复后重读并保留输入，�
   await focus.fill('42');
 
   let disconnected = true;
-  await page.route('**/api/**', route => disconnected ? route.abort('failed') : route.continue());
+  let writesWhileDisconnected = 0;
+  await page.route('**/api/**', route => {
+    if (disconnected && route.request().method() === 'PATCH') writesWhileDisconnected++;
+    return disconnected ? route.abort('failed') : route.continue();
+  });
   await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor();
   const offline = { input: await focus.inputValue(), saveDisabled: await save.isDisabled() };
+  await dialog.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
   await info.attach('断连保留输入', { body: await page.screenshot(), contentType: 'image/png' });
 
   disconnected = false;
@@ -115,6 +120,6 @@ test('断连禁用已打开的编辑提交，恢复后重读并保留输入，�
     await page.setViewportSize({ width, height });
     overflow[width] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   }
-  const projection = { offline, recovered, cached, empty, overflow };
+  const projection = { offline, recovered, cached, empty, writesWhileDisconnected, overflow };
   expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('connection-recovery.json');
 });
