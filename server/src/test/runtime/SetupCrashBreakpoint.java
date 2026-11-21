@@ -24,13 +24,13 @@ class SetupCrashBreakpoint {
         String mode = arguments[1];
         String type = switch (mode) {
             case "MIGRATION", "UPGRADE_MIGRATION" -> "org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor";
-            case "UPGRADE_CLEANUP" -> "com.planloom.setup.service.impl.WorkspaceUpgrade";
+            case "UPGRADE_CLEANUP", "UPGRADE_RESERVATION" -> "com.planloom.setup.service.impl.WorkspaceUpgrade";
             case "CLOCK" -> "com.planloom.settings.service.impl.BusinessDaySettingsServiceImpl";
             default -> "com.planloom.setup.service.impl.WorkspaceDatabase";
         };
         boolean continueProcess = switch (mode) {
             case "CONCURRENT", "CLOCK", "UPGRADE_PROGRESS", "UPGRADE_CLEANUP", "UPGRADE_BACKUP",
-                "UPGRADE_MIGRATION", "UPGRADE_POST_MIGRATION" -> true;
+                "UPGRADE_MIGRATION", "UPGRADE_POST_MIGRATION", "UPGRADE_RESERVATION" -> true;
             default -> false;
         };
         AttachingConnector attach = Bootstrap.virtualMachineManager().attachingConnectors().stream()
@@ -79,6 +79,7 @@ class SetupCrashBreakpoint {
                         case "UPGRADE_BACKUP" -> method.equals("backup");
                         case "UPGRADE_CLEANUP" -> method.equals("removeBackup");
                         case "UPGRADE_POST_MIGRATION" -> method.equals("verifyUpgrade");
+                        case "UPGRADE_RESERVATION" -> method.equals("save") && hasReservedBackup(entered);
                         default -> method.equals("activate");
                     };
                 }
@@ -98,5 +99,11 @@ class SetupCrashBreakpoint {
             }
             events.resume();
         }
+    }
+
+    private static boolean hasReservedBackup(MethodEntryEvent entered) throws Exception {
+        ObjectReference upgrade = (ObjectReference) entered.thread().frame(0).getArgumentValues().get(1);
+        Field backupKey = upgrade.referenceType().fieldByName("backupKey");
+        return upgrade.getValue(backupKey) instanceof StringReference;
     }
 }
