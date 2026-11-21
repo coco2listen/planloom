@@ -21,8 +21,8 @@ import type { DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/type
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
-import { DayInput, DayTextarea, RangeFields, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
-import { displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
+import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
+import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
 
@@ -30,13 +30,28 @@ function actionVersion(baseVersion: number) {
   return versionedActionSchema.parse({ baseVersion });
 }
 
-export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, defaultEnd?: string): DayForm {
+export function stopTimerAction(segment: ExecutionSegmentVO): DayForm {
   return {
-    title: '修正结束时刻', submitLabel: '停止计时',
+    title: '停止计时', submitLabel: '现在停止',
+    submit: (_, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({ baseVersion: segment.version }),
+      idempotencyHeaders(key)),
+  };
+}
+
+export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, defaultEnd?: string): DayForm {
+  const start = displayBusinessTime(segment.startedAt, zone);
+  return {
+    title: '修正结束时刻', submitLabel: '保存', variant: 'timer-correction',
+    invalidRangeMessage: ({ end }) => end && end <= formatLocal(segment.startedAt, zone)
+      ? `未保存：结束时刻须晚于开始时刻 ${start}。` : '未保存：结束时刻不可晚于当前时刻。',
     content: <>
-      <label>开始时刻 <input readOnly value={formatLocal(segment.startedAt, zone).replace('T', ' ')} /></label>
-      <DayInput label="结束时刻" name="end" type="datetime-local" required defaultValue={defaultEnd} />
+      <p className="muted">{segment.ownerName} · {start.split(' ')[0]}</p>
+      <div className="day-temporal-fields">
+        <label>开始 <input aria-label="开始时刻" readOnly value={start} /></label>
+        <TemporalInput label="结束" name="end" required defaultValue={defaultEnd} />
+      </div>
     </>,
+    contentAfterFeedback: <small className="muted">填写实际停止的时刻，系统不推测结束时刻。保存后计时停止，执行状态不变。</small>,
     submit: (data, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({
       baseVersion: segment.version, endedAt: { local: data.end },
     }), idempotencyHeaders(key)),
@@ -59,7 +74,7 @@ function LinkedTaskField({ task, tags }: { task?: TaskRefVO; tags: ActivityTagVO
           }
         },
       })}>
-        <option value="">{query.isPending ? '正在读取任务…' : '不关联任务'}</option>
+        <option value="">{query.isPending ? '正在读取任务…' : '未关联'}</option>
         {task && !tasks.some(row => row.taskId === task.taskId) && <option value={task.taskId}>{task.name}</option>}
         {tasks.map(row => <option key={row.taskId} value={row.taskId}>{row.name} · {taskStatuses[row.status]}</option>)}
       </select>
@@ -97,11 +112,13 @@ function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewR
       label: sequence.baseBusinessDate + ' 开启 · 第 ' + round.round + ' 轮 · ' + showDate(round.dueDate!) + ' 到期',
     })));
   return <>
-    <label className="day-review-mark">
-      <input type="checkbox" role="switch" value="yes" defaultChecked={Boolean(review)}
-        disabled={!taskId} {...register('reviewMarked')} /> 标记为复习
-    </label>
-    {!taskId && <p className="muted">关联任务后才能标记为复习。</p>}
+    <div className="day-review-mark-row">
+      <label className="day-review-mark">
+        <input type="checkbox" role="switch" value="yes" defaultChecked={Boolean(review)}
+          disabled={!taskId} {...register('reviewMarked')} /> 标记为复习
+      </label>
+      {!taskId && <small className="muted">须先关联原任务</small>}
+    </div>
     {marked && taskId && <>
       <label>复习序列与轮次
         <select required defaultValue={selected ?? ''} aria-invalid={!!formState.errors.reviewSequenceId}
@@ -121,14 +138,22 @@ function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewR
 
 export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayForm {
   return {
-    title: '记录计划外活动', submitLabel: '保存',
+    title: '记录计划外活动', submitLabel: '保存', variant: 'activity-create',
     content: <>
-      <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
-      <TagField tags={tags} />
-      <LinkedTaskField tags={tags} />
+      <DayInput label="活动名称" displayLabel="名称" name="name" required maxLength={activityNameMax} />
+      <div className="day-temporal-fields">
+        <TagField tags={tags} />
+        <LinkedTaskField tags={tags} />
+      </div>
       <ReviewLinkFields />
-      <RangeFields required={false} />
-      <DayTextarea label="备注（选填）" name="note" maxLength={executionNoteMax} />
+      <div className="day-temporal-fields">
+        <TemporalInput label="开始" name="start" />
+        <TemporalInput label="结束" name="end" />
+      </div>
+    </>,
+    contentAfterFeedback: <>
+      <DayTextarea label="备注（选填）" name="note" placeholder="未填写" maxLength={executionNoteMax} />
+      <small className="muted">记录计划外活动不改变正式计划。</small>
     </>,
     submit: (data, key) => {
       const note = data.note?.trim();
@@ -175,10 +200,7 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
     else run(form);
   }
   if (actions.includes('STOP_TIMER') && running && running.ownerId === ownerId) {
-    return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run({
-      title: '停止计时', submitLabel: '现在停止',
-      submit: (_, key) => api.stopTimer(running.segmentId, stopTimerSchema.parse({ baseVersion: running.version }), idempotencyHeaders(key)),
-    })}><Square aria-hidden size={15} /></button>;
+    return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run(stopTimerAction(running))}><Square aria-hidden size={15} /></button>;
   }
   if (!actions.includes('START_TIMER') && !startBlock) return null;
   return <button type="button" className="button-secondary day-icon" disabled={commandsDisabled || (!!startBlock && !resumeRequired)}
