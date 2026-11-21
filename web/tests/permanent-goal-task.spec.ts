@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import type { HistoryPage } from '../src/features/audit/types/history';
 import { expect, type Locator } from '@playwright/test';
 import { test } from './isolated-server';
 import { goalTestSession } from './goal-detail-fixture';
+import { componentEvidence } from './visual-evidence';
+
+const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
+const formalTolerance = 7_000;
 
 test('永久删除目标解除归属后可删除任务，重放与版本冲突通过 HTTP 返回', async ({ page, service }) => {
   await page.goto(service.url + '/setup');
@@ -186,7 +191,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
     .toMatchSnapshot('permanent-goal-task-blockers.json');
 });
 
-test('目标与任务从详情页预览、确认，并在删除后报告快照结果', async ({ page, service }) => {
+test('目标与任务从详情页预览、确认，并在删除后报告快照结果', async ({ page, service }, info) => {
   await page.goto(service.url + '/setup');
   await page.getByLabel('位置', { exact: true }).fill(service.workspace);
   await page.getByRole('button', { name: '确认创建' }).click();
@@ -201,11 +206,12 @@ test('目标与任务从详情页预览、确认，并在删除后报告快照�
   }
   const layout: { name: string; width: number; overflow: number[] }[] = [];
   async function capture(dialog: Locator, name: string) {
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    for (const viewport of viewports) {
       await page.setViewportSize(viewport);
       await page.evaluate(() => document.fonts.ready);
-      await expect(dialog).toHaveScreenshot('s5-permanent-goal-task-' + name + '-' + viewport.width + '.png',
-        { animations: 'disabled' });
+      await info.attach(name + '-' + viewport.width, {
+        body: await dialog.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+      });
       const overflow = await dialog.evaluate(element => [
         document.documentElement.scrollWidth - document.documentElement.clientWidth,
         element.scrollWidth - element.clientWidth,
@@ -244,4 +250,58 @@ test('目标与任务从详情页预览、确认，并在删除后报告快照�
   await page.waitForURL('**/tasks');
   expect(JSON.stringify({ goalPreview, goalResultText, taskPreview, taskResultText, taskReturn: new URL(page.url()).pathname, layout },
     null, 2) + '\n').toMatchSnapshot('permanent-goal-task-browser.json');
+});
+
+test.describe('正式画板', () => {
+  test.skip(process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL !== '1', '只在严格视觉门禁核对正式画板');
+
+  test('目标与任务删除弹窗对照双视口正式画板', async ({ page, service }, info) => {
+    const { createGoal, createTask } = await goalTestSession(page, service);
+    const goal = (await createGoal({ name: '测试' })).goal.goal;
+    const taskId = await createTask({ name: '整理电脑文件' });
+    const visual = [];
+
+    async function compare(dialog: Locator, caseName: string, board: string, height: number) {
+      for (const viewport of viewports) {
+        await page.setViewportSize(viewport);
+        await page.evaluate(() => document.fonts.ready);
+        const screen = await page.screenshot({ animations: 'disabled' });
+        const bounds = await dialog.boundingBox();
+        if (!bounds) throw new Error('删除弹窗不可见');
+        const left = Math.round(bounds.x);
+        const top = Math.round(bounds.y);
+        const refLeft = (viewport.width - 520) / 2;
+        const refTop = Math.round((viewport.height - height) / 2);
+        const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal';
+        const reference = await readFile(new URL(
+          '../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + board + '.png', import.meta.url));
+        const { differingPixels } = await componentEvidence(info, caseName + '-' + viewport.width, screen, reference,
+          { left, top, right: left + 520, bottom: top + height },
+          { left: refLeft, top: refTop, right: refLeft + 520, bottom: refTop + height });
+        visual.push({ caseName, viewport: viewport.width, size: [Math.round(bounds.width), Math.round(bounds.height)],
+          withinTolerance: differingPixels <= formalTolerance });
+      }
+    }
+
+    await page.goto(service.url + '/goals/' + goal.goalId);
+    await page.getByRole('button', { name: '目标更多操作' }).click();
+    await page.getByRole('menuitem', { name: '永久删除' }).click();
+    const goalDialog = page.getByRole('dialog', { name: '永久删除目标「测试」？' });
+    await goalDialog.getByRole('button', { name: '永久删除' }).waitFor();
+    await compare(goalDialog, 'goal-preview', 'goal-detail_变体_空目标_永久删除预览', 235);
+
+    await page.goto(service.url + '/tasks/' + taskId);
+    await page.getByRole('button', { name: '更多操作' }).click();
+    await page.getByRole('button', { name: '永久删除' }).click();
+    const taskDialog = page.getByRole('dialog', { name: '永久删除任务「整理电脑文件」？' });
+    await taskDialog.getByRole('button', { name: '永久删除' }).waitFor();
+    await compare(taskDialog, 'task-preview', 'task-detail_变体_永久删除预览', 284);
+
+    await page.route('**/api/snapshot', route => route.abort());
+    await taskDialog.getByRole('button', { name: '永久删除' }).click();
+    const outcome = page.getByRole('dialog', { name: '已永久删除「整理电脑文件」' });
+    await outcome.waitFor();
+    await compare(outcome, 'task-unconfirmed', 'task-detail_变体_永久删除结果_快照状态未确认', 232);
+    expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('permanent-goal-task-formal.json');
+  });
 });
