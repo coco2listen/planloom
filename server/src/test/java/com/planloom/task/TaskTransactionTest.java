@@ -280,6 +280,66 @@ class TaskTransactionTest {
             """.strip());
     }
 
+    @Test
+    void movingAttributedRootRollsBackAllWritesAfterRecordingRevisions() throws Exception {
+        JsonNode moved = data(send(create("move-fault-source", """
+            {"name":"移动源目标","tasks":[
+              {"clientRef":"root","name":"移动根","attribution":{}},
+              {"clientRef":"child","name":"移动子任务","parentRef":"root"}]}
+            """))).path("idMappings");
+        String rootId = moved.path(0).path("id").asString();
+        String parentId = data(send(create("move-fault-target", """
+            {"name":"移动目标","tasks":[{"clientRef":"parent","name":"新根","attribution":{}}]}
+            """))).path("idMappings").path(0).path("id").asString();
+        List<String> staged = new ArrayList<>();
+        Sample<MvcResult> failed = sql.measure(() -> send(write(patch(TASKS + "/" + rootId), "move-fault", """
+            {"baseVersion":0,"parentTaskId":"%s","clearOwnAttributions":true}
+            """.formatted(parentId))), statement -> statement.startsWith("insert into idempotency_record"), sample -> {
+            staged.add(mode(sample));
+            staged.addAll(attributionMoveFacts(sample.connection(), rootId));
+            throw new IllegalStateException("在写入幂等记录前模拟失败");
+        });
+        DataSource read = routing.getResolvedDataSources().get(true);
+        List<String> committed;
+        try (Connection connection = read.getConnection()) {
+            committed = attributionMoveFacts(connection, rootId);
+        }
+        assertThat(String.join("\n", "HTTP " + failed.response().getResponse().getStatus()
+            + "，连接 " + failed.connections(), "事务内 " + staged, "回滚后 " + committed)).isEqualTo("""
+                HTTP 500，连接 1
+                事务内 [IMMEDIATE/false/false, 任务 移动根:新根:1, 修订 attributions, 修订 parent, 区间 移动子任务:移动目标, 区间 移动根:移动目标]
+                回滚后 [任务 移动根:无:0, 区间 移动子任务:移动源目标, 区间 移动根:移动源目标, 归属 移动源目标]
+                """.strip());
+    }
+
+    private static List<String> attributionMoveFacts(Connection connection, String rootId) {
+        try (var statement = connection.prepareStatement("""
+            SELECT '任务 ' || m.name || ':' || COALESCE(p.name, '无') || ':' || m.version AS observation
+              FROM task m LEFT JOIN task p ON p.id = m.parent_id WHERE m.id = :root
+            UNION ALL
+            SELECT '归属 ' || g.name FROM task_goal_link l JOIN goal g ON g.id = l.goal_id WHERE l.task_id = :root
+            UNION ALL
+            SELECT '区间 ' || t.name || ':' || g.name
+              FROM task_goal_period a JOIN task t ON t.id = a.task_id JOIN goal g ON g.id = a.goal_id
+              WHERE (t.id = :root OR t.parent_id = :root) AND a.valid_to_at IS NULL
+            UNION ALL
+            SELECT '修订 ' || field_name
+              FROM field_revision WHERE entity_type = 'TASK' AND entity_id = :root AND entity_version = 1
+            ORDER BY observation
+            """)) {
+            statement.setLong(1, Long.parseLong(rootId));
+            try (var result = statement.executeQuery()) {
+                List<String> observations = new ArrayList<>();
+                while (result.next()) {
+                    observations.add(result.getString(1));
+                }
+                return observations;
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private void backfillExecution(String task, String tag, int index) throws Exception {
         Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
         String data = """
