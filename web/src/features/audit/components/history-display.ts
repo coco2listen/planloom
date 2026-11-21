@@ -20,7 +20,7 @@ const operations: Record<string, string> = {
   UPDATE_TASK_ATTRIBUTIONS: '更新任务归属', PAUSE_TASK: '暂停任务', RESUME_TASK: '恢复任务', CANCEL_TASK: '取消任务',
   RESTORE_TASK: '恢复任务', COMPLETE_TASK: '确认任务完成', UNDO_TASK_COMPLETION: '撤销任务完成',
   COMPLETE_PLAN_ITEM_WITH_TASK: '完成计划项及任务', ARCHIVE_TASK: '归档任务', UNARCHIVE_TASK: '取消归档',
-  DELETE_TASK: '永久删除任务', CORRECT_TASK_ATTRIBUTION_HISTORY: '更正历史归属',
+  DELETE_TASK: '永久删除子任务', CORRECT_TASK_ATTRIBUTION_HISTORY: '更正历史归属',
   CREATE_DECISION: '记录决策', UPDATE_DECISION: '修改决策', CREATE_RULE: '创建规则', UPDATE_RULE_TEXT: '修改正文',
   CHANGE_RULE_SCOPE: '调整适用范围', DISABLE_RULE: '停用规则', ENABLE_RULE: '恢复规则',
   CONFIRM_REVIEW_PASS: '确认复习达标', UNDO_REVIEW_PASS: '撤销复习达标', PAUSE_REVIEW_SEQUENCE: '暂停复习序列',
@@ -140,6 +140,9 @@ function scopeDates(scope: RuleScope) {
 export function historyChangeText(change: HistoryEntry['changes'][number], operation: string) {
   const label = fields[change.field] ?? change.field;
   if (change.contentDeleted) return label + ' · 内容已永久删除';
+  if (change.field === 'REVIEW_PASS' || change.field === 'ATTRIBUTION_CORRECTION') {
+    return valueText(change.newValue ?? change.oldValue);
+  }
   if (change.subject.type === 'RULE') {
     const { oldValue, newValue } = change;
     if (oldValue?.type === 'RULE_SCOPE' && newValue?.type === 'RULE_SCOPE') {

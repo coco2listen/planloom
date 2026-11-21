@@ -2,12 +2,14 @@ package com.planloom.audit.service.impl;
 
 import com.planloom.audit.converter.HistoryValueConverter;
 import com.planloom.audit.mapper.EntityHistoryMapper;
+import com.planloom.audit.mapper.EntityHistoryMapper.CorrectionRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.Cursor;
 import com.planloom.audit.mapper.EntityHistoryMapper.DeletionRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.EvidenceRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.OperationRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.ProposalRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.ReferenceTable;
+import com.planloom.audit.mapper.EntityHistoryMapper.ReviewPassRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.RevisionRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.ScopeEntry;
 import com.planloom.audit.model.enums.HistoryEntityType;
@@ -22,6 +24,9 @@ import com.planloom.audit.model.vo.HistoryEntryVO.HistoryViaPendingChangeVO;
 import com.planloom.audit.model.vo.HistoryPageVO;
 import com.planloom.audit.service.EntityHistoryService;
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldValue;
+import com.planloom.common.exception.FieldValue.AttributionCorrectionValue;
+import com.planloom.common.exception.FieldValue.ReviewPassValue;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
@@ -70,6 +75,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     private static final List<String> OPERATIONS =
         Arrays.stream(HistoryOperationType.values()).map(Enum::name).toList();
     private static final List<String> FIELDS = HistoryField.storageNames();
+    private static final Set<HistoryOperationType> PASS_OPERATIONS =
+        Set.of(HistoryOperationType.CONFIRM_REVIEW_PASS, HistoryOperationType.UNDO_REVIEW_PASS);
 
     private final EntityHistoryMapper mapper;
     private final HistoryValueConverter values;
@@ -83,7 +90,9 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         }
         long total = mapper.revisionTotal(scope.entries(), FIELDS, scope.parent(), scope.revisionTypes())
             + (scope.proposes() ? mapper.proposalTotal(scope.proposalScope(), OPERATIONS) : 0)
-            + (scope.ownsDeletions() ? mapper.deletionTotal(scope.type(), id) : 0);
+            + (scope.ownsDeletions() ? mapper.deletionTotal(scope.type(), id) : 0)
+            + (scope.sequences().isEmpty() ? 0 : mapper.reviewPassTotal(scope.sequences()))
+            + (scope.includesCorrections() ? mapper.correctionTotal(scope.type(), id) : 0);
         if (total == 0 && mapper.names(table(scope.type()), List.of(id)).isEmpty()) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到对象或变更历史");
         }
@@ -116,7 +125,12 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
                 }
             }
         }
-        return new Scope(target, id, List.copyOf(groups));
+        List<Long> sequences = switch (type) {
+            case REVIEW_SEQUENCE -> List.of(id);
+            case TASK -> mapper.reviewSequences(id);
+            default -> List.of();
+        };
+        return new Scope(target, id, List.copyOf(groups), sequences);
     }
 
     private PageRows load(Scope scope, Cursor before, int limit) {
@@ -126,7 +140,12 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             ? mapper.proposalOperations(scope.proposalScope(), OPERATIONS, before, limit + 1) : List.of();
         List<OperationRow> deletions = scope.ownsDeletions()
             ? mapper.deletionOperations(scope.type(), scope.id(), before, limit + 1) : List.of();
-        List<OperationRow> rows = Stream.of(revisions, proposals, deletions).flatMap(List::stream).distinct()
+        List<OperationRow> passes = scope.sequences().isEmpty() ? List.of()
+            : mapper.reviewPassOperations(scope.sequences(), before, limit + 1);
+        List<OperationRow> corrections = scope.includesCorrections()
+            ? mapper.correctionOperations(scope.type(), scope.id(), before, limit + 1) : List.of();
+        List<OperationRow> rows = Stream.of(revisions, proposals, deletions, passes, corrections)
+            .flatMap(List::stream).distinct()
             .sorted(ORDER).limit((long)limit + 1).toList();
         return new PageRows(rows.stream().limit(limit).toList(), rows.size() > limit);
     }
@@ -151,8 +170,24 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             : Map.of();
         Long currentContent = scope.type() == RefTargetType.RULE && revisions.stream().anyMatch(
             EntityHistoryServiceImpl::changesRuleContent) ? mapper.ruleContentOperation(scope.id(), OPERATIONS) : null;
+        Map<Long, ReviewPassRow> passes = HashMap.newHashMap(ids.size());
+        if (!scope.sequences().isEmpty()
+            && operations.stream().anyMatch(row -> PASS_OPERATIONS.contains(row.operationType()))) {
+            for (ReviewPassRow pass : mapper.reviewPasses(scope.sequences(), ids)) {
+                passes.put(pass.operationId(), pass);
+                if (pass.revokedOperationId() != null) {
+                    passes.put(pass.revokedOperationId(), pass);
+                }
+            }
+        }
+        Map<Long, CorrectionRow> corrections = scope.includesCorrections() && operations.stream()
+            .anyMatch(row -> row.operationType() == HistoryOperationType.CORRECT_TASK_ATTRIBUTION_HISTORY)
+                ? mapper.corrections(ids).stream()
+                    .collect(Collectors.toMap(CorrectionRow::operationId, Function.identity()))
+                : Map.of();
         Entries data = new Entries(revisions.stream().collect(Collectors.groupingBy(RevisionRow::operationId)),
-            proposals, applied, deletions, resolve(scope, revisions, proposals, deletions), currentContent);
+            proposals, applied, deletions, passes, corrections,
+            resolve(scope, revisions, proposals, deletions, passes, corrections), currentContent);
         return operations.stream().map(operation -> entry(scope, data, operation)).toList();
     }
 
@@ -163,13 +198,26 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         List<RevisionRow> revisions = data.revisions().getOrDefault(id, List.of());
         DeletionRow deletion = data.deletions().getOrDefault(id, List.of()).stream()
             .filter(row -> deletionType(operation.operationType()) == row.entityType()).findFirst().orElse(null);
+        ReviewPassRow pass = data.passes().get(id);
+        CorrectionRow correction = proposed == null ? data.corrections().get(id) : null;
         Key subject = proposed != null ? new Key(proposed.targetType(), proposed.targetId())
             : deletion != null ? new Key(deletion.entityType(), deletion.entityId())
-                : subject(scope, revisions, operation.operationType());
-        List<HistoryChangeVO> changes = proposed != null || deletion != null ? List.of()
-            : revisions.stream().sorted(Comparator.comparing((RevisionRow row) -> row.entityType().name())
+                : pass != null ? new Key(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId())
+                    : correction != null ? new Key(RefTargetType.TASK, correction.taskId())
+                        : subject(scope, revisions, operation.operationType());
+        List<HistoryChangeVO> changes = new ArrayList<>();
+        if (pass != null) {
+            changes.add(passChange(pass, data.references(),
+                operation.operationType() == HistoryOperationType.UNDO_REVIEW_PASS));
+        }
+        if (correction != null) {
+            changes.add(correctionChange(correction, data.references()));
+        }
+        if (proposed == null && deletion == null) {
+            revisions.stream().sorted(Comparator.comparing((RevisionRow row) -> row.entityType().name())
                 .thenComparingLong(RevisionRow::entityId).thenComparing(row -> HistoryField.stored(row.field())))
-                .map(row -> change(row, data.references())).toList();
+                .map(row -> change(row, data.references())).forEach(changes::add);
+        }
         ContentVersion version = null;
         if (scope.type() == RefTargetType.RULE && proposed == null
             && revisions.stream().anyMatch(EntityHistoryServiceImpl::changesRuleContent)) {
@@ -190,14 +238,38 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     private HistoryChangeVO change(RevisionRow row, References names) {
         Key key = new Key(row.entityType(), row.entityId());
         HistoryField field = HistoryField.stored(row.field());
-        boolean deleted = names.clearedFields().getOrDefault(key, Set.of()).contains(row.field());
+        boolean deleted = names.get(key).deleted()
+            || names.clearedFields().getOrDefault(key, Set.of()).contains(row.field());
         return new HistoryChangeVO(names.get(key), field,
             deleted ? null : values.value(field, row.oldValue(), names::get, names.evidence()::get),
             deleted ? null : values.value(field, row.newValue(), names::get, names.evidence()::get), deleted);
     }
 
+    private static HistoryChangeVO passChange(ReviewPassRow pass, References names, boolean undo) {
+        Key carrier = carrier(pass);
+        PreviewRefVO subject = names.get(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId());
+        FieldValue value = FieldValue.reviewPass(
+            new ReviewPassValue(pass.roundNo(), pass.completionBusinessDate(), names.get(carrier)));
+        return new HistoryChangeVO(subject, HistoryField.REVIEW_PASS, undo ? value : null, undo ? null : value, false);
+    }
+
+    private static HistoryChangeVO correctionChange(CorrectionRow correction, References names) {
+        PreviewRefVO task = names.get(RefTargetType.TASK, correction.taskId());
+        PreviewRefVO target =
+            correction.toGoalId() == null ? null : names.get(RefTargetType.GOAL, correction.toGoalId());
+        FieldValue value = FieldValue.attributionCorrection(new AttributionCorrectionValue(task,
+            correction.dateFrom(), correction.dateTo(), names.get(RefTargetType.GOAL, correction.fromGoalId()),
+            target));
+        return new HistoryChangeVO(task, HistoryField.ATTRIBUTION_CORRECTION, null, value, false);
+    }
+
+    private static Key carrier(ReviewPassRow pass) {
+        return pass.planItemId() == null ? new Key(RefTargetType.UNPLANNED_ACTIVITY, pass.unplannedActivityId())
+            : new Key(RefTargetType.PLAN_ITEM, pass.planItemId());
+    }
+
     private References resolve(Scope scope, List<RevisionRow> revisions, Map<Long, ProposalRow> proposals,
-        Map<Long, List<DeletionRow>> deletions) {
+        Map<Long, List<DeletionRow>> deletions, Map<Long, ReviewPassRow> passes, Map<Long, CorrectionRow> corrections) {
         Map<RefTargetType, Set<Long>> keys = new EnumMap<>(RefTargetType.class);
         BiFunction<RefTargetType, Long, PreviewRefVO> collect = (type, id) -> {
             keys.computeIfAbsent(type, ignored -> new HashSet<>()).add(id);
@@ -212,6 +284,18 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         }
         proposals.values().forEach(row -> collect.apply(row.targetType(), row.targetId()));
         deletions.values().forEach(rows -> rows.forEach(row -> collect.apply(row.entityType(), row.entityId())));
+        passes.values().forEach(pass -> {
+            collect.apply(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId());
+            Key carrier = carrier(pass);
+            collect.apply(carrier.type(), carrier.id());
+        });
+        corrections.values().forEach(correction -> {
+            collect.apply(RefTargetType.TASK, correction.taskId());
+            collect.apply(RefTargetType.GOAL, correction.fromGoalId());
+            if (correction.toGoalId() != null) {
+                collect.apply(RefTargetType.GOAL, correction.toGoalId());
+            }
+        });
         Set<Long> evidenceIds = keys.getOrDefault(RefTargetType.OUTCOME_EVIDENCE, Set.of());
         Map<Long, EvidenceRow> evidence = evidenceIds.isEmpty() ? Map.of()
             : mapper.evidence(List.copyOf(evidenceIds)).stream()
@@ -350,7 +434,7 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         return new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, detail);
     }
 
-    private record Scope(RefTargetType type, long id, List<ScopeEntry> entries) {
+    private record Scope(RefTargetType type, long id, List<ScopeEntry> entries, List<Long> sequences) {
         String parent() {
             return type == RefTargetType.TASK ? "\"" + id + "\"" : null;
         }
@@ -363,20 +447,24 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             return type == RefTargetType.GOAL || type == RefTargetType.TASK;
         }
 
+        boolean includesCorrections() {
+            return type == RefTargetType.TASK || type == RefTargetType.GOAL;
+        }
+
         List<ScopeEntry> proposalScope() {
             return entries.stream().filter(group -> group.type() == type || group.type() == RefTargetType.MILESTONE)
                 .toList();
         }
 
         List<String> revisionTypes() {
-            return switch (type) {
-                // 下级永久删除用 deletion_record，删除路线时附带的修订不能重复计数。
-                case GOAL ->
-                    OPERATIONS.stream().filter(op -> !"DELETE_PHASE".equals(op) && !"DELETE_MILESTONE".equals(op))
-                        .toList();
-                case TASK -> OPERATIONS.stream().filter(op -> !"DELETE_TASK".equals(op)).toList();
-                default -> OPERATIONS;
-            };
+            // 真实业务事实给这些写入提供了独立入口，字段修订只用来展开条目。
+            return Arrays.stream(HistoryOperationType.values()).filter(op -> switch (op) {
+                case DELETE_PHASE, DELETE_MILESTONE -> type != RefTargetType.GOAL;
+                case DELETE_TASK -> type != RefTargetType.TASK;
+                case CONFIRM_REVIEW_PASS, UNDO_REVIEW_PASS -> sequences.isEmpty();
+                case CORRECT_TASK_ATTRIBUTION_HISTORY -> !includesCorrections();
+                default -> true;
+            }).map(Enum::name).toList();
         }
     }
 
@@ -384,8 +472,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     }
 
     private record Entries(Map<Long, List<RevisionRow>> revisions, Map<Long, ProposalRow> proposals,
-        Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, References references,
-        Long currentRuleContent) {
+        Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, Map<Long, ReviewPassRow> passes,
+        Map<Long, CorrectionRow> corrections, References references, Long currentRuleContent) {
     }
 
     private record Key(RefTargetType type, long id) {
