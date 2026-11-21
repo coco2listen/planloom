@@ -719,3 +719,8 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   .day-review-scope[data-passed=true] { margin-block-start: 2px; }
   .day-detail-section:has(> .day-review-scope[data-passed=true]) .day-activity-edit { inset-block-start: -2px; }
 }
+
+.app-dialog.day-permanent-delete { width: min(440px, calc(100vw - 32px)); }
+.day-delete-fact { padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-secondary); overflow-wrap: anywhere; }
+.day-delete-fact span { color: var(--color-muted-foreground); font-size: .75rem; }
+.day-delete-fact p { margin: 2px 0 0; }

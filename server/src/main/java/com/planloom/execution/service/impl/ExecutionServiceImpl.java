@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
+import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
@@ -99,6 +100,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -1054,7 +1056,14 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (segment == null) {
                 throw missing(false, "找不到执行时段");
             }
-            requireDeletionVersion(segment.getVersion(), baseVersion);
+            requireDeletionVersion(SEGMENT, id, segment.getVersion(), baseVersion, () -> {
+                OffsetDateTime start = offset(segment.getStartedAt());
+                OffsetDateTime end = offset(segment.getEndedAt());
+                return List.of(
+                    new Change("endedAt", end, null),
+                    new Change("timeRange", end == null ? null : new TimeRange(start, end), null),
+                    new Change("voided", segment.getVoidedAt() != null, null));
+            });
             if (segment.getEndedAt() == null) {
                 throw timerConflict(TIMER_RUNNING, segment);
             }
@@ -1070,7 +1079,10 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (record == null) {
                 throw missing(false, "找不到快捷反馈");
             }
-            requireDeletionVersion(record.getVersion(), baseVersion);
+            requireDeletionVersion(FEEDBACK, id, record.getVersion(), baseVersion, () -> List.of(
+                new Change("reasonableMinutes", record.getReasonableMinutes(), null),
+                new Change("reconsiderDate", record.getReconsiderDate(), null),
+                new Change("voided", record.getVoidedAt() != null, null)));
             feedback.deleteById(id);
             audit.recordDeletion(operation, FEEDBACK, id, null, now);
         });
@@ -1082,7 +1094,14 @@ public class ExecutionServiceImpl implements ExecutionService {
         return permanentDelete(id, key, baseVersion, "deletePlanItemNote", PLAN_EXECUTION, (operation, now) -> {
             PlanItemExecution record = executions.selectById(id);
             requireNote(record == null ? null : record.getNote());
-            requireDeletionVersion(record.getVersion(), baseVersion);
+            requireDeletionVersion(PLAN_EXECUTION, id, record.getVersion(), baseVersion, () -> List.of(
+                new Change(NOTE_FIELD, record.getNote(), null),
+                new Change(NOTE_VOIDED_FIELD, record.getNoteVoidedAt() != null, null),
+                new Change("status", record.getStatus(), null),
+                new Change("estimatedProgress", record.getEstimatedProgress(), null),
+                new Change("executionPosition", record.getExecutionPosition(), null),
+                new Change("issue", record.getIssue(), null),
+                new Change(DISPOSITION_FIELD, dispositionViewIfPresent(PLAN_ITEM_ID_COLUMN, id), null)));
             record.setNote(null);
             record.setNoteVoidedAt(null);
             record.setUpdatedAt(now.toEpochMilli());
@@ -1097,7 +1116,18 @@ public class ExecutionServiceImpl implements ExecutionService {
         return permanentDelete(id, key, baseVersion, "deleteUnplannedActivityNote", ACTIVITY, (operation, now) -> {
             UnplannedActivity record = activities.selectById(id);
             requireNote(record == null ? null : record.getNote());
-            requireDeletionVersion(record.getVersion(), baseVersion);
+            requireDeletionVersion(ACTIVITY, id, record.getVersion(), baseVersion, () -> List.of(
+                new Change(NOTE_FIELD, record.getNote(), null),
+                new Change(NOTE_VOIDED_FIELD, record.getNoteVoidedAt() != null, null),
+                new Change("name", record.getName(), null),
+                new Change(ACTIVITY_TAG_ID_FIELD, text(record.getActivityTagId()), null),
+                new Change("taskId", text(record.getTaskId()), null),
+                new Change(REVIEW_FIELD, reviewValue(reviewKey(record)), null),
+                new Change("estimatedProgress", record.getEstimatedProgress(), null),
+                new Change("executionPosition", record.getExecutionPosition(), null),
+                new Change("issue", record.getIssue(), null),
+                new Change("voided", record.getVoidedAt() != null, null),
+                new Change(DISPOSITION_FIELD, dispositionViewIfPresent(ACTIVITY_ID_COLUMN, id), null)));
             record.setNote(null);
             record.setNoteVoidedAt(null);
             record.setUpdatedAt(now.toEpochMilli());
@@ -1127,12 +1157,19 @@ public class ExecutionServiceImpl implements ExecutionService {
         return true;
     }
 
-    private static void requireDeletionVersion(long version, long baseVersion) {
-        if (version != baseVersion) {
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
-                problem -> problem.setVersionConflict(
-                    new VersionConflict(version, VersionConflict.OperationEnum.DELETE, List.of())));
+    private void requireDeletionVersion(String type, long id, long version, long baseVersion,
+        Supplier<List<Change>> currentFields) {
+        if (version == baseVersion) {
+            return;
         }
+        List<VersionConflictField> fields = currentFields.get().stream()
+            .flatMap(change -> fieldSource(type, id, change.field(), baseVersion, version)
+                .stream().map(source -> new VersionConflictField(change.field(),
+                    fieldValue(change.field(), change.before()), JsonNullable.undefined(), source)))
+            .toList();
+        throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
+            problem -> problem.setVersionConflict(new VersionConflict(version, VersionConflict.OperationEnum.DELETE,
+                fields)));
     }
 
     private <T> T write(String key, String operationId, Object scope, Object request, int status, String resourceType,
@@ -1519,6 +1556,11 @@ public class ExecutionServiceImpl implements ExecutionService {
             .isNull("cleared_at")).stream().collect(Collectors.toMap(ownerId, ExecutionServiceImpl::dispositionView));
     }
 
+    private DispositionVO dispositionViewIfPresent(String ownerColumn, long id) {
+        Disposition disposition = activeDisposition(ownerColumn, id);
+        return disposition == null ? null : dispositionView(disposition);
+    }
+
     private static DispositionVO dispositionView(Disposition row) {
         return row == null ? null : new DispositionVO(row.getKind(), row.getNotBeforeDate());
     }
@@ -1573,9 +1615,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         ArrayList<VersionConflictField> fields = new ArrayList<>();
         for (Change change : changes) {
-            audit.source(entity, id, change.field(), baseVersion)
-                .or(() -> NOTE_FIELD.equals(change.field())
-                    ? audit.fieldDeletionSource(entity, id, change.field(), baseVersion) : Optional.empty())
+            fieldSource(entity, id, change.field(), baseVersion, version)
                 .ifPresent(source -> fields.add(new VersionConflictField(
                     change.field(),
                     fieldValue(change.field(), change.before()),
@@ -1587,6 +1627,12 @@ public class ExecutionServiceImpl implements ExecutionService {
                 problem -> problem.setVersionConflict(
                     new VersionConflict(version, VersionConflict.OperationEnum.MODIFY, fields)));
         }
+    }
+
+    private Optional<LastChange> fieldSource(String type, long id, String field, long baseVersion, long version) {
+        return audit.source(type, id, field, baseVersion)
+            .or(() -> NOTE_FIELD.equals(field)
+                ? audit.fieldDeletionSource(type, id, NOTE_FIELD, baseVersion, version) : Optional.empty());
     }
 
     private static void requireUpdated(long previousVersion, int affectedRows) {

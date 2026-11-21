@@ -1,0 +1,17 @@
+{
+  "attempts": [
+    200
+  ],
+  "pending": {
+    "checked": true,
+    "switchDisabled": true,
+    "generationDisabled": true
+  },
+  "recovered": {
+    "http": 200,
+    "checked": false,
+    "switchDisabled": false,
+    "fileState": "CURRENT",
+    "version": 1
+  }
+}

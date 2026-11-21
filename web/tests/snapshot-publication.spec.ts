@@ -1,13 +1,11 @@
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { lstat, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
+import { withPublicationBreakpoint } from './snapshot-publication-breakpoint'
 
 async function observe(database: string, file: string) {
   const sql = new DatabaseSync(database, { readOnly: true })
@@ -80,6 +78,42 @@ test('生成失败后尝试移除已失效的快照，重试可以恢复', async
   expect(JSON.stringify(states, null, 2) + '\n').toMatchSnapshot('snapshot-publication-failure.json')
 })
 
+test('关闭备注提交后生成失败，返回旧文件移除及残留的实际结果', async ({ page, service }) => {
+  const fixture = await publicationFixture(page, service)
+  const { database, file, data, request } = fixture
+  await seedNote(fixture)
+  const states = []
+  for (const blockingRemoval of [false, true]) {
+    const before = await data('GET', '/snapshot')
+    if (blockingRemoval) {
+      markDeletion(database)
+      execFileSync('/usr/bin/chflags', ['uchg', file])
+    }
+    mutate(database, 'ALTER TABLE day_boundary_setting RENAME TO unavailable_day_boundary_setting')
+    try {
+      const updated = await request('PATCH', '/snapshot/settings', { baseVersion: before.version, includeNotes: false })
+      const status = await data('GET', '/snapshot')
+      states.push({ response: response(updated), setting: status.includeNotes,
+        failure: status.lastFailure?.code, staleSinceAt: status.staleSinceAt,
+        causes: status.staleCauses, residueFile: status.residue?.file.path === file,
+        evidence: await observe(database, file),
+        originalNote: await readFile(file, 'utf8').then(html => html.includes(privateNote), error => {
+          if (error.code === 'ENOENT') return null
+          throw error
+        }) })
+    } finally {
+      if (blockingRemoval) execFileSync('/usr/bin/chflags', ['nouchg', file])
+      mutate(database, 'ALTER TABLE unavailable_day_boundary_setting RENAME TO day_boundary_setting')
+    }
+    if (!blockingRemoval) {
+      const status = await data('GET', '/snapshot')
+      await data('PATCH', '/snapshot/settings', { baseVersion: status.version, includeNotes: true })
+      await fixture.generate()
+    }
+  }
+  expect(JSON.stringify(states, null, 2) + '\n').toMatchSnapshot('snapshot-notes-failed.json')
+})
+
 const privateNote = '需要从快照移除的备注'
 const userCopy = '.planloom-snapshot-copy.html.tmp'
 const originalClock = '2026-11-19T04:00:00Z'
@@ -111,34 +145,6 @@ async function fileFacts(directory: string, file: string) {
   }
 }
 
-async function withPublicationBreakpoint<T>(port: number | undefined, mode: string,
-  action: (checkpoint: { pause: () => Promise<void>; proceed: () => void; release: () => Promise<void> }) => Promise<T>) {
-  if (!port) throw new Error('缺少隔离进程的调试端口')
-  const debuggerFile = fileURLToPath(new URL('../../server/src/test/runtime/SnapshotPublicationBreakpoint.java', import.meta.url))
-  const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin/java') : 'java'
-  const listener = spawn(java, ['--add-modules', 'jdk.jdi', debuggerFile, String(port), mode],
-    { stdio: ['pipe', 'pipe', 'inherit'] })
-  const exited = once(listener, 'exit')
-  const messages = createInterface({ input: listener.stdout })[Symbol.asyncIterator]()
-  const readMessage = async (expected: string) => {
-    if ((await messages.next()).value !== expected) throw new Error('未命中快照测试检查点 ' + mode)
-  }
-  const release = async () => {
-    listener.stdin.end()
-    await exited
-  }
-  try {
-    await readMessage('ARMED')
-    return await action({
-      pause: () => readMessage('PAUSED'),
-      proceed: () => listener.stdin.write('next\n'),
-      release,
-    })
-  } finally {
-    await release()
-  }
-}
-
 test.describe('打包进程的 SQLite 发布边界', () => {
   test.describe.configure({ mode: 'parallel' })
   test.use({ debugSetup: true, initialClock: originalClock })
@@ -162,6 +168,31 @@ test.describe('打包进程的 SQLite 发布边界', () => {
         db: await observe(database, file), html: await fileFacts(directory, file) })
     })
     expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('snapshot-publication-invalidation.json')
+  })
+
+  test('生成读取旧设置后关闭备注，丢弃仍含备注的临时文件', async ({ page, service }) => {
+    const fixture = await publicationFixture(page, service)
+    const { database, directory, file, generate, request, data } = fixture
+    await seedNote(fixture)
+    const current = await data('GET', '/snapshot')
+    await service.setClock(nextClock)
+    const samples = []
+    const update = { includeNotes: false, baseVersion: current.version }
+    await withPublicationBreakpoint(service.debugPort, 'BEFORE_TRANSACTION', async ({ pause, proceed, release }) => {
+      const pending = generate()
+      await pause()
+      const disabled = request('PATCH', '/snapshot/settings', update, undefined, 'disable-notes-concurrently')
+      const committed = await waitForNotesSetting(data, disabled)
+      samples.push({ phase: '关闭已提交', setting: committed,
+        db: await observe(database, file), html: await fileFacts(directory, file) })
+      proceed()
+      await pause()
+      samples.push({ phase: '新临时文件待替换', html: await fileFacts(directory, file) })
+      await release()
+      samples.push({ generated: response(await pending), updated: response(await disabled),
+        db: await observe(database, file), html: await fileFacts(directory, file) })
+    })
+    expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('snapshot-notes-publication.json')
   })
 
   test('复核后 SQLite 拒绝并发失效写入，手动等待超时不记失败', async ({ page, service }) => {
@@ -273,3 +304,15 @@ test.describe('原子替换不可用', () => {
     }, null, 2) + '\n').toMatchSnapshot('snapshot-publication-atomic-unavailable.json')
   })
 })
+
+async function waitForNotesSetting(data: Awaited<ReturnType<typeof goalTestSession>>['data'],
+  write: ReturnType<Awaited<ReturnType<typeof goalTestSession>>['request']>) {
+  for (let count = 0; count < 50; count++) {
+    const current = await data('GET', '/snapshot')
+    if (!current.includeNotes) return { includeNotes: current.includeNotes, version: current.version,
+      fileState: current.fileState, causes: current.staleCauses }
+    const failed = await Promise.race([write, new Promise<undefined>(resolve => setTimeout(resolve, 100))])
+    if (failed) throw new Error('关闭备注提前返回 ' + JSON.stringify(response(failed)))
+  }
+  throw new Error('关闭备注未在文件替换前提交')
+}

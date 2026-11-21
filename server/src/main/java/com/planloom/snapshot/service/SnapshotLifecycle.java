@@ -58,5 +58,6 @@ public class SnapshotLifecycle {
         }
     }
 
-    private record Receipt(long pid, String phase, String result) {}
+    private record Receipt(long pid, String phase, String result) {
+    }
 }
