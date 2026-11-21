@@ -274,9 +274,10 @@ async function compareEditDialog(page: Page, info: TestInfo, variant: string) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const screen = await page.screenshot({ animations: 'disabled' });
-    const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate';
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
-      + '/day-review_变体_' + variant + '.png', import.meta.url));
+    const path = viewport.width === 1440
+      ? '../../.scratch/planloom-clarify/assets/day-review-review/变体_' + variant + '.png'
+      : '../../.scratch/planloom-figma-ia/assets/review/narrow-formal/day-review_变体_' + variant + '.png';
+    const reference = await readFile(new URL(path, import.meta.url));
     const height = variant === '修正结束时刻' ? 302 : 614;
     const region = { left: (viewport.width - 520) / 2, right: (viewport.width + 520) / 2,
       top: (viewport.height - height) / 2, bottom: (viewport.height + height) / 2 };

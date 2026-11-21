@@ -578,7 +578,7 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   font-size: 13px;
   line-height: 20px;
 }
-.day-dialog-form[data-variant] label:has(input:disabled) { color: var(--color-muted-foreground); }
+.day-dialog-form[data-variant] label:has(input:disabled) { color: var(--color-subtle-foreground); }
 .day-dialog-form[data-variant] input:read-only {
   background: var(--color-neutral-soft);
   color: var(--color-subtle-foreground);
@@ -591,15 +591,21 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 }
 .day-dialog-form[data-variant] textarea {
   min-height: 56px;
+  height: 56px;
   resize: none;
 }
 .day-dialog-form[data-variant] textarea::placeholder { color: var(--color-foreground-soft); }
+.day-dialog-form[data-variant=activity-create] input,
+.day-dialog-form[data-variant=activity-create] select,
+.day-dialog-form[data-variant=activity-create] textarea,
+.day-dialog-form[data-variant=activity-create] .day-local-time > span { font-size: 14px; line-height: 22px; }
 .day-temporal-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .day-review-mark-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 32px; }
+.day-dialog-form[data-variant] .day-review-mark-row { gap: 8px; }
 .day-overlap-list { list-style: none; padding: 0; margin: 0; }
 .day-overlap-list > li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .day-overlap-list > li + li { margin-top: 8px; }
@@ -641,11 +647,12 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-local-time:has(> span) input:not(:focus)::-webkit-calendar-picker-indicator { opacity: 0; }
 .day-local-time:focus-within > span { display: none; }
 .day-dialog-form[data-variant] .day-review-mark input:disabled {
-  background: var(--color-muted);
-  border-color: var(--color-muted);
+  background: var(--color-neutral-soft);
+  border-color: var(--color-neutral-soft);
   opacity: 1;
 }
 @media (max-width: 510px) {
   .day-temporal-fields { grid-template-columns: 1fr; }
   .day-overlap-list > li { flex-wrap: wrap; }
+  .day-dialog-form[data-variant=activity-create] .day-overlap-list li:has(button) .day-overlap-text { flex-basis: 100%; }
 }
