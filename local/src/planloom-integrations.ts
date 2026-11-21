@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { lockLocalFile } from './local-file-lock.js';
 import { parse, stringify, TomlError } from 'smol-toml';
 import { getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
 
@@ -320,18 +320,10 @@ function insertInlineRegistration(previous: Buffer, command: string, entry: stri
   throw new InstallerError('INVALID_PROJECT_CONFIG');
 }
 
-function acquireInstallLock(path: string) {
-  // SQLite 写锁随进程退出自动释放，锁库不保存配置或业务数据。
-  const lock = new DatabaseSync(path, { timeout: 500 });
-  try {
-    lock.exec('BEGIN IMMEDIATE');
-    return lock;
-  } catch (error) {
-    lock.close();
-    const sqliteCode = (error as { errcode?: number }).errcode;
-    if (sqliteCode === 5 || sqliteCode === 6) throw new InstallerError('INSTALLER_BUSY');
-    throw error;
-  }
+async function acquireInstallLock(path: string) {
+  const releaseLock = await lockLocalFile(path);
+  if (!releaseLock) throw new InstallerError('INSTALLER_BUSY');
+  return releaseLock;
 }
 
 function acquireProjectLock(project: string) {
@@ -348,7 +340,7 @@ function acquireProjectLock(project: string) {
   }
   const { dev, ino } = statSync(project, { bigint: true });
   const key = createHash('sha256').update(dev + ':' + ino).digest('hex');
-  return acquireInstallLock(fixedFile(lockDirectory, key + '.sqlite').path);
+  return acquireInstallLock(fixedFile(lockDirectory, key + '.lock').path);
 }
 
 class IntegrationInstaller {
@@ -554,11 +546,11 @@ class IntegrationInstaller {
     };
   }
 
-  install(input: string, items: Item[], discovered?: Programs) {
-    const appLock = acquireInstallLock(fixedFile(this.#app, '.integration-install.sqlite').path);
+  async install(input: string, items: Item[], discovered?: Programs) {
+    const releaseApp = await acquireInstallLock(fixedFile(this.#app, '.integration-install.lock').path);
     try {
       const project = this.#validateDirectory(input);
-      const projectLock = acquireProjectLock(project);
+      const releaseProject = await acquireProjectLock(project);
       try {
         if (this.#validateDirectory(project) !== project) {
           throw new InstallerError('INTEGRATION_DIRECTORY_FORBIDDEN');
@@ -570,10 +562,10 @@ class IntegrationInstaller {
           : this.#installMcp(item, project));
         return { items: results, status: this.status(project) };
       } finally {
-        projectLock.close();
+        await releaseProject();
       }
     } finally {
-      appLock.close();
+      await releaseApp();
     }
   }
 
@@ -713,7 +705,7 @@ function execute([command, ...args]: string[]) {
 
 try {
   const args = process.argv.slice(2);
-  const result = execute(args);
+  const result = await execute(args);
   console.log(args[0] === 'recorded-directory' && result !== null ? result : JSON.stringify(result));
 } catch (error) {
   process.exitCode = 1;

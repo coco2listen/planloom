@@ -1,5 +1,6 @@
 package com.planloom.integration.model.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.planloom.setup.model.enums.LocalPath;
@@ -18,6 +19,6 @@ import java.util.List;
 public record IntegrationStatusVO(
     @NotNull @Size(min = 2, max = 2) List<@NotNull @Valid IntegrationClientStatusVO> clients,
     @NotNull Instant checkedAt,
-    @JsonSetter(nulls = Nulls.SET) LocalPath directory,
-    @JsonSetter(nulls = Nulls.SET) LocalPath recordedDirectory) {
+    @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) LocalPath directory,
+    @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) LocalPath recordedDirectory) {
 }

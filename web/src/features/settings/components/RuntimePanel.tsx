@@ -1,31 +1,21 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { ChevronDown, Copy, TriangleAlert } from 'lucide-react';
 import { Dialog } from '../../../components/common/Dialog';
 import { queryClient } from '../../../app/providers';
-import { ProblemError, request } from '../../../lib/http';
+import { ProblemError } from '../../../lib/http';
 import { useGetPlanningSpace } from '../../setup/api/setup';
 import { useOnServiceRecovery } from '../api/health';
+import { runtimeQueryKey, updateLaunchMode, useGetRuntimeStatus } from '../api/settings';
+import type { LaunchMode, LaunchModeTarget, RuntimeStatusVO } from '../types/settings';
 import { SettingsReadState } from './SettingsReadState';
 import './RuntimePanel.css';
 
-type Target = 'MANUAL' | 'LOGIN';
-type Mode = Target | 'UNRECOGNIZED' | 'UNKNOWN';
-type RuntimeStatus = {
-  processKind: 'MANAGED' | 'UNMANAGED' | 'UNKNOWN';
-  serviceUrl: string;
-  startedAt: string;
-  lastNormalStopAt: string | null;
-  lastExit: { kind: 'NORMAL' | 'ABNORMAL' | 'UNKNOWN'; exitCode?: number; terminatingSignal?: string } | null;
-  launchMode: Mode;
-  checkedAt: string;
-};
-const runtimeKey = ['/api/settings/runtime'] as const;
-const choices: ReadonlyArray<{ mode: Target; title: string; description: string }> = [
+const choices: ReadonlyArray<{ mode: LaunchModeTarget; title: string; description: string }> = [
   { mode: 'MANUAL', title: '手动启动', description: '需要时用 planloom start 启动' },
   { mode: 'LOGIN', title: '登录后自动启动', description: '登录 macOS 后启动；异常退出后需手动重启' },
 ];
-const modeNames: Record<Mode, string> = {
+const modeNames: Record<LaunchMode, string> = {
   MANUAL: '手动启动', LOGIN: '登录后自动启动', UNRECOGNIZED: '启动配置无法识别', UNKNOWN: '无法确认',
 };
 const reasons: Record<string, string> = {
@@ -37,21 +27,18 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
 const timeLabel = (date: string | null) => date ? timeFormat.format(new Date(date)) : '—';
 
 export function RuntimePanel({ active, connected }: { active: boolean; connected: boolean }) {
-  const read = useQuery({
-    queryKey: runtimeKey, queryFn: ({ signal }) => request<RuntimeStatus>(runtimeKey[0], { signal }), enabled: active,
-  });
+  const read = useGetRuntimeStatus(active);
   const [changing, setChanging] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [confirmation, setConfirmation] = useState<Target>();
+  const [confirmation, setConfirmation] = useState<LaunchModeTarget>();
   const [openDetails, setOpenDetails] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const data = read.data?.data.data;
   const write = useMutation({
-    mutationFn: (payload: { mode: Target; expectedMode: Exclude<Mode, 'UNKNOWN'> }) =>
-      request<RuntimeStatus>(runtimeKey[0] + '/launch-mode', { method: 'PUT', json: payload }),
+    mutationFn: updateLaunchMode,
     onSuccess: async (result) => {
-      await queryClient.cancelQueries({ queryKey: runtimeKey });
-      queryClient.setQueryData(runtimeKey, result);
+      await queryClient.cancelQueries({ queryKey: runtimeQueryKey });
+      queryClient.setQueryData(runtimeQueryKey, result);
       setChanging(false);
     },
     onError: async () => {
@@ -71,7 +58,7 @@ export function RuntimePanel({ active, connected }: { active: boolean; connected
     if (result.isSuccess && result.data.data.data.launchMode !== 'UNKNOWN') setVerifying(false);
   }
 
-  function switchTo(mode: Target, expected?: 'UNRECOGNIZED') {
+  function switchTo(mode: LaunchModeTarget, expected?: 'UNRECOGNIZED') {
     if (disabled || !data || data.launchMode === 'UNKNOWN') return;
     setConfirmation(undefined);
     write.mutate({ mode, expectedMode: expected ?? data.launchMode });
@@ -150,7 +137,7 @@ export function RuntimePanel({ active, connected }: { active: boolean; connected
   </>;
 }
 
-function RuntimeDetails({ data }: { data: RuntimeStatus }) {
+function RuntimeDetails({ data }: { data: RuntimeStatusVO }) {
   const read = useGetPlanningSpace();
   const log = read.data?.data.data.logDirectory;
   const [copyStatus, setCopyStatus] = useState('');

@@ -6,7 +6,7 @@ import {
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { lockLocalFile } from './local-file-lock.js';
 
 const label = 'com.planloom.local';
 const payload = ['server.jar', 'local', 'skills'] as const;
@@ -121,9 +121,9 @@ async function install([release, javaPath, codex, claude, node = process.execPat
   mkdirSync(app, { recursive: true, mode: 0o700 });
   mkdirSync(logs, { recursive: true, mode: 0o700 });
 
-  const lock = new DatabaseSync(join(app, '.runtime.sqlite'), { timeout: 500 });
+  const releaseLock = await lockLocalFile(join(app, '.runtime.lock'));
+  if (!releaseLock) fail('SERVICE_BUSY', 'Planloom 正在更改服务配置，请稍后重试。');
   try {
-    lock.exec('BEGIN IMMEDIATE');
     const config = join(app, 'config.json');
     const hasConfig = lstatSync(config, { throwIfNoEntry: false });
     const port = hasConfig ? JSON.parse(readFileSync(config, 'utf8')).port : 18080;
@@ -174,7 +174,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     console.log(javaVersion + '（' + java + '）');
     console.log('Node ' + nodeVersion + '（' + node + '）');
   } finally {
-    lock.close();
+    await releaseLock();
   }
 }
 
