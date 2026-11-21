@@ -59,7 +59,7 @@
   .stats-date-controls { padding-inline-start: 0; border: 0; }
 }
 .stats-analysis { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 24px; min-width: 0; }
-.stats-analysis > .stats-chart { gap: 12px; align-content: start; min-height: 364px; }
+.stats-analysis > .stats-chart { gap: 12px; align-content: start; min-height: 330px; }
 .stats-analysis .stats-chart-heading { justify-content: space-between; }
 .stats-analysis .stats-chart-heading > small, .stats-analysis .stats-legend { translate: none; }
 .stats-breakdown-body { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 16px; }

@@ -2,7 +2,7 @@
 
 业务依据为 [统计与变更历史](../../issues/51-contract-stats-audit.md) Q1–Q7 及第三轮第 5 条、[统计设计](../../issues/38-stats-design.md) 第 5–7 条、[设计缺口补画](../../issues/54-design-gap-fill.md) G17–G19、[ADR 0001](../../../../docs/adr/0001-business-day-boundary.md)、[ADR 0002](../../../../docs/adr/0002-task-goal-attribution.md) 与 [数据库设计](../../../../docs/design/database/schema.md) 的业务日期、正式计划和时段物化归属。沿用 [OpenAPI](../../../../docs/contracts/openapi.yaml) 的 `getStats` 与 `get_stats`。
 
-OpenPencil CLI 实查 `stats` 页的默认 1440（`0:4572`）及 1366（`0:5003`）、1366 全高（`0:5429`）、日（`0:5855`）、周（`0:6214`）、活动类别（`0:6618`）、空状态（`0:8964`）、已选目标（`0:9184`）、共享投入（`0:9802`）。默认卡片节点包含 `Breakdown`（`0:4833`）、`Trend`（`0:4878`）、`Donut`（`0:4839`）、`Composition`（`0:4870`）。组件来自 Components 页的 `Chart/Legend`（`0:1647`）和 `Chart/Tooltip`（`0:1669`），全高参考取 [57 号清稿的正式复核图](../design-review-57/before-after/后_stats_1366_全高.png)。
+OpenPencil CLI 实查 `stats` 页的默认 1440（`0:112357`）及 1366（`0:112788`）、1366 全高（`0:113214`）、日（`0:113640`）、周（`0:113999`）、活动类别（`0:114403`）、空状态（`0:116749`）、已选目标（`0:116969`）、共享投入（`0:117587`）。默认卡片节点包含 `Breakdown`（`0:4833`）、`Trend`（`0:4878`）、`Donut`（`0:4839`）、`Composition`（`0:4870`）。组件来自 Components 页的 `Chart/Legend`（`0:1647`）和 `Chart/Tooltip`（`0:1669`），全高参考取 [当前正式画板的 OpenPencil 导出](../../../planloom-s3-review-stats/visual-references/stats-1366-full.png)。
 
 | 画板区域或交互 | 契约字段 | 实现与取证 |
 |---|---|---|

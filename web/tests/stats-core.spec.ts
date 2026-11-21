@@ -75,7 +75,7 @@ test('统计页面按目标筛选更新指标和主图，保留缺失与零值�
   seedStatsBoard((await service.readWorkspace()).database.path);
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '统计', exact: true }).click();
   const chart = page.locator('.stats-main-plot');
-  await page.getByText('21 小时 0 分', { exact: true }).waitFor();
+  await page.getByLabel('统计口径', { exact: true }).getByText('21 小时 0 分', { exact: true }).waitFor();
   await chart.locator('.recharts-surface').first().waitFor();
   const kpis = () => page.locator('.stats-kpis div').allTextContents();
   const visiblePoints = () => chart.locator('.recharts-bar-rectangle path').count();

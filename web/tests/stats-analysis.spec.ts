@@ -125,11 +125,10 @@ test('统计趋势、构成、共享及日分桶在筛选和周期切换中保�
     overflow.push({ viewport, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
   }
   const fullBoard = await readFile(new URL(
-    '../../.scratch/planloom-clarify/assets/design-review-57/before-after/后_stats_1366_全高.png', import.meta.url));
+    '../../.scratch/planloom-s3-review-stats/visual-references/stats-1366-full.png', import.meta.url));
   const fullScreen = await page.screenshot({ animations: 'disabled', fullPage: true });
-  // 全高画板在分类与趋势之前多保留 24px。两个默认视口保留原坐标，整卡另按卡片顶缘对齐。
-  const fullMeasurement = await componentEvidence(info, 'stats-analysis-1366-full', fullScreen, fullBoard,
-    { top: 716, bottom: 1080 }, { top: 740, bottom: 1104 });
+  const fullRegion = { top: 700, bottom: 1046 };
+  const fullMeasurement = await componentEvidence(info, 'stats-analysis-1366-full', fullScreen, fullBoard, fullRegion, fullRegion);
   formal.push({ viewport: viewports[1], region: '全高的分类和趋势', withinTolerance: fullMeasurement.differingPixels <= 7_000 });
   const month = { title: await trend.locator('h2').textContent(), note: await trend.locator(':scope > small').textContent(),
     summary: await trend.locator('.stats-chart-summary').textContent(), incomplete: await trend.locator('.stats-trend-incomplete').count(),
