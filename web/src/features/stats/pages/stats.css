@@ -82,8 +82,13 @@
 .stats-breakdown-empty { display: grid; place-content: center; justify-items: center; gap: 6px; min-height: 168px; color: var(--color-muted-foreground); font-size: var(--text-sm); }
 .stats-trend-plot { position: relative; min-width: 0; height: 204px; }
 .stats-trend-plot .recharts-wrapper { translate: 0 -1px; }
-.stats-trend-plot .recharts-yAxis .recharts-cartesian-axis-tick-value { translate: -1px; }
+.stats-trend-plot .recharts-yAxis .recharts-cartesian-axis-tick-value { translate: -2px; }
+.stats-trend-plot .recharts-xAxis .recharts-cartesian-axis-line { translate: 0 1px; stroke: var(--color-track); }
+.stats-trend-plot .recharts-xAxis .recharts-cartesian-axis-tick-value { translate: 0 1px; }
+.stats-trend > small { translate: 0 -2px; }
 .stats-breakdown > small { translate: 0 -4px; }
+.stats-breakdown-list li > strong { translate: -1px; }
+.stats-breakdown-list li > small { translate: 0 -1px; }
 .stats-analysis .stats-chart-summary { translate: none; }
 @media (max-width: 960px) {
   .stats-analysis { grid-template-columns: minmax(0, 1fr); }

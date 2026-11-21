@@ -9,7 +9,7 @@ const trendLabels = {
   WEEK: { span: '周', average: '周均', completed: '按周汇总；周从周一开始，均已结束。',
     incomplete: '按周汇总；周从周一开始，本周尚未结束，标记为不完整；周均只计完整且有记录的周。' },
   MONTH: { span: '个月', average: '完整月均', completed: '按月汇总；月均只计完整且有记录的月份。',
-    incomplete: '月尚未结束，标记为不完整；月均只计完整且有记录的月份。' },
+    incomplete: '月尚未结束，标记为不完整；月均只计完整月份。' },
 };
 
 function periodLabel(date: string, period: StatsPeriod) {
@@ -42,7 +42,7 @@ export function StatsTrend({ data }: { data: StatsVO }) {
       {!empty && <div className="stats-legend"><span data-series="inside">实际</span><span data-series="expected">预计</span></div>}
     </header>
     {!empty && <div className="stats-chart-summary">
-      <span><ChartSpline size={14} aria-hidden />{labels.average} {statsDuration(trend.completeAverageSeconds)}</span>
+      <span title="完整且有记录的周期均值"><ChartSpline size={14} aria-hidden />{labels.average} {statsDuration(trend.completeAverageSeconds)}</span>
       {peak && <span><Clock3 size={14} aria-hidden />最高 {periodLabel(peak.startDate, period)} {statsDuration(peak.actualSeconds)}</span>}
     </div>}
     <div className="stats-trend-plot">
