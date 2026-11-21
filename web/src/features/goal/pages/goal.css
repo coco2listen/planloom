@@ -90,7 +90,7 @@
 }
 
 .goal-edit-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
-.goal-milestone > .goal-edit-trigger { margin-block: .5rem; }
+
 .app-dialog.goal-edit-dialog { width: min(32rem, calc(100vw - 2rem)); }
 .goal-edit-form, .goal-edit-form fieldset, .goal-edit-field { display: grid; gap: .5rem; min-width: 0; }
 .goal-edit-form fieldset { gap: .75rem; }
@@ -127,7 +127,9 @@
 
 .goal-lifecycle-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
 .goal-lifecycle-controls { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.goal-milestone > .goal-lifecycle-controls { margin-block: .5rem; }
+.goal-lifecycle-heading .goal-lifecycle-controls > button { min-height: 30px; padding-block: 4px; line-height: 20px; }
+.goal-milestone-actions { display: inline-flex; align-items: center; flex-wrap: wrap; width: 100%; gap: .5rem; margin-block: .5rem; }
+.goal-milestone-actions:empty { display: none; }
 .app-dialog.goal-lifecycle-dialog {
   display: grid; width: min(518px, calc(100vw - 2rem)); padding: 23px;
   gap: 16px; max-height: calc(100dvh - 2rem); overflow: auto; border: 0;

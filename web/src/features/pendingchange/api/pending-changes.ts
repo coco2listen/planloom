@@ -18,6 +18,7 @@ export function usePendingChangeReview<T extends PendingChange>(id: string) {
 
   function refresh() {
     void query.invalidateQueries({ queryKey: ['goals'] });
+    void query.invalidateQueries({ queryKey: ['rules'] });
     void query.invalidateQueries({ queryKey: ['app-shell'] });
   }
 

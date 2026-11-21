@@ -62,6 +62,16 @@ public interface PendingChangeExecutor<P, V extends PendingChangePreviewVO> {
     }
 
     /**
+     * 写入预览的结构化事实，将可变名称转为引用标识。
+     *
+     * @param preview 刚计算的预览
+     * @return 用于持久化的预览
+     */
+    public default V store(V preview) {
+        return preview;
+    }
+
+    /**
      * 读取已保存预览的当前显示内容。
      *
      * @param stored 提议时保存的结构化事实
