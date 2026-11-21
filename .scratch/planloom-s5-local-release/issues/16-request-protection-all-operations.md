@@ -1,6 +1,6 @@
 # 16: 请求防护扩到全部 operation 与正式安装边界
 
-Status: claimed
+Status: resolved
 Blocked by: 05, 06, 07, 11, 12, 13, 14, 15
 
 ## What to build
