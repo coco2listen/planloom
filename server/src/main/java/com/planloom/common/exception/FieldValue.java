@@ -3,6 +3,7 @@ package com.planloom.common.exception;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.planloom.common.model.enums.TimeRange;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.AccessLevel;
@@ -24,11 +25,13 @@ public final class FieldValue {
     private Long integer;
     @JsonProperty("boolean")
     private Boolean booleanValue;
+    private LocalDate date;
     private OffsetDateTime instant;
     private String enumValue;
     private TimeRange timeRange;
     private PreviewRefVO reference;
     private List<SlotValue> slots;
+    private RouteValue route;
 
     public static FieldValue text(String text) {
         FieldValue value = new FieldValue(FieldValueType.TEXT);
@@ -45,6 +48,12 @@ public final class FieldValue {
     public static FieldValue bool(boolean flag) {
         FieldValue value = new FieldValue(FieldValueType.BOOLEAN);
         value.booleanValue = flag;
+        return value;
+    }
+
+    public static FieldValue date(LocalDate date) {
+        FieldValue value = new FieldValue(FieldValueType.DATE);
+        value.date = date;
         return value;
     }
 
@@ -71,6 +80,16 @@ public final class FieldValue {
         value.reference = reference;
         return value;
     }
+
+    public static FieldValue route(RouteValue route) {
+        FieldValue value = new FieldValue(FieldValueType.ROUTE);
+        value.route = route;
+        return value;
+    }
+
+    public record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {}
+
+    public record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {}
 
     public static FieldValue scheduleSlots(List<SlotValue> slots) {
         FieldValue value = new FieldValue(FieldValueType.SCHEDULE_SLOTS);

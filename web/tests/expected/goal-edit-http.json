@@ -1,0 +1,52 @@
+[
+  {
+    "status": 200,
+    "name": "Java 基础",
+    "version": 1,
+    "description": null
+  },
+  {
+    "status": 200,
+    "name": "Java 基础",
+    "version": 2,
+    "description": "每周三次"
+  },
+  {
+    "status": 409,
+    "code": "VERSION_CONFLICT",
+    "conflict": {
+      "currentVersion": 2,
+      "fields": [
+        {
+          "currentValue": {
+            "type": "TEXT",
+            "text": "Java 基础"
+          },
+          "field": "name",
+          "lastChange": {
+            "changedAt": "2026-11-19T04:00:00Z",
+            "channel": "MCP",
+            "clientLabel": null
+          },
+          "proposedValue": {
+            "type": "TEXT",
+            "text": "Java 项目"
+          }
+        }
+      ],
+      "operation": "MODIFY"
+    }
+  },
+  {
+    "status": 200,
+    "name": "Java 基础",
+    "version": 2,
+    "description": "每周三次"
+  },
+  {
+    "status": 200,
+    "name": "Java 基础",
+    "version": 2,
+    "description": "每周三次"
+  }
+]

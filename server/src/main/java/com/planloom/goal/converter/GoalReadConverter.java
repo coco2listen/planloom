@@ -99,7 +99,7 @@ public class GoalReadConverter {
             progress, history.stream().map(row -> history(goal, row)).toList());
     }
 
-    private GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {
+    public GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {
         List<Action> actions = new ArrayList<>();
         actions.add(Action.UPDATE);
         if (goal.status() == Goal.Status.ACTIVE) {

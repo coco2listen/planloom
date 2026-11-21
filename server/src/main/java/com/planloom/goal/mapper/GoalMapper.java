@@ -29,9 +29,31 @@ public interface GoalMapper {
 
     Goal findGoal(long id);
 
+    void updateGoalProperties(Goal goal);
+
+    boolean hasGoalImpact(long operationId);
+
+    long openMilestoneCount(long goalId);
+
+    long todoTaskCount(long goalId);
+
+    Phase findPhase(long id);
+
+    void updatePhaseInfo(Phase phase);
+
+    void updateRouteVersion(@Param("id") long id, @Param("version") long version, @Param("now") long now);
+
     List<Phase> phases(long goalId);
 
     List<PhasePrecedence> precedences(long goalId);
+
+    Milestone findMilestone(long id);
+
+    void updateMilestoneInfo(Milestone milestone);
+
+    void retireCondition(@Param("id") long id, @Param("now") long now);
+
+    boolean deleted(@Param("type") String type, @Param("id") long id);
 
     List<Milestone> milestones(long goalId);
 

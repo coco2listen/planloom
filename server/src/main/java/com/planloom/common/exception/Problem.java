@@ -35,6 +35,8 @@ public final class Problem {
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
     private List<FieldError> lockedFields;
+    private List<FieldError> routeChangeFields;
+    private String goalStatus;
     private ProblemWeekTemplateChanged weekTemplateChanged;
     private List<CoverageIssueVO> coverageIssues;
     private String existingScheduleExceptionId;
