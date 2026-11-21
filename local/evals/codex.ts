@@ -100,7 +100,7 @@ export class CodexSession {
       const ended = complete.get(begun.id)
       const text = ended?.result?.content?.find(item => item.type === 'text')?.text
       let result: unknown = ended?.result?.structured_content
-      if (result === undefined && text !== undefined) {
+      if ((result === undefined || result === null) && text !== undefined) {
         try { result = JSON.parse(text) } catch { result = text }
       }
       return {
