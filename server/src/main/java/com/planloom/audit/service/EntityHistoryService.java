@@ -14,7 +14,7 @@ import java.util.List;
 public interface EntityHistoryService {
     /**
      * 读取白名单对象的变更历史。
-     * 
+     *
      * @param type 对象类型
      * @param entityId 十进制实体 ID 或配置定位符
      * @param before 上一页游标
@@ -25,7 +25,7 @@ public interface EntityHistoryService {
 
     /**
      * 读取同一历史流的前两条。
-     * 
+     *
      * @param type 对象类型
      * @param id 已读取的对象标识
      * @return 最近操作

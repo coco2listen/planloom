@@ -20,7 +20,7 @@ import org.apache.ibatis.annotations.Param;
 public interface EntityHistoryMapper {
     /**
      * 按目标批量读取阶段或里程碑标识。
-     * 
+     *
      * @param table 白名单表
      * @param id 对象标识
      * @return 按条件匹配的结果
@@ -29,7 +29,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 读取目标所属阶段或里程碑的全部成果条件，含已移出条件。
-     * 
+     *
      * @param phases 阶段标识
      * @param milestones 里程碑标识
      * @return 按条件匹配的结果
@@ -38,7 +38,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 按条件批量读取成果证明标识。
-     * 
+     *
      * @param conditions 成果条件标识
      * @return 按条件匹配的结果
      */
@@ -46,7 +46,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 按修订来源查出一页操作，使用发生时间和操作标识排序。
-     * 
+     *
      * @param scope 对象范围
      * @param fields 公开字段名
      * @param parent 任务历史中的父任务标识序列化值
@@ -62,7 +62,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 按修订来源统计去重操作数。
-     * 
+     *
      * @param scope 对象范围
      * @param fields 公开字段名
      * @param parent 任务历史中的父任务标识序列化值
@@ -83,7 +83,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 对当前页批量展开同一范围内的公开修订。
-     * 
+     *
      * @param scope 对象范围
      * @param parent 任务历史中的父任务标识序列化值
      * @param operations 操作标识或类型的范围
@@ -95,7 +95,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 按目标范围读取原始提议操作。
-     * 
+     *
      * @param scope 对象范围
      * @param operations 操作标识或类型的范围
      * @param before 游标
@@ -107,7 +107,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 统计当前对象范围内的原始提议数。
-     * 
+     *
      * @param scope 对象范围
      * @param operations 操作标识或类型的范围
      * @return 按条件匹配的结果
@@ -116,7 +116,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 批量读取原始提议及当前处理状态。
-     * 
+     *
      * @param operations 操作标识或类型的范围
      * @return 按条件匹配的结果
      */
@@ -124,7 +124,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 批量读取已执行操作所对应的提议。
-     * 
+     *
      * @param operations 操作标识或类型的范围
      * @return 按条件匹配的结果
      */
@@ -132,7 +132,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 分页读取所属对象的永久删除事实。
-     * 
+     *
      * @param type 所有者类型
      * @param id 对象标识
      * @param before 游标
@@ -144,7 +144,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 统计所属对象的永久删除操作数。
-     * 
+     *
      * @param type 所有者类型
      * @param id 对象标识
      * @return 按条件匹配的结果
@@ -153,7 +153,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 批量读取当前页所属永久删除的元数据。
-     * 
+     *
      * @param type 所有者类型
      * @param id 对象标识
      * @param operations 操作标识或类型的范围
@@ -230,7 +230,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 批量核实指定引用的整行删除及字段清除事实。
-     * 
+     *
      * @param scope 对象范围
      * @return 按条件匹配的结果
      */
@@ -238,7 +238,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 根据白名单表按标识批量查名称。
-     * 
+     *
      * @param table 白名单表
      * @param ids 引用对象标识
      * @return 按条件匹配的结果
@@ -247,7 +247,7 @@ public interface EntityHistoryMapper {
 
     /**
      * 根据当前页引用的证明标识批读有效载荷。
-     * 
+     *
      * @param ids 引用对象标识
      * @return 按条件匹配的结果
      */

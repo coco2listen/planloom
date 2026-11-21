@@ -221,7 +221,9 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             changes.add(correctionChange(correction, data.references()));
         }
         if (proposed == null && deletion == null) {
-            revisions.stream().map(row -> change(row, data.references())).forEach(changes::add);
+            revisions.stream()
+                .filter(row -> !data.references().get(row.entityType(), row.entityId()).deleted())
+                .map(row -> change(row, data.references())).forEach(changes::add);
             changes.sort(Comparator.comparing((HistoryChangeVO change) -> change.subject().type().name())
                 .thenComparingLong(change -> Long.parseLong(change.subject().id()))
                 .thenComparing(HistoryChangeVO::field));
@@ -246,8 +248,7 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     private HistoryChangeVO change(RevisionRow row, References names) {
         Key key = new Key(row.entityType(), row.entityId());
         HistoryField field = HistoryField.stored(row.field());
-        boolean deleted = names.get(key).deleted()
-            || names.clearedFields().getOrDefault(key, Set.of()).contains(row.field());
+        boolean deleted = names.clearedFields().getOrDefault(key, Set.of()).contains(row.field());
         return new HistoryChangeVO(names.get(key), field,
             deleted ? null : values.value(field, row.oldValue(), names::get, names.evidence()::get),
             deleted ? null : values.value(field, row.newValue(), names::get, names.evidence()::get), deleted);

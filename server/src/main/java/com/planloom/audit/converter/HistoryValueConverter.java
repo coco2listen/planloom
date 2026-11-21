@@ -34,7 +34,7 @@ public class HistoryValueConverter {
 
     /**
      * 按历史字段把持久化值转换为公共的类型化字段块。
-     * 
+     *
      * @param field 字段类型
      * @param serialized 修订的持久化 JSON
      * @param references 批量解析的引用
