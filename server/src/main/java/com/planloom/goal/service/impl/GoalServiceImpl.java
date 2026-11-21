@@ -70,10 +70,11 @@ public class GoalServiceImpl implements GoalService {
     public GoalCreatedVO create(CreateGoalDTO input, String key) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        var replay = audit.replay(key, CREATE, true, input, null, record ->
-            new GoalCreatedVO(detailAt(record.resourceId(), true, today), json.readValue(
+        var replay = audit.replay(key, CREATE, true, input, null,
+            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today), json.readValue(
                 mapper.creationMappings(record.operationId()), new TypeReference<List<IdMappingVO>>() {})));
-        if (replay != null) return replay.body();
+        if (replay != null)
+            return replay.body();
 
         long goalId = nextId(input);
         long time = now.toEpochMilli();
@@ -83,7 +84,8 @@ public class GoalServiceImpl implements GoalService {
 
         var goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
-            Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time, time);
+            Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
+            time);
         mapper.insertGoal(goal);
         long operation = audit.operation(CREATE, true, now);
         recordGoalFields(operation, goal);
@@ -102,12 +104,14 @@ public class GoalServiceImpl implements GoalService {
             Set<Long> seen = new HashSet<>();
             for (String ref : inputPhase.predecessorRefs()) {
                 long predecessor = resolve(refs, ref, Type.PHASE);
-                if (!seen.add(predecessor)) throw invalidReference("阶段的前驱引用重复");
+                if (!seen.add(predecessor))
+                    throw invalidReference("阶段的前驱引用重复");
                 edges.add(new PhasePrecedence(goalId, predecessor, id));
             }
         }
         graphs.addPrecedences(goalId, edges);
-        if (!phases.isEmpty()) initial(operation, "GOAL", goalId, "route", route(phases, edges));
+        if (!phases.isEmpty())
+            initial(operation, "GOAL", goalId, "route", route(phases, edges));
 
         Map<Long, Long> milestonePhases = new HashMap<>();
         for (var inputMilestone : input.milestones()) {
@@ -165,7 +169,8 @@ public class GoalServiceImpl implements GoalService {
         }
         var stats = new HashMap<Long, GoalMapper.GoalStatsRow>();
         for (int start = 0; start < goals.size(); start += STATS_BATCH_SIZE) {
-            var ids = goals.subList(start, Math.min(start + STATS_BATCH_SIZE, goals.size())).stream().map(Goal::id).toList();
+            var ids =
+                goals.subList(start, Math.min(start + STATS_BATCH_SIZE, goals.size())).stream().map(Goal::id).toList();
             stats.putAll(stats(ids, month));
         }
         List<GoalListItemVO> items = goals.stream()
@@ -177,11 +182,13 @@ public class GoalServiceImpl implements GoalService {
 
     private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today) {
         Goal goal = mapper.findGoal(id);
-        if (goal == null) throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
+        if (goal == null)
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
         YearMonth month = YearMonth.from(today);
         var phases = mapper.phases(id);
         var milestones = mapper.milestones(id);
-        var conditions = mapper.conditions(phases.stream().map(Phase::id).toList(), milestones.stream().map(Milestone::id).toList());
+        var conditions =
+            mapper.conditions(phases.stream().map(Phase::id).toList(), milestones.stream().map(Milestone::id).toList());
         var evidenceTasks = mapper.evidenceTasks(conditions.stream().map(GoalMapper.ConditionRow::taskId)
             .filter(Objects::nonNull).distinct().toList());
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
@@ -190,8 +197,10 @@ public class GoalServiceImpl implements GoalService {
     }
 
     private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {
-        var tasks = mapper.taskCounts(ids).stream().collect(Collectors.toMap(GoalMapper.CountsRow::goalId, Function.identity()));
-        var milestones = mapper.milestoneCounts(ids).stream().collect(Collectors.toMap(GoalMapper.CountsRow::goalId, Function.identity()));
+        var tasks = mapper.taskCounts(ids).stream()
+            .collect(Collectors.toMap(GoalMapper.CountsRow::goalId, Function.identity()));
+        var milestones = mapper.milestoneCounts(ids).stream()
+            .collect(Collectors.toMap(GoalMapper.CountsRow::goalId, Function.identity()));
         var investment = mapper.investment(ids, month.atDay(1), month.plusMonths(1).atDay(1)).stream()
             .collect(Collectors.toMap(GoalMapper.InvestmentRow::goalId, Function.identity()));
         var pending = Set.copyOf(mapper.pendingGoalIds(ids));
@@ -222,7 +231,8 @@ public class GoalServiceImpl implements GoalService {
     private void insertCondition(long operation, Long milestoneId, Long phaseId, String content, Long referencedId,
         int order, long time) {
         long id = nextId(content);
-        mapper.insertCondition(new OutcomeCondition(id, milestoneId, phaseId, content, referencedId, order, 0, time, time));
+        mapper.insertCondition(
+            new OutcomeCondition(id, milestoneId, phaseId, content, referencedId, order, 0, time, time));
         initial(operation, "OUTCOME_CONDITION", id, "content", content);
         initial(operation, "OUTCOME_CONDITION", id, "referencedMilestone",
             referencedId == null ? null : Long.toString(referencedId));
@@ -241,17 +251,20 @@ public class GoalServiceImpl implements GoalService {
     }
 
     private void initial(long operation, String type, long id, String field, Object value) {
-        if (value != null) audit.revision(operation, type, id, 0, field, null, value);
+        if (value != null)
+            audit.revision(operation, type, id, 0, field, null, value);
     }
 
     private void allocate(Map<String, IdMappingVO> refs, String ref, Type type) {
-        if (refs.containsKey(ref)) throw invalidReference("clientRef 在同一请求中必须唯一");
+        if (refs.containsKey(ref))
+            throw invalidReference("clientRef 在同一请求中必须唯一");
         refs.put(ref, new IdMappingVO(ref, type, Long.toString(nextId(ref))));
     }
 
     private static long resolve(Map<String, IdMappingVO> refs, String ref, Type type) {
         IdMappingVO mapping = refs.get(ref);
-        if (mapping == null || mapping.type() != type) throw invalidReference("无法解析对应类型的 clientRef");
+        if (mapping == null || mapping.type() != type)
+            throw invalidReference("无法解析对应类型的 clientRef");
         return Long.parseLong(mapping.id());
     }
 
@@ -271,11 +284,14 @@ public class GoalServiceImpl implements GoalService {
         var refs = phases.stream().collect(Collectors.toMap(Phase::id,
             phase -> new PreviewRefVO(RefTargetType.PHASE, Long.toString(phase.id()), phase.name(), false),
             (a, b) -> a, LinkedHashMap::new));
-        return new RouteValue(List.copyOf(refs.values()), edges.stream().map(edge ->
-            new RoutePrecedenceValue(refs.get(edge.predecessorPhaseId()), refs.get(edge.successorPhaseId()))).toList());
+        return new RouteValue(List.copyOf(refs.values()), edges.stream().map(
+            edge -> new RoutePrecedenceValue(refs.get(edge.predecessorPhaseId()), refs.get(edge.successorPhaseId())))
+            .toList());
     }
 
-    record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {}
+    record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {
+    }
 
-    record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {}
+    record RoutePrecedenceValue(PreviewRefVO predecessor, PreviewRefVO successor) {
+    }
 }

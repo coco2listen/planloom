@@ -20,7 +20,8 @@ public class PhaseGraphService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void addPrecedences(long goalId, List<PhasePrecedence> added) {
-        if (added.isEmpty()) return;
+        if (added.isEmpty())
+            return;
         String cycle = mapper.findPrecedenceCycle(goalId, added);
         if (cycle != null) {
             var violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,

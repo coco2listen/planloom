@@ -17,8 +17,7 @@ public record CreateGoalPhaseDTO(
     @NotNull @Size(min = 1, max = 200) String name,
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String description,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull String> predecessorRefs,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid ExitConditionDTO> exitConditions
-) {
+    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid ExitConditionDTO> exitConditions) {
     public CreateGoalPhaseDTO {
         predecessorRefs = predecessorRefs == null ? List.of() : predecessorRefs;
         exitConditions = exitConditions == null ? List.of() : exitConditions;
@@ -28,6 +27,6 @@ public record CreateGoalPhaseDTO(
     @Jacksonized
     public record ExitConditionDTO(
         @NotNull @Size(min = 1, max = 2000) String content,
-        @JsonSetter(nulls = Nulls.FAIL) String referencedMilestoneRef
-    ) {}
+        @JsonSetter(nulls = Nulls.FAIL) String referencedMilestoneRef) {
+    }
 }

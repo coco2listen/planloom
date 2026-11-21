@@ -12,4 +12,5 @@ import java.time.LocalDate;
 public record GoalListItemVO(String goalId, String name, String description, Status status, boolean archived,
     boolean hasPendingChange, Priority priority, LocalDate deadlineDate,
     @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, ProgressRatioVO milestones,
-    ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds, Instant updatedAt) {}
+    ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds, Instant updatedAt) {
+}

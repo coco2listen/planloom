@@ -9,15 +9,23 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record OutcomeConditionVO(String conditionId, long version, String content, PreviewRefVO referencedMilestone,
     OutcomeEvidenceVO evidence, List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
-    public enum Action { RECORD_EVIDENCE, WITHDRAW_EVIDENCE }
+    public enum Action {
+        RECORD_EVIDENCE, WITHDRAW_EVIDENCE
+    }
 
-    public enum BlockReason { GOAL_CANCELLED }
+    public enum BlockReason {
+        GOAL_CANCELLED
+    }
 
-    public record BlockedActionVO(Action action, BlockReason reason) {}
+    public record BlockedActionVO(Action action, BlockReason reason) {
+    }
 
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record OutcomeEvidenceVO(String evidenceId, String content, String linkUrl, String localPath,
-        PreviewRefVO task, boolean valid, EvidenceInvalidReason invalidReason, Instant recordedAt) {}
+        PreviewRefVO task, boolean valid, EvidenceInvalidReason invalidReason, Instant recordedAt) {
+    }
 
-    public enum EvidenceInvalidReason { TASK_NOT_COMPLETED }
+    public enum EvidenceInvalidReason {
+        TASK_NOT_COMPLETED
+    }
 }
