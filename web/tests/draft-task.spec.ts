@@ -475,3 +475,79 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured-formal.json')
   }
 })
+
+test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲突', async ({ page, service }, info) => {
+  const { send, read, task, replace, study, configureSchedule } = await session(page, service)
+  await configureSchedule()
+  const parent = await task('父任务')
+  const source = await task('刷 MySQL 面试题', { parentTaskId: parent, needsReview: true })
+  const mismatch = await task('其它任务')
+  const path = '/tasks/' + source + '/complete'
+  const preview = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion: 0 })
+  const done = await read<{ reviewSequenceId: string }>('POST', path, { baseVersion: 0, previewBasis: preview.previewBasis })
+  const review = { reviewSequenceId: done.reviewSequenceId, round: 1 }
+  const initial = (await replace([])).body.data as DraftVO
+  const itemsPath = '/drafts/' + initial.draftId + '/items'
+  function item(start: string, end: string) {
+    return { kind: 'REVIEW', review, taskId: source, activityTagId: study, timeRange: range(start, end) }
+  }
+  const valid = item('09:30', '10:00')
+  const notCurrent = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0, review: { ...review, round: 2 } })
+  const crossDate = await send('POST', itemsPath, {
+    ...valid, baseDraftVersion: 0, timeRange: { ...valid.timeRange, end: { local: '2026-11-18T04:30' } },
+  })
+  const wrongTask = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0, taskId: mismatch })
+  const wrongKind = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0, kind: 'TASK' })
+  const first = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0 })
+  if (first.status !== 201) throw new Error(JSON.stringify(first.body))
+  const saved = first.body.data as DraftVO
+  const second = await send('PUT', draftPath, {
+    draftId: saved.draftId, baseDraftVersion: saved.draftVersion, aiSummary: null, unscheduledTasks: [],
+    items: [
+      { ...valid, planItemId: saved.items[0].planItemId, aiReason: null },
+      { ...item('10:10', '10:50'), aiReason: null },
+    ],
+  }, true)
+  if (second.status !== 200) throw new Error(JSON.stringify(second.body))
+  const all = await read<DraftVO>('GET', draftPath)
+  const brief = (draft: DraftVO) => draft.items.map(row => ({
+    kind: row.kind, title: row.title, minutes: row.plannedMinutes, sameRound: row.review?.reviewSequenceId === review.reviewSequenceId,
+    round: row.review?.round, dueDate: row.review?.dueDate,
+  }))
+  const playwright = []
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto(service.url + '/day/' + date + '/draft')
+    await page.getByRole('heading', { name: '到期复习' }).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const comparison = await variantEvidence(info, '草稿复习-' + viewport.width,
+      await page.screenshot({ animations: 'disabled' }),
+      await readFile(new URL('../../docs/design/frontend/exports/day-draft-' + viewport.width + '.png', import.meta.url)), { top: 56 })
+    playwright.push({ width: viewport.width,
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      withinTolerance: comparison.differingPixels <= 7_000 })
+  }
+  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
+  const form = page.getByRole('dialog', { name: '新增计划项' })
+  await form.getByRole('radio', { name: /到期复习/ }).check()
+  await form.getByRole('combobox', { name: '复习轮次' }).selectOption(review.reviewSequenceId)
+  await form.getByRole('combobox', { name: '活动标签' }).selectOption(study)
+  await form.getByLabel('开始时刻').fill(date + 'T11:00')
+  await form.getByLabel('结束时刻').fill(date + 'T11:15')
+  await form.getByRole('button', { name: '新增', exact: true }).click()
+  await form.waitFor({ state: 'hidden' })
+  await read('POST', '/tasks/' + parent + '/pause', { baseVersion: 0 }, true)
+  const blocked = await read<DraftVO>('GET', draftPath)
+  await page.reload()
+  await page.getByText('排程冲突：不可排程（上级任务已暂停或已取消）', { exact: true }).first().waitFor()
+  const results = [notCurrent, crossDate, wrongTask, wrongKind]
+  expect(JSON.stringify({
+    web: brief(saved), mcp: brief(all), errors: results.map(row => [row.status, row.body.code]),
+    blocked: blocked.schedulingConflicts.map(row => [row.type, row.notSchedulable?.reason]),
+    uiCount: await page.locator('.day-item-title').filter({ hasText: '刷 MySQL 面试题' }).count(),
+    layout: playwright.map(({ width, overflow }) => ({ width, overflow })),
+  }, null, 2) + '\n').toMatchSnapshot('s3-review-draft.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(playwright, null, 2) + '\n').toMatchSnapshot('s3-review-draft-formal.json')
+  }
+})

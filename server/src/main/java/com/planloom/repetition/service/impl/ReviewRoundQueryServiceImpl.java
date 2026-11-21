@@ -9,13 +9,16 @@ import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.DueReviewRoundListVO;
 import com.planloom.repetition.model.vo.DueReviewRoundVO;
+import com.planloom.repetition.model.vo.ReviewRefVO;
 import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.ReviewTaskFacts;
+import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,10 +48,7 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
         if (candidates.isEmpty()) {
             return new DueReviewRoundListVO(List.of(), 0);
         }
-        List<Long> sequenceIds = candidates.stream().map(ReviewSequence::id).toList();
-        Map<Long, List<ReviewPass>> bySequence = passes.selectList(Wrappers.<ReviewPass>query().isNull("revoked_at")
-            .apply("review_sequence_id IN (SELECT value FROM json_each({0}))", sequenceIds.toString())).stream()
-            .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
+        Map<Long, List<ReviewPass>> bySequence = activePasses(candidates);
         List<DueRound> due = new ArrayList<>();
         for (ReviewSequence candidate : candidates) {
             List<ReviewPass> facts = bySequence.getOrDefault(candidate.id(), List.of());
@@ -67,6 +67,47 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
                 task.completionCriteria());
         }).sorted(Comparator.comparing(DueReviewRoundVO::dueDate)).toList();
         return new DueReviewRoundListVO(items, items.size());
+    }
+
+    @Override
+    public Map<ReviewRoundKey, PlanningRoundFacts> planningFacts(Set<ReviewRoundKey> keys, LocalDate date) {
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> ids = keys.stream().map(ReviewRoundKey::sequenceId).collect(Collectors.toSet());
+        List<ReviewSequence> candidates = sequences.selectList(Wrappers.<ReviewSequence>query()
+            .apply("id IN (SELECT value FROM json_each({0}))", ids.toString()));
+        if (candidates.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<ReviewPass>> bySequence = activePasses(candidates);
+        Map<Long, ReviewTaskFacts> allFacts = tasks.reviewFacts(
+            candidates.stream().map(ReviewSequence::taskId).collect(Collectors.toSet()));
+        Map<ReviewRoundKey, PlanningRoundFacts> result = HashMap.newHashMap(keys.size());
+        for (ReviewSequence row : candidates) {
+            List<ReviewPass> facts = bySequence.getOrDefault(row.id(), List.of());
+            List<ReviewRoundStateVO> rounds = ReviewSequenceConverter.rounds(row, date, facts);
+            SchedulabilityVO schedulability = allFacts.get(row.taskId()).schedulability();
+            boolean active = row.status() == ReviewSequenceStatus.ACTIVE;
+            for (ReviewRoundStateVO round : rounds) {
+                ReviewRoundKey key = new ReviewRoundKey(row.id(), round.round());
+                if (keys.contains(key)) {
+                    LocalDate due = round.dueDate();
+                    ReviewRefVO ref = due == null ? null : new ReviewRefVO(Long.toString(row.id()), round.round(), due);
+                    boolean currentAndDue =
+                        active && due != null && !due.isAfter(date) && round.passBusinessDate() == null;
+                    result.put(key, new PlanningRoundFacts(ref, row.taskId(), currentAndDue, schedulability));
+                }
+            }
+        }
+        return result;
+    }
+
+    private Map<Long, List<ReviewPass>> activePasses(List<ReviewSequence> candidates) {
+        List<Long> ids = candidates.stream().map(ReviewSequence::id).toList();
+        return passes.selectList(Wrappers.<ReviewPass>query().isNull("revoked_at")
+            .apply("review_sequence_id IN (SELECT value FROM json_each({0}))", ids.toString())).stream()
+            .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
     }
 
     /**

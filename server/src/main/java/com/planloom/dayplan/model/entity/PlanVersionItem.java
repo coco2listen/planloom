@@ -17,6 +17,8 @@ public class PlanVersionItem {
     private String businessDate;
     private String kind;
     private Long taskId;
+    private Long reviewSequenceId;
+    private Integer reviewRound;
     private Long activityTagId;
     private Long startAt;
     private Long endAt;

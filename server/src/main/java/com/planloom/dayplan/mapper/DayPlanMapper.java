@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -36,7 +37,12 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review) {
+        public Item(long planItemId, long activityTagId, long startAt, long endAt,
+            String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+            this(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, null);
+        }
+
         public Item(long planItemId, long activityTagId, long startAt, long endAt, String lifeTitle, String aiReason) {
             this(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, PlanItemKind.LIFE, null);
         }
@@ -49,9 +55,10 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound) {
         public Item item() {
-            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId);
+            ReviewRoundKey review = reviewSequenceId == null ? null : new ReviewRoundKey(reviewSequenceId, reviewRound);
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review);
         }
     }
 
