@@ -196,8 +196,9 @@
     SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
   </select>
   <select id="hasPendingChange" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM pending_change
-      WHERE target_type = 'TASK' AND target_id = #{taskId} AND status = 'PENDING')
+    SELECT EXISTS(SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'
+      AND ((p.target_type = 'TASK' AND p.target_id = #{taskId})
+        OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = 'TASK:' || #{taskId})))
   </select>
   <select id="wasDeleted" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM deletion_record

@@ -4,8 +4,11 @@
   "dirtyLabel": "有未保存的修改",
   "focusAfterSave": true,
   "savedValue": "带回的草稿",
-  "blockedAction": true,
-  "blockedReason": "存在应保留的业务历史或关联引用",
+  "blockedAction": 0,
+  "blockedReason": [
+    "不能永久删除任务「阅读技术文档」",
+    "子任务 40"
+  ],
   "viewports": [
     {
       "size": {

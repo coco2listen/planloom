@@ -1,0 +1,258 @@
+package com.planloom.goal.service.impl;
+
+import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.DeletionBlockerVO;
+import com.planloom.common.exception.DeletionBlockerVO.Kind;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.common.exception.RefTargetType;
+import com.planloom.common.exception.VersionConflict;
+import com.planloom.common.model.dto.PreviewedActionDTO;
+import com.planloom.decision.model.enums.LinkTargetType;
+import com.planloom.decision.service.DecisionService;
+import com.planloom.decision.service.DecisionService.DeletedTarget;
+import com.planloom.goal.mapper.GoalDeletionMapper;
+import com.planloom.goal.mapper.GoalDeletionMapper.Acceptance;
+import com.planloom.goal.mapper.GoalDeletionMapper.Investment;
+import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.RouteDeletionMapper;
+import com.planloom.goal.mapper.RouteDeletionMapper.Condition;
+import com.planloom.goal.model.entity.Goal;
+import com.planloom.goal.model.entity.Milestone;
+import com.planloom.goal.model.entity.Phase;
+import com.planloom.goal.model.vo.GoalDeletionPreviewVO;
+import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
+import com.planloom.goal.service.GoalDeletionService;
+import com.planloom.goal.service.RouteDeletionResidue;
+import com.planloom.goal.service.RouteDeletionResidue.Matches;
+import com.planloom.pendingchange.service.PendingChangeDeletionService;
+import com.planloom.rule.service.RuleCoreService;
+import com.planloom.rule.service.RuleCoreService.GoalScopeChange;
+import com.planloom.settings.service.BusinessDayService;
+import com.planloom.snapshot.model.enums.SnapshotStaleCause;
+import com.planloom.snapshot.service.SnapshotStateService;
+import com.planloom.task.service.GoalTaskAttributionService;
+import com.planloom.task.service.GoalTaskAttributionService.AffectedTask;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import static com.planloom.goal.service.GoalChangeSupport.ref;
+
+/**
+ * 将目标结构、归属、规则、决策及相关历史作为一次永久删除处理。
+ *
+ * @author silas
+ * @since 2026-11-21
+ */
+@Service
+@RequiredArgsConstructor
+public class GoalDeletionServiceImpl implements GoalDeletionService {
+    private static final String OPERATION = "deleteGoal";
+    private static final String TYPE = "GOAL";
+    private final GoalMapper goals;
+    private final RouteDeletionMapper route;
+    private final GoalDeletionMapper facts;
+    private final GoalTaskAttributionService tasks;
+    private final RuleCoreService rules;
+    private final DecisionService decisions;
+    private final PendingChangeDeletionService pending;
+    private final RouteDeletionResidue residue;
+    private final AuditService audit;
+    private final SnapshotStateService snapshots;
+    private final BusinessDayService days;
+    private final Clock clock;
+
+    @Override
+    public List<BlockReason> restrictions(long id) {
+        List<Long> phases = goals.phases(id).stream().map(Phase::id).toList();
+        List<Long> milestones = goals.milestones(id).stream().map(Milestone::id).toList();
+        List<BlockReason> restrictions = new ArrayList<>();
+        if (facts.hasInvestmentOrCorrection(id) || !facts.completions(id).isEmpty()
+            || !route.proved(phases.toString(), milestones.toString()).isEmpty()
+            || !route.accepted(phases.toString(), milestones.toString()).isEmpty()) {
+            restrictions.add(BlockReason.HAS_BUSINESS_HISTORY);
+        }
+        if (pending.referencesAny(id, phases, milestones)) {
+            restrictions.add(BlockReason.HAS_PENDING_CHANGE);
+        }
+        return restrictions;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public GoalDeletionPreviewVO preview(long id) {
+        return inspect(require(id, false)).preview();
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public Replay<Void> delete(long id, PreviewedActionDTO input, String key) {
+        Replay<Void> replay = audit.replay(key, OPERATION, false, input, id, ignored -> null);
+        if (replay != null) {
+            return replay;
+        }
+        Goal goal = require(id, true);
+        if (goal.version() != input.baseVersion()) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "目标版本已更新",
+                problem -> problem.setVersionConflict(
+                    new VersionConflict(goal.version(), VersionConflict.OperationEnum.DELETE, List.of())));
+        }
+        Impact impact = inspect(goal);
+        GoalDeletionPreviewVO preview = impact.preview();
+        if (!preview.previewBasis().equals(input.previewBasis())) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "删除影响已变化，请重新预览");
+        }
+        if (!preview.deletable()) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.DELETION_BLOCKED, "引用或业务历史阻止永久删除",
+                problem -> problem.setDeletionBlockers(preview.blockers()));
+        }
+
+        Instant now = clock.instant();
+        long operation = audit.operation(OPERATION, false, now);
+        tasks.detach(id, operation, now);
+        rules.unlinkDeletedGoal(id, operation, now);
+        pending.removeTerminal(impact.terminal(), operation, now);
+        decisions.unlinkDeletedTargets(impact.decisionTargets(), operation, now);
+        route.deleteConditions(impact.conditions().toString());
+        impact.conditions()
+            .forEach(condition -> audit.recordDeletion(operation, "OUTCOME_CONDITION", condition, null, now));
+        goals.precedences(id).forEach(goals::deletePrecedence);
+        impact.milestones()
+            .forEach(milestone -> removeRouteTarget(LinkTargetType.MILESTONE, milestone, id, operation, now));
+        impact.phases().forEach(phase -> removeRouteTarget(LinkTargetType.PHASE, phase, id, operation, now));
+        goals.deleteById(id);
+        audit.recordDeletion(operation, TYPE, id, null, now);
+        audit.record(key, OPERATION, false, input, id, 200, TYPE, id, operation, now);
+        snapshots.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
+        return new Replay<>(200, null, true);
+    }
+
+    private void removeRouteTarget(LinkTargetType type, long target, long goal, long operation, Instant now) {
+        if (type == LinkTargetType.PHASE) {
+            route.deletePhase(target);
+        } else {
+            route.deleteMilestone(target);
+        }
+        audit.recordDeletion(operation, type.name(), target, goal, now);
+    }
+
+    private Impact inspect(Goal goal) {
+        long id = goal.id();
+        List<Phase> phases = goals.phases(id);
+        List<Milestone> milestones = goals.milestones(id);
+        List<Long> phaseIds = phases.stream().map(Phase::id).toList();
+        List<Long> milestoneIds = milestones.stream().map(Milestone::id).toList();
+        List<Condition> conditions = facts.conditions(phaseIds.toString(), milestoneIds.toString());
+        List<Long> conditionIds = conditions.stream().map(Condition::id).toList();
+        List<Long> pendingIds = relatedProposals(id, phaseIds, milestoneIds, false);
+        List<Long> terminal = relatedProposals(id, phaseIds, milestoneIds, true);
+        Blockers blockers = blockers(goal, conditionIds, phaseIds, milestoneIds, pendingIds);
+        List<AffectedTask> affectedTasks = tasks.affected(id);
+        List<GoalScopeChange> affectedRules = rules.affectedByGoalDeletion(id);
+        Matches mentions =
+            residue.find(RefTargetType.GOAL, id, goal.name(), conditionIds, terminal, phaseIds, milestoneIds);
+        List<DeletedTarget> decisionTargets = Stream.concat(Stream.of(new DeletedTarget(LinkTargetType.GOAL, id)),
+            Stream.concat(phaseIds.stream().map(phase -> new DeletedTarget(LinkTargetType.PHASE, phase)),
+                milestoneIds.stream().map(milestone -> new DeletedTarget(LinkTargetType.MILESTONE, milestone))))
+            .toList();
+        List<List<Long>> decisionReferences = decisionTargets.stream()
+            .map(target -> decisions.linkedDecisions(target.type(), target.id())).toList();
+        String basis = audit.previewBasis(OPERATION, List.of(goal.id(), goal.version(), phases, milestones, conditions,
+            goals.precedences(id), pendingIds, terminal, blockers, affectedTasks, tasks.periodsForGoal(id),
+            affectedRules,
+            decisionReferences,
+            mentions.facts()));
+        GoalDeletionPreviewVO preview = new GoalDeletionPreviewVO(basis, blockers.items().isEmpty(), blockers.items(),
+            phases.stream().map(row -> ref(RefTargetType.PHASE, row.id(), row.name())).toList(),
+            milestones.stream().map(row -> ref(RefTargetType.MILESTONE, row.id(), row.name())).toList(),
+            conditions.size(), taskRefs(affectedTasks, true), taskRefs(affectedTasks, false),
+            affectedRules.stream().filter(change -> change.remaining().goalIds().isEmpty())
+                .map(GoalScopeChange::ref).toList(),
+            mentions.notice());
+        return new Impact(preview, phaseIds, milestoneIds, conditionIds, terminal, Set.copyOf(decisionTargets));
+    }
+
+    private Blockers blockers(Goal goal, List<Long> conditions, List<Long> phases, List<Long> milestones,
+        List<Long> pendingIds) {
+        List<Investment> investment = facts.investments(goal.id());
+        List<Long> corrections = facts.corrections(goal.id());
+        List<Long> proofs = facts.proofs(conditions.toString());
+        List<Acceptance> completion = facts.completions(goal.id());
+        List<Acceptance> switches = facts.acceptances("PHASE", phases.toString());
+        List<Acceptance> achievements = facts.acceptances("MILESTONE", milestones.toString());
+        List<DeletionBlockerVO> items = new ArrayList<>();
+        if (!investment.isEmpty()) {
+            List<Long> seconds = investment.stream().map(Investment::seconds).filter(Objects::nonNull).toList();
+            Long total = seconds.isEmpty() ? null : Long.valueOf(seconds.stream().mapToLong(Long::longValue).sum());
+            items.add(new DeletionBlockerVO(Kind.EXECUTION_INVESTMENT, investment.size(), total,
+                investment.stream().map(Investment::businessDate).distinct().sorted().toList(), List.of()));
+        }
+        addCount(items, Kind.ATTRIBUTION_CORRECTIONS, corrections.size());
+        addHistory(items, Kind.COMPLETION_HISTORY, completion);
+        addCount(items, Kind.OUTCOME_EVIDENCE, proofs.size());
+        addHistory(items, Kind.PHASE_SWITCH_HISTORY, switches);
+        addHistory(items, Kind.ACHIEVEMENT_HISTORY, achievements);
+        addCount(items, Kind.PENDING_CHANGES, pendingIds.size());
+        return new Blockers(items, investment, corrections, proofs, completion, switches, achievements);
+    }
+
+    private void addHistory(List<DeletionBlockerVO> items, Kind kind, List<Acceptance> history) {
+        if (!history.isEmpty()) {
+            items.add(new DeletionBlockerVO(kind, history.size(), null,
+                history.stream().map(event -> days.currentDate(Instant.ofEpochMilli(event.occurredAt())))
+                    .distinct().sorted().toList(),
+                List.of()));
+        }
+    }
+
+    private static void addCount(List<DeletionBlockerVO> items, Kind kind, int count) {
+        if (count > 0) {
+            items.add(new DeletionBlockerVO(kind, count, null, List.of(), List.of()));
+        }
+    }
+
+    private List<Long> relatedProposals(long id, List<Long> phases, List<Long> milestones, boolean terminal) {
+        return Stream.concat(proposals(TYPE, id, terminal), Stream.concat(
+            phases.stream().flatMap(phase -> proposals("PHASE", phase, terminal)),
+            milestones.stream().flatMap(milestone -> proposals("MILESTONE", milestone, terminal))))
+            .distinct().toList();
+    }
+
+    private Stream<Long> proposals(String type, long id, boolean terminal) {
+        return (terminal ? pending.terminal(type, id) : pending.references(type, id)).stream();
+    }
+
+    private static List<PreviewRefVO> taskRefs(List<AffectedTask> tasks, boolean independent) {
+        return tasks.stream().filter(task -> (task.links().size() == 1) == independent)
+            .map(task -> ref(RefTargetType.TASK, task.id(), task.name())).toList();
+    }
+
+    private Goal require(long id, boolean writing) {
+        Goal goal = goals.selectById(id);
+        if (goal != null) {
+            return goal;
+        }
+        if (writing && audit.deleted(TYPE, id)) {
+            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该目标已永久删除");
+        }
+        throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
+    }
+
+    private record Impact(GoalDeletionPreviewVO preview, List<Long> phases, List<Long> milestones,
+        List<Long> conditions, List<Long> terminal, Set<DeletedTarget> decisionTargets) {
+    }
+
+    private record Blockers(List<DeletionBlockerVO> items, List<Investment> investments, List<Long> corrections,
+        List<Long> evidence, List<Acceptance> completion, List<Acceptance> switches, List<Acceptance> achievements) {
+    }
+}

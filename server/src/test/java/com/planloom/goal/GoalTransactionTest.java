@@ -74,6 +74,12 @@ class GoalTransactionTest {
     private static final String SETUP = "/api/setup";
     /** 目标 API 端点。 */
     private static final String GOALS = "/api/goals";
+    /** 规则列表端点。 */
+    private static final String RULES = "/api/rules";
+    /** 规则列表包含停用状态的查询参数。 */
+    private static final String INCLUDE_DISABLED = "includeDisabled";
+    /** 列表响应中的条目字段。 */
+    private static final String ITEMS = "items";
 
     /** 初始化轮询超时。 */
     private static final int SETUP_TIMEOUT_SECONDS = 10;
@@ -133,7 +139,7 @@ class GoalTransactionTest {
             .path("goal").path("goal").path("goalId").asString();
         List<String> observed = new ArrayList<>();
         for (int index = 1; index <= ROUTE_SIZE; index++) {
-            send(write(post("/api/rules"), "observe-rule-" + index, """
+            send(write(post(RULES), "observe-rule-" + index, """
                 {
                   "body":"规则读取 %s","goalIds":["%s"],"dateFrom":"2026-11-18","dateTo":"2026-11-30"
                 }
@@ -141,12 +147,12 @@ class GoalTransactionTest {
             if (index == 1 || index == ROUTE_SIZE) {
                 Set<String> mode = new LinkedHashSet<>();
                 Sample<MvcResult> sample = sql.measure(
-                    () -> send(get("/api/rules").param("date", "2026-11-20").param("goalIds", goal)
+                    () -> send(get(RULES).param("date", "2026-11-20").param("goalIds", goal)
                         .header("Authorization", "Bearer " + bearer)),
                     statement -> statement.startsWith("select") || statement.startsWith("with"),
                     row -> mode.add(mode(row)));
                 observed.add("HTTP " + sample.response().getResponse().getStatus() + "，"
-                    + data(sample.response()).path("items").size() + " 条，查询 " + sample.statements()
+                    + data(sample.response()).path(ITEMS).size() + " 条，查询 " + sample.statements()
                     + "，连接 " + sample.connections() + "，" + mode);
             }
         }
@@ -223,8 +229,8 @@ class GoalTransactionTest {
             "下一请求 " + nextDay,
             concurrent) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
-                短路线 阶段 2／里程碑 1，查询 34，连接 1，[DEFERRED/false/true]，还有 1 天
-                长路线 阶段 24／里程碑 24，查询 36，连接 1，[DEFERRED/false/true]，还有 1 天
+                短路线 阶段 2／里程碑 1，查询 37，连接 1，[DEFERRED/false/true]，还有 1 天
+                长路线 阶段 24／里程碑 24，查询 39，连接 1，[DEFERRED/false/true]，还有 1 天
                 下一请求 DUE_TODAY
                 并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
                 """);
@@ -387,9 +393,9 @@ class GoalTransactionTest {
         assertThat(String.join("\n",
             "锁交错 " + collisions.get() + "，创建 " + winner.getResponse().getStatus() + "，冲突 " + code(loser),
             "取代故障 " + failed.getResponse().getStatus() + "，仍是一条 " + unchanged.path("total").asInt() + "/"
-                + unchanged.path("items").path(0).path("pendingChangeId").asString().equals(chosen),
+                + unchanged.path(ITEMS).path(0).path("pendingChangeId").asString().equals(chosen),
             "原键重试 " + replaced.getResponse().getStatus() + "，旧 " + original.path("status").asString()
-                + "，新 " + current.path("total").asInt() + "/" + current.path("items").path(0)
+                + "，新 " + current.path("total").asInt() + "/" + current.path(ITEMS).path(0)
                     .path("pendingChangeId").asString().equals(replacementId))
             + "\n").isEqualTo("""
                 锁交错 1，创建 202，冲突 PENDING_CHANGE_EXISTS
@@ -557,6 +563,109 @@ class GoalTransactionTest {
                 重试 200 [0, 0, 0, 0, 2, 1]，连接 1，事务 [IMMEDIATE/false/false]
                 目标历史 DELETE_PHASE PERMANENT null true
                 """);
+    }
+
+    @Test
+    void permanentGoalDeletionRollsBackTaskAndRuleChangesWhenStaleMarkFails() throws Exception {
+        String goalId = data(send(create("rollback-delete-goal", "{\"name\":\"跨模块删除回滚\"}")))
+            .path("goal").path("goal").path("goalId").asString();
+        String taskId = data(send(write(post("/api/tasks"), "rollback-delete-task", """
+            {"name":"回滚后仍归属","attributions":[{"goalId":"%s"}]}
+            """.formatted(goalId)))).path("taskId").asString();
+        String ruleId = data(send(write(post(RULES), "rollback-delete-rule", """
+            {"body":"回滚后仍生效","goalIds":["%s"],"dateFrom":"2026-11-18","dateTo":"2026-11-30"}
+            """.formatted(goalId)))).path("rule").path("ruleId").asString();
+        String path = GOALS + "/" + goalId;
+        String basis = data(send(webPost(path + "/deletion-preview", "rollback-deletion-preview")))
+            .path("previewBasis").asString();
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
+            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-deletion")
+            .param("baseVersion", "0").param("previewBasis", basis);
+        sqlite("""
+            CREATE TRIGGER abort_goal_stale_mark BEFORE UPDATE OF invalidation_seq ON snapshot_state
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_GOAL_FAILURE'); END
+            """);
+        MvcResult failed;
+        try {
+            failed = send(removal);
+        } finally {
+            sqlite("DROP TRIGGER abort_goal_stale_mark");
+        }
+        JsonNode rolledBack = data(send(get(path)));
+        JsonNode taskBefore = data(send(get("/api/tasks/" + taskId)));
+        JsonNode ruleBefore = ruleById(ruleId);
+        MvcResult applied = send(removal);
+        JsonNode taskAfter = data(send(get("/api/tasks/" + taskId)));
+        JsonNode ruleAfter = ruleById(ruleId);
+        assertThat(String.join("\n",
+            "故障 " + failed.getResponse().getStatus() + " " + code(failed),
+            "回滚 " + rolledBack.path("goal").path("name").asString() + " "
+                + taskBefore.path("task").path("version").asInt() + " " + ruleBefore.path("status").asString(),
+            "同键重试 " + applied.getResponse().getStatus() + " "
+                + taskAfter.path("task").path("version").asInt() + " " + ruleAfter.path("status").asString())
+            + "\n").isEqualTo("""
+                故障 500 INTERNAL_ERROR
+                回滚 跨模块删除回滚 0 ACTIVE
+                同键重试 200 1 DISABLED
+                """);
+    }
+
+    @Test
+    void permanentTaskDeletionRollsBackItsDecisionLinkWhenStaleMarkFails() throws Exception {
+        String taskId = data(send(write(post("/api/tasks"), "rollback-direct-task", """
+            {"name":"删除回滚的任务"}
+            """))).path("taskId").asString();
+        send(write(post("/api/decisions"), "rollback-direct-task-decision", """
+            {"question":"保留任务关联","conclusion":"先确认删除","status":"CONFIRMED",
+                "links":[{"targetType":"TASK","targetId":"%s"}]}
+            """.formatted(taskId)));
+        String path = "/api/tasks/" + taskId;
+        String basis = data(send(webPost(path + "/deletion-preview", "rollback-direct-task-preview")))
+            .path("previewBasis").asString();
+        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
+            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-direct-task-delete")
+            .param("baseVersion", "0").param("previewBasis", basis);
+        sqlite("""
+            CREATE TRIGGER abort_task_stale_mark BEFORE UPDATE OF invalidation_seq ON snapshot_state
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_TASK_FAILURE'); END
+            """);
+        MvcResult failed;
+        try {
+            failed = send(removal);
+        } finally {
+            sqlite("DROP TRIGGER abort_task_stale_mark");
+        }
+        MvcResult before = send(get(path));
+        int linksBefore = taskDecisions(taskId);
+        MvcResult applied = send(removal);
+        MvcResult after = send(get(path));
+        int linksAfter = taskDecisions(taskId);
+        assertThat(String.join("\n",
+            "故障 " + failed.getResponse().getStatus() + " " + code(failed),
+            "回滚 " + before.getResponse().getStatus() + "，决策关联 " + linksBefore,
+            "同键重试 " + applied.getResponse().getStatus() + "，读回 " + after.getResponse().getStatus()
+                + "，决策关联 " + linksAfter)
+            + "\n").isEqualTo("""
+                故障 500 INTERNAL_ERROR
+                回滚 200，决策关联 1
+                同键重试 200，读回 404，决策关联 0
+                """);
+    }
+
+    private int taskDecisions(String taskId) throws Exception {
+        return data(send(get("/api/decisions").param("targetType", "TASK").param("targetId", taskId)))
+            .path(ITEMS).size();
+    }
+
+    private JsonNode ruleById(String ruleId) throws Exception {
+        for (JsonNode rule : data(send(get(RULES).param(INCLUDE_DISABLED, Boolean.toString(true)))).path(ITEMS)) {
+            if (ruleId.equals(rule.path("ruleId").asString())) {
+                return rule;
+            }
+        }
+        throw new IllegalStateException("规则未返回：" + ruleId);
     }
 
     private String deletionFacts(long goal, long phase, long condition) throws SQLException {

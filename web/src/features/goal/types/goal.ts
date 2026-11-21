@@ -128,6 +128,7 @@ export interface GoalHeader {
   statusChangedAt: string | null;
   version: number;
   allowedActions: string[];
+  blockedActions?: { action: string; reason: string }[];
   name: string;
   status: GoalStatus;
   priority: Priority;
