@@ -3,6 +3,8 @@ package com.planloom.dayplan.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
+import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -28,25 +30,28 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     }
 
     /**
-     * 用于组装草稿和计划版本的生活计划项快照。
+     * 用于组装草稿和计划版本的计划项快照。
      *
      * @author silas
      * @since 2026-11-20
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+        public Item(long planItemId, long activityTagId, long startAt, long endAt, String lifeTitle, String aiReason) {
+            this(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, PlanItemKind.LIFE, null);
+        }
     }
 
     /**
-     * 归属到指定草稿修订的生活计划项快照。
+     * 归属到指定草稿修订的计划项快照。
      *
      * @author silas
      * @since 2026-11-20
      */
     public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
         public Item item() {
-            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason);
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId);
         }
     }
 
@@ -68,6 +73,17 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public default DayPlan plan(String date) {
         return selectOne(Wrappers.<DayPlan>query().eq("business_date", date));
     }
+
+    /**
+     * 从正式计划当前快照读取执行所需的计划项信息。
+     *
+     * @param id 稳定计划项标识
+     * @param dayPlanId 正式计划标识
+     * @param versionNo 当前正式版本号
+     * @return 当前计划项，不存在时为 {@code null}
+     */
+    public CurrentItem currentExecutionItem(@Param("id") long id, @Param("dayPlanId") long dayPlanId,
+        @Param("versionNo") int versionNo);
 
     /**
      * 批量读取草稿修订及操作来源。
@@ -103,6 +119,33 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);
 
     /**
+     * 写入 AI 未排入的任务和原因。
+     *
+     * @param revision 对应的 AI 修订
+     * @param taskId 已验证的任务标识
+     * @param reason 未安排的原因
+     */
+    public void insertUnscheduled(@Param("revision") long revision, @Param("taskId") long taskId,
+        @Param("reason") String reason);
+
+    /**
+     * 批量读取 AI 修订中的未安排任务。
+     *
+     * @param revisions 修订标识列表
+     * @return 按修订和任务排序的安排信息
+     */
+    public List<UnscheduledRow> unscheduled(@Param("revisions") Set<Long> revisions);
+
+    /**
+     * 草稿修订中未安排任务的当前显示名称及其 AI 原因。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record UnscheduledRow(long revisionId, String taskId, String name, String reason) {
+    }
+
+    /**
      * 查询草稿所有修订中曾出现的计划项。
      *
      * @param draft 草稿标识
@@ -116,7 +159,7 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @author silas
      * @since 2026-11-20
      */
-    public record ItemTitle(long id, String title) {
+    public record ItemTitle(long id, String title, Long taskId) {
     }
 
     /**
@@ -126,6 +169,14 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 有正式计划版本记录的计划项及历史标题
      */
     public List<ItemTitle> historicalTitles(@Param("ids") Set<Long> ids);
+
+    /**
+     * 按稳定计划项标识查询其最后一次出现的正式计划快照中的任务。
+     *
+     * @param id 稳定计划项标识
+     * @return 正式计划项关联的任务，没有关联时为 {@code null}
+     */
+    public Long historicalTaskId(long id);
 
     /**
      * 查找该草稿最近的 Web 拒绝操作。

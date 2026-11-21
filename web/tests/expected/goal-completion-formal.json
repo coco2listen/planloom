@@ -1,0 +1,42 @@
+[
+  {
+    "variant": "默认",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "variant": "默认",
+    "width": 1366,
+    "withinTolerance": true
+  },
+  {
+    "variant": "补充A_目标完成确认",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "variant": "补充A_目标完成确认",
+    "width": 1366,
+    "withinTolerance": true
+  },
+  {
+    "variant": "补充A_待办任务展开",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "variant": "补充A_待办任务展开",
+    "width": 1366,
+    "withinTolerance": true
+  },
+  {
+    "variant": "已完成与撤销入口",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "variant": "已完成与撤销入口",
+    "width": 1366,
+    "withinTolerance": true
+  }
+]

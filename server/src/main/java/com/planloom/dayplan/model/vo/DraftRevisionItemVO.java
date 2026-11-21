@@ -20,5 +20,6 @@ public record DraftRevisionItemVO(
     @NotNull @Valid PlanItemKind kind,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
     @NotNull @Valid TimeRange timeRange,
-    @NotNull String title) {
+    @NotNull String title,
+    @Valid TaskRefVO task) {
 }

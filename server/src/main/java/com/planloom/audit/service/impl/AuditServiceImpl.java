@@ -1,7 +1,10 @@
 package com.planloom.audit.service.impl;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.mapper.AuditMapper;
+import com.planloom.audit.mapper.DeletionRecordMapper;
+import com.planloom.audit.model.entity.DeletionRecord;
 import com.planloom.audit.mapper.FieldRevisionMapper;
 import com.planloom.audit.mapper.IdempotencyRecordMapper;
 import com.planloom.audit.mapper.OperationRecordMapper;
@@ -24,6 +27,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -39,10 +44,14 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
+    /** 以提议为资源的写入可能因永久删除其主目标而无法读回。 */
+    private static final String PENDING_CHANGE = "PENDING_CHANGE";
+
     private final AuditMapper mapper;
     private final OperationRecordMapper operations;
     private final IdempotencyRecordMapper requests;
     private final FieldRevisionMapper revisions;
+    private final DeletionRecordMapper deletions;
     private final IdentifierGenerator identifiers;
     private final ObjectMapper json;
 
@@ -65,6 +74,9 @@ public class AuditServiceImpl implements AuditService {
             || !saved.getRequestFingerprint().equals(fingerprint(operationId, request, scope))) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.IDEMPOTENCY_KEY_REUSED,
                 "该幂等键已用于其他请求");
+        }
+        if (PENDING_CHANGE.equals(saved.getResourceType()) && deleted(PENDING_CHANGE, saved.getResourceId())) {
+            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");
         }
         ReplayRecord resource = new ReplayRecord(
             saved.getResourceType(),
@@ -102,6 +114,13 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
+    public Optional<OperationRevision> operationRevision(long operation, String type, String field) {
+        return Optional.ofNullable(revisions.selectOne(Wrappers.<FieldRevision>query()
+            .eq("operation_id", operation).eq("entity_type", type).eq("field_name", field)))
+            .map(row -> new OperationRevision(row.getEntityId(), row.getEntityVersion(), row.getNewValue()));
+    }
+
+    @Override
     public Optional<LastChange> source(String entityType, long id, String field, long baseVersion) {
         return Optional.ofNullable(mapper.source(entityType, id, field, baseVersion)).map(AuditServiceImpl::change);
     }
@@ -127,6 +146,28 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public String previewBasis(String operationId, Object facts) {
         return "pv1:" + fingerprint(operationId, facts, null);
+    }
+
+    @Override
+    public void recordDeletion(long operation, String type, long id, Long goalId, Instant now) {
+        revisions.delete(Wrappers.<FieldRevision>query().eq("entity_type", type).eq("entity_id", id));
+        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, operation,
+            now.toEpochMilli(), goalId == null ? null : "GOAL", goalId));
+    }
+
+    @Override
+    public boolean deleted(String type, long id) {
+        return deletions.exists(Wrappers.<DeletionRecord>query()
+            .eq("entity_type", type).eq("entity_id", id).isNull("field_name"));
+    }
+
+    @Override
+    public Set<String> previousNames(String type, long id) {
+        return revisions.selectList(Wrappers.<FieldRevision>query()
+            .eq("entity_type", type).eq("entity_id", id).eq("field_name", "name")).stream()
+            .flatMap(row -> Stream.of(row.getOldValue(), row.getNewValue()))
+            .filter(Objects::nonNull).map(value -> json.readValue(value, String.class))
+            .filter(name -> name != null && !name.isBlank()).collect(Collectors.toSet());
     }
 
     private String serialize(Object value) {

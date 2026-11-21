@@ -91,6 +91,25 @@ public interface AuditService {
         String field, Object before, Object after);
 
     /**
+     * 从已提交的操作读取指定实体类型和字段的唯一修订。
+     *
+     * @param operation 操作标识
+     * @param type 实体类型
+     * @param field 字段名称
+     * @return 操作留下的字段修订
+     */
+    public Optional<OperationRevision> operationRevision(long operation, String type, String field);
+
+    /**
+     * 支持幂等重放的历史修订。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record OperationRevision(long entityId, long entityVersion, String newValue) {
+    }
+
+    /**
      * 读取某个字段在基准版本之后最近一次修订的来源。
      *
      * @param entityType 实体类型
@@ -125,4 +144,34 @@ public interface AuditService {
      * @return 带版本前缀的预览依据
      */
     public String previewBasis(String operationId, Object facts);
+
+    /**
+     * 清除被删对象自身的修订并留下无内容元数据。
+     *
+     * @param operation 操作标识
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param goalId 所属目标，若无所属目标则为空
+     * @param now 当前时刻
+     */
+    public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
+
+    /**
+     * 判断记录是否已永久删除。
+     *
+     * @param type 资源类型
+     * @param id 资源标识
+     * @return 是否有实体删除记录
+     */
+    public boolean deleted(String type, long id);
+
+    /**
+     * 读取对象曾以其名义保存的名称。
+     *
+     * @param type 对象类型
+     * @param id 对象标识
+     * @return 对象历史名称
+     */
+    public Set<String> previousNames(String type, long id);
+
 }

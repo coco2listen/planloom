@@ -6,7 +6,9 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
+import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
+import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivitySegmentDTO;
 import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
@@ -15,8 +17,11 @@ import com.planloom.execution.model.dto.StopTimerDTO;
 import com.planloom.execution.model.dto.UpdateExecutionSegmentDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
+import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
+import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
@@ -225,6 +230,22 @@ public class ExecutionController {
         @Valid @RequestBody UpdateExecutionStatusDTO request) {
 
         return Result.success(planItemExecution.updateStatus(id(planItemId), key, request));
+    }
+
+    /**
+     * @param planItemId 正式计划项标识
+     * @param key 幂等键
+     * @param request 执行和任务版本、计时及预览依据
+     * @return 正式计划项与任务完成确认结果
+     */
+    @Operation(summary = "标为已完成并同时确认任务完成")
+    @PostMapping("/plan-items/{planItemId}/execution/complete-with-task")
+    public Result<PlanItemTaskCompletionVO> completePlanItemWithTask(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CompletePlanItemWithTaskDTO request) {
+
+        return Result.success(planItemExecution.completeWithTask(id(planItemId), key, request));
     }
 
     /**
@@ -442,6 +463,75 @@ public class ExecutionController {
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setSegmentVoided(id(segmentId), key, request, false));
+    }
+
+    /**
+     * 添加快捷反馈，并按确认时的版本替换互斥反馈。
+     *
+     * @param planItemId 计划项标识
+     * @param key 幂等键
+     * @param request 反馈内容及替换依据
+     * @return 新建的快捷反馈
+     */
+    @Operation(summary = "添加快捷反馈")
+    @PostMapping("/plan-items/{planItemId}/quick-feedback")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Result<QuickFeedbackVO> createQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreateQuickFeedbackDTO request) {
+        return Result.success(execution.createQuickFeedback(id(planItemId), key, request));
+    }
+
+    /**
+     * 修改反馈的附加信息。
+     *
+     * @param feedbackId 反馈标识
+     * @param key 幂等键
+     * @param request 基准版本及修改字段
+     * @return 修改后的快捷反馈
+     */
+    @Operation(summary = "修改快捷反馈附加信息")
+    @PatchMapping("/quick-feedback/{quickFeedbackId}")
+    public Result<QuickFeedbackVO> updateQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateQuickFeedbackDTO request) {
+        return Result.success(execution.updateQuickFeedback(id(feedbackId), key, request));
+    }
+
+    /**
+     * 作废快捷反馈。
+     *
+     * @param feedbackId 反馈标识
+     * @param key 幂等键
+     * @param request 基准版本
+     * @return 已作废的快捷反馈
+     */
+    @Operation(summary = "作废快捷反馈")
+    @PostMapping("/quick-feedback/{quickFeedbackId}/void")
+    public Result<QuickFeedbackVO> voidQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, true));
+    }
+
+    /**
+     * 恢复快捷反馈。
+     *
+     * @param feedbackId 反馈标识
+     * @param key 幂等键
+     * @param request 基准版本
+     * @return 恢复后的快捷反馈
+     */
+    @Operation(summary = "恢复快捷反馈")
+    @PostMapping("/quick-feedback/{quickFeedbackId}/restore")
+    public Result<QuickFeedbackVO> restoreQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+        return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, false));
     }
 
     private static long id(String value) {

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.pendingchange.mapper.PendingChangeMapper">
+  <sql id="columns">
+    id, target_type, target_id, change_type, payload, preview, bound_versions, ai_note, status,
+    invalid_reason, reject_reason, supersedes_id, proposed_operation_id, resolved_operation_id, resolved_at, created_at
+  </sql>
+  <insert id="insert">
+    INSERT INTO pending_change (<include refid="columns"/>) VALUES (
+      #{id}, #{targetType}, #{targetId}, #{changeType}, #{payload}, #{preview}, #{boundVersions}, #{aiNote}, #{status},
+      #{invalidReason}, #{rejectReason}, #{supersedesId}, #{proposedOperationId}, #{resolvedOperationId},
+      #{resolvedAt}, #{createdAt})
+  </insert>
+  <select id="find" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change WHERE id = #{id}
+  </select>
+  <select id="pending" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    WHERE target_type = #{type} AND target_id = #{id} AND status = 'PENDING'
+  </select>
+  <update id="resolve">
+    UPDATE pending_change SET target_id = #{targetId}, status = #{status},
+      invalid_reason = CASE WHEN #{status} = 'INVALIDATED' THEN #{reason} END,
+      reject_reason = CASE WHEN #{status} = 'REJECTED' THEN #{reason} END,
+      resolved_operation_id = #{operation}, resolved_at = #{time}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
+  <sql id="goalScope">
+    ((target_type = 'GOAL' AND target_id = #{${goalId}})
+      OR (target_type = 'MILESTONE' AND target_id IN (SELECT value FROM json_each(#{milestoneIds}))))
+  </sql>
+  <sql id="filters">
+    WHERE status IN
+    <foreach collection="filter.statuses" item="status" open="(" close=")" separator=",">#{status}</foreach>
+    <if test="filter.type != null">AND target_type = #{filter.type} AND target_id = #{filter.id}</if>
+    <if test="filter.goalId != null">
+      AND <include refid="goalScope"><property name="goalId" value="filter.goalId"/></include>
+    </if>
+  </sql>
+  <select id="page" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    <include refid="filters"/>
+    <if test="beforeTime != null">AND (created_at, id) &lt; (#{beforeTime}, #{beforeId})</if>
+    ORDER BY created_at DESC, id DESC LIMIT #{limit}
+  </select>
+  <select id="total" resultType="long">
+    SELECT count(*) FROM pending_change <include refid="filters"/>
+  </select>
+  <select id="forGoal" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    WHERE status = 'PENDING' AND <include refid="goalScope"><property name="goalId" value="goalId"/></include>
+    ORDER BY created_at DESC, id DESC
+  </select>
+  <select id="forRules" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    WHERE status = 'PENDING' AND target_type = 'RULE'
+    ORDER BY created_at DESC, id DESC
+  </select>
+  <select id="counts" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Counts">
+    SELECT count(*) FILTER (WHERE target_type IN ('GOAL', 'MILESTONE')),
+      count(*) FILTER (WHERE target_type = 'TASK'), count(*) FILTER (WHERE target_type = 'RULE')
+    FROM pending_change WHERE status = 'PENDING'
+  </select>
+  <select id="superseding" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Superseding">
+    SELECT supersedes_id, min(id) FROM pending_change
+    WHERE supersedes_id IN (SELECT value FROM json_each(#{ids}))
+    GROUP BY supersedes_id
+  </select>
+  <select id="appliedOperations" resultType="long">
+    SELECT DISTINCT resolved_operation_id FROM pending_change
+    WHERE status = 'APPLIED' AND resolved_operation_id IN (SELECT value FROM json_each(#{ids}))
+  </select>
+    <select id="terminalTarget" resultType="long">
+        SELECT id FROM pending_change
+        WHERE target_type = #{type} AND target_id = #{id} AND status != 'PENDING'
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <delete id="deleteTerminal">
+        DELETE FROM pending_change WHERE id = #{id} AND status != 'PENDING'
+    </delete>
+
+    <!-- 整条模拟路线包含未参与本次编辑的阶段，仅检查直接编辑或实际后继影响中的引用。 -->
+    <sql id="routeReferences">
+        EXISTS (SELECT 1 FROM json_tree(p.preview, '$.routeChange') r
+          WHERE p.change_type = 'ROUTE_CHANGE' AND r.type = 'object'
+            AND (r.fullkey LIKE '$.routeChange.edits[%' OR r.fullkey LIKE '$.routeChange.successorImpacts[%')
+            AND (json_extract(r.value, '$.type') || ':' || json_extract(r.value, '$.id')) = ${objectKey})
+    </sql>
+
+    <select id="referencing" resultType="long">
+        SELECT p.id FROM pending_change p WHERE p.status = 'PENDING'
+          AND ((p.target_type = #{type} AND p.target_id = #{id})
+            OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = #{key})
+            OR <include refid="routeReferences"><property name="objectKey" value="#{key}"/></include>)
+        ORDER BY p.id
+    </select>
+
+    <select id="referencedKeys" resultType="string">
+        SELECT DISTINCT key.value FROM json_each(#{keys}) key WHERE EXISTS (
+          SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'
+            AND ((p.target_type || ':' || p.target_id) = key.value
+              OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = key.value)
+              OR <include refid="routeReferences"><property name="objectKey" value="key.value"/></include>)
+        )
+    </select>
+
+</mapper>

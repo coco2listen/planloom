@@ -1,7 +1,10 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, MoonStar, Settings2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CalendarClock, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
+import { useAppShell } from '../features/settings/api/app-shell';
+import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
 import { initializationLost } from '../lib/http';
 import { Brand } from '../components/common/Brand';
@@ -15,6 +18,39 @@ export function MainLayout() {
   const [lost, setLost] = useState(false);
   const setupRoute = pathname === '/setup';
   const initialized = health.data?.data.data.initialized;
+  const shell = useAppShell(Boolean(initialized && !setupRoute && !lost));
+  const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
+  const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
+  const ruleCount = shell.data?.pendingRuleChangeCount ?? 0;
+  const businessDate = shell.data?.currentBusinessDate;
+  const watchingAggregates = ['/goals', '/tasks', '/rules'].some(path => pathname === path || pathname.startsWith(path + '/'));
+  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && !lost), refetchInterval: 5000 });
+  const running = timer.data?.runningTimer;
+  const timerVersion = timer.isSuccess ? (running ? running.segmentId + ':' + running.version : null) : undefined;
+  const lastShell = useRef<{ businessDate: string; goalCount: number; taskCount: number; ruleCount: number } | undefined>(undefined);
+  const lastTimer = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!businessDate) return;
+    const previous = lastShell.current;
+    lastShell.current = { businessDate, goalCount, taskCount, ruleCount };
+    if (!previous) return;
+    const dayChanged = previous.businessDate !== businessDate;
+    if (dayChanged || previous.goalCount !== goalCount) void queryClient.invalidateQueries({ queryKey: ['goals'] });
+    if (dayChanged || previous.taskCount !== taskCount) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    if (dayChanged || previous.ruleCount !== ruleCount) void queryClient.invalidateQueries({ queryKey: ['rules'] });
+  }, [businessDate, goalCount, taskCount, ruleCount]);
+
+  useEffect(() => {
+    if (timerVersion === undefined) return;
+    const previous = lastTimer.current;
+    lastTimer.current = timerVersion;
+    if (previous !== undefined && previous !== timerVersion) {
+      void queryClient.invalidateQueries({ queryKey: ['goals'] });
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    }
+  }, [timerVersion]);
+
 
   useEffect(() => {
     const onLost = () => { if (admitted && !setupRoute) setLost(true); };
@@ -72,7 +108,10 @@ export function MainLayout() {
         <a className="brand-link" href="/day" aria-label="Planloom 首页"><Brand /></a>
         <nav aria-label="主导航">
           <a href="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</a>
+          <Link to="/goals" search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" />目标{goalCount > 0 && <span className="pending-change-nav-badge">{goalCount}</span>}</Link>
+          <Link to="/tasks" search={{}} activeOptions={{ exact: false }}><ListTodo size={16} aria-hidden="true" />任务{taskCount > 0 && <span className="pending-change-nav-badge">{taskCount}</span>}</Link>
           <Link to="/schedule" search={{}}><MoonStar size={16} aria-hidden="true" />作息</Link>
+          <Link to="/rules"><Workflow size={16} aria-hidden="true" />规则与决策{ruleCount > 0 && <span className="pending-change-nav-badge">{ruleCount}</span>}</Link>
         </nav>
         <div className="topbar-actions">
           <button className="connection" onClick={refresh} aria-label={connection + '，刷新状态'}>

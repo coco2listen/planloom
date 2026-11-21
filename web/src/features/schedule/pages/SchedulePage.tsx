@@ -1,4 +1,4 @@
-import { CircleCheck, Ellipsis } from 'lucide-react';
+import { CircleCheck, CircleX, Clock, Ellipsis, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
@@ -7,7 +7,7 @@ import {
   schedulePageQueryKey, scheduleVersionsQueryKey, updateScheduleSettings,
   useGetSchedulePage, useGetScheduleVersion, useListScheduleVersions,
 } from '../api/schedule';
-import type { ActivityTagVO, EffectiveScheduleDayVO, ScheduleExceptionSummaryVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../types/schedule';
+import type { ActivityTagVO, EffectiveScheduleDayVO, ScheduleExceptionSummaryVO, ScheduleSettingsVO, UpdateScheduleSettingsDTO, WeekTemplateVO } from '../types/schedule';
 import { queryClient } from '../../../app/providers';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Dialog } from '../../../components/common/Dialog';
@@ -17,6 +17,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { Route } from '../../../routes/schedule';
 import { useGetHealth } from '../../settings/api/health';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
+import { RepetitionFields, useRepetitionFields } from '../../repetition/components/RepetitionFields';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { TagManager } from '../components/TagManager';
 import { WeekEditor } from '../components/WeekEditor';
@@ -24,7 +25,9 @@ import { PreferenceFields, usePreferenceFields } from '../components/PreferenceF
 import { duration, shiftDate, tagColor, weekdayOf, weekdays } from '../components/schedulePresentation';
 import './SchedulePage.css';
 
-type Panel = 'week' | 'tags' | 'history' | 'preferences' | 'exception-date';
+type Panel = 'repetition' | 'week' | 'tags' | 'history' | 'preferences' | 'exception-date';
+
+type PartialSave = { weekEffectiveFrom?: string; preferences: boolean };
 
 export function SchedulePage() {
   const { date, editException } = Route.useSearch();
@@ -34,6 +37,9 @@ export function SchedulePage() {
   const health = useGetHealth();
   const [panel, setPanel] = useState<Panel>();
   const [saved, setSaved] = useState(false);
+  const [partial, setPartial] = useState<PartialSave>();
+  const [savingRepetition, setSavingRepetition] = useState(false);
+  const repetition = useRepetitionFields(readLatest);
   const data = schedule.data?.data.data;
   const suspended = health.isError || schedule.isError;
   const boundaries = clock.data?.data.data;
@@ -47,6 +53,12 @@ export function SchedulePage() {
   const editAllowed = Boolean(eligible && (upcoming?.editable || (!isException && createAllowed)));
   const canOpenWeek = data?.allowedActions.includes('SAVE_WEEK_TEMPLATE');
   const canOpenExample = Boolean(data && !data.configured && data.exampleTemplate);
+  const savedWeek = partial?.weekEffectiveFrom
+    && (data?.pendingVersion ?? data?.currentVersion)?.effectiveFromDate === partial.weekEffectiveFrom
+    ? data?.template ?? undefined : undefined;
+  const effectiveVersionId = savedWeek && selected?.source === 'WEEK_TEMPLATE' ? selected.templateVersionId : null;
+  const effectiveVersion = useGetScheduleVersion(effectiveVersionId ?? '', !!effectiveVersionId && effectiveVersionId !== savedWeek?.versionId);
+  const effectiveWeek = effectiveVersionId === savedWeek?.versionId ? savedWeek : effectiveVersion.data?.data.data;
   const weekBlocked = data?.blockedActions.find((entry) => entry.action === 'SAVE_WEEK_TEMPLATE');
   const exceptionBlocked = data?.blockedActions.find((entry) => entry.action === 'CREATE_EXCEPTION');
 
@@ -56,6 +68,9 @@ export function SchedulePage() {
   }
   function openPanel(nextPanel: Panel) {
     setSaved(false);
+    if ((nextPanel === 'week' || nextPanel === 'repetition') && data) {
+      repetition.reset(data.repetitionSettings);
+    }
     setPanel(nextPanel);
   }
   async function reload() {
@@ -72,7 +87,44 @@ export function SchedulePage() {
     setSaved(true);
   }
 
-  return <main className="page-frame schedule-frame stack">
+  const repetitionBusy = savingRepetition || repetition.recovery.reading;
+  const repetitionDisabled = suspended || repetitionBusy;
+  const repetitionBlocked = repetitionDisabled || repetition.recovery.required || !!repetition.conflict;
+
+  async function saveRepetition() {
+    if (repetitionBlocked) return;
+    if (!repetition.retry && repetition.changed.length === 0) {
+      setPartial(undefined);
+      setPanel(undefined);
+      return;
+    }
+    setSavingRepetition(true);
+    try {
+      if (!repetition.retry && !await repetition.form.trigger()) return;
+      try {
+        await repetition.mutation.mutateAsync(repetition.retry ?? repetition.payload());
+      } catch {
+        await reload();
+        return;
+      }
+      await reload();
+      setPartial(undefined);
+      savedAndClose();
+    } finally {
+      setSavingRepetition(false);
+    }
+  }
+
+  const repetitionRecovery = <>
+    <Feedback error={repetition.mutation.error} />
+    <Feedback error={repetition.recovery.error} />
+    {repetition.recovery.required && <button className="button-secondary" disabled={repetitionBusy}
+      onClick={() => void repetition.recovery.read()}>读回复习默认间隔</button>}
+    {repetition.conflict && data && <button className="button-secondary" disabled={repetitionDisabled}
+      onClick={() => repetition.rebase(data.repetitionSettings)}>采用最新间隔作为编辑依据</button>}
+  </>;
+
+  return <main className="page-frame schedule-frame stack" data-partial-save={!!partial || undefined}>
     <div className="row between schedule-header">
       <h1 className="page-title">作息</h1>
       <Popover open={panel === 'history'} onOpenChange={(open) => open ? openPanel('history') : setPanel(undefined)}>
@@ -93,18 +145,35 @@ export function SchedulePage() {
           {data.currentVersion && <CircleCheck size={16} aria-hidden="true" />}
           <span>{data.currentVersion ? `当前作息自 ${data.currentVersion.effectiveFromDate} 起生效` : '未配置'}</span>
           <span className="schedule-boundary">业务日 {data.dayBoundary.localTime}–次日 {data.dayBoundary.localTime}</span>
-          {data.pendingVersion && <span className="muted">{data.pendingVersion.effectiveFromDate} 起有待生效版本</span>}
+          {data.pendingVersion && !partial && <span className="muted">{data.pendingVersion.effectiveFromDate} 起有待生效版本</span>}
         </div>
         {suspended ? <span className="schedule-caption">上次读取</span>
+          : partial ? <span role="status" className="schedule-partial-badge">部分未保存</span>
           : (saved || data.configured) && <span role="status" className="row schedule-saved"><CircleCheck size={14} aria-hidden="true" />已保存</span>}
       </section>
+      {partial && <section className="schedule-partial stack" aria-label="设置保存结果">
+        <div className="row between schedule-partial-heading">
+          <p className="row"><TriangleAlert size={16} aria-hidden="true" />部分修改未保存：复习默认间隔保存失败，其余修改已保存。</p>
+          <div className="row">
+            <button className="button-secondary" disabled={repetitionBlocked} onClick={() => void saveRepetition()}>重试未保存的修改</button>
+            <button className="button-secondary schedule-partial-discard" disabled={repetitionBusy || !!repetition.retry}
+              onClick={() => { repetition.reset(data.repetitionSettings); setPartial(undefined); }}>放弃未保存的修改</button>
+          </div>
+        </div>
+        <ul className="schedule-partial-results">
+          {partial.weekEffectiveFrom && <li><CircleCheck size={14} aria-hidden="true" /><strong>周模板</strong><span>已保存，自 {partial.weekEffectiveFrom} 起生效</span></li>}
+          {partial.preferences && <li><CircleCheck size={14} aria-hidden="true" /><strong>专注与休息</strong><span>已保存</span></li>}
+          <li className="schedule-partial-failed"><CircleX size={14} aria-hidden="true" /><strong>复习默认间隔</strong><span>保存失败，修改保留为未保存</span></li>
+        </ul>
+        <p className="schedule-caption schedule-partial-note">重试只提交保存失败的对象，已保存的修改不会重复提交。</p>
+      </section>}
       {!data.configured && <Feedback>保存周模板前，草稿无法发布，Plan Tomorrow 不会生成具体排程。</Feedback>}
       <div className="schedule-grid">
         <div className="stack">
           <section className="panel stack schedule-week">
             <div className="row between">
-              <h2 className="section-title">{data.configured ? '周模板' : '周模板（示例）'}</h2>
-              {(canOpenWeek || canOpenExample || weekBlocked || !data.configured) && <button className={data.configured ? "button-secondary" : "button-primary"}
+              <h2 className="section-title">{data.configured || savedWeek ? '周模板' : '周模板（示例）'}</h2>
+              {!partial && (canOpenWeek || canOpenExample || weekBlocked || !data.configured) && <button className={data.configured ? "button-secondary" : "button-primary"}
                 onClick={() => openPanel('week')} disabled={suspended || !next || (!canOpenWeek && !canOpenExample && !!weekBlocked)}>编辑周模板</button>}
             </div>
             <div className="schedule-weekdays">
@@ -114,7 +183,7 @@ export function SchedulePage() {
                 onClick={() => selectDate(shiftDate(selected.businessDate, index + 1 - weekdayOf(selected.businessDate)))}>{weekday}</button>)}
             </div>
             {data.exampleUnavailableReason && <Feedback>{data.exampleUnavailableReason}</Feedback>}
-            <EffectiveDay day={selected} zone={data.dayBoundary.timezone} />
+            <EffectiveDay day={selected} zone={data.dayBoundary.timezone} savedWeek={savedWeek} effectiveWeek={effectiveWeek} />
           </section>
           <section className="panel stack schedule-exceptions">
             <div className="row between">
@@ -166,23 +235,53 @@ export function SchedulePage() {
               <p>生活类时段不可分配。</p>
             </div>
           </section>
-          <section className="panel stack schedule-preferences">
+          {partial ? <>
+            <section className="panel stack schedule-preferences">
+              <h2 className="section-title">专注与休息</h2>
+              <p className="schedule-caption">只适用于任务类计划项。</p>
+              <dl className="schedule-partial-preferences schedule-caption">
+                <div className="row between"><dt>默认专注时长</dt><dd>{data.settings.focusMinutes} 分钟</dd></div>
+                <div className="row between"><dt>默认休息时长</dt><dd>{data.settings.restMinutes} 分钟</dd></div>
+              </dl>
+              <p className="schedule-caption">单块调整即修改计划项时段；相邻任务类计划项间隔小于休息时长时报告「缺少必要休息」。</p>
+            </section>
+            <section className="panel stack">
+              <RepetitionFields editor={repetition} disabled={repetitionDisabled || !!repetition.retry} />
+              {repetitionRecovery}
+            </section>
+            <section className="panel stack schedule-preferences">
+              <h2 className="section-title">研究建议</h2>
+              <p className="schedule-caption">允许 AI 参考研究建议：{data.settings.researchAdviceEnabled ? '已开启' : '已关闭'}</p>
+            </section>
+          </> : <section className="panel stack schedule-preferences">
             <div className="row between"><h2 className="section-title">规划偏好</h2>
-              <button className="button-secondary schedule-history-trigger" aria-label="编辑规划偏好" disabled={suspended} onClick={() => openPanel('preferences')}>编辑偏好</button></div>
+              <button className="button-secondary schedule-history-trigger" aria-label="编辑规划偏好" disabled={suspended || !!partial} onClick={() => openPanel('preferences')}>编辑偏好</button></div>
             <div className="schedule-caption">
               <p>专注 {data.settings.focusMinutes} 分钟 · 休息 {data.settings.restMinutes} 分钟</p>
-              <p>复习间隔 {[
+              <p><button className="schedule-text-button schedule-repetition-trigger" aria-label="编辑复习默认间隔"
+                disabled={suspended} onClick={() => openPanel('repetition')}>复习间隔 {[
                 data.repetitionSettings.round1Days, data.repetitionSettings.round2Days, data.repetitionSettings.round3Days,
                 data.repetitionSettings.round4Days, data.repetitionSettings.round5Days,
-              ].join('、')} 天 · 研究建议{data.settings.researchAdviceEnabled ? '已开启' : '已关闭'}</p>
+              ].join('、')} 天</button> · 研究建议{data.settings.researchAdviceEnabled ? '已开启' : '已关闭'}</p>
             </div>
-          </section>
+          </section>}
         </aside>
       </div>
       {panel === 'week' && next && <WeekEditor page={data} nextDate={next} close={() => setPanel(undefined)}
-        reload={reload} readLatest={readLatest} suspended={suspended} saved={savedAndClose} />}
+        reload={reload} readLatest={readLatest} suspended={suspended} saved={savedAndClose} repetition={repetition}
+        partiallySaved={(result) => { setPartial(result); setPanel(undefined); }} />}
+      {panel === 'repetition' && <Dialog title="编辑复习默认间隔" close={() => setPanel(undefined)} busy={repetitionBusy}>
+        <RepetitionFields editor={repetition} disabled={repetitionDisabled || !!repetition.retry} />
+        {repetitionRecovery}
+        <div className="row justify-end">
+          <Button variant="outline" disabled={repetitionBusy} onClick={() => setPanel(undefined)}>取消</Button>
+          <Button disabled={repetitionBlocked || !repetition.changed.length} onClick={() => void saveRepetition()}>
+            {repetition.retry ? '按原请求重试' : '保存复习默认间隔'}
+          </Button>
+        </div>
+      </Dialog>}
       {panel === 'tags' && <TagManager close={() => setPanel(undefined)} reload={reload} suspended={suspended}
-        openWeek={() => openPanel('week')} openException={(target) => { setPanel(undefined); selectDate(target, true); }} />}
+        openWeek={partial ? undefined : () => openPanel('week')} openException={(target) => { setPanel(undefined); selectDate(target, true); }} />}
       {panel === 'preferences' && <Preferences value={data.settings} close={() => setPanel(undefined)} saved={savedAndClose} reload={reload} readLatest={readLatest} suspended={suspended} />}
       {panel === 'exception-date' && current && <ExceptionDatePicker
         initial={selected.businessDate} current={current} suspended={suspended} close={() => setPanel(undefined)}
@@ -262,7 +361,9 @@ function ExceptionRow({ entry, current, expired, action }: {
   </div>;
 }
 
-function EffectiveDay({ day, zone }: { day: EffectiveScheduleDayVO; zone: string }) {
+function EffectiveDay({ day, zone, savedWeek, effectiveWeek }: {
+  day: EffectiveScheduleDayVO; zone: string; savedWeek?: WeekTemplateVO; effectiveWeek?: WeekTemplateVO;
+}) {
   const start = Date.parse(day.startAt);
   const end = Date.parse(day.endAt);
   const interval = end - start;
@@ -271,14 +372,28 @@ function EffectiveDay({ day, zone }: { day: EffectiveScheduleDayVO; zone: string
   for (let instant = start + 4 * hour; instant <= end - hour; instant += 4 * hour) ticks.push(instant);
   ticks.push(end);
   const time = new Intl.DateTimeFormat('zh-CN', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+  const weekDay = weekdayOf(day.businessDate);
+  const templateSlots = savedWeek?.slots.filter(slot => slot.weekday === weekDay);
+  const firstSlot = day.slots[0];
+  const boundary = time.format(start);
+  const previousWeekDay = ((weekDay + 5) % 7) + 1;
+  const continued = firstSlot && effectiveWeek?.slots.find(slot => slot.weekday === previousWeekDay
+    && slot.crossesMidnight && slot.end > boundary && slot.end === firstSlot.endLocal.slice(11, 16)
+    && slot.activityTag.activityTagId === firstSlot.activityTag.activityTagId && slot.activityName === firstSlot.activityName);
+  const coverage = <>
+    <span><CircleCheck size={14} aria-hidden="true" />
+      {day.slots.length ? `已完整覆盖 ${boundary}–次日 ${time.format(end)} · 无缺口或重叠` : '周模板无缺口或重叠'}
+    </span>
+    <span>{templateSlots?.length ?? day.slots.length} 个时段</span>
+  </>;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: zone, dateStyle: 'short' });
   return <section className="schedule-effective stack">
     <div className="row between">
       <div className="row"><h3>有效作息</h3>
-        <span className="schedule-caption">{weekdays[weekdayOf(day.businessDate) - 1]} · {time.format(start)}–次日 {time.format(end)}
+        <span className="schedule-caption">{weekdays[weekDay - 1]} · {time.format(start)}–次日 {time.format(end)}
           {day.source === 'EXCEPTION' && ' · 作息例外'}</span>
       </div>
-      {day.slots.some(slot => slot.fixedOccupied) && <span className="schedule-caption row"><span className="schedule-fixed-key" />固定占用</span>}
+      {day.slots.some(slot => slot.fixedOccupied) && <span className="schedule-caption row schedule-fixed-legend"><span className="schedule-fixed-key" />固定占用</span>}
     </div>
     {day.slots.length ? <>
       <div className="schedule-strip" aria-label="有效作息色带">
@@ -300,21 +415,35 @@ function EffectiveDay({ day, zone }: { day: EffectiveScheduleDayVO; zone: string
           </li>;
         })}
       </ol>
-      <details>
-      <summary className="schedule-coverage">
-        <span><CircleCheck size={14} aria-hidden="true" />已完整覆盖 {time.format(start)}–次日 {time.format(end)} · 无缺口或重叠</span>
-        <span>{day.slots.length} 个时段</span>
-      </summary>
-      <table className="schedule-table">
+      {!templateSlots && <details>
+        <summary className="schedule-coverage">{coverage}</summary>
+        <table className="schedule-table">
+          <thead><tr><th>时段</th><th>活动标签</th><th>具体名称</th><th>固定占用</th></tr></thead>
+          <tbody>{day.slots.map((slot, index) => <tr key={index}>
+            <td>{slot.startLocal.slice(11, 16)} – {slot.endLocal.slice(11, 16)}</td>
+            <td><span className="tag-chip" style={{ background: tagColor(slot.activityTag) }}>{slot.activityTag.name}</span></td>
+            <td>{slot.activityName ?? '—'}</td><td>{slot.fixedOccupied ? '固定' : slot.allocatable ? '可分配' : '不可分配'}</td>
+          </tr>)}</tbody>
+        </table>
+      </details>}
+    </> : <Feedback>{savedWeek ? '这一天尚未配置有效作息。' : '这一天尚未配置有效作息。可以从示例周模板开始。'}</Feedback>}
+    {templateSlots && <>
+      <p className="schedule-caption">
+        {continued && `开头 ${boundary}–${continued.end} 的${continued.activityTag.name}承接${weekdays[previousWeekDay - 1]} ${continued.start}–${continued.end}；`}
+        跨日时段按业务日 {boundary} 切分归属。
+      </p>
+      <table className="schedule-table schedule-saved-week" aria-label="已保存的周模板时段">
         <thead><tr><th>时段</th><th>活动标签</th><th>具体名称</th><th>固定占用</th></tr></thead>
-        <tbody>{day.slots.map((slot, index) => <tr key={index}>
-          <td>{slot.startLocal.slice(11, 16)} – {slot.endLocal.slice(11, 16)}</td>
-          <td><span className="tag-chip" style={{ background: tagColor(slot.activityTag) }}>{slot.activityTag.name}</span></td>
-          <td>{slot.activityName ?? '—'}</td><td>{slot.fixedOccupied ? '固定' : slot.allocatable ? '可分配' : '不可分配'}</td>
+        <tbody>{templateSlots.map(slot => <tr key={slot.start}>
+          <td><span><Clock size={16} aria-hidden="true" />{slot.start} – {slot.crossesMidnight && '次日 '}{slot.end}</span></td>
+          <td><span><span className="schedule-saved-tag-dot" aria-hidden="true" style={{ background: tagColor(slot.activityTag, true) }} />
+            {slot.activityTag.name}</span></td>
+          <td><span>{slot.activityName ?? '—'}</span></td>
+          <td>{slot.fixedOccupied ? '固定' : slot.allocatable ? '可分配' : <span className="schedule-caption">不可分配</span>}</td>
         </tr>)}</tbody>
       </table>
-      </details>
-    </> : <Feedback>这一天尚未配置有效作息。可以从示例周模板开始。</Feedback>}
+      <p className="schedule-coverage schedule-caption">{coverage}</p>
+    </>}
   </section>;
 }
 

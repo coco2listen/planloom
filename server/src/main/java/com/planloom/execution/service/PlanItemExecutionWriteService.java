@@ -2,8 +2,10 @@ package com.planloom.execution.service;
 
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
+import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
+import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 
 /**
  * 编排计划项执行层写入并读回最新的正式计划项。
@@ -34,6 +36,16 @@ public interface PlanItemExecutionWriteService {
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、版本冲突、正在计时或新状态与有效时段不一致时
      */
     public DayPlanItemVO updateStatus(long id, String key, UpdateExecutionStatusDTO request);
+
+    /**
+     * 在同一事务内确认计划项执行及关联任务完成。
+     *
+     * @param id 计划项标识
+     * @param key 幂等键
+     * @param request 计时、执行版本与任务完成依据
+     * @return 正式计划项与任务完成确认结果
+     */
+    public PlanItemTaskCompletionVO completeWithTask(long id, String key, CompletePlanItemWithTaskDTO request);
 
     /**
      * 按计划项执行层版本作废或恢复执行备注，并读回完整的正式计划项。

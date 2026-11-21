@@ -1,21 +1,34 @@
 import { Link } from '@tanstack/react-router';
 import { Calendar, CircleCheck, FileText, TriangleAlert } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { stopTimer } from '../../execution/api/execution';
 import { stopTimerSchema } from '../../execution/api/validation';
 import type { DayPlanItemVO } from '../types/dayplan';
-import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
-import { createUnplannedForm, ExecutionDetails, statusLabels, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders, TagField, type DayForm } from '../components/DayDialog';
+import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
+import { createUnplannedForm, ExecutionDetails, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
+import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { PlanVersions } from '../components/PlanVersions';
+import { PlanItemFields } from '../components/PlanItemFields';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY'; id: string };
+
+const viewKey = (date: string) => 'planloom:day:view:' + date;
+
+function readPlanView(date: string): { itemId: string; scroll: number } | undefined {
+  const saved = sessionStorage.getItem(viewKey(date));
+  if (!saved) return undefined;
+  try {
+    return JSON.parse(saved) as { itemId: string; scroll: number };
+  } catch {
+    return undefined;
+  }
+}
 
 function activityTime(activity: UnplannedActivityVO, zone: string) {
   const ended = activity.segments.filter(segment => segment.endedAt && !segment.voidSource);
@@ -40,7 +53,9 @@ export function DayPlanPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
   const timerOrigin = api.useGetDayPlan(timerDate, { enabled: timerDate !== date });
-  const [selection, setSelection] = useState<Selection>();
+  const [returnView] = useState(() => readPlanView(date));
+  const [selection, setSelection] = useState<Selection | undefined>(() => returnView
+    ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
   const [forms, setForms] = useState<DayForm[]>([]);
   const [showVersions, setShowVersions] = useState(false);
   const [commandPending, setCommandPending] = useState(false);
@@ -48,6 +63,16 @@ export function DayPlanPage({ date }: { date: string }) {
   const [timerReadError, setTimerReadError] = useState('');
   const commandRunning = useRef(false);
   const data = plan.data;
+  const restorePending = useRef(Boolean(returnView));
+  useLayoutEffect(() => {
+    if (!data || !returnView || !restorePending.current) return;
+    const frame = requestAnimationFrame(() => {
+      restorePending.current = false;
+      sessionStorage.removeItem(viewKey(date));
+      window.scrollTo(0, returnView.scroll);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [data, date, returnView]);
   if (!data) return <div className="day-page page-frame">
     {plan.error ? <div role="alert" className="day-alert">{errorMessage(plan.error)}
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>
@@ -58,10 +83,10 @@ export function DayPlanPage({ date }: { date: string }) {
   const zone = day.zoneId;
   const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
   const enabledTags = (tags.data ?? []).filter((tag) => !tag.disabledAt);
-  const lifeTags = enabledTags.filter((tag) => tag.category === 'LIFE' && tag.includeInPlan);
+  const planTags = enabledTags.filter(tag => tag.category === 'TASK' || tag.includeInPlan);
   const commandsDisabled = commandPending || plan.isError;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
-    ? items.find((item) => item.planItemId === selection.id)
+    ? items.find((item) => item.planItemId === selection.id) ?? items[0]
     : selection ? undefined : items[0];
   const selectedActivity = selection?.kind === 'UNPLANNED_ACTIVITY'
     ? unplannedActivities.find((activity) => activity.unplannedActivityId === selection.id) : undefined;
@@ -93,16 +118,17 @@ export function DayPlanPage({ date }: { date: string }) {
     if (!formalPlan) return;
     let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
     openForm({
-      title: item ? '修改计划时段' : '新增计划项', submitLabel: '保存',
-      content: <>
-        {!item && <TagField tags={lifeTags} />}
-        <RangeFields start={item ? formatLocal(item.timeRange.startAt, zone) : undefined}
-          end={item ? formatLocal(item.timeRange.endAt, zone) : undefined} />
-      </>,
+      title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
+      content: item
+        ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
+        : <PlanItemFields tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1} />,
       submit: (input, key) => {
         const timeRange = readRange(input, item?.timeRange, zone);
         return item ? api.updatePlanItem(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), idempotencyHeaders(key))
-          : api.createPlanItem(date, createPlanItemSchema.parse({ basePlanVersion, timeRange, activityTagId: input.activityTagId, kind: 'LIFE' }), idempotencyHeaders(key));
+          : api.createPlanItem(date, createPlanItemSchema.parse({
+            basePlanVersion, timeRange, activityTagId: input.activityTagId,
+            kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
+          }), idempotencyHeaders(key));
       },
       resolveConflict: async (problem) => {
         await refresh();
@@ -161,6 +187,13 @@ export function DayPlanPage({ date }: { date: string }) {
   const deleteReason = deleteBlock?.reason === 'HAS_EXECUTION_FACTS' ? '已有执行事实，不能删除'
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结'
       : deleteBlock?.reason;
+  const planArrangement = selectedItem && <section className="day-detail-section stack">
+    <h3>计划安排</h3>
+    <p>时段 {displayRange(selectedItem.timeRange, zone)} · {displayDuration(selectedItem.plannedMinutes * 60)}</p>
+    {canEditTime && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => planEdit(selectedItem)}>修改计划时段</button>}
+    {(canDeleteItem || deleteBlock) && <button type="button" className="day-link"
+      title={deleteReason} disabled={commandsDisabled || !canDeleteItem} onClick={() => planRemove(selectedItem)}>删除计划项</button>}
+  </section>;
   const counts = data.statusCounts;
   const noFormalPlan = !formalPlan;
   const pendingDraft = draftSummary && !draftSummary.expired ? draftSummary : undefined;
@@ -169,7 +202,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const unplannedInPlanHeader = hasUnplannedCreate && !empty;
   const showUnplanned = day.relation !== 'FUTURE';
   const draftCallToAction = pendingDraft && noFormalPlan;
-  const lifeCount = items.filter(item => item.kind === 'LIFE').length;
+  const lifeCount = formalPlan?.lifeItemCount ?? 0;
 
   return <div className="day-page day-plan-page page-frame">
     <DateBar day={day} compactPicker
@@ -213,7 +246,7 @@ export function DayPlanPage({ date }: { date: string }) {
             <div className="day-actions">
               {unplannedInPlanHeader && <button type="button" className="day-create-activity" disabled={commandsDisabled || !enabledTags.length}
                 onClick={() => openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>}
-              {canAddPlanItem && <button className="button-secondary" type="button" disabled={commandsDisabled || !lifeTags.length}
+              {canAddPlanItem && <button className="button-secondary" type="button" disabled={commandsDisabled || !planTags.length}
                 onClick={() => planEdit()}>新增计划项</button>}
             </div>
           </div>
@@ -236,13 +269,13 @@ export function DayPlanPage({ date }: { date: string }) {
             <p>{formalPlan ? '此业务日期没有计划项' : emptyLabel}</p>
           </div>}
           <div className="day-item-list">{items.map((item) => <article key={item.planItemId} className="day-item"
-            id={`plan-item-${item.planItemId}`} data-tone={(item.activityTag.colorKey ?? item.activityTag.builtinCode)?.toLowerCase()}
+            id={`plan-item-${item.planItemId}`} data-kind={item.kind} data-tone={(item.activityTag.colorKey ?? item.activityTag.builtinCode)?.toLowerCase()}
             data-selected={item.planItemId === selectedItem?.planItemId}>
             <div>{displayRange(item.timeRange, zone)}<small>{displayDuration(item.plannedMinutes * 60)}</small></div>
             <div>
               <button type="button" className="day-item-title" onClick={() => selectItem(item.planItemId)}>{item.title}</button>
               {item.kind === 'LIFE' && <span className="day-badge day-life-badge">生活计划项</span>}
-              <small>{item.activityTag.name}</small>
+              <small>{[...(item.task?.goalPath ?? []), item.activityTag.name].join(' · ')}</small>
               {day.relation === 'TODAY' && item.execution.status === 'NOT_STARTED' && item.hints.reachedPlannedTime
                 && <span className="day-badge day-reached-time">已到计划时间</span>}
               <SchedulingConflicts conflicts={item.schedulingConflicts} zone={zone} />
@@ -292,24 +325,27 @@ export function DayPlanPage({ date }: { date: string }) {
         {showVersions ? <PlanVersions date={date} zone={zone} close={() => setShowVersions(false)} select={selectItem} /> : null}
         {!showVersions && selectedItem && <section className="panel stack day-selected-item" data-kind={selectedItem.kind}>
           <header className="day-row day-selected-heading">
-            <h2>{selectedItem.title}</h2>
+            <h2>{selectedItem.task ? <Link to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
+              className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
+              state={{ fromDayPlan: date }} onClick={event => {
+                if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+                sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY }));
+              }}>{selectedItem.title}</Link> : selectedItem.title}</h2>
             {!plan.isError && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
           </header>
-          <span className="day-panel-note day-detail-tag"
-            data-tone={(selectedItem.activityTag.colorKey ?? selectedItem.activityTag.builtinCode)?.toLowerCase()}
-          >{selectedItem.activityTag.name}</span>
+          <div className="day-item-context">
+            {selectedItem.task?.goalPath.length ? <p className="day-panel-note">{selectedItem.task.goalPath.join(' · ')}</p> : null}
+            <span className="day-panel-note day-detail-tag"
+              data-tone={(selectedItem.activityTag.colorKey ?? selectedItem.activityTag.builtinCode)?.toLowerCase()}
+            >{selectedItem.activityTag.name}</span>
+          </div>
           {selectedItem.kind === 'LIFE' && <p className="muted day-life-note">
             生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。
           </p>}
+          {selectedItem.kind === 'TASK' && planArrangement}
           <ExecutionDetails item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
-            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
-          <section className="day-detail-section stack">
-            <h3>计划安排</h3>
-            <p>时段 {displayRange(selectedItem.timeRange, zone)} · {displayDuration(selectedItem.plannedMinutes * 60)}</p>
-            {canEditTime && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => planEdit(selectedItem)}>修改计划时段</button>}
-            {(canDeleteItem || deleteBlock) && <button type="button" className="day-link"
-              title={deleteReason} disabled={commandsDisabled || !canDeleteItem} onClick={() => planRemove(selectedItem)}>删除计划项</button>}
-          </section>
+            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />
+          {selectedItem.kind !== 'TASK' && planArrangement}
           {selectedItem.aiReason && <details className="day-item-reason" open={selectedItem.kind === 'LIFE'}>
             <summary>AI 安排理由</summary><p>{selectedItem.aiReason}</p>
           </details>}
@@ -318,7 +354,7 @@ export function DayPlanPage({ date }: { date: string }) {
           <h2 className={selectedActivity.voided ? 'day-voided' : undefined}>{selectedActivity.name}</h2>
           <span className="day-panel-note">{selectedActivity.activityTag.name}</span>
           <ExecutionDetails activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer}
-            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
+            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />
         </section>}
       </DaySidebar>
     </div>

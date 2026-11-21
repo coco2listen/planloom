@@ -2,6 +2,8 @@ package com.planloom.dayplan;
 
 import com.planloom.SqlObservation;
 import jakarta.servlet.http.Cookie;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -9,11 +11,14 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -22,6 +27,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
+import org.sqlite.SQLiteConnection;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +41,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,6 +102,9 @@ class DayPlanContractTest {
      */
     private static final int PLAN_HISTORY_VERSION_COUNT = 4;
 
+    /** 读事务中直接前置任务批量查询的 SQL 前缀。 */
+    private static final String TASK_PREDECESSOR_READ = "select dep.task_id";
+
     @TempDir
     static Path home;
     @Autowired
@@ -114,6 +124,76 @@ class DayPlanContractTest {
         Files.writeString(caseHome.resolve("config.json"), "{\"port\":18095}");
         clock(caseHome, "2026-11-19T12:00:00Z");
         properties.add("PLANLOOM_HOME", caseHome::toString);
+    }
+
+    @Test
+    void draftReadsTaskFactsInOneSnapshotAsTheItemCountGrows() throws Exception {
+        enableAndConfigure();
+        Reply empty = write(put(DRAFT), "task-initial", AI_EMPTY, true);
+        String draftId = empty.data().path("draftId").asString();
+        String items = "/api/drafts/" + draftId + "/items";
+        String taskTag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
+            .filter(candidate -> "TASK".equals(candidate.path("category").asString()))
+            .findFirst().orElseThrow().path("activityTagId").asString();
+        String first = createDraftTask("前置任务", taskTag);
+        String second = createDraftTask("后续任务", taskTag);
+
+        Reply created = write(post(items), "task-first", taskItem(first, taskTag, 0, "08:00", "09:00"), false);
+        SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(DRAFT)), sql -> true);
+        Reply appended = write(post(items), "task-second", taskItem(second, taskTag, 1, "09:00", "10:00"), false);
+        Set<String> modes = new LinkedHashSet<>();
+        SqlObservation.Sample<Reply> two = queries.measure(() -> read(get(DRAFT)), sql -> true, statement -> {
+            Connection connection = statement.connection();
+            try {
+                modes.add(connection.unwrap(SQLiteConnection.class).getCurrentTransactionMode() + "/"
+                    + connection.getAutoCommit() + "/"
+                    + TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+                if (statement.sql().startsWith(TASK_PREDECESSOR_READ)) {
+                    clock(caseHome(), "2026-11-21T12:00:00Z");
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException(failure);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
+        Reply next = read(get(DRAFT));
+        List<String> titles = two.response().data().path(ITEMS).valueStream()
+            .map(row -> row.path("kind").asString() + "/" + row.path("title").asString()
+                + "/" + row.path("task").path("goalPath").size())
+            .toList();
+
+        assertThat("""
+            saves: %d/%d
+            task growth: %d → %d
+            extra queries: %d
+            connections and transaction mode: %d/%s
+            expires within the request/next request: %s/%s
+            projection: %s
+            """.formatted(created.status(), appended.status(), one.response().data().path(ITEMS).size(),
+            two.response().data().path(ITEMS).size(), two.statements() - one.statements(), two.connections(), modes,
+            two.response().data().path("expired").asBoolean(), next.data().path("expired").asBoolean(), titles))
+            .isEqualTo("""
+                saves: 201/201
+                task growth: 1 → 2
+                extra queries: 0
+                connections and transaction mode: 1/[DEFERRED/false/true]
+                expires within the request/next request: false/true
+                projection: [TASK/前置任务/0, TASK/后续任务/0]
+                """);
+    }
+
+    private String createDraftTask(String name, String tag) throws Exception {
+        Reply created = write(post("/api/tasks/independent"), "create-" + name, """
+            {"name":"%s","activityTagId":"%s","priority":"MEDIUM"}
+            """.formatted(name, tag), false);
+        return created.data().path("taskId").asString();
+    }
+
+    private static String taskItem(String task, String tag, int version, String start, String end) {
+        return """
+            {"baseDraftVersion":%d,"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s}
+            """.formatted(version, task, tag, range(start, end));
     }
 
     @Test
@@ -180,7 +260,7 @@ class DayPlanContractTest {
             reject: 200/REJECTED
             new draft: 201/0
             stale publish: 409/DRAFT_CHANGED requested=true active=true
-            draft aggregate growth: items=1 queries=8 -> items=2 queries=8
+            draft aggregate growth: items=1 queries=9 -> items=2 queries=9
             draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
             published: 201/201 version=1 items=1
             fixed by: ["DRAFT","FORMAL_PLAN"]
@@ -705,7 +785,7 @@ class DayPlanContractTest {
         return Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
     }
 
-    private static void clock(Path path, String instant) throws Exception {
+    private static void clock(Path path, String instant) throws IOException {
         Files.writeString(path.resolve("test-clock.json"), "{\"mode\":\"FIXED\",\"instant\":\"" + instant + "\"}");
     }
 

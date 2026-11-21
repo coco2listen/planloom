@@ -1,0 +1,144 @@
+package com.planloom.task.service;
+
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
+import com.planloom.task.model.dto.TaskListQueryDTO;
+import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
+import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
+import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskAttributionVO;
+import com.planloom.task.model.vo.TaskListVO;
+import com.planloom.task.model.vo.TaskVO;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.goal.model.entity.Goal;
+import com.planloom.goal.model.entity.Milestone;
+import com.planloom.goal.model.entity.Phase;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 任务读取能力，供写入回读及任务列表使用。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
+public interface TaskQueryService {
+    /**
+     * 在固定业务时刻聚合任务详情。
+     *
+     * @param taskId 任务标识
+     * @param mcp 是否为 MCP 渠道
+     * @param pendingChanges 同事务内读取的待确认变更
+     * @return 任务详情
+     */
+    public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges);
+
+    /**
+     * 读取排序、草稿保存及发布需要的当前排程条件和真实依赖状态。
+     *
+     * @param taskId 任务标识
+     * @return 同一事务中的排程事实
+     */
+    public SchedulingFacts scheduling(long taskId);
+
+    /**
+     * 任务归属路径、排程状态和当下的依赖事实。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record SchedulingFacts(SchedulabilityVO schedulability, List<TaskAttributionVO> attributions,
+        List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
+    }
+
+    /**
+     * 在调用方事务内批量读取计划项关联任务的状态、显示归属和直接前置。
+     *
+     * @param taskIds 待查任务标识
+     * @return 按标识索引的现存任务事实
+     */
+    public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
+
+    /**
+     * 确认全部任务引用仍存在。
+     *
+     * @param taskIds 待验证的任务标识
+     * @return 全部任务都存在时为真
+     */
+    public boolean referencesExist(Set<Long> taskIds);
+
+    /**
+     * 供草稿和正式计划复用的任务事实。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
+        Instant statusChangedAt, List<PredecessorVO> predecessors, boolean completable) {
+    }
+
+    /**
+     * 读取任务的属性和当前版本。
+     *
+     * @param taskId 任务标识
+     * @param today 请求固定的业务日期
+     * @param mcp 是否使用 MCP 渠道
+     * @return 任务属性快照
+     */
+    public TaskVO view(long taskId, LocalDate today, boolean mcp);
+
+    /**
+     * 读取筛选并排序的任务。
+     *
+     * @param filters 已校验的筛选范围
+     * @return 任务列表
+     */
+    public TaskListVO list(TaskListQueryDTO filters);
+
+    /**
+     * 读取直接或继承归属下的待办任务及每条可用于排程的归属路径。
+     *
+     * @param goalId 目标标识
+     * @param milestoneId 可选里程碑标识
+     * @return 按标识排序的任务及排程所需事实
+     */
+    public List<LifecycleTaskFacts> lifecycleFacts(long goalId, Long milestoneId);
+
+    /**
+     * 目标生命周期预览使用的任务及排程事实。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record LifecycleTaskFacts(PreviewRefVO task, boolean blockedAncestor, List<AttributionPath> paths) {
+    }
+
+    /**
+     * 单条完整的归属路径。阶段可能来自里程碑自身的所属阶段。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record AttributionPath(long goalId, Goal.Status goalStatus, Long phaseId, Phase.Status phaseStatus,
+        Long milestoneId, Milestone.Status milestoneStatus) {
+        /** @return 当前路径是否可用于排程 */
+        public boolean active() {
+            return eligible(goalStatus, milestoneStatus);
+        }
+
+        /**
+         * @param goal 替换或沿用的目标状态
+         * @param milestone 替换或沿用的里程碑状态
+         * @return 对应状态下能否沿此路径排程
+         */
+        public boolean eligible(Goal.Status goal, Milestone.Status milestone) {
+            return goal == Goal.Status.ACTIVE
+                && (phaseId == null || phaseStatus == Phase.Status.IN_PROGRESS)
+                && (milestoneId == null || milestone == Milestone.Status.NOT_ACHIEVED
+                    || milestone == Milestone.Status.ACHIEVED);
+        }
+    }
+}

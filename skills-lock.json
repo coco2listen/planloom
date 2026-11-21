@@ -103,12 +103,6 @@
       "skillPath": "skills/engineering/pr/SKILL.md",
       "computedHash": "a66195583d0f9323004cdd4da169f93449071f29023671f3e31a916e740f6861"
     },
-    "project-index": {
-      "source": "coco2listen/asterloom",
-      "sourceType": "github",
-      "skillPath": "skills/project-index/SKILL.md",
-      "computedHash": "1d676b66457f9bc26ef23563a4be3a07e112242ba018ca8abf1e47147ba4d362"
-    },
     "prototype": {
       "source": "mattpocock/skills",
       "sourceType": "github",

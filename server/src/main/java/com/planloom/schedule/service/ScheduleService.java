@@ -56,6 +56,13 @@ public interface ScheduleService {
     public EffectiveScheduleDayVO effectiveDay(LocalDate date);
 
     /**
+     * 读取当前全局设置中要求的任务块休息分钟数。
+     *
+     * @return 相邻任务类计划项之间的最短间隔
+     */
+    public int restMinutes();
+
+    /**
      * 按标识读取活动标签详情，支持停用标签。
      *
      * @param id 活动标签标识

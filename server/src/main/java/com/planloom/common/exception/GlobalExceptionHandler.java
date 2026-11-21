@@ -37,6 +37,24 @@ public class GlobalExceptionHandler {
     /** 数据库拒绝同名启用活动标签时的唯一约束错误。 */
     private static final String ACTIVITY_TAG_NAME_CONSTRAINT = "(UNIQUE constraint failed: activity_tag.name)";
 
+    /** 待确认变更的主目标唯一约束。 */
+    private static final String PENDING_CHANGE_UNIQUE =
+        "(UNIQUE constraint failed: pending_change.target_type, pending_change.target_id)";
+    /** 任务归属区间在同一目标下不可重叠。 */
+    private static final String ATTRIBUTION_PERIOD_OVERLAP = "(ATTRIBUTION_PERIOD_OVERLAP)";
+    /** 历史归属更正的首尾日期有序约束。 */
+    private static final String ATTRIBUTION_CORRECTION_DATE_RANGE = "(CHECK constraint failed: date_to >= date_from)";
+    /** 阶段先后关系不可自指。 */
+    private static final String PHASE_SELF_EDGE =
+        "(CHECK constraint failed: predecessor_phase_id <> successor_phase_id)";
+    /** 任务依赖不可自指。 */
+    private static final String TASK_DEPENDENCY_SELF_EDGE = "(CHECK constraint failed: task_id <> depends_on_task_id)";
+    /** 任务父子关系不可自指。 */
+    private static final String TASK_PARENT_SELF_EDGE =
+        "(CHECK constraint failed: parent_id IS NULL OR parent_id <> id)";
+    /** 决策依赖不可自指。 */
+    private static final String DECISION_SELF_EDGE = "(CHECK constraint failed: decision_id <> depends_on_decision_id)";
+
     /**
      * 直接返回业务异常携带的状态与错误详情。
      *
@@ -156,10 +174,45 @@ public class GlobalExceptionHandler {
         if (message.endsWith(ACTIVITY_TAG_NAME_CONSTRAINT)) {
             return conflict(ProblemCode.ACTIVITY_TAG_NAME_TAKEN);
         }
+        if (message.endsWith(PENDING_CHANGE_UNIQUE)) {
+            return conflict(ProblemCode.PENDING_CHANGE_EXISTS);
+        }
+        if (message.endsWith(ATTRIBUTION_PERIOD_OVERLAP)
+            || message.endsWith("(UNIQUE constraint failed: task_goal_period.task_id, task_goal_period.goal_id)")
+            || message.endsWith("(CHECK constraint failed: valid_to_at IS NULL OR valid_to_at > valid_from_at)")
+            || message.endsWith("(UNIQUE constraint failed: task_goal_link.task_id, task_goal_link.goal_id)")
+            || message.endsWith("(CHECK constraint failed: to_goal_id IS NULL OR to_goal_id <> from_goal_id)")) {
+            return Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.ATTRIBUTION_INVALID, "任务归属区间或目标重复");
+        }
+        if (message.endsWith(ATTRIBUTION_CORRECTION_DATE_RANGE)) {
+            return Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.INVALID_TIME_RANGE, "归属更正的日期区间无效");
+        }
+        GraphViolation.Relation relation = graphCheck(message);
+        if (relation != null) {
+            Problem problem = Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID, "图关系不能引用自身");
+            problem.setGraphViolation(new GraphViolation(relation, GraphViolation.Kind.CYCLE, List.of()));
+            return problem;
+        }
         for (ProblemCode code : List.of(ProblemCode.PLAN_ALREADY_PUBLISHED, ProblemCode.DAY_REVIEW_ALREADY_CONFIRMED)) {
             if (message.endsWith("(" + code.name() + ")")) {
                 return conflict(code);
             }
+        }
+        return null;
+    }
+
+    private static GraphViolation.Relation graphCheck(String message) {
+        if (message.endsWith(PHASE_SELF_EDGE)) {
+            return GraphViolation.Relation.PHASE_PRECEDENCE;
+        }
+        if (message.endsWith(TASK_DEPENDENCY_SELF_EDGE)) {
+            return GraphViolation.Relation.TASK_DEPENDENCY;
+        }
+        if (message.endsWith(TASK_PARENT_SELF_EDGE)) {
+            return GraphViolation.Relation.TASK_PARENT;
+        }
+        if (message.endsWith(DECISION_SELF_EDGE)) {
+            return GraphViolation.Relation.DECISION_DEPENDENCY;
         }
         return null;
     }

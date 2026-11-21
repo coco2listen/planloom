@@ -16,6 +16,7 @@ public class DraftRevisionItem {
     private Long planItemId;
     private String businessDate;
     private String kind;
+    private Long taskId;
     private Long activityTagId;
     private Long startAt;
     private Long endAt;

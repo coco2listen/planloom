@@ -1,0 +1,84 @@
+{
+  "goal": [
+    [
+      "受影响的父任务",
+      "继承归属的子任务"
+    ],
+    [],
+    null,
+    1
+  ],
+  "milestone": [
+    [
+      "受影响的父任务",
+      "继承归属的子任务"
+    ],
+    [],
+    [
+      "里程碑验证"
+    ],
+    null
+  ],
+  "resume": [
+    [
+      [],
+      [
+        "受影响的父任务",
+        "继承归属的子任务"
+      ],
+      [
+        "里程碑验证"
+      ],
+      null
+    ],
+    [
+      [],
+      [
+        "受影响的父任务"
+      ],
+      [
+        "里程碑验证"
+      ],
+      null
+    ]
+  ],
+  "responses": [
+    [
+      200,
+      "SUCCESS",
+      "TODO"
+    ],
+    [
+      200,
+      "SUCCESS",
+      "PAUSED"
+    ],
+    [
+      409,
+      "PREVIEW_OUTDATED",
+      null
+    ],
+    [
+      200,
+      "SUCCESS",
+      "NOT_ACHIEVED"
+    ]
+  ],
+  "schedulability": [
+    [
+      "SCHEDULABLE",
+      "SCHEDULABLE",
+      "SCHEDULABLE"
+    ],
+    [
+      "NOT_SCHEDULABLE",
+      "NOT_SCHEDULABLE",
+      "SCHEDULABLE"
+    ],
+    [
+      "SCHEDULABLE",
+      "NOT_SCHEDULABLE",
+      "SCHEDULABLE"
+    ]
+  ]
+}

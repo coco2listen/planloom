@@ -1,0 +1,18 @@
+{
+  "impact": "已保存。截止日期变更可能影响未达成的里程碑 1 个、待办任务 0 个。",
+  "choices": [
+    "保留当前值：AI 演讲计划",
+    "保留我的值：我的演讲计划"
+  ],
+  "focusReturned": true,
+  "restored": [
+    "我的演讲计划",
+    "每周练习"
+  ],
+  "pendingDisabled": true,
+  "writes": 1,
+  "heading": "我的演讲计划",
+  "milestone": "编辑里程碑「课堂演讲」",
+  "milestoneDescription": "准备讲义",
+  "dialogOverflow": 0
+}
