@@ -1,0 +1,59 @@
+[
+  {
+    "response": {
+      "status": 200,
+      "code": "SUCCESS",
+      "state": "REMOVED",
+      "failure": null
+    },
+    "setting": false,
+    "failure": "DATA_READ_FAILED",
+    "staleSinceAt": "2026-11-19T04:00:00Z",
+    "causes": [
+      "NOTES_EXCLUDED"
+    ],
+    "residueFile": false,
+    "evidence": {
+      "row": {
+        "seq": 1,
+        "deletion": 0,
+        "notes": 1,
+        "stale": 1,
+        "removed": 1,
+        "residue": 0,
+        "failure": "DATA_READ_FAILED"
+      },
+      "file": "absent"
+    },
+    "originalNote": null
+  },
+  {
+    "response": {
+      "status": 200,
+      "code": "SUCCESS",
+      "state": "RESIDUE",
+      "failure": null
+    },
+    "setting": false,
+    "failure": "DATA_READ_FAILED",
+    "staleSinceAt": "1970-01-01T00:00:00.001Z",
+    "causes": [
+      "PERMANENT_DELETION",
+      "NOTES_EXCLUDED"
+    ],
+    "residueFile": true,
+    "evidence": {
+      "row": {
+        "seq": 3,
+        "deletion": 1,
+        "notes": 1,
+        "stale": 1,
+        "removed": 0,
+        "residue": 1,
+        "failure": "DATA_READ_FAILED"
+      },
+      "file": "HTML"
+    },
+    "originalNote": true
+  }
+]

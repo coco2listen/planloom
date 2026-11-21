@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../../../lib/http';
-import type { SnapshotStatusVO } from '../types/snapshot';
+import type { SnapshotStatusVO, UpdateSnapshotSettingsDTO } from '../types/snapshot';
 
 export const snapshotQueryKey = ['/api/snapshot'] as const;
 
@@ -18,4 +18,8 @@ export function useGetSnapshotStatus() {
 
 export function generateSnapshot() {
   return request<SnapshotStatusVO>(snapshotQueryKey[0] + '/generate', { method: 'POST' });
+}
+
+export function updateSnapshotSettings(json: UpdateSnapshotSettingsDTO, headers: HeadersInit) {
+  return request<SnapshotStatusVO>(snapshotQueryKey[0] + '/settings', { method: 'PATCH', json, headers });
 }

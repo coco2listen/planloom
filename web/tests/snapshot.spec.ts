@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
@@ -101,4 +102,98 @@ test('设置经打包服务生成八格快照并对照正式画板', async ({ pa
   } finally {
     await context.close();
   }
+});
+
+test('设置关闭备注后立即替换实际文件，并核对回读、版本及历史', async ({ page, service }) => {
+  const { data, request } = await goalTestSession(page, service, '2026-11-18', '04:00');
+  const database = (await service.readWorkspace()).database.path;
+  seedSnapshotBoard(database, '不发布的草稿文本', '离线排除的任务详情');
+  const before = await data('POST', '/snapshot/generate', undefined, undefined, '');
+  const file = join(service.workspace, 'snapshot', 'planloom-snapshot.html');
+  const privateTexts = ['先看了 B+ 树页结构，覆盖索引留到下一轮', '连接池参数与文档不一致',
+    '公司工位', '取消订单的幂等键还没想清楚', '时间不够'];
+  const facts = async () => {
+    const html = await readFile(file, 'utf8');
+    return { privateTexts: privateTexts.filter(text => html.includes(text)),
+      privacyHint: html.includes('任务和目标名称仍可能含私人信息'),
+      titles: ['实现订单接口', 'Java 后端'].filter(text => html.includes(text)) };
+  };
+  const initialFile = await facts();
+  await page.goto(service.url + '/settings?category=data-snapshot');
+  const panel = page.getByRole('region', { name: 'HTML 只读快照' });
+  const toggle = panel.getByRole('switch', { name: '包含备注与反馈' });
+  await toggle.waitFor();
+  const writeResponse = page.waitForResponse(r => r.url().endsWith('/api/snapshot/settings') && r.request().method() === 'PATCH');
+  await toggle.press('Space');
+  const written = await writeResponse;
+  const saveRequest = written.request();
+  const payload = saveRequest.postDataJSON();
+  const key = (await saveRequest.allHeaders())['idempotency-key'];
+  const result = (await written.json()).data;
+  await panel.getByText('快照已更新', { exact: false }).waitFor();
+  const after = await facts();
+  const info = { checked: await toggle.isChecked(), status: result.fileState, notes: result.includeNotes, version: result.version };
+  const layouts = [];
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot('snapshot-notes-off-' + viewport.width + '.png', { animations: 'disabled' });
+    layouts.push(await page.evaluate(() => ({
+      width: innerWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    })));
+  }
+  await service.setClock('2026-11-18T14:42:00Z');
+  const replay = await request('PATCH', '/snapshot/settings', payload, undefined, key);
+  const reused = await request('PATCH', '/snapshot/settings', { ...payload, includeNotes: true }, undefined, key);
+  const conflict = await request('PATCH', '/snapshot/settings', { ...payload, includeNotes: true });
+  const historyResource = await request('GET', '/history/SNAPSHOT_STATE/current');
+  const history = await data('GET', '/history/TASK/2');
+  const audit = new DatabaseSync(database, { readOnly: true });
+  let auditOperations;
+  try {
+    auditOperations = audit.prepare(`SELECT count(*) AS operations FROM operation_record
+      WHERE operation_type = 'UPDATE_SNAPSHOT_SETTINGS'`).get();
+  } finally {
+    audit.close();
+  }
+  const enabled = await data('PATCH', '/snapshot/settings', { baseVersion: result.version, includeNotes: true });
+  expect(JSON.stringify({
+    before: { includeNotes: before.includeNotes, ...initialFile }, after, info, layouts, payload,
+    replay: { status: replay.status, version: replay.body.data?.version,
+      lastSuccessAt: replay.body.data?.lastSuccessAt }, reused: [reused.status, reused.body.code],
+    conflict: [conflict.status, conflict.body.code, conflict.body.versionConflict],
+    history: { taskEntries: history.total, settingsResource: historyResource.status }, auditOperations,
+    reenabled: { notes: enabled.includeNotes, version: enabled.version, lastSuccessAt: enabled.lastSuccessAt,
+      fileStillExcluded: await facts() },
+  }, null, 2) + '\n').toMatchSnapshot('snapshot-notes-setting.json');
+});
+
+test('关闭备注的响应丢失后，设置先锁定写入，再读回已经保存的值', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-18');
+  await page.goto(service.url + '/settings?category=data-snapshot');
+  const panel = page.getByRole('region', { name: 'HTML 只读快照' });
+  const toggle = panel.getByRole('switch', { name: '包含备注与反馈' });
+  const generate = panel.getByRole('button', { name: '手动生成' });
+  await toggle.waitFor();
+  const attempts: number[] = [];
+  await page.route('**/api/snapshot/settings', async route => {
+    const committed = await route.fetch();
+    attempts.push(committed.status());
+    await route.abort('connectionreset');
+  });
+  await toggle.click();
+  const recovery = panel.getByRole('button', { name: '重新读取' });
+  await recovery.waitFor();
+  const pending = { checked: await toggle.isChecked(), switchDisabled: await toggle.isDisabled(),
+    generationDisabled: await generate.isDisabled() };
+  const response = page.waitForResponse(r => r.url().endsWith('/api/snapshot') && r.request().method() === 'GET');
+  await recovery.click();
+  const readBack = await response;
+  await recovery.waitFor({ state: 'hidden' });
+  const status = await data('GET', '/snapshot');
+  expect(JSON.stringify({ attempts, pending, recovered: { http: readBack.status(),
+    checked: await toggle.isChecked(), switchDisabled: await toggle.isDisabled(),
+    fileState: status.fileState, version: status.version } }, null, 2) + '\n')
+    .toMatchSnapshot('snapshot-notes-readback.json');
 });
