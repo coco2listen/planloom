@@ -1,0 +1,30 @@
+{
+  "installation": [
+    ["MCP", "INSTALLED"],
+    ["SKILL", "INSTALLED"]
+  ],
+  "normalApproval": true,
+  "approvals": [true, true],
+  "skill": {"goal": true, "plan": true},
+  "goal": {
+    "writes": [["create_goal", "completed", "APPLIED"]],
+    "readback": "历史资料整理",
+    "total": 1
+  },
+  "plan": {
+    "writes": [["replace_draft", "completed", "APPLIED"]],
+    "businessDate": "2026-03-19",
+    "draftVersion": 0,
+    "items": [
+      {
+        "kind": "TASK",
+        "title": "整理目录",
+        "plannedMinutes": 50,
+        "startAt": "2026-03-19T09:00:00+08:00",
+        "endAt": "2026-03-19T09:50:00+08:00",
+        "includesReason": true
+      }
+    ],
+    "reviewLink": true
+  }
+}
