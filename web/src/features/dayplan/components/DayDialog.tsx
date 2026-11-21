@@ -1,7 +1,7 @@
-import { X } from 'lucide-react';
+import { CircleX, X } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { FormProvider, useForm, useFormContext } from 'react-hook-form';
+import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
@@ -9,7 +9,7 @@ import type { ActivityTagVO } from '../../schedule/types/schedule';
 import type { TimeRangeDTO } from '../types/dayplan';
 import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
-import { displayTime, formatLocal } from './DayFrame';
+import { displayBusinessTime, displayTime, formatLocal } from './DayFrame';
 
 export function idempotencyHeaders(key: string): HeadersInit {
   return { 'Idempotency-Key': key };
@@ -42,6 +42,9 @@ export type DayForm = {
   submitLabel: string;
   danger?: boolean;
   content?: ReactNode;
+  contentAfterFeedback?: ReactNode;
+  variant?: 'activity-create' | 'timer-correction';
+  invalidRangeMessage?: (input: DayFields) => string;
   submit: (data: DayFields, key: string) => Promise<unknown>;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   afterSave?: () => void;
@@ -73,6 +76,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const [error, setError] = useState<unknown>(action.initialError ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
+  const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
+  const temporalEditor = action.variant != null;
 
   function cancel() {
     if (busy.current) return;
@@ -154,17 +159,25 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   return <Dialog title={action.title} close={cancel} busy={saving}
     initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
     <FormProvider {...form}>
-    <form className="day-dialog-form" data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
+    <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
+      data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
       onChange={() => { setDirty(true); setDiscard(false); }}>
       {action.content}
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
-      {error != null && <section role="alert" className={segmentOverlap ? "day-alert day-conflict" : "day-alert"}>
-        <div>{uncertain ? '结果待核实。请先读取最新数据。' : segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div>
-        {overlaps.length > 0 && <ul>{overlaps.map((segment) => <li key={segment.segmentId}>
-          {segment.state === 'RUNNING'
-            ? `「${segment.ownerName}」的计时从 ${formatLocal(segment.startedAt, zone).replace('T', ' ')} 起仍在运行，与本次记录的时段重叠。`
-            : `与${segment.ownerType === 'PLAN_ITEM' ? '计划项' : '计划外活动'}「${segment.ownerName}」的执行时段 ${displayTime(segment.startedAt, zone)}—${segment.endedAt ? displayTime(segment.endedAt, zone) : ''} 重叠。首尾相接不算重叠。`}
-          {segmentOverlap && segment.state === 'RUNNING' && correctTimer && <button type="button" className="day-link" disabled={saving}
+      {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
+        {rangeError
+          ? <p className="day-overlap-text"><CircleX size={16} aria-hidden />{action.invalidRangeMessage?.(form.getValues())}</p>
+          : !segmentOverlap || !overlaps.some(segment => segment.state === 'RUNNING')
+            ? <div>{uncertain ? '结果待核实。请先读取最新数据。' : segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div>
+            : null}
+        {overlaps.length > 0 && <ul className="day-overlap-list">{overlaps.map((segment) => <li key={segment.segmentId}>
+          <div className="day-overlap-text">
+            <CircleX size={16} aria-hidden />
+            <span>{segment.state === 'RUNNING'
+              ? `未保存： 「${segment.ownerName}」的计时从 ${displayBusinessTime(segment.startedAt, zone)} 起仍在运行，与本次记录的时段重叠。`
+              : `与${segment.ownerType === 'PLAN_ITEM' ? '计划项' : '计划外活动'}「${segment.ownerName}」的执行时段 ${displayTime(segment.startedAt, zone)}—${segment.endedAt ? displayTime(segment.endedAt, zone) : ''} 重叠。首尾相接不算重叠。`}</span>
+          </div>
+          {segmentOverlap && segment.state === 'RUNNING' && correctTimer && <button type="button" className={temporalEditor ? 'button-secondary' : 'day-link'} disabled={saving}
             onClick={() => void openTimerCorrection(segment.segmentId)}>修正结束时刻</button>}
         </li>)}</ul>}
         {timerReadMessage && <p role="status">{timerReadMessage}</p>}
@@ -187,8 +200,13 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           void readLatest().then((success) => { if (success) close(); });
         }}>重新审核</button>}
       </section>}
-      {segmentOverlap && <p className="day-inline-error">有未保存的修改</p>}
+      {segmentOverlap && action.variant === 'activity-create' &&
+        <small className="muted">修正结束时刻或停止计时后，再次保存时会重新校验本次时段。停止计时不会让重叠自动消除。</small>}
+      {action.contentAfterFeedback}
+      {segmentOverlap && !temporalEditor && <p className="day-inline-error">有未保存的修改</p>}
       <footer>
+        {temporalEditor && (dirty || segmentOverlap || rangeError) &&
+          <span className="day-temporal-unsaved">有未保存的修改</span>}
         {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
@@ -196,7 +214,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           {saving ? '提交中…' : action.submitLabel}
         </button>
       </footer>
-      {action.confirmationNote && <button type="button" className="draft-decision-close" aria-label="关闭确认" onClick={cancel}
+      {(action.confirmationNote || temporalEditor) && <button type="button" className={temporalEditor ? 'day-temporal-close' : 'draft-decision-close'}
+        aria-label={temporalEditor ? '关闭' : '关闭确认'} onClick={cancel}
         disabled={saving}><X aria-hidden size={16} /></button>}
     </form>
     </FormProvider>
@@ -214,12 +233,32 @@ export function TagField({ tags, value }: { tags: ActivityTagVO[]; value?: strin
   </label>;
 }
 
-export function DayInput({ label, name, ...props }: Omit<ComponentProps<'input'>, 'name'> & {
+export function DayInput({ label, displayLabel = label, name, ...props }: Omit<ComponentProps<'input'>, 'name'> & {
   label: string;
+  displayLabel?: string;
   name: DayFieldName;
 }) {
   const { register, formState } = useFormContext<DayFields>();
-  return <label>{label}<input {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+  return <label>{displayLabel}<input {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+}
+
+export function TemporalInput({ name, label, defaultValue, required }: {
+  name: 'start' | 'end';
+  label: string;
+  defaultValue?: string;
+  required?: boolean;
+}) {
+  const { control, register, formState } = useFormContext<DayFields>();
+  const value = useWatch({ control, name, defaultValue });
+  const [date, time] = value?.split('T') ?? [];
+  const [, month, day] = date?.split('-').map(Number) ?? [];
+  return <label>{label}
+    <span className="day-local-time">
+      <input type="datetime-local" required={required} defaultValue={defaultValue} aria-label={label + '时刻'}
+        aria-invalid={!!formState.errors[name]} {...register(name)} />
+      {date && time && <span aria-hidden>{month}月{day}日 {time}</span>}
+    </span>
+  </label>;
 }
 
 export function DayTextarea({ label, name, ...props }: Omit<ComponentProps<'textarea'>, 'name'> & {

@@ -3,19 +3,18 @@ import { Calendar, FileText, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
-import { stopTimer } from '../../execution/api/execution';
-import { stopTimerSchema } from '../../execution/api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { DayPlanItemVO } from '../types/dayplan';
-import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
-import { createUnplannedForm, ExecutionDetails, stopTimerForm, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayForm } from '../components/DayDialog';
+import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
+import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
+import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
-import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
+import { DateBar, displayBusinessTime, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
+import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY'; id: string };
 
@@ -44,12 +43,6 @@ function displayActivityDuration(seconds: number | null) {
   return duration.includes('小时') ? duration.replace('分钟', '分') : duration;
 }
 
-function displayDraftTime(instant: string, zone: string) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(instant));
-}
-
 export function DayPlanPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
@@ -58,12 +51,11 @@ export function DayPlanPage({ date }: { date: string }) {
   const [returnView] = useState(() => readPlanView(date));
   const [selection, setSelection] = useState<Selection | undefined>(() => returnView
     ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
-  const [forms, setForms] = useState<DayForm[]>([]);
   const [showVersions, setShowVersions] = useState(false);
-  const [commandPending, setCommandPending] = useState(false);
-  const [timerReadPending, setTimerReadPending] = useState(false);
-  const [timerReadError, setTimerReadError] = useState('');
-  const commandRunning = useRef(false);
+  const { forms, pending: commandPending, openForm, closeForm, run, correctTimer,
+    correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
+      refresh, async () => (await plan.refetch({ throwOnError: true })).data,
+    );
   const data = plan.data;
   const restorePending = useRef(Boolean(returnView));
   useLayoutEffect(() => {
@@ -92,25 +84,6 @@ export function DayPlanPage({ date }: { date: string }) {
     : selection ? undefined : items[0];
   const selectedActivity = selection?.kind === 'UNPLANNED_ACTIVITY'
     ? unplannedActivities.find((activity) => activity.unplannedActivityId === selection.id) : undefined;
-  const openForm = (action: DayForm) => setForms((current) => [...current, action]);
-  const closeForm = () => setForms((current) => current.slice(0, -1));
-
-  async function run(action: DayForm) {
-    if (commandRunning.current) return;
-    commandRunning.current = true;
-    setCommandPending(true);
-    const key = crypto.randomUUID();
-    try {
-      await action.submit({}, key);
-      await refresh();
-    } catch (cause) {
-      openForm({ ...action, initialError: cause, retryKey: key });
-    } finally {
-      commandRunning.current = false;
-      setCommandPending(false);
-    }
-  }
-
   function selectItem(id: string) {
     setSelection({ kind: 'PLAN_ITEM', id });
     document.getElementById(`plan-item-${id}`)?.scrollIntoView({ block: 'nearest' });
@@ -154,39 +127,6 @@ export function DayPlanPage({ date }: { date: string }) {
     });
   }
 
-  function stopNow(segment: ExecutionSegmentVO) {
-    void run({
-      title: '停止计时', submitLabel: '现在停止',
-      submit: (_, key) => stopTimer(segment.segmentId, stopTimerSchema.parse({ baseVersion: segment.version }), idempotencyHeaders(key)),
-    });
-  }
-
-  async function correctTimer(segmentId: string) {
-    const latest = (await plan.refetch({ throwOnError: true })).data;
-    const timer = latest?.runningTimer;
-    if (!timer || timer.segmentId !== segmentId) return false;
-    if (timer.businessDate === date) {
-      openForm(stopTimerForm(timer, latest.day.zoneId));
-      return true;
-    }
-    const origin = (await api.getDayPlan(timer.businessDate)).data.data;
-    if (origin.runningTimer?.segmentId !== segmentId) return false;
-    openForm(stopTimerForm(origin.runningTimer, origin.day.zoneId));
-    return true;
-  }
-
-  async function correctReminder(segmentId: string) {
-    setTimerReadPending(true);
-    setTimerReadError('');
-    try {
-      if (!(await correctTimer(segmentId))) setTimerReadError('该计时已结束，日计划已刷新。');
-    } catch (cause) {
-      setTimerReadError(errorMessage(cause));
-    } finally {
-      setTimerReadPending(false);
-    }
-  }
-
   const hasUnplannedCreate = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const canAddPlanItem = day.allowedActions.includes('CREATE_PLAN_ITEM');
   const counts = data.statusCounts;
@@ -228,7 +168,7 @@ export function DayPlanPage({ date }: { date: string }) {
     {runningTimer && runningTimer.businessDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>
       <Link to="/day/$date" params={{ date: runningTimer.businessDate }} className="day-link">查看原业务日期</Link>
-      <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => stopNow(runningTimer)}>现在停止</button>
+      <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => void run(stopTimerAction(runningTimer))}>现在停止</button>
       <button type="button" className="day-link" disabled={commandsDisabled || timerReadPending}
         onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
     </section>}
@@ -251,7 +191,7 @@ export function DayPlanPage({ date }: { date: string }) {
             <div className="day-draft-entry-text">
               <h3>有 1 份草稿待审核</h3>
               {pendingDraft.latestAiRevision && <p className="muted">
-                AI 更新于 {displayDraftTime(pendingDraft.latestAiRevision.revisionAt, zone)}
+                AI 更新于 {displayBusinessTime(pendingDraft.latestAiRevision.revisionAt, zone)}
                 {pendingDraft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'}
               </p>}
               {pendingDraft.unresolvedConflictCount > 0 && <p className="day-draft-entry-warning">
