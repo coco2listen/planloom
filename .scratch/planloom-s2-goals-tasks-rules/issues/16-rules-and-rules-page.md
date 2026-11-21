@@ -1,0 +1,22 @@
+# 16: 经 MCP 建立规则并在规则页维护
+
+Status: ready-for-agent
+Blocked by: 05
+
+## What to build
+
+规划客户端经 MCP 创建规则：带业务日期区间的临时规则直接生效；无区间的长期规则只创建 `RULE_CREATE` 待确认变更，用户在 Web 确认后才建立。按日期规划时，只读取当日实际生效的规则：按含首尾的业务日期区间与目标交集匹配，同一规则只返回一次。用户和规划客户端可以普通修改规则正文；适用范围变化、停用与恢复走预览与重大操作。目标范围清空的规则保持停用，恢复时必须重新选择至少一个目标。规则页把新规则的待确认变更显示在列表上方，并分组显示长期、临时与暂不适用的规则。规则的有效性与显示计数由后端计算。
+
+## 验收条件
+
+- [ ] 真实 HTTP + 打包 JAR（D9）：MCP `createRule` 不带区间时返回 202，确认前 `listRules?date=` 不返回该规则，但 `pendingRuleChangeCount` 计入；Web 确认后读回新规则及真实目标 ID。带区间时返回 201。Web 凭据调用 `createRule` 返回 403 `CHANNEL_FORBIDDEN`。
+- [ ] 真实 HTTP + 打包 JAR：`listRules` 覆盖区间首尾日期、目标交集、多目标匹配只返回一次，以及已过期与已停用规则的排除。`updateRuleText` 读回新正文与修订。`previewRuleScopeChange` 和 `changeRuleScope`、`previewRuleDisable` 和 `disableRule`、`previewRuleEnable` 和 `enableRule` 在 Web 直接执行，在 MCP 生成待确认变更。范围清空后规则为 `DISABLED`，原因为 `GOAL_SCOPE_EMPTIED`；不重新选择目标就恢复返回 422 `RULE_SCOPE_INVALID`。
+- [ ] 真实 HTTP + 打包 JAR（G2 的 S2 部分）：恢复规则并重新指定范围后，`CURRENT` 指向新的生效版本；最新条目为提议时，`CURRENT` 仍指向生效版本。跨片历史读回交 S3。
+- [ ] 真实 HTTP 渠道矩阵：本票新增的各 operation 按契约覆盖认证与渠道。
+- [ ] Playwright + 打包 JAR：规则页在列表上方显示待确认的新规则，确认后归入相应分组；导航计数随之变化。编辑正文、预览范围变化、停用与恢复时重新选择目标。规则页按画板比对，两个视口各保存横向溢出 `0` 的快照。
+
+## 验收追踪
+
+- 用户故事 30、31、32、34（规则计数）。[验收清单](../../planloom-clarify/assets/implementation-acceptance.md) D9（真实 Codex 只用已生效规则交 S4）、G2（规则 `CURRENT` 两项）。
+- [S2 spec](../spec.md) 实现决定 9 · [OpenAPI](../../../docs/contracts/openapi.yaml) `rule` · [作息规则契约决定](../../planloom-clarify/issues/50-contract-schedule-rule.md#answer) · [作息及规则页面字段覆盖](../../planloom-clarify/assets/api-coverage/schedule-rule-repetition.md)。
+- 17 在规则页加入决策分组。

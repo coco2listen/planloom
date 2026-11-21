@@ -1,0 +1,25 @@
+# 06: 预览并暂停、恢复、取消与归档目标和里程碑
+
+Status: ready-for-agent
+Blocked by: 05
+
+## What to build
+
+用户在 Web 先预览暂停、恢复与取消目标或里程碑的影响，了解后果后再执行。规划客户端经 MCP 提交的同类操作成为待确认变更，与 Web 直接执行共用业务校验。已取消的目标与里程碑是终止状态。取消目标或里程碑时，其名下的待确认变更同事务失效，数量相应减少。已完成或已取消的目标可以归档与取消归档。
+
+本票交付 Web 直接重大操作的 `previewBasis` 机制：预览只读，并对直接写入的对象绑定版本、对间接对象绑定相关事实；执行时在同一写事务中重算并比较。13 的目标完成和后续预览复用这一机制。
+
+## 验收条件
+
+- [ ] 真实 HTTP + 打包 JAR：Web 依次调用 `previewGoalPause`、`pauseGoal`、`previewGoalResume`、`resumeGoal`、`previewGoalCancel`、`cancelGoal`，以及 `previewMilestonePause`、`pauseMilestone`、`previewMilestoneResume`、`resumeMilestone`、`previewMilestoneCancel`、`cancelMilestone`，读回新状态、影响范围与留痕。预览后直接写入对象的版本发生变化时，执行返回 409 `PREVIEW_OUTDATED`。只读预览不产生业务写入或修订。MCP 调用同类 operation 返回 202 待确认变更。
+- [ ] 真实 HTTP + 打包 JAR（D6）：经 05 提交阶段切换并保持 `PENDING`，暂停目标后确认返回 409 `GOAL_STATUS_CONFLICT`，提议仍为 `PENDING` 且无部分写入；恢复目标后可确认。
+- [ ] 真实 HTTP + 打包 JAR（D8）：目标名下有 `PENDING` 延期提议，取消目标后读回提议为 `INVALIDATED` 且有原因，`pendingGoalChangeCount` 相应减少。已取消的目标和里程碑拒绝再恢复。`archiveGoal` 与 `unarchiveGoal` 只对已完成或已取消的目标生效，并影响 `listGoals` 的归档开关结果。
+- [ ] 真实 HTTP 渠道矩阵：本票新增的各 operation 按契约覆盖认证与渠道。Web 直接执行缺少 `previewBasis` 时拒绝，MCP 传 `previewBasis` 返回 400 `VALIDATION_FAILED`。
+- [ ] MockMvc + 正式 Flyway + 真实 SQLite：取消目标与名下提议失效之间注入故障，目标状态、提议状态与计数一并回滚。
+- [ ] Playwright + 打包 JAR：在目标详情查看暂停与取消预览后确认，读回状态徽标与导航计数；预览过期时提示重新预览。在列表切换归档开关。
+
+## 验收追踪
+
+- 用户故事 9、10。[验收清单](../../planloom-clarify/assets/implementation-acceptance.md) D6、D8（目标永久删除预览的解除部分交 S5）、I1（状态转换）。
+- [S2 spec](../spec.md) 实现决定 2、4、7 · [OpenAPI](../../../docs/contracts/openapi.yaml) `goal` · [确认渠道](../../planloom-clarify/issues/02-confirmation-channels.md#answer) · [目标与任务规则](../../planloom-clarify/issues/05-goal-task-model.md#answer)。
+- 07 依据目标已暂停判断归属路径失效，13 复用 `previewBasis` 验证 D1–D4。
