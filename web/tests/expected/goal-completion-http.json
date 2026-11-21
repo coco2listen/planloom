@@ -1,0 +1,130 @@
+{
+  "preview": {
+    "openMilestones": [
+      "完成订单服务"
+    ],
+    "activePhases": [
+      "项目实践"
+    ],
+    "todoTasks": [
+      "编写订单服务单元测试",
+      "整理淘汰方案",
+      "整理面试笔记",
+      "二叉树遍历"
+    ],
+    "operationDelta": 0,
+    "revisionDelta": 0
+  },
+  "stale": {
+    "completed": [
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      "ACTIVE"
+    ],
+    "cancelled": [
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      "ACTIVE"
+    ],
+    "added": [
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      "ACTIVE"
+    ],
+    "removed": [
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      "ACTIVE"
+    ],
+    "target": [
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      "ACTIVE"
+    ],
+    "targetWithCurrentVersion": [
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      "ACTIVE"
+    ]
+  },
+  "complete": {
+    "estimatedMinutes": 45,
+    "response": [
+      200,
+      "SUCCESS",
+      "COMPLETED"
+    ]
+  },
+  "lowerStates": [
+    "IN_PROGRESS",
+    "NOT_ACHIEVED",
+    {
+      "total": 1,
+      "withEvidence": 0,
+      "valid": 0
+    },
+    "TODO",
+    "TODO",
+    "PENDING"
+  ],
+  "progress": [
+    {
+      "done": 1,
+      "total": 3
+    },
+    {
+      "done": 0,
+      "total": 2
+    }
+  ],
+  "archived": [
+    [
+      "UPDATE",
+      "UNARCHIVE"
+    ],
+    [
+      409,
+      "INVALID_STATUS_TRANSITION",
+      null
+    ]
+  ],
+  "undo": [
+    "ACTIVE",
+    "ACTIVE"
+  ],
+  "replay": [
+    200,
+    "SUCCESS",
+    "ACTIVE"
+  ],
+  "revisions": [
+    {
+      "operation": "COMPLETE_GOAL",
+      "before": "\"PAUSED\"",
+      "after": "\"COMPLETED\""
+    },
+    {
+      "operation": "UNDO_GOAL_COMPLETION",
+      "before": "\"COMPLETED\"",
+      "after": "\"ACTIVE\""
+    }
+  ]
+}
