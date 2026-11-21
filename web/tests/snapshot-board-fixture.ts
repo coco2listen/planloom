@@ -46,10 +46,11 @@ export function seedSnapshotBoard(path: string, draftText: string, taskDetails: 
       SELECT ?, ?, ?, zone_id, boundary_time, id FROM day_boundary_setting ORDER BY effective_from_date DESC LIMIT 1`);
     const start = at(firstDay, '04:00');
     // 初始化先固定 11 月 18 日。从相邻日期补齐区间，再继续向前固定。
-    for (const day of [17, 16, 15, 14, 13, 12, 19, 20]) {
+    const exists = database.prepare('SELECT 1 FROM business_day WHERE business_date = ?');
+    for (const day of [18, 17, 16, 15, 14, 13, 12, 19, 20]) {
       const date = '2026-11-' + day;
       const from = at(date, '04:00');
-      fix.run(date, from, from + 86_400_000);
+      if (!exists.get(date)) fix.run(date, from, from + 86_400_000);
     }
     database.prepare('INSERT INTO goal (id, name, created_at, updated_at) VALUES (1, ?, ?, ?)')
       .run('Java 后端', start, start);
@@ -57,7 +58,6 @@ export function seedSnapshotBoard(path: string, draftText: string, taskDetails: 
     for (const [index, plan] of plans.entries()) {
       const planId = index + 1;
       const day = at(plan.date, '04:00');
-      fix.run(plan.date, day, day + 86_400_000);
       database.prepare('UPDATE business_day SET published_at = ? WHERE business_date = ?').run(day, plan.date);
       database.prepare("INSERT INTO operation_record VALUES (?, 'WEB', NULL, 'PUBLISH_DRAFT', ?)").run(planId, day);
       database.prepare(`INSERT INTO draft (id, business_date, status, resolved_at, created_at, updated_at)
@@ -109,7 +109,6 @@ export function seedSnapshotBoard(path: string, draftText: string, taskDetails: 
       VALUES (101, 101, ?, ?, ?, ?, ?)`).run(firstDay, at(firstDay, '12:40'), at(firstDay, '13:10'), start, start);
     const tomorrow = '2026-11-20';
     const day = at(tomorrow, '04:00');
-    fix.run(tomorrow, day, day + 86_400_000);
     database.prepare("INSERT INTO operation_record VALUES (99, 'MCP', 'snapshot-test', 'REPLACE_DRAFT', ?)").run(day);
     database.prepare('INSERT INTO draft (id, business_date, created_at, updated_at) VALUES (99, ?, ?, ?)').run(tomorrow, day, day);
     database.prepare(`INSERT INTO draft_revision (id, draft_id, business_date, revision_no, ai_summary, operation_id, created_at)

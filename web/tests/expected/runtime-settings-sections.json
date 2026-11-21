@@ -1,0 +1,44 @@
+[
+  {
+    "board": "本地服务加载中",
+    "width": 1440,
+    "changeActions": 0,
+    "overflow": 0,
+    "withinBoardTolerance": true
+  },
+  {
+    "board": "本地服务加载中",
+    "width": 1366,
+    "changeActions": 0,
+    "overflow": 0,
+    "withinBoardTolerance": true
+  },
+  {
+    "board": "本地服务读取失败",
+    "width": 1440,
+    "changeActions": 0,
+    "overflow": 0,
+    "withinBoardTolerance": true
+  },
+  {
+    "board": "本地服务读取失败",
+    "width": 1366,
+    "changeActions": 0,
+    "overflow": 0,
+    "withinBoardTolerance": true
+  },
+  {
+    "board": "本地服务",
+    "width": 1440,
+    "changeActions": 1,
+    "overflow": 0,
+    "withinBoardTolerance": true
+  },
+  {
+    "board": "本地服务",
+    "width": 1366,
+    "changeActions": 1,
+    "overflow": 0,
+    "withinBoardTolerance": true
+  }
+]
