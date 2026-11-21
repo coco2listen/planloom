@@ -1,7 +1,7 @@
 {
   "settings": [
-    "HTML 只读快照\n快照状态\n尚未生成\n手动生成\n生成位置\n~/workspace/snapshot/planloom-snapshot.html\n复制\n快照内容\n包含备注与反馈\n\n快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。",
-    "HTML 只读快照\n快照状态\n已生成\n11月18日 22:41\n手动生成\n快照文件\n~/workspace/snapshot/planloom-snapshot.html\n复制\n快照内容\n包含备注与反馈\n生成记录\n查看详情\n\n快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。"
+    "HTML 只读快照\n快照状态\n尚未生成\n手动生成\n生成位置\n~/workspace/snapshot/planloom-snapshot.html\n复制\n快照内容\n包含备注与反馈\n\n关闭后将尝试重新生成快照，移除备注与反馈。\n\n快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。",
+    "HTML 只读快照\n快照状态\n已生成\n11月18日 22:41\n手动生成\n快照文件\n~/workspace/snapshot/planloom-snapshot.html\n复制\n快照内容\n包含备注与反馈\n\n关闭后将尝试重新生成快照，移除备注与反馈。\n\n生成记录\n查看详情\n\n快照是本地可直接阅读的 HTML 文件，可能包含私人信息。请勿上传或分享。"
   ],
   "dates": [
     "#day-2026-11-12",

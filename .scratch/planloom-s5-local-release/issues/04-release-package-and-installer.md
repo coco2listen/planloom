@@ -28,3 +28,5 @@ Blocked by: None (can start immediately)
 - Verified · macOS 27.2.1（26B131，arm64）构建发行包并在默认应用目录安装。独立 HOME、CODEX_HOME、配置、端口的正式布局启动实测包含中文、空格与 `&`。Web 与 API 同端口，`lsof` 只显示 127.0.0.1。运行中拒绝安装，退出 1，JAR 摘要比对通过。`/tmp/planloom-s5/evidence/04/` 下有发行结构、安装输出、健康响应、运行中拒绝和安装制品摘要。隔离 Expect Test 另覆盖配置原字节、端口冲突和测试时钟文件／环境拒绝。
 - Unverified · Finder 已观察到两个发行入口，Terminal 的计算机控制权限拒绝读取双击后的输出。系统 PATH 下主动传入实际 Java/Node/客户端入口的正式安装已验证，但该调用不等同于 Finder 实测。AI 集成脚本的项目级安装与双击证据继续在 15 号票核验。
 - 2026-11-21 · 自主决定：先用 04 已验证的发行物推进 05 的 CLI 与 launchd 实测，保留 04 的 Finder 证据缺口与合并门禁。
+- 2026-11-21 · 自主决定：按本票的运行中保护及 05 的进程身份规则，尚无 PID 的 launchd 过渡态同样阻止覆盖。隔离安装 Expect Test 通过。真实 launchd 测试作业运行时返回 `SERVICE_RUNNING`、退出 1，已安装 JAR 摘要一致；见 `/tmp/planloom-s5/evidence/04/guard-launchd.log`。
+- 2026-11-21 · 评审修复决定：重装时复核当前自动启动配置的引用，保留登录启动模式并更新已失效的 Java 路径。用自己已停止的 plist 路径核对 launchd 作业所有权，卸载冻结的旧参数后由下一次 `planloom start` 或登录载入新参数。运行中仍拒绝。此决定依据 ADR 0008 与本票的运行路径核实要求。

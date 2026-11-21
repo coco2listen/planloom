@@ -76,4 +76,7 @@
     INSERT INTO rule_goal (rule_id, goal_id) VALUES
     <foreach collection="goalIds" item="goalId" separator=",">(#{id}, #{goalId})</foreach>
   </insert>
+  <select id="rulesScopedToGoal" resultType="long">
+    SELECT rule_id FROM rule_goal WHERE goal_id = #{goalId} ORDER BY rule_id
+  </select>
 </mapper>

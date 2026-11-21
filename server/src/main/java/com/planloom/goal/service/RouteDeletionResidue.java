@@ -43,24 +43,43 @@ public class RouteDeletionResidue {
      * @return 展示片段和生成预览依据使用的事实
      */
     public Matches find(RefTargetType type, long id, String name, List<Long> conditions, List<Long> proposals) {
+        return find(type, id, name, conditions, proposals,
+            type == RefTargetType.PHASE ? List.of(id) : List.of(),
+            type == RefTargetType.MILESTONE ? List.of(id) : List.of());
+    }
+
+    /**
+     * @param type 删除对象类型
+     * @param id 对象标识
+     * @param name 当前名称
+     * @param conditions 随删除清理的成果条件
+     * @param proposals 随删除清理的终态提议
+     * @param phases 随删除清理的阶段
+     * @param milestones 随删除清理的里程碑
+     * @return 展示片段和生成预览依据使用的事实
+     */
+    public Matches find(RefTargetType type, long id, String name, List<Long> conditions, List<Long> proposals,
+        List<Long> phases, List<Long> milestones) {
         List<String> names = Stream.concat(Stream.of(name), audit.previousNames(type.name(), id).stream())
             .filter(value -> !value.isBlank()).distinct().sorted().toList();
         String terms = json.writeValueAsString(names);
-        String target = List.of(id).toString();
         List<Long> deleted = new ArrayList<>(conditions);
         deleted.addAll(proposals);
         deleted.add(id);
+        deleted.addAll(phases);
+        deleted.addAll(milestones);
         List<TextMatch> current = Stream.of(
-            mapper.goalText(terms),
-            mapper.phaseText(terms, type == RefTargetType.PHASE ? target : "[]"),
-            mapper.milestoneText(terms, type == RefTargetType.MILESTONE ? target : "[]"),
+            mapper.goalText(terms), mapper.phaseText(terms, phases.toString()),
+            mapper.milestoneText(terms, milestones.toString()),
             mapper.taskText(terms), mapper.decisionText(terms), mapper.draftText(terms),
             mapper.draftRevisionText(terms), mapper.draftRevisionItemText(terms), mapper.planVersionItemText(terms),
             mapper.draftRevisionUnscheduledText(terms), mapper.pendingChangeText(terms, proposals.toString()),
             mapper.pendingRouteInputText(terms, proposals.toString()),
             mapper.ruleText(terms), mapper.planItemExecutionText(terms), mapper.unplannedActivityText(terms),
             mapper.outcomeConditionText(terms, conditions.toString()), mapper.outcomeEvidenceText(terms))
-            .flatMap(List::stream).sorted(BY_LOCATION).toList();
+            .flatMap(List::stream)
+            .filter(match -> !(match.entityType().equals(type.name()) && match.entityId() == id))
+            .sorted(BY_LOCATION).toList();
         List<TextMatch> history = mapper.revisionText(terms, deleted.toString()).stream().sorted(BY_LOCATION).toList();
         Set<SubjectField> shown = new HashSet<>();
         List<ResidualTextMatchVO> notices = new ArrayList<>(current.size());

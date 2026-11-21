@@ -6,8 +6,8 @@ import { accessSync, constants, lstatSync, readFileSync, realpathSync, statSync 
 import { createConnection } from 'node:net';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
+import { lockLocalFile } from './local-file-lock.js';
 
 type LaunchJob = {
   path: string;
@@ -288,16 +288,16 @@ try {
     throw new Error('用法：planloom start | stop | status');
   }
   const runtime = new Runtime();
-  const lock = command === 'status' ? undefined : new DatabaseSync(join(runtime.app, '.runtime.sqlite'), { timeout: 500 });
+  const releaseLock = command === 'status' ? undefined : await lockLocalFile(join(runtime.app, '.runtime.lock'));
+  if (releaseLock === null) throw new Error('Planloom 正在更改服务配置，请稍后重试。');
   try {
-    lock?.exec('BEGIN IMMEDIATE');
     const job = runtime.job();
     const current = await runtime.inspect(job);
     if (command === 'start') process.exitCode = await runtime.start(job, current);
     else if (command === 'stop') process.exitCode = await runtime.stop(job, current);
     else process.exitCode = runtime.report(current, job, 'up' in current && current.up ? 0 : 1, true);
   } finally {
-    lock?.close();
+    await releaseLock?.();
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

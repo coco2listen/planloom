@@ -32,6 +32,18 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
     const installed = run();
     const configAfterInstall = readFileSync(join(app, 'config.json'), 'utf8');
     const programs = JSON.parse(readFileSync(join(app, 'integration-programs.json'), 'utf8'));
+    const agents = join(home, 'Library/LaunchAgents');
+    mkdirSync(agents, { recursive: true });
+    const auto = join(agents, 'com.planloom.local.plist');
+    const previousJava = '/旧路径/java';
+    const readPlist = path => JSON.parse(spawnSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', path], {
+      encoding: 'utf8',
+    }).stdout);
+    const prior = { ...readPlist(join(app, 'com.planloom.local.plist')), RunAtLoad: true };
+    prior.ProgramArguments[0] = previousJava;
+    writeFileSync(auto, JSON.stringify(prior));
+    const refreshed = run();
+    const refreshedAuto = readPlist(auto);
     await new Promise(resolve => occupied.listen(port, '127.0.0.1', resolve));
     writeFileSync(join(release, 'server.jar'), '新制品');
     const portInUse = run();
@@ -45,6 +57,7 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
       configAfterInstall: configAfterInstall.replace(String(port), '<端口>'),
       portInUse: [portInUse.status, portInUse.stderr.trim().replace(String(port), '<端口>')],
       nodeRecorded: programs.node === process.execPath,
+      refreshLogin: [refreshed.status, refreshedAuto.RunAtLoad, refreshedAuto.ProgramArguments[0] !== previousJava],
       service: readFileSync(join(app, 'server.jar'), 'utf8'),
       clockFile: [clockFile.status, clockFile.stderr.trim()],
       clockVariable: [clockVariable.status, clockVariable.stderr.trim()],
@@ -67,6 +80,11 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
         "portInUse": [
           1,
           "PORT_IN_USE：端口 <端口> 已有监听进程。",
+        ],
+        "refreshLogin": [
+          0,
+          true,
+          true,
         ],
         "service": "服务制品",
       }

@@ -240,6 +240,7 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-detail-field { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 8px; }
 .day-detail-field > span:first-child { color: var(--color-foreground-soft); font-size: var(--text-sm); }
 .day-detail-indented { margin-inline-start: 76px; justify-self: start; }
+.day-link.day-delete-action { color: var(--color-destructive); }
 .day-detail-action { align-self: start; justify-self: start; min-height: 24px; font-size: var(--text-sm); }
 .day-detail-action:disabled { color: var(--color-subtle-foreground); opacity: 1; }
 .day-item-status {
@@ -718,3 +719,8 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   .day-review-scope[data-passed=true] { margin-block-start: 2px; }
   .day-detail-section:has(> .day-review-scope[data-passed=true]) .day-activity-edit { inset-block-start: -2px; }
 }
+
+.app-dialog.day-permanent-delete { width: min(440px, calc(100vw - 32px)); }
+.day-delete-fact { padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-secondary); overflow-wrap: anywhere; }
+.day-delete-fact span { color: var(--color-muted-foreground); font-size: .75rem; }
+.day-delete-fact p { margin: 2px 0 0; }

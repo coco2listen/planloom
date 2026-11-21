@@ -26,9 +26,13 @@ import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.UnplannedActivityDeletionService;
+import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
+import com.planloom.snapshot.service.SnapshotService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -38,12 +42,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -59,6 +65,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ExecutionController {
     private final ExecutionService execution;
+    private final UnplannedActivityDeletionService activityDeletion;
+    private final SnapshotService snapshots;
     private final PlanItemExecutionWriteService planItemExecution;
 
     /**
@@ -579,6 +587,151 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, false));
+    }
+
+    /**
+     * 预览计划外活动的永久删除范围、阻断及自由文本匹配。
+     *
+     * @param activityId 活动标识
+     * @return 该活动的当前删除预览
+     */
+    @Operation(summary = "预览永久删除计划外活动",
+        description = "Web-only preview without side effects: deletion scope, blockers, related records and free-text residue matches (schema.md 4.8).")
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/deletion-preview")
+    public Result<UnplannedActivityDeletionPreviewVO> previewUnplannedActivityDeletion(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
+        return Result.success(activityDeletion.preview(id(activityId)));
+    }
+
+    /**
+     * 复核预览后永久删除计划外活动，提交后刷新快照。
+     *
+     * @param activityId 活动标识
+     * @param baseVersion 用户确认时读取的活动版本
+     * @param basis 预览返回的依据
+     * @param key 幂等键
+     * @return 删除或重放成功的响应
+     */
+    @Operation(summary = "永久删除计划外活动",
+        description = "Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+    @DeleteMapping("/unplanned-activities/{unplannedActivityId}")
+    public Result<Void> deleteUnplannedActivity(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
+        @NotNull @Size(min = 1, max = 512) @RequestParam("previewBasis") String basis,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        if (activityDeletion.delete(id(activityId), baseVersion, basis, key)) {
+            snapshots.refreshAfterCommit();
+        }
+        return Result.success(null);
+    }
+
+    /**
+     * 永久删除已结束的执行时段，首次提交成功后刷新 HTML 快照。
+     *
+     * @param segmentId 执行时段标识
+     * @param baseVersion 删除所依据的版本
+     * @param key 客户端提交的幂等键
+     * @return 删除成功或合法重放时的成功响应
+     * @throws BusinessException 时段不存在、计时仍运行、版本冲突或幂等键已用
+     */
+    @Operation(summary = "永久删除执行时段",
+        description = "Deletes the segment, its goal attribution rows and field revisions, and writes a content-free "
+            + "deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31). "
+            + "Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before "
+            + "responding, the snapshot is refreshed outside the transaction (old file removed when generation "
+            + "fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to "
+            + "show residue (ticket 52 Q6).")
+    @DeleteMapping("/execution-segments/{segmentId}")
+    public Result<Void> deleteExecutionSegment(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        if (execution.deleteSegment(id(segmentId), key, baseVersion)) {
+            snapshots.refreshAfterCommit();
+        }
+        return Result.success(null);
+    }
+
+    /**
+     * 永久删除快捷反馈，首次提交成功后刷新 HTML 快照。
+     *
+     * @param quickFeedbackId 目标标识
+     * @param baseVersion 删除所依据的版本
+     * @param key 客户端提交的幂等键
+     * @return 删除成功或合法重放时的成功响应
+     * @throws BusinessException 数据不存在、版本冲突或幂等键已用
+     */
+    @Operation(summary = "永久删除快捷反馈",
+        description = "Content-free deletion record; replay returns the original 200. Marks the HTML snapshot stale "
+            + "(PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is "
+            + "refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never "
+            + "changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+    @DeleteMapping("/quick-feedback/{quickFeedbackId}")
+    public Result<Void> deleteQuickFeedback(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String quickFeedbackId,
+        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        if (execution.deleteQuickFeedback(id(quickFeedbackId), key, baseVersion)) {
+            snapshots.refreshAfterCommit();
+        }
+        return Result.success(null);
+    }
+
+    /**
+     * 永久删除执行备注，首次提交成功后刷新 HTML 快照。
+     *
+     * @param planItemId 目标标识
+     * @param baseVersion 删除所依据的版本
+     * @param key 客户端提交的幂等键
+     * @return 删除成功或合法重放时的成功响应
+     * @throws BusinessException 数据不存在、版本冲突或幂等键已用
+     */
+    @Operation(summary = "永久删除执行备注",
+        description = "Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = "
+            + "note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale "
+            + "(PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is "
+            + "refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never "
+            + "changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+    @DeleteMapping("/plan-items/{planItemId}/execution/note")
+    public Result<Void> deletePlanItemNote(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        if (execution.deletePlanItemNote(id(planItemId), key, baseVersion)) {
+            snapshots.refreshAfterCommit();
+        }
+        return Result.success(null);
+    }
+
+    /**
+     * 永久删除执行备注，首次提交成功后刷新 HTML 快照。
+     *
+     * @param unplannedActivityId 目标标识
+     * @param baseVersion 删除所依据的版本
+     * @param key 客户端提交的幂等键
+     * @return 删除成功或合法重放时的成功响应
+     * @throws BusinessException 数据不存在、版本冲突或幂等键已用
+     */
+    @Operation(summary = "永久删除执行备注",
+        description = "Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = "
+            + "note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale "
+            + "(PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is "
+            + "refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never "
+            + "changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+    @DeleteMapping("/unplanned-activities/{unplannedActivityId}/note")
+    public Result<Void> deleteUnplannedActivityNote(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String unplannedActivityId,
+        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        if (execution.deleteActivityNote(id(unplannedActivityId), key, baseVersion)) {
+            snapshots.refreshAfterCommit();
+        }
+        return Result.success(null);
     }
 
     private static long id(String value) {

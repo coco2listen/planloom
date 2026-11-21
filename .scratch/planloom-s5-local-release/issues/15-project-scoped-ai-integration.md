@@ -43,3 +43,4 @@ Blocked by: 01
 - 实现决定：项目选择记录在应用目录的 `integration-directory.json`。以项目目录实际设备号和 inode 为键串行化多个应用实例。项目内固定配置路径拒绝符号链接、硬链接与非普通配置文件，避免写向受保护位置。Claude CLI 的用户配置和主目录均使用独立临时位置，兼容性保持 Unverified。
 - Verified · 测试前后只对实际 `config.toml` 和用户级 Skill 目录（含 Claude Code 路径）作只读摘要比对。摘要一致，未使用这些配置运行测试。隔离 PTY 的系统 PATH 下，快捷脚本记录 Node 24 实际版本和已失效入口的 `PATH_INVALID`，有效入口以回车选择默认目录且 Codex 项目级注册重复安装返回 `ALREADY_INSTALLED`。PTY 证据位于 `/private/tmp/planloom-s5/15-run/terminal.log`。
 - Unverified · 正式安装版从 launchd 经 Web 到真实 Codex 的审批和运行，Claude Code 项目级兼容性，以及 Finder 双击的实际环境。项目级 Skill 发现和命令行的项目 MCP 读回已分别验证。
+- 2026-11-21 · 评审修复决定：本机和项目安装锁采用 `lockf`，把外部文件操作移出 SQLite 事务。按契约对无项目的 `directory` 与 `recordedDirectory` 显式输出 `null`，用命名字段 HTTP 快照验证。

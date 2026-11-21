@@ -1,14 +1,15 @@
-package com.planloom.snapshot.service;
+package com.planloom.snapshot.service.impl;
 
 import com.planloom.config.LocalEnvironment;
 import com.planloom.config.RoutingDataSource;
+import com.planloom.snapshot.service.SnapshotService;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -17,10 +18,10 @@ import tools.jackson.databind.ObjectMapper;
  * @author silas
  * @since 2026-11-21
  */
-@Service
+@Component
 @RequiredArgsConstructor
 @Slf4j
-public class SnapshotLifecycle {
+class SnapshotLifecycle {
     private static final String RECEIPT = "runtime-snapshot.json";
 
     private final SnapshotService snapshots;
@@ -58,5 +59,6 @@ public class SnapshotLifecycle {
         }
     }
 
-    private record Receipt(long pid, String phase, String result) {}
+    private record Receipt(long pid, String phase, String result) {
+    }
 }

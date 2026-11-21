@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
+import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
@@ -74,6 +75,8 @@ import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.snapshot.model.enums.SnapshotStaleCause;
+import com.planloom.snapshot.service.SnapshotStateService;
 import com.planloom.task.service.TaskExecutionAttributionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
@@ -94,12 +97,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_HAS_REVIEW_PASS;
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_TAG_UNAVAILABLE;
@@ -178,7 +184,13 @@ public class ExecutionServiceImpl implements ExecutionService {
     /** 快捷反馈在审计及幂等记录中的资源类型。 */
     private static final String FEEDBACK = "QUICK_FEEDBACK";
 
+    /** 执行备注的业务字段。 */
+    private static final String NOTE_FIELD = "note";
+    /** 执行备注的作废状态字段。 */
+    private static final String NOTE_VOIDED_FIELD = "noteVoided";
+
     private final AuditService audit;
+    private final SnapshotStateService snapshotState;
     private final BusinessDayService days;
     private final Clock clock;
     private final DayPlanItemLookupService items;
@@ -438,7 +450,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (request.note().isPresent()) {
             requireActive(record.getNoteVoidedAt());
             note = request.note().orElse(null);
-            changes.add(new Change("note", record.getNote(), note));
+            changes.add(new Change(NOTE_FIELD, record.getNote(), note));
         }
         if (changes.isEmpty()) {
             throw invalid("name", "至少提交一个可修改字段");
@@ -516,7 +528,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 UnplannedActivity record = activity(id, false);
                 requireActive(record.getVoidedAt());
                 requireNote(record.getNote());
-                Change change = new Change("noteVoided", record.getNoteVoidedAt() != null, voided);
+                Change change = new Change(NOTE_VOIDED_FIELD, record.getNoteVoidedAt() != null, voided);
                 checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), true, List.of(change));
                 requireVoidState(record.getNoteVoidedAt(), voided);
                 record.setNoteVoidedAt(voided ? now.toEpochMilli() : null);
@@ -569,7 +581,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         if (request.note().isPresent()) {
             requireActive(record.getNoteVoidedAt());
-            changes.add(new Change("note", record.getNote(), request.note().orElse(null)));
+            changes.add(new Change(NOTE_FIELD, record.getNote(), request.note().orElse(null)));
         }
         checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), false, changes);
         if (changes.stream().anyMatch(Change::changed)) {
@@ -633,7 +645,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             currentItem(id);
             PlanItemExecution record = execution(id, now);
             requireNote(record.getNote());
-            Change change = new Change("noteVoided", record.getNoteVoidedAt() != null, voided);
+            Change change = new Change(NOTE_VOIDED_FIELD, record.getNoteVoidedAt() != null, voided);
             checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), true, List.of(change));
             requireVoidState(record.getNoteVoidedAt(), voided);
             record.setNoteVoidedAt(voided ? now.toEpochMilli() : null);
@@ -785,7 +797,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private QuickFeedback requireFeedback(long id, boolean replay) {
         QuickFeedback record = feedback.selectById(id);
         if (record == null) {
-            throw missing(replay, "找不到快捷反馈");
+            throw missing(replay || audit.deleted(FEEDBACK, id), "找不到快捷反馈");
         }
         return record;
     }
@@ -1036,6 +1048,130 @@ public class ExecutionServiceImpl implements ExecutionService {
     /**
      * 先检查幂等记录，命中时按记录的标识读回当前资源，避免重复执行写入。
      */
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public boolean deleteSegment(long id, String key, long baseVersion) {
+        return permanentDelete(id, key, baseVersion, "deleteExecutionSegment", SEGMENT, (operation, now) -> {
+            ExecutionSegment segment = segments.selectById(id);
+            if (segment == null) {
+                throw missing(false, "找不到执行时段");
+            }
+            requireDeletionVersion(SEGMENT, id, segment.getVersion(), baseVersion, () -> {
+                OffsetDateTime start = offset(segment.getStartedAt());
+                OffsetDateTime end = offset(segment.getEndedAt());
+                return List.of(
+                    new Change("endedAt", end, null),
+                    new Change("timeRange", end == null ? null : new TimeRange(start, end), null),
+                    new Change("voided", segment.getVoidedAt() != null, null));
+            });
+            if (segment.getEndedAt() == null) {
+                throw timerConflict(TIMER_RUNNING, segment);
+            }
+            deleteSegmentFacts(id, operation, now);
+        });
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public boolean deleteQuickFeedback(long id, String key, long baseVersion) {
+        return permanentDelete(id, key, baseVersion, "deleteQuickFeedback", FEEDBACK, (operation, now) -> {
+            QuickFeedback record = feedback.selectById(id);
+            if (record == null) {
+                throw missing(false, "找不到快捷反馈");
+            }
+            requireDeletionVersion(FEEDBACK, id, record.getVersion(), baseVersion, () -> List.of(
+                new Change("reasonableMinutes", record.getReasonableMinutes(), null),
+                new Change("reconsiderDate", record.getReconsiderDate(), null),
+                new Change("voided", record.getVoidedAt() != null, null)));
+            feedback.deleteById(id);
+            audit.recordDeletion(operation, FEEDBACK, id, null, now);
+        });
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public boolean deletePlanItemNote(long id, String key, long baseVersion) {
+        return permanentDelete(id, key, baseVersion, "deletePlanItemNote", PLAN_EXECUTION, (operation, now) -> {
+            PlanItemExecution record = executions.selectById(id);
+            requireNote(record == null ? null : record.getNote());
+            requireDeletionVersion(PLAN_EXECUTION, id, record.getVersion(), baseVersion, () -> List.of(
+                new Change(NOTE_FIELD, record.getNote(), null),
+                new Change(NOTE_VOIDED_FIELD, record.getNoteVoidedAt() != null, null),
+                new Change("status", record.getStatus(), null),
+                new Change("estimatedProgress", record.getEstimatedProgress(), null),
+                new Change("executionPosition", record.getExecutionPosition(), null),
+                new Change("issue", record.getIssue(), null),
+                new Change(DISPOSITION_FIELD, dispositionViewIfPresent(PLAN_ITEM_ID_COLUMN, id), null)));
+            record.setNote(null);
+            record.setNoteVoidedAt(null);
+            record.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(record.getVersion(), executions.updateById(record));
+            audit.recordFieldDeletion(operation, PLAN_EXECUTION, id, NOTE_FIELD, now, NOTE_VOIDED_FIELD);
+        });
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public boolean deleteActivityNote(long id, String key, long baseVersion) {
+        return permanentDelete(id, key, baseVersion, "deleteUnplannedActivityNote", ACTIVITY, (operation, now) -> {
+            UnplannedActivity record = activities.selectById(id);
+            requireNote(record == null ? null : record.getNote());
+            requireDeletionVersion(ACTIVITY, id, record.getVersion(), baseVersion, () -> List.of(
+                new Change(NOTE_FIELD, record.getNote(), null),
+                new Change(NOTE_VOIDED_FIELD, record.getNoteVoidedAt() != null, null),
+                new Change("name", record.getName(), null),
+                new Change(ACTIVITY_TAG_ID_FIELD, text(record.getActivityTagId()), null),
+                new Change("taskId", text(record.getTaskId()), null),
+                new Change(REVIEW_FIELD, reviewValue(reviewKey(record)), null),
+                new Change("estimatedProgress", record.getEstimatedProgress(), null),
+                new Change("executionPosition", record.getExecutionPosition(), null),
+                new Change("issue", record.getIssue(), null),
+                new Change("voided", record.getVoidedAt() != null, null),
+                new Change(DISPOSITION_FIELD, dispositionViewIfPresent(ACTIVITY_ID_COLUMN, id), null)));
+            record.setNote(null);
+            record.setNoteVoidedAt(null);
+            record.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(record.getVersion(), activities.updateById(record));
+            audit.recordFieldDeletion(operation, ACTIVITY, id, NOTE_FIELD, now, NOTE_VOIDED_FIELD);
+        });
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void deleteSegmentFacts(long id, long operation, Instant now) {
+        attributions.removeForSegment(id);
+        segments.deleteById(id);
+        audit.recordDeletion(operation, SEGMENT, id, null, now);
+    }
+
+    private boolean permanentDelete(long id, String key, long baseVersion, String operationId, String type,
+        BiConsumer<Long, Instant> delete) {
+        if (audit.replay(key, operationId, false, baseVersion, id, saved -> null) != null) {
+            return false;
+        }
+        Instant now = now();
+        long operation = audit.operation(operationId, false, now);
+        delete.accept(operation, now);
+        snapshotState.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
+        audit.record(key, operationId, false, baseVersion, id, 200, type, id, operation, now);
+        return true;
+    }
+
+    private void requireDeletionVersion(String type, long id, long version, long baseVersion,
+        Supplier<List<Change>> currentFields) {
+        if (version == baseVersion) {
+            return;
+        }
+        List<VersionConflictField> fields = currentFields.get().stream()
+            .flatMap(change -> fieldSource(type, id, change.field(), baseVersion, version)
+                .stream().map(source -> new VersionConflictField(change.field(),
+                    fieldValue(change.field(), change.before()), JsonNullable.undefined(), source)))
+            .toList();
+        throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
+            problem -> problem.setVersionConflict(new VersionConflict(version, VersionConflict.OperationEnum.DELETE,
+                fields)));
+    }
+
     private <T> T write(String key, String operationId, Object scope, Object request, int status, String resourceType,
         Instant now, LongFunction<T> readBack, LongFunction<Long> mutation) {
         return write(key, operationId, scope, request, status, resourceType, now, false, readBack, mutation);
@@ -1091,7 +1227,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private ExecutionSegment segment(long id, boolean replay) {
         ExecutionSegment segment = segments.selectById(id);
         if (segment == null) {
-            throw missing(replay, "找不到执行时段");
+            throw missing(replay || audit.deleted(SEGMENT, id), "找不到执行时段");
         }
         return segment;
     }
@@ -1106,7 +1242,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private UnplannedActivity activity(long id, boolean replay) {
         UnplannedActivity activity = activities.selectById(id);
         if (activity == null) {
-            throw missing(replay, "找不到计划外活动");
+            throw missing(replay || audit.deleted(ACTIVITY, id), "找不到计划外活动");
         }
         return activity;
     }
@@ -1352,6 +1488,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         ArrayList<UnplannedActivityBlockedActionVO> blocked = new ArrayList<>();
         if (voided) {
             allowed.add(UnplannedActivityAction.RESTORE);
+            allowed.add(UnplannedActivityAction.DELETE);
         } else {
             allowed.add(UnplannedActivityAction.EDIT);
             allowed.add(UnplannedActivityAction.ADD_SEGMENT);
@@ -1385,6 +1522,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             allowed.add(UnplannedActivityAction.CONFIRM_REVIEW_PASS);
         }
         if (carried != null) {
+            allowed.remove(UnplannedActivityAction.DELETE);
             allowed.remove(UnplannedActivityAction.VOID);
             blocked.removeIf(block -> block.action() == UnplannedActivityAction.VOID);
             blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,
@@ -1418,6 +1556,11 @@ public class ExecutionServiceImpl implements ExecutionService {
         return dispositions.selectList(Wrappers.<Disposition>query()
             .apply(ownerColumn + " IN (SELECT value FROM json_each({0}))", ids.toString())
             .isNull("cleared_at")).stream().collect(Collectors.toMap(ownerId, ExecutionServiceImpl::dispositionView));
+    }
+
+    private DispositionVO dispositionViewIfPresent(String ownerColumn, long id) {
+        Disposition disposition = activeDisposition(ownerColumn, id);
+        return disposition == null ? null : dispositionView(disposition);
     }
 
     private static DispositionVO dispositionView(Disposition row) {
@@ -1474,7 +1617,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         ArrayList<VersionConflictField> fields = new ArrayList<>();
         for (Change change : changes) {
-            audit.source(entity, id, change.field(), baseVersion)
+            fieldSource(entity, id, change.field(), baseVersion, version)
                 .ifPresent(source -> fields.add(new VersionConflictField(
                     change.field(),
                     fieldValue(change.field(), change.before()),
@@ -1486,6 +1629,12 @@ public class ExecutionServiceImpl implements ExecutionService {
                 problem -> problem.setVersionConflict(
                     new VersionConflict(version, VersionConflict.OperationEnum.MODIFY, fields)));
         }
+    }
+
+    private Optional<LastChange> fieldSource(String type, long id, String field, long baseVersion, long version) {
+        return audit.source(type, id, field, baseVersion)
+            .or(() -> NOTE_FIELD.equals(field)
+                ? audit.fieldDeletionSource(type, id, NOTE_FIELD, baseVersion, version) : Optional.empty());
     }
 
     private static void requireUpdated(long previousVersion, int affectedRows) {
