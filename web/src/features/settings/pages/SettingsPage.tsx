@@ -8,7 +8,7 @@ import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
 } from '../api/settings';
 import { useGetHealth } from '../api/health';
-import { IntegrationPanel } from '../components/IntegrationPanel';
+import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
 import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
 import type {
   BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,

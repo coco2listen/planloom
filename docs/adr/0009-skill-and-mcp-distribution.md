@@ -10,11 +10,15 @@ Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `descript
 
 - 安装器约束：只接受 Claude Code 与 Codex 两种客户端、MCP 与 Skill 两类操作；子进程用固定可执行路径与参数数组、不经 shell；安装前检查已有配置，同名 MCP 或 Skill 路径指向其他程序时拒绝覆盖，无法可靠判定时按冲突处理；安装后重新读取客户端配置核验；重复执行幂等；不读取或输出令牌。
 - `claude`、`codex`、`node` 的路径由 `安装 Planloom.command` 与 `安装 AI 集成.command` 探测并记录：保存 `command -v` 返回的稳定入口路径（不解析 Homebrew 符号链接的带版本号目标），必须是存在且可执行的绝对路径。路径失效时 Web 提示重新运行 `安装 AI 集成.command`，区分「程序未安装」「路径已失效」「执行失败」，不猜测目录、不静默切换。
-- Skill 与 MCP 的评估、回归与最终验收只用真实 Codex 客户端（`codex exec --json`，依据 JSONL 轨迹与服务端数据判定），不用 `claude -p` 的 `skill-creator` 评估脚本，也不用依赖 Anthropic API 的 `mcp-builder` 评估脚本。测试隔离用 `PLANLOOM_HOME`、临时 `HOME` 与 `CODEX_HOME`，不修改真实配置。
+- Skill 与 MCP 的评估、回归与最终验收使用真实 Codex 客户端。常规用例继续用 `codex exec --json`，安装后正常审批主链使用下述交互入口。依据客户端 JSONL 轨迹与服务端数据判定。测试隔离用 `PLANLOOM_HOME`、临时 `HOME` 与 `CODEX_HOME`。
 - Claude Code 的安装支持保留，但兼容性标记为 **Unverified**，`/settings` 与安装器输出不得显示为「已验收」。
 - 真实环境安装验收会修改用户真实配置，执行前须单独取得用户确认；未获确认则标记 Unverified。
 - Skill 首次使用须检查 Planloom 服务状态，不可用时明确提示，不自动启动。
 - **Unverified**：`codex mcp add/get` 在临时环境下的读写位置与冲突检测；`--ignore-user-config` 时用户级 Skill 是否仍被加载；双击 `.command` 时的实际 `PATH`；从 launchd 启动的正式安装版经 Web 入口为 Codex 安装 MCP 与 Skill。
+
+## 2026-11-21 修订 · 安装后的正常审批验收
+
+Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒绝需要交互审批的 MCP 写入。经确认，仅安装后的正常审批主链改用同一真实客户端的 `codex app-server --stdio`。验收从仓库外的隔离会话目录加载已安装的 MCP 与两个主 Skill，使用 `workspace-write` 和 `on-request`。测试驱动逐项响应真实的 MCP 工具审批请求，仅批准该场景已明确授权的一次 `create_goal` 和一次 `replace_draft`，其余审批请求拒绝。验收保留用户级配置中的审批设置，使用正常审批流程，核对原生 JSONL 的请求、响应与工具结果，并通过 Web API 读回写入。见 [S4 整体验收票据](../../.scratch/planloom-s4-mcp-skills/issues/22-verify-s4-and-reconcile.md)。
 
 ## Considered Options
 

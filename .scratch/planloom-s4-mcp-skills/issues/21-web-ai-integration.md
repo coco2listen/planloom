@@ -40,3 +40,8 @@ Blocked by: 20
 | 1366 × 768 | 2,758 | 3,000 | 0 | 通过 |
 
 验证命令包括 `npm run -w web build`、`npm run -w web test`、JDK 25 的 `mvn -f server/pom.xml verify`、使用打包 JAR 的 `npm run -w web test:e2e -- integrations.spec.ts settings-visual.spec.ts --workers=2`（7 项通过）。[设计与 API 对账](../../planloom-clarify/assets/api-coverage/s4-21-settings-ai-integration.md)保留了 S4 实际安装两个主 Skill 与画板示例数量的差异，未改动契约、正式画板或验收门槛。正式运行环境中由 launchd 启动的联验归 S5。
+
+### 2026-11-21 · 复审修复
+
+- 按模块边界将 AI 集成的 API、类型、组件及样式迁入 `web/src/features/integration`，由 `SettingsPage` 接入原设置分类。安装显示优先呈现这次无法核实的逐项结果，刷新后按实际发现的同名冲突显示。Codex 无法确认可用状态时提示在客户端检查启用状态。
+- 用 JDK 25 将迁移后的 Web 构建产物重新打入 JAR。Playwright Chromium 在 `PLANLOOM_ENFORCE_FORMAL_VISUAL=1` 下运行 `integrations.spec.ts settings-visual.spec.ts --workers=2`，7 项通过。AI 集成两个视口各为 2,758 像素差，门槛均为 3,000，横向溢出均为 0，重复截图差为 0，偏移 4 像素的对照差为 8,328。正式画板、门槛及既有 Web 快照沿用。

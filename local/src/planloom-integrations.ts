@@ -6,7 +6,7 @@ import {
   realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const clients = ['CODEX', 'CLAUDE_CODE'] as const;
@@ -26,11 +26,13 @@ type Check =
   | { state: 'INSTALLED' | 'NOT_INSTALLED' }
   | { state: 'CONFLICT'; conflict: Conflict }
   | { state: 'UNKNOWN'; checkFailure: CheckFailure };
-type FailureCode = 'PROGRAM_NOT_INSTALLED' | 'PATH_INVALID' | 'EXECUTION_FAILED' | 'TIMEOUT';
+type McpCheck = Check &
+  { ambiguousArgs?: true; disabled?: true };
+type FailureCode = 'PROGRAM_NOT_INSTALLED' | 'PATH_INVALID' | 'EXECUTION_FAILED' | 'TIMEOUT' | 'VERIFICATION_FAILED';
 type Result = Item & (
   | { outcome: 'INSTALLED' | 'ALREADY_INSTALLED' | 'UNCONFIRMED' }
   | { outcome: 'CONFLICT'; conflict: Conflict }
-  | { outcome: 'FAILED'; failure: { code: FailureCode } }
+  | { outcome: 'FAILED'; failure: { code: FailureCode; detail?: string } }
 );
 type LocalPath = { path: string; displayPath: string };
 type SkillStatus = {
@@ -199,7 +201,7 @@ function skillStatus(directory: LocalPath, checks: Check[]): SkillStatus {
   return { ...counts, state: installedCount === 0 ? 'NOT_INSTALLED' : 'PARTIAL' };
 }
 
-function codexRegistration(stdout: string, node: string | undefined, entry: string, isolatedHome?: string): Check {
+function codexRegistration(stdout: string, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
   const found = record(json(stdout));
   if (found?.name !== serverName) return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
   const transport = record(found.transport);
@@ -207,13 +209,15 @@ function codexRegistration(stdout: string, node: string | undefined, entry: stri
   if (transport.type === 'stdio' && node && transport.command === node &&
     Array.isArray(transport.args) && transport.args.length === 1 && transport.args[0] === entry &&
     record(transport.env)?.PLANLOOM_HOME === isolatedHome) {
+    if (found.enabled === false) return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED', disabled: true };
+    if (found.enabled !== true) return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
     return { state: 'INSTALLED' };
   }
   const target = transport.command === node && Array.isArray(transport.args) ? transport.args[0] : transport.command;
   return { state: 'CONFLICT', conflict: conflict(serverName, target) };
 }
 
-function claudeRegistration(stdout: string, node: string | undefined, entry: string, isolatedHome?: string): Check {
+function claudeRegistration(stdout: string, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
   const fields = new Map(stdout.split('\n').flatMap((line) => {
     const match = /^\s*(Command|Args|Scope|Type):\s*(.+)\s*$/u.exec(line);
     return match ? [[match[1], match[2].trim()] as const] : [];
@@ -222,12 +226,27 @@ function claudeRegistration(stdout: string, node: string | undefined, entry: str
   const environment = stdout.split('\n').find((line) => line.startsWith('    PLANLOOM_HOME='))?.trim();
   const expectedEnvironment = isolatedHome === undefined ? undefined : 'PLANLOOM_HOME=' + isolatedHome;
   // Claude Code 以空格拼接 Args，含空格时无法确认参数边界。
-  if (node && command === node && fields.get('Args') === entry && !/\s/u.test(entry) &&
+  if (node && command === node && fields.get('Args') === entry &&
     fields.get('Type') === 'stdio' && environment === expectedEnvironment &&
     /^User(?: config| scope)?\b/i.test(fields.get('Scope') ?? '')) {
-    return { state: 'INSTALLED' };
+    if (!/\s/u.test(entry)) return { state: 'INSTALLED' };
+    return { state: 'CONFLICT', conflict: conflict(serverName, entry), ambiguousArgs: true };
   }
   return { state: 'CONFLICT', conflict: conflict(serverName, command === node ? fields.get('Args') : command) };
+}
+
+function acquireInstallLock(path: string) {
+  // SQLite 写锁随进程退出自动释放，锁库不保存配置或业务数据。
+  const lock = new DatabaseSync(path, { timeout: 500 });
+  try {
+    lock.exec('BEGIN IMMEDIATE');
+    return lock;
+  } catch (error) {
+    lock.close();
+    const sqliteCode = (error as { errcode?: number }).errcode;
+    if (sqliteCode === 5 || sqliteCode === 6) throw new InstallerError('INSTALLER_BUSY');
+    throw error;
+  }
 }
 
 class IntegrationInstaller {
@@ -287,7 +306,37 @@ class IntegrationInstaller {
     });
   }
 
-  #readMcp(client: Client): Check {
+  #clientConfigLock(client: Client) {
+    const codex = client === 'CODEX';
+    const configured = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR;
+    const defaultDirectory = codex ? join(this.#home, '.codex') : this.#home;
+    // Claude Code 显式传入空值时仍改用配置目录内的 .claude.json。
+    const directory = configured === '' && !codex ? join(this.#home, '.claude')
+      : configured ? resolve(this.#app, configured) : defaultDirectory;
+    // 显式 CODEX_HOME 不存在时，官方 CLI 会报错。保留其路径语义。
+    if (!codex || !configured) mkdirSync(directory, { recursive: true });
+    const config = join(realpathSync(directory), codex ? 'config.toml' : '.claude.json');
+    // Codex 会沿 config.toml 的符号链接写入，共用同一目标时也需要共用锁。
+    const target = lstatSync(config, { throwIfNoEntry: false }) ? realpathSync(config) : config;
+    return join(dirname(target), '.planloom-install-' + basename(target) + '.sqlite');
+  }
+
+  #mcpPathFailure(): FailureCode | undefined {
+    const node = this.#programs.node;
+    if (!node) return 'PROGRAM_NOT_INSTALLED';
+    if (!executable(node) || !isFile(this.#entry)) return 'PATH_INVALID';
+    return undefined;
+  }
+
+  #mcpStatus(client: Client): Check {
+    const { disabled, ambiguousArgs, ...status } = this.#readMcp(client);
+    if (status.state === 'INSTALLED' && this.#mcpPathFailure()) {
+      return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
+    }
+    return status;
+  }
+
+  #readMcp(client: Client): McpCheck {
     const program = this.#program(client);
     if (program.program !== 'AVAILABLE' || !program.programPath) {
       return { state: 'UNKNOWN', checkFailure: 'PROGRAM_UNAVAILABLE' };
@@ -326,7 +375,7 @@ class IntegrationInstaller {
           program,
           ...(programPath ? { programPath: this.#localPath(programPath) } : {}),
           compatibility: client === 'CODEX' ? 'VERIFIED' : 'UNVERIFIED',
-          mcp: this.#readMcp(client),
+          mcp: this.#mcpStatus(client),
           skills: skillStatus(this.#localPath(directory, true), skillStates(directory, this.#app)),
         };
       }),
@@ -335,23 +384,30 @@ class IntegrationInstaller {
   }
 
   install(items: Item[], discovered?: Programs) {
-    // SQLite 的写锁跨进程生效，进程退出后自动释放。锁库不存储业务数据。
-    const lock = new DatabaseSync(join(this.#app, '.integration-install.sqlite'), { timeout: 500 });
+    const appLock = acquireInstallLock(join(this.#app, '.integration-install.sqlite'));
+    const configLocks = new Map<string, DatabaseSync>();
+    const inaccessible = new Set<Client>();
     try {
-      try {
-        lock.exec('BEGIN IMMEDIATE');
-      } catch {
-        throw new InstallerError('INSTALLER_BUSY');
+      this.#programs = { ...readPrograms(this.#programsPath), ...discovered };
+      // 请求中的项目顺序不同，也按固定客户端顺序获取锁。
+      for (const client of clients) {
+        if (!items.some(item => item.client === client && item.kind === 'MCP') ||
+          this.#program(client).program !== 'AVAILABLE') continue;
+        try {
+          const path = this.#clientConfigLock(client);
+          if (!configLocks.has(path)) configLocks.set(path, acquireInstallLock(path));
+        } catch (error) {
+          if (error instanceof InstallerError && error.code === 'INSTALLER_BUSY') throw error;
+          inaccessible.add(client);
+        }
       }
-      this.#programs = readPrograms(this.#programsPath);
-      if (discovered) {
-        this.#programs = { ...this.#programs, ...discovered };
-        savePrograms(this.#programsPath, this.#programs);
-      }
-      const results = items.map((item) => item.kind === 'MCP' ? this.#installMcp(item) : this.#installSkills(item));
+      if (discovered) savePrograms(this.#programsPath, this.#programs);
+      const results = items.map((item) => item.kind === 'SKILL' ? this.#installSkills(item)
+        : inaccessible.has(item.client) ? failure(item, 'EXECUTION_FAILED') : this.#installMcp(item));
       return { items: results, status: this.status() };
     } finally {
-      lock.close();
+      for (const lock of configLocks.values()) lock.close();
+      appLock.close();
     }
   }
 
@@ -361,19 +417,27 @@ class IntegrationInstaller {
       return failure(item, program.program === 'PATH_INVALID' ? 'PATH_INVALID' : 'PROGRAM_NOT_INSTALLED');
     }
     const current = this.#readMcp(item.client);
-    if (current.state === 'INSTALLED') return { ...item, outcome: 'ALREADY_INSTALLED' };
+    if (current.disabled) {
+      return failure(item, 'VERIFICATION_FAILED', 'Codex 已禁用 Planloom MCP。请在 Codex 中启用后重新检查。');
+    }
     if (current.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: current.conflict };
-    if (current.state === 'UNKNOWN') return failure(item, current.checkFailure === 'TIMEOUT' ? 'TIMEOUT' : 'EXECUTION_FAILED');
 
+    const pathFailure = this.#mcpPathFailure();
     const node = this.#programs.node;
-    if (!node || !executable(node)) return failure(item, node ? 'PATH_INVALID' : 'PROGRAM_NOT_INSTALLED');
-    if (!isFile(this.#entry)) return failure(item, 'EXECUTION_FAILED');
+    if (pathFailure || !node) return failure(item, pathFailure ?? 'PROGRAM_NOT_INSTALLED');
+    if (current.state === 'UNKNOWN') return failure(item, current.checkFailure === 'TIMEOUT' ? 'TIMEOUT' : 'EXECUTION_FAILED');
+    if (current.state === 'INSTALLED') return { ...item, outcome: 'ALREADY_INSTALLED' };
     const flags = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
     const scope = item.client === 'CODEX' ? [] : ['--scope', 'user', '--transport', 'stdio'];
     const result = this.#call(program.programPath, ['mcp', 'add', ...scope, serverName, ...flags, '--', node, this.#entry]);
     const actual = this.#readMcp(item.client);
-    if (actual.state === 'INSTALLED') return { ...item, outcome: 'INSTALLED' };
-    if (actual.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
+    if (actual.state === 'INSTALLED') {
+      const pathFailure = this.#mcpPathFailure();
+      return pathFailure ? failure(item, pathFailure) : { ...item, outcome: 'INSTALLED' };
+    }
+    if (actual.state === 'CONFLICT' && !(actual.ambiguousArgs && result.status === 0)) {
+      return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
+    }
     if (result.status === 0) return { ...item, outcome: 'UNCONFIRMED' };
     if (errorCode(result.error) === 'ETIMEDOUT') return failure(item, 'TIMEOUT');
     return failure(item, 'EXECUTION_FAILED');
@@ -412,8 +476,8 @@ class IntegrationInstaller {
   }
 }
 
-function failure(item: Item, code: FailureCode): Result {
-  return { ...item, outcome: 'FAILED', failure: { code } };
+function failure(item: Item, code: FailureCode, detail?: string): Result {
+  return { ...item, outcome: 'FAILED', failure: { code, detail } };
 }
 
 function execute([command, ...args]: string[]) {

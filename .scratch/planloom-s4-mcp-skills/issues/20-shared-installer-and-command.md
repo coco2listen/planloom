@@ -38,3 +38,12 @@ Blocked by: 01
 - 所有安装、配置变更及 Codex 对话都使用临时目录。会话验收使用的 PATH 也发现了实际 Claude Code，安装器只在隔离目录查询和处理其条目，验收没有使用 Claude Code 会话。Claude Code 始终报告 `UNVERIFIED`，同名记录的文本输出无法证明参数边界或用户范围时保守报告冲突。Finder 双击后的实际 PATH 和 launchd 运行的正式安装版留在 S5 联验。
 
 - 自主决定采用官方客户端可重复读回的配置判定和进程级安装锁。安装入口和 Web 共用同一上游配置语义，Claude Code 的兼容性仅作未验证标记。
+
+### 2026-11-21 · 复审修复
+
+- Codex 0.169.0 的 `mcp add` 会沿现有 `config.toml` 符号链接写入。共用安装器保留应用目录锁以保护路径记录，并按客户端实际配置文件路径加跨进程 SQLite 锁，覆盖读、写和读回。用两个隔离的 `PLANLOOM_HOME` 和 `HOME` 通过目录及文件符号链接共享配置。首个请求在官方 CLI 写入前受控暂停，第二个返回 `INSTALLER_BUSY`，首个成功。重跑第二个报告冲突，配置逐字节一致，官方 `mcp get` 读回首个应用的入口和隔离目录。
+- 安装继续完全由官方 CLI 注册。此锁协调使用新版共用安装器的进程。独立运行的官方 CLI 和其他配置编辑器不参与锁，官方 `mcp add` 也没有按预期旧值写入的接口，因而这些外部写入仍可发生在安装器检查与写入之间。
+- 真实 Codex 读回 `enabled: false` 时，状态为 `UNKNOWN`，安装返回 `FAILED / VERIFICATION_FAILED` 并指引用户在 Codex 中启用后检查。原配置保留。已注册时删除 Node 链接或 MCP 入口分别得到 `PATH_INVALID`，状态均不再显示已安装。
+- 在隔离配置使用 Claude Code 2.1.323，官方 CLI 成功添加一个含空格路径的注册，但文本 `Args` 无法证实参数边界。本次安装返回 `UNCONFIRMED`。重跑按已有同名条目报告冲突，原注册及 `UNVERIFIED` 保留。这里只验证安装器的安全结果与保留行为。
+- 正常审批安装主链的入口例外已写入 [ADR 0009](../../../docs/adr/0009-skill-and-mcp-distribution.md)。原安装联验证据仍见 [22 号票](22-verify-s4-and-reconcile.md)，常规评估仍用 `codex exec --json`。
+- `npm run -w @planloom/local test` 通过全部 14 项。新增四项通过正式安装器命令及隔离真实 CLI 验证，测试快照记录可观察的安装结果和配置保留情况。

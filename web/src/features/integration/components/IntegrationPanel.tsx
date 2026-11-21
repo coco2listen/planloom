@@ -36,7 +36,9 @@ function checkFailure(reason: IntegrationCheckFailureReason, client: Integration
     INSTALLER_UNAVAILABLE: '无法运行共用安装器。' + installerHelp,
     PROGRAM_UNAVAILABLE: programLabels[program] + '。' + installerHelp,
     TIMEOUT: '读取 ' + clientNames[client] + ' 配置超时。',
-    EXECUTION_FAILED: '无法执行 ' + clientNames[client] + ' 配置检查。',
+    EXECUTION_FAILED: client === 'CODEX'
+      ? '无法确认 Codex MCP 是否可用。请检查 Codex 中的 Planloom MCP 是否已启用。'
+      : '无法执行 Claude Code 配置检查。',
     UNPARSEABLE_OUTPUT: '无法识别安装状态检查的结果。',
   }[reason];
 }
@@ -115,12 +117,13 @@ export function IntegrationPanel() {
 function clientPresentation(data: IntegrationClientStatusVO, outcomes: IntegrationInstallItemVO[]) {
   const states = [data.mcp.state, data.skills.state];
   const failed = outcomes.filter(item => item.outcome === 'FAILED').length;
-  if (outcomes.some(item => item.outcome === 'CONFLICT') || states.includes('CONFLICT')) {
+  if (outcomes.some(item => item.outcome === 'CONFLICT')) {
     return { text: '有冲突', tone: 'warning', verb: '处理冲突' };
   }
   if (outcomes.some(item => item.outcome === 'UNCONFIRMED')) {
     return { text: '结果待核实', tone: 'warning', verb: '重新检查' };
   }
+  if (states.includes('CONFLICT')) return { text: '有冲突', tone: 'warning', verb: '处理冲突' };
   if (failed > 0) return {
     text: failed === 1 && (outcomes.length > 1 || states.includes('INSTALLED')) ? '部分安装失败' : '安装失败',
     tone: 'danger', verb: '重试',
@@ -223,12 +226,12 @@ function outcomeLabel(item: IntegrationInstallItemVO) {
 
 function itemNotice(kind: IntegrationKind, outcome: IntegrationInstallItemVO | undefined, conflicts: IntegrationConflictVO[],
   reason: IntegrationCheckFailureReason | undefined, data: IntegrationClientStatusVO) {
+  if (outcome?.outcome === 'UNCONFIRMED') return <Notice tone="warning">安装已执行，重新读取配置时未能确认结果。</Notice>;
   if (conflicts.length) {
     const location = kind === 'MCP' ? '客户端配置' : 'Skill 目录';
     return <Notice tone="warning">{conflicts.map(item =>
       <p key={item.name}>「{item.name}」指向 {item.existingTarget}。请在{location}中移除或改名后重试。</p>)}</Notice>;
   }
-  if (outcome?.outcome === 'UNCONFIRMED') return <Notice tone="warning">安装已执行，重新读取配置时未能确认结果。</Notice>;
   if (outcome?.failure) {
     const { code, detail } = outcome.failure;
     const help = code === 'PATH_INVALID' || code === 'PROGRAM_NOT_INSTALLED' || code === 'EXECUTION_FAILED';

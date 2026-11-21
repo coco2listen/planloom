@@ -1,5 +1,74 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`Claude Code 新增注册读回无法确认参数边界时报告待核实，重跑保留同名项 1`] = `
+{
+  "compatibility": "UNVERIFIED",
+  "confirmedByClient": 0,
+  "first": [
+    {
+      "client": "CLAUDE_CODE",
+      "kind": "MCP",
+      "outcome": "UNCONFIRMED",
+    },
+  ],
+  "registration": {
+    "args": [
+      "<sandbox>/app/local/dist/planloom-mcp.js",
+    ],
+    "command": "<sandbox>/bin/node",
+    "env": {
+      "PLANLOOM_HOME": "<sandbox>/app",
+    },
+    "type": "stdio",
+  },
+  "registrationUnchanged": true,
+  "retry": [
+    {
+      "client": "CLAUDE_CODE",
+      "conflict": {
+        "existingTarget": "<sandbox>/app/local/dist/planloom-mcp.js",
+        "name": "planloom",
+      },
+      "kind": "MCP",
+      "outcome": "CONFLICT",
+    },
+  ],
+}
+`;
+
+exports[`两个 Planloom 应用争用同一隔离 Codex 配置时不会覆盖先发注册 1`] = `
+{
+  "concurrent": {
+    "exit": 1,
+    "response": "INSTALLER_BUSY",
+  },
+  "configUnchangedOnRetry": true,
+  "firstExit": 0,
+  "firstItems": [
+    {
+      "client": "CODEX",
+      "kind": "MCP",
+      "outcome": "INSTALLED",
+    },
+  ],
+  "registration": {
+    "args": [
+      "<sandbox>/app/local/dist/planloom-mcp.js",
+    ],
+    "command": "<sandbox>/bin/node",
+    "cwd": null,
+    "env": {
+      "PLANLOOM_HOME": "<sandbox>/app",
+    },
+    "env_vars": [],
+    "type": "stdio",
+  },
+  "retryItems": [
+    "CONFLICT",
+  ],
+}
+`;
+
 exports[`区分未记录的程序与已失效的稳定路径 1`] = `
 {
   "invalid": {
@@ -338,6 +407,44 @@ exports[`在写入路径记录和客户端配置前拒绝不支持与重复的�
 }
 `;
 
+exports[`已注册 MCP 在 Node 或 MCP 入口失效时报告路径已失效 1`] = `
+{
+  "configUnchanged": true,
+  "missingEntry": {
+    "items": [
+      {
+        "client": "CODEX",
+        "failure": {
+          "code": "PATH_INVALID",
+        },
+        "kind": "MCP",
+        "outcome": "FAILED",
+      },
+    ],
+    "status": {
+      "checkFailure": "EXECUTION_FAILED",
+      "state": "UNKNOWN",
+    },
+  },
+  "missingNode": {
+    "items": [
+      {
+        "client": "CODEX",
+        "failure": {
+          "code": "PATH_INVALID",
+        },
+        "kind": "MCP",
+        "outcome": "FAILED",
+      },
+    ],
+    "status": {
+      "checkFailure": "EXECUTION_FAILED",
+      "state": "UNKNOWN",
+    },
+  },
+}
+`;
+
 exports[`快捷安装保留稳定入口路径、转义路径并按真实配置报告重跑 1`] = `
 {
   "approvalsPreserved": true,
@@ -522,6 +629,32 @@ exports[`快捷安装保留稳定入口路径、转义路径并按真实配置�
     "<sandbox>/app/skills/goal-planning",
     "<sandbox>/app/skills/plan-tomorrow",
   ],
+}
+`;
+
+exports[`禁用本应用 MCP 时保留配置并指出安全的启用步骤 1`] = `
+{
+  "configUnchanged": true,
+  "enabled": false,
+  "items": [
+    {
+      "client": "CODEX",
+      "failure": {
+        "code": "VERIFICATION_FAILED",
+        "detail": "Codex 已禁用 Planloom MCP。请在 Codex 中启用后重新检查。",
+      },
+      "kind": "MCP",
+      "outcome": "FAILED",
+    },
+  ],
+  "status": {
+    "checkFailure": "EXECUTION_FAILED",
+    "state": "UNKNOWN",
+  },
+  "statusAfter": {
+    "checkFailure": "EXECUTION_FAILED",
+    "state": "UNKNOWN",
+  },
 }
 `;
 
