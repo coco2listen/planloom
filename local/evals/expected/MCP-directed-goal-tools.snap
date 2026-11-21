@@ -1,0 +1,225 @@
+{
+  "calls": [
+    {
+      "tool": "create_goal",
+      "status": "completed",
+      "outcome": "APPLIED"
+    },
+    {
+      "tool": "list_goals",
+      "status": "completed"
+    },
+    {
+      "tool": "get_goal_detail",
+      "status": "completed"
+    },
+    {
+      "tool": "update_goal",
+      "status": "completed",
+      "outcome": "APPLIED"
+    },
+    {
+      "tool": "create_phase",
+      "status": "completed",
+      "outcome": "APPLIED"
+    },
+    {
+      "tool": "update_phase",
+      "status": "completed",
+      "outcome": "APPLIED"
+    },
+    {
+      "tool": "create_milestone",
+      "status": "completed",
+      "outcome": "APPLIED"
+    },
+    {
+      "tool": "update_milestone",
+      "status": "completed",
+      "outcome": "APPLIED"
+    },
+    {
+      "tool": "change_goal_route",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "ROUTE_CHANGE",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "switch_phase",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "PHASE_SWITCH",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "update_milestone",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "MILESTONE_POSTPONE",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "pause_goal",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "GOAL_PAUSE",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "pause_milestone",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "MILESTONE_PAUSE",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "resume_goal",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "GOAL_RESUME",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "resume_milestone",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "MILESTONE_RESUME",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "cancel_goal",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "GOAL_CANCEL",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "cancel_milestone",
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "changeType": "MILESTONE_CANCEL",
+      "review": "/goals/<goal>"
+    },
+    {
+      "tool": "get_goal_detail",
+      "status": "completed"
+    }
+  ],
+  "structure": {
+    "mappings": {
+      "phase.next": "PHASE",
+      "phase.first": "PHASE",
+      "milestone.first": "MILESTONE",
+      "task.root": "TASK",
+      "task.child": "TASK",
+      "task.dependency": "TASK"
+    },
+    "list": {
+      "total": 1,
+      "items": [
+        [
+          "<goal>",
+          "路线工具验收",
+          "ACTIVE"
+        ]
+      ]
+    },
+    "phases": {
+      "first": "准备",
+      "next": "提交",
+      "predecessor": [
+        "phase.first"
+      ],
+      "requiredMilestone": [
+        "milestone.first"
+      ],
+      "linkedMilestones": [
+        "milestone.first"
+      ]
+    },
+    "milestonePhase": "phase.first",
+    "taskCount": 2,
+    "taskAttribution": [
+      [
+        "<goal>",
+        "phase.first",
+        "milestone.first"
+      ]
+    ],
+    "taskChildren": [
+      "task.child"
+    ],
+    "taskDependencies": [
+      "task.dependency"
+    ]
+  },
+  "ordinaryWriteCount": 5,
+  "edits": {
+    "goalDescription": "整理验收步骤",
+    "phase": [
+      "交叉复核",
+      "NOT_STARTED"
+    ],
+    "milestone": [
+      "完成审核清单",
+      "2026-03-22"
+    ]
+  },
+  "superseded": [
+    {
+      "changeType": "ROUTE_CHANGE",
+      "status": "SUPERSEDED"
+    },
+    {
+      "changeType": "PHASE_SWITCH",
+      "status": "SUPERSEDED"
+    },
+    {
+      "changeType": "MILESTONE_POSTPONE",
+      "status": "SUPERSEDED"
+    }
+  ],
+  "overlay": [
+    {
+      "changeType": "GOAL_PAUSE",
+      "status": "APPLIED"
+    },
+    {
+      "changeType": "MILESTONE_PAUSE",
+      "status": "APPLIED"
+    },
+    {
+      "changeType": "GOAL_RESUME",
+      "status": "APPLIED"
+    },
+    {
+      "changeType": "MILESTONE_RESUME",
+      "status": "APPLIED"
+    }
+  ],
+  "lifecycle": {
+    "paused": [
+      "PAUSED",
+      "PAUSED"
+    ],
+    "resumed": [
+      "ACTIVE",
+      "NOT_ACHIEVED"
+    ],
+    "final": [
+      "ACTIVE",
+      "NOT_ACHIEVED"
+    ],
+    "pending": [
+      [
+        "GOAL_CANCEL",
+        "PENDING"
+      ],
+      [
+        "MILESTONE_CANCEL",
+        "PENDING"
+      ]
+    ]
+  }
+}
