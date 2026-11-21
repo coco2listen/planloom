@@ -1,5 +1,6 @@
 package com.planloom.repetition.service;
 
+import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.model.dto.ConfirmReviewPassDTO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 
@@ -21,4 +22,16 @@ public interface ReviewPassService {
      * @throws com.planloom.common.exception.BusinessException 状态、轮次、承载记录、日期或版本不符合条件
      */
     public ReviewSequenceVO confirm(long sequenceId, int round, String key, ConfirmReviewPassDTO request);
+
+    /**
+     * 撤销可撤销序列的最近一次有效达标，保留原记录。
+     *
+     * @param sequenceId 序列标识
+     * @param round 复习轮次
+     * @param key 幂等键
+     * @param request 序列基准版本
+     * @return 撤销后的序列
+     * @throws com.planloom.common.exception.BusinessException 达标不存在、轮次受锁或序列已作废
+     */
+    public ReviewSequenceVO undo(long sequenceId, int round, String key, VersionedActionDTO request);
 }

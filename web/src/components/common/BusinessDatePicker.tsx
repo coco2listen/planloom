@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz';
 import { format, formatISO } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { Calendar } from '../ui/calendar';
@@ -15,7 +15,7 @@ function localDate(date: string) {
   return new TZDate(date + 'T00:00:00Z', 'UTC');
 }
 
-export function BusinessDatePicker({ value, label, today, onChange, onValidityChange, fullWidth, iconOnly }: {
+export function BusinessDatePicker({ value, label, today, onChange, onValidityChange, fullWidth, iconOnly, triggerText, disabled, latest }: {
   value: string;
   label: string;
   today?: string;
@@ -23,6 +23,9 @@ export function BusinessDatePicker({ value, label, today, onChange, onValidityCh
   onValidityChange?: (valid: boolean) => void;
   fullWidth?: boolean;
   iconOnly?: boolean;
+  triggerText?: string;
+  disabled?: boolean;
+  latest?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -59,7 +62,10 @@ export function BusinessDatePicker({ value, label, today, onChange, onValidityCh
           }} />}
         {!iconOnly && !editing && !invalid && <span className="business-date-display" aria-hidden="true">{text.replaceAll('-', '–')}</span>}
         <PopoverTrigger asChild>
-          <button type="button" aria-label="打开日期选择器"><CalendarDays aria-hidden size={16} /></button>
+          <button type="button" aria-label="打开日期选择器" disabled={disabled}
+            className={triggerText && 'business-date-text-trigger'}>
+            <CalendarDays aria-hidden size={16} />{triggerText && <><span>{triggerText}</span><ChevronDown aria-hidden size={14} /></>}
+          </button>
         </PopoverTrigger>
       </div>
     </PopoverAnchor>
@@ -67,6 +73,7 @@ export function BusinessDatePicker({ value, label, today, onChange, onValidityCh
       onOpenAutoFocus={(event) => event.preventDefault()}>
       <Calendar mode="single" required selected={selected} defaultMonth={selected} timeZone="UTC"
         today={today ? localDate(today) : undefined}
+        disabled={latest ? { after: localDate(latest) } : undefined}
         modifiers={today ? undefined : { today: [] }}
         locale={zhCN} autoFocus
         labels={{

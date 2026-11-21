@@ -1,4 +1,4 @@
-import { confirmReviewPass } from '../../repetition/api/review-sequences';
+import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { Link } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
@@ -243,7 +243,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const canEditFeedback = actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'));
   const canDelete = actions.includes('DELETE');
   const deleteBlock = item?.blockedActions.find(block => block.action === 'DELETE');
-  const deleteReason = deleteBlock?.reason === 'HAS_EXECUTION_FACTS'
+  const passBlockedDeletion = deleteBlock?.reason === 'HAS_EXECUTION_FACTS' &&
+    (!deleteBlock.facts?.length || actions.includes('UNDO_REVIEW_PASS')
+      || item?.blockedActions.some(block => block.action === 'UNDO_REVIEW_PASS'));
+  const deleteReason = passBlockedDeletion ? '请先撤销达标，再删除计划项' : deleteBlock?.reason === 'HAS_EXECUTION_FACTS'
     ? deleteBlock.facts?.length === 1 && deleteBlock.facts.includes('NOTE')
       ? '已有执行事实（备注），不能删除' : '已有执行事实，不能删除'
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结' : deleteBlock?.reason;
@@ -282,19 +285,27 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const [reviewError, setReviewError] = useState('');
   const review = item?.review ?? activity?.review;
   const canConfirmReview = actions.includes('CONFIRM_REVIEW_PASS');
+  const canUndoReview = actions.includes('UNDO_REVIEW_PASS');
+  const laterRoundPassed = (item?.blockedActions ?? activity?.blockedActions)?.some(block =>
+    block.action === 'UNDO_REVIEW_PASS' && block.reason === 'LATER_ROUND_PASSED');
+  const activityPassBlocksVoid = activity?.blockedActions.some(block =>
+    block.action === 'VOID' && block.reason === 'CARRIES_REVIEW_PASS');
 
-  function confirmPass() {
+  function reviewPassForm(undo = false) {
     if (!review || !task) return;
     setReviewError('');
     const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
     let baseVersion: number | undefined;
     openForm({
-      title: '确认复习达标', submitLabel: '确认达标',
-      content: <>
-        <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
-        {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
-        {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
-      </>,
+      title: undo ? '撤销复习达标' : '确认复习达标', submitLabel: undo ? '确认撤销' : '确认达标',
+      danger: undo,
+      content: undo
+        ? <p>撤销后第 {review.round} 轮恢复为待完成。保留确认、撤销和原执行记录。</p>
+        : <>
+          <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
+          {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
+          {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
+        </>,
       submit: async (_, key) => {
         if (baseVersion === undefined) {
           const detail = await readTaskDetail(task.taskId);
@@ -303,9 +314,11 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           baseVersion = sequence.version;
         }
         try {
-          return await confirmReviewPass(review.reviewSequenceId, review.round, { baseVersion, carrier }, idempotencyHeaders(key));
+          return undo
+            ? await undoReviewPass(review.reviewSequenceId, review.round, baseVersion, idempotencyHeaders(key))
+            : await confirmReviewPass(review.reviewSequenceId, review.round, { baseVersion, carrier }, idempotencyHeaders(key));
         } catch (error) {
-          if (!(error instanceof ProblemError) || !['REVIEW_NOT_DUE', 'REVIEW_ROUND_ORDER', 'REVIEW_ROUND_ALREADY_PASSED'].includes(error.problem.code)) throw error;
+          if (!(error instanceof ProblemError) || !['REVIEW_NOT_DUE', 'REVIEW_ROUND_ORDER', 'REVIEW_ROUND_ALREADY_PASSED', 'LATER_ROUND_PASSED'].includes(error.problem.code)) throw error;
           setReviewError(error.message);
           return;
         }
@@ -443,8 +456,11 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
   </div>;
 
-  const reviewPassAction = canConfirmReview && <button type="button" className="button-primary day-detail-action"
-    disabled={commandsDisabled} onClick={confirmPass}>确认复习达标</button>;
+  const reviewPassAction = canConfirmReview ? <button type="button" className="button-primary day-detail-action"
+    disabled={commandsDisabled} onClick={() => reviewPassForm()}>确认复习达标</button>
+    : canUndoReview ? <button type="button" className="day-link" disabled={commandsDisabled}
+      onClick={() => reviewPassForm(true)}>撤销达标</button>
+      : laterRoundPassed ? <p className="day-panel-note">后续轮次已达标，不能撤销本轮</p> : null;
 
   return <section className="panel day-selected-item" data-kind={item?.kind}>
     {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
@@ -459,7 +475,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
-        {item?.review && <span className="day-badge day-review-badge">复习 · 第 {item.review.round} 轮</span>}
+        {item?.review && <span>复习 · 第 {item.review.round} 轮</span>}
         {activity?.review && <span>复习 · 第 {activity.review.round} 轮</span>}
         {Boolean(item?.task?.goalPath.length) && <span>{item?.task?.goalPath.join(' · ')}</span>}
         <span className="day-panel-note day-detail-tag"
@@ -494,7 +510,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </section>}
     </section>}
     {item?.review && <ReviewRoundDetails review={item.review} zone={zone} action={reviewPassAction} />}
-    {activity && reviewPassAction}
+    {activity && (activity.review?.passedAt || reviewPassAction) && <div className="day-actions">
+      {activity.review?.passedAt && <span className="day-badge">第 {activity.review.round} 轮已达标</span>}
+      {reviewPassAction}
+    </div>}
     {reviewError && <p role="alert" className="day-alert">{reviewError}</p>}
     <section className="day-detail-section" aria-label="执行概况">
       <h3>执行概况</h3>
@@ -597,6 +616,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     {activity && (actions.includes('VOID') || actions.includes('RESTORE')) && <section className="day-detail-section">
       <button type="button" className="day-link day-detail-action" disabled={commandsDisabled}
         onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>
+      {activityPassBlocksVoid && <div>
+        <button className="day-link" type="button" disabled>作废活动</button>
+        <p className="day-panel-note">请先撤销达标，再作废活动</p>
+      </div>}
     </section>}
   </section>;
 }

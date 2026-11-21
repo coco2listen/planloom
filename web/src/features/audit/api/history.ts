@@ -12,6 +12,7 @@ export function useEntityHistory(type: HistoryEntityType, id: string, enabled: b
       return response.data.data;
     },
     getNextPageParam: page => page.nextCursor,
+    staleTime: 0,
     enabled,
   });
 }

@@ -1,0 +1,83 @@
+{
+  "markers": {
+    "confirmed": 5,
+    "revoked": 1,
+    "revocationKept": 1
+  },
+  "planBlocked": [
+    409,
+    "PLAN_ITEM_HAS_EXECUTION_FACTS"
+  ],
+  "planStill": [
+    0,
+    null,
+    "NOT_STARTED"
+  ],
+  "removed": [
+    200,
+    "SUCCESS"
+  ],
+  "activity": [
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    [
+      {
+        "action": "VOID",
+        "reason": "CARRIES_REVIEW_PASS"
+      }
+    ],
+    "PAUSED",
+    "2026-11-17",
+    null,
+    [
+      200,
+      "SUCCESS"
+    ]
+  ],
+  "older": [
+    [
+      409,
+      "LATER_ROUND_PASSED"
+    ],
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ],
+  "ended": [
+    "ACTIVE",
+    6,
+    "2027-01-10",
+    null
+  ],
+  "invalid": [
+    [
+      409,
+      "REVIEW_ROUND_NOT_PASSED"
+    ],
+    [
+      409,
+      "REVIEW_SEQUENCE_NOT_ACTIVE"
+    ]
+  ],
+  "layout": [
+    {
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "width": 1366,
+      "overflow": 0
+    }
+  ]
+}

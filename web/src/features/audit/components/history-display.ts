@@ -65,7 +65,11 @@ export function historyDate(instant: string) {
 }
 
 export function historySource(entry: HistoryEntry) {
-  if (entry.viaPendingChange) return 'AI 提议，Web 确认';
+  if (entry.viaPendingChange) {
+    const { proposedChannel, proposedClientLabel } = entry.viaPendingChange;
+    const origin = proposedChannel === 'MCP' ? 'AI' : proposedChannel === 'WEB' ? 'Web' : '系统';
+    return origin + ' 提议' + (proposedClientLabel ? ' · ' + proposedClientLabel : '') + '，Web 确认';
+  }
   if (entry.channel === 'MCP') return 'AI 经 MCP' + (entry.clientLabel ? ' · ' + entry.clientLabel : '');
   return entry.channel === 'WEB' ? 'Web' : '系统';
 }
@@ -101,11 +105,7 @@ function valueText(value: HistoryFieldValue | null): string {
     case 'ROUTE': return (value.route.precedences.length
       ? value.route.precedences.map(({ predecessor, successor }) => historyReference(predecessor) + ' → ' + historyReference(successor))
       : value.route.phases.map(historyReference)).join('、') || '无';
-    case 'RULE_SCOPE': {
-      const scope = value.ruleScope;
-      return (scope.goals.map(historyReference).join('、') || '所有目标')
-        + ' · ' + (scope.dateFrom && scope.dateTo ? scope.dateFrom + ' 至 ' + scope.dateTo : '所有日期');
-    }
+    case 'RULE_SCOPE': return scopeTargets(value.ruleScope.goals) + ' · ' + scopeDates(value.ruleScope);
     case 'EVIDENCE': return value.evidence.content;
     case 'SCHEDULE_SLOTS': return value.slots.map(slot => historyReference(slot.activityTag) + ' ' + slot.startLocal + '–' + slot.endLocal).join('、') || '无';
     case 'ATTRIBUTION_CORRECTION': {
@@ -119,7 +119,45 @@ function valueText(value: HistoryFieldValue | null): string {
   }
 }
 
-export function historyChangeText(change: HistoryEntry['changes'][number]) {
+type RuleScope = Extract<HistoryFieldValue, { type: 'RULE_SCOPE' }>['ruleScope'];
+
+function scopeTargets(goals: RuleScope['goals']) {
+  return goals.length ? '目标 ' + goals.map(historyReference).join('、') : '所有目标';
+}
+
+function scopeDates(scope: RuleScope) {
+  const day = (date: string) => {
+    const [, month, day] = date.split('-');
+    return Number(month) + '月' + Number(day) + '日';
+  };
+  if (scope.dateFrom && scope.dateTo) {
+    return scope.dateFrom === scope.dateTo ? day(scope.dateFrom)
+      : day(scope.dateFrom) + ' 至 ' + day(scope.dateTo);
+  }
+  return '所有日期';
+}
+
+export function historyChangeText(change: HistoryEntry['changes'][number], operation: string) {
   const label = fields[change.field] ?? change.field;
-  return change.contentDeleted ? label + ' · 内容已永久删除' : label + ' ' + valueText(change.oldValue) + ' → ' + valueText(change.newValue);
+  if (change.contentDeleted) return label + ' · 内容已永久删除';
+  if (change.subject.type === 'RULE') {
+    const { oldValue, newValue } = change;
+    if (oldValue?.type === 'RULE_SCOPE' && newValue?.type === 'RULE_SCOPE') {
+      const left = oldValue.ruleScope;
+      const right = newValue.ruleScope;
+      if (operation === 'ENABLE_RULE' && !left.goals.length && right.goals.length > 0) {
+        return '目标范围已清空 → ' + valueText(newValue);
+      }
+      if (operation === 'DELETE_GOAL' && left.goals.length > 0 && !right.goals.length) {
+        return valueText(oldValue) + ' → 目标范围已清空';
+      }
+      if (left.goals.map(goal => goal.id).join(',') === right.goals.map(goal => goal.id).join(',')) {
+        return scopeTargets(right.goals) + ' · ' + scopeDates(left) + ' → ' + scopeDates(right);
+      }
+    }
+    if (change.field === 'BODY' || change.field === 'SCOPE') {
+      return oldValue === null ? valueText(newValue) : valueText(oldValue) + ' → ' + valueText(newValue);
+    }
+  }
+  return label + ' ' + valueText(change.oldValue) + ' → ' + valueText(change.newValue);
 }

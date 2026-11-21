@@ -8,6 +8,7 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.VersionConflict;
+import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
@@ -51,6 +52,8 @@ import org.sqlite.SQLiteException;
 public class ReviewPassServiceImpl implements ReviewPassService {
     /** 达标操作及重放指纹使用的接口名。 */
     private static final String CONFIRM = "confirmReviewPass";
+    /** 撤销操作及重放指纹使用的接口名。 */
+    private static final String UNDO = "undoReviewPass";
     /** 审计中的序列资源类型。 */
     private static final String SEQUENCE = "REVIEW_SEQUENCE";
     /** 序列包含的轮次数。 */
@@ -83,11 +86,7 @@ public class ReviewPassServiceImpl implements ReviewPassService {
         if (active.stream().anyMatch(pass -> pass.getRoundNo() == round)) {
             throw alreadyPassed();
         }
-        if (sequence.version() != request.baseVersion()) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "复习序列已更新，请刷新后重试",
-                problem -> problem.setVersionConflict(new VersionConflict(sequence.version(),
-                    VersionConflict.OperationEnum.MODIFY, List.of())));
-        }
+        checkVersion(sequence, request.baseVersion());
         if (sequence.status() != ReviewSequenceStatus.ACTIVE) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "复习序列当前不在进行中",
                 problem -> problem.setCurrentStatus(sequence.status().name()));
@@ -121,6 +120,54 @@ public class ReviewPassServiceImpl implements ReviewPassService {
         List<ReviewPass> updated = new ArrayList<>(active);
         updated.add(pass);
         return ReviewSequenceConverter.view(sequence(sequenceId), today, updated, true);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public ReviewSequenceVO undo(long sequenceId, int round, String key, VersionedActionDTO request) {
+        Instant now = clock.instant();
+        LocalDate today = days.currentDate(now);
+        ReviewRoundKey scope = new ReviewRoundKey(sequenceId, round);
+        Replay<ReviewSequenceVO> replay = audit.replay(key, UNDO, false, request, scope,
+            record -> ReviewSequenceConverter.view(sequence(record.resourceId()), today,
+                activePasses(record.resourceId()), true));
+        if (replay != null) {
+            return replay.body();
+        }
+        ReviewSequence sequence = sequence(sequenceId);
+        checkVersion(sequence, request.baseVersion());
+        if (sequence.status() == ReviewSequenceStatus.VOIDED) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "作废序列不能撤销达标",
+                problem -> problem.setCurrentStatus(sequence.status().name()));
+        }
+        List<ReviewPass> active = activePasses(sequenceId);
+        ReviewPass pass = active.stream().filter(row -> row.getRoundNo() == round).findFirst()
+            .orElseThrow(() -> new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_PASSED,
+                "本轮没有可撤销的有效达标"));
+        if (active.stream().anyMatch(row -> row.getRoundNo() > round)) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
+        }
+        long operation = audit.operation(UNDO, false, now);
+        passes.update(Wrappers.<ReviewPass>update().eq("id", pass.getId())
+            .set("revoked_at", now.toEpochMilli()).set("revoked_operation_id", operation));
+        long version = sequence.version() + 1;
+        ReviewSequenceStatus status = sequence.status() == ReviewSequenceStatus.ENDED
+            ? ReviewSequenceStatus.ACTIVE : sequence.status();
+        sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
+            .set("status", status.name()).set("updated_at", now.toEpochMilli()));
+        if (status != sequence.status()) {
+            audit.revision(operation, SEQUENCE, sequenceId, version, "status", sequence.status(), status);
+        }
+        audit.record(key, UNDO, false, request, scope, HttpStatus.OK.value(), SEQUENCE, sequenceId, operation, now);
+        return ReviewSequenceConverter.view(sequence(sequenceId), today, activePasses(sequenceId), true);
+    }
+
+    private static void checkVersion(ReviewSequence sequence, long baseVersion) {
+        if (sequence.version() != baseVersion) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "复习序列已更新，请刷新后重试",
+                problem -> problem.setVersionConflict(new VersionConflict(sequence.version(),
+                    VersionConflict.OperationEnum.MODIFY, List.of())));
+        }
     }
 
     private ReviewPass carrier(ReviewSequence sequence, int round, ReviewPassCarrierDTO input) {

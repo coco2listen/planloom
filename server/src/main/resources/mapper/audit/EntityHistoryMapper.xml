@@ -62,6 +62,13 @@
       FROM (<include refid="revisionIds"/>) f JOIN operation_record o ON o.id = f.operation_id
     WHERE <include refid="operationFilter"/>
   </select>
+  <select id="ruleContentOperation" resultType="long">
+    SELECT o.id FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
+    WHERE f.entity_type = 'RULE' AND f.entity_id = #{id}
+      AND f.field_name IN ('body', 'scope') AND f.old_value IS NOT f.new_value
+      AND <include refid="operationFilter"/>
+    ORDER BY o.occurred_at DESC, o.id DESC LIMIT 1
+  </select>
   <select id="revisions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$RevisionRow">
     SELECT f.operation_id, f.entity_type, f.entity_id, f.field_name, f.old_value, f.new_value
     FROM field_revision f WHERE f.operation_id IN
