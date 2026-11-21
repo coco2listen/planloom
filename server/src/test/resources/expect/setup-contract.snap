@@ -15,4 +15,3 @@ missing query: 400 VALIDATION_FAILED
 missing header: 400 VALIDATION_FAILED
 mcp denied: 403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN
 mcp allowed: 200 application/json SUCCESS
-later slice route: 404 NOT_FOUND
