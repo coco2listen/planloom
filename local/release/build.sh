@@ -1,0 +1,42 @@
+#!/bin/zsh -f
+
+setopt errexit nounset pipefail
+
+root=${0:A:h:h:h}
+cd "$root"
+
+version=${1:-0.0.1}
+if [[ ! "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$' ]]; then
+  print -u2 -- '请指定有效的发行版本。'
+  exit 1
+fi
+output="$root/dist/Planloom-$version"
+if [[ -e "$output" ]]; then
+  print -u2 -r -- "发行目录已存在：$output"
+  exit 1
+fi
+
+npm run build --workspace web
+mvn -f server/pom.xml "-Drevision=$version" -DskipTests package
+npm exec --workspace local -- tsc -p tsconfig.json
+
+mkdir -p "$root/dist"
+temporary=$(mktemp -d "$root/dist/.release-XXXXXXXX")
+trap 'rm -rf -- "$temporary"' EXIT
+staging="$temporary/Planloom-$version"
+mkdir -p "$staging/local" "$temporary/dependencies/web" "$temporary/dependencies/local"
+
+# 按锁文件安装发行运行时需要的生产依赖。
+cp package.json package-lock.json "$temporary/dependencies/"
+cp web/package.json "$temporary/dependencies/web/"
+cp local/package.json "$temporary/dependencies/local/"
+npm ci --prefix "$temporary/dependencies" --omit=dev --ignore-scripts --workspace @planloom/local
+rm -f "$temporary/dependencies/node_modules/@planloom/local"
+mv "$temporary/dependencies/node_modules" "$staging/local/"
+cp "server/target/planloom-$version.jar" "$staging/server.jar"
+cp local/package.json "$staging/local/"
+cp -R local/dist local/bin "$staging/local/"
+cp -R skills "$staging/"
+cp '安装 Planloom.command' '安装 AI 集成.command' "$staging/"
+mv "$staging" "$output"
+print -r -- "$output"
