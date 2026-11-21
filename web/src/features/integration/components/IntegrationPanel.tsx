@@ -1,11 +1,11 @@
-import { isUncertainWrite } from '../../../lib/useWriteReadBack';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
-import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+import { useOnServiceRecovery } from '../../settings/api/health';
 import { ProblemError } from '../../../lib/http';
 import type { LocalPath } from '../../setup/types/setup';
+import { SettingsReadState } from '../../settings/components/SettingsReadState';
 import { installIntegrations, integrationQueryKey, useGetIntegrationStatus } from '../api/integration';
 import type {
   IntegrationCheckFailureReason, IntegrationClient, IntegrationClientStatusVO, IntegrationConflictVO,
@@ -46,9 +46,8 @@ function checkFailure(reason: IntegrationCheckFailureReason, client: Integration
   }[reason];
 }
 
-export function IntegrationPanel() {
+export function IntegrationPanel({ connected }: { connected: boolean }) {
   const read = useGetIntegrationStatus();
-  const disconnected = useServiceUnavailable();
   const query = useQueryClient();
   const [opened, setOpened] = useState<IntegrationClient[]>([]);
   const [results, setResults] = useState<IntegrationInstallItemVO[]>([]);
@@ -67,7 +66,7 @@ export function IntegrationPanel() {
     },
   });
   const busy = install.isPending || read.isFetching;
-  const writeBlocked = busy || disconnected || read.isError || isUncertainWrite(install.error);
+  const canInstall = connected && !read.isError && !busy && !isUncertainWrite(install.error);
   async function refresh() {
     const next = await read.refetch({ cancelRefetch: false });
     if (next.isSuccess) {
@@ -80,7 +79,6 @@ export function IntegrationPanel() {
 
   return <>
     <h2 className="section-title">AI 集成</h2>
-    <ConnectionReadStatus time={read.dataUpdatedAt} />
     <div className="panel integration-panel" aria-busy={busy}>
       {install.isError && <Notice tone="danger" alert>
         {install.error instanceof ProblemError ? install.error.message : '安装结果待核实。请重新检查实际状态。'}
@@ -92,17 +90,12 @@ export function IntegrationPanel() {
           {clientNames[item.client]} {item.kind === 'SKILL' ? 'Skill' : 'MCP'} · {outcomeLabel(item)}
         </li>)}</ul>
       </Notice>}
-      {read.isPending && !data && <div className="integration-skeleton" role="status" aria-label="正在读取客户端安装状态">
-        <div><span /><span /></div><div><span /><span /></div><div><span /><span /></div>
-      </div>}
-      {read.isError && <Notice tone="danger" alert>
-        无法读取客户端安装状态。
-        <button type="button" className="integration-link" disabled={busy} onClick={() => void refresh()}>重试</button>
-      </Notice>}
+      <SettingsReadState read={{ ...read, refetch: refresh }} label="正在读取客户端安装状态" rows={3} lastRowHeight={79}
+        failure="无法读取客户端安装状态。" stale="保留上次读取的客户端安装状态。" />
       {data && <>
         {data.clients.map(client => <ClientRow key={client.client} data={client}
           checkedAt={data.checkedAt} open={opened.includes(client.client)}
-          busy={writeBlocked} outcomes={results.filter(item => item.client === client.client)}
+          busy={busy} canInstall={canInstall} outcomes={results.filter(item => item.client === client.client)}
           toggle={() => setOpened(current => current.includes(client.client)
             ? current.filter(item => item !== client.client) : [...current, client.client])}
           show={() => setOpened(current => [...new Set([...current, client.client])])}
@@ -112,7 +105,7 @@ export function IntegrationPanel() {
           <div className="integration-row">
             <span className="integration-label">安装范围</span>
             <span>两个客户端的 MCP 与 Skill</span>
-            <button type="button" className="button-secondary" disabled={writeBlocked}
+            <button type="button" className="button-secondary" disabled={!canInstall}
               onClick={() => install.mutate({ items: data.clients.flatMap(({ client }) => installItems(client)) })}>安装全部</button>
           </div>
           <p className="integration-footnote">安装到用户级配置，跳过指向其他程序的同名项。也可运行安装包内的「安装 AI 集成.command」。</p>
@@ -146,11 +139,12 @@ function clientPresentation(data: IntegrationClientStatusVO, outcomes: Integrati
   return { text: '未安装', tone: 'neutral', verb: '安装' };
 }
 
-function ClientRow({ data, checkedAt, open, busy, outcomes, toggle, show, install, refresh }: {
+function ClientRow({ data, checkedAt, open, busy, canInstall, outcomes, toggle, show, install, refresh }: {
   data: IntegrationClientStatusVO;
   checkedAt: string;
   open: boolean;
   busy: boolean;
+  canInstall: boolean;
   outcomes: IntegrationInstallItemVO[];
   toggle: () => void;
   show: () => void;
@@ -171,7 +165,8 @@ function ClientRow({ data, checkedAt, open, busy, outcomes, toggle, show, instal
         <button type="button" className="integration-disclosure" aria-expanded={open} aria-controls={detailsId} onClick={toggle}>
           {open ? '收起详情' : '查看详情'}<ChevronDown size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="button-secondary" disabled={busy} aria-label={verb + ' ' + name + ' 集成'}
+        <button type="button" className="button-secondary"
+          disabled={verb === '处理冲突' || verb === '重新检查' ? busy : !canInstall} aria-label={verb + ' ' + name + ' 集成'}
           onClick={verb === '处理冲突' ? show : verb === '重新检查' ? refresh : install}>{verb}</button>
       </div>
     </div>

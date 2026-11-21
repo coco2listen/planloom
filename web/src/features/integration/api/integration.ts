@@ -13,7 +13,7 @@ export function useGetIntegrationStatus() {
   return useQuery({
     queryKey: integrationQueryKey,
     queryFn: ({ signal }) => request<IntegrationStatusVO>(integrationQueryKey[0], { signal }),
-    gcTime: 0,
+    staleTime: 0,
     retry: false,
   });
 }
