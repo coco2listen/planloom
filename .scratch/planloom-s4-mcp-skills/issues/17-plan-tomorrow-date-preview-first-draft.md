@@ -49,3 +49,5 @@ Blocked by: 05, 07, 08, 13
 | 27 | PT-schedule-settings-on | Verified |
 
 负向 17–24 另以真实 Codex 0.169.0 原生会话核验。两个主 Skill 均可发现，未加载任何 Skill 正文，写入尝试为零。业务答复与只读访问继续按上表原始快照核对。实际投影 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。[原生会话期望](../../../local/evals/expected/skill-rollout.snap) · [原生会话核验方法](../../../local/evals/scenarios/skill-rollout.md)
+
+最终集成 JAR 复验已发布状态和三类任务排除。正式计划答复使用当天实际 Web 日计划入口。任务资格场景经 Web 设置共享任务延期与无关复习暂停，保留两项明确任务、三类阻断和实际可用时段。两例分别通过原快照，证据 `/private/tmp/planloom-s4-pt-replay-evidence/plan-tomorrow-33vYpb/` 与 `plan-tomorrow-vOS8jy/`。

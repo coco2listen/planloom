@@ -4,6 +4,8 @@
 
 ## S4 验收清单
 
+[22 张工单](issues/)均为 `resolved`。本表所列 S4 清单项共 21 Verified、0 Failed、0 Unverified。独立的全量严格视觉合并门禁仍为 Failed。
+
 | 清单 | 状态 | 主入口与证据 |
 | --- | --- | --- |
 | A1 | Verified | 真实隔离服务 HTTP 401 `MCP_TOKEN_INVALID` → stdio `isError`，真实 Codex 留下同类 Problem。01、10。 |
@@ -33,7 +35,7 @@
 | 验证 | 结果 | 证据 |
 | --- | --- | --- |
 | 隔离安装主链 | Verified | 官方安装命令安装两主 Skill 与 MCP。真实 Codex 收到两次正常审批并逐项批准，Goal Planning 接续既有目标，Plan Tomorrow 保存首稿。Web API 读回同一规划空间，Chromium 打开草稿审核页，配置保留。见 [安装主链投影](../../local/evals/expected/installed-journey.snap) 及 `/private/tmp/planloom-s4-final.dxnXuk/evals/installed-journey-Fq3Ale/`。 |
-| 契约独立性 | Verified | 将 `docs/contracts/openapi.yaml` 移出后，Web build、Vitest、local build 与 tests、Java 25 `./mvnw clean verify` 均通过，随后恢复契约。最终日志为 `/private/tmp/planloom-s4-final.dxnXuk/{web-build,web-test,local,mvn-clean}.log`。local 14 项、Web 1 项、后端 36 项通过，Spotless 与 PMD 目标均返回成功。 |
+| 契约独立性 | Verified | 将 `docs/contracts/openapi.yaml` 移出后，Web build、Vitest、local build 与 tests、Java 25 `./mvnw clean verify` 均通过，随后恢复契约。最终日志为 `/private/tmp/planloom-s4-final.dxnXuk/{web-build,web-test,local,mvn-clean}.log`。local 14 项、Web 1 项、后端 36 项通过，Spotless 与 PMD 目标均返回成功。干净 JAR 中的 1,123 个应用文件逐字节匹配已测 JAR。 |
 | 51 个 MCP 定向成功 | Verified | [51 项操作逐一对账](assets/mcp-directed-coverage.md)。实际输入 schema 见 [工具清单](../../local/src/tools-list.snap)，发现见 [Codex 快照](../../local/evals/expected/MCP-discovery.snap)。 |
 | MCP 适配异常 | Verified | 01、04、10。参数类型、多余字段、401、停服、业务拒绝、草稿与字段版本冲突、响应丢失和持续待核实。 |
 | 10 个只读问答 | Verified | 09，`MCP-qa-01..10.snap`。逐例核查真实 JSONL 最终答复。 |

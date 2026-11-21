@@ -67,3 +67,5 @@ Blocked by: 17, 09
 | 27 `PT-schedule-settings-on` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-schedule-settings-on.snap) |
 
 17–24 的负向原生会话复验核对发现清单、正文注入、工具返回正文和零写入。实际投影 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。[原生会话期望](../../../local/evals/expected/skill-rollout.snap) · [原生会话核验方法](../../../local/evals/scenarios/skill-rollout.md)
+
+最终集成 JAR 的四个复习场景均通过。已执行而待达标的答复同时保留定义域纠错、完整重试和 Web 达标入口，实际复验见 `/private/tmp/planloom-s4-final.dxnXuk/evals/plan-tomorrow-UkOHX1/`，同组其余三例见 `plan-tomorrow-4FmMwM/`。
