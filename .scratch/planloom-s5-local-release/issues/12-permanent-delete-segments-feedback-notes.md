@@ -35,3 +35,5 @@ Blocked by: 08
 - Verified · Playwright 从打包服务验证日计划确认、实际文件残留及读回未确认，1440×900 和 1366×768 分别有页面基线，横向溢出均为 0。复盘页面覆盖快捷反馈、活动备注确认和成功 Toast。两个视口的截图分别保存，以后由浏览器回归比对。正式画板依据及覆盖见 [OpenPencil 核对记录](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
 - Verified · Java 25 的 `mvn verify` 通过，38 个测试通过。Web 构建和类型检查通过。PMD 6.55.0 仍记录已有的 p3c 解析兼容诊断，Maven 门禁返回成功。
 - 2026-11-21 · 评审修复决定：残留提示的「前往设置」直接选择「数据与快照」，依据 spec 的残留处理入口；三张删除票共用这个结果对话框。
+- 评审复验 · 真实 HTTP 两个用例及替换前后两个发布用例均通过。重放改用快照状态、失效序号和已删内容观测，避免并行后台刷新导致时间戳变化。两个视口无横向溢出，1440×900 未确认弹窗的「前往设置」进入 `/settings?category=data-snapshot` 并显示「HTML 只读快照」。见[目的地期望](../../../web/tests/expected/s5-delete-snapshot-settings-destination.json)。
+- Failed · 以独立正式 OpenPencil 导出和实测容差替换浏览器自行生成的图片期望后，3 个视觉用例因弹窗尺寸与像素差异失败，交互和溢出期望通过。差异及校准见[OpenPencil 对照](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
