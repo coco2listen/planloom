@@ -22,48 +22,48 @@
 
 | 项目 | 结果 | 主入口和证据 |
 | --- | --- | --- |
-| A1 | Unverified | 集成主入口待核实。 |
-| A2 | Unverified | 集成主入口待核实。 |
-| A3 | Unverified | 集成主入口待核实。 |
-| A4 | Unverified | 集成主入口待核实。 |
-| A5 | Unverified | 集成主入口待核实。 |
-| B2 | Unverified | 集成主入口待核实。 |
-| D3 | Unverified | 集成主入口待核实。 |
-| D8 | Unverified | 集成主入口待核实。 |
-| E2 | Unverified | 集成主入口待核实。 |
-| E4 | Unverified | 集成主入口待核实。 |
-| G1 | Unverified | 集成主入口待核实。 |
-| G2 | Unverified | 集成主入口待核实。 |
-| G6 | Unverified | 集成主入口待核实。 |
-| H1 | Unverified | 集成主入口待核实。 |
-| H2 | Unverified | 集成主入口待核实。 |
-| H3 | Unverified | 集成主入口待核实。 |
-| I1 | Unverified | 集成主入口待核实。 |
-| I2 | Unverified | 集成主入口待核实。 |
-| I3 | Unverified | 集成主入口待核实。 |
-| J3 | Unverified | 集成主入口待核实。 |
-| J4 | Unverified | 集成主入口待核实。 |
-| J5 | Unverified | 集成主入口待核实。 |
-| J10 | Unverified | 集成主入口待核实。 |
-| J11 | Unverified | 集成主入口待核实。 |
-| J12 | Unverified | 集成主入口待核实。 |
-| J15 | Unverified | 集成主入口待核实。 |
-| J16 | Unverified | 集成主入口待核实。 |
+| A1 | Verified | 16 在打包 JAR 逐一核实 167 个 operation 的 401、令牌错误码与挑战头。 |
+| A2 | Verified | 16 对有效 MCP 令牌逐一验证 Web 专属 operation 被拒绝。 |
+| A3 | Verified | 16 对 Web 请求逐一验证 MCP 专属 operation 被拒绝。 |
+| A4 | Verified | 16 通过 167 个 Host、166 个 Origin、166 个站点来源、120 个 CSRF 探针及健康检查例外。 |
+| A5 | Verified | 16 的 334 个合法渠道探针符合契约。实际业务写入另见各模块定向用例。 |
+| B2 | Verified | 12–14 的打包服务回归验证七类删除重放、普通写入 410 及副作用不重复。 |
+| D3 | Verified | 13、14 预览后改变影响，实际请求返回 409 并要求再次确认。 |
+| D8 | Verified | 14 测试使用终态提议和相关目标状态，确认阻断规则和删除后的提议清理。 |
+| E2 | Verified | 14 打包服务读回任务保留、范围为空的规则自动停用；MockMvc 注入异常验证 SQLite 回滚。 |
+| E4 | Verified | Java 25 启动实际 Spring Bean 图。14 对目标与任务分别注入故障并核实回滚；沿用 S2 跨模块回归。 |
+| G1 | Verified | 14 通过真实 DELETE_GOAL 清空规则范围并读回历史；统计的其它周期场景沿用 S3 回归。 |
+| G2 | Verified | 12–14 核对删除前后历史隐私、归属事实和同 operation 去重；其它既有统计和历史由 S3 期望回归覆盖。 |
+| G6 | Verified | 03 核对升级接续审计边界，11 经正式 HTTP 观察快照开关无历史条目；既有设置沿用 S1–S3。 |
+| H1 | Verified | ③、⑮–⑲ 见 03；⑦–⑩、⑳、㉑、㉕ 见 08、11、12–14；⑪、㉓ 见 05、06；⑫、⑬ 见 01、15–17；其余见 S1。㉒ 在正式打包服务的独立 HOME 核实 Dropbox 目录及指向它的符号链接均返回同一规范路径和 SYNCED。外部云同步客户端不在该探针内。证据见 /tmp/planloom-s5/evidence/18/formal-probes.log。 |
+| H2 | Verified | 08、12–14 通过真实 SQLite、打包 JAR、文件和浏览器核对失效、并发、失败、清理、重放及回读。 |
+| H3 | Verified | 07、09–14 覆盖正式计划、实际日界与时区、窗口内复盘、启停、手动、关闭备注和七类永久删除对应的表格触发。 |
+| I1 | Verified | Java 25 后端全量和 12–14 的实际数据库、跨模块回滚及 HTTP 期望。 |
+| I2 | Unverified | 项目级隔离安装和正式安装器已测试。Finder 双击、明确授权或拒绝 TCC 后的访问结果、Claude Code 兼容性待核实。 |
+| I3 | Verified | 15 正常项目配置读回；17 实测正常审批，用户级配置前后摘要一致。生成器与 Jackson 既有回归沿用前片。 |
+| J3 | Verified | 12–14 核实删除后执行事实、复盘关联和历史隐私。日界、时段及统计其它场景沿用 S1–S3 回归。 |
+| J4 | Verified | 03 使用 Java 25 打包制品实测动态接入、V1/V2 与迁移断点，包括备份预留 SIGKILL 后完成升级。 |
+| J5 | Verified | 03、08、12–14 实测 Flyway、真实 SQLite 带故障回滚及约束；主键时钟边界沿用 S1。 |
+| J10 | Verified | 12–14 的真实 HTTP 核对自由文本匹配、阻断、已删除普通写入及匿名删除历史；归属和历史隐私采用既定矩阵。 |
+| J11 | Verified | 01、06、07、15 核对设置独立读取、降级与快照一致读。跨片聚合沿用既有回归。 |
+| J12 | Verified | 13、14 预览纯读、版本和影响依据复核，12 的无关字段合并使用实际版本与删除记录。 |
+| J15 | Verified | 16 的手写接口与真实 HTTP 防护通过；既有生成器边界、统一 Result、Problem 和 202 结果沿用前四片回归。 |
+| J16 | Unverified | 两轴独立评审已进行。运行锁、响应必填字段、Controller、Service 归属及浏览器实测方法已修复；正式画板与实现差异仍阻止闭环。 |
 | J17 | Failed | 正式视觉基点复跑为 115 通过、21 失败，令牌逐字节一致。最终集成待复跑。 |
-| J18 | Unverified | 01 已通过设置四类键盘导航、吸顶和两视口零溢出。完整集成布局待复验。 |
-| J19 | Unverified | 01、02 已实测规划空间路径、健康检查无路径、降级与未初始化。03 实测 WAL 和正式升级。集成重跑待完成。 |
-| J21 | Unverified | 04 隔离正式布局及 Expect Test 实测拒绝测试时钟。05 正常作业与各探针独立，最终联验待完成。 |
-| J25 | Unverified | 集成主入口待核实。 |
-| J26 | Verified | 15 隔离环境和 17 正式版各完成目标；17 首轮原生审批与只读健康调用，证据见票。Claude Code 兼容性维持 Unverified。 |
-| J27 | Unverified | 04 正式包装与绑定已验，Finder 终端输出仍缺。05 已验证 launchd 启停、退出与 PID。 |
+| J18 | Verified | 01、06 的四类设置键盘、吸顶和两个视口零溢出。跨片焦点与页面布局沿用全量 Playwright 用例。 |
+| J19 | Verified | 01、02 的真实 HTTP 与浏览器核实降级、脱离、未初始化及健康无路径。03 隔离库核实 WAL 与只读检查。 |
+| J21 | Verified | 各测试有独立目录、环境、端口和数据库，正式包拒绝测试时钟。业务时钟、并发及独立 MCP 运行沿用前片回归。 |
+| J25 | Unverified | 15/17 项目级配置、冲突、重复安装、路径与实测信任通过；04 的 Finder 实际 PATH 证据缺失。 |
+| J26 | Verified | 15 隔离项目发现通过。17 正式版首轮通过原生审批和只读健康调用。Claude Code 兼容性按票保持 Unverified。 |
+| J27 | Unverified | 04 正式打包、实际绑定及重装新 Java 路径，05/06 的真实 launchd 启停、退出与 PID 已通过。仍缺 Finder 终端输出、真实退出后再登录及 TCC 允许和拒绝的结果。 |
 | J28 | Verified | 03 打包 JAR 验证版本复核、升级中断、恢复、备份退出及数据库拒绝，证据 `/tmp/planloom-s5/03-run/`。 |
 | J29 | Verified | 07、09、10、11 分别验证文件、时间、业务触发、启停和隐私开关。七类永久删除的联验单列 H2。 |
 | J30 | Verified | 08 打包进程、真实 SQLite 和受控文件验收 8 项；11 实际关闭备注验证发布竞争。 |
-| J31 | Unverified | 02 打包 JAR 验证真实断连、无缓存及原键重放。正式令牌和全部操作联验待完成。 |
+| J31 | Verified | 02 实测断连、先读回再原键重放。16 请求防护和 17 正式令牌轮换、0600、127.0.0.1 与真实 MCP 调用相互印证。 |
 
 ## 项目级 AI 集成
 
-[S5 15 号票](issues/15-project-scoped-ai-integration.md#comments) 以隔离项目目录、共用安装器、真实 JAR 的 Web 和 Codex 0.169.0 核验项目级安装。S4 验收对账中 H1 ⑫、I2、I3、J25–J27 以及安装主链里涉及用户级配置注册和链接的结论，均已被 [ADR 0009 项目级修订](../../docs/adr/0009-skill-and-mcp-distribution.md#2026-11-21-修订--改为项目级安装) 取代。S4 真实业务审批证据仍保留。S5 的真实用户级配置和 Skill 前后摘要一致。正式 launchd 版的 Web 到 Codex 业务联验、Claude Code 兼容性及 Finder 双击保持 Unverified。
+[S5 15 号票](issues/15-project-scoped-ai-integration.md#comments) 以隔离项目目录、共用安装器、真实 JAR 的 Web 和 Codex 0.169.0 核验项目级安装。S4 验收对账中 H1 ⑫、I2、I3、J25–J27 以及安装主链里涉及用户级配置注册和链接的结论，均已被 [ADR 0009 项目级修订](../../docs/adr/0009-skill-and-mcp-distribution.md#2026-11-21-修订--改为项目级安装) 取代。S4 真实业务审批证据仍保留。S5 的真实用户级配置和 Skill 前后摘要一致。正式 launchd 版 Web 到 Codex 的健康调用在 17 首轮通过。Claude Code 兼容性与 Finder 双击后的 Terminal 输出保持 Unverified。
 
 ## 工单与自主决定索引
 

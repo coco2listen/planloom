@@ -30,3 +30,4 @@ Blocked by: 01, 05
 - Verified · [Chromium Expect Test](../../../web/tests/runtime-settings.spec.ts) 三项通过。已保存 1440×900 与 1366×768 的全页、画板对照及差异图，加载、失败和读回后横向溢出均为 0。受管进程单独用真实 launchd 核对，视觉测试的直接启动进程状态行对照非受管变体。六次像素比较均在容差内。证据 `/tmp/planloom-s5/evidence/06/playwright`。前端构建及后端 `mvn -DskipTests verify` 通过。
 - 2026-11-21 · 集成决定：移除初始化回归中专门断言旧版本不存在 `/api/settings/runtime` 的观察。06 的 MockMvc/Playwright 正向验收已覆盖正式入口，旧期望在本票交付后失效。
 - 2026-11-21 · 评审修复决定：用 macOS `lockf` 串行化设置、CLI 启停及安装器的操作。进程退出后管道关闭，释放锁；外部文件和 launchd 调用均在数据库事务之外。前端请求按工程规范归属 settings API，并以 Zod 校验写入参数。
+- Verified · 正式打包服务与 CLI 共用操作锁的实测结果见 `/tmp/planloom-s5/evidence/18/formal-probes.log`。外部持锁时，Web 切换返回 500 `LAUNCH_MODE_UPDATE_FAILED` 并重读为 `MANUAL`，CLI 返回 1，自动启动文件未创建。
