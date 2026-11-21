@@ -22,4 +22,11 @@ public interface SnapshotService {
      * @return 发布后读取的快照状态
      */
     public SnapshotStatusVO generate();
+
+    /**
+     * 在业务事务提交后同步刷新。生成失败留在快照状态，不改变已提交的业务结果。
+     *
+     * @return 此次是否成功发布
+     */
+    public boolean refreshAfterCommit();
 }

@@ -1,0 +1,22 @@
+{
+  "failed": {
+    "status": 500,
+    "code": "SNAPSHOT_GENERATION_FAILED",
+    "state": "CURRENT",
+    "failure": "ATOMIC_REPLACE_UNSUPPORTED"
+  },
+  "db": {
+    "row": {
+      "seq": 0,
+      "deletion": 0,
+      "notes": 0,
+      "stale": 0,
+      "removed": 0,
+      "residue": 0,
+      "failure": "ATOMIC_REPLACE_UNSUPPORTED"
+    },
+    "file": "HTML"
+  },
+  "oldBytesPreserved": true,
+  "pending": []
+}
