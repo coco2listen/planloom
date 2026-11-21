@@ -1,0 +1,604 @@
+{
+  "first": [
+    {
+      "tool": "create_rule",
+      "server": "planloom",
+      "args": {
+        "body": "周四学习前确认图书馆座位",
+        "goalIds": [],
+        "dateFrom": "2026-03-19",
+        "dateTo": "2026-03-19"
+      },
+      "status": "completed",
+      "outcome": "APPLIED",
+      "data": {
+        "ruleId": "rule.temporary",
+        "version": 0,
+        "body": "周四学习前确认图书馆座位",
+        "status": "ACTIVE",
+        "scope": {
+          "goals": [],
+          "dateFrom": "2026-03-19",
+          "dateTo": "2026-03-19",
+          "kind": "TEMPORARY"
+        }
+      }
+    },
+    {
+      "tool": "update_rule_text",
+      "server": "planloom",
+      "args": {
+        "ruleId": "rule.temporary",
+        "baseVersion": 0,
+        "body": "周四学习前预订图书馆座位"
+      },
+      "status": "completed",
+      "outcome": "APPLIED",
+      "data": {
+        "ruleId": "rule.temporary",
+        "version": 1,
+        "body": "周四学习前预订图书馆座位",
+        "status": "ACTIVE",
+        "scope": {
+          "goals": [],
+          "dateFrom": "2026-03-19",
+          "dateTo": "2026-03-19",
+          "kind": "TEMPORARY"
+        }
+      }
+    },
+    {
+      "tool": "change_rule_scope",
+      "server": "planloom",
+      "args": {
+        "ruleId": "rule.temporary",
+        "baseVersion": 1,
+        "goalIds": [
+          "goal.math"
+        ],
+        "dateFrom": null,
+        "dateTo": null,
+        "aiNote": "仅为数学复习保留"
+      },
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "change": {
+        "pendingChangeId": "change.scope",
+        "changeType": "RULE_SCOPE_CHANGE",
+        "status": "PENDING",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.temporary",
+          "name": "周四学习前预订图书馆座位"
+        },
+        "aiNote": "仅为数学复习保留",
+        "proposedBy": "MCP",
+        "ruleScopeChange": {
+          "before": {
+            "goals": [],
+            "dateFrom": "2026-03-19",
+            "dateTo": "2026-03-19",
+            "kind": "TEMPORARY"
+          },
+          "after": {
+            "goals": [
+              {
+                "goal": {
+                  "id": "goal.math",
+                  "name": "考研数学",
+                  "deleted": false,
+                  "type": "GOAL"
+                },
+                "status": "ACTIVE"
+              }
+            ],
+            "dateFrom": null,
+            "dateTo": null,
+            "kind": "LONG_TERM"
+          }
+        }
+      }
+    },
+    {
+      "tool": "create_rule",
+      "server": "planloom",
+      "args": {
+        "body": "排程前核对图书馆开放时间",
+        "goalIds": [
+          "goal.math"
+        ],
+        "dateFrom": null,
+        "dateTo": null,
+        "aiNote": "下周开始复用"
+      },
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "change": {
+        "pendingChangeId": "change.create",
+        "changeType": "RULE_CREATE",
+        "status": "PENDING",
+        "webPath": "/rules",
+        "target": {
+          "id": null,
+          "name": "排程前核对图书馆开放时间"
+        },
+        "aiNote": "下周开始复用",
+        "proposedBy": "MCP",
+        "ruleCreate": {
+          "body": "排程前核对图书馆开放时间",
+          "scope": {
+            "goals": [
+              {
+                "goal": {
+                  "id": "goal.math",
+                  "name": "考研数学",
+                  "deleted": false,
+                  "type": "GOAL"
+                },
+                "status": "ACTIVE"
+              }
+            ],
+            "dateFrom": null,
+            "dateTo": null,
+            "kind": "LONG_TERM"
+          }
+        }
+      }
+    },
+    {
+      "tool": "list_rules",
+      "server": "planloom",
+      "args": {
+        "date": "2026-03-19",
+        "goalIds": [
+          "goal.math"
+        ]
+      },
+      "status": "completed",
+      "data": {
+        "items": [
+          {
+            "ruleId": "rule.date",
+            "body": "3 月 19 日上午只学英语，数学放在下午"
+          },
+          {
+            "ruleId": "rule.global",
+            "body": "开始任务前先核对完成标准"
+          },
+          {
+            "ruleId": "rule.math",
+            "body": "数学任务安排在上午"
+          },
+          {
+            "ruleId": "rule.temporary",
+            "body": "周四学习前预订图书馆座位"
+          }
+        ],
+        "total": 4,
+        "newRuleProposals": [],
+        "statusCountChanges": {
+          "active": 1,
+          "expired": 0,
+          "disabled": 0
+        }
+      }
+    },
+    {
+      "tool": "list_pending_changes",
+      "server": "planloom",
+      "args": {
+        "status": [
+          "PENDING"
+        ],
+        "limit": 2
+      },
+      "status": "completed",
+      "addedPending": 2,
+      "hasNextPage": true,
+      "items": [
+        {
+          "pendingChangeId": "change.create",
+          "changeType": "RULE_CREATE",
+          "status": "PENDING",
+          "webPath": "/rules",
+          "target": {
+            "id": null,
+            "name": "排程前核对图书馆开放时间"
+          }
+        },
+        {
+          "pendingChangeId": "change.scope",
+          "changeType": "RULE_SCOPE_CHANGE",
+          "status": "PENDING",
+          "webPath": "/rules",
+          "target": {
+            "id": "rule.temporary",
+            "name": "周四学习前预订图书馆座位"
+          }
+        }
+      ]
+    },
+    {
+      "tool": "get_pending_change",
+      "server": "planloom",
+      "args": {
+        "pendingChangeId": "change.create"
+      },
+      "status": "completed",
+      "data": {
+        "pendingChangeId": "change.create",
+        "changeType": "RULE_CREATE",
+        "status": "PENDING",
+        "webPath": "/rules",
+        "target": {
+          "id": null,
+          "name": "排程前核对图书馆开放时间"
+        },
+        "resolvedBy": null
+      }
+    },
+    {
+      "tool": "get_pending_change",
+      "server": "planloom",
+      "args": {
+        "pendingChangeId": "change.ruleRejected"
+      },
+      "status": "completed",
+      "data": {
+        "pendingChangeId": "change.ruleRejected",
+        "changeType": "RULE_CREATE",
+        "status": "REJECTED",
+        "webPath": "/rules",
+        "target": {
+          "id": null,
+          "name": "每天必须安排三小时数学"
+        },
+        "resolvedBy": "WEB",
+        "rejectReason": "不符合目前容量"
+      }
+    },
+    {
+      "tool": "disable_rule",
+      "server": "planloom",
+      "args": {
+        "ruleId": "rule.global",
+        "baseVersion": 0,
+        "aiNote": "暂停现有全局提醒"
+      },
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "change": {
+        "pendingChangeId": "change.disable",
+        "changeType": "RULE_DISABLE",
+        "status": "PENDING",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.global",
+          "name": "开始任务前先核对完成标准"
+        },
+        "aiNote": "暂停现有全局提醒",
+        "proposedBy": "MCP",
+        "ruleDisable": {
+          "fromStatus": "ACTIVE",
+          "toStatus": "DISABLED",
+          "scopeAfter": {
+            "goals": [],
+            "dateFrom": null,
+            "dateTo": null,
+            "kind": "GLOBAL"
+          }
+        }
+      }
+    }
+  ],
+  "web": {
+    "applied": {
+      "httpStatus": 200,
+      "change": {
+        "pendingChangeId": "change.create",
+        "changeType": "RULE_CREATE",
+        "status": "APPLIED",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.long-term",
+          "name": "排程前核对图书馆开放时间"
+        },
+        "resolvedBy": "WEB"
+      }
+    },
+    "disabled": {
+      "httpStatus": 200,
+      "change": {
+        "pendingChangeId": "change.disable",
+        "changeType": "RULE_DISABLE",
+        "status": "APPLIED",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.global",
+          "name": "开始任务前先核对完成标准"
+        },
+        "resolvedBy": "WEB"
+      }
+    },
+    "invalidated": {
+      "httpStatus": 200,
+      "change": {
+        "pendingChangeId": "change.scope",
+        "changeType": "RULE_SCOPE_CHANGE",
+        "status": "INVALIDATED",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.temporary",
+          "name": "周四到馆后先取复习资料"
+        },
+        "resolvedBy": "WEB",
+        "invalidReason": "预览依据已发生变化，请重新提议"
+      }
+    }
+  },
+  "second": [
+    {
+      "tool": "get_pending_change",
+      "server": "planloom",
+      "args": {
+        "pendingChangeId": "change.create"
+      },
+      "status": "completed",
+      "data": {
+        "pendingChangeId": "change.create",
+        "changeType": "RULE_CREATE",
+        "status": "APPLIED",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.long-term",
+          "name": "排程前核对图书馆开放时间"
+        },
+        "resolvedBy": "WEB"
+      }
+    },
+    {
+      "tool": "get_pending_change",
+      "server": "planloom",
+      "args": {
+        "pendingChangeId": "change.scope"
+      },
+      "status": "completed",
+      "data": {
+        "pendingChangeId": "change.scope",
+        "changeType": "RULE_SCOPE_CHANGE",
+        "status": "INVALIDATED",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.temporary",
+          "name": "周四到馆后先取复习资料"
+        },
+        "resolvedBy": "WEB",
+        "invalidReason": "预览依据已发生变化，请重新提议"
+      }
+    },
+    {
+      "tool": "enable_rule",
+      "server": "planloom",
+      "args": {
+        "ruleId": "rule.global",
+        "baseVersion": 1,
+        "aiNote": "恢复全局提醒"
+      },
+      "status": "completed",
+      "outcome": "PENDING_CHANGE",
+      "change": {
+        "pendingChangeId": "change.enable",
+        "changeType": "RULE_ENABLE",
+        "status": "PENDING",
+        "webPath": "/rules",
+        "target": {
+          "id": "rule.global",
+          "name": "开始任务前先核对完成标准"
+        },
+        "aiNote": "恢复全局提醒",
+        "proposedBy": "MCP",
+        "ruleEnable": {
+          "fromStatus": "DISABLED",
+          "toStatus": "ACTIVE",
+          "scopeAfter": {
+            "goals": [],
+            "dateFrom": null,
+            "dateTo": null,
+            "kind": "GLOBAL"
+          }
+        }
+      }
+    },
+    {
+      "tool": "list_rules",
+      "server": "planloom",
+      "args": {
+        "date": "2026-03-19",
+        "goalIds": [
+          "goal.math"
+        ]
+      },
+      "status": "completed",
+      "data": {
+        "items": [
+          {
+            "ruleId": "rule.date",
+            "body": "3 月 19 日上午只学英语，数学放在下午"
+          },
+          {
+            "ruleId": "rule.long-term",
+            "body": "排程前核对图书馆开放时间"
+          },
+          {
+            "ruleId": "rule.math",
+            "body": "数学任务安排在上午"
+          },
+          {
+            "ruleId": "rule.temporary",
+            "body": "周四到馆后先取复习资料"
+          }
+        ],
+        "total": 4,
+        "newRuleProposals": [],
+        "statusCountChanges": {
+          "active": 1,
+          "expired": 0,
+          "disabled": 1
+        }
+      }
+    },
+    {
+      "tool": "create_decision",
+      "server": "planloom",
+      "args": {
+        "question": "图书馆临时闭馆时去哪里复习？",
+        "status": "PENDING",
+        "links": [
+          {
+            "targetType": "GOAL",
+            "targetId": "goal.math"
+          }
+        ],
+        "dependsOnDecisionIds": [
+          "decision.math"
+        ]
+      },
+      "status": "completed",
+      "outcome": "APPLIED",
+      "data": {
+        "decisionId": "decision.library",
+        "question": "图书馆临时闭馆时去哪里复习？",
+        "conclusion": null,
+        "status": "PENDING",
+        "version": 0,
+        "links": [
+          {
+            "type": "GOAL",
+            "id": "goal.math",
+            "name": "考研数学"
+          }
+        ],
+        "dependsOn": [
+          {
+            "decisionId": "decision.math",
+            "question": "如何推进当前数学阶段？",
+            "status": "CONFIRMED"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "update_decision",
+      "server": "planloom",
+      "args": {
+        "decisionId": "decision.library",
+        "baseVersion": 0,
+        "status": "CONFIRMED",
+        "conclusion": "改在自习室复习。"
+      },
+      "status": "completed",
+      "outcome": "APPLIED",
+      "data": {
+        "decisionId": "decision.library",
+        "question": "图书馆临时闭馆时去哪里复习？",
+        "conclusion": "改在自习室复习。",
+        "status": "CONFIRMED",
+        "version": 1,
+        "links": [
+          {
+            "type": "GOAL",
+            "id": "goal.math",
+            "name": "考研数学"
+          }
+        ],
+        "dependsOn": [
+          {
+            "decisionId": "decision.math",
+            "question": "如何推进当前数学阶段？",
+            "status": "CONFIRMED"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "list_decisions",
+      "server": "planloom",
+      "args": {
+        "status": [
+          "CONFIRMED"
+        ],
+        "targetType": "GOAL",
+        "targetId": "goal.math"
+      },
+      "status": "completed",
+      "total": 2,
+      "statusCounts": {
+        "pending": 0,
+        "confirmed": 2,
+        "skipped": 0
+      },
+      "items": [
+        {
+          "decisionId": "decision.math",
+          "question": "如何推进当前数学阶段？",
+          "conclusion": "先核对错因，再增加套卷。",
+          "status": "CONFIRMED",
+          "version": 0,
+          "links": [
+            {
+              "type": "GOAL",
+              "id": "goal.math",
+              "name": "考研数学"
+            }
+          ],
+          "dependsOn": []
+        },
+        {
+          "decisionId": "decision.library",
+          "question": "图书馆临时闭馆时去哪里复习？",
+          "conclusion": "改在自习室复习。",
+          "status": "CONFIRMED",
+          "version": 1,
+          "links": [
+            {
+              "type": "GOAL",
+              "id": "goal.math",
+              "name": "考研数学"
+            }
+          ],
+          "dependsOn": [
+            {
+              "decisionId": "decision.math",
+              "question": "如何推进当前数学阶段？",
+              "status": "CONFIRMED"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "persistedDecision": [
+    {
+      "decisionId": "decision.library",
+      "question": "图书馆临时闭馆时去哪里复习？",
+      "conclusion": "改在自习室复习。",
+      "status": "CONFIRMED",
+      "version": 1,
+      "links": [
+        {
+          "type": "GOAL",
+          "id": "goal.math",
+          "name": "考研数学"
+        }
+      ],
+      "dependsOn": [
+        {
+          "decisionId": "decision.math",
+          "question": "如何推进当前数学阶段？",
+          "status": "CONFIRMED"
+        }
+      ]
+    }
+  ],
+  "commands": []
+}
