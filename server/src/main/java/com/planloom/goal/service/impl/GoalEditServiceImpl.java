@@ -286,7 +286,7 @@ public class GoalEditServiceImpl implements GoalEditService {
         Instant now = clock.instant();
         AuditService.Replay<MilestoneWriteOutcomeVO> replay = audit.replay(key, operationName, mcp, request, id,
             record -> isPendingChange(record.resourceType())
-                ? MilestoneWriteOutcomeVO.pending(pendingChanges.get(record.resourceId(), mcp, now))
+                ? MilestoneWriteOutcomeVO.pending(pendingChanges.get(record.resourceId(), mcp))
                 : MilestoneWriteOutcomeVO.applied(milestoneView(requireMilestone(record.resourceId()), mcp)));
         if (replay != null) {
             return replay.body();

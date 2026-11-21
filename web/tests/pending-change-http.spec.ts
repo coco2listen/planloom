@@ -110,19 +110,69 @@ test('打包服务按原子审核、幂等和渠道规则处理延期、路线�
   const routeApplied = await read(goalPath)
   const start = await send('POST', switches, 'start', { baseVersion: 1, completePhaseIds: [], startPhaseIds: [next] })
   if (start.status !== 202) throw new Error(JSON.stringify(start))
-  const startApplied = await send('POST', pending + '/' + start.body.data.pendingChangeId + '/confirm', 'start-apply', undefined, web)
+  const confirmation = pending + '/' + start.body.data.pendingChangeId + '/confirm'
+  // 06 交付生命周期入口。这里预置暂停 / 恢复，验证审核自身的 409 与重放契约。
+  const lifecycle = new DatabaseSync((await service.readWorkspace()).database.path)
+  try {
+    lifecycle.prepare("UPDATE goal SET status = 'PAUSED', version = version + 1 WHERE id = ?").run(goal.goalId)
+  } finally {
+    lifecycle.close()
+  }
+  const temporarilyBlocked = await send('POST', confirmation, 'start-apply', undefined, web)
+  const blockedProposal = await read(pending + '/' + start.body.data.pendingChangeId, web)
+  const restoredDb = new DatabaseSync((await service.readWorkspace()).database.path)
+  try {
+    restoredDb.prepare("UPDATE goal SET status = 'ACTIVE', version = version + 1 WHERE id = ?").run(goal.goalId)
+  } finally {
+    restoredDb.close()
+  }
+  const startApplied = await send('POST', confirmation, 'start-apply', undefined, web)
   const finish = routeApplied.phases[2].phaseId
-  const compound = await send('POST', switches, 'compound', { baseVersion: 1, completePhaseIds: [next], startPhaseIds: [finish] })
+  const compound = await send('POST', switches, 'compound', { baseVersion: 3, completePhaseIds: [next], startPhaseIds: [finish] })
   if (compound.status !== 202) throw new Error(JSON.stringify(compound))
   const compoundApplied = await send('POST', pending + '/' + compound.body.data.pendingChangeId + '/confirm', 'compound-apply', undefined, web)
 
   const rejectedProposed = await send('POST', switches, 'reject-propose', {
-    baseVersion: 1, completePhaseIds: [finish], startPhaseIds: [],
+    baseVersion: 3, completePhaseIds: [finish], startPhaseIds: [],
   })
   const rejected = await send('POST', pending + '/' + rejectedProposed.body.data.pendingChangeId + '/reject',
     'reject', { reason: '还需要再练习' }, web)
   const finalGoal = await read(goalPath)
   pendingCount.push(await shell())
+  const linked = await send('POST', '/tasks', 'linked', {
+    name: '提交演讲', attributions: [{ goalId: goal.goalId, phaseId: next, milestoneId: milestone.milestoneId }],
+  })
+  if (linked.status !== 201) throw new Error(JSON.stringify(linked))
+  const move = await send('POST', routes, 'move', { baseVersion: 3, edits: [
+    { kind: 'REMOVE_PRECEDENCE', removePrecedence: { predecessorPhaseId: base, successorPhaseId: next } },
+    { kind: 'MOVE_MILESTONE', moveMilestone: { milestoneId: milestone.milestoneId, phase: { phaseId: finish } } },
+    { kind: 'REPLACE_MILESTONE_CONDITIONS', replaceMilestoneConditions: {
+      milestoneId: milestone.milestoneId, conditions: [{ content: '演示成果' }],
+    } },
+  ] })
+  if (move.status !== 202) throw new Error(JSON.stringify(move))
+  const moveData = move.body.data
+  const moveApplied = await send('POST', pending + '/' + moveData.pendingChangeId + '/confirm', 'move-apply', undefined, web)
+  const moved = await read(goalPath)
+  const tasks = await read('/tasks?goalId=' + goal.goalId)
+  const linkedAfter = tasks.items.find((item: { name: string }) => item.name === '提交演讲')
+  const countDb = new DatabaseSync((await service.readWorkspace()).database.path)
+  // 15、16 将通过正式业务入口覆盖创建和处理。这里仅用真实表行验证聚合归类。
+  let counted: number[][]
+  try {
+    const seed = countDb.prepare(`INSERT INTO pending_change
+      (id, target_type, target_id, change_type, payload, preview, bound_versions, status, proposed_operation_id, created_at)
+      SELECT ?, ?, ?, ?, '{}', '{}', '{}', 'PENDING', proposed_operation_id, created_at
+      FROM pending_change WHERE id = ?`)
+    seed.run(1, 'TASK', linked.body.data.taskId, 'TASK_ATTRIBUTION_CORRECTION', moveData.pendingChangeId)
+    seed.run(2, 'RULE', null, 'RULE_CREATE', moveData.pendingChangeId)
+    const activeCounts = await shell()
+    countDb.prepare(`UPDATE pending_change SET status = 'REJECTED', resolved_at = created_at,
+      resolved_operation_id = proposed_operation_id WHERE id IN (1, 2)`).run()
+    counted = [activeCounts, await shell()]
+  } finally {
+    countDb.close()
+  }
   expect(JSON.stringify({
     postpone: [summary(mixed), summary(illegalBasis), readMixed.milestones[0].name, readMixed.pendingChanges.length,
       summary(proposalStart), summary(duplicate), duplicate.body.existingPendingChangeId === first.pendingChangeId,
@@ -137,9 +187,15 @@ test('打包服务按原子审核、幂等和渠道规则处理延期、路线�
       routeChange.routeChange.successorImpacts.map((item: { phase: { name: string }; unblockedBy: { name: string }[] }) =>
         [item.phase.name, item.unblockedBy.map(phase => phase.name)]),
       summary(applied), routeApplied.goal.version, routeApplied.phases[0].skipped,
-      routeApplied.recentHistory[0].operationType],
-    switches: [summary(start), summary(startApplied), summary(compound), summary(compoundApplied),
+      routeApplied.recentHistory[0].operationType,
+      routeApplied.recentHistory[0].viaPendingChange.pendingChangeId === routeChange.pendingChangeId,
+      routeApplied.recentHistory[1].proposal.status],
+    move: [summary(move), moveData.routeChange.affectedTaskCount, summary(moveApplied),
+      moved.phases[1].predecessorPhaseIds.length, moved.milestones[0].phaseId === finish,
+      moved.milestones[0].conditions[0].content, linkedAfter.attributions[0].phase.name],
+    switches: [summary(start), summary(temporarilyBlocked), blockedProposal.status, blockedProposal.blockedActions,
+      summary(startApplied), summary(compound), summary(compoundApplied),
       summary(rejected), rejected.body.data.rejectReason, finalGoal.phases.map((item: { name: string; status: string }) => [item.name, item.status])],
-    pendingCount,
+    pendingCount, counted,
   }, null, 2) + '\n').toMatchSnapshot('pending-change-http.json')
 })

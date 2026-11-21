@@ -134,6 +134,10 @@
         1 = 0
         <if test="!phaseIds.isEmpty()">
           OR phase_id IN <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+          OR milestone_id IN (
+            SELECT id FROM milestone WHERE phase_id IN
+            <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+          )
         </if>
         <if test="!milestoneIds.isEmpty()">
           OR milestone_id IN <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>

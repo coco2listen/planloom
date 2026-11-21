@@ -12,14 +12,20 @@ export function GoalPendingChanges({ changes }: { changes: GoalPendingChange[] }
 
   function onResult(result: GoalPendingChange) {
     setResults(items => result.status === 'PENDING' ? items
-      : [...items.filter(item => item.pendingChangeId !== result.pendingChangeId), result]);
+      : [...items.filter(item => item.status !== 'APPLIED' && item.pendingChangeId !== result.pendingChangeId), result]);
   }
 
   return shown.map(change => <PendingChangeCard key={change.pendingChangeId} change={change}
-    label={labels[change.changeType]} onResult={onResult}
+    label={labels[change.changeType]} appliedMessage={appliedMessage(change)} onResult={onResult}
     onDismiss={() => setResults(items => items.filter(item => item.pendingChangeId !== change.pendingChangeId))}>
     <GoalPendingChangeImpact change={change} />
   </PendingChangeCard>);
+}
+
+function appliedMessage(change: GoalPendingChange) {
+  if (change.changeType !== 'MILESTONE_POSTPONE') return '已执行：' + labels[change.changeType];
+  const { milestone, toDate } = change.milestonePostpone;
+  return <span>已执行：里程碑「{milestone.name}」{toDate ? <>预计时间改为 {dateLabel(toDate)}</> : '已清空预计时间'}</span>;
 }
 
 function GoalPendingChangeImpact({ change }: { change: GoalPendingChange }) {

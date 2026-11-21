@@ -49,6 +49,17 @@ public interface PendingChangeExecutor<P, V extends PendingChangePreviewVO> {
     public Prepared<V> prepare(Long targetId, P payload, Instant now);
 
     /**
+     * 当重新校验的依据发生变化时提供可展示原因。
+     *
+     * @param original 提议时保存的预览
+     * @param current 确认时重算的预览
+     * @return 用户可理解的失效原因
+     */
+    public default String invalidReason(V original, V current) {
+        return "预览依据已发生变化，请重新提议";
+    }
+
+    /**
      * 包含绑定的直接写入对象版本及暂时阻断的业务计算结果。
      *
      * @param <V> 预览类型

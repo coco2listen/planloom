@@ -79,7 +79,7 @@
       "SUCCESS",
       "INVALIDATED"
     ],
-    "预览依据已发生变化，请重新提议",
+    "里程碑「首次演讲」在 AI 提议后有修改，原确认内容不再成立，本次确认未更改预计时间。需要 AI 重新提议",
     [
       200,
       "SUCCESS",
@@ -95,7 +95,7 @@
     1,
     {
       "status": "INVALIDATED",
-      "invalid_reason": "预览依据已发生变化，请重新提议",
+      "invalid_reason": "里程碑「首次演讲」在 AI 提议后有修改，原确认内容不再成立，本次确认未更改预计时间。需要 AI 重新提议",
       "operation_type": "CONFIRM_PENDING_CHANGE",
       "channel": "WEB",
       "idempotentWrites": 1
@@ -144,13 +144,44 @@
     ],
     1,
     true,
-    "CHANGE_GOAL_ROUTE"
+    "CHANGE_GOAL_ROUTE",
+    true,
+    "APPLIED"
+  ],
+  "move": [
+    [
+      202,
+      "PENDING_CHANGE_CREATED",
+      "PENDING"
+    ],
+    1,
+    [
+      200,
+      "SUCCESS",
+      "APPLIED"
+    ],
+    0,
+    true,
+    "演示成果",
+    "复习"
   ],
   "switches": [
     [
       202,
       "PENDING_CHANGE_CREATED",
       "PENDING"
+    ],
+    [
+      409,
+      "GOAL_STATUS_CONFLICT",
+      null
+    ],
+    "PENDING",
+    [
+      {
+        "action": "CONFIRM",
+        "reason": "GOAL_NOT_ACTIVE"
+      }
     ],
     [
       200,
@@ -213,6 +244,18 @@
       1,
       0,
       0
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "counted": [
+    [
+      0,
+      1,
+      1
     ],
     [
       0,

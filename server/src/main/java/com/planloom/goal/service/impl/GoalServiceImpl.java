@@ -91,7 +91,7 @@ public class GoalServiceImpl implements GoalService {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         Replay<GoalCreatedVO> replay = audit.replay(key, CREATE, true, input, null,
-            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today, now), json.readValue(
+            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today), json.readValue(
                 mapper.creationMappings(record.operationId()), new TypeReference<List<IdMappingVO>>() {})));
         if (replay != null) {
             return replay.body();
@@ -126,7 +126,7 @@ public class GoalServiceImpl implements GoalService {
         List<IdMappingVO> mappings = List.copyOf(refs.values());
         initial(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
         audit.record(key, CREATE, true, input, null, 201, "GOAL", goalId, operation, now);
-        return new GoalCreatedVO(detailAt(goalId, true, today, now), mappings);
+        return new GoalCreatedVO(detailAt(goalId, true, today), mappings);
     }
 
     private void insertPhases(List<CreateGoalPhaseDTO> requestedPhases, Map<String, IdMappingVO> refs, long goalId,
@@ -197,7 +197,7 @@ public class GoalServiceImpl implements GoalService {
     @Override
     public GoalDetailVO detail(long id, boolean mcp) {
         Instant now = clock.instant();
-        return detailAt(id, mcp, businessDays.currentDate(now), now);
+        return detailAt(id, mcp, businessDays.currentDate(now));
     }
 
     @Override
@@ -222,7 +222,7 @@ public class GoalServiceImpl implements GoalService {
         return new GoalListVO(items, items.size());
     }
 
-    private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today, Instant now) {
+    private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today) {
         Goal goal = mapper.findGoal(id);
         if (goal == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
@@ -241,7 +241,7 @@ public class GoalServiceImpl implements GoalService {
             mapper.milestoneTaskCounts(id),
             mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
                 milestones.stream().map(Milestone::id).toList()),
-            aggregate.pending() ? pendingChanges.forGoal(id, mcp, now) : List.of());
+            aggregate.pending() ? pendingChanges.forGoal(id, mcp) : List.of());
     }
 
     private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {

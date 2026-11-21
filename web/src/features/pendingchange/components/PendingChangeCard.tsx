@@ -1,24 +1,25 @@
-import { CircleX, Clock3, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
-import { Feedback } from '../../../components/common/Feedback';
-import { TransportError } from '../../../lib/http';
+import { CircleCheck, CircleX, Clock3, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
+import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { usePendingChangeReview } from '../api/pending-changes';
 import type { PendingChange, PendingChangeAction } from '../types/pending-change';
 import './pending-change.css';
 
-export function PendingChangeCard<T extends PendingChange>({ change, label, onResult, onDismiss, children }: {
+export function PendingChangeCard<T extends PendingChange>({ change, label, onResult, onDismiss, children, appliedMessage }: {
   change: T;
   label: string;
   onResult: (result: T) => void;
   onDismiss: () => void;
   children: ReactNode;
+  appliedMessage?: ReactNode;
 }) {
   const [busy, setBusy] = useState<PendingChangeAction>();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<unknown>();
   const [checking, setChecking] = useState(false);
+  const [hideToast, setHideToast] = useState(false);
   const heading = useId();
   const rejection = useId();
   const key = useIdempotencyKey();
@@ -28,6 +29,12 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   const mayRetry = !(error instanceof TransportError && error.uncertain);
   const disabled = Boolean(busy) || checking || !mayRetry;
   const confirmBlock = change.blockedActions.find(item => item.action === 'CONFIRM')?.reason;
+
+  useEffect(() => {
+    if (change.status !== 'APPLIED') return;
+    const timeout = window.setTimeout(() => setHideToast(true), 7000);
+    return () => window.clearTimeout(timeout);
+  }, [change.status]);
 
   function accept(result: T) {
     onResult(result);
@@ -65,16 +72,21 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
     return busy === action ? <><LoaderCircle size={14} className="pending-change-spinner" aria-hidden="true" />{working}</> : regular;
   }
 
-  if (change.status === 'APPLIED' || change.status === 'REJECTED' || change.status === 'SUPERSEDED') {
+  if (change.status === 'APPLIED') {
+    return hideToast ? null : <div className="pending-change-toast" role="status">
+      <CircleCheck size={16} aria-hidden="true" />{appliedMessage ?? '已确认执行'}
+    </div>;
+  }
+  if (change.status === 'REJECTED' || change.status === 'SUPERSEDED') {
     return <div className="pending-change-result" role="status">
-      <div>{change.status === 'APPLIED' ? '已确认执行' : change.status === 'REJECTED' ? '已拒绝待确认变更' : '待确认变更已被取代'}
+      <div>{change.status === 'REJECTED' ? '已拒绝待确认变更' : '待确认变更已被取代'}
         {change.rejectReason && <p>{change.rejectReason}</p>}
       </div>
       <button type="button" className="button-secondary" onClick={onDismiss}>知道了</button>
     </div>;
   }
 
-  return <section className="panel pending-change-card" aria-labelledby={heading} aria-busy={Boolean(busy) || checking}>
+  return <section className="panel pending-change-card" data-status={change.status} aria-labelledby={heading} aria-busy={Boolean(busy) || checking}>
     <header>
       <Clock3 size={17} aria-hidden="true" />
       <h2 id={heading}>待确认变更</h2>
@@ -91,7 +103,7 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
     {children}
     {change.aiNote && <div className="pending-change-note"><strong>AI 说明</strong><p>{change.aiNote}</p></div>}
     {pending && change.possiblyStale && <div className="pending-change-alert" role="status">
-      <TriangleAlert size={16} aria-hidden="true" />待确认变更可能已失效，可以重新校验。
+      <TriangleAlert size={16} aria-hidden="true" />{change.target.name && '「' + change.target.name + '」在提议后有修改，'}这条待确认变更可能已失效。请重新校验。
     </div>}
     {pending && confirmBlock && <div className="pending-change-alert" role="status">
       <TriangleAlert size={16} aria-hidden="true" />
@@ -101,9 +113,13 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       <CircleX size={16} aria-hidden="true" />
       <p>确认未执行：待确认变更已失效。{change.invalidReason?.replace(/[。]$/, '')}。</p>
     </div>}
-    {Boolean(error) && <Feedback error={error} retry={() => void read()}>
-      {!mayRetry && <p>读取当前状态后再决定是否重试。</p>}
-    </Feedback>}
+    {Boolean(error) && <div className={'pending-change-alert' + (mayRetry ? ' pending-change-invalid' : '')} role="alert">
+      {mayRetry ? <CircleX size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}
+      <p>{mayRetry
+        ? '保存失败：' + (error instanceof ProblemError ? error.message : '服务暂时不可用。')
+        : '结果待核实：请求可能已被处理，但没有收到结果。'}</p>
+      {!mayRetry && <button type="button" className="pending-change-read" onClick={() => void read()} disabled={checking}>重新读取</button>}
+    </div>}
     {invalid && <footer><button type="button" className="button-secondary" onClick={onDismiss}>知道了</button></footer>}
     {pending && (rejecting ? <form onSubmit={event => { event.preventDefault(); void submit('REJECT'); }}>
       <label htmlFor={rejection}>拒绝理由（选填）</label>
@@ -115,11 +131,11 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       </footer>
     </form> : <footer>
       {change.allowedActions.includes('REVALIDATE') && <button type="button" className="button-secondary pending-change-revalidate"
-        disabled={disabled} onClick={() => void submit('REVALIDATE')}>{actionLabel('REVALIDATE', '重新校验', '重新校验中')}</button>}
+        disabled={disabled} onClick={() => void submit('REVALIDATE')}>{actionLabel('REVALIDATE', '重新校验', '校验中…')}</button>}
       {change.allowedActions.includes('REJECT') && <button type="button" disabled={disabled} className="button-secondary"
         onClick={() => setRejecting(true)}>拒绝</button>}
       <button type="button" className="button-primary" disabled={disabled || !change.allowedActions.includes('CONFIRM')}
-        onClick={() => void submit('CONFIRM')}>{actionLabel('CONFIRM', '确认执行', '执行中')}</button>
+        onClick={() => void submit('CONFIRM')}>{actionLabel('CONFIRM', '确认执行', '执行中…')}</button>
     </footer>)}
   </section>;
 }

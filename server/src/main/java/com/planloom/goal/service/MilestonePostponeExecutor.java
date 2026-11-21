@@ -75,6 +75,12 @@ public class MilestonePostponeExecutor
         });
     }
 
+    @Override
+    public String invalidReason(ProposalVO original, ProposalVO current) {
+        String name = current.milestonePostpone().milestone().name();
+        return "里程碑「" + name + "」在 AI 提议后有修改，原确认内容不再成立，本次确认未更改预计时间。需要 AI 重新提议";
+    }
+
     /**
      * 延期操作持久化的业务参数，空日期表示移除预计日期。
      *

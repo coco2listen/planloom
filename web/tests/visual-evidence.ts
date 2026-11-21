@@ -56,6 +56,13 @@ export async function variantEvidence(info: TestInfo, label: string, actual: Buf
   return attachComparison(info, label, actual, PNG.sync.read(reference), region)
 }
 
+export async function componentEvidence(info: TestInfo, label: string, actual: Buffer, reference: Buffer,
+  browserRegion: Region, designRegion: Region) {
+  const browser = cropRegion(PNG.sync.read(actual), browserRegion);
+  const design = cropRegion(PNG.sync.read(reference), designRegion);
+  return attachComparison(info, label, PNG.sync.write(browser), design);
+}
+
 async function attachComparison(info: TestInfo, label: string, actual: Buffer, original: Image,
   region?: Region) {
   const [screen, reference] = withReference(PNG.sync.read(actual), original, region)

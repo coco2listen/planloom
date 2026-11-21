@@ -23,7 +23,7 @@ public interface PendingChangeMapper {
     void insert(PendingChange change);
 
     /**
-     * 插入完整的待确认变更。
+     * 按标识读取原始提议与结果。
      *
      * @param id 提议标识
      * @return 原始提议和结果
@@ -31,7 +31,7 @@ public interface PendingChangeMapper {
     PendingChange find(long id);
 
     /**
-     * 按标识读取原始提议与结果。
+     * 读取指定主目标当前唯一的待确认提议。
      *
      * @param type 主目标类型
      * @param id 主目标标识
@@ -40,15 +40,7 @@ public interface PendingChangeMapper {
     PendingChange pending(@Param("type") PendingChangeTargetType type, @Param("id") long id);
 
     /**
-     * 读取指定主目标当前唯一的待确认提议。
-     *
-     * @param id 原提议标识
-     * @return 取代它的新提议标识
-     */
-    Long supersededBy(long id);
-
-    /**
-     * 查找取代当前提议的新记录。
+     * 仅当提议仍待确认时更新处理结果。
      *
      * @param id 提议标识
      * @param status 处理结果
@@ -62,7 +54,7 @@ public interface PendingChangeMapper {
         @Param("targetId") Long targetId, @Param("operation") long operation, @Param("time") long time);
 
     /**
-     * 仅当提议仍待确认时更新处理结果。
+     * 按时间和确定性游标读取列表。
      *
      * @param filter 列表过滤条件
      * @param beforeTime 游标所在时间
@@ -74,7 +66,7 @@ public interface PendingChangeMapper {
         @Param("beforeId") Long beforeId, @Param("limit") int limit);
 
     /**
-     * 按时间和确定性游标读取列表。
+     * 统计符合筛选条件的全部提议。
      *
      * @param filter 列表过滤条件
      * @return 符合条件的提议总数
@@ -82,7 +74,7 @@ public interface PendingChangeMapper {
     long total(@Param("filter") Filter filter);
 
     /**
-     * 统计符合筛选条件的全部提议。
+     * 读取目标和里程碑上所有待确认变更。
      *
      * @param goalId 目标标识
      * @return 目标及其里程碑的所有待确认变更
@@ -97,13 +89,12 @@ public interface PendingChangeMapper {
     Counts counts();
 
     /**
-     * 读取目标和里程碑上所有待确认变更。
+     * 批量读取提议的主目标、取代关系与绑定版本提示。
      *
-     * @param type 主目标类型
-     * @param id 主目标标识
-     * @return 当前主目标的可展示信息
+     * @param ids 提议标识的 JSON 数组
+     * @return 对应提议的当前事实
      */
-    Target target(@Param("type") PendingChangeTargetType type, @Param("id") Long id);
+    List<Observation> observe(String ids);
 
     /**
      * 审核列表的组合过滤条件。
@@ -129,6 +120,7 @@ public interface PendingChangeMapper {
      * @author silas
      * @since 2026-11-20
      */
-    record Target(String name, Long goalId, boolean deleted) {
+    record Observation(long pendingId, String name, Long goalId, boolean deleted, Long supersededById,
+        boolean stale, String goalStatus) {
     }
 }

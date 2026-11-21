@@ -8,7 +8,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.pendingchange.mapper.PendingChangeMapper;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Filter;
-import com.planloom.pendingchange.mapper.PendingChangeMapper.Target;
+import com.planloom.pendingchange.mapper.PendingChangeMapper.Observation;
 import com.planloom.pendingchange.model.dto.RejectPendingChangeDTO;
 import com.planloom.pendingchange.model.entity.PendingChange;
 import com.planloom.pendingchange.model.enums.PendingChangeAction;
@@ -27,6 +27,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -85,7 +90,7 @@ public class PendingChangeService {
         mapper.insert(change);
         audit.record(proposal.key(), proposal.operationName(), true, proposal.request(), proposal.scope(),
             HttpStatus.ACCEPTED.value(), RESOURCE, id, operation, now);
-        return view(change, prepared.preview(), false, prepared.blockReason(), true);
+        return view(change, prepared.preview(), false, prepared.blockReason(), true, context(List.of(change)));
     }
 
     /**
@@ -97,18 +102,7 @@ public class PendingChangeService {
      */
     @Transactional(readOnly = true)
     public PendingChangeVO get(long id, boolean mcp) {
-        return get(id, mcp, clock.instant());
-    }
-
-    /**
-     * @param id 提议标识
-     * @param mcp 是否为 MCP 读取
-     * @param now 调用方采样的请求时刻
-     * @return 待确认变更
-     */
-    @Transactional(readOnly = true)
-    public PendingChangeVO get(long id, boolean mcp, Instant now) {
-        return view(require(id), mcp, now);
+        return view(require(id), mcp);
     }
 
     /**
@@ -116,12 +110,11 @@ public class PendingChangeService {
      *
      * @param goalId 所属目标
      * @param mcp 是否为 MCP 读取
-     * @param now 调用方采样的请求时刻
      * @return 目标及里程碑的全部待确认变更
      */
     @Transactional(readOnly = true)
-    public List<PendingChangeVO> forGoal(long goalId, boolean mcp, Instant now) {
-        return mapper.forGoal(goalId).stream().map(change -> view(change, mcp, now)).toList();
+    public List<PendingChangeVO> forGoal(long goalId, boolean mcp) {
+        return views(mapper.forGoal(goalId), mcp);
     }
 
     /**
@@ -138,11 +131,9 @@ public class PendingChangeService {
     public PendingChangePageVO list(Filter filter, String before, int limit, boolean mcp) {
         Cursor cursor = before == null ? new Cursor(null, null) : Cursor.parse(before);
         List<PendingChange> rows = mapper.page(filter, cursor.time(), cursor.id(), limit + 1);
-        Instant now = clock.instant();
         List<PendingChange> page = rows.subList(0, Math.min(rows.size(), limit));
         String next = rows.size() > limit ? Cursor.encode(page.getLast()) : null;
-        return new PendingChangePageVO(page.stream().map(change -> view(change, mcp, now)).toList(),
-            mapper.total(filter), next);
+        return new PendingChangePageVO(views(page, mcp), mapper.total(filter), next);
     }
 
     /** @return 按主目标分类统计的待确认数量 */
@@ -170,7 +161,7 @@ public class PendingChangeService {
         };
         Instant now = clock.instant();
         AuditService.Replay<PendingChangeVO> replay = audit.replay(key, operationName, false, input, id,
-            record -> view(require(record.resourceId()), false, now));
+            record -> view(require(record.resourceId()), false));
         if (replay != null) {
             return replay.body();
         }
@@ -215,7 +206,7 @@ public class PendingChangeService {
         }
         audit.record(key, operationName, false, input, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
         PendingChangeBlockReason block = prepared == null ? null : prepared.blockReason();
-        return view(change, preview, false, block, false);
+        return view(change, preview, false, block, false, context(List.of(change)));
     }
 
     private PendingChange require(long id) {
@@ -237,23 +228,46 @@ public class PendingChangeService {
         return executors.stream().filter(candidate -> candidate.type() == type).findFirst().orElseThrow();
     }
 
-    private PendingChangeVO view(PendingChange change, boolean mcp, Instant now) {
-        PendingChangeExecutor<?, ?> executor = executor(change.changeType());
-        PendingChangePreviewVO preview = json.readValue(change.preview(), executor.previewType());
-        Assessment assessment = change.status() == PendingChangeStatus.PENDING
-            ? assess(change, executor, preview, now) : new Assessment(null, null);
-        PendingChangeBlockReason block = assessment.prepared() == null ? null : assessment.prepared().blockReason();
-        return view(change, preview, assessment.invalidReason() != null, block, mcp);
+    private PendingChangeVO view(PendingChange change, boolean mcp) {
+        return views(List.of(change), mcp).getFirst();
     }
 
-    private <P> Assessment assess(PendingChange change, PendingChangeExecutor<P, ?> executor,
+    private List<PendingChangeVO> views(List<PendingChange> changes, boolean mcp) {
+        Context context = context(changes);
+        return changes.stream().map(change -> {
+            PendingChangeExecutor<?, ?> executor = executor(change.changeType());
+            PendingChangePreviewVO preview = json.readValue(change.preview(), executor.previewType());
+            Observation current = context.objects().get(change.id());
+            boolean inactive = change.changeType() == PendingChangeType.PHASE_SWITCH
+                && !"ACTIVE".equals(current.goalStatus());
+            PendingChangeBlockReason block = inactive ? PendingChangeBlockReason.GOAL_NOT_ACTIVE : null;
+            return view(change, preview, current.stale(), block, mcp, context);
+        }).toList();
+    }
+
+    private Context context(List<PendingChange> changes) {
+        if (changes.isEmpty()) {
+            return new Context(Map.of(), Map.of());
+        }
+        Set<Long> operationIds = changes.stream()
+            .flatMap(change -> Stream.of(change.proposedOperationId(), change.resolvedOperationId()))
+            .filter(Objects::nonNull).collect(Collectors.toSet());
+        String ids = json.writeValueAsString(changes.stream().map(PendingChange::id).toList());
+        Map<Long, Observation> objects = mapper.observe(ids).stream()
+            .collect(Collectors.toMap(Observation::pendingId, Function.identity()));
+        return new Context(objects, audit.sources(operationIds));
+    }
+
+    private <P, V extends PendingChangePreviewVO> Assessment assess(PendingChange change,
+        PendingChangeExecutor<P, V> executor,
         PendingChangePreviewVO original, Instant now) {
         P payload = json.readValue(change.payload(), executor.payloadType());
         try {
-            Prepared<?> prepared = executor.prepare(change.targetId(), payload, now);
+            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now);
             boolean changed = !original.previewBasis().equals(prepared.preview().previewBasis())
                 || !change.boundVersions().equals(json.writeValueAsString(prepared.boundVersions()));
-            return new Assessment(prepared, changed ? "预览依据已发生变化，请重新提议" : null);
+            return new Assessment(prepared,
+                changed ? executor.invalidReason(executor.previewType().cast(original), prepared.preview()) : null);
         } catch (BusinessException error) {
             return switch (error.problem().getCode()) {
                 case NOT_FOUND, RESOURCE_DELETED, REFERENCE_INVALID, GOAL_STATUS_CONFLICT, INVALID_STATUS_TRANSITION,
@@ -264,8 +278,8 @@ public class PendingChangeService {
     }
 
     private PendingChangeVO view(PendingChange change, PendingChangePreviewVO preview, boolean stale,
-        PendingChangeBlockReason block, boolean mcp) {
-        Target target = mapper.target(change.targetType(), change.targetId());
+        PendingChangeBlockReason block, boolean mcp, Context context) {
+        Observation target = context.objects().get(change.id());
         String targetId = id(change.targetId());
         String goalId = id(target.goalId());
         String webPath = switch (change.targetType()) {
@@ -283,12 +297,12 @@ public class PendingChangeService {
             }
         }
         LastChange resolvedBy =
-            change.resolvedOperationId() == null ? null : audit.source(change.resolvedOperationId());
+            change.resolvedOperationId() == null ? null : context.operations().get(change.resolvedOperationId());
         return new PendingChangeVO(Long.toString(change.id()), change.changeType(), change.status(),
             new PendingChangeTargetVO(change.targetType(), targetId, target.name(), target.deleted()), goalId,
-            audit.source(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
+            context.operations().get(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
             change.rejectReason(), change.resolvedAt() == null ? null : Instant.ofEpochMilli(change.resolvedAt()),
-            resolvedBy, id(mapper.supersededBy(change.id())), id(change.supersedesId()), webPath, actions, blocked,
+            resolvedBy, id(target.supersededById()), id(change.supersedesId()), webPath, actions, blocked,
             preview);
     }
 
@@ -327,6 +341,9 @@ public class PendingChangeService {
      */
     public record Proposal(PendingChangeType type, PendingChangeTargetType targetType, Long targetId,
         String aiNote, Long supersedesId, String operationName, String key, Record request, long scope) {
+    }
+
+    private record Context(Map<Long, Observation> objects, Map<Long, LastChange> operations) {
     }
 
     private record Assessment(Prepared<?> prepared, String invalidReason) {

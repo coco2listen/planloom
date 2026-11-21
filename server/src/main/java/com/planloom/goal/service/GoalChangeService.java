@@ -47,7 +47,7 @@ public class GoalChangeService {
     public PendingChangeVO route(long goalId, ChangeGoalRouteDTO input, String key) {
         Instant now = clock.instant();
         AuditService.Replay<PendingChangeVO> replay = audit.replay(key, CHANGE_ROUTE, true, input, goalId,
-            record -> changes.get(record.resourceId(), true, now));
+            record -> changes.get(record.resourceId(), true));
         if (replay != null) {
             return replay.body();
         }
@@ -68,7 +68,7 @@ public class GoalChangeService {
     public PendingChangeVO switchPhase(long goalId, SwitchPhaseDTO input, String key) {
         Instant now = clock.instant();
         AuditService.Replay<PendingChangeVO> replay = audit.replay(key, SWITCH_PHASE, true, input, goalId,
-            record -> changes.get(record.resourceId(), true, now));
+            record -> changes.get(record.resourceId(), true));
         if (replay != null) {
             return replay.body();
         }

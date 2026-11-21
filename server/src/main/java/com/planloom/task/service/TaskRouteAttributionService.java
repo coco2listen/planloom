@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 由 task 模块应用路线移动涉及的当前归属及修订。
@@ -31,10 +33,14 @@ public class TaskRouteAttributionService {
      * @return 将更新的当前归属及其版本
      */
     public List<PhaseAlignment> previewMilestoneMove(long milestoneId, Long destination) {
+        if (destination == null) {
+            return List.of();
+        }
         return links.selectList(Wrappers.<TaskGoalLink>query()
             .eq("milestone_id", milestoneId)
             .orderByAsc("id")).stream()
-            .filter(link -> !Objects.equals(link.phaseId(), destination))
+            .filter(
+                link -> link.phaseId() != null && !Objects.equals(link.phaseId(), destination))
             .map(link -> new PhaseAlignment(link.id(), link.taskId(), link.phaseId(), destination, link.version(),
                 tasks.selectById(link.taskId()).version()))
             .toList();
@@ -47,6 +53,7 @@ public class TaskRouteAttributionService {
      * @param operation 路线确认操作
      * @param time 路线确认时刻
      */
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void applyMilestoneMove(List<PhaseAlignment> alignments, long operation, long time) {
         for (PhaseAlignment alignment : alignments) {
             long taskId = alignment.taskId();
@@ -69,7 +76,8 @@ public class TaskRouteAttributionService {
         return links.selectList(Wrappers.<TaskGoalLink>query()
             .eq("task_id", taskId)
             .orderByAsc("goal_id")).stream()
-            .map(link -> new TaskAttributionDTO(Long.toString(link.goalId()), id(link.phaseId()), id(link.milestoneId())))
+            .map(link -> new TaskAttributionDTO(Long.toString(link.goalId()), id(link.phaseId()),
+                id(link.milestoneId())))
             .toList();
     }
 
