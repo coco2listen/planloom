@@ -156,13 +156,18 @@ public class BusinessDayServiceImpl implements BusinessDayService {
 
     @Override
     public BusinessDayVO businessDay(LocalDate date) {
-        return view(day(date));
+        return businessDay(date, clock.instant());
+    }
+
+    @Override
+    public BusinessDayVO businessDay(LocalDate date, Instant now) {
+        return view(day(date), now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public BusinessDayVO freeze(LocalDate date) {
-        return view(fix(date));
+        return view(fix(date), clock.instant());
     }
 
     @Override
@@ -181,8 +186,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
         throw new BusinessException(UNPROCESSABLE_CONTENT, INVALID_LOCAL_TIME, "本地时间或偏移不适用于业务时区");
     }
 
-    private BusinessDayVO view(Day day) {
-        Instant now = clock.instant();
+    private BusinessDayVO view(Day day, Instant now) {
         DayRelation relation = now.isBefore(day.start()) ? DayRelation.FUTURE
             : now.isBefore(day.end()) ? DayRelation.TODAY : DayRelation.PAST;
         ArrayList<DayAction> allowed = new ArrayList<>();

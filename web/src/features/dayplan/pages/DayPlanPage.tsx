@@ -209,6 +209,7 @@ export function DayPlanPage({ date }: { date: string }) {
         {!draftCallToAction && <Link to="/day/$date/draft" params={{ date }} className="day-link">
           {pendingDraft ? '查看草稿' : '草稿历史'}
         </Link>}
+        {day.relation !== 'FUTURE' && <Link className="button-secondary" to="/day/$date/review" params={{ date }}>开始复盘</Link>}
       </>} />
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}

@@ -16,6 +16,7 @@ import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
+import java.time.Instant;
 import java.time.LocalDate;
 
 /**
@@ -33,6 +34,16 @@ public interface DayPlanService {
      * @return 日计划页聚合数据
      */
     public DayPlanVO dayPlan(LocalDate date, boolean mcp);
+
+    /**
+     * 使用复盘的事务时刻读取同一个正式计划版本与执行记录。
+     *
+     * @param date 所选业务日期
+     * @param mcp 是否为 MCP 调用
+     * @param now 本次复盘读取使用的时刻
+     * @return 用于复盘聚合的正式计划、执行记录和业务日
+     */
+    public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now);
 
     /**
      * 读取正式计划当前版本中的计划项及其执行信息。

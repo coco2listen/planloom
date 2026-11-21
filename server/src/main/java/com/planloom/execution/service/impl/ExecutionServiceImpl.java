@@ -243,6 +243,15 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate, boolean mcp) {
+        return unplannedActivities(date, date.equals(currentDate), mcp);
+    }
+
+    @Override
+    public List<UnplannedActivityVO> unplannedActivitiesForReview(LocalDate date, boolean mcp) {
+        return unplannedActivities(date, false, mcp);
+    }
+
+    private List<UnplannedActivityVO> unplannedActivities(LocalDate date, boolean allowNewTimer, boolean mcp) {
         List<UnplannedActivity> records = activities.selectList(Wrappers.<UnplannedActivity>query()
             .eq("business_date", date.toString())
             .orderByAsc("id"));
@@ -259,7 +268,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         Map<Long, PlanTaskFacts> linkedTasks = taskQueries.planFacts(records.stream()
             .map(UnplannedActivity::getTaskId).filter(Objects::nonNull).collect(Collectors.toSet()));
         return records.stream()
-            .map(activity -> activityView(activity, currentDate, tags.get(activity.getActivityTagId()),
+            .map(activity -> activityView(activity, allowNewTimer, tags.get(activity.getActivityTagId()),
                 byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, mcp))
             .toList();
     }
@@ -1161,12 +1170,13 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today) {
-        return activityView(activity, today, schedule.tagRef(Long.toString(activity.getActivityTagId())),
+        return activityView(activity, LocalDate.parse(activity.getBusinessDate()).equals(today),
+            schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
             activity.getTaskId() == null ? Map.of() : taskQueries.planFacts(Set.of(activity.getTaskId())), false);
     }
 
-    private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today,
+    private UnplannedActivityVO activityView(UnplannedActivity activity, boolean allowNewTimer,
         ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks, boolean mcp) {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         boolean voided = activity.getVoidedAt() != null;
@@ -1184,7 +1194,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,
                     UnplannedActivityBlockReason.TIMER_RUNNING));
             } else {
-                if (date.equals(today)) {
+                if (allowNewTimer) {
                     allowed.add(UnplannedActivityAction.START_TIMER);
                 }
                 allowed.add(UnplannedActivityAction.VOID);

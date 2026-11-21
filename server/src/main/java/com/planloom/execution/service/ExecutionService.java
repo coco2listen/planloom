@@ -76,6 +76,15 @@ public interface ExecutionService {
     public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate, boolean mcp);
 
     /**
+     * 读取复盘中的计划外活动及适用于复盘的操作。
+     *
+     * @param date 所选业务日期
+     * @param mcp 是否为 MCP 请求
+     * @return 当日计划外活动及其执行时段
+     */
+    public List<UnplannedActivityVO> unplannedActivitiesForReview(LocalDate date, boolean mcp);
+
+    /**
      * 读取当前全局计时及其归属。
      *
      * @return 正在计时的时段，无计时时为空

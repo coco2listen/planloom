@@ -207,14 +207,28 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanVO dayPlan(LocalDate date, boolean mcp) {
-        EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
-        BusinessDayVO day = days.businessDay(date);
+        return readDay(date, mcp, clock.instant(), false);
+    }
+
+    @Override
+    public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now) {
+        return readDay(date, mcp, now, true);
+    }
+
+    private DayPlanVO readDay(LocalDate date, boolean mcp, Instant now, boolean review) {
+        BusinessDayVO day = days.businessDay(date, now);
+        if (review && day.relation() == DayRelation.FUTURE) {
+            return new DayPlanVO(day, null, null, List.of(), null, List.of(),
+                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of());
+        }
         DayPlan plan = mapper.plan(date.toString());
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
         Function<Long, ActivityTagRefVO> tags = references(activityTags);
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts);
+        EffectiveScheduleDayVO effective = review ? null : schedule.effectiveDay(date);
+        List<SchedulingConflictVO> conflicts =
+            effective == null ? List.of() : conflicts(items, effective, activityTags, taskFacts);
         Map<Long, PlanItemExecutionVO> states = execution.planItemExecutions(items.stream()
             .collect(Collectors.toMap(Item::planItemId, item -> itemTitle(item, taskFacts))));
         List<DayPlanItemVO> views = items.stream().map(item -> planItem(
@@ -225,7 +239,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             tags,
             states.get(item.planItemId()),
             taskFacts,
-            mcp)).toList();
+            mcp,
+            now,
+            review)).toList();
         EnumMap<ExecutionStatus, Integer> counts = new EnumMap<>(ExecutionStatus.class);
         views.forEach(item -> counts.merge(item.execution().status(), 1, Integer::sum));
         ExecutionStatusCountsVO status = new ExecutionStatusCountsVO(
@@ -235,6 +251,13 @@ public class DayPlanServiceImpl implements DayPlanService {
             lifeCount(items),
             counts.getOrDefault(ExecutionStatus.NOT_STARTED, 0),
             views.size());
+        List<UnplannedActivityVO> unplannedActivities = review ? execution.unplannedActivitiesForReview(date, mcp)
+            : execution.unplannedActivities(date, days.currentDate(now), mcp);
+        FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items);
+        if (review) {
+            return new DayPlanVO(day, null, formalPlan, views, null, List.of(), status, unplannedActivities);
+        }
+
         List<DayAction> dayActions = mcp ? List.of() : day.allowedActions();
         List<DayBlockedActionVO> dayBlocked = mcp ? List.of() : day.blockedActions();
         if (!mcp && plan != null && !day.planLayerFrozen() && !dayActions.contains(DayAction.CREATE_PLAN_ITEM)) {
@@ -248,8 +271,6 @@ public class DayPlanServiceImpl implements DayPlanService {
             .map(slot -> new ScheduleTrackSegmentVO(slot.activityName(), slot.activityTag(), slot.fixedOccupied(),
                 slot.timeRange()))
             .toList();
-        List<UnplannedActivityVO> unplannedActivities = execution.unplannedActivities(date, days.today(), mcp);
-        FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items);
         DraftSummaryVO draftSummary = null;
         Draft draft = drafts.active(date.toString());
         if (draft != null) {
@@ -1144,8 +1165,13 @@ public class DayPlanServiceImpl implements DayPlanService {
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
         Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
         boolean mcp) {
+        return planItem(plan, item, day, conflicts, tags, state, taskFacts, mcp, clock.instant(), false);
+    }
+
+    private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
+        Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
+        boolean mcp, Instant now, boolean review) {
         TaskRefVO task = taskRef(item, taskFacts);
-        Instant now = clock.instant();
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
         Optional<ExecutionSegmentVO> running = state.segments().stream()
             .filter(segment -> segment.state() == SegmentState.RUNNING && !segment.voided()).findFirst();
@@ -1189,11 +1215,20 @@ public class DayPlanServiceImpl implements DayPlanService {
                 }
             }
         }
+        if (review) {
+            allowed.removeIf(DayPlanServiceImpl::hiddenInReview);
+            blocked.removeIf(action -> hiddenInReview(action.action()));
+        }
         List<SchedulingConflictVO> itemConflicts =
             conflicts.stream().filter(conflict -> conflict.planItemIds().contains(text(item.planItemId()))).toList();
         return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state, hints,
             item.kind(), text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, range(item),
             task == null ? item.lifeTitle() : task.name(), task);
+    }
+
+    private static boolean hiddenInReview(PlanItemAction action) {
+        return action == PlanItemAction.START_TIMER || action == PlanItemAction.EDIT_TIME_RANGE
+            || action == PlanItemAction.DELETE;
     }
 
     private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,

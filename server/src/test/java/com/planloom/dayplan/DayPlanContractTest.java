@@ -182,6 +182,64 @@ class DayPlanContractTest {
     }
 
     @Test
+    void reviewReadsGrowingPlanInOneReadOnlySnapshotAtTheRequestTime() throws Exception {
+        String tag = enableAndConfigure();
+        String draftId = lifeDraft(tag).path("draftId").asString();
+        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
+        clock(caseHome(), "2026-11-20T12:00:00Z");
+        String path = DAY + "/review";
+        SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(path)), sql -> true);
+        for (int number = 0; number < 10; number++) {
+            int hour = number + 11;
+            String from = "%02d:00".formatted(hour);
+            String to = "%02d:30".formatted(hour);
+            write(post(DAY + "/plan-items"), "review-item-" + number, """
+                {"basePlanVersion":%d,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+                """.formatted(number, tag, range(from, to)), false);
+        }
+        Set<String> modes = new LinkedHashSet<>();
+        List<String> writes = new ArrayList<>();
+        SqlObservation.Sample<Reply> many = queries.measure(() -> read(get(path)), sql -> true, statement -> {
+            Connection connection = statement.connection();
+            try {
+                boolean first = modes.isEmpty();
+                modes.add(connection.unwrap(SQLiteConnection.class).getCurrentTransactionMode() + "/"
+                    + connection.getAutoCommit() + "/"
+                    + TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+                if (first) {
+                    clock(caseHome(), "2026-11-21T12:00:00Z");
+                }
+                if (!statement.sql().startsWith("select") && !statement.sql().startsWith("with")) {
+                    writes.add(statement.sql());
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException(failure);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
+        Reply afterBoundary = read(get(path));
+        assertThat("""
+            HTTP: %d → %d
+            items: %d → %d
+            extra queries: %d
+            connection/mode: %d/%s
+            mutating statements: %s
+            relation: %s → %s
+            """.formatted(one.response().status(), many.response().status(), one.response().data().path(ITEMS).size(),
+            many.response().data().path(ITEMS).size(), many.statements() - one.statements(), many.connections(), modes,
+            writes, many.response().data().path("day").path("relation").asString(),
+            afterBoundary.data().path("day").path("relation").asString())).isEqualTo("""
+                HTTP: 200 → 200
+                items: 1 → 11
+                extra queries: 0
+                connection/mode: 1/[DEFERRED/false/true]
+                mutating statements: []
+                relation: TODAY → PAST
+                """);
+    }
+
+    @Test
     void draftReadsTaskFactsInOneSnapshotAsTheItemCountGrows() throws Exception {
         enableAndConfigure();
         Reply empty = write(put(DRAFT), "task-initial", AI_EMPTY, true);
