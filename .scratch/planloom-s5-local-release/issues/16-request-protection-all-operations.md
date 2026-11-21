@@ -28,5 +28,5 @@ Blocked by: 05, 06, 07, 11, 12, 13, 14, 15
 ## Comments
 
 - 2026-11-21 · 自主决定：按 ADR 0014 一次性从冻结契约核对 167 个 operation，维护手写渠道清单。测试从实际打包服务取样，运行时和测试不读取 OpenAPI 文件。合并 11–14 号票后再判定渠道结果，避免把未注册路由当作防护成功。
-- Verified · 打包 JAR 的矩阵与两个 Playwright Expect Test 全部通过。167 个无效令牌返回 401 和规定挑战头，167 个错误 Host、166 个非健康错误 Origin、166 个跨站来源和 120 个写入 CSRF 均按契约拒绝。334 个 Web 与 MCP 渠道探针全部符合预期，且健康检查与 DEGRADED 单独由首个用例验证。见 [HTTP 期望](../../../web/tests/expected/request-protection-all-operations.json) 和 `/tmp/planloom-s5/evidence/16/final/playwright.log`。
+- Verified · 打包 JAR 的矩阵与两个 Playwright Expect Test 全部通过。167 个无效令牌返回 401 和规定挑战头，167 个错误 Host、166 个非健康错误 Origin、166 个跨站来源和 120 个写入 CSRF 均按契约拒绝。334 个 Web 与 MCP 渠道探针全部符合预期，且健康检查与 DEGRADED 单独由首个用例验证。见 [HTTP 期望](../../../web/tests/expected/request-protection.json) 和 `/tmp/planloom-s5/evidence/16/final/playwright.log`。
 - Verified · 17 的正式安装验证实际启动时轮换 token、权限为 0600，且只有 127.0.0.1 的监听。复用该次已获授权的正式检查，证据 `/tmp/planloom-s5/evidence/17/`。新增操作的成功继续使用手写 `Result<T>`，错误为 `Problem`，真实响应投影已核实。
