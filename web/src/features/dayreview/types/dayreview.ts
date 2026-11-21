@@ -14,7 +14,19 @@ export interface DayReviewItemVO {
   actualMinusPlannedSeconds: number | null;
 }
 
+export interface DayReviewConfirmationVO {
+  businessDate: string;
+  confirmedAt: string;
+}
+
+export interface DayReviewConfirmationStateVO {
+  firstConfirmedAt: string;
+  updatedAfterConfirmation: boolean;
+  lastUpdatedAt: string | null;
+}
+
 export interface DayReviewVO {
+  confirmation?: DayReviewConfirmationStateVO;
   day: BusinessDayVO;
   formalPlan?: FormalPlanSummaryVO;
   pendingChecks: PendingCheckVO[];

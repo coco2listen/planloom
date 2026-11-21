@@ -2,16 +2,16 @@ import { Link, Navigate } from '@tanstack/react-router';
 import { Calendar, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
-import { DateBar, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
+import { DateBar, displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan } from '../../dayplan/api/dayplan';
-import { DayDialog } from '../../dayplan/components/DayDialog';
+import { DayDialog, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
 import { ReviewTimeline, type ReviewSelection } from '../components/ReviewTimeline';
-import { useGetDayReview } from '../api/dayreview';
+import { confirmDayReview, useGetDayReview } from '../api/dayreview';
 import type { DayReviewItemVO, DayReviewVO, PendingCheckVO } from '../types/dayreview';
 import './day-review.css';
 
@@ -29,7 +29,7 @@ export function DayReviewPage({ date }: { date: string }) {
 function DayReviewContent({ date, data, error, recheck }: {
   date: string; data: DayReviewVO; error: unknown; recheck: () => void;
 }) {
-  const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items } = data;
+  const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
   const refresh = useRefreshDay(date);
   const { data: tags } = useDayActivityTags();
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
@@ -54,14 +54,25 @@ function DayReviewContent({ date, data, error, recheck }: {
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <DateBar day={day} compactPicker review badge="复盘 · 未确认"
+    <DateBar day={day} compactPicker review
+      badge={confirmation ? '复盘 · 已确认' : '复盘 · 未确认'}
+      badgeTone={confirmation ? 'confirmed' : undefined}
+      badgesAfter={confirmation?.updatedAfterConfirmation && <span className="day-badge">复盘确认后有更新</span>}
       summary={formalPlan ? <>
         <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
         <span className="day-total">共 {formalPlan.itemCount} 项</span>
         <span className="day-counts">{(['COMPLETED', 'IN_PROGRESS', 'INCOMPLETE', 'NOT_STARTED'] as const).map(status =>
           <span data-status={status} key={status}>{statusLabels[status]} {items.filter(row => row.item.execution.status === status).length}</span>)}</span>
       </> : '无正式计划'}
-      controls={<Link to="/day/$date" params={{ date }} className="button">返回日计划</Link>} />
+      controls={<>
+        {confirmation && <p className="review-confirmation-times" role="status">
+          首次确认于 {displayBusinessTime(confirmation.firstConfirmedAt, zone)}
+          {confirmation.lastUpdatedAt && ' · 最近更新 ' + displayBusinessTime(confirmation.lastUpdatedAt, zone)}
+        </p>}
+        <Link to="/day/$date" params={{ date }} className="button">返回日计划</Link>
+        {!confirmation && <button type="button" className="button-primary" disabled={commandsDisabled}
+          onClick={() => commands.openForm(confirmationForm(data))}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
+      </>} />
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
@@ -109,6 +120,46 @@ function DayReviewContent({ date, data, error, recheck }: {
     {commands.forms.map((form, index) => <DayDialog key={index} action={form} close={commands.closeForm}
       refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;
+}
+
+function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReviewVO): DayForm {
+  const { businessDate, zoneId, relation } = day;
+  const today = relation === 'TODAY';
+  const localEnd = formatLocal(day.endAt, zoneId);
+  const [, month, dayOfMonth] = businessDate.split('-').map(Number);
+  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
+    .format(new Date(businessDate + 'T12:00:00Z'));
+  const timerCount = pendingChecks.filter(check => check.kind === 'RUNNING_TIMER').length;
+  const inProgressCount = pendingChecks.length - timerCount;
+  const pending = [
+    timerCount > 0 && `${timerCount} 个计时仍在运行`,
+    inProgressCount > 0 && `${inProgressCount} 个计划项仍为进行中`,
+  ].filter(Boolean).join('，');
+  return {
+    title: today ? '确认今日复盘？' : '确认该日复盘？',
+    submitLabel: '确认复盘',
+    confirmationNote: '确认后不可撤销',
+    dialogClassName: 'review-confirmation-dialog',
+    content: <div className="review-confirmation-body">
+      <p>确认只记录这一次的确认时间，不修改任何执行记录。</p>
+      <dl className="draft-decision-summary">
+        <dt>复盘日期</dt>
+        <dd>{month}月{dayOfMonth}日 {weekday} · {today
+          ? `业务日至${localEnd.slice(0, 10) === businessDate ? '' : '次日'} ${localEnd.slice(11)} 结束`
+          : `业务日已于 ${displayBusinessTime(day.endAt, zoneId)} 结束`}</dd>
+      </dl>
+      <dl className="draft-decision-summary">
+        <dt>当前记录</dt>
+        <dd>{formalPlan && `计划内 ${duration(summary.plannedActualSeconds)} · `}
+          计划外 {duration(summary.unplannedActualSeconds)} · 总投入 {duration(summary.totalActualSeconds)}</dd>
+      </dl>
+      {pendingChecks.length > 0 && <p className="day-alert">
+        <TriangleAlert size={16} aria-hidden /><span>还有 {pendingChecks.length} 项待核对：{pending}。可以先确认，之后再处理。</span>
+      </p>}
+      <p>{today && '确认只代表当前的记录情况，不表示业务日已结束。'}确认后仍可补录与修正，页面会显示「复盘确认后有更新」。</p>
+    </div>,
+    submit: (_, key) => confirmDayReview(businessDate, idempotencyHeaders(key)),
+  };
 }
 
 function ReviewOverview({ data }: { data: DayReviewVO }) {
@@ -166,7 +217,7 @@ function ReviewPendingChecks({ checks, zone, locate, disabled, correct, stop }: 
           {check.ownerType === 'PLAN_ITEM' ? '定位到计划项' : '定位到计划外活动'}
         </button>}
       </div>)}
-      <small>计时和执行状态不会自动改变。</small>
+      <small>计时不会自动停止，执行状态也不会自动改变。确认复盘不要求先处理这些项。</small>
     </div>
   </section>;
 }
@@ -232,6 +283,7 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
       : valid.length ? `${valid.length} 个时段` : '—'}
       <small>{activity.actualSeconds == null ? '未记录耗时' : duration(activity.actualSeconds)}</small></div>
     <div>
+      {activity.review && <span className="day-badge day-review-badge">复习 · 第 {activity.review.round} 轮</span>}
       <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
         onClick={() => select({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId })}>{activity.name}</button>
       <small>{activity.activityTag.name} · {activity.task ? `关联任务：${activity.task.name}` : '未关联任务'}</small>
@@ -241,5 +293,6 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
         ? '计时中' : activity.actualSeconds == null ? '未记录耗时' : duration(activity.actualSeconds)}
       {!activity.voided && activity.actualSeconds != null && <small>实际耗时</small>}
     </div>
+    {!activity.voided && activity.review?.passedAt && <small className="review-passed">第 {activity.review.round} 轮已达标</small>}
   </article>;
 }

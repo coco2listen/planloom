@@ -58,3 +58,20 @@
   background: var(--color-card);
 }
 .day-review-page .day-item.review-plan-row { min-height: 56px; }
+
+.day-review-page .day-date .day-badge[data-tone=confirmed] {
+  background: var(--color-success-soft);
+  color: var(--color-success-foreground);
+}
+.day-review-page .day-header-controls > button { min-height: 32px; padding: 4px 14px; }
+.review-confirmation-times { color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.review-confirmation-dialog.app-dialog:has([data-draft-decision]) { padding-block-start: 25px; }
+.review-confirmation-dialog:has([data-draft-decision]) [data-slot=dialog-title] { min-height: 22px; font-size: 16px; line-height: 22px; }
+.review-confirmation-dialog.app-dialog:has([data-draft-decision]) > .stack { gap: 2px; }
+.review-confirmation-dialog .day-dialog-form[data-draft-decision] footer .button-secondary:focus:not(:focus-visible) { outline: none; }
+.review-confirmation-body { display: grid; gap: 16px; color: var(--color-foreground-soft); }
+.review-confirmation-body dd { color: var(--color-foreground); font-weight: var(--font-weight-normal); }
+.review-confirmation-body > p { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.review-confirmation-body .day-alert { display: flex; align-items: flex-start; gap: 8px; }
+.review-confirmation-body .day-alert svg { flex: none; margin-top: 2px; }
+.day-review-page .day-item > .review-passed { text-align: end; color: var(--color-success-foreground); }
