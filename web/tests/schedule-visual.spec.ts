@@ -56,14 +56,14 @@ async function openWorkspace(page: Page, service: { url: string; workspace: stri
 }
 
 async function arrangeBoard(page: Page, service: { url: string; setClock: (instant: string) => Promise<void> },
-  { fixedTaskSlots = false, restoreTag = false } = {}) {
+  { fixedTaskSlots = false, restoreTag = false, practiceEvening = false } = {}) {
   const schedule = await read<SchedulePageVO>(page, '/api/schedule');
   const tags = Object.fromEntries(schedule.activityTags.map((tag) => [tag.builtinCode, tag.activityTagId]));
   const template: WeekTemplateDraftDTO = {
     baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: '2026-11-02',
     slots: Array.from({ length: 7 }, (_, index) => boardSlots.map(([start, end, code, activityName]) => ({
-      weekday: index + 1, start, end, activityName, activityTagId: tags[code],
+      weekday: index + 1, start, end, activityName, activityTagId: tags[practiceEvening && start === '17:00' ? 'PRACTICE' : code],
       fixedOccupied: code === 'WORK' || (fixedTaskSlots && ['REVIEW', 'STUDY', 'PRACTICE'].includes(code)),
     }))).flat(),
   };
@@ -383,7 +383,7 @@ test('恢复内置活动标签使用画板日期，真实同名恢复失败保�
 
 test('三项作息设置部分保存后，只重试失败的复习默认间隔', async ({ page, service }, info) => {
   await openWorkspace(page, service);
-  await arrangeBoard(page, service);
+  await arrangeBoard(page, service, { practiceEvening: true });
   await page.getByRole('button', { name: '编辑周模板' }).click();
   const editor = page.getByRole('dialog', { name: '编辑周模板' });
   await editor.getByRole('button', { name: '星期二', exact: true }).click();
@@ -413,11 +413,17 @@ test('三项作息设置部分保存后，只重试失败的复习默认间隔',
     rows: await results.locator('li').allTextContents(),
     retained: await retained.inputValue(),
     invalid: await retained.getAttribute('aria-invalid'),
+    template: await page.getByRole('table', { name: '已保存的周模板时段' }).getByRole('row').allTextContents(),
   };
+  await page.getByText('开头 04:00–07:30 的睡眠承接星期日 23:00–07:30；跨日时段按业务日 04:00 切分归属。', { exact: true }).waitFor();
   const compared = await compareVariant(page, info, '保存部分成功', { top: 176, bottom: 342 });
   const overflow = compared.map(({ viewport, horizontalOverflow }) => [viewport.width, horizontalOverflow]);
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    const withinTolerance = compared.map(({ viewport, changedRegionPixels }) => [viewport.width, (changedRegionPixels ?? Infinity) <= 7_000]);
+    const withinTolerance = compared.map(({ viewport, differingPixels, changedRegionPixels }) => ({
+      width: viewport.width,
+      content: differingPixels <= 7_000,
+      resultPanel: (changedRegionPixels ?? Infinity) <= 7_000,
+    }));
     expect.soft(JSON.stringify(withinTolerance, null, 2) + '\n').toMatchSnapshot('schedule-partial-repetition-visual.json');
   }
   const [retried] = await Promise.all([
