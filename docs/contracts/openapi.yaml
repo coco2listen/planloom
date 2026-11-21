@@ -9725,7 +9725,15 @@ paths:
       - integration
       operationId: getIntegrationStatus
       summary: 读取 AI 集成状态
-      description: 'Web only. Live check through the installer status command with a timeout on every read, no cache (ticket 52 Q11). A check that fails is UNKNOWN with its reason and is never inferred as not installed. Never returns tokens, credentials or whole client configurations. Available before initialization.'
+      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable installation is UNKNOWN. Never returns credentials or whole client configurations. Available before initialization.'
+      parameters:
+      - name: directory
+        in: query
+        description: An existing writable absolute project directory.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 4096
       security:
       - {}
       responses:
@@ -9735,6 +9743,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IntegrationStatusVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9742,6 +9752,12 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
+        - INTEGRATION_DIRECTORY_INVALID
+        - INTEGRATION_DIRECTORY_NOT_FOUND
+        - INTEGRATION_DIRECTORY_NOT_WRITABLE
+        - INTEGRATION_DIRECTORY_FORBIDDEN
         '401':
         - MCP_TOKEN_INVALID
         '403':
@@ -9755,7 +9771,7 @@ paths:
       - integration
       operationId: installIntegrations
       summary: 安装 AI 集成
-      description: 'Web only; no Idempotency-Key (ticket 52 Q4). Accepts only enumerated clients and kinds, never paths or commands (13 Q18); runs the installer with recorded absolute paths and argument arrays, with a timeout, serialized (a concurrent call returns 409 INTEGRATION_INSTALL_IN_PROGRESS). Existing configuration is re-checked before writing; a same-name MCP server or Skill pointing elsewhere is a CONFLICT and is never overwritten. Each item reports its own outcome (200 even when some items fail); status is re-read after installing. 500 INTEGRATION_INSTALLER_UNAVAILABLE only when no item could get a result. Claude Code stays installable but UNVERIFIED; evaluation and acceptance use Codex only.'
+      description: 'Web only; no Idempotency-Key. Validates the project directory again under the installer lock. A same-name MCP server or Skill pointing elsewhere is a CONFLICT and is never overwritten. Each item reports its own outcome and status is re-read after installing. Records one directory and leaves earlier project files in place. Claude Code compatibility remains UNVERIFIED.'
       security:
       - csrfHeader: []
       requestBody:
@@ -9785,6 +9801,10 @@ paths:
         '400':
         - MALFORMED_REQUEST
         - VALIDATION_FAILED
+        - INTEGRATION_DIRECTORY_INVALID
+        - INTEGRATION_DIRECTORY_NOT_FOUND
+        - INTEGRATION_DIRECTORY_NOT_WRITABLE
+        - INTEGRATION_DIRECTORY_FORBIDDEN
         '401':
         - MCP_TOKEN_INVALID
         '403':
@@ -10831,8 +10851,8 @@ components:
       description: Fixed per client; CLAUDE_CODE is always UNVERIFIED and never shown as accepted (13 Q29).
     IntegrationState:
       type: string
-      enum: [INSTALLED, PARTIAL, NOT_INSTALLED, CONFLICT, UNKNOWN]
-      description: PARTIAL is used for Skills only. UNKNOWN means the check failed (see checkFailure) and is never treated as not installed.
+      enum: [INSTALLED, WRITTEN_UNTRUSTED, PARTIAL, NOT_INSTALLED, CONFLICT, UNKNOWN]
+      description: WRITTEN_UNTRUSTED indicates Codex project files that require the directory to be trusted in Codex. PARTIAL is used for Skills only. UNKNOWN means the check failed (see checkFailure).
     IntegrationCheckFailureReason:
       type: string
       enum: [INSTALLER_UNAVAILABLE, PROGRAM_UNAVAILABLE, TIMEOUT, EXECUTION_FAILED, UNPARSEABLE_OUTPUT]
@@ -10847,7 +10867,7 @@ components:
           type: string
     McpIntegrationStatusVO:
       type: object
-      description: conflict is present for CONFLICT, checkFailure for UNKNOWN. Installed at user scope.
+      description: conflict is present for CONFLICT, checkFailure for UNKNOWN. Installed at project scope.
       required: [state]
       properties:
         state:
@@ -10859,7 +10879,7 @@ components:
     SkillIntegrationStatusVO:
       type: object
       description: conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
-      required: [state, installedCount, expectedCount, directory, conflicts]
+      required: [state, installedCount, expectedCount, conflicts]
       properties:
         state:
           $ref: '#/components/schemas/IntegrationState'
@@ -10895,8 +10915,18 @@ components:
           $ref: '#/components/schemas/SkillIntegrationStatusVO'
     IntegrationStatusVO:
       type: object
-      required: [clients, checkedAt]
+      required: [clients, checkedAt, directory, recordedDirectory]
       properties:
+        directory:
+          oneOf:
+          - $ref: '#/components/schemas/LocalPath'
+          - type: 'null'
+          description: Canonical directory checked by this request, when available.
+        recordedDirectory:
+          oneOf:
+          - $ref: '#/components/schemas/LocalPath'
+          - type: 'null'
+          description: Single directory most recently selected by an installation request.
         clients:
           type: array
           items:
@@ -10918,8 +10948,13 @@ components:
       type: object
       additionalProperties: false
       description: 一键安装全部 sends all four items; a client button sends that client's two items. Duplicate items return 400.
-      required: [items]
+      required: [directory, items]
       properties:
+        directory:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Existing writable absolute project directory.
         items:
           type: array
           minItems: 1
@@ -20225,6 +20260,10 @@ components:
       - LAUNCH_MODE_UPDATE_FAILED
       - SNAPSHOT_GENERATION_FAILED
       - SNAPSHOT_GENERATION_IN_PROGRESS
+      - INTEGRATION_DIRECTORY_INVALID
+      - INTEGRATION_DIRECTORY_NOT_FOUND
+      - INTEGRATION_DIRECTORY_NOT_WRITABLE
+      - INTEGRATION_DIRECTORY_FORBIDDEN
       - INTEGRATION_INSTALL_IN_PROGRESS
       - INTEGRATION_INSTALLER_UNAVAILABLE
       x-status:
@@ -20309,6 +20348,10 @@ components:
         LAUNCH_MODE_UPDATE_FAILED: 500
         SNAPSHOT_GENERATION_FAILED: 500
         SNAPSHOT_GENERATION_IN_PROGRESS: 409
+        INTEGRATION_DIRECTORY_INVALID: 400
+        INTEGRATION_DIRECTORY_NOT_FOUND: 400
+        INTEGRATION_DIRECTORY_NOT_WRITABLE: 400
+        INTEGRATION_DIRECTORY_FORBIDDEN: 400
         INTEGRATION_INSTALL_IN_PROGRESS: 409
         INTEGRATION_INSTALLER_UNAVAILABLE: 500
     Problem:
