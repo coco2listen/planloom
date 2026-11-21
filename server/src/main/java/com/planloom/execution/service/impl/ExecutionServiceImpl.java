@@ -64,6 +64,8 @@ import com.planloom.execution.model.vo.UnplannedActivityBlockedActionVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.repetition.model.dto.ReviewRefDTO;
+import com.planloom.repetition.service.ReviewPassLookupService;
+import com.planloom.repetition.service.ReviewPassLookupService.CarrierPass;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.repetition.service.ReviewRoundQueryService.RoundDetails;
@@ -99,6 +101,7 @@ import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.planloom.common.exception.ProblemCode.ACTIVITY_HAS_REVIEW_PASS;
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_TAG_UNAVAILABLE;
 import static com.planloom.common.exception.ProblemCode.DATE_NOT_OPEN;
 import static com.planloom.common.exception.ProblemCode.DISPOSITION_REQUIRES_TASK;
@@ -189,6 +192,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final QuickFeedbackMapper feedback;
     private final TaskQueryService taskQueries;
     private final ReviewRoundQueryService reviewRounds;
+    private final ReviewPassLookupService reviewPasses;
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
@@ -297,10 +301,13 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
         Map<Long, DispositionVO> byDisposition = dispositionViews(ACTIVITY_ID_COLUMN, ids,
             Disposition::getUnplannedActivityId);
+        Map<Long, CarrierPass> carried = mcp ? Map.of() : reviewPasses.activities(records.stream()
+            .filter(record -> record.getReviewSequenceId() != null).map(UnplannedActivity::getId)
+            .collect(Collectors.toSet()));
         return records.stream()
             .map(activity -> activityView(activity, allowNewTimer, tags.get(activity.getActivityTagId()),
                 byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, reviewByKey,
-                byDisposition.get(activity.getId()), mcp))
+                byDisposition.get(activity.getId()), carried.get(activity.getId()), mcp))
             .toList();
     }
 
@@ -438,6 +445,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, changes);
         if (!Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId)) {
+            requireNoReviewPass(record);
             validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
         }
         if (changes.stream().anyMatch(Change::changed)) {
@@ -477,6 +485,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                     ? segment.getVoidedAt() == null
                     : ACTIVITY_VOIDED.equals(segment.getVoidSource())).toList();
                 if (voided) {
+                    requireNoReviewPass(record);
                     Optional<ExecutionSegment> activeTimer =
                         selected.stream().filter(segment -> segment.getEndedAt() == null).findFirst();
                     activeTimer.ifPresent(segment -> {
@@ -1308,6 +1317,14 @@ public class ExecutionServiceImpl implements ExecutionService {
             segment.getVoidedAt() != null);
     }
 
+    private void requireNoReviewPass(UnplannedActivity record) {
+        boolean carried = record.getReviewSequenceId() != null
+            && reviewPasses.activities(Set.of(record.getId())).containsKey(record.getId());
+        if (carried) {
+            throw new BusinessException(CONFLICT, ACTIVITY_HAS_REVIEW_PASS, "请先撤销达标，再修改复习关联或作废活动");
+        }
+    }
+
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today) {
         return activityView(activity, today, false);
     }
@@ -1317,15 +1334,17 @@ public class ExecutionServiceImpl implements ExecutionService {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         Map<ReviewRoundKey, RoundDetails> reviewByKey =
             key == null ? Map.of() : reviewRounds.rounds(Set.of(key), date);
+        CarrierPass carried =
+            mcp || key == null ? null : reviewPasses.activities(Set.of(activity.getId())).get(activity.getId());
         return activityView(activity, date.equals(today), schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
             activity.getTaskId() == null ? Map.of() : taskQueries.planFacts(Set.of(activity.getTaskId())),
-            reviewByKey, dispositionView(activeDisposition(ACTIVITY_ID_COLUMN, activity.getId())), mcp);
+            reviewByKey, dispositionView(activeDisposition(ACTIVITY_ID_COLUMN, activity.getId())), carried, mcp);
     }
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, boolean allowNewTimer,
         ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks,
-        Map<ReviewRoundKey, RoundDetails> reviewByKey, DispositionVO disposition, boolean mcp) {
+        Map<ReviewRoundKey, RoundDetails> reviewByKey, DispositionVO disposition, CarrierPass carried, boolean mcp) {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         boolean voided = activity.getVoidedAt() != null;
         String id = Long.toString(activity.getId());
@@ -1364,6 +1383,18 @@ public class ExecutionServiceImpl implements ExecutionService {
         RoundDetails round = review == null ? null : reviewByKey.get(review);
         if (!voided && round != null && round.activeCurrent()) {
             allowed.add(UnplannedActivityAction.CONFIRM_REVIEW_PASS);
+        }
+        if (carried != null) {
+            allowed.remove(UnplannedActivityAction.VOID);
+            blocked.removeIf(block -> block.action() == UnplannedActivityAction.VOID);
+            blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,
+                UnplannedActivityBlockReason.CARRIES_REVIEW_PASS));
+            if (carried == CarrierPass.CAN_UNDO) {
+                allowed.add(UnplannedActivityAction.UNDO_REVIEW_PASS);
+            } else if (carried == CarrierPass.LATER_PASSED) {
+                blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.UNDO_REVIEW_PASS,
+                    UnplannedActivityBlockReason.LATER_ROUND_PASSED));
+            }
         }
         if (mcp) {
             allowed.removeIf(action -> action != UnplannedActivityAction.EDIT_DISPOSITION);

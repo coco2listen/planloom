@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, DraftVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
@@ -810,5 +811,124 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('s3-review-pass-layout.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-review-pass-formal.json')
+  }
+})
+
+test('撤销有效复习达标才释放承载记录，合法撤销只影响序列', async ({ page, service }, info) => {
+  const { send, read, task, item, study, tags, configureSchedule } = await session(page, service)
+  const reviewTag = tags.find(tag => tag.builtinCode === 'REVIEW')!.activityTagId
+  await configureSchedule([{ start: '04:00', end: '04:00', activityTagId: reviewTag }])
+  const make = async (name: string) => {
+    const id = await task(name, { needsReview: true, executionScope: 'B+ 树结构、聚簇索引与二级索引、覆盖索引、最左前缀、索引下推',
+      completionCriteria: '不看资料讲清 B+ 树查找过程，并独立判断 5 条 SQL 是否走索引' })
+    const taskPath = '/tasks/' + id
+    const { previewBasis } = await read<{ previewBasis: string }>('POST', taskPath + '/complete/preview', { baseVersion: 0 })
+    const { reviewSequenceId } = await read<{ reviewSequenceId: string }>('POST', taskPath + '/complete', { baseVersion: 0, previewBasis })
+    return { id, taskPath, seq: reviewSequenceId }
+  }
+  const scheduled = await make('MySQL 索引原理')
+  const eventual = await make('准备重做第五轮')
+  const abandoned = await make('误确认任务完成')
+  const passRoute = (seq: string, round: number) => '/review-sequences/' + seq + '/rounds/' + round + '/pass'
+  const { body: { data: draft } } = await send('PUT', draftPath, {
+    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    items: [
+      { ...item(scheduled.id, '08:00', '08:20'), activityTagId: reviewTag, kind: 'REVIEW', review: { reviewSequenceId: scheduled.seq, round: 1 } },
+      { ...item(scheduled.id, '08:30', '09:20'), activityTagId: reviewTag, kind: 'REVIEW', review: { reviewSequenceId: scheduled.seq, round: 1 } },
+    ],
+  }, true)
+  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  await service.setClock('2026-11-17T02:05:00Z')
+  const plan = '/days/' + date
+  const carrier = (await read<DayPlanVO>('GET', plan)).items[0]
+  type ReviewSequence = import('../src/features/repetition/types/repetition').ReviewSequence
+  await read('POST', passRoute(scheduled.seq, 1), { baseVersion: 0, carrier: { planItemId: carrier.planItemId } })
+  const outcome = (reply: Awaited<ReturnType<typeof send>>) => [reply.status, reply.body.code]
+  const remove = () => send('DELETE', '/plan-items/' + carrier.planItemId + '?basePlanVersion=' + carrier.planVersion)
+  const planBlocked = await remove()
+  if (planBlocked.status !== 409) throw new Error('有效复习达标应阻止删除：' + JSON.stringify(planBlocked.body))
+  await page.goto(service.url + '/day/' + date)
+  const undoAction = page.getByRole('button', { name: '撤销达标', exact: true })
+  await undoAction.waitFor()
+  await page.getByText('请先撤销达标，再删除计划项', { exact: true }).waitFor()
+  await page.getByText('复习范围与完成标准', { exact: true }).click()
+  const formal = []
+  const layout = []
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(viewport)
+    await page.getByText('复习范围与完成标准', { exact: true }).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+      + '/day-plan_变体_复习计划项_本轮已确认达标.png', import.meta.url))
+    const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: 520 }
+    const result = await componentEvidence(info, '承载有效达标-' + viewport.width,
+      await page.screenshot({ animations: 'disabled' }), reference, region, region)
+    formal.push({ width: viewport.width, withinTolerance: result.differingPixels <= 7_000 })
+    layout.push({ width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
+  }
+  await undoAction.click()
+  const undoDialog = page.getByRole('dialog', { name: '撤销复习达标' })
+  await undoDialog.getByRole('button', { name: '确认撤销', exact: true }).click()
+  await undoDialog.waitFor({ state: 'hidden' })
+  const afterPlanUndo = (await read<DayPlanVO>('GET', plan)).items[0]
+  const removed = await remove()
+  const addActivity = (owner: Awaited<ReturnType<typeof make>>, round: number, day: string) =>
+    read<{ unplannedActivityId: string; version: number }>('POST', '/days/' + day + '/unplanned-activities', {
+      name: '复习 ' + round, activityTagId: study, taskId: owner.id, review: { reviewSequenceId: owner.seq, round },
+    })
+  const passActivity = (owner: Awaited<ReturnType<typeof make>>, round: number, baseVersion: number, activityId: string) =>
+    read<ReviewSequence>('POST', passRoute(owner.seq, round), { baseVersion, carrier: { unplannedActivityId: activityId } })
+  const activity = await addActivity(scheduled, 1, date)
+  const result = await passActivity(scheduled, 1, 2, activity.unplannedActivityId)
+  await read('POST', '/review-sequences/' + scheduled.seq + '/pause', { baseVersion: result.version })
+  const activityPath = '/unplanned-activities/' + activity.unplannedActivityId
+  const voidBefore = await send('POST', activityPath + '/void', { baseVersion: activity.version })
+  const unmark = await send('PATCH', activityPath, { baseVersion: activity.version, review: null })
+  const view = await read<DayPlanVO>('GET', plan)
+  const paused = await read<ReviewSequence>('POST', passRoute(scheduled.seq, 1) + '/undo', { baseVersion: result.version + 1 })
+  const voidAfter = await send('POST', activityPath + '/void', { baseVersion: activity.version })
+  await service.setClock('2027-02-20T04:00:00Z')
+  const dates = ['2026-11-17', '2026-11-20', '2026-11-27', '2026-12-11', '2027-01-10']
+  const passRecords = []
+  for (let index = 0; index < dates.length; index++) {
+    const record = await addActivity(eventual, index + 1, dates[index])
+    passRecords.push(record)
+    await passActivity(eventual, index + 1, index, record.unplannedActivityId)
+  }
+  const later = await send('POST', passRoute(eventual.seq, 1) + '/undo', { baseVersion: 5 })
+  const stillBlocked = await send('POST', '/unplanned-activities/' + passRecords[0].unplannedActivityId + '/void', { baseVersion: 0 })
+  const mcp = await send('POST', passRoute(eventual.seq, 5) + '/undo', { baseVersion: 5 }, true)
+  const ended = await read<ReviewSequence>('POST', passRoute(eventual.seq, 5) + '/undo', { baseVersion: 5 })
+  const missing = await send('POST', passRoute(eventual.seq, 5) + '/undo', { baseVersion: ended.version })
+  const archive = await addActivity(abandoned, 1, date)
+  await passActivity(abandoned, 1, 0, archive.unplannedActivityId)
+  const undoCompletion = abandoned.taskPath + '/undo-completion'
+  const { previewBasis } = await read<{ previewBasis: string }>('POST', undoCompletion + '/preview', { baseVersion: 1 })
+  await read('POST', undoCompletion, { baseVersion: 1, previewBasis })
+  const voided = await send('POST', passRoute(abandoned.seq, 1) + '/undo', { baseVersion: 2 })
+  const db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
+  let markers
+  try {
+    markers = db.prepare(`SELECT count(*) AS confirmed,
+      sum(revoked_operation_id IS NOT NULL) AS revoked,
+      sum(revoked_at >= confirmed_at) AS revocationKept
+      FROM review_pass WHERE review_sequence_id = ?`).get(eventual.seq)
+  } finally {
+    db.close()
+  }
+  expect(JSON.stringify({
+    markers,
+    planBlocked: outcome(planBlocked), planStill: [afterPlanUndo.planVersion, afterPlanUndo.review?.passedAt, afterPlanUndo.execution.status],
+    removed: outcome(removed),
+    activity: [outcome(voidBefore), outcome(unmark), view.unplannedActivities[0].blockedActions,
+      paused.status, paused.rounds[0].dueDate, paused.rounds[0].passBusinessDate, outcome(voidAfter)],
+    older: [outcome(later), outcome(stillBlocked), outcome(mcp)],
+    ended: [ended.status, ended.version, ended.rounds[4].dueDate, ended.rounds[4].passBusinessDate],
+    invalid: [outcome(missing), outcome(voided)],
+    layout,
+  }, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass-formal.json')
   }
 })

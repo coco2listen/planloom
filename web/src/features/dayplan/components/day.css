@@ -530,5 +530,24 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   justify-content: space-between;
   gap: 0.5rem;
   cursor: pointer;
-  font-weight: 600;
+  color: var(--color-muted-foreground);
+  font-weight: var(--font-weight-semibold);
+}
+
+.day-selected-item .day-plan-review-round {
+  border-top: 0;
+  padding-top: 0;
+}
+.day-plan-review-scope > dl {
+  margin-top: 8px;
+}
+.day-review-passed-row {
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.day-review-passed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-success-foreground);
 }

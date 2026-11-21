@@ -110,6 +110,8 @@ import com.planloom.repetition.model.vo.ReviewRefVO;
 import com.planloom.repetition.model.vo.ReviewRoundVO;
 import com.planloom.repetition.model.vo.ReviewRoundVO.RoundPlanItemVO;
 import com.planloom.task.service.TaskQueryService.ReviewTaskFacts;
+import com.planloom.repetition.service.ReviewPassLookupService;
+import com.planloom.repetition.service.ReviewPassLookupService.CarrierPass;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.repetition.service.ReviewRoundQueryService.PlanningRoundFacts;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
@@ -211,6 +213,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     private final ExecutionService execution;
     private final TaskQueryService taskQuery;
     private final ReviewRoundQueryService reviewRounds;
+    private final ReviewPassLookupService reviewPasses;
     private final Clock clock;
     private final IdentifierGenerator identifiers;
 
@@ -240,6 +243,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<SchedulingConflictVO> conflicts =
             effective == null ? List.of() : formalConflicts(items, effective, activityTags, taskFacts, planning, day);
         Map<ReviewRoundKey, ReviewRoundVO> reviews = formalReviews(items, planning);
+        Map<Long, CarrierPass> carried = mcp ? Map.of() : reviewPasses.planItems(items.stream()
+            .filter(item -> item.review() != null).map(Item::planItemId).collect(Collectors.toSet()));
         Map<Long, PlanItemExecutionVO> states = execution.planItemExecutions(items.stream()
             .collect(Collectors.toMap(Item::planItemId, item -> itemTitle(item, taskFacts))));
         List<DayPlanItemVO> views = items.stream().map(item -> planItem(
@@ -250,7 +255,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             tags,
             states.get(item.planItemId()),
             taskFacts,
-            reviewView(item, reviews), canEnterReviewPass(item, planning, day),
+            reviewView(item, reviews), canEnterReviewPass(item, planning, day), carried.get(item.planItemId()),
             mcp,
             now,
             review)).toList();
@@ -310,6 +315,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
         BusinessDayVO day = days.businessDay(date, now);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
+        CarrierPass carried = mcp || item.review() == null ? null : reviewPasses.planItems(Set.of(id)).get(id);
         return planItem(
             plan,
             item,
@@ -318,8 +324,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             references(tags),
             execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
             taskFacts,
-            reviewView(item, formalReviews(items, planning)), canEnterReviewPass(item, planning, day),
-            mcp);
+            reviewView(item, formalReviews(items, planning)), canEnterReviewPass(item, planning, day), carried,
+            mcp, now, false);
     }
 
     @Override
@@ -858,9 +864,14 @@ public class DayPlanServiceImpl implements DayPlanService {
         Item old = requirePlanItem(items, id);
         checkPlanFields(plan, id, base, old, null, true);
         List<ExecutionFact> facts = execution.facts(id);
-        if (!facts.isEmpty()) {
-            throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, "计划项已有执行事实",
-                problem -> problem.setExecutionFacts(facts));
+        boolean carriesReviewPass = old.review() != null && reviewPasses.planItems(Set.of(id)).containsKey(id);
+        if (!facts.isEmpty() || carriesReviewPass) {
+            String detail = carriesReviewPass ? "请先撤销达标，再删除计划项" : "计划项已有执行事实";
+            throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, detail, problem -> {
+                if (!facts.isEmpty()) {
+                    problem.setExecutionFacts(facts);
+                }
+            });
         }
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
@@ -1220,14 +1231,8 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
         Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
-        ReviewRoundVO review, boolean canConfirmReview, boolean mcp) {
-        return planItem(plan, item, day, conflicts, tags, state, taskFacts, review, canConfirmReview, mcp,
-            clock.instant(), false);
-    }
-
-    private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
-        Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, Map<Long, PlanTaskFacts> taskFacts,
-        ReviewRoundVO review, boolean canConfirmReview, boolean mcp, Instant now, boolean reviewPage) {
+        ReviewRoundVO review, boolean canConfirmReview, CarrierPass carried,
+        boolean mcp, Instant now, boolean reviewPage) {
         TaskRefVO task = taskRef(item, taskFacts);
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
         Optional<ExecutionSegmentVO> running = state.segments().stream()
@@ -1251,16 +1256,22 @@ public class DayPlanServiceImpl implements DayPlanService {
             } else {
                 allowed.add(PlanItemAction.EDIT_TIME_RANGE);
                 List<ExecutionFact> facts = executionFacts(state);
-                if (facts.isEmpty()) {
+                if (facts.isEmpty() && carried == null) {
                     allowed.add(PlanItemAction.DELETE);
                 } else {
-                    blocked.add(new PlanItemBlockedActionVO(PlanItemAction.DELETE, facts,
+                    blocked.add(new PlanItemBlockedActionVO(PlanItemAction.DELETE, facts.isEmpty() ? null : facts,
                         PlanItemBlockReason.HAS_EXECUTION_FACTS));
                 }
             }
             executionActions(day, state.status(), running.isPresent(), allowed, blocked);
             if (canConfirmReview) {
                 allowed.add(PlanItemAction.CONFIRM_REVIEW_PASS);
+            }
+            if (carried == CarrierPass.CAN_UNDO) {
+                allowed.add(PlanItemAction.UNDO_REVIEW_PASS);
+            } else if (carried == CarrierPass.LATER_PASSED) {
+                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.UNDO_REVIEW_PASS, null,
+                    PlanItemBlockReason.LATER_ROUND_PASSED));
             }
             if (taskCategory(item)) {
                 allowed.add(PlanItemAction.EDIT_NOTE);

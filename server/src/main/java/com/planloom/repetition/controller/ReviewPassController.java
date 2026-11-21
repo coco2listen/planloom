@@ -3,6 +3,7 @@ package com.planloom.repetition.controller;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
+import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.model.dto.ConfirmReviewPassDTO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewPassService;
@@ -55,6 +56,28 @@ public class ReviewPassController {
         @Valid @RequestBody ConfirmReviewPassDTO request) {
 
         return Result.success(passes.confirm(sequenceId(sequenceId), round, key, request));
+    }
+
+    /**
+     * 撤销序列中最近一次有效达标并保留历史。
+     *
+     * @param sequenceId 序列标识
+     * @param round 复习轮次
+     * @param key 幂等键
+     * @param request 序列基准版本
+     * @return 更新后的复习序列
+     * @throws BusinessException 当前状态或轮次不允许撤销
+     */
+    @Operation(summary = "撤销复习达标",
+        description = "Web only. Only the latest valid pass; allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. PAUSED stays PAUSED; ENDED becomes ACTIVE. Keeps the pass row (revoked_at) and recomputes later due dates in the same transaction.")
+    @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/undo")
+    public Result<ReviewSequenceVO> undoReviewPass(
+        @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
+        @PathVariable @Min(1) @Max(5) int round,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+
+        return Result.success(passes.undo(sequenceId(sequenceId), round, key, request));
     }
 
     private static long sequenceId(String input) {

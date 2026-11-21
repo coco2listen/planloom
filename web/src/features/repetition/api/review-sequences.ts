@@ -40,3 +40,10 @@ export function confirmReviewPass(id: string, round: number, value: z.input<type
     method: 'POST', json: confirmReviewPassSchema.parse(value), headers,
   });
 }
+
+export function undoReviewPass(id: string, round: number, baseVersion: number, headers: HeadersInit) {
+  const json = z.object({ baseVersion: z.int().nonnegative() }).parse({ baseVersion });
+  return request<ReviewSequence>(`/api/review-sequences/${id}/rounds/${round}/pass/undo`, {
+    method: 'POST', json, headers,
+  });
+}
