@@ -2,6 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { registerPlanTools } from "./mcp/plan.js";
+import { registerGoalTools } from "./mcp/goal-tools.js";
 import { registerHealthTools } from "./mcp/health.js";
 import { registerCreateRuleTool } from "./mcp/rule-create.js";
 
@@ -10,5 +11,6 @@ serveStdio(() => {
   registerHealthTools(server);
   registerPlanTools(server);
   registerCreateRuleTool(server);
+  registerGoalTools(server);
   return server;
 });

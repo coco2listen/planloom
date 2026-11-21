@@ -1,5 +1,1088 @@
 [
   {
+    "name": "cancel_goal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cancel_milestone",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "milestoneId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "milestoneId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "change_goal_route",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "edits": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "ADD_PHASE"
+                  },
+                  "addPhase": {
+                    "type": "object",
+                    "properties": {
+                      "clientRef": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "Reference to a new object in this request."
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "description": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "exitConditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "content": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "referencedMilestoneId": {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,19}$",
+                              "description": "Object ID as a decimal string."
+                            }
+                          },
+                          "required": [
+                            "content"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientRef",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "addPhase"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "CANCEL_PHASE"
+                  },
+                  "cancelPhase": {
+                    "type": "object",
+                    "properties": {
+                      "phaseId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      }
+                    },
+                    "required": [
+                      "phaseId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "cancelPhase"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "ADD_PRECEDENCE"
+                  },
+                  "addPrecedence": {
+                    "type": "object",
+                    "properties": {
+                      "predecessor": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "phaseId": {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,19}$",
+                                "description": "Object ID as a decimal string."
+                              }
+                            },
+                            "required": [
+                              "phaseId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "clientRef": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Reference to a new object in this request."
+                              }
+                            },
+                            "required": [
+                              "clientRef"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "successor": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "phaseId": {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,19}$",
+                                "description": "Object ID as a decimal string."
+                              }
+                            },
+                            "required": [
+                              "phaseId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "clientRef": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Reference to a new object in this request."
+                              }
+                            },
+                            "required": [
+                              "clientRef"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "predecessor",
+                      "successor"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "addPrecedence"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "REMOVE_PRECEDENCE"
+                  },
+                  "removePrecedence": {
+                    "type": "object",
+                    "properties": {
+                      "predecessorPhaseId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      "successorPhaseId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      }
+                    },
+                    "required": [
+                      "predecessorPhaseId",
+                      "successorPhaseId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "removePrecedence"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "REPLACE_PHASE_EXIT_CONDITIONS"
+                  },
+                  "replacePhaseExitConditions": {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "phaseId": {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,19}$",
+                                "description": "Object ID as a decimal string."
+                              }
+                            },
+                            "required": [
+                              "phaseId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "clientRef": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Reference to a new object in this request."
+                              }
+                            },
+                            "required": [
+                              "clientRef"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "content": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "referencedMilestoneId": {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,19}$",
+                              "description": "Object ID as a decimal string."
+                            }
+                          },
+                          "required": [
+                            "content"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "conditions"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "replacePhaseExitConditions"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "REPLACE_MILESTONE_CONDITIONS"
+                  },
+                  "replaceMilestoneConditions": {
+                    "type": "object",
+                    "properties": {
+                      "milestoneId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "content": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            }
+                          },
+                          "required": [
+                            "content"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "milestoneId",
+                      "conditions"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "replaceMilestoneConditions"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "MOVE_MILESTONE"
+                  },
+                  "moveMilestone": {
+                    "type": "object",
+                    "properties": {
+                      "milestoneId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      "phase": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "phaseId": {
+                                    "type": "string",
+                                    "pattern": "^[0-9]{1,19}$",
+                                    "description": "Object ID as a decimal string."
+                                  }
+                                },
+                                "required": [
+                                  "phaseId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "clientRef": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "Reference to a new object in this request."
+                                  }
+                                },
+                                "required": [
+                                  "clientRef"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "milestoneId",
+                      "phase"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "moveMilestone"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion",
+        "edits"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_goal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currentLevel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expectedOutcome": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completionCriteria": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deadlineDate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Business date in YYYY-MM-DD format."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resourceLimits": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "clientRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reference to a new object in this request."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "predecessorRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Reference to a new object in this request."
+                }
+              },
+              "exitConditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "referencedMilestoneRef": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "Reference to a new object in this request."
+                    }
+                  },
+                  "required": [
+                    "content"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "clientRef",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "milestones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  },
+                  "required": [
+                    "content"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "clientRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reference to a new object in this request."
+              },
+              "phaseRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reference to a new object in this request."
+              },
+              "expectedDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "Business date in YYYY-MM-DD format."
+              }
+            },
+            "required": [
+              "name",
+              "clientRef"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "clientRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reference to a new object in this request."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "activityTagId": {
+                "type": "string",
+                "pattern": "^[0-9]{1,19}$",
+                "description": "Object ID as a decimal string."
+              },
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "HIGH",
+                  "MEDIUM",
+                  "LOW"
+                ]
+              },
+              "dueDate": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "description": "Business date in YYYY-MM-DD format."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "estimatedMinutes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "completionCriteria": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "executionScope": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "materials": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "needsReview": {
+                "type": "boolean"
+              },
+              "parentRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reference to a new object in this request."
+              },
+              "parentTaskId": {
+                "type": "string",
+                "pattern": "^[0-9]{1,19}$",
+                "description": "Object ID as a decimal string."
+              },
+              "dependencies": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "taskRef": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Reference to a new object in this request."
+                        },
+                        "unmetReason": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        }
+                      },
+                      "required": [
+                        "taskRef"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "taskId": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1,19}$",
+                          "description": "Object ID as a decimal string."
+                        },
+                        "unmetReason": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        }
+                      },
+                      "required": [
+                        "taskId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "attribution": {
+                "type": "object",
+                "properties": {
+                  "phaseRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Reference to a new object in this request."
+                  },
+                  "milestoneRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Reference to a new object in this request."
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "clientRef",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_milestone",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "phaseId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "expectedDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        }
+      },
+      "required": [
+        "goalId",
+        "name"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_phase",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predecessorPhaseIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Object ID as a decimal string."
+          }
+        },
+        "exitConditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "referencedMilestoneId": {
+                "type": "string",
+                "pattern": "^[0-9]{1,19}$",
+                "description": "Object ID as a decimal string."
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion",
+        "name"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "create_rule",
     "inputSchema": {
       "type": "object",
@@ -135,6 +1218,24 @@
     }
   },
   {
+    "name": "get_goal_detail",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "goalId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_health",
     "inputSchema": {
       "type": "object",
@@ -193,6 +1294,153 @@
       },
       "required": [
         "businessDate"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_goals",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "COMPLETED",
+              "CANCELLED",
+              "ALL"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "priority": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "deadline": {
+          "type": "string",
+          "enum": [
+            "OVERDUE",
+            "DUE_WITHIN_7_DAYS",
+            "NONE",
+            "RANGE"
+          ]
+        },
+        "deadlineFrom": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "deadlineTo": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "includeArchived": {
+          "type": "boolean"
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "PRIORITY",
+            "DEADLINE",
+            "UPDATED_AT",
+            "INVESTMENT",
+            "NAME"
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "pause_goal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "pause_milestone",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "milestoneId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "milestoneId",
+        "baseVersion"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -407,6 +1655,382 @@
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
+    }
+  },
+  {
+    "name": "resume_goal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "resume_milestone",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "milestoneId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "milestoneId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "switch_phase",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "completePhaseIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Object ID as a decimal string."
+          }
+        },
+        "startPhaseIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Object ID as a decimal string."
+          }
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion",
+        "completePhaseIds",
+        "startPhaseIds"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_goal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currentLevel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expectedOutcome": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completionCriteria": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deadlineDate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Business date in YYYY-MM-DD format."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resourceLimits": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        }
+      },
+      "required": [
+        "goalId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "minProperties": 3
+    }
+  },
+  {
+    "name": "update_milestone",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "milestoneId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "expectedDate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Business date in YYYY-MM-DD format."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "aiNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supersedesPendingChangeId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "milestoneId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "minProperties": 3
+    }
+  },
+  {
+    "name": "update_phase",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "phaseId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest version of the object being changed."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exitConditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "referencedMilestoneId": {
+                "type": "string",
+                "pattern": "^[0-9]{1,19}$",
+                "description": "Object ID as a decimal string."
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "phaseId",
+        "baseVersion"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "minProperties": 3
     }
   },
   {
