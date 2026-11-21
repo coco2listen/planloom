@@ -159,10 +159,12 @@ test('隔离项目的安装目标不能经符号链接落到用户配置', (t) =
 
 test('快捷入口提示输入目录，回车使用已记录目录', (t) => {
   const f = fixture(t);
-  const first = f.run(command, [], f.project + '\n');
+  const selected = f.project + '  ';
+  mkdirSync(selected);
+  const first = f.run(command, [], selected + '\n');
   const repeated = f.run(command, [], '\n');
   f.pathRecord({ node: process.execPath });
-  const alternateNodeEntry = f.call('install', f.project, 'CODEX', 'MCP').output.items;
+  const alternateNodeEntry = f.call('install', selected, 'CODEX', 'MCP').output.items;
   f.snapshot({ first: f.observe(first), repeated: f.observe(repeated), alternateNodeEntry });
 });
 
