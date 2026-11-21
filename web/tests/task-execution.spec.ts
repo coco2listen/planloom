@@ -152,7 +152,7 @@ test('真实计时和关联活动派生父子开始状态，详情仅返回最�
     activityTask: childActivity.task?.name,
     investment: content.investment,
     dates: content.recentExecutionDays.map(day => [day.businessDate, day.ownActualSeconds, day.entries.length]),
-    count: content.executionDayCount, cursor: content.executionHistoryNextCursor,
+    count: content.executionDayCount, hasOlderHistory: typeof content.executionHistoryNextCursor === 'string',
     entryKeys: Object.keys(content.recentExecutionDays[0].entries[0]).sort(),
     planned: (await detail(child)).recentExecutionDays.map(day => [
       day.businessDate, day.entries.map(entry => [entry.kind, entry.actualSeconds, entry.executionStatus]),
