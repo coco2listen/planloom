@@ -34,7 +34,7 @@ public class SnapshotStateServiceImpl implements SnapshotStateService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void markStale(SnapshotStaleCause cause, Instant now) {
         long millis = now.toEpochMilli();
         String column = switch (cause) {
