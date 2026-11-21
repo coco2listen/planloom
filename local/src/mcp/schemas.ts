@@ -7,6 +7,11 @@ export const version = z.int().nonnegative();
 export const text = z.string();
 export const timeRange = z.looseObject({ startAt: timestamp, endAt: timestamp });
 
+export function uniqueStrings<T extends z.ZodType<string>>(schema: z.ZodArray<T>) {
+  return schema.refine(values => new Set(values).size === values.length, "Values must be unique.")
+    .meta({ uniqueItems: true });
+}
+
 export function queryPath(path: string, args: Record<string, string | number | boolean | readonly string[] | undefined>) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(args)) {

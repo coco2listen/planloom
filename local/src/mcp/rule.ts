@@ -1,0 +1,91 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod/v4";
+import {
+  pendingChangeResponse, registerCreateRuleTool, ruleProposalInput, ruleResponse,
+  ruleScopeInput, ruleScopePreview, ruleStatusPreview, ruleText,
+} from "./rule-create.js";
+import { date, id, queryPath, uniqueStrings, version } from "./schemas.js";
+import { registerReadTool } from "./tools.js";
+import { registerWriteTool } from "./write.js";
+
+const ruleList = z.looseObject({
+  items: z.array(ruleResponse),
+  total: version,
+  statusCounts: z.looseObject({ active: version, expired: version, disabled: version }),
+  newRuleProposals: z.array(pendingChangeResponse),
+});
+const scopeProposal = z.looseObject({
+  outcome: z.literal("PENDING_CHANGE"),
+  pendingChange: pendingChangeResponse.extend({
+    changeType: z.literal("RULE_SCOPE_CHANGE"),
+    ruleScopeChange: ruleScopePreview,
+  }),
+});
+const disableProposal = z.looseObject({
+  outcome: z.literal("PENDING_CHANGE"),
+  pendingChange: pendingChangeResponse.extend({
+    changeType: z.literal("RULE_DISABLE"),
+    ruleDisable: ruleStatusPreview,
+  }),
+});
+const enableProposal = z.looseObject({
+  outcome: z.literal("PENDING_CHANGE"),
+  pendingChange: pendingChangeResponse.extend({
+    changeType: z.literal("RULE_ENABLE"),
+    ruleEnable: ruleStatusPreview,
+  }),
+});
+
+export function registerRuleTools(server: McpServer) {
+  registerReadTool(server, "list_rules", {
+    description: "With a business date, list only rules in effect, optionally limited to global rules and rules matching the supplied goals. Without a date, list rules and new rule proposals for review.",
+    inputSchema: z.strictObject({
+      includeDisabled: z.boolean().optional().meta({ default: false }).describe("Only without a date."),
+      date: date.optional(),
+      goalIds: uniqueStrings(z.array(id).min(1)).optional().describe("Only with a date."),
+    }),
+    request: args => ({ path: queryPath("/api/rules", args), responses: { 200: ruleList } }),
+  });
+
+  registerCreateRuleTool(server);
+
+  registerWriteTool(server, "update_rule_text", {
+    description: "Update the text of an active rule using its current version.",
+    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, body: ruleText }),
+    request: ({ ruleId, ...body }) => ({
+      path: `/api/rules/${ruleId}`, method: "PATCH", body, responses: { 200: ruleResponse },
+    }),
+  });
+
+  registerWriteTool(server, "change_rule_scope", {
+    description: "Propose replacing the goal set and business date range of an active rule for Web review. Use both dates as null for no date limit, and an empty goalIds array for global scope.",
+    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleScopeInput, ...ruleProposalInput }),
+    outcome: "wrapped",
+    request: ({ ruleId, ...body }) => ({
+      path: `/api/rules/${ruleId}/scope`, method: "PUT", body, responses: { 202: scopeProposal },
+    }),
+  });
+
+  registerWriteTool(server, "disable_rule", {
+    description: "Propose disabling an active rule for Web review.",
+    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleProposalInput }),
+    outcome: "wrapped",
+    request: ({ ruleId, ...body }) => ({
+      path: `/api/rules/${ruleId}/disable`, method: "POST", body, responses: { 202: disableProposal },
+    }),
+  });
+
+  registerWriteTool(server, "enable_rule", {
+    description: "Propose restoring a disabled rule for Web review. Supply replacement goal IDs only if the rule was disabled because its goal scope became empty.",
+    inputSchema: z.strictObject({
+      ruleId: id,
+      baseVersion: version,
+      goalIds: uniqueStrings(z.array(id).min(1)).optional(),
+      ...ruleProposalInput,
+    }),
+    outcome: "wrapped",
+    request: ({ ruleId, ...body }) => ({
+      path: `/api/rules/${ruleId}/enable`, method: "POST", body, responses: { 202: enableProposal },
+    }),
+  });
+}
