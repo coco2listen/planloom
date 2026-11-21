@@ -1,0 +1,72 @@
+{
+  "requiredConclusion": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "changed": [
+    200,
+    "SUCCESS",
+    5
+  ],
+  "merged": [
+    200,
+    "SUCCESS",
+    "CONFIRMED",
+    "每天两小时。",
+    2
+  ],
+  "conflict": [
+    409,
+    "VERSION_CONFLICT",
+    2,
+    [
+      [
+        "links",
+        "REFERENCE_LIST",
+        [
+          "Java 后端"
+        ],
+        "MCP"
+      ]
+    ]
+  ],
+  "stillConfirmed": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "cleared": [
+    200,
+    "SUCCESS",
+    "PENDING",
+    null,
+    []
+  ],
+  "missingDependency": [
+    422,
+    "REFERENCE_INVALID"
+  ],
+  "idempotencyConflict": [
+    422,
+    "IDEMPOTENCY_KEY_REUSED"
+  ],
+  "filters": [
+    [
+      200,
+      "SUCCESS"
+    ],
+    {
+      "pending": 1,
+      "confirmed": 0,
+      "skipped": 0
+    },
+    "如何安排项目实践时间？",
+    [
+      400,
+      "VALIDATION_FAILED"
+    ],
+    [
+      400,
+      "VALIDATION_FAILED"
+    ]
+  ]
+}
