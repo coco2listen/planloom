@@ -1,0 +1,25 @@
+{
+  "taskName": "刷 MySQL 面试题",
+  "visual": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "horizontalOverflow": 0
+    }
+  ],
+  "businessDate": "2026-11-17",
+  "selected": "true",
+  "position": {
+    "scrolled": true,
+    "restored": true
+  }
+}

@@ -4,6 +4,10 @@ import { routeTree } from '../routeTree.gen';
 export const router = createRouter({ routeTree });
 
 declare module '@tanstack/react-router' {
+  interface HistoryState {
+    fromDayPlan?: string;
+  }
+
   interface Register {
     router: typeof router;
   }

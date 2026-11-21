@@ -53,16 +53,6 @@
   outline-offset: 1px;
 }
 
-.draft-item-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 12px;
-}
-.draft-item-fields label, .draft-item-fields input, .draft-item-fields select { min-width: 0; }
-.draft-item-choices { display: flex; flex-wrap: wrap; gap: 12px; border: 0; padding: 0; margin: 0; }
-.draft-item-choices legend { margin-bottom: 6px; }
-.draft-item-choices label { display: flex; align-items: center; }
-.draft-item-choices label small { display: block; color: var(--color-muted-foreground); }
 .draft-schedule-alert { display: flex; align-items: center; gap: 8px; padding: 0; background: transparent; }
 .draft-schedule-alert span { display: flex; align-items: center; gap: 8px; flex: 1; min-height: 36px; padding: 8px 12px; border-radius: 8px; background: var(--color-warning-soft); font-size: var(--text-sm); }
 .draft-schedule-alert .button-secondary { font-size: var(--text-sm); padding: 4px 12px; min-height: 32px; font-weight: var(--font-weight-normal); }

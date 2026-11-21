@@ -1,0 +1,64 @@
+{
+  "attempts": [
+    [
+      409,
+      "SCHEDULING_CONFLICTS_UNRESOLVED",
+      [
+        [
+          "NOT_SCHEDULABLE",
+          "TASK_PAUSED"
+        ],
+        [
+          "DEPENDENCY_UNMET",
+          "发布前置"
+        ]
+      ],
+      0
+    ],
+    [
+      409,
+      "SCHEDULING_CONFLICTS_UNRESOLVED",
+      [
+        [
+          "NOT_SCHEDULABLE",
+          "TASK_CANCELLED"
+        ],
+        [
+          "DEPENDENCY_UNMET",
+          "发布前置"
+        ]
+      ],
+      0
+    ]
+  ],
+  "unmet": [
+    409,
+    "SCHEDULING_CONFLICTS_UNRESOLVED",
+    [
+      "DEPENDENCY_UNMET"
+    ]
+  ],
+  "published": 201,
+  "current": [
+    [
+      "TASK",
+      "发布后续",
+      true,
+      true
+    ]
+  ],
+  "versions": [
+    [
+      1,
+      "PUBLISHED_FROM_DRAFT",
+      [
+        [
+          "TASK",
+          "发布后续",
+          true,
+          true
+        ]
+      ]
+    ]
+  ]
+}
