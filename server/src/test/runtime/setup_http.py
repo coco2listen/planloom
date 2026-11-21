@@ -598,7 +598,8 @@ def verify_upgrade_recovery():
     wait_setup(port)
     stop(child)
     result = {}
-    for case in ["CONFIRMATION", "BACKUP", "MIGRATION_FAILURE", "MIGRATION_EXIT", "CLEANUP", "COMMITTED_EXIT"]:
+    for case in ["CONFIRMATION", "RESERVATION_EXIT", "BACKUP", "MIGRATION_FAILURE", "MIGRATION_EXIT",
+                 "CLEANUP", "COMMITTED_EXIT"]:
         workspace = root / case
         shutil.copytree(template, workspace)
         file = workspace / "planloom.db"
@@ -652,6 +653,31 @@ def verify_upgrade_recovery():
             before = digest(workspace)
             outcome["invalidMainFile"] = [compact(call(port, existing_path, body, **headers)),
                                          before == digest(workspace)]
+            stop(child)
+            continue
+
+        if case == "RESERVATION_EXIT":
+            marker = workspace / "planloom-upgrade.json"
+            listener, outcome["accepted"] = paused_upgrade(port, debug, "UPGRADE_RESERVATION", accepted)
+            try:
+                progress = json.loads(marker.read_text())
+                dangling = workspace / (".planloom-upgrade-" + progress["backupId"] + ".db")
+                outcome["atExit"] = [progress["phase"], progress.get("backupKey"), dangling.stat().st_size,
+                                     migration_history(file)]
+                child.kill()
+                child.wait(timeout=10)
+            finally:
+                release_debugger(listener)
+            dangling.write_text("身份未核实的文件")
+            inode = dangling.stat().st_ino
+            child, _ = start(app, port, clock, jar=v2)
+            outcome["atRestart"] = upgrade_state(port)
+            outcome["resumeResponse"] = compact(call(port, "/api/setup/resume", body, **csrf(port)))
+            outcome["finished"] = upgrade_state_after_wait(port)
+            outcome["historyAfterResume"] = migration_history(file)
+            outcome["unverifiedFilePreserved"] = [inode == dangling.stat().st_ino, dangling.read_text()]
+            outcome["otherBackupFiles"] = sum(path not in (dangling, user_file)
+                for path in workspace.glob(".planloom-upgrade-*.db"))
             stop(child)
             continue
 

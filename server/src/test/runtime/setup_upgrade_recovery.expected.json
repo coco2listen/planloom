@@ -407,5 +407,67 @@
         "PENDING"
       ]
     }
+  },
+  "RESERVATION_EXIT": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "atExit": [
+      "BACKUP_DATABASE",
+      null,
+      0,
+      [
+        [
+          "1",
+          1
+        ]
+      ]
+    ],
+    "atRestart": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "INTERRUPTED",
+      "steps": [
+        "DONE",
+        "INTERRUPTED",
+        "PENDING",
+        "PENDING",
+        "PENDING"
+      ]
+    },
+    "finished": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "COMPLETED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE"
+      ]
+    },
+    "historyAfterResume": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "otherBackupFiles": 0,
+    "readOnlyCheckPreservedFiles": true,
+    "resumeResponse": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "unverifiedFilePreserved": [
+      true,
+      "身份未核实的文件"
+    ]
   }
 }

@@ -8,14 +8,18 @@ import com.planloom.setup.model.enums.SetupStep;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.FileChannel;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.api.MigrationVersion;
@@ -59,6 +63,12 @@ class WorkspaceUpgrade {
 
         Upgrade failed(SetupFailureCode code) {
             return new Upgrade(location, name, databaseKey, from, to, backupId, backupKey, phase, code, startedAt,
+                lastAttemptAt);
+        }
+
+        Upgrade renewBackupId() {
+            return new Upgrade(location, name, databaseKey, from, to, UUID.randomUUID(), null, phase, failure,
+                startedAt,
                 lastAttemptAt);
         }
 
@@ -150,9 +160,18 @@ class WorkspaceUpgrade {
         if (upgrade.backupKey() != null) {
             return upgrade;
         }
-        Path backup = upgrade.backup();
-        Files.createFile(backup, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        Upgrade reserved = upgrade.advance(SetupStep.BACKUP_DATABASE, fileKey(backup));
+        FileAttribute<Set<PosixFilePermission>> permissions =
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
+        Upgrade candidate = upgrade;
+        try {
+            Files.createFile(candidate.backup(), permissions);
+        } catch (FileAlreadyExistsException unverifiedFile) {
+            // 占位文件可能先于其身份标记落盘，接续时保留该文件并改用新路径。
+            candidate = upgrade.renewBackupId();
+            save(path, candidate);
+            Files.createFile(candidate.backup(), permissions);
+        }
+        Upgrade reserved = candidate.advance(SetupStep.BACKUP_DATABASE, fileKey(candidate.backup()));
         save(path, reserved);
         return reserved;
     }
