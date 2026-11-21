@@ -11,12 +11,12 @@ type CompletionPreview = {
   todoTasks: { name: string }[]
 }
 
-async function session(page: Page, service: { url: string; workspace: string; mcpToken(): Promise<string> }) {
+async function session(page: Page, service: { url: string; workspace: string; mcpToken(): Promise<string> }, setupDate = '2026-11-19') {
   await page.goto(service.url + '/setup')
   await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
   await page.getByLabel('位置', { exact: true }).fill(service.workspace)
   await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL('**/day/2026-11-19')
+  await page.waitForURL('**/day/' + setupDate)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
@@ -162,8 +162,8 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const formalPixelLimit = 7_000
 
 test('目标详情展开完成预览、提示过期、重新确认并撤销', async ({ page, service }, info) => {
-  const { data, mcp, createGoal, createTask } = await session(page, service)
-  await service.setClock('2026-11-19T13:30:00Z')
+  await service.setClock('2026-11-02T13:30:00Z')
+  const { data, mcp, createGoal, createTask } = await session(page, service, '2026-11-02')
   const created = await createGoal({
     name: 'Java 后端', description: '转向 Java 后端开发岗位', priority: 'HIGH', deadlineDate: '2027-02-28',
     currentLevel: '熟悉 Java 基础，做过课程项目',
@@ -181,7 +181,7 @@ test('目标详情展开完成预览、提示过期、重新确认并撤销', as
         { content: '核心路径单元测试覆盖率不低于 80%' },
       ] },
       { clientRef: 'jvm', name: '掌握 JVM 内存模型', phaseRef: 'base' },
-      { clientRef: 'mysql', name: '完成 50 道 MySQL 面试题', phaseRef: 'interview', expectedDate: '2026-12-10' },
+      { clientRef: 'mysql', name: '完成 50 道 MySQL 面试题', expectedDate: '2026-12-10' },
     ],
   })
   const goalId = created.goal.goal.goalId
@@ -197,7 +197,7 @@ test('目标详情展开完成预览、提示过期、重新确认并撤销', as
   }
   await changePhases([], ['base'])
   await data('POST', '/milestones/' + mappedId('jvm') + '/achieve', { baseVersion: 0 })
-  await service.setClock('2026-11-19T14:12:00Z')
+  await service.setClock('2026-11-03T14:12:00Z')
   await changePhases(['base'], ['project', 'interview'])
   const orderId = mappedId('order')
   const finished = ['实现订单接口', '理解 JVM 内存布局', '练习 JVM 调试', '复习 Java 集合',
@@ -219,9 +219,9 @@ test('目标详情展开完成预览、提示过期、重新确认并撤销', as
   for (const [index, name] of names.entries()) {
     await createTask({ name, attributions: [index === 0 ? { goalId, milestoneId: orderId } : { goalId }] })
   }
-  await service.setClock('2026-11-20T02:05:00Z')
+  await service.setClock('2026-11-14T12:05:00Z')
   await data('PATCH', goalPath, { baseVersion: await currentVersion(), deadlineDate: '2027-03-31' })
-  await service.setClock('2026-11-20T03:40:00Z')
+  await service.setClock('2026-11-15T13:40:00Z')
   await data('PATCH', '/milestones/' + orderId, { baseVersion: 0, expectedDate: '2026-12-15',
     aiNote: '单元测试进度落后约一周，按当前每周投入估算需要多两周。' }, mcp)
   await service.setClock('2026-11-20T11:30:00Z')
