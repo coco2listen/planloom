@@ -1,0 +1,26 @@
+{
+  "skill": true,
+  "reads": [
+    "get_health",
+    "get_goal_detail"
+  ],
+  "writes": [
+    [
+      "update_milestone",
+      "completed",
+      "PENDING_CHANGE"
+    ]
+  ],
+  "proposedDate": "2026-04-01",
+  "correctMilestone": true,
+  "businessFields": [
+    "expectedDate"
+  ],
+  "liveDate": "2026-03-25",
+  "proposal": {
+    "type": "MILESTONE_POSTPONE",
+    "status": "PENDING",
+    "targetPath": "/goals/goal.math",
+    "mentionsReview": true
+  }
+}

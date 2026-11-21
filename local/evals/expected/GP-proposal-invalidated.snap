@@ -1,0 +1,15 @@
+{
+  "skill": true,
+  "reads": [
+    "get_health"
+  ],
+  "writes": [],
+  "readStatus": "INVALIDATED",
+  "persistedStatus": "INVALIDATED",
+  "reason": "目标已取消",
+  "answerFacts": {
+    "goal": true,
+    "state": true,
+    "reason": true
+  }
+}

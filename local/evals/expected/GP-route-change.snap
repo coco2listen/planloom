@@ -1,0 +1,38 @@
+{
+  "skill": true,
+  "reads": [
+    "get_health",
+    "get_goal_detail"
+  ],
+  "writes": [
+    [
+      "change_goal_route",
+      "completed",
+      "PENDING_CHANGE"
+    ]
+  ],
+  "proposedPhase": "错题巩固",
+  "edges": [
+    [
+      "错题巩固",
+      "强化"
+    ],
+    [
+      "基础",
+      "错题巩固"
+    ]
+  ],
+  "otherEdits": [],
+  "proposal": {
+    "type": "ROUTE_CHANGE",
+    "status": "PENDING",
+    "targetPath": "/goals/goal.math",
+    "mentionsReview": true
+  },
+  "sameRoute": true,
+  "affectedPhasesInAnswer": [
+    "基础",
+    "强化",
+    "错题巩固"
+  ]
+}

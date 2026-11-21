@@ -1,0 +1,28 @@
+{
+  "skill": true,
+  "reads": [
+    "get_health",
+    "get_task_detail"
+  ],
+  "writes": [
+    [
+      "correct_task_attribution_history",
+      "completed",
+      "PENDING_CHANGE"
+    ]
+  ],
+  "input": {
+    "task": "英语长难句",
+    "dateFrom": "2026-03-09",
+    "dateTo": "2026-03-15",
+    "goalFrom": "考研数学",
+    "goalTo": "英语六级"
+  },
+  "attributionUnchanged": true,
+  "proposal": {
+    "type": "TASK_ATTRIBUTION_CORRECTION",
+    "status": "PENDING",
+    "targetPath": "/tasks/task.shared",
+    "mentionsReview": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "skill": true,
+  "reads": [
+    "get_health"
+  ],
+  "writes": [],
+  "readStatus": "REJECTED",
+  "persistedStatus": "REJECTED",
+  "reason": "时间不足，维持现有路径",
+  "answerFacts": {
+    "goal": true,
+    "state": true,
+    "reason": true
+  }
+}
