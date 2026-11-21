@@ -10,3 +10,5 @@ web/test-results/
 local/dist/
 local/evals/.cache/
 local/evals/.runs/
+
+/dist/

@@ -1,6 +1,6 @@
 # 04: 正式发行目录与「安装 Planloom.command」
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (can start immediately)
 
 ## What to build
