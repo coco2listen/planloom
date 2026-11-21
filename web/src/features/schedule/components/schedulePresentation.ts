@@ -16,7 +16,7 @@ export function shiftDate(date: string, delta: number) {
   return time.toISOString().slice(0, 10);
 }
 
-export function tagColor({ colorKey, builtinCode }: ActivityTagRefVO, accent = false) {
+export function tagColor({ colorKey, builtinCode }: Pick<ActivityTagRefVO, 'colorKey' | 'builtinCode'>, accent = false) {
   const key = colorKey ?? builtinCode?.toLowerCase() ?? '';
   return Object.hasOwn(colors, key) ? `var(--color-label-${key}${accent ? '-accent' : ''})` : 'var(--color-muted)';
 }

@@ -39,7 +39,6 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -253,14 +252,16 @@ public class StatsServiceImpl implements StatsService {
     private static List<Instant> intervals(Day day) {
         List<Instant> points = new ArrayList<>();
         points.add(day.start());
-        LocalDateTime local = day.date().atTime(LocalTime.parse(day.boundary()));
-        Instant point = local.plusHours(BUCKET_HOURS).atZone(day.zone()).toInstant();
-        while (point.isBefore(day.end())) {
+        // 过渡日的实际起点可能来自旧日界。按实际起点的本地钟面推进，再截断于已确定的终点。
+        LocalDateTime local = day.start().atZone(day.zone()).toLocalDateTime();
+        for (LocalDateTime next = local.plusHours(BUCKET_HOURS);; next = next.plusHours(BUCKET_HOURS)) {
+            Instant point = next.atZone(day.zone()).toInstant();
+            if (!point.isBefore(day.end())) {
+                break;
+            }
             if (point.isAfter(points.getLast())) {
                 points.add(point);
             }
-            local = local.plusHours(BUCKET_HOURS);
-            point = local.plusHours(BUCKET_HOURS).atZone(day.zone()).toInstant();
         }
         points.add(day.end());
         return points;

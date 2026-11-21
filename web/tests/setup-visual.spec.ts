@@ -190,6 +190,8 @@ test.describe('初始化过程的真实故障恢复画板', () => {
       await page.getByRole('button', { name: '确认创建', exact: true }).click()
       if ((await messages.next()).value !== 'PAUSED CONCURRENT') throw new Error('未在真实迁移入口暂停')
       await page.getByRole('heading', { name: '正在初始化规划空间', exact: true }).waitFor()
+      await page.getByRole('listitem').filter({ hasText: '初始化数据结构' })
+        .getByText('进行中', { exact: true }).waitFor()
       samples.push(await capture('正在初始化'))
       await service.crashProcess()
     } finally {
