@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -108,11 +108,13 @@ test('设置经打包服务生成八格快照并对照正式画板', async ({ pa
 });
 
 test('设置关闭备注后立即替换实际文件，并核对回读、版本及历史', async ({ page, service }, testInfo) => {
-  const { data, request } = await goalTestSession(page, service, '2026-11-18', '04:00');
+  const workspace = join(service.userHome, 'Planloom');
+  await mkdir(workspace);
+  const { data, request } = await goalTestSession(page, { ...service, workspace }, '2026-11-18', '04:00');
   const database = (await service.readWorkspace()).database.path;
   seedSnapshotBoard(database, '不发布的草稿文本', '离线排除的任务详情');
   const before = await data('POST', '/snapshot/generate', undefined, undefined, '');
-  const file = join(service.workspace, 'snapshot', 'planloom-snapshot.html');
+  const file = join(workspace, 'snapshot', 'planloom-snapshot.html');
   const privateTexts = ['先看了 B+ 树页结构，覆盖索引留到下一轮', '连接池参数与文档不一致',
     '公司工位', '取消订单的幂等键还没想清楚', '时间不够'];
   const facts = async () => {
@@ -133,7 +135,7 @@ test('设置关闭备注后立即替换实际文件，并核对回读、版本�
   const payload = saveRequest.postDataJSON();
   const key = (await saveRequest.allHeaders())['idempotency-key'];
   const result = (await written.json()).data;
-  await panel.getByText('快照已更新', { exact: false }).waitFor();
+  await panel.getByText('新快照排除备注与反馈。任务名称等文本仍可能含私人信息。', { exact: true }).waitFor();
   const after = await facts();
   const info = { checked: await toggle.isChecked(), status: result.fileState, notes: result.includeNotes, version: result.version };
   const layouts = [];
