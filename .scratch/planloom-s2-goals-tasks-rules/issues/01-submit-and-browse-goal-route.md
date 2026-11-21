@@ -1,6 +1,6 @@
 # 01: 经 MCP 提交目标路线并在 Web 浏览目标
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: None (can start immediately)
 
 ## What to build
@@ -15,7 +15,7 @@ Blocked by: None (can start immediately)
 - [x] 真实 HTTP + 打包 JAR：`listGoals` 覆盖名称搜索、状态缺省与 `ALL` 的区别、独立的归档开关、优先级与截止日期排序。期望快照包含响应顺序与筛选回显。
 - [x] 真实 HTTP 渠道矩阵：`createGoal`、`listGoals`、`getGoalDetail` 按契约覆盖无效令牌 401 `MCP_TOKEN_INVALID` 与 `WWW-Authenticate`、Web 凭据调用 MCP 专属入口 403 `CHANNEL_FORBIDDEN`、共用读取双方可用，MCP 读取不暴露 Web 专属动作。
 - [x] MockMvc + 正式 Flyway + 真实 SQLite：用 `SqlObservation` 取证阶段图校验与写入在同一 `IMMEDIATE` 事务和连接上完成且无重复 `BEGIN`。强制并发交错的两笔阶段写入合起来成环时，后提交一方被拒绝。目标详情聚合读取在同一只读事务和业务时刻内完成，阶段与里程碑数量增长时查询次数不变。
-- [ ] Playwright + 打包 JAR：在目标列表组合筛选、排序后进入详情再返回，恢复 URL、选中项与滚动位置。目标列表与目标详情按同状态同数据的 OpenPencil 画板比对，在两个验收视口分别保存横向溢出 `0` 的快照，按布局规范记录侧栏滚动。
+- [x] Playwright + 打包 JAR：在目标列表组合筛选、排序后进入详情再返回，恢复 URL、选中项与滚动位置。目标列表与目标详情按同状态同数据的 OpenPencil 画板比对，在两个验收视口分别保存横向溢出 `0` 的快照，按布局规范记录侧栏滚动。
 
 ## 验收追踪
 
@@ -30,4 +30,4 @@ Blocked by: None (can start immediately)
 - `GoalTransactionTest` 通过。阶段图递归 CTE 和关系写入使用同一个 SQL 连接，SQLite 处于 `IMMEDIATE`，没有额外 `BEGIN`。SQLite 的 BusyHandler 确认后写实际遇到锁，先写提交后后写因成环被拒绝，读回只保留第一条边。详情从 2 个阶段和 1 个里程碑增加到各 24 个，读取次数均为 15，同一只读事务、同一连接。读取中跨过日界仍保留原日期的截止提示，下一请求才显示今天到期。
 - Playwright 交互通过。列表组合筛选和排序后进入详情，返回和刷新均恢复 URL、所选行焦点和滚动位置，滚动差为 0。阶段浮层读回前驱、后继、退出条件和对应里程碑，Esc 恢复触发按钮焦点。两页在 1440×900 与 1366×768 的横向溢出均为 0，`goals-visual.json` 记录双视口侧栏高度、短侧栏吸顶、长侧栏反向滚动和工作区约束。侧栏位置使用 Playwright 的程序化滚动采样。
 - 目标列表视觉分项通过。以最终确认的 OpenPencil「没有任何目标」画板为准，1440×900 改用 `review/candidate` 的正式定稿对应图，1366×768 使用 `review/narrow-candidate`。打包 JAR 的列表内容区修复前分别相差 12,608 和 7,314 像素，修复后均相差 3,556 像素，低于原有 7,000 像素阈值。两个视口重复截图差异均为 0，向右平移 8 像素后差异均为 7,763，触发门槛。像素和校准证据见 `goals-visual.spec.ts` 的 Playwright 附件。
-- 目标详情视觉分项待验收。现有「空目标」双视口取证均相差 10,720 像素。画板显示 `0 小时`，已定数据规则要求缺少投入时保留 null，页面因此显示「未记录耗时」。待编辑与生命周期操作交付后，需用最终确认图重新对照详情并锁定视觉门槛。
+- 目标详情视觉分项通过。用 OpenPencil 核对正式 `planloom.fig` 的 `goal-detail / 变体 / 空目标`（`0:5761`）及最终评审的双视口 PNG。最新打包 JAR 的空目标内容区由两个视口均相差 14,164 像素降到均相差 6,529 像素，低于 7,000 像素阈值。比较区域仍为顶部导航 56 px 以下，DPR 仍为 1。重复截图差异均为 0，向右平移 8 px 后相差 13,906 像素，触发门槛。画板中的投入示例为「0 小时」，接口按冻结口径返回 null，页面和快照保留「未记录耗时」。画板的「更多」入口对应 S5 的目标永久删除。此处提供暂停、取消、完成确认与属性编辑操作。

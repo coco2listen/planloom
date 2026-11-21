@@ -3,7 +3,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test'
 import { test } from './isolated-server'
 import { pixelCalibration, variantEvidence } from './visual-evidence'
 
-const listPixelLimit = 7_000
+const boardPixelLimit = 7_000
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 
 async function dimensions(page: Page) {
@@ -13,8 +13,8 @@ async function dimensions(page: Page) {
   })
 }
 
-async function referenceBoard(pageName: string, variant: string, width: number, wideFolder: 'candidate' | 'ticket57') {
-  const folder = width === 1440 ? wideFolder : 'narrow-candidate'
+async function referenceBoard(pageName: string, variant: string, width: number) {
+  const folder = width === 1440 ? 'candidate' : 'narrow-candidate'
   const path = new URL(`../../.scratch/planloom-figma-ia/assets/review/${folder}/${pageName}_变体_${variant}.png`, import.meta.url)
   return readFile(path)
 }
@@ -51,21 +51,22 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   const overflow: Record<string, Record<string, number>> = { list: {}, detail: {} }
   const pixels: Record<string, { differingPixels: number; totalPixels: number }> = {}
   const listVisual = []
+  const detailVisual = []
   const region = { top: 56 }
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
     overflow.list[viewport.width] = await dimensions(page)
     const board = 'goal-list-没有任何目标'
-    const reference = await referenceBoard('goal-list', '没有任何目标', viewport.width, 'candidate')
+    const reference = await referenceBoard('goal-list', '没有任何目标', viewport.width)
     const first = await page.screenshot({ animations: 'disabled' })
     const repeat = await page.screenshot({ animations: 'disabled' })
     const { differingPixels, totalPixels } = await variantEvidence(info, board + '-' + viewport.width, first, reference, region)
     pixels['goal-list-' + viewport.width] = { differingPixels, totalPixels }
     const calibration = await pixelCalibration(info, first, repeat, {
-      board, width: viewport.width, toleratedPixels: listPixelLimit, shiftPixels: 8, reference, region,
+      board, width: viewport.width, toleratedPixels: boardPixelLimit, shiftPixels: 8, reference, region,
     })
-    listVisual.push({ width: viewport.width, withinBoardTolerance: differingPixels <= listPixelLimit, ...calibration })
+    listVisual.push({ width: viewport.width, withinBoardTolerance: differingPixels <= boardPixelLimit, ...calibration })
   }
 
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
@@ -83,11 +84,19 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
     overflow.detail[viewport.width] = await dimensions(page)
-    const reference = await referenceBoard('goal-detail', '空目标', viewport.width, 'ticket57')
-    const screen = await page.screenshot({ animations: 'disabled' })
-    const { differingPixels, totalPixels } = await variantEvidence(info, 'goal-detail-空目标-' + viewport.width, screen, reference, region)
+    const board = 'goal-detail-空目标'
+    const reference = await referenceBoard('goal-detail', '空目标', viewport.width)
+    const first = await page.screenshot({ animations: 'disabled' })
+    const repeat = await page.screenshot({ animations: 'disabled' })
+    const { differingPixels, totalPixels } = await variantEvidence(info, board + '-' + viewport.width, first, reference, region)
     pixels['goal-detail-' + viewport.width] = { differingPixels, totalPixels }
+    const calibration = await pixelCalibration(info, first, repeat, {
+      board, width: viewport.width, toleratedPixels: boardPixelLimit, shiftPixels: 8, reference, region,
+    })
+    detailVisual.push({ width: viewport.width, withinBoardTolerance: differingPixels <= boardPixelLimit, ...calibration })
   }
+
+  const emptyInvestment = await page.locator('.goal-investment-pair dd').allTextContents()
 
   const mainPhase = { clientRef: 'base', name: '共同基础', exitConditions: [{ content: '提交基础测验', referencedMilestoneRef: 'quiz' }] }
   const branchPhases = Array.from({ length: 20 }, (_, index) => ({
@@ -178,7 +187,7 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   const refreshed = await page.evaluate(() => ({ path: location.pathname + location.search, scroll: window.scrollY, focus: document.activeElement?.id }))
 
   const observed = {
-    overflow, listVisual, list: { path: listPath, first, filterFocus, scrolled: listScrollY > 0 },
+    overflow, listVisual, detailVisual, emptyInvestment, list: { path: listPath, first, filterFocus, scrolled: listScrollY > 0 },
     phase: { ...phaseContent, focusRestored: phaseFocus }, sidebar,
     return: { sameUrl: returned.path === listPath, scrollDelta: returned.scroll - listScrollY, selected: returned.focus === 'goal-' + selected },
     refresh: { sameUrl: refreshed.path === listPath, scrollDelta: refreshed.scroll - listScrollY, selected: refreshed.focus === 'goal-' + selected },

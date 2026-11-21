@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { CalendarDays, ChevronRight, X } from 'lucide-react';
+import { Calendar, ChevronRight, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
@@ -32,7 +32,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const { goal, phases, milestones, pendingChanges } = detail.data;
   const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.status === 'PENDING' && item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
-  return <main className="page-frame goal-page goal-detail-page">
+  const routeIsEmpty = phases.length === 0 && milestones.length === 0;
+  return <main className={`page-frame goal-page goal-detail-page${routeIsEmpty ? ' goal-detail-empty-route' : ''}`}>
     <nav aria-label="当前位置" className="goal-breadcrumb">
       <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link><span aria-hidden="true">/</span><span>{goal.name}</span>
     </nav>
@@ -52,7 +53,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       </div>
       <div className="goal-detail-meta">
         <span className="goal-priority-pill">优先级 {priorities[goal.priority]}</span>
-        <span className="goal-deadline-meta"><CalendarDays size={15} aria-hidden="true" />截止 {goal.deadlineDate ?? '未设置'}</span>
+        <span className="goal-deadline-meta"><Calendar size={16} aria-hidden="true" />截止 {goal.deadlineDate ?? '未设置'}</span>
         {goal.deadlineHint && <span className={goal.deadlineHint.kind === 'OVERDUE' ? 'goal-overdue' : 'muted'}>
           {deadlineHint(goal.deadlineHint)}
         </span>}
@@ -133,8 +134,12 @@ function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
           <div><dt>关联任务</dt><dd>{tasks.done} / {tasks.total} 项已完成</dd></div>
         </>}
       <div className="goal-investment-pair">
-        <div><dt>累计投入</dt><dd>{investment(progress.totalInvestmentSeconds)}</dd></div>
-        <div><dt>本月</dt><dd>{investment(progress.monthInvestmentSeconds)}</dd></div>
+        <div><dt>累计投入</dt><dd data-unrecorded={progress.totalInvestmentSeconds === null || undefined}>
+          {investment(progress.totalInvestmentSeconds)}
+        </dd></div>
+        <div><dt>本月</dt><dd data-unrecorded={progress.monthInvestmentSeconds === null || undefined}>
+          {investment(progress.monthInvestmentSeconds)}
+        </dd></div>
       </div>
     </dl>
   </section>;
