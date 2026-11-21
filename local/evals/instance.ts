@@ -59,6 +59,11 @@ export class IsolatedInstance {
     }
   }
 
+  get url() {
+    if (!this.#url) throw new Error('隔离服务尚未分配环回地址')
+    return this.#url
+  }
+
   async prepare(instant: string, initialized = false) {
     for (const path of [this.home, this.app, this.workspace, this.env.CODEX_HOME!, this.env.TMPDIR!]) {
       await mkdir(path, { mode: 0o700 })

@@ -18,7 +18,7 @@ type Message = {
 
 export async function approvalTurn(options: {
   service: IsolatedInstance; cwd: string; executable: string; prompt: string;
-  approvedTool: 'create_goal' | 'replace_draft'; trace: string;
+  approvedTool: 'update_goal' | 'replace_draft'; trace: string;
 }) {
   const { service, cwd, executable, prompt, approvedTool, trace } = options
   const child = spawn(executable, ['app-server', '--stdio'], { cwd, env: service.env, stdio: ['pipe', 'pipe', 'ignore'] })

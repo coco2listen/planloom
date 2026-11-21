@@ -2,8 +2,12 @@
   "name": "@planloom/local",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.22.1 <25" },
-  "bin": { "planloom-integrations": "dist/planloom-integrations.js" },
+  "engines": {
+    "node": ">=24.22.1 <25"
+  },
+  "bin": {
+    "planloom-integrations": "dist/planloom-integrations.js"
+  },
   "scripts": {
     "build": "tsc && tsc -p tsconfig.evals.json && chmod +x dist/planloom-integrations.js",
     "test": "npm run build && vitest run"
@@ -15,6 +19,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
+    "@playwright/test": "1.65.1",
     "@types/node": "24.19.2",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

@@ -1,18 +1,44 @@
 {
   "installation": [
-    ["MCP", "INSTALLED"],
-    ["SKILL", "INSTALLED"]
+    [
+      "MCP",
+      "INSTALLED"
+    ],
+    [
+      "SKILL",
+      "INSTALLED"
+    ]
   ],
   "normalApproval": true,
-  "approvals": [true, true],
-  "skill": {"goal": true, "plan": true},
+  "approvals": [
+    true,
+    true
+  ],
+  "skill": {
+    "goal": true,
+    "plan": true
+  },
   "goal": {
-    "writes": [["create_goal", "completed", "APPLIED"]],
+    "writes": [
+      [
+        "update_goal",
+        "completed",
+        "APPLIED"
+      ]
+    ],
+    "readExistingRoute": true,
     "readback": "历史资料整理",
-    "total": 1
+    "description": "按主题完成材料目录，并记录每条资料的出处",
+    "sameRoute": true
   },
   "plan": {
-    "writes": [["replace_draft", "completed", "APPLIED"]],
+    "writes": [
+      [
+        "replace_draft",
+        "completed",
+        "APPLIED"
+      ]
+    ],
     "businessDate": "2026-03-19",
     "draftVersion": 0,
     "items": [
@@ -25,6 +51,11 @@
         "includesReason": true
       }
     ],
-    "reviewLink": true
+    "reviewLink": true,
+    "browser": {
+      "path": "/day/2026-03-19/draft",
+      "item": "整理目录",
+      "confirmation": "发布为正式计划"
+    }
   }
 }

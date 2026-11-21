@@ -1,3 +1,4 @@
+import { chromium } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -60,15 +61,22 @@ await isolatedRoot(async root => {
     await service.start(jar)
     await service.initialize()
     await service.setClock(anchorTime)
-    await prepareSchedule(service)
-
+    const studyTag = await prepareSchedule(service)
+    const { goal: original } = await service.data<{ goal: GoalDetail }>('/api/goals', {
+      method: 'POST', channel: 'MCP',
+      body: {
+        name: '历史资料整理', description: '先核对史料清单', expectedOutcome: '能够按主题定位原始材料',
+        phases: [{ clientRef: 'method', name: '整理方法' }],
+        tasks: [{ clientRef: 'catalog', name: '整理目录', activityTagId: studyTag, attribution: {} }],
+      },
+    })
+    const goalPath = '/api/goals/' + original.goal.goalId
     const goal = await approvalTurn({
-      service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'create_goal',
-      prompt: '请接着在 Planloom 里规划一个「历史资料整理」目标，成果是能够按主题定位原始材料，先设「整理方法」阶段，另建近期任务「整理目录」关联到目标本身，标签用学习，暂不关联阶段。以上已确认，一次保存整组内容，不另建决策记录。',
+      service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'update_goal',
+      prompt: '请接着我在 Planloom 里已有的「历史资料整理」目标路线，先看看「整理方法」阶段和已有任务。在保持原有路线和任务不变的前提下，把目标说明更新为「按主题完成材料目录，并记录每条资料的出处」。我已确认保存这条说明，不另建决策记录。',
       trace: join(evidence, 'goal.jsonl'),
     })
-    const goals = await service.data<{ items: Array<{ name: string; goalId: string }> }>('/api/goals')
-    const targetGoal = goals.items.find(item => item.name === '历史资料整理')
+    const targetGoal = await service.data<GoalDetail>(goalPath)
     const plan = await approvalTurn({
       service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'replace_draft',
       prompt: '请用 Planloom 帮我安排明天。我已经确认，明早 09:00 到 09:50 做「整理目录」，其余时间留空，今天没有需要顺延的执行，直接保存一份明日草稿给我去 Web 审核。',
@@ -79,6 +87,7 @@ await isolatedRoot(async root => {
         kind: string; title: string; plannedMinutes: number; aiReason: string; timeRange: { startAt: string; endAt: string };
       }>;
     } | null>('/api/days/2026-03-19/draft')
+    const browserProof = await reviewCandidate(service)
     const finalConfig = await readFile(configFile, 'utf8')
     const writeTrace = (turn: typeof goal) => turn.calls.filter(call =>
       !call.tool?.startsWith('get_') && !call.tool?.startsWith('list_')).map(call => [
@@ -92,7 +101,12 @@ await isolatedRoot(async root => {
         goal: loadedSkill(goal.commands, 'goal-planning'),
         plan: loadedSkill(plan.commands, 'plan-tomorrow'),
       },
-      goal: { writes: writeTrace(goal), readback: targetGoal?.name, total: goals.items.length },
+      goal: {
+        writes: writeTrace(goal), readExistingRoute: goal.calls.some(call =>
+          call.tool === 'get_goal_detail' && call.status === 'completed'),
+        readback: targetGoal.goal.name, description: targetGoal.goal.description,
+        sameRoute: targetGoal.phases.map(phase => phase.phaseId).join(',') === original.phases.map(phase => phase.phaseId).join(','),
+      },
       plan: {
         writes: writeTrace(plan), businessDate: draft?.businessDate, draftVersion: draft?.draftVersion,
         items: draft?.items.map(item => ({
@@ -100,6 +114,7 @@ await isolatedRoot(async root => {
           startAt: businessTime(item.timeRange.startAt), endAt: businessTime(item.timeRange.endAt), includesReason: Boolean(item.aiReason),
         })),
         reviewLink: plan.answer?.includes('/day/2026-03-19/draft'),
+        browser: browserProof,
       },
     }
     await compareSnapshot(join(evals, 'expected/installed-journey.snap'), evidence, projection)
@@ -108,6 +123,25 @@ await isolatedRoot(async root => {
     await service.stop()
   }
 })
+
+type GoalDetail = {
+  goal: { goalId: string; name: string; description: string | null };
+  phases: Array<{ phaseId: string }>;
+}
+
+async function reviewCandidate(service: IsolatedInstance) {
+  const browser = await chromium.launch({ env: service.env })
+  try {
+    const page = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai', viewport: { width: 1440, height: 900 } })
+    await page.goto(service.url + '/day/2026-03-19')
+    await page.getByRole('link', { name: '审阅草稿' }).click()
+    const item = await page.getByRole('button', { name: '整理目录', exact: true }).innerText()
+    const confirmation = await page.getByRole('button', { name: '发布为正式计划', exact: true }).innerText()
+    return { path: new URL(page.url()).pathname, item, confirmation }
+  } finally {
+    await browser.close()
+  }
+}
 
 async function prepareSchedule(service: IsolatedInstance) {
   const tags = await service.data<{ items: Array<{ builtinCode: string; activityTagId: string }> }>('/api/activity-tags')
@@ -122,6 +156,7 @@ async function prepareSchedule(service: IsolatedInstance) {
   }
   const { previewBasis } = await service.data<{ previewBasis: string }>('/api/schedule/week-template/preview', { method: 'POST', body })
   await service.data('/api/schedule/week-template', { method: 'PUT', body: { ...body, previewBasis } })
+  return activityTagId
 }
 
 function loadedSkill(commands: Array<{ command?: string; exitCode?: number }>, skill: string) {
