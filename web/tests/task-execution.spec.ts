@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
+import { variantEvidence } from './visual-evidence'
+import { taskDetailFixture } from './task-detail-fixture'
+import type { AppliedAttributionCorrection, AttributionCorrectionPreview, TaskAttributionProposal } from '../src/features/task/types/attribution-correction'
+import type { TaskDetail } from '../src/features/task/types/task'
 
 const date = '2026-11-19'
 const range = (day: string, from: string, to: string) => ({
@@ -340,4 +345,184 @@ test('执行时段按开始时刻物化有效区间并保留作废归属', async
       restored: [restored.voided, restoredGoals], endOnlyGoals, corrected: [corrected.startedAt, correctedGoals] },
     taskVersion: update.version,
   }, null, 2) + '\n').toMatchSnapshot('task-historical-attribution.json')
+})
+
+test('历史归属更正重校验时段，顺序重放并保留未选归属与冻结的计划', async ({ page, service }) => {
+  const { read, send, task, publish, activityTagId } = await session(page, service)
+  type Activity = import('../src/features/execution/types/execution').UnplannedActivityVO
+  type Segment = import('../src/features/execution/types/execution').ExecutionSegmentVO
+  const goals = []
+  for (const name of ['原目标 A', '目标 B', '目标 C', '保留目标 D']) {
+    const result = await read<{ goal: { goal: { goalId: string } } }>('POST', '/goals', { name }, true)
+    goals.push({ goalId: result.goal.goal.goalId })
+  }
+  const [a, b, c] = goals.map(row => row.goalId)
+  const taskId = await task('更正历史归属的任务', { attributions: goals })
+  const taskPath = '/tasks/' + taskId
+  const planId = await publish(taskId)
+  const planned = await read<Segment>('POST', '/plan-items/' + planId + '/execution-segments', {
+    baseVersion: 0, timeRange: range(date, '09:00', '09:20'),
+  })
+  await service.setClock('2026-11-20T03:00:00Z')
+  const published = () => read<DayPlanVO>('GET', '/days/' + date).then(day => day.formalPlan)
+  const frozen = await published()
+  const path = taskPath + '/attribution-corrections'
+  const scope = { baseVersion: 0, dateFrom: date, dateTo: date, fromGoalId: a, toGoalId: b }
+  const channelError = (result: { status: number; body: { code: string } }) => [result.status, result.body.code]
+  const backfill = (name: string, from: string, to: string) =>
+    read<Activity>('POST', '/days/' + date + '/unplanned-activities',
+      { name, activityTagId, taskId, timeRange: range(date, from, to) }).then(activity => activity.segments[0])
+  const channels = [
+    channelError(await send('POST', path + '/preview', scope, true)),
+    channelError(await send('POST', path, scope)),
+  ]
+  const preview = await read<AttributionCorrectionPreview>('POST', path + '/preview', scope)
+  channels.push(channelError(await send('POST', path, { ...scope, previewBasis: preview.previewBasis }, true)))
+  const proposed = await send('POST', path, scope, true)
+  const pending = '/pending-changes/' + proposed.body.data.pendingChange.pendingChangeId
+  const added = await backfill('预览后补录', '10:00', '10:10')
+  const webStale = await send('POST', path, { ...scope, previewBasis: preview.previewBasis })
+  const pendingStale = await send('POST', pending + '/confirm')
+  const nowPreview = await read<AttributionCorrectionPreview>('POST', path + '/preview', scope)
+  const correction = await read<AppliedAttributionCorrection>('POST', path, { ...scope, previewBasis: nowPreview.previewBasis })
+
+  const { database } = await service.readWorkspace()
+  using db = new DatabaseSync(database.path, { readOnly: true })
+  const afterFirst = segmentGoals(db, planned.segmentId)
+  const second = { ...scope, fromGoalId: b, toGoalId: c }
+  const secondProposal = await send('POST', path, second, true)
+  const reviewPath = '/pending-changes/' + secondProposal.body.data.pendingChange.pendingChangeId
+  const pendingInTask = await read<TaskDetail>('GET', taskPath)
+  const auditRows = () => db.prepare(`
+    SELECT count(*) AS count FROM operation_record
+    WHERE channel = 'WEB' AND operation_type = 'CORRECT_TASK_ATTRIBUTION_HISTORY'
+  `).get()?.count
+  const corrections = () => db.prepare('SELECT count(*) AS count FROM attribution_correction WHERE task_id = ?')
+    .get(taskId)?.count
+  const beforeFailure = [auditRows(), corrections()]
+  const inject = new DatabaseSync(database.path)
+  inject.exec(`
+    CREATE TRIGGER fail_attribution_correction BEFORE DELETE ON execution_segment_goal
+      BEGIN SELECT RAISE(ABORT, 'TEST_CORRECTION_FAILURE'); END;
+  `)
+  let errorStatus: ReturnType<typeof channelError>
+  try {
+    errorStatus = channelError(await send('POST', reviewPath + '/confirm'))
+  } finally {
+    inject.exec('DROP TRIGGER fail_attribution_correction')
+    inject.close()
+  }
+  const rollback = {
+    error: errorStatus,
+    writesUnchanged: JSON.stringify([auditRows(), corrections()]) === JSON.stringify(beforeFailure),
+    materialized: segmentGoals(db, planned.segmentId),
+    pending: (await read<TaskAttributionProposal>('GET', reviewPath)).status,
+  }
+  const secondResult = await send('POST', reviewPath + '/confirm')
+  const afterSecond = segmentGoals(db, planned.segmentId)
+  const removal = { ...scope, fromGoalId: c, toGoalId: null }
+  const removalPreview = await read<AttributionCorrectionPreview>('POST', path + '/preview', removal)
+  const removed = await read<AppliedAttributionCorrection>('POST', path, { ...removal, previewBasis: removalPreview.previewBasis })
+  const subsequent = await backfill('更正后补录', '11:00', '11:05')
+  const history = await read<TaskDetail>('GET', taskPath)
+  const projectPreview = (p: AttributionCorrectionPreview) => ({
+    range: [p.dateFrom, p.dateTo], from: p.fromGoal.name, to: p.toGoal?.name ?? null,
+    count: [p.segmentCount, p.dayCount, p.totalSeconds],
+    deltas: p.deltas.map((row) => [row.goal.name, row.month, row.deltaSeconds, row.alreadyCounted]),
+    total: p.globalTotalUnchanged, backfill: p.futureBackfillApplies,
+  })
+  const observation = {
+    channels, proposal: [proposed.status, proposed.body.code, proposed.body.data.pendingChange.changeType],
+    preview: projectPreview(preview), latestPreview: projectPreview(nowPreview),
+    stale: [channelError(webStale), pendingStale.status, pendingStale.body.data.status],
+    correction: [correction.outcome, correction.correction.fromGoal.name, correction.correction.toGoal?.name],
+    afterFirst, afterSecond, rollback,
+    review: [secondProposal.status, secondResult.status, secondResult.body.data.status,
+      projectPreview(pendingInTask.pendingChanges[0].taskAttributionCorrection)],
+    removal: [removed.outcome, removed.correction.toGoal, projectPreview(removalPreview)],
+    finalGoals: [planned, added, subsequent].map(segment => segmentGoals(db, segment.segmentId)),
+    investment: history.investment.ownActualSeconds,
+    frozenUnchanged: JSON.stringify(await published()) === JSON.stringify(frozen),
+    segmentUnchanged: history.recentExecutionDays[0].entries.flatMap(entry => entry.segments)
+      .find((segment: Segment) => segment.segmentId === planned.segmentId)?.version === planned.version,
+  }
+  expect(JSON.stringify(observation, null, 2) + '\n').toMatchSnapshot('task-attribution-correction.json')
+})
+
+test('任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围', async ({ page, service }, info) => {
+  await service.setClock('2026-11-16T14:00:00Z')
+  const { taskId, study: activityTagId, fromGoalId, toGoalId } = await taskDetailFixture(page, service)
+  await service.setClock('2026-11-17T13:20:00Z')
+  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  if (!csrf) throw new Error('浏览器未取得 CSRF Cookie')
+  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  async function write<T>(path: string, data: object, headers: Record<string, string> = web): Promise<T> {
+    const result = await page.request.post(service.url + '/api' + path,
+      { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data })
+    if (!result.ok()) throw new Error('画板操作失败：' + await result.text())
+    return (await result.json()).data
+  }
+  const dateFrom = '2026-11-12'
+  const dateTo = '2026-11-16'
+  const taskPath = '/tasks/' + taskId
+  const scope = { baseVersion: 0, dateFrom, dateTo, fromGoalId, toGoalId }
+  await write<{ pendingChange: TaskAttributionProposal }>(taskPath + '/attribution-corrections', {
+    ...scope, aiNote: '这几天刷的是事务与锁的题，属于 Java 后端面试准备，不应计入数据库专项。',
+  }, mcp)
+  await page.goto(service.url + taskPath)
+  const pending = page.getByRole('region', { name: '待确认变更' })
+  await pending.waitFor()
+  const pendingText = await pending.locator('.task-correction-review').innerText()
+  const formal = []
+  async function compare(variant: string, width: number) {
+    await page.evaluate(async () => { await document.fonts.ready })
+    const folder = width === 1440 ? 'formal' : 'narrow-formal'
+    const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+      + '/task-detail_变体_' + variant + '.png', import.meta.url)
+    const comparison = await variantEvidence(info, variant + '-' + width,
+      await page.screenshot({ animations: 'disabled' }), await readFile(path), { top: 56 })
+    formal.push({ variant, width, withinTolerance: comparison.differingPixels <= 7_000 })
+  }
+  await compare('待确认变更_历史归属更正', 1440)
+  const late = await write<import('../src/features/execution/types/execution').UnplannedActivityVO>(
+    '/days/' + dateTo + '/unplanned-activities', {
+      name: '锁机制面试', activityTagId, taskId, timeRange: range(dateTo, '12:00', '12:10'),
+    })
+  await pending.getByRole('button', { name: '确认执行', exact: true }).click()
+  const invalid = pending.getByRole('alert')
+  await invalid.waitFor()
+  const invalidText = await invalid.innerText()
+  await compare('待确认变更_确认后已失效', 1440)
+  await pending.getByRole('button', { name: '知道了', exact: true }).click()
+  await write('/unplanned-activities/' + late.unplannedActivityId + '/void', { baseVersion: 0 })
+  await page.reload()
+
+  await page.getByRole('button', { name: '更正历史归属', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '更正历史归属' })
+  await dialog.getByLabel('开始日期', { exact: true }).fill(dateFrom)
+  await dialog.getByLabel('结束日期', { exact: true }).fill(dateTo)
+  await dialog.getByRole('combobox', { name: '原目标', exact: true }).selectOption({ label: '数据库专项' })
+  const destination = dialog.getByRole('combobox', { name: '新目标', exact: true })
+  await destination.selectOption({ label: 'Java 后端' })
+  await destination.focus()
+  const impact = dialog.locator('.task-correction-impact')
+  await impact.waitFor()
+  const impacts = []
+  for (const [width, height] of [[1440, 900], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    impacts.push({
+      width, height, impact: await impact.innerText(),
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    })
+    await compare('更正历史归属', width)
+  }
+  await dialog.getByRole('button', { name: '确认更正', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const success = await page.getByText('已更正历史归属', { exact: true }).innerText()
+  expect(JSON.stringify({ pendingText, invalidText, impacts, success }, null, 2) + '\n')
+    .toMatchSnapshot('task-attribution-correction-browser.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('task-attribution-correction-formal.json')
+  }
 })

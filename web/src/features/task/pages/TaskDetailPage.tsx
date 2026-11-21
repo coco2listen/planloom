@@ -12,6 +12,8 @@ import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import { transitionTask, useTaskDetail } from '../api/tasks';
+import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
+import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
   notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
@@ -125,6 +127,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
     {message != null && <Feedback error={message} />}
     <div className="task-detail-grid">
       <div className="task-detail-main">
+        <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} />
         {task.status === 'PAUSED' && <p className="task-detail-state">任务已暂停。本任务及其子任务不参与排程，已有计划项与执行记录保留。</p>}
         {task.status === 'CANCELLED' && <p className="task-detail-state">任务已取消。依赖本任务的后续任务将显示「依赖已取消」。</p>}
         <section className="panel task-detail-section">
@@ -175,7 +178,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             <small>进度为单次自评。100% 后仍须确认完成。</small>
           </div>}
         </section>
-        <TaskAttributions data={data} />
+        <TaskAttributions data={data} refresh={refresh} />
         <section className="panel task-detail-section">
           <h2>复习</h2>
           <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
@@ -204,7 +207,7 @@ function shortDate(value: string | null) {
   return `${Number(month)}月${Number(day)}日`;
 }
 
-function TaskAttributions({ data }: { data: TaskDetail }) {
+function TaskAttributions({ data, refresh }: { data: TaskDetail; refresh: () => Promise<unknown> }) {
   const { attributions, inheritedFromRoot, schedulability } = data;
   const schedulable = schedulability.result === 'SCHEDULABLE';
   const paths = attributions.filter(item => item.pathValid).length;
@@ -231,7 +234,10 @@ function TaskAttributions({ data }: { data: TaskDetail }) {
         : schedulability.result === 'REVIEW_SCHEDULABLE' ? '复习可排程'
           : `${schedulability.result === 'NOT_PARTICIPATING' ? '不参与排程' : '不可排程'}：${schedulability.reasons.map(reason => notSchedulableReasons[reason]).join('、')}`}
     </p>
-    {attributions.length > 0 && <small className="muted">历史投入按执行时段发生时的归属统计</small>}
+    {(attributions.length > 0 || data.started.started) && <div className="task-attribution-history">
+      {attributions.length > 0 && <small className="muted">历史投入按执行时段发生时的归属统计</small>}
+      <TaskAttributionCorrection data={data} onApplied={refresh} />
+    </div>}
   </section>;
 }
 

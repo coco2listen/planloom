@@ -1,3 +1,4 @@
+import type { TaskAttributionProposal } from './attribution-correction';
 import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionSegmentVO, ExecutionStatus, QuickFeedbackVO, UnplannedActivityVO } from '../../execution/types/execution';
@@ -157,4 +158,5 @@ export interface TaskDetail {
   recentExecutionDays: TaskExecutionDay[];
   executionDayCount: number;
   executionHistoryNextCursor: string | null;
+  pendingChanges: TaskAttributionProposal[];
 }

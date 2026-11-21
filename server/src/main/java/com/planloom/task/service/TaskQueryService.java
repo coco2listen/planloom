@@ -1,5 +1,6 @@
 package com.planloom.task.service;
 
+import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
@@ -30,9 +31,10 @@ public interface TaskQueryService {
      *
      * @param taskId 任务标识
      * @param mcp 是否为 MCP 渠道
+     * @param pendingChanges 同事务内读取的待确认变更
      * @return 任务详情
      */
-    public TaskDetailVO detail(long taskId, boolean mcp);
+    public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges);
 
     /**
      * 读取排序、草稿保存及发布需要的当前排程条件和真实依赖状态。

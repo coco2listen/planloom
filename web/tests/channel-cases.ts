@@ -65,6 +65,8 @@ export const channelCases = [
   ['changeGoalRoute', 'POST', '/api/goals/{goalId}/route-changes', 'mcp'],
   ['switchPhase', 'POST', '/api/goals/{goalId}/phase-switches', 'mcp'],
   ['updateMilestone', 'PATCH', '/api/milestones/{milestoneId}', 'mcp'],
+  ['previewTaskAttributionCorrection', 'POST', '/api/tasks/{taskId}/attribution-corrections/preview', 'web'],
+  ['correctTaskAttributionHistory', 'POST', '/api/tasks/{taskId}/attribution-corrections', 'shared'],
   ['listPendingChanges', 'GET', '/api/pending-changes', 'shared'],
   ['getPendingChange', 'GET', '/api/pending-changes/{pendingChangeId}', 'shared'],
   ['confirmPendingChange', 'POST', '/api/pending-changes/{pendingChangeId}/confirm', 'web'],
