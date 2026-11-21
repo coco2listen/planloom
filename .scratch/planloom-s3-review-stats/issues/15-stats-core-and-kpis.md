@@ -30,4 +30,4 @@ Blocked by: None (can start immediately)
 - **Verified** · [画板、规则、数据库和 API 对账](../../planloom-clarify/assets/api-coverage/s3-15-stats-core.md)。
 - **Verified** · `PLANLOOM_ENFORCE_FORMAL_VISUAL=1` 比对范围为标题、筛选栏、KPI、计时提示和主图（截图 y=56–699）。1440 × 900 差异 6,718 px，1366 × 768 差异 6,728 px。门槛每张 7,000 px，两个视口均通过。分类投入与趋势画板由 16 号覆盖。
 - 自主决定。沿用正式画板的组合图，并将统计结果交由 React 版本兼容的 Recharts 绘制。契约要求一个聚合响应，因此服务层同时提供分类投入及趋势字段，16 号接入对应 UI 并验跨桶、时区及趋势完整性。没有正式计划时保留缺失，筛选结果为零时保留 0。记录日均作为业务日期维度指标在周和月主图显示。统计 SQL 批量读取、按身份区分时段、按原始时长汇总，观测样本下沿用现有 SQLite 索引。设计、契约和既定规则均沿用。
-- JDK 25。先执行 Web `npm run build`，随后 `./mvnw package`，32 项后端测试通过。Spotless 与 p3c 通过。以 `PLANLOOM_TEST_JAR` 指向打包产物执行普通和严格视觉模式的 `stats-core.spec.ts`，各 3/3 通过。
+- JDK 25。先执行 Web `npm run build`，随后 `./mvnw package`，合入 18 号的集成提交后 35 项后端测试通过。Spotless 与 p3c 通过。以 `PLANLOOM_TEST_JAR` 指向打包产物执行普通和严格视觉模式的 `stats-core.spec.ts`，各 3/3 通过。
