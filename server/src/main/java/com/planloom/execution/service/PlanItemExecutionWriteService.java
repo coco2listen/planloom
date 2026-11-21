@@ -3,6 +3,7 @@ package com.planloom.execution.service;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
+import com.planloom.execution.model.dto.UpdateDispositionDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
@@ -25,6 +26,16 @@ public interface PlanItemExecutionWriteService {
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、提交字段无效、备注已作废或版本冲突时
      */
     public DayPlanItemVO updateNote(long id, String key, UpdatePlanItemExecutionDTO request);
+
+    /**
+     * 写入计划项处置意愿并使用 MCP 权限读回正式计划项。
+     *
+     * @param id 计划项标识
+     * @param key 幂等键
+     * @param request 执行层基准版本及拟写入值
+     * @return 写入后的当前正式计划项
+     */
+    public DayPlanItemVO updateDisposition(long id, String key, UpdateDispositionDTO request);
 
     /**
      * 修改计划项执行状态，可在同一事务停止该项绑定的计时，并读回完整的正式计划项。

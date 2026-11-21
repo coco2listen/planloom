@@ -13,16 +13,19 @@ export const executionStatusSchema = z.enum(['NOT_STARTED', 'IN_PROGRESS', 'COMP
 const baseVersion = z.int().min(0);
 const activityName = z.string().min(1).max(activityNameMax);
 const note = z.string().max(executionNoteMax);
-const disposition = z.object({
+export const dispositionSchema = z.object({
   kind: z.enum(['CONTINUE', 'DEFER', 'PAUSE', 'CANCEL']),
   notBeforeDate: z.iso.date().nullish(),
+}).refine(value => value.notBeforeDate == null || value.kind === 'DEFER', {
+  path: ['notBeforeDate'],
+  message: '不早于日期仅适用于延期',
 });
 const executionFields = {
   estimatedProgress: z.int().min(0).max(100).nullish(),
   executionPosition: z.string().max(2000).nullish(),
   issue: z.string().max(2000).nullish(),
   note: note.nullish(),
-  disposition: z.union([disposition, z.null()]).optional(),
+  disposition: z.union([dispositionSchema, z.null()]).optional(),
 };
 
 export const createUnplannedActivitySchema = z.object({

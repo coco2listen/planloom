@@ -121,7 +121,7 @@ class ExecutionContractTest {
         String single = measureActivities();
         String betaBody = activityInput("乙", tag, ",\"timeRange\":" + range("10:00", "10:30"));
         Reply beta = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "beta", betaBody);
-        assertThat(single + " -> " + measureActivities()).isEqualTo("1/2/1 -> 2/2/1");
+        assertThat(single + " -> " + measureActivities()).isEqualTo("1/3/1 -> 2/3/1");
         JsonNode betaData = beta.body().path("data");
         String betaId = betaData.path("unplannedActivityId").asString();
         String earlier = betaData.path(SEGMENTS).path(0).path("segmentId").asString();

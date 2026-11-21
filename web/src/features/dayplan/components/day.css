@@ -432,3 +432,95 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-review-requirements dd { margin: 0; font-size: var(--text-sm); line-height: var(--leading-sm); overflow-wrap: anywhere; }
 .day-review-requirements dd + dt { margin-top: 6px; }
 .day-review-due { color: var(--color-foreground-soft); font-size: var(--text-sm); line-height: var(--leading-sm); }
+
+.day-saved-conflict { flex-wrap: wrap; }
+.day-saved-conflict > span { display: inline-flex; align-items: center; gap: 4px; color: var(--color-warning); }
+.day-saved-conflict > span svg { color: inherit; }
+.day-feedback-open, .day-feedback-extra[open] .day-feedback-closed { display: none; }
+.day-feedback-extra[open] .day-feedback-open { display: inline; }
+.day-feedback-extra[open] > summary { margin-inline-start: 146px; }
+.day-feedback-extra .day-feedback-fields { margin-top: 8px; }
+.day-feedback-fields { display: grid; gap: 8px; }
+.day-feedback-value {
+  color: var(--color-foreground-soft);
+  min-height: 32px;
+  padding: 4px 9px 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.day-feedback-hint { color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.day-disposition-field > label { color: var(--color-foreground-soft); font-size: var(--text-sm); }
+.day-disposition-inputs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 32px; }
+.day-disposition-inputs > label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); }
+.day-disposition-select { position: relative; }
+.day-disposition-select select {
+  appearance: none;
+  width: 116px;
+  height: 32px;
+  padding: 4px 26px 4px 9px;
+  color: var(--color-foreground);
+  background: var(--color-card);
+}
+.day-selected-item[data-kind] .day-disposition-select select { width: 160px; }
+.day-disposition-select > svg { position: absolute; right: 10px; top: 9px; pointer-events: none; }
+.day-disposition-select[data-conflict=true] select {
+  border-color: var(--color-destructive);
+  opacity: 1;
+}
+.day-disposition-conflict {
+  min-width: 0;
+  margin: 0;
+  padding: 9px;
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--color-warning-dot);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-foreground-soft);
+}
+.day-disposition-conflict > p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+.day-disposition-conflict label {
+  min-height: 60px;
+  padding: 9px 13px 7px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+.day-disposition-conflict label:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+}
+.day-disposition-conflict label small {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.day-disposition-conflict input {
+  appearance: none;
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  margin: 3px 0 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+.day-disposition-conflict input:checked {
+  border-color: var(--color-primary);
+  background: radial-gradient(circle, var(--color-primary) 4px, var(--color-card) 5px);
+}
+.day-disposition-conflict button { justify-self: end; }
+@media (max-width: 420px) {
+  .day-feedback-extra[open] > summary { margin-inline-start: 0; }
+}

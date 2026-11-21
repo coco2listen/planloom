@@ -10,6 +10,7 @@ import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
 import com.planloom.execution.model.dto.StartUnplannedActivityTimerDTO;
 import com.planloom.execution.model.dto.StopTimerDTO;
 import com.planloom.execution.model.dto.UpdateExecutionSegmentDTO;
+import com.planloom.execution.model.dto.UpdateDispositionDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
@@ -114,6 +115,17 @@ public interface ExecutionService {
     public UnplannedActivityVO updateUnplannedActivity(long id, String key, UpdateUnplannedActivityDTO request);
 
     /**
+     * 使用活动版本修改关联任务的计划外活动处置意愿。
+     *
+     * @param id 活动标识
+     * @param key 幂等键
+     * @param request 活动基准版本及拟写入值
+     * @return 适用于 MCP 的修改后活动
+     * @throws com.planloom.common.exception.BusinessException 活动失效、未关联任务或版本冲突时
+     */
+    public UnplannedActivityVO updateUnplannedActivityDisposition(long id, String key, UpdateDispositionDTO request);
+
+    /**
      * 作废活动时一并作废有效时段，恢复时只检查并恢复随活动作废的时段。
      *
      * @param id 计划外活动标识
@@ -143,9 +155,21 @@ public interface ExecutionService {
      * @param id 计划项标识
      * @param key 客户端提交的幂等键
      * @param request 执行层基准版本和待修改的反馈字段
+     * @param now 本次请求的业务时刻
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、提交字段无效、备注已作废或版本冲突时
      */
-    public void updatePlanItemExecution(long id, String key, UpdatePlanItemExecutionDTO request);
+    public void updatePlanItemExecution(long id, String key, UpdatePlanItemExecutionDTO request, Instant now);
+
+    /**
+     * 使用计划项执行层版本修改处置意愿。
+     *
+     * @param id 计划项标识
+     * @param key 幂等键
+     * @param request 执行层基准版本及拟写入值
+     * @param now 本次请求的业务时刻
+     * @throws com.planloom.common.exception.BusinessException 计划项不在当前计划、日期未开放、字段不适用或版本冲突时
+     */
+    public void updatePlanItemDisposition(long id, String key, UpdateDispositionDTO request, Instant now);
 
     /**
      * 修改计划项执行状态，可在同一事务停止该项绑定的计时。

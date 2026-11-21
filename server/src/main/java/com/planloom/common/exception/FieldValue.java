@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.planloom.common.model.enums.TimeRange;
+import com.planloom.execution.model.vo.DispositionVO;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -30,6 +31,7 @@ public final class FieldValue {
     private OffsetDateTime instant;
     private String enumValue;
     private TimeRange timeRange;
+    private DispositionVO disposition;
     private PreviewRefVO reference;
     private List<SlotValue> slots;
     private List<DependencyValue> dependencies;
@@ -79,6 +81,16 @@ public final class FieldValue {
     public static FieldValue timeRange(TimeRange timeRange) {
         FieldValue value = new FieldValue(FieldValueType.TIME_RANGE);
         value.timeRange = timeRange;
+        return value;
+    }
+
+    /**
+     * @param disposition 按执行承载记录返回的处置意愿
+     * @return 类型化的处置意愿字段值
+     */
+    public static FieldValue disposition(DispositionVO disposition) {
+        FieldValue value = new FieldValue(FieldValueType.DISPOSITION);
+        value.disposition = disposition;
         return value;
     }
 

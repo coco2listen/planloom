@@ -2,9 +2,10 @@ import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetai
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import * as api from '../api/execution';
+import { DispositionField } from './DispositionField';
 import {
   activityNameMax, createPlanItemSegmentSchema, createQuickFeedbackSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
   executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
@@ -212,6 +213,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
   const [completion, setCompletion] = useState<TaskCompletionAction>();
+  const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
   const canAddSegment = actions.includes('ADD_SEGMENT');
   const canEditFeedback = actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'));
@@ -359,13 +361,24 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     else run(form);
   }
 
-  const feedback = <>
+  const canEditDisposition = item ? actions.includes('EDIT_EXECUTION') : actions.includes('EDIT_DISPOSITION');
+  const feedback = <div className="day-feedback-fields">
     <div className="day-detail-field"><span>执行位置</span>
-      <span>{execution.executionPosition || '未填写'}</span></div>
-    <div className="day-detail-field"><span>问题</span><span>{execution.issue || '未填写'}</span></div>
-    {canEditFeedback && <button type="button" className="day-link day-detail-indented"
+      <span className="day-feedback-value">{execution.executionPosition || '未填写'}</span></div>
+    <div className="day-detail-field"><span>问题</span>
+      <span className="day-feedback-value">{execution.issue || '未填写'}</span></div>
+    {activity && !task ? <div className="day-detail-field"><span>处置意愿</span>
+      <span className="day-feedback-hint">关联任务后才能记录处置意愿</span></div>
+      : <DispositionField value={execution.disposition} version={version} zone={zone} run={run}
+        disabled={commandsDisabled || !canEditDisposition} onConflict={setDispositionPending}
+        update={(baseVersion, disposition, headers) => {
+          const payload = { baseVersion, disposition };
+          return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), headers)
+            : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), headers);
+        }} />}
+    {canEditFeedback && !dispositionPending && <button type="button" className="day-link day-detail-indented"
       disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
-  </>;
+  </div>;
 
   return <section className="panel day-selected-item" data-kind={item?.kind}>
     {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
@@ -374,7 +387,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <h2 className={isVoid ? 'day-voided' : undefined}>{taskTitle ?? (item?.task
           ? <Link to="/tasks/$taskId" params={{ taskId: item.task.taskId }} className="day-task-link">{ownerName}</Link>
           : ownerName)}</h2>
-        {saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+        {dispositionPending ? <span className="day-panel-note day-saved day-saved-conflict" role="status">
+          <CircleCheck size={14} aria-hidden />其他修改已保存 · <span><TriangleAlert size={14} aria-hidden />处置意愿待解决</span>
+        </span> : saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
@@ -476,7 +491,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <h3>执行反馈</h3>
       {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
       {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
-        <summary>位置、问题与处置意愿 <ChevronDown size={16} aria-hidden /></summary>
+        <summary><span className="day-feedback-closed">位置、问题与处置意愿</span>
+          <span className="day-feedback-open">收起反馈详情</span><ChevronDown size={16} aria-hidden /></summary>
         {feedback}
       </details>}
       {activity && feedback}

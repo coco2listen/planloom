@@ -25,6 +25,7 @@ public record UnplannedActivityVO(
     @NotNull List<UnplannedActivityAction> allowedActions,
     @NotNull List<@Valid UnplannedActivityBlockedActionVO> blockedActions,
     @NotNull @Valid LocalDate businessDate,
+    @Valid DispositionVO disposition,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
     @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
     @JsonInclude(JsonInclude.Include.ALWAYS) String issue,

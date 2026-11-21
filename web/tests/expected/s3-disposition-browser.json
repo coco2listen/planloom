@@ -1,0 +1,22 @@
+{
+  "choices": [
+    "保留当前值：延期",
+    "使用你的修改：暂停"
+  ],
+  "source": "11月16日 14:12 · AI 经 MCP",
+  "saved": {
+    "kind": "PAUSE",
+    "notBeforeDate": null
+  },
+  "hint": "关联任务后才能记录处置意愿",
+  "layout": [
+    {
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "width": 1366,
+      "overflow": 0
+    }
+  ]
+}

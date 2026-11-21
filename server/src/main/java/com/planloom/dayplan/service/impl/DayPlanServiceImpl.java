@@ -296,6 +296,11 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanItemVO item(long id) {
+        return item(id, false, clock.instant());
+    }
+
+    @Override
+    public DayPlanItemVO item(long id, boolean mcp, Instant now) {
         DayPlan plan = itemPlan(id);
         List<Item> items = currentItems(plan);
         Item item = requirePlanItem(items, id);
@@ -303,7 +308,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
         Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
-        BusinessDayVO day = days.businessDay(date);
+        BusinessDayVO day = days.businessDay(date, now);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         return planItem(
             plan,
@@ -314,7 +319,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
             taskFacts,
             reviewView(item, formalReviews(items, planning)),
-            false);
+            mcp);
     }
 
     @Override
@@ -1364,6 +1369,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         if (state.issue() != null) {
             facts.add(ExecutionFact.ISSUE);
+        }
+        if (state.disposition() != null) {
+            facts.add(ExecutionFact.DISPOSITION);
         }
         return facts;
     }
