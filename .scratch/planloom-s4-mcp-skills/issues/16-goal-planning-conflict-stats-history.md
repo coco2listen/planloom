@@ -53,3 +53,5 @@ Blocked by: 15, 12, 09
 | 19 规则原文纯查询 | Verified | 已核对种子中无此规则且答复未找到，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
 
 负向 13–19 以真实 Codex 0.169.0 原生 rollout 加三项正对照核验，业务答复和调用保持原逐项快照。实际投影 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。[原生会话期望](../../../local/evals/expected/skill-rollout.snap) · [原生会话核验方法](../../../local/evals/scenarios/skill-rollout.md)
+
+最终集成 JAR 复验中，统计答复将零投入与零时段放在同一单元格，变更答复可在分别的记录中说明 MCP 提议与 Web 生效。投影按实际时刻、渠道、提议关系与数值核对，保持原快照。Skill 明确不完整周期与完整周期对比的统计口径。两例真实复验及原始答案回放均通过。证据 `/private/tmp/planloom-s4-answer-runtime/evals/goal-planning-xBgUWW/`。

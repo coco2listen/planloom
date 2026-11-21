@@ -1,31 +1,18 @@
-import { cp, mkdir, mkdtemp, readFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { mkdir, mkdtemp } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
-import { buildWorld } from './world.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const scenario = 'MCP-directed-task-tools'
 const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
 const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
 await mkdir(output, { mode: 0o700, recursive: true })
 const evidence = await mkdtemp(join(output, scenario + '-'))
 console.log('评估证据 ' + evidence)
 
-const { template } = await buildWorld({
-  definition: join(evals, 'seeds/full-world.yaml'),
-  reference: join(evals, 'expected/full-world.snap'),
-  jar, cache, log: join(evidence, 'seed.log'),
-})
-const stableIds = new Map<string, string>(JSON.parse(await readFile(join(dirname(template), 'ids.json'), 'utf8')))
-const byName = new Map([...stableIds].map(([id, name]) => [name, id]))
-const shared = byName.get('task.shared')!
-const math = byName.get('goal.math')!
-const english = byName.get('goal.english')!
-const tag = byName.get('activity.study')!
 const date = '2026-03-17'
 
 type Task = {
@@ -79,10 +66,27 @@ await isolatedRoot(async root => {
   const service = new IsolatedInstance(root, join(evidence, 'server.log'))
   const working = join(root, 'conversation')
   await mkdir(working, { mode: 0o700 })
-  await service.prepare(anchorTime, true)
-  await cp(template, join(service.workspace, 'planloom.db'))
+  await service.prepare(setupTime)
   try {
     await service.start(jar)
+    await service.initialize()
+    const { items: tags } = await service.data<{ items: { builtinCode: string; activityTagId: string }[] }>('/api/activity-tags')
+    const tag = tags.find(row => row.builtinCode === 'STUDY')?.activityTagId
+    if (!tag) throw new Error('隔离实例没有默认学习标签')
+    async function createGoal(name: string) {
+      const { goal } = await service.data<{ goal: { goal: { goalId: string } } }>('/api/goals', {
+        method: 'POST', channel: 'MCP', body: { name },
+      })
+      return goal.goal.goalId
+    }
+    const math = await createGoal('考研数学')
+    const english = await createGoal('英语六级')
+    const { taskId: shared } = await service.data<{ taskId: string }>('/api/tasks', {
+      method: 'POST', channel: 'MCP', body: { name: '英语长难句', activityTagId: tag,
+        attributions: [{ goalId: math }, { goalId: english }] },
+    })
+    const stableIds = new Map([[math, 'goal.math'], [english, 'goal.english'], [shared, 'task.shared'], [tag, 'activity.study']])
+    await service.setClock(anchorTime)
     await service.data('/api/days/' + date + '/unplanned-activities', {
       method: 'POST',
       body: { name: '长难句归属核对', activityTagId: tag, taskId: shared,

@@ -18,7 +18,9 @@ Blocked by: 06, 07, 08, 13
 - 用户故事 3、10、11、12。验收清单 J24（流程）。
 - [S4 spec](../spec.md) 实现决策「Goal Planning」、测试表「实际规划与触发边界」 · [Goal Planning](../../../skills/goal-planning/SKILL.md) · [Skill 草稿与评估用例](../../planloom-clarify/issues/21-skill-drafts.md)。
 
-## 实施与验证（2026-11-21）
+## Comments
+
+### 自主决定与验收（2026-11-21）
 
 - 保留 `evals.json` 中的自然提示原文。用例 1 已包含明确的保存授权。另加 `GP-clarify-unsaved`，验证在成果尚未确定时接续「考研数学」，读取已有目标、阶段、适用规则和决策，复述「先核对错因，再增加套卷」，提出下一步问题，写入轨迹为空。
 - 首次 `GP-create-nested-goal` 除了创建整组，还把执行确认另存为一条决策，并将里程碑的验收条件复制为任务完成标准。调整 Skill 文案后，整组保存只使用用户确认的字段，另外保存独立决策需要明确授权。最终 JSONL 记录成功预检、读取已有目标与规则，以及一次 `APPLIED` 的 `create_goal`。Web API 读回一个目标、两个未开始阶段、一个里程碑和一项待办，核对前驱、阶段归属、任务归属和验收条件，任务完成标准为空。变更历史只有源自 MCP 的 `CREATE_GOAL`。[Goal Planning](../../../skills/goal-planning/SKILL.md)

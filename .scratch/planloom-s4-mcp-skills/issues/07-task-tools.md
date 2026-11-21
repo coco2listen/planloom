@@ -28,3 +28,5 @@ Codex 可以通过 MCP 列出任务并读取详情（含近期执行聚合），
 - 定向验收复用 `full-world` 模板的副本，通过正式 Web API 为共享任务记录一次 720 秒的计划外活动，再由隔离 Codex CLI 0.169.0 通过 stdio 调用全部 10 个工具。切换任务状态时使用前一次写入的版本。正式 API 读回保存的任务属性、当前归属和历史提议。历史更正涵盖 2026-03-17，原目标为考研数学，新目标为英语六级。第二次独立提议返回 HTTP 409 `PENDING_CHANGE_EXISTS` 和原待确认变更 ID。
 - [定向 Expect Test](../../../local/evals/tasks.ts) 与[已审阅快照](../../../local/evals/expected/MCP-directed-task-tools.snap)记录真实调用及读回。运行 `npm run build -w @planloom/local` 后，使用 Java 25 和真实服务 JAR 执行 `node local/evals/tasks.ts`。旧 MCP 注册的对照运行没有发出任何任务调用。
 - 审阅实际 `tools/list` 的 10 个新增输入 schema，确认未暴露 `previewBasis`、幂等键、任务完成或其他 Web 专属工具。运行 `npm run test -w @planloom/local` 共通过 9 项测试。全局 `tools/list` 快照由 S4 集成分支统一更新。
+
+- 自主决定在最终集成版的隔离空白空间经 API 重建两个目标、共享任务和一段 720 秒投入。完整世界已增加 3 月 17 日的取证时段，避免与本票的独立归属场景重叠。10 个工具和重复更正拒绝均通过原快照。实际证据 `/private/tmp/planloom-s4-final.dxnXuk/evals/MCP-directed-task-tools-0ssQfK/`。

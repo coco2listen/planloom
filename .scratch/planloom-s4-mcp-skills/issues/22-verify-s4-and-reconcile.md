@@ -37,7 +37,7 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 
 
 ### 自主决定与阶段证据
 
-- 真实安装主链通过 [安装联验快照](../../../local/evals/expected/installed-journey.snap)。用隔离关闭的 `codex exec` 探针确认该入口拒绝需要审批的写入，保留拒绝原始轨迹。正式联验改用同一个本机 Codex 0.169.0 的交互协议 `app-server`，将普通 `on-request` 审批保留，并逐项响应真实 MCP 审批请求。只批准本例明确授权的 `update_goal` 和 `replace_draft` 各一次。读回既有目标的新说明与原阶段 ID。两份实际轨迹均成功读取安装后的 Skill 文件，配置字节保持一致。Web API 读回 3 月 19 日 09:00–09:50 的首份草稿及安排理由。Chromium 从日计划点击「审阅草稿」，实际打开草稿、读到「整理目录」与发布确认入口。原始证据 `local/evals/.runs/installed-journey-D0zijH/`。
+- 真实安装主链通过 [安装联验快照](../../../local/evals/expected/installed-journey.snap)。用隔离关闭的 `codex exec` 探针确认该入口拒绝需要审批的写入，保留拒绝原始轨迹。正式联验改用同一个本机 Codex 0.169.0 的交互协议 `app-server`，将普通 `on-request` 审批保留，并逐项响应真实 MCP 审批请求。只批准本例明确授权的 `update_goal` 和 `replace_draft` 各一次。读回既有目标的新说明与原阶段 ID。两份实际轨迹均成功读取安装后的 Skill 文件，配置字节保持一致。Web API 读回 3 月 19 日 09:00–09:50 的首份草稿及安排理由。Chromium 从日计划点击「审阅草稿」，实际打开草稿、读到「整理目录」与发布确认入口。原始证据 `/private/tmp/planloom-s4-final.dxnXuk/evals/installed-journey-Fq3Ale/`。
 - 契约移出时实际执行的四个编译和测试入口及全量严格失败，见 [S4 验收对账](../verification.md)。
 
 

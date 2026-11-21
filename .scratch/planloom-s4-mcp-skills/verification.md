@@ -32,11 +32,12 @@
 
 | 验证 | 结果 | 证据 |
 | --- | --- | --- |
-| 隔离安装主链 | Verified | 官方安装命令安装两主 Skill 与 MCP。真实 Codex 收到两次正常审批并逐项批准，Goal Planning 接续既有目标，Plan Tomorrow 保存首稿。Web API 读回同一规划空间，Chromium 打开草稿审核页，配置保留。见 [安装主链投影](../../local/evals/expected/installed-journey.snap) 及 `local/evals/.runs/installed-journey-D0zijH/`。 |
-| 契约独立性 | Verified | 将 `docs/contracts/openapi.yaml` 移出后，Web build、Vitest、local build 与 tests、Java 25 `./mvnw verify` 均通过，随后恢复契约。最终日志为 `/private/tmp/planloom-s4-final.dxnXuk/{web-build,web-test,local,mvn}.log`。local 14 项、Web 1 项、后端 36 项通过，Spotless 与 PMD 目标均返回成功。 |
+| 隔离安装主链 | Verified | 官方安装命令安装两主 Skill 与 MCP。真实 Codex 收到两次正常审批并逐项批准，Goal Planning 接续既有目标，Plan Tomorrow 保存首稿。Web API 读回同一规划空间，Chromium 打开草稿审核页，配置保留。见 [安装主链投影](../../local/evals/expected/installed-journey.snap) 及 `/private/tmp/planloom-s4-final.dxnXuk/evals/installed-journey-Fq3Ale/`。 |
+| 契约独立性 | Verified | 将 `docs/contracts/openapi.yaml` 移出后，Web build、Vitest、local build 与 tests、Java 25 `./mvnw clean verify` 均通过，随后恢复契约。最终日志为 `/private/tmp/planloom-s4-final.dxnXuk/{web-build,web-test,local,mvn-clean}.log`。local 14 项、Web 1 项、后端 36 项通过，Spotless 与 PMD 目标均返回成功。 |
 | 51 个 MCP 定向成功 | Verified | [51 项操作逐一对账](assets/mcp-directed-coverage.md)。实际输入 schema 见 [工具清单](../../local/src/tools-list.snap)，发现见 [Codex 快照](../../local/evals/expected/MCP-discovery.snap)。 |
 | MCP 适配异常 | Verified | 01、04、10。参数类型、多余字段、401、停服、业务拒绝、草稿与字段版本冲突、响应丢失和持续待核实。 |
 | 10 个只读问答 | Verified | 09，`MCP-qa-01..10.snap`。逐例核查真实 JSONL 最终答复。 |
+| Playwright 常规全量 | Verified | 136 项通过。日志 `/private/tmp/planloom-s4-final.dxnXuk/playwright-ordinary.log`。 |
 | Playwright 全量严格门禁 | Failed | `PLANLOOM_ENFORCE_FORMAL_VISUAL=1` 的最终集成结果 115 通过、21 失败，日志 `/private/tmp/planloom-s4-final.dxnXuk/playwright.log`。新增 AI 集成 4 项全部通过。相同 21 项在固定基线已失败（111 通过、21 失败），都是正式画板像素门禁。详见 [基线和集成失败清单](assets/strict-visual-gate.md)。 |
 
 ## S5 联验

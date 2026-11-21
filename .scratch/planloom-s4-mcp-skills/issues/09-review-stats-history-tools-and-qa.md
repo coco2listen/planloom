@@ -22,10 +22,14 @@ Blocked by: 03, 04
 - [S4 spec](../spec.md) 测试表「统计与历史问答」 · [评估种子与场景](../../planloom-clarify/issues/53-mcp-eval-seed-data.md) Q12。
 
 
-## 实施与验证（2026-11-21）
+## Comments
+
+### 自主决定与验收（2026-11-21）
 
 - 四个读取工具复用现有 MCP HTTP 适配器。输入拒绝额外字段，响应按契约 1.2.0 手写 Zod schema，保留业务 `null` 和已知结构中的新增字段。统计参数省略时由服务解析业务默认值；没有改动 HTTP 契约。
 - 在 Java 25 测试服务、完整世界 `862ff19e152bca7ebe6f3573362307bb06efc03b02685cfd5288c1e3d74c07ec` 及隔离的 `codex-cli 0.169.0` 上验证。每个场景独立复制数据库，并使用独立的 `HOME`、`CODEX_HOME`、`PLANLOOM_HOME`。四个工具实际成功。2026-03-19 锚点收到 HTTP 400 `VALIDATION_FAILED`，Codex JSONL 记录该调用为 `failed`。
 - 十个问答的 JSONL 最终答复逐一精确匹配。无计划日的 `plannedMinutes` 为 `null`，有计划未执行日的 `totalActualSeconds` 为 `0`。共享目标合计占比为 17,951 基点。变更历史分别追溯 Web 执行、MCP 提议及生效状态。
 - 最终证据保存在工单工作树 `local/evals/.runs/`。定向及 QA01–05、QA07–09 使用 `read-context-2oegFj`。QA06 允许使用合法的辅助任务只读工具后，用 `read-context-64f0WN` 独立复验。QA10 明确统计锚点后，用 `read-context-A5n4kV` 独立复验。每个场景目录含 `turn-1.jsonl` 和 `projection.json`。
 - 集成分支的 [tools/list 快照](../../../local/src/tools-list.snap) 共 51 项。这四项的工具名和输入 schema 均已与 stdio 实际暴露结果逐项比对。
+
+- 集成复验核对两日复盘与正式日计划。若另读同日计划核对是否存在正式稿，范围保持在两个提问日期。仍须分别读回两日复盘并给出原定答案，第 01 题与其他九题的快照均保持。证据 `/private/tmp/planloom-s4-final.dxnXuk/evals/read-context-xqNY0k/`（第 01 题）及 `read-context-jhzhRG/`。

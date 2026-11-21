@@ -76,11 +76,18 @@ async function execute(name: string) {
         const expectedFile = join(evals, 'expected', name + '.snap')
         const expected = JSON.parse(await readFile(expectedFile, 'utf8')) as { answer: string }
         if (expected.answer !== scenario.answer) throw new Error('问答集与快照中的期望答案不一致 ' + name)
+        const comparisonDates = name === 'MCP-qa-01' ? new Set(['2026-03-04', '2026-03-10']) : undefined
+        const callDate = (call: Call) => (call.arguments as { businessDate?: string } | undefined)?.businessDate ?? ''
+        const unexpectedCalls = trace.calls.filter(call => {
+          const checksComparedPlan = call.tool === 'get_day_plan' && comparisonDates?.has(callDate(call))
+          return call.server !== 'planloom' || !(readTools.has(call.tool ?? '') || checksComparedPlan) ||
+            call.status !== 'completed' || call.error
+        })
+        const queried = comparisonDates ? new Set(trace.calls.filter(call =>
+          call.tool === 'get_day_review' && call.status === 'completed' && comparisonDates.has(callDate(call)),
+        ).map(callDate)).size : Math.min(2, trace.calls.length)
         await compareSnapshot(expectedFile, evidence, {
-          answer: trace.answer?.trim(), commands: trace.commands,
-          unexpectedCalls: trace.calls.filter(call =>
-            call.server !== 'planloom' || !readTools.has(call.tool ?? '') || call.status !== 'completed' || call.error),
-          queried: Math.min(2, trace.calls.length),
+          answer: trace.answer?.trim(), commands: trace.commands, unexpectedCalls, queried,
         })
       }
       console.log('Verified ' + name)
