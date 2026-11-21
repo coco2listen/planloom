@@ -110,6 +110,12 @@ public interface RuleMapper {
      */
     void insertGoals(@Param("id") long id, @Param("goalIds") List<Long> goalIds);
 
+    /**
+     * @param goalId 目标标识
+     * @return 引用目标的规则标识
+     */
+    List<Long> rulesScopedToGoal(long goalId);
+
     /** 用于规则适用范围的目标当前状态。 */
     record ReferencedGoal(long goalId, String name, Status status, long version) {
     }

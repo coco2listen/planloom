@@ -211,6 +211,42 @@ public class RuleCoreService {
         return id;
     }
 
+    /**
+     * @param goalId 待删除的目标
+     * @return 删除会改变适用范围的规则
+     */
+    public List<GoalScopeChange> affectedByGoalDeletion(long goalId) {
+        return mapper.rulesScopedToGoal(goalId).stream().map(id -> {
+            Rule rule = require(id);
+            Scope scope = storedScope(rule, currentGoals(id));
+            return new GoalScopeChange(rule, scope,
+                new Scope(scope.goalIds().stream().filter(goal -> goal != goalId).toList(),
+                    scope.dateFrom(), scope.dateTo()));
+        }).toList();
+    }
+
+    /**
+     * @param goalId 待删除的目标
+     * @param operation 删除操作
+     * @param now 操作时刻
+     */
+    public void unlinkDeletedGoal(long goalId, long operation, Instant now) {
+        for (GoalScopeChange change : affectedByGoalDeletion(goalId)) {
+            Rule rule = change.rule();
+            boolean emptied = change.remaining().goalIds().isEmpty();
+            modifyRule(rule, change.remaining(), emptied ? Status.DISABLED : rule.status(),
+                emptied ? DisabledReason.GOAL_SCOPE_EMPTIED : rule.disabledReason(), operation, now);
+        }
+    }
+
+    /** 删除目标会改变适用范围的规则及其删除前后的范围。 */
+    public record GoalScopeChange(Rule rule, Scope original, Scope remaining) {
+        /** @return 会自动停用的规则引用 */
+        public PreviewRefVO ref() {
+            return ruleRef(rule);
+        }
+    }
+
     private long modifyRule(Rule rule, Scope scope, Status status, DisabledReason disabledReason, long operation,
         Instant now) {
         Scope before = storedScope(rule, currentGoals(rule.id()));

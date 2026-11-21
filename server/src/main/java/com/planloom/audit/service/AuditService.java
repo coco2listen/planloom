@@ -163,6 +163,14 @@ public interface AuditService {
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
 
     /**
+     * @param operation 删除操作标识
+     * @param id 子任务标识
+     * @param parentId 删除时所属父任务
+     * @param now 操作时刻
+     */
+    public void recordTaskDeletion(long operation, long id, Long parentId, Instant now);
+
+    /**
      * 判断记录是否已永久删除。
      *
      * @param type 资源类型
