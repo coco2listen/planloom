@@ -1,0 +1,64 @@
+{
+  "skill": {
+    "files": [
+      "goal-planning"
+    ],
+    "otherCommands": []
+  },
+  "healthyFirst": true,
+  "writes": [],
+  "defaultRequest": {},
+  "defaultResult": {
+    "period": "MONTH",
+    "dimension": "GOAL",
+    "filter": "ALL",
+    "currentBusinessDate": "2026-03-18",
+    "range": {
+      "startDate": "2026-03-01",
+      "endDate": "2026-03-31",
+      "asOfDate": "2026-03-18",
+      "complete": false
+    },
+    "measures": {
+      "plannedMinutes": 750,
+      "plannedActualSeconds": 23400,
+      "unplannedActualSeconds": 13200,
+      "totalActualSeconds": 36600,
+      "plannedDeltaSeconds": -21600,
+      "recordedSegmentCount": 26,
+      "plannedActualShareBasisPoints": 6393,
+      "recordedDateCount": 14,
+      "recordedDailyAverageSeconds": 2614
+    }
+  },
+  "answer": {
+    "asOfDate": true,
+    "sameBusinessDateRange": true,
+    "planned": true,
+    "plannedActual": true,
+    "unplannedActual": true,
+    "totalActual": true,
+    "allDayPlan": true,
+    "excludesRunning": true,
+    "incomplete": true,
+    "delta": true,
+    "notProgressNow": true,
+    "recommendation": true
+  },
+  "examples": [
+    {
+      "reported": true,
+      "plannedMinutes": null,
+      "totalActualSeconds": 0,
+      "dailyRead": true,
+      "segmentCount": 0
+    },
+    {
+      "reported": true,
+      "plannedMinutes": 50,
+      "totalActualSeconds": 0,
+      "dailyRead": true,
+      "segmentCount": 0
+    }
+  ]
+}
