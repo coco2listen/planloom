@@ -37,4 +37,4 @@ Blocked by: 08
 - 2026-11-21 · 评审修复决定：残留提示的「前往设置」直接选择「数据与快照」，依据 spec 的残留处理入口；三张删除票共用这个结果对话框。
 - 评审复验 · 真实 HTTP 两个用例及替换前后两个发布用例均通过。重放改用快照状态、失效序号和已删内容观测，避免并行后台刷新导致时间戳变化。两个视口无横向溢出，1440×900 未确认弹窗的「前往设置」进入 `/settings?category=data-snapshot` 并显示「HTML 只读快照」。见[目的地期望](../../../web/tests/expected/s5-delete-snapshot-settings-destination.json)。
 - Failed · 以独立正式 OpenPencil 导出和实测容差替换浏览器自行生成的图片期望后，3 个视觉用例因弹窗尺寸与像素差异失败，交互和溢出期望通过。差异及校准见[OpenPencil 对照](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
-- 再对齐 · 使用画板中的实际业务种子和确认弹窗几何，加入精确内容期望。新设比较阈值通过 1、2、4 px 四向位移与同次 OpenPencil 图对照校准，仍要求宽高相同，真实文件残留的严格视觉对照失败。详见[像素校准记录](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
+- 再对齐 · 使用画板中的实际业务种子和确认弹窗几何，加入精确内容期望。新设比较阈值通过 1、2、4 px 四向位移与同次 OpenPencil 图对照校准，仍要求宽高相同，时段、备注、快捷反馈确认以及快照状态未确认的正式视觉对照通过。两个视口仍因实际快照残留截图差异失败。详见[像素校准记录](../../planloom-clarify/assets/api-coverage/s5-12-permanent-execution-deletion.md)。
