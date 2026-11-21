@@ -1,5 +1,6 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.pendingchange.service.PendingChangeService;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.FieldValue;
@@ -91,6 +92,7 @@ public class TaskServiceImpl implements TaskService {
     private final TaskGoalPeriodMapper periods;
     private final TaskGraphService graph;
     private final TaskQueryService queries;
+    private final PendingChangeService pending;
     private final GoalAttributionService goals;
     private final ScheduleService schedule;
     private final AuditService audit;
@@ -178,8 +180,9 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public TaskDetailVO detail(long id, boolean mcp) {
-        return queries.detail(id, mcp);
+        return queries.detail(id, mcp, pending.forTask(id, mcp));
     }
 
     @Override

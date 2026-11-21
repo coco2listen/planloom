@@ -1,5 +1,7 @@
 package com.planloom.goal.service.impl;
 
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalAttributionMapper;
 import com.planloom.goal.mapper.GoalAttributionMapper.GoalRow;
 import com.planloom.goal.mapper.GoalAttributionMapper.MilestoneRow;
@@ -39,5 +41,23 @@ public class GoalAttributionServiceImpl implements GoalAttributionService {
         Map<Long, GoalRow> foundGoals = goals.isEmpty() ? Map.of() : mapper.goals(goals.toString()).stream()
             .collect(Collectors.toMap(GoalRow::id, Function.identity()));
         return new References(foundGoals, foundPhases, foundMilestones);
+    }
+
+    @Override
+    public Map<Long, PreviewRefVO> previewReferences(Set<Long> ids) {
+        Map<Long, PreviewRefVO> refs = references(ids, Set.of(), Set.of()).goals().values().stream()
+            .collect(Collectors.toMap(GoalRow::id,
+                row -> new PreviewRefVO(RefTargetType.GOAL, Long.toString(row.id()), row.name(), false)));
+        Set<Long> missing = new HashSet<>(ids);
+        missing.removeAll(refs.keySet());
+        if (!missing.isEmpty()) {
+            for (Long id : mapper.deletedGoals(missing.toString())) {
+                refs.put(id, new PreviewRefVO(RefTargetType.GOAL, id.toString(), null, true));
+            }
+        }
+        if (refs.size() != ids.size()) {
+            throw new IllegalStateException("未找到提议引用的目标或删除记录");
+        }
+        return refs;
     }
 }

@@ -137,6 +137,17 @@ public class PendingChangeService {
     }
 
     /**
+     * @param taskId 任务标识
+     * @param mcp 是否为 MCP 读取
+     * @return 任务的待确认提议
+     */
+    @Transactional(readOnly = true)
+    public List<PendingChangeVO> forTask(long taskId, boolean mcp) {
+        PendingChange change = mapper.pending(PendingChangeTargetType.TASK, taskId);
+        return change == null ? List.of() : List.of(view(change, mcp));
+    }
+
+    /**
      * 读取审核列表，游标只限制当前页，不影响总数。
      *
      * @param filter 组合过滤条件

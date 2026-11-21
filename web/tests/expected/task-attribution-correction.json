@@ -1,0 +1,189 @@
+{
+  "channels": [
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      400,
+      "VALIDATION_FAILED"
+    ],
+    [
+      400,
+      "VALIDATION_FAILED"
+    ]
+  ],
+  "proposal": [
+    202,
+    "PENDING_CHANGE_CREATED",
+    "TASK_ATTRIBUTION_CORRECTION"
+  ],
+  "preview": {
+    "range": [
+      "2026-11-19",
+      "2026-11-19"
+    ],
+    "from": "原目标 A",
+    "to": "目标 B",
+    "count": [
+      1,
+      1,
+      1200
+    ],
+    "deltas": [
+      [
+        "原目标 A",
+        "2026-11",
+        -1200,
+        false
+      ],
+      [
+        "目标 B",
+        "2026-11",
+        0,
+        true
+      ]
+    ],
+    "total": true,
+    "backfill": true
+  },
+  "latestPreview": {
+    "range": [
+      "2026-11-19",
+      "2026-11-19"
+    ],
+    "from": "原目标 A",
+    "to": "目标 B",
+    "count": [
+      2,
+      1,
+      1800
+    ],
+    "deltas": [
+      [
+        "原目标 A",
+        "2026-11",
+        -1800,
+        false
+      ],
+      [
+        "目标 B",
+        "2026-11",
+        0,
+        true
+      ]
+    ],
+    "total": true,
+    "backfill": true
+  },
+  "stale": [
+    [
+      409,
+      "PREVIEW_OUTDATED"
+    ],
+    200,
+    "INVALIDATED"
+  ],
+  "correction": [
+    "APPLIED",
+    "原目标 A",
+    "目标 B"
+  ],
+  "afterFirst": [
+    "保留目标 D",
+    "目标 B",
+    "目标 C"
+  ],
+  "afterSecond": [
+    "保留目标 D",
+    "目标 C"
+  ],
+  "rollback": {
+    "error": [
+      500,
+      "INTERNAL_ERROR"
+    ],
+    "writesUnchanged": true,
+    "materialized": [
+      "保留目标 D",
+      "目标 B",
+      "目标 C"
+    ],
+    "pending": "PENDING"
+  },
+  "review": [
+    202,
+    200,
+    "APPLIED",
+    {
+      "range": [
+        "2026-11-19",
+        "2026-11-19"
+      ],
+      "from": "目标 B",
+      "to": "目标 C",
+      "count": [
+        2,
+        1,
+        1800
+      ],
+      "deltas": [
+        [
+          "目标 B",
+          "2026-11",
+          -1800,
+          false
+        ],
+        [
+          "目标 C",
+          "2026-11",
+          0,
+          true
+        ]
+      ],
+      "total": true,
+      "backfill": true
+    }
+  ],
+  "removal": [
+    "APPLIED",
+    null,
+    {
+      "range": [
+        "2026-11-19",
+        "2026-11-19"
+      ],
+      "from": "目标 C",
+      "to": null,
+      "count": [
+        2,
+        1,
+        1800
+      ],
+      "deltas": [
+        [
+          "目标 C",
+          "2026-11",
+          -1800,
+          false
+        ]
+      ],
+      "total": true,
+      "backfill": true
+    }
+  ],
+  "finalGoals": [
+    [
+      "保留目标 D"
+    ],
+    [
+      "保留目标 D"
+    ],
+    [
+      "保留目标 D"
+    ]
+  ],
+  "investment": 2100,
+  "frozenUnchanged": true,
+  "segmentUnchanged": true
+}

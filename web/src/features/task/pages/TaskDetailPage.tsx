@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
-import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, Flag } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, FlagTriangleRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
@@ -12,6 +12,8 @@ import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import { transitionTask, useTaskDetail } from '../api/tasks';
+import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
+import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
@@ -113,14 +115,14 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             data-danger={action === 'CANCEL' || undefined} onClick={() => void transition(action)}>
             {submitting === action ? '提交中…' : taskTransitionLabels[action]}
           </button>)}
-        {task.allowedActions.includes('COMPLETE') && <button type="button" className="button-primary task-detail-action"
+        {task.allowedActions.includes('COMPLETE') && <button type="button" className="button-secondary task-detail-action"
           disabled={submitting !== undefined} onClick={() => openCompletion(false)}>确认任务完成</button>}
         {task.allowedActions.includes('UNDO_COMPLETION') && <button type="button" className="button task-detail-action"
           disabled={submitting !== undefined} onClick={() => openCompletion(true)}>撤销完成</button>}
         {task.allowedActions.includes('UNARCHIVE') && <button type="button" className="button task-detail-action"
           disabled={submitting !== undefined} onClick={() => void transition('UNARCHIVE')}>取消归档</button>}
         {(task.blockedActions.length > 0 || task.allowedActions.includes('ARCHIVE')) && <Popover>
-          <PopoverTrigger asChild><button type="button" className="button task-detail-more" aria-label="更多操作">
+          <PopoverTrigger asChild><button type="button" className="button-secondary task-detail-more" aria-label="更多操作">
             <Ellipsis size={16} aria-hidden="true" />
           </button></PopoverTrigger>
           <PopoverContent className="task-action-blockers" align="end">
@@ -140,18 +142,19 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           <span aria-hidden="true" style={{ background: tagColor(task.activityTag, true) }} />{task.activityTag.name}
         </span>}
         <span className="task-badge task-detail-priority" data-priority={task.priority}>优先级 {priorities[task.priority]}</span>
-        <span><CalendarDays size={15} aria-hidden="true" />期限 {task.dueDate ?? '未设置'}</span>
+        <span><CalendarDays size={16} aria-hidden="true" />期限 {task.dueDate ?? '未设置'}</span>
         <span className="muted">{task.completedBusinessDate ? `${shortDate(task.completedBusinessDate)} 确认完成` : started.started ? `已开始 · 首次执行 ${shortDate(started.firstExecutedDate)}` : '未开始'}</span>
       </div>
     </header>
     {message != null && <Feedback error={message} />}
     <div className="task-detail-grid">
       <div className="task-detail-main">
+        <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} />
         {task.archivedAt && <p className="task-detail-state">已归档：任务列表默认不显示，可以取消归档。</p>}
         {task.completedBusinessDate && <p className="task-detail-state">已于 {shortDate(task.completedBusinessDate)} 确认完成。完成标准与执行详情已锁定，修改需要先撤销完成确认。</p>}
         {task.status === 'PAUSED' && <p className="task-detail-state">任务已暂停。本任务及其子任务不参与排程，已有计划项与执行记录保留。</p>}
         {task.status === 'CANCELLED' && <p className="task-detail-state">任务已取消。依赖本任务的后续任务将显示「依赖已取消」。</p>}
-        <section className="panel task-detail-section">
+        <section className="panel task-detail-section task-execution-panel">
           <div className="task-section-heading">
             <h2>完成标准与执行详情</h2>
             <div><small className="muted">{task.lockedFields.includes('COMPLETION_CRITERIA') ? '已锁定' : '确认完成后锁定'}</small>
@@ -163,7 +166,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             <Fact label="范围" value={task.executionScope} />
           </dl>
           <details className="task-detail-collapse">
-            <summary>资料与执行步骤 <ChevronDown size={14} aria-hidden="true" /></summary>
+            <summary>资料与执行步骤 <ChevronDown size={16} aria-hidden="true" /></summary>
             <dl className="task-detail-facts">
               <Fact label="资料与出处" value={task.materials} />
               <Fact label="步骤" value={task.steps} />
@@ -171,7 +174,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           </details>
         </section>
         <TaskRelations data={data} />
-        <section className="panel task-detail-section">
+        <section className="panel task-detail-section task-history-panel">
           <div className="task-section-heading">
             <h2>执行历史 <small className="muted">{data.executionDayCount
               ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
@@ -186,7 +189,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
         </section>
       </div>
       <StickySidebar className="task-detail-sidebar" label="投入、目标归属及任务属性">
-        <section className="panel task-detail-section">
+        <section className="panel task-detail-section task-investment-panel">
           <h2>投入</h2>
           <dl className="task-detail-investment">
             <Fact label="预计耗时" value={data.investment.estimatedMinutes === null ? null : investment(data.investment.estimatedMinutes * 60)} />
@@ -199,12 +202,14 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             <small>进度为单次自评。100% 后仍须确认完成。</small>
           </div>}
         </section>
-        <TaskAttributions data={data} />
-        <section className="panel task-detail-section">
+        <TaskAttributions data={data} refresh={refresh} />
+        <section className="panel task-detail-section task-review-panel">
           <h2>复习</h2>
           <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
             + (data.review.locked ? '（已锁定）' : '')} /></dl>
-          {!data.review.locked && <small className="muted">设为「是」后，确认任务完成时开启复习序列。</small>}
+          {!data.review.locked && <small className="muted">{data.review.needsReview
+            ? '确认任务完成后开启复习序列，并锁定「需要复习」。'
+            : '设为「是」后，确认任务完成时开启复习序列。'}</small>}
           {data.review.sequences.map(sequence => <section className="task-review-sequence" key={sequence.reviewSequenceId}>
             <h3>复习序列 <span className="task-badge">{reviewStatuses[sequence.status]}</span></h3>
             <p className="muted">基准：{shortDate(sequence.baseBusinessDate)} 确认完成</p>
@@ -215,8 +220,8 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             </li>)}</ol>
           </section>)}
         </section>
-        <details className="panel task-detail-section task-detail-collapse">
-          <summary>任务属性与编辑 <ChevronDown size={14} aria-hidden="true" /></summary>
+        <details className="panel task-detail-section task-detail-collapse task-attributes-panel">
+          <summary>任务属性与编辑 <ChevronDown size={16} aria-hidden="true" /></summary>
           <TaskEditDialog task={task} section="attributes" refresh={refresh} />
           <dl className="task-detail-facts">
             <Fact label="名称" value={task.name} />
@@ -237,15 +242,15 @@ function shortDate(value: string | null) {
   return `${Number(month)}月${Number(day)}日`;
 }
 
-function TaskAttributions({ data }: { data: TaskDetail }) {
+function TaskAttributions({ data, refresh }: { data: TaskDetail; refresh: () => Promise<unknown> }) {
   const { attributions, inheritedFromRoot, schedulability } = data;
   const schedulable = schedulability.result === 'SCHEDULABLE';
   const paths = attributions.filter(item => item.pathValid).length;
-  return <section className="panel task-detail-section">
+  return <section className="panel task-detail-section task-attributions-panel">
     <h2>目标归属 {inheritedFromRoot && <small className="muted">继承根任务</small>}</h2>
     {attributions.length === 0 && <p>独立任务：不归属任何目标</p>}
     {attributions.length > 0 && <ul className="task-attribution-list">{attributions.map(item => <li key={item.goal.id}>
-      <Flag size={16} aria-hidden="true" />
+      <FlagTriangleRight size={16} aria-hidden="true" />
       <div><Link to="/goals/$goalId" params={{ goalId: item.goal.id }}>{item.goal.name}</Link>
         <small className="muted">
           {item.phase && `阶段：${item.phase.name}（${phaseStatuses[item.phaseStatus!]}）`}
@@ -259,12 +264,15 @@ function TaskAttributions({ data }: { data: TaskDetail }) {
       </span>
     </li>)}</ul>}
     <p className={'task-scheduling ' + (schedulable ? 'task-scheduling-valid' : 'task-detail-state')}>
-      {schedulable && <CircleCheck size={15} aria-hidden="true" />}
+      {schedulable && <CircleCheck size={16} aria-hidden="true" />}
       {schedulable ? (attributions.length ? `可排程：任务为待办，${paths} 条归属路径有效` : '可排程：独立任务，任务为待办')
         : schedulability.result === 'REVIEW_SCHEDULABLE' ? '复习可排程'
           : `${schedulability.result === 'NOT_PARTICIPATING' ? '不参与排程' : '不可排程'}：${schedulability.reasons.map(reason => notSchedulableReasons[reason]).join('、')}`}
     </p>
-    {attributions.length > 0 && <small className="muted">历史投入按执行时段发生时的归属统计</small>}
+    {(attributions.length > 0 || data.started.started) && <div className="task-attribution-history">
+      {attributions.length > 0 && <small className="muted">历史投入按执行时段发生时的归属统计</small>}
+      <TaskAttributionCorrection data={data} onApplied={refresh} />
+    </div>}
   </section>;
 }
 
@@ -286,7 +294,7 @@ function TaskHistoryDay({ day }: { day: TaskExecutionDay }) {
     .format(new Date(day.businessDate + 'T12:00:00Z'));
   return <div className="task-history-day">
     <div><strong><time dateTime={day.businessDate}>{monthDay(day.businessDate)}</time></strong><small className="muted">{weekday}</small></div>
-    <div>{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>
+    <div className="task-history-entries">{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>
     <Link to="/day/$date" params={{ date: day.businessDate }}>查看当日</Link>
   </div>;
 }
@@ -298,11 +306,11 @@ function TaskHistoryEntry({ entry }: { entry: TaskExecutionEntry }) {
   return <article className="task-history-entry">
     <div className="task-history-row">
       <strong>{range ? '计划项' : '计划外活动'}</strong>
-      {range ? <span>{localTime(range.startAt)}–{localTime(range.endAt)} · {displayDuration((Date.parse(range.endAt) - Date.parse(range.startAt)) / 1000)}</span>
+      {range ? <span className="task-history-time">{localTime(range.startAt)}–{localTime(range.endAt)} · {displayDuration((Date.parse(range.endAt) - Date.parse(range.startAt)) / 1000)}</span>
         : <span>{recorded.length === 1 ? recorded[0] + ' · ' : ''}{entry.title}</span>}
       {entry.executionStatus && <span className="task-history-status" data-status={entry.executionStatus}>{statusLabels[entry.executionStatus]}</span>}
       <span className="task-history-actual">实际 {displayDuration(entry.actualSeconds)}</span>
-      <span>估计进度 {entry.estimatedProgress == null ? '未填写' : entry.estimatedProgress + '%'}</span>
+      <span className="task-history-progress">估计进度 {entry.estimatedProgress == null ? '未填写' : entry.estimatedProgress + '%'}</span>
     </div>
     <dl className="task-history-row task-history-facts">
       {recorded.length > 0 && <Fact label="执行时段" value={recorded.join('、')} />}
@@ -324,7 +332,7 @@ function TaskRelations({ data }: { data: TaskDetail }) {
       <h3>父任务 <small className="muted">目标归属沿用根任务</small></h3>
       <ul><li>
         <Link to="/tasks/$taskId" params={{ taskId: parent.id }} className="task-parent-link">
-          <span>{parent.name}</span><ChevronRight size={15} aria-hidden="true" />
+          <span>{parent.name}</span><ChevronRight size={16} aria-hidden="true" />
         </Link>
       </li></ul>
     </section>}
@@ -366,7 +374,7 @@ function RelationRow({ row, summary, reason }: {
   return <li>
     <Link to="/tasks/$taskId" params={{ taskId: row.task.id }}>
       <StatusBadge status={row.status} /><span>{row.task.name}</span>
-      <span className="muted">{summary}</span><ChevronRight size={15} aria-hidden="true" />
+      <span className="muted">{summary}</span><ChevronRight size={16} aria-hidden="true" />
       {reason && <small className="muted">{reason}</small>}
     </Link>
   </li>;
