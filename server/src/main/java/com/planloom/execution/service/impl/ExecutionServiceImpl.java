@@ -26,6 +26,7 @@ import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.PlanItemExecutionMapper;
 import com.planloom.execution.mapper.QuickFeedbackMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
+import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
@@ -87,6 +88,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_TAG_UNAVAILABLE;
 import static com.planloom.common.exception.ProblemCode.DATE_NOT_OPEN;
@@ -485,21 +487,30 @@ public class ExecutionServiceImpl implements ExecutionService {
                 PlanItemExecution record = execution(id, now);
                 Change change = new Change("status", record.getStatus(), request.status());
                 checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), false, List.of(change));
-                ExecutionSegment active = running();
-                if (active != null && ObjectUtil.notEqual(active.getPlanItemId(), id)) {
-                    active = null;
-                }
                 if (request.status() == NOT_STARTED
                     && planSegments(id).stream().anyMatch(s -> s.getVoidedAt() == null)) {
                     throw new BusinessException(CONFLICT, EXECUTION_STATUS_INCONSISTENT, "已有有效的执行时段");
                 }
-                bindRunningTimer(active, request.stopRunningSegmentId(), TIMER_RUNNING);
-                if (active != null) {
-                    stop(active, now, operation, now);
-                }
+                stopPlanItemTimer(id, request.stopRunningSegmentId(), operation, now);
                 changeExecutionStatus(record, request.status(), operation, now);
                 return id;
             });
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, long operation, Instant now) {
+        CurrentItem item = currentItem(id);
+        ensureOpen(item.date(), days.currentDate(now));
+        if (item.kind() != PlanItemKind.TASK || item.taskId() == null) {
+            throw BusinessException.legacyUnprocessableContent(NOT_LINKED_TO_TASK, "该计划项不支持确认关联任务完成");
+        }
+        PlanItemExecution record = execution(id, now);
+        Change change = new Change("status", record.getStatus(), COMPLETED);
+        checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), true, List.of(change));
+        stopPlanItemTimer(id, request.stopRunningSegmentId(), operation, now);
+        changeExecutionStatus(record, COMPLETED, operation, now);
+        return item.taskId();
     }
 
     @Override
@@ -1004,6 +1015,17 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
+    private void stopPlanItemTimer(long id, String boundId, long operation, Instant now) {
+        ExecutionSegment active = running();
+        if (active != null && ObjectUtil.notEqual(active.getPlanItemId(), id)) {
+            active = null;
+        }
+        bindRunningTimer(active, boundId, TIMER_RUNNING);
+        if (active != null) {
+            stop(active, now, operation, now);
+        }
+    }
+
     /**
      * 按用户提交的计时标识确认是否仍可切换，避免停止期间由其他操作开启的计时。
      */
@@ -1156,6 +1178,9 @@ public class ExecutionServiceImpl implements ExecutionService {
             }
         }
         PlanTaskFacts linked = activity.getTaskId() == null ? null : linkedTasks.get(activity.getTaskId());
+        if (!voided && linked != null && linked.completable()) {
+            allowed.add(UnplannedActivityAction.COMPLETE_TASK);
+        }
         TaskRefVO task = linked == null ? null
             : new TaskRefVO(text(activity.getTaskId()), linked.name(), linked.goalPath());
         return new UnplannedActivityVO(tag, actualSeconds(records),

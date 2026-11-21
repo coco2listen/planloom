@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
-import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskDetail, type TaskTransition, type TaskView } from '../types/task';
+import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
 
 function option<T extends string>(value: unknown, options: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(options, value) ? value as T : undefined;
@@ -67,7 +67,7 @@ export const taskDetailKey = (taskId: string) => ['tasks', 'detail', taskId] as 
 export function useTaskDetail(taskId: string) {
   return useQuery({
     queryKey: taskDetailKey(taskId),
-    queryFn: ({ signal }) => request<TaskDetail>('/api/tasks/' + taskId, { signal }).then(result => result.data.data),
+    queryFn: ({ signal }) => readTaskDetail(taskId, signal),
     refetchInterval: 60_000,
   });
 }
@@ -95,8 +95,32 @@ export async function updateTaskDetails(taskId: string, input: TaskDetailsInput,
   })).data.data;
 }
 
-export async function transitionTask(taskId: string, action: TaskTransition, baseVersion: number, headers: HeadersInit) {
+export async function transitionTask(taskId: string, action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE', baseVersion: number, headers: HeadersInit) {
   return (await request<TaskView>('/api/tasks/' + taskId + '/' + action.toLowerCase(), {
     method: 'POST', json: { baseVersion }, headers,
   })).data.data;
+}
+
+export function readTaskDetail(taskId: string, signal?: AbortSignal) {
+  return request<TaskDetail>('/api/tasks/' + taskId, { signal }).then(result => result.data.data);
+}
+
+export function previewTaskCompletion(taskId: string, baseVersion: number, signal?: AbortSignal) {
+  return request<TaskCompletionPreview>(`/api/tasks/${taskId}/complete/preview`, {
+    method: 'POST', json: { baseVersion }, signal,
+  }).then(result => result.data.data);
+}
+
+export function previewTaskCompletionUndo(taskId: string, baseVersion: number, signal?: AbortSignal) {
+  return request<TaskCompletionUndoPreview>(`/api/tasks/${taskId}/undo-completion/preview`, {
+    method: 'POST', json: { baseVersion }, signal,
+  }).then(result => result.data.data);
+}
+
+export function completeTask(taskId: string, input: { baseVersion: number; previewBasis: string }, headers: HeadersInit) {
+  return request<TaskCompletionResult>(`/api/tasks/${taskId}/complete`, { method: 'POST', json: input, headers });
+}
+
+export function undoTaskCompletion(taskId: string, input: { baseVersion: number; previewBasis: string }, headers: HeadersInit) {
+  return request<TaskView>(`/api/tasks/${taskId}/undo-completion`, { method: 'POST', json: input, headers });
 }

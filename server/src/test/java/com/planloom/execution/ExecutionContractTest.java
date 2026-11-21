@@ -8,17 +8,23 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.SQLiteConnection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -39,6 +45,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * 通过 MockMvc 验证计时切换、计划外活动恢复及执行时段在夏令时重叠中的时间解析。
@@ -149,6 +157,162 @@ class ExecutionContractTest {
               "crossMidnight":[201,"2026-11-18",16200,200,17100,422,"START_OUTSIDE_BUSINESS_DATE","服务内部错误"]
             }
             """));
+    }
+
+    @Test
+    void completionAndRollbackKeepRepetitionAndExecutionInOneImmediateTransaction() throws Exception {
+        Files.writeString(home.resolve("test-clock.json"),
+            "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
+        initializeWorkspace("UTC");
+        String task = createReviewTask();
+        String item = publishTask(task.substring(task.lastIndexOf('/') + 1));
+        String completion = completionInput(task, "/complete", "{\"baseVersion\":1}", 1);
+        String execution = "/api/plan-items/" + item;
+        Reply started = send(post(execution + "/timer"), execution + "/timer", "start", ZERO);
+        String timer = started.body().path("data").path("segmentId").asString();
+        clock("12:30:00");
+        ObjectNode combo = json.createObjectNode().put("baseVersion", 1).put("taskBaseVersion", 1)
+            .put("stopRunningSegmentId", timer)
+            .put("taskPreviewBasis", json.readTree(completion).path("previewBasis").asString());
+
+        executeOnIsolatedDatabase("""
+            CREATE TRIGGER fail_sequence_open AFTER INSERT ON review_sequence
+            BEGIN SELECT RAISE(ABORT, 'TEST_SEQUENCE_ERROR'); END
+            """);
+        List<Object> open = completionWrite(task + "/complete", "open", completion);
+        Object directRollback = completionState(task);
+        List<Object> combined = completionWrite(execution + "/execution/complete-with-task", "combined",
+            json.writeValueAsString(combo));
+        Object combinedRollback = completionState(task);
+        executeOnIsolatedDatabase("DROP TRIGGER fail_sequence_open");
+
+        List<Object> success = completionWrite(execution + "/execution/complete-with-task", "combined",
+            json.writeValueAsString(combo));
+        Object completed = completionState(task);
+        String undo = completionInput(task, "/undo-completion", "{\"baseVersion\":2}", 2);
+        executeOnIsolatedDatabase("""
+            CREATE TRIGGER fail_sequence_void AFTER UPDATE OF status ON review_sequence
+            BEGIN SELECT RAISE(ABORT, 'TEST_SEQUENCE_ERROR'); END
+            """);
+        List<Object> voided = completionWrite(task + "/undo-completion", "undo", undo);
+        Object voidRollback = completionState(task);
+        executeOnIsolatedDatabase("DROP TRIGGER fail_sequence_void");
+        List<Object> undoSuccess = completionWrite(task + "/undo-completion", "undo", undo);
+
+        Object projection = List.of(open, directRollback, combined, combinedRollback, success, completed,
+            voided, voidRollback, undoSuccess, completionState(task));
+        assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree(
+            """
+                [
+                  [500, "INTERNAL_ERROR", 1, ["UPDATE/IMMEDIATE/false","INSERT/IMMEDIATE/false"]],
+                  ["TODO",1,[],"IN_PROGRESS",1,"RUNNING"],
+                  [500, "INTERNAL_ERROR", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","INSERT/IMMEDIATE/false"]],
+                  ["TODO",1,[],"IN_PROGRESS",1,"RUNNING"],
+                  [200, "SUCCESS", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","INSERT/IMMEDIATE/false"]],
+                  ["COMPLETED",2,["ACTIVE"],"COMPLETED",2,"ENDED"],
+                  [500, "INTERNAL_ERROR", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false"]],
+                  ["COMPLETED",2,["ACTIVE"],"COMPLETED",2,"ENDED"],
+                  [200, "SUCCESS", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false"]],
+                  ["TODO",3,["VOIDED"],"COMPLETED",2,"ENDED"]
+                ]
+                """));
+    }
+
+    private String createReviewTask() throws Exception {
+        String path = "/api/tasks/independent";
+        Reply created = send(post(path), path, "completion-task", "{\"name\":\"复习事务\"}");
+        String task = "/api/tasks/" + created.body().path("data").path("taskId").asString();
+        Reply edited = send(patch(task + "/details"), task + "/details", "needs-review",
+            "{\"baseVersion\":0,\"needsReview\":true}");
+        if (edited.status() != HttpStatus.OK.value()) {
+            throw new IllegalStateException("需要复习设置失败：" + edited.body());
+        }
+        return task;
+    }
+
+    private String publishTask(String taskId) throws Exception {
+        String tags = "/api/activity-tags";
+        String tag =
+            StreamSupport.stream(request(get(tags), tags).body().path("data").path("items").spliterator(), false)
+                .filter(row -> row.path("builtinCode").asString().equals("STUDY"))
+                .findFirst().orElseThrow().path("activityTagId").asString();
+        String setting = "/api/schedule/week-template";
+        String slots = IntStream.rangeClosed(1, 7)
+            .mapToObj(weekday -> "{\"start\":\"04:00\",\"end\":\"04:00\",\"weekday\":" + weekday
+                + ",\"fixedOccupied\":false,\"activityName\":null,\"activityTagId\":\"" + tag + "\"}")
+            .collect(Collectors.joining(","));
+        ObjectNode template = json.createObjectNode().putNull("baseCurrentVersionId").putNull("basePendingVersionId")
+            .putNull("basePendingVersion").put("effectiveFromDate", "2026-11-19");
+        template.set("slots", json.readTree("[" + slots + "]"));
+        Reply preview = send(post(setting + "/preview"), setting + "/preview", "schedule-preview",
+            json.writeValueAsString(template));
+        template.put("previewBasis", preview.body().path("data").path("previewBasis").asString());
+        Reply saved = send(put(setting), setting, "schedule", json.writeValueAsString(template));
+        if (saved.status() != HttpStatus.CREATED.value()) {
+            throw new IllegalStateException("作息保存失败：" + preview.body() + " / " + saved.body());
+        }
+
+        String draft = DAY + "/draft";
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        String draftInput = """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],"items":[{
+            "kind":"TASK","taskId":"%s","activityTagId":"%s","aiReason":null,"timeRange":%s}]}
+            """.formatted(taskId, tag, range("11:00", "12:00"));
+        Reply created = request(put(draft).header("Authorization", "Bearer " + bearer)
+            .header("Idempotency-Key", "draft").contentType(MediaType.APPLICATION_JSON).content(draftInput), draft);
+        if (created.status() != HttpStatus.CREATED.value()) {
+            throw new IllegalStateException("草稿准备失败：" + created.body());
+        }
+        JsonNode output = created.body().path("data");
+        String publish = "/api/drafts/" + output.path("draftId").asString() + "/publish";
+        Reply published = send(post(publish), publish, "publish",
+            "{\"baseDraftVersion\":" + output.path("draftVersion").asLong() + "}");
+        if (published.status() != HttpStatus.CREATED.value()) {
+            throw new IllegalStateException("计划发布失败：" + published.body());
+        }
+        clock("12:00:00");
+        return output.path("items").path(0).path("planItemId").asString();
+    }
+
+    private String completionInput(String task, String action, String input, long version) throws Exception {
+        String preview = task + action + "/preview";
+        Reply result = send(post(preview), preview, "preview", input);
+        return json.writeValueAsString(json.createObjectNode().put("baseVersion", version)
+            .put("previewBasis", result.body().path("data").path("previewBasis").asString()));
+    }
+
+    private List<Object> completionWrite(String path, String key, String input) throws Exception {
+        List<String> observed = new ArrayList<>();
+        SqlObservation.Sample<Reply> sample = queries.measure(() -> send(post(path), path, key, input),
+            statement -> statement.startsWith("update task ") || statement.startsWith("update review_sequence ")
+                || statement.startsWith("insert into review_sequence")
+                || statement.startsWith("update execution_segment ")
+                || statement.startsWith("update plan_item_execution ") || statement.startsWith("begin"),
+            statement -> observed.add(completionSqlMode(statement)));
+        Reply response = sample.response();
+        return List.of(response.status(), response.body().path("code").asString(), sample.connections(), observed);
+    }
+
+    private static String completionSqlMode(SqlObservation.StatementSample sample) {
+        try {
+            Connection connection = sample.connection();
+            return sample.sql().split(" ", 2)[0].toUpperCase(Locale.ROOT) + "/"
+                + connection.unwrap(SQLiteConnection.class).getCurrentTransactionMode() + "/"
+                + connection.getAutoCommit();
+        } catch (SQLException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private List<Object> completionState(String task) throws Exception {
+        JsonNode aggregate = request(get(task), task).body().path("data");
+        JsonNode entity = aggregate.path("task");
+        List<String> sequences = StreamSupport.stream(aggregate.path("review").path("sequences").spliterator(), false)
+            .map(row -> row.path("status").asString()).toList();
+        JsonNode execution = day().path("items").path(0).path("execution");
+        return List.of(entity.path("status").asString(), entity.path("version").asInt(), sequences,
+            execution.path("status").asString(), execution.path("version").asInt(),
+            execution.path(SEGMENTS).path(0).path("state").asString());
     }
 
     @Test

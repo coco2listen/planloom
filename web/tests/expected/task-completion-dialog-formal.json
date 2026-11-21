@@ -1,0 +1,12 @@
+[
+  {
+    "width": 1440,
+    "withinBoardTolerance": true,
+    "deliberateShiftRejected": true
+  },
+  {
+    "width": 1366,
+    "withinBoardTolerance": true,
+    "deliberateShiftRejected": true
+  }
+]

@@ -1,6 +1,7 @@
 package com.planloom.audit.service.impl;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.mapper.AuditMapper;
 import com.planloom.audit.mapper.FieldRevisionMapper;
 import com.planloom.audit.mapper.IdempotencyRecordMapper;
@@ -99,6 +100,13 @@ public class AuditServiceImpl implements AuditService {
             field,
             serialize(before),
             serialize(after)));
+    }
+
+    @Override
+    public Optional<OperationRevision> operationRevision(long operation, String type, String field) {
+        return Optional.ofNullable(revisions.selectOne(Wrappers.<FieldRevision>query()
+            .eq("operation_id", operation).eq("entity_type", type).eq("field_name", field)))
+            .map(row -> new OperationRevision(row.getEntityId(), row.getEntityVersion(), row.getNewValue()));
     }
 
     @Override
