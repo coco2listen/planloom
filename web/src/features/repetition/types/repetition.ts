@@ -1,3 +1,5 @@
+import type { TaskDetail } from '../../task/types/task';
+
 export interface RepetitionSettingsVO {
   version: number;
   round1Days: number;
@@ -5,6 +7,23 @@ export interface RepetitionSettingsVO {
   round3Days: number;
   round4Days: number;
   round5Days: number;
+}
+
+export interface DueReviewRoundVO {
+  reviewSequenceId: string;
+  task: { type: 'TASK'; id: string; name: string; deleted: false };
+  round: number;
+  dueDate: string;
+  overdueDays: number | null;
+  intervalDays: number;
+  reviewSchedulable: TaskDetail['schedulability'];
+  lockedScope: string | null;
+  completionCriteria: string | null;
+}
+
+export interface DueReviewRoundListVO {
+  items: DueReviewRoundVO[];
+  total: number;
 }
 
 export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS';

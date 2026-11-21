@@ -233,3 +233,21 @@ body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--colo
   [data-task-draft-unconfigured] .draft-header-warning { margin-inline-start: 0; }
   [data-task-draft-unconfigured] .day-item { grid-template-columns: 80px minmax(0, 1fr); }
 }
+
+.draft-due-rounds {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-due-rounds li {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.draft-due-rounds small {
+  color: var(--muted-foreground);
+}

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Calendar, CircleCheck, FileText, TriangleAlert } from 'lucide-react';
+import { Calendar, FileText, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
@@ -181,19 +181,6 @@ export function DayPlanPage({ date }: { date: string }) {
 
   const hasUnplannedCreate = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const canAddPlanItem = day.allowedActions.includes('CREATE_PLAN_ITEM');
-  const canEditTime = selectedItem?.allowedActions.includes('EDIT_TIME_RANGE');
-  const canDeleteItem = selectedItem?.allowedActions.includes('DELETE');
-  const deleteBlock = selectedItem?.blockedActions.find((block) => block.action === 'DELETE');
-  const deleteReason = deleteBlock?.reason === 'HAS_EXECUTION_FACTS' ? '已有执行事实，不能删除'
-    : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结'
-      : deleteBlock?.reason;
-  const planArrangement = selectedItem && <section className="day-detail-section stack">
-    <h3>计划安排</h3>
-    <p>时段 {displayRange(selectedItem.timeRange, zone)} · {displayDuration(selectedItem.plannedMinutes * 60)}</p>
-    {canEditTime && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => planEdit(selectedItem)}>修改计划时段</button>}
-    {(canDeleteItem || deleteBlock) && <button type="button" className="day-link"
-      title={deleteReason} disabled={commandsDisabled || !canDeleteItem} onClick={() => planRemove(selectedItem)}>删除计划项</button>}
-  </section>;
   const counts = data.statusCounts;
   const noFormalPlan = !formalPlan;
   const pendingDraft = draftSummary && !draftSummary.expired ? draftSummary : undefined;
@@ -281,7 +268,7 @@ export function DayPlanPage({ date }: { date: string }) {
               <SchedulingConflicts conflicts={item.schedulingConflicts} zone={zone} />
             </div>
             <div className="day-actions">
-              <span className="day-badge" data-status={item.execution.status}>{statusLabels[item.execution.status]}</span>
+              <span className="day-item-status" data-status={item.execution.status}>{statusLabels[item.execution.status]}</span>
               <small>{runningTimer?.ownerType === 'PLAN_ITEM' && runningTimer.ownerId === item.planItemId ? <>
                 <span className="day-timing">计时中 · {formatLocal(runningTimer.startedAt, zone).slice(11)} 开始</span>
                 {item.hints.overPlannedDuration && <span className="day-over-duration">已超出计划时长</span>}
@@ -323,39 +310,21 @@ export function DayPlanPage({ date }: { date: string }) {
       </div>
       <DaySidebar className="day-sidebar">
         {showVersions ? <PlanVersions date={date} zone={zone} close={() => setShowVersions(false)} select={selectItem} /> : null}
-        {!showVersions && selectedItem && <section className="panel stack day-selected-item" data-kind={selectedItem.kind}>
-          <header className="day-row day-selected-heading">
-            <h2>{selectedItem.task ? <Link to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
-              className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
-              state={{ fromDayPlan: date }} onClick={event => {
-                if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-                sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY }));
-              }}>{selectedItem.title}</Link> : selectedItem.title}</h2>
-            {!plan.isError && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
-          </header>
-          <div className="day-item-context">
-            {selectedItem.task?.goalPath.length ? <p className="day-panel-note">{selectedItem.task.goalPath.join(' · ')}</p> : null}
-            <span className="day-panel-note day-detail-tag"
-              data-tone={(selectedItem.activityTag.colorKey ?? selectedItem.activityTag.builtinCode)?.toLowerCase()}
-            >{selectedItem.activityTag.name}</span>
-          </div>
-          {selectedItem.kind === 'LIFE' && <p className="muted day-life-note">
-            生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。
-          </p>}
-          {selectedItem.kind === 'TASK' && planArrangement}
-          <ExecutionDetails item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
-            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />
-          {selectedItem.kind !== 'TASK' && planArrangement}
-          {selectedItem.aiReason && <details className="day-item-reason" open={selectedItem.kind === 'LIFE'}>
-            <summary>AI 安排理由</summary><p>{selectedItem.aiReason}</p>
-          </details>}
-        </section>}
-        {!showVersions && selectedActivity && <section className="panel stack">
-          <h2 className={selectedActivity.voided ? 'day-voided' : undefined}>{selectedActivity.name}</h2>
-          <span className="day-panel-note">{selectedActivity.activityTag.name}</span>
-          <ExecutionDetails activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer}
-            commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />
-        </section>}
+        {!showVersions && selectedItem && <ExecutionDetails key={selectedItem.planItemId}
+          item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
+          commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
+          future={day.relation === 'FUTURE'} saved={!plan.isError}
+          planActions={{ editTime: () => planEdit(selectedItem), remove: () => planRemove(selectedItem) }}
+          taskTitle={selectedItem.task && <Link to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
+            className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
+            state={{ fromDayPlan: date }} onClick={event => {
+              if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+              sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY }));
+            }}>{selectedItem.title}</Link>}
+        />}
+        {!showVersions && selectedActivity && <ExecutionDetails key={selectedActivity.unplannedActivityId}
+          activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer} saved={!plan.isError}
+          commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh} />}
       </DaySidebar>
     </div>
     {forms.map((form, index) => <DayDialog key={index} action={form} close={closeForm} refresh={refresh} zone={zone}
