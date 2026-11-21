@@ -11,7 +11,12 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/** 初始里程碑直接属于目标，可另归入一个阶段。 */
+/**
+ * 初始里程碑直接属于目标，可另归入一个阶段。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record CreateGoalMilestoneDTO(
@@ -25,6 +30,12 @@ public record CreateGoalMilestoneDTO(
         conditions = conditions == null ? List.of() : conditions;
     }
 
+    /**
+     * 里程碑的初始成果条件。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     @Builder
     @Jacksonized
     public record ConditionDTO(

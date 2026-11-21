@@ -7,7 +7,12 @@ import com.planloom.goal.model.vo.GoalProgressVO.ProgressRatioVO;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** 目标列表的一行及其聚合计数。 */
+/**
+ * 目标列表的一行及其聚合计数。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GoalListItemVO(String goalId, String name, String description, Status status, boolean archived,
     boolean hasPendingChange, Priority priority, LocalDate deadlineDate,

@@ -9,7 +9,12 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
-/** 初始阶段可前向引用同一请求中的阶段和里程碑。 */
+/**
+ * 初始阶段可前向引用同一请求中的阶段和里程碑。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Builder
 @Jacksonized
 public record CreateGoalPhaseDTO(
@@ -23,6 +28,12 @@ public record CreateGoalPhaseDTO(
         exitConditions = exitConditions == null ? List.of() : exitConditions;
     }
 
+    /**
+     * 阶段的初始退出条件，可引用本阶段里程碑。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     @Builder
     @Jacksonized
     public record ExitConditionDTO(

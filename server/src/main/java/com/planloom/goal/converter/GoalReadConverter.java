@@ -42,7 +42,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
-/** 将同一读取快照中的持久化数据组装为目标页面数据。 */
+/**
+ * 将同一读取快照中的持久化数据组装为目标页面数据。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 @Component
 @RequiredArgsConstructor
 public class GoalReadConverter {
@@ -62,40 +67,48 @@ public class GoalReadConverter {
         List<EvidenceTaskRow> evidenceTasks, GoalStatsRow stats,
         List<MilestoneTaskCount> taskCounts, List<HistoryRow> history) {
 
-        var predecessor = edges.stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
-            Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
-        var successor = edges.stream().collect(Collectors.groupingBy(PhasePrecedence::predecessorPhaseId,
-            Collectors.mapping(edge -> Long.toString(edge.successorPhaseId()), Collectors.toList())));
-        var milestoneIds = milestones.stream().filter(milestone -> milestone.phaseId() != null)
+        Map<Long, List<String>> predecessor =
+            edges.stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
+                Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
+        Map<Long, List<String>> successor =
+            edges.stream().collect(Collectors.groupingBy(PhasePrecedence::predecessorPhaseId,
+                Collectors.mapping(edge -> Long.toString(edge.successorPhaseId()), Collectors.toList())));
+        Map<Long, List<String>> milestoneIds = milestones.stream().filter(milestone -> milestone.phaseId() != null)
             .collect(Collectors.groupingBy(Milestone::phaseId,
                 Collectors.mapping(milestone -> Long.toString(milestone.id()), Collectors.toList())));
         Map<Long, Milestone> milestonesById =
             milestones.stream().collect(Collectors.toMap(Milestone::id, Function.identity()));
-        var linkedTasks =
+        Map<Long, Long> linkedTasks =
             taskCounts.stream().collect(Collectors.toMap(MilestoneTaskCount::milestoneId, MilestoneTaskCount::count));
-        var tasksById = evidenceTasks.stream().collect(Collectors.toMap(EvidenceTaskRow::id, Function.identity()));
+        Map<Long, EvidenceTaskRow> tasksById =
+            evidenceTasks.stream().collect(Collectors.toMap(EvidenceTaskRow::id, Function.identity()));
         boolean cancelled = goal.status() == Goal.Status.CANCELLED;
-        var phaseConditions = conditions.stream().filter(row -> row.phaseId() != null)
+        Map<Long, List<OutcomeConditionVO>> phaseConditions = conditions.stream().filter(row -> row.phaseId() != null)
             .collect(Collectors.groupingBy(ConditionRow::phaseId,
                 Collectors.mapping(row -> condition(row, milestonesById, tasksById.get(row.taskId()), mcp, cancelled),
                     Collectors.toList())));
-        var milestoneConditions = conditions.stream().filter(row -> row.milestoneId() != null)
-            .collect(Collectors.groupingBy(ConditionRow::milestoneId,
-                Collectors.mapping(row -> condition(row, milestonesById, tasksById.get(row.taskId()), mcp, cancelled),
-                    Collectors.toList())));
-        var evidenceChanged =
+        Map<Long,
+            List<OutcomeConditionVO>> milestoneConditions = conditions.stream().filter(row -> row.milestoneId() != null)
+                .collect(Collectors.groupingBy(ConditionRow::milestoneId,
+                    Collectors.mapping(
+                        row -> condition(row, milestonesById, tasksById.get(row.taskId()), mcp, cancelled),
+                        Collectors.toList())));
+        Map<Long, Long> evidenceChanged =
             conditions.stream().filter(row -> row.milestoneId() != null && row.evidenceChangedAt() != null)
                 .collect(Collectors.toMap(ConditionRow::milestoneId, ConditionRow::evidenceChangedAt, Long::max));
-        var phaseViews = phases.stream().map(phase -> phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
-            successor.getOrDefault(phase.id(), List.of()), phaseConditions.getOrDefault(phase.id(), List.of()),
-            milestoneIds.getOrDefault(phase.id(), List.of()), cancelled)).toList();
-        var milestoneViews = milestones.stream().map(milestone -> milestone(milestone,
+        List<PhaseVO> phaseViews = phases.stream()
+            .map(phase -> phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
+                successor.getOrDefault(phase.id(), List.of()), phaseConditions.getOrDefault(phase.id(), List.of()),
+                milestoneIds.getOrDefault(phase.id(), List.of()), cancelled))
+            .toList();
+        List<MilestoneVO> milestoneViews = milestones.stream().map(milestone -> milestone(milestone,
             milestoneConditions.getOrDefault(milestone.id(), List.of()), linkedTasks.getOrDefault(milestone.id(), 0L),
             evidenceChanged.get(milestone.id()), mcp, cancelled)).toList();
-        var phaseCounts = phases.stream().collect(Collectors.groupingBy(Phase::status, Collectors.counting()));
-        var milestoneCounts =
+        Map<Phase.Status, Long> phaseCounts =
+            phases.stream().collect(Collectors.groupingBy(Phase::status, Collectors.counting()));
+        Map<Milestone.Status, Long> milestoneCounts =
             milestones.stream().collect(Collectors.groupingBy(Milestone::status, Collectors.counting()));
-        var progress = new GoalProgressVO(new StatusCountsVO(
+        GoalProgressVO progress = new GoalProgressVO(new StatusCountsVO(
             count(phaseCounts, Phase.Status.NOT_STARTED), count(phaseCounts, Phase.Status.IN_PROGRESS),
             count(phaseCounts, Phase.Status.COMPLETED), count(phaseCounts, Phase.Status.CANCELLED)),
             new MilestoneCountsVO(count(milestoneCounts, Milestone.Status.NOT_ACHIEVED),
@@ -113,13 +126,15 @@ public class GoalReadConverter {
         actions.add(Action.UPDATE);
         if (goal.status() == Goal.Status.ACTIVE) {
             actions.addAll(List.of(Action.PAUSE, Action.CANCEL));
-            if (!mcp)
+            if (!mcp) {
                 actions.add(Action.COMPLETE);
+            }
         } else if (goal.status() == Goal.Status.PAUSED) {
             actions.addAll(List.of(Action.RESUME, Action.CANCEL));
         } else if (!mcp) {
-            if (goal.status() == Goal.Status.COMPLETED)
+            if (goal.status() == Goal.Status.COMPLETED) {
                 actions.add(Action.UNDO_COMPLETION);
+            }
             actions.add(goal.archivedAt() == null ? Action.ARCHIVE : Action.UNARCHIVE);
         }
         return new GoalHeaderVO(Long.toString(goal.id()), goal.version(), goal.name(), goal.status(),
@@ -145,7 +160,7 @@ public class GoalReadConverter {
 
     private static MilestoneVO milestone(Milestone milestone, List<OutcomeConditionVO> conditions, long linkedTasks,
         Long evidenceChangedAt, boolean mcp, boolean cancelled) {
-        var evidence = evidenceSummary(conditions);
+        EvidenceSummaryVO evidence = evidenceSummary(conditions);
         boolean achieved = milestone.status() == Milestone.Status.ACHIEVED;
         List<MilestoneVO.Action> actions = new ArrayList<>();
         List<MilestoneVO.BlockedActionVO> blocked = new ArrayList<>();
@@ -157,11 +172,12 @@ public class GoalReadConverter {
             if (milestone.status() == Milestone.Status.NOT_ACHIEVED) {
                 actions.addAll(List.of(MilestoneVO.Action.PAUSE, MilestoneVO.Action.CANCEL));
                 if (!mcp) {
-                    if (evidence.valid() == evidence.total())
+                    if (evidence.valid() == evidence.total()) {
                         actions.add(MilestoneVO.Action.ACHIEVE);
-                    else
+                    } else {
                         blocked.add(new MilestoneVO.BlockedActionVO(MilestoneVO.Action.ACHIEVE,
                             MilestoneVO.BlockReason.EVIDENCE_MISSING));
+                    }
                 }
             } else if (milestone.status() == Milestone.Status.PAUSED) {
                 actions.addAll(List.of(MilestoneVO.Action.RESUME, MilestoneVO.Action.CANCEL));
@@ -179,13 +195,14 @@ public class GoalReadConverter {
 
     private static OutcomeConditionVO condition(ConditionRow row, Map<Long, Milestone> milestones,
         EvidenceTaskRow evidenceTask, boolean mcp, boolean cancelled) {
-        var milestone = milestones.get(row.referencedMilestoneId());
+        Milestone milestone = milestones.get(row.referencedMilestoneId());
         PreviewRefVO reference =
             milestone == null ? null : ref(RefTargetType.MILESTONE, milestone.id(), milestone.name());
         OutcomeEvidenceVO evidence = null;
         if (row.evidenceId() != null) {
             boolean valid = row.taskId() == null || (evidenceTask != null && "COMPLETED".equals(evidenceTask.status()));
-            var task = evidenceTask == null ? null : ref(RefTargetType.TASK, evidenceTask.id(), evidenceTask.name());
+            PreviewRefVO task =
+                evidenceTask == null ? null : ref(RefTargetType.TASK, evidenceTask.id(), evidenceTask.name());
             evidence =
                 new OutcomeEvidenceVO(string(row.evidenceId()), row.evidenceContent(), row.linkUrl(), row.localPath(),
                     task, valid, valid ? null : EvidenceInvalidReason.TASK_NOT_COMPLETED, instant(row.recordedAt()));
@@ -198,8 +215,9 @@ public class GoalReadConverter {
                     OutcomeConditionVO.BlockReason.GOAL_CANCELLED));
             } else {
                 actions.add(OutcomeConditionVO.Action.RECORD_EVIDENCE);
-                if (evidence != null)
+                if (evidence != null) {
                     actions.add(OutcomeConditionVO.Action.WITHDRAW_EVIDENCE);
+                }
             }
         }
         return new OutcomeConditionVO(Long.toString(row.id()), row.version(), row.content(), reference, evidence,
@@ -207,9 +225,10 @@ public class GoalReadConverter {
     }
 
     private GoalHistoryEntryVO history(Goal goal, HistoryRow row) {
-        var subject = ref(RefTargetType.GOAL, goal.id(), goal.name());
-        var change = new GoalHistoryEntryVO.FieldChangeVO(subject, "NAME", textValue(row.oldValue()),
-            textValue(row.newValue()), false);
+        PreviewRefVO subject = ref(RefTargetType.GOAL, goal.id(), goal.name());
+        GoalHistoryEntryVO.FieldChangeVO change =
+            new GoalHistoryEntryVO.FieldChangeVO(subject, "NAME", textValue(row.oldValue()),
+                textValue(row.newValue()), false);
         return new GoalHistoryEntryVO(Long.toString(row.operationId()), instant(row.occurredAt()), row.channel(),
             row.clientLabel(), row.operationType(), subject, List.of(change), null, null, null, null);
     }
@@ -219,7 +238,8 @@ public class GoalReadConverter {
     }
 
     private static EvidenceSummaryVO evidenceSummary(List<OutcomeConditionVO> conditions) {
-        var evidence = conditions.stream().map(OutcomeConditionVO::evidence).filter(Objects::nonNull).toList();
+        List<OutcomeEvidenceVO> evidence =
+            conditions.stream().map(OutcomeConditionVO::evidence).filter(Objects::nonNull).toList();
         return new EvidenceSummaryVO(conditions.size(), evidence.size(),
             evidence.stream().filter(OutcomeEvidenceVO::valid).count());
     }
@@ -234,10 +254,12 @@ public class GoalReadConverter {
             return null;
         }
         long days = ChronoUnit.DAYS.between(today, goal.deadlineDate());
-        if (days < 0)
+        if (days < 0) {
             return new DueHintVO(DueHintVO.Kind.OVERDUE, -days);
-        if (days == 0)
+        }
+        if (days == 0) {
             return new DueHintVO(DueHintVO.Kind.DUE_TODAY, 0);
+        }
         return new DueHintVO(DueHintVO.Kind.DAYS_LEFT, days);
     }
 

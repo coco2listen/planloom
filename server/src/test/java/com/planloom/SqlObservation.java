@@ -6,8 +6,8 @@ import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.function.Predicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.Intercepts;
@@ -52,6 +52,12 @@ public class SqlObservation implements Interceptor {
 
     private final ThreadLocal<Recording> active = new ThreadLocal<>();
 
+    /**
+     * 单条 SQL 及其使用的 JDBC 连接。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public record StatementSample(String sql, Connection connection) {
     }
 
