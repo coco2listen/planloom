@@ -17,7 +17,7 @@ public class WebRoutes {
      * @return 转发至前端入口文件的视图指令
      */
     @GetMapping({"/", "/setup", "/schedule", "/settings", "/day", "/day/{*path}", "/goals", "/goals/",
-        "/goals/{goalId}"})
+        "/goals/{goalId}", "/tasks", "/tasks/", "/tasks/{taskId}"})
     public String application() {
         return "forward:/index.html";
     }

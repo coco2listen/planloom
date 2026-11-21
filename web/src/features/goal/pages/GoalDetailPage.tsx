@@ -149,7 +149,7 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
     </dl>
     {impact && <Feedback>{impact}</Feedback>}
     {(expanded || data.currentLevel || data.resourceLimits) &&
-      <button className="goal-plain-button goal-attribute-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <button className="list-plain-button goal-attribute-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? '收起属性' : '查看全部属性'}
       </button>}
   </section>;
@@ -224,7 +224,7 @@ function PhaseDetails({ goalId, phase, phases, milestones }: { goalId: string; p
       }}>
       <div className="goal-title-row">
         <DialogTitle>{phase.name}</DialogTitle><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge>
-        <DialogClose className="goal-plain-button goal-phase-close" aria-label="关闭"><X size={17} /></DialogClose>
+        <DialogClose className="list-plain-button goal-phase-close" aria-label="关闭"><X size={17} /></DialogClose>
       </div>
       {phase.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
         target={{ kind: 'phase', id: phase.phaseId }} data={phase}

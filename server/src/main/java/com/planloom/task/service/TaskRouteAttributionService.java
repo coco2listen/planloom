@@ -1,8 +1,12 @@
 package com.planloom.task.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
-import com.planloom.task.mapper.TaskRouteAttributionMapper;
-import com.planloom.task.mapper.TaskRouteAttributionMapper.Link;
+import com.planloom.task.mapper.TaskGoalLinkMapper;
+import com.planloom.task.mapper.TaskMapper;
+import com.planloom.task.model.dto.TaskAttributionDTO;
+import com.planloom.task.model.entity.Task;
+import com.planloom.task.model.entity.TaskGoalLink;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +21,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class TaskRouteAttributionService {
-    private final TaskRouteAttributionMapper mapper;
+    private final TaskGoalLinkMapper links;
+    private final TaskMapper tasks;
     private final AuditService audit;
 
     /**
@@ -26,10 +31,12 @@ public class TaskRouteAttributionService {
      * @return 将更新的当前归属及其版本
      */
     public List<PhaseAlignment> previewMilestoneMove(long milestoneId, Long destination) {
-        return mapper.milestoneLinks(milestoneId).stream()
+        return links.selectList(Wrappers.<TaskGoalLink>query()
+            .eq("milestone_id", milestoneId)
+            .orderByAsc("id")).stream()
             .filter(link -> !Objects.equals(link.phaseId(), destination))
             .map(link -> new PhaseAlignment(link.id(), link.taskId(), link.phaseId(), destination, link.version(),
-                mapper.taskVersion(link.taskId())))
+                tasks.selectById(link.taskId()).version()))
             .toList();
     }
 
@@ -43,17 +50,27 @@ public class TaskRouteAttributionService {
     public void applyMilestoneMove(List<PhaseAlignment> alignments, long operation, long time) {
         for (PhaseAlignment alignment : alignments) {
             long taskId = alignment.taskId();
-            List<Attribution> before = attributions(taskId);
-            mapper.updateLink(alignment.linkId(), alignment.toPhaseId(), time);
-            long version = mapper.taskVersion(taskId) + 1;
-            mapper.updateTaskVersion(taskId, version, time);
+            List<TaskAttributionDTO> before = attributions(taskId);
+            links.update(Wrappers.<TaskGoalLink>update()
+                .eq("id", alignment.linkId())
+                .set("phase_id", alignment.toPhaseId())
+                .set("version", alignment.linkVersion() + 1)
+                .set("updated_at", time));
+            long version = tasks.selectById(taskId).version() + 1;
+            tasks.update(Wrappers.<Task>update()
+                .eq("id", taskId)
+                .set("version", version)
+                .set("updated_at", time));
             audit.revision(operation, "TASK", taskId, version, "attributions", before, attributions(taskId));
         }
     }
 
-    private List<Attribution> attributions(long taskId) {
-        return mapper.taskLinks(taskId).stream().map(link -> new Attribution(Long.toString(link.goalId()),
-            id(link.phaseId()), id(link.milestoneId()))).toList();
+    private List<TaskAttributionDTO> attributions(long taskId) {
+        return links.selectList(Wrappers.<TaskGoalLink>query()
+            .eq("task_id", taskId)
+            .orderByAsc("goal_id")).stream()
+            .map(link -> new TaskAttributionDTO(Long.toString(link.goalId()), id(link.phaseId()), id(link.milestoneId())))
+            .toList();
     }
 
     private static String id(Long value) {
@@ -70,6 +87,4 @@ public class TaskRouteAttributionService {
         long taskVersion) {
     }
 
-    private record Attribution(String goalId, String phaseId, String milestoneId) {
-    }
 }

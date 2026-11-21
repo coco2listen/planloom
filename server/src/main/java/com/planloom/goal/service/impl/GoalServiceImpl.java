@@ -28,6 +28,12 @@ import com.planloom.goal.service.GoalService;
 import com.planloom.goal.service.PhaseGraphService;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.pendingchange.service.PendingChangeService;
+import com.planloom.goal.model.dto.CreateGoalTaskDTO;
+import com.planloom.task.model.dto.CreateTaskDTO;
+import com.planloom.task.model.dto.TaskAttributionDTO;
+import com.planloom.task.model.dto.TaskDependencyDTO;
+import com.planloom.task.service.TaskService;
+import com.planloom.task.service.TaskService.NestedTask;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -71,6 +77,7 @@ public class GoalServiceImpl implements GoalService {
     private final GoalMapper mapper;
     private final GoalReadConverter views;
     private final PhaseGraphService graphs;
+    private final TaskService tasks;
     private final AuditService audit;
     private final BusinessDayService businessDays;
     private final IdentifierGenerator identifiers;
@@ -96,6 +103,8 @@ public class GoalServiceImpl implements GoalService {
         input.phases().forEach(phase -> allocate(refs, phase.clientRef(), Type.PHASE));
         input.milestones().forEach(milestone -> allocate(refs, milestone.clientRef(), Type.MILESTONE));
 
+        input.tasks().forEach(task -> allocate(refs, task.clientRef(), Type.TASK));
+
         Goal goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
             Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
@@ -106,6 +115,13 @@ public class GoalServiceImpl implements GoalService {
 
         insertPhases(input.phases(), refs, goalId, operation, time);
         insertMilestonesAndConditions(input, refs, goalId, operation, time);
+
+        if (!input.tasks().isEmpty()) {
+            List<NestedTask> nested = input.tasks().stream()
+                .map(task -> new NestedTask(resolve(refs, task.clientRef(), Type.TASK), taskInput(task, goalId, refs)))
+                .toList();
+            tasks.createNested(nested, operation, now);
+        }
 
         List<IdMappingVO> mappings = List.copyOf(refs.values());
         initial(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
@@ -288,6 +304,33 @@ public class GoalServiceImpl implements GoalService {
         if (value != null) {
             audit.revision(operation, type, id, 0, field, null, value);
         }
+    }
+
+    private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, long goalId, Map<String, IdMappingVO> refs) {
+        if (task.parentRef() != null && task.parentTaskId() != null) {
+            throw invalidReference("只能指定 parentRef 或 parentTaskId");
+        }
+        String parentId = task.parentRef() == null ? task.parentTaskId()
+            : Long.toString(resolve(refs, task.parentRef(), Type.TASK));
+        List<TaskDependencyDTO> dependencies = task.dependencies().stream().map(dependency -> {
+            if ((dependency.taskRef() == null) == (dependency.taskId() == null)) {
+                throw invalidReference("依赖需指定一个 taskRef 或 taskId");
+            }
+            String targetId = dependency.taskRef() == null ? dependency.taskId()
+                : Long.toString(resolve(refs, dependency.taskRef(), Type.TASK));
+            return new TaskDependencyDTO(targetId, dependency.unmetReason());
+        }).toList();
+        CreateGoalTaskDTO.AttributionDTO attribution = task.attribution();
+        List<TaskAttributionDTO> attributions = attribution == null ? List.of() : List.of(new TaskAttributionDTO(
+            Long.toString(goalId), refString(refs, attribution.phaseRef(), Type.PHASE),
+            refString(refs, attribution.milestoneRef(), Type.MILESTONE)));
+        return new CreateTaskDTO(task.name(), task.description(), task.activityTagId(), task.priority(),
+            task.dueDate(), task.estimatedMinutes(), task.completionCriteria(), task.executionScope(), task.materials(),
+            task.steps(), task.needsReview(), parentId, dependencies, attributions);
+    }
+
+    private static String refString(Map<String, IdMappingVO> refs, String ref, Type type) {
+        return ref == null ? null : Long.toString(resolve(refs, ref, type));
     }
 
     private void allocate(Map<String, IdMappingVO> refs, String ref, Type type) {

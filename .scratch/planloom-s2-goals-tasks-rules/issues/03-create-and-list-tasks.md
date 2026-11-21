@@ -1,6 +1,6 @@
 # 03: 创建任务并在 Web 任务列表中查找
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 
 ## What to build
@@ -11,14 +11,20 @@ Blocked by: 02
 
 ## 验收条件
 
-- [ ] 真实 HTTP + 打包 JAR：MCP `createGoal` 嵌套提交含父子、依赖与归属的任务，`createTask` 创建挂在已有目标下的任务，Web `createIndependentTask` 创建独立任务，读回 ID 映射、继承归属与版本。依赖指向自身、祖先或后代、跨目标成环与单批共同成环都返回 422 `GRAPH_INVALID`，后续读取证明整批未写入。
-- [ ] 真实 HTTP + 打包 JAR：`listTasks` 覆盖各筛选维度的组合、`TaskStatusFilter` 缺省与 `ALL`、独立的归档开关，并证明归属多个目标的共享任务只出现一次。尚无执行事实时，开始情况筛选按派生规则返回未开始；09 补充有执行事实的情形。
-- [ ] 真实 HTTP 渠道矩阵：`createTask`、`createIndependentTask`、`listTasks` 及扩展后的 `createGoal` 按契约覆盖认证与渠道，Web 专属的 `createIndependentTask` 拒绝 MCP 凭据。
-- [ ] MockMvc + 正式 Flyway + 真实 SQLite：取证任务父子与依赖校验在同一 `IMMEDIATE` 事务和连接上完成；强制并发交错的两笔依赖写入合起来成环时，后提交一方被拒绝。列表关联读取的查询次数不随条目数增长。
-- [ ] Playwright + 打包 JAR：在 Web 新建独立任务，组合筛选后进入任务再返回列表，恢复 URL、选中项与滚动位置。任务列表按同状态同数据的画板比对，两个视口各保存横向溢出 `0` 的快照。
+- [x] 真实 HTTP + 打包 JAR：MCP `createGoal` 嵌套提交含父子、依赖与归属的任务，`createTask` 创建挂在已有目标下的任务，Web `createIndependentTask` 创建独立任务，读回 ID 映射、继承归属与版本。依赖指向自身、祖先或后代、跨目标成环与单批共同成环都返回 422 `GRAPH_INVALID`，后续读取证明整批未写入。
+- [x] 真实 HTTP + 打包 JAR：`listTasks` 覆盖各筛选维度的组合、`TaskStatusFilter` 缺省与 `ALL`、独立的归档开关，并证明归属多个目标的共享任务只出现一次。尚无执行事实时，开始情况筛选按派生规则返回未开始；09 补充有执行事实的情形。
+- [x] 真实 HTTP 渠道矩阵：`createTask`、`createIndependentTask`、`listTasks` 及扩展后的 `createGoal` 按契约覆盖认证与渠道，Web 专属的 `createIndependentTask` 拒绝 MCP 凭据。
+- [x] MockMvc + 正式 Flyway + 真实 SQLite：取证任务父子与依赖校验在同一 `IMMEDIATE` 事务和连接上完成；强制并发交错的两笔依赖写入合起来成环时，后提交一方被拒绝。列表关联读取的查询次数不随条目数增长。
+- [x] Playwright + 打包 JAR：在 Web 新建独立任务，组合筛选后进入任务再返回列表，恢复 URL、选中项与滚动位置。任务列表按同状态同数据的画板比对，两个视口各保存横向溢出 `0` 的快照。
 
 ## 验收追踪
 
 - 用户故事 1（任务部分）、12、13、14。[验收清单](../../planloom-clarify/assets/implementation-acceptance.md) I1（任务图约束）、I2（任务图同事务）。
 - [S2 spec](../spec.md) 实现决定 4、5、10 · [OpenAPI](../../../docs/contracts/openapi.yaml) `task` · [任务归属 ADR 0002](../../../docs/adr/0002-task-goal-attribution.md) · [目标与任务规则](../../planloom-clarify/issues/05-goal-task-model.md#answer) · [页面字段覆盖](../../planloom-clarify/assets/api-coverage/goal-task-pendingchange-decision.md)。
 - 04 交付任务详情与状态，14 交付归属变更。
+
+## Comments
+
+- 2026-11-20：合同与画板覆盖见 [任务创建与列表](../../planloom-clarify/assets/api-coverage/s2-task-create-list.md)。打包 JAR 快照验证三个创建入口、临时标识类型、版本和幂等重放。跨目标共享任务及其子任务的初始历史区间与创建时刻相同；HTTP 分别回读父节点、归属、筛选及失败后的空结果。
+- 创建接口不能预先引用另一笔创建尚未分配的真实任务 ID。用正式 Spring 容器、Flyway、SQLite 和生产 `TaskGraphService.apply`，对两个已有不同目标归属的任务强制写锁交错。先提交边保留，后提交返回 `GRAPH_INVALID/CYCLE`。`updateTask` 正式 HTTP 并发联验归 04。MockMvc 创建同时观测到图校验、父边写入和依赖写入共用一个 `IMMEDIATE` 连接。3 行与 24 行列表均为 10 次查询、一个 `DEFERRED` 只读连接。
+- Web 通过任务行进入 `/tasks/$taskId` 并返回。03 交付任务标题与返回入口，04 接入任务详情与状态动作。浏览器快照核对组合筛选、URL、选中、焦点、滚动及双视口横向溢出 `0`。同状态、同 14 项数据比较正式画板正文，1440 与 1366 分别观测 31,464 和 25,404 像素差，容差分别为 35,000 和 29,000；重复截图差为 0，故意横移 28px 均超容差。画板已有的状态与执行事实用隔离库准备，09 负责执行入口和派生口径联验。
