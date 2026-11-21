@@ -45,4 +45,12 @@ public interface DayPlanItemLookupService {
      * @return 当前计划项，不存在时为空
      */
     public Optional<CurrentItem> currentItem(long id);
+
+    /**
+     * 读取指定计划项最后一次出现在正式计划时的任务引用，用于已有执行时段。
+     *
+     * @param id 稳定计划项标识
+     * @return 任务标识，计划项无任务引用时为 {@code null}
+     */
+    public Long historicalTaskId(long id);
 }

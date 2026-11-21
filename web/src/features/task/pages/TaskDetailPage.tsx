@@ -317,8 +317,17 @@ function TaskHistoryEntry({ entry }: { entry: TaskExecutionEntry }) {
 
 function TaskRelations({ data }: { data: TaskDetail }) {
   const cancelled = data.predecessors.filter(row => row.cancelled);
+  const parent = data.task.parent;
   return <section className="panel task-detail-section">
     <div className="task-section-heading"><h2>子任务与依赖</h2><small className="muted">在 Goal Planning 维护关系</small></div>
+    {parent && <section className="task-relation-group">
+      <h3>父任务 <small className="muted">目标归属沿用根任务</small></h3>
+      <ul><li>
+        <Link to="/tasks/$taskId" params={{ taskId: parent.id }} className="task-parent-link">
+          <span>{parent.name}</span><ChevronRight size={15} aria-hidden="true" />
+        </Link>
+      </li></ul>
+    </section>}
     <RelationGroup label="子任务" empty="没有子任务"
       count={data.subtasks.length > 0 && `已完成 ${data.subtaskCounts.done} / 共 ${data.subtaskCounts.total}`}>
       {data.subtasks.map(row => <RelationRow row={row} key={row.task.id}

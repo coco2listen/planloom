@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
@@ -25,9 +26,10 @@ async function session(page: Page, service: {
   if (!csrf) throw new Error('浏览器未取得 CSRF Cookie')
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function send(method: string, path: string, data?: object, bearer = false) {
+  async function send(method: string, path: string, data?: object, bearer: boolean | 'invalid' = false) {
+    const auth = bearer === 'invalid' ? { Authorization: 'Bearer invalid' } : bearer ? mcp : web
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': randomUUID() }, data,
+      method, headers: { ...auth, 'Idempotency-Key': randomUUID() }, data,
     })
     const raw = await response.text()
     return { status: response.status(), body: JSON.parse(raw), bytes: Buffer.byteLength(raw) }
@@ -337,4 +339,153 @@ test('计划项确认弹层可只标记执行或同时完成任务，关闭还�
     afterBoth: afterBoth.task.status, savedLabel, remainsOpen, submitted,
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   }, null, 2) + '\n').toMatchSnapshot('task-completion-browser.json')
+})
+
+test('任务当前归属仅允许 MCP 修改，Web 显示新的继承归属', async ({ page, service }, info) => {
+  const { send, read, task, activityTagId } = await session(page, service)
+  type Goal = { goal: { goal: { goalId: string }; phases: { phaseId: string }[] } }
+  const first = await read<Goal>('POST', '/goals', {
+    name: '原有目标', phases: [{ clientRef: 'phase', name: '未开始阶段' }],
+  }, true)
+  const next = await read<{ goal: { goal: { goalId: string } } }>('POST', '/goals', { name: '继承目标' }, true)
+  const moved = await task('可移动根任务', { attributions: [{ goalId: first.goal.goal.goalId }] })
+  const child = await task('延续的子任务', { parentTaskId: moved })
+  const parent = await task('新的父任务')
+  const probe = await task('待排程路径')
+  const phaseId = first.goal.phases[0].phaseId
+  const invalid = await send('PUT', '/tasks/' + probe + '/attributions', {
+    baseVersion: 0, attributions: [{ goalId: next.goal.goal.goalId, phaseId }],
+  }, true)
+  const valid = await send('PUT', '/tasks/' + probe + '/attributions', {
+    baseVersion: 0, attributions: [{ goalId: first.goal.goal.goalId, phaseId }],
+  }, true)
+  const probeDetail = await read<import('../src/features/task/types/task').TaskDetail>('GET', '/tasks/' + probe)
+  await service.setClock('2026-11-18T14:45:00Z')
+  const old = await read<import('../src/features/execution/types/execution').UnplannedActivityVO>(
+    'POST', '/days/2026-11-18/unplanned-activities', { name: '移动前执行', activityTagId, taskId: child,
+      timeRange: range('2026-11-18', '22:00', '22:20') })
+  const movedAt = '2026-11-18T15:00:00Z'
+  await service.setClock(movedAt)
+  const update = { baseVersion: 0, attributions: [{ goalId: next.goal.goal.goalId }] }
+  const route = '/tasks/' + parent + '/attributions'
+  const moveRoute = '/tasks/' + moved
+  const move = { baseVersion: 0, parentTaskId: parent }
+  const summarize = (result: { status: number; body: { code: string } }) => [result.status, result.body.code]
+  const channels = [
+    summarize(await send('PUT', route, update, 'invalid')),
+    summarize(await send('PATCH', moveRoute, move, 'invalid')),
+    summarize(await send('PUT', route, update)),
+    summarize(await send('PATCH', moveRoute, { ...move, clearOwnAttributions: true })),
+    summarize(await send('PUT', route, update, true)),
+    summarize(await send('PATCH', moveRoute, move, true)),
+    summarize(await send('PATCH', moveRoute, { ...move, clearOwnAttributions: true }, true)),
+  ]
+  await page.goto(service.url + moveRoute)
+  const attribution = page.getByRole('heading', { name: '目标归属 继承根任务' })
+  await attribution.waitFor()
+  const panel = attribution.locator('..')
+  const visible = [await attribution.innerText(), await panel.getByRole('link').allTextContents()]
+  const relation = page.getByRole('heading', { name: '父任务 目标归属沿用根任务', exact: true }).locator('..')
+  const parentRows = []
+  for (const [width, height] of [[1440, 900], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    const links = relation.getByRole('link')
+    const parentLinks = await links.allTextContents()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    parentRows.push({ width, height, parentLinks, overflow })
+    await info.attach('继承归属 ' + width + '×' + height, { body: await page.screenshot(), contentType: 'image/png' })
+  }
+  const { database } = await service.readWorkspace()
+  using db = new DatabaseSync(database.path, { readOnly: true })
+  const materialized = segmentGoals(db, old.segments[0].segmentId)
+  const subtree = db.prepare(`
+    SELECT t.name, g.name AS goal, p.valid_from_at AS started, p.valid_to_at AS ended
+    FROM task_goal_period p JOIN task t ON t.id = p.task_id JOIN goal g ON g.id = p.goal_id
+    WHERE p.task_id IN (?, ?) ORDER BY t.name, p.valid_from_at
+  `).all(moved, child).map(row => [row.name, row.goal, row.started === Date.parse(movedAt),
+    row.ended === Date.parse(movedAt)])
+  const paths = [summarize(invalid), summarize(valid), probeDetail.schedulability]
+  expect(JSON.stringify({ channels, visible, parentRows, materialized, subtree, paths }, null, 2) + '\n')
+    .toMatchSnapshot('task-current-attribution.json')
+})
+
+function segmentGoals(db: DatabaseSync, segmentId: string) {
+  return db.prepare(`
+    SELECT g.name FROM execution_segment_goal e JOIN goal g ON g.id = e.goal_id
+    WHERE e.execution_segment_id = ? ORDER BY g.name
+  `).all(segmentId).map(row => row.name)
+}
+
+test('执行时段按开始时刻物化有效区间并保留作废归属', async ({ page, service }) => {
+  const { read, task, publish, activityTagId } = await session(page, service)
+  const goals = await Promise.all(['A', 'B', 'C', 'D'].map(async name => {
+    const result = await read<{ goal: { goal: { goalId: string } } }>('POST', '/goals', { name }, true)
+    return { goalId: result.goal.goal.goalId }
+  }))
+  const root = await task('历史归属根任务', { attributions: goals.slice(0, 3) })
+  const child = await task('历史归属子任务', { parentTaskId: root })
+  const grandchild = await task('历史归属孙任务', { parentTaskId: child })
+  const planId = await publish(grandchild)
+  const plan = '/plan-items/' + planId
+  const switchTime = '2026-11-19T03:00:00Z'
+  const before = '2026-11-18T13:30:00Z'
+  const { database } = await service.readWorkspace()
+  using db = new DatabaseSync(database.path, { readOnly: true })
+  const materialized = (segmentId: string) => segmentGoals(db, segmentId)
+  const intervals = (taskId: string) => db.prepare(`
+      SELECT g.name, p.valid_from_at AS start, p.valid_to_at AS end
+      FROM task_goal_period p JOIN goal g ON g.id = p.goal_id
+      WHERE p.task_id = ? ORDER BY g.name
+    `).all(taskId).map(row => [
+    row.name, row.start === Date.parse(before) ? '创建' : row.start === Date.parse(switchTime) ? '切换' : row.start,
+    row.end === Date.parse(switchTime) ? '切换' : row.end,
+  ])
+
+  const attributions = '/tasks/' + root + '/attributions'
+  const update = await read<{ version: number }>('PUT', attributions,
+    { baseVersion: 0, attributions: goals.slice(2) }, true)
+  const subtreeIntervals = [root, child, grandchild].map(intervals)
+  await service.setClock('2026-11-19T06:00:00Z')
+  type Segment = import('../src/features/execution/types/execution').ExecutionSegmentVO
+  type Activity = import('../src/features/execution/types/execution').UnplannedActivityVO
+  const crossDay = await read<Activity>('POST', '/days/2026-11-18/unplanned-activities', {
+    name: '跨日界后补录', activityTagId, taskId: child,
+    timeRange: { start: { local: '2026-11-18T23:50' }, end: { local: '2026-11-19T04:20' } },
+  })
+  const crossSegment = crossDay.segments[0]
+  const crossDayGoals = materialized(crossSegment.segmentId)
+  const activity = '/unplanned-activities/' + crossDay.unplannedActivityId
+  await read('PATCH', activity, { baseVersion: crossDay.version, taskId: null })
+  const crossEdit = '/execution-segments/' + crossSegment.segmentId
+  const crossVoided = await read<Segment>('POST', crossEdit + '/void', { baseVersion: crossSegment.version })
+  const crossRestored = await read<Segment>('POST', crossEdit + '/restore', { baseVersion: crossVoided.version })
+  const crossEndEdited = await read<Segment>('PATCH', crossEdit, {
+    baseVersion: crossRestored.version,
+    timeRange: { start: { local: '2026-11-18T23:50' }, end: { local: '2026-11-19T04:25' } },
+  })
+  const planned = await read<Segment>('POST', plan + '/execution-segments', {
+    baseVersion: 0, timeRange: range(date, '10:00', '10:20'),
+  })
+  const edit = '/execution-segments/' + planned.segmentId
+  const original = materialized(planned.segmentId)
+  const voided = await read<Segment>('POST', edit + '/void', { baseVersion: planned.version })
+  const voidedGoals = materialized(planned.segmentId)
+  const day = await read<DayPlanVO>('GET', '/days/' + date)
+  await read('POST', plan + '/execution/status', { baseVersion: day.items[0].execution.version, status: 'NOT_STARTED' })
+  await read('DELETE', plan + '?basePlanVersion=' + day.formalPlan!.planVersion)
+  const removed = await read<DayPlanVO>('GET', '/days/' + date)
+  const restored = await read<Segment>('POST', edit + '/restore', { baseVersion: voided.version })
+  const restoredGoals = materialized(planned.segmentId)
+  const endOnly = await read<Segment>('PATCH', edit, { baseVersion: restored.version, timeRange: range(date, '10:00', '10:30') })
+  const endOnlyGoals = materialized(planned.segmentId)
+  const corrected = await read<Segment>('PATCH', edit, { baseVersion: endOnly.version, timeRange: range(date, '11:00', '11:20') })
+  const correctedGoals = materialized(planned.segmentId)
+
+  expect(JSON.stringify({
+    subtreeIntervals,
+    crossDay: [crossSegment.businessDate, crossDayGoals, materialized(crossEndEdited.segmentId)],
+    planned: { original, voided: [voided.voided, voidedGoals], currentPlanItemCount: removed.items.length,
+      restored: [restored.voided, restoredGoals], endOnlyGoals, corrected: [corrected.startedAt, correctedGoals] },
+    taskVersion: update.version,
+  }, null, 2) + '\n').toMatchSnapshot('task-historical-attribution.json')
 })

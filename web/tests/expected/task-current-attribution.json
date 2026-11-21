@@ -1,0 +1,101 @@
+{
+  "channels": [
+    [
+      401,
+      "MCP_TOKEN_INVALID"
+    ],
+    [
+      401,
+      "MCP_TOKEN_INVALID"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      200,
+      "SUCCESS"
+    ],
+    [
+      422,
+      "ATTRIBUTION_INVALID"
+    ],
+    [
+      200,
+      "SUCCESS"
+    ]
+  ],
+  "visible": [
+    "目标归属 继承根任务",
+    [
+      "继承目标"
+    ]
+  ],
+  "parentRows": [
+    {
+      "width": 1440,
+      "height": 900,
+      "parentLinks": [
+        "新的父任务"
+      ],
+      "overflow": 0
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "parentLinks": [
+        "新的父任务"
+      ],
+      "overflow": 0
+    }
+  ],
+  "materialized": [
+    "原有目标"
+  ],
+  "subtree": [
+    [
+      "可移动根任务",
+      "原有目标",
+      false,
+      true
+    ],
+    [
+      "可移动根任务",
+      "继承目标",
+      true,
+      false
+    ],
+    [
+      "延续的子任务",
+      "原有目标",
+      false,
+      true
+    ],
+    [
+      "延续的子任务",
+      "继承目标",
+      true,
+      false
+    ]
+  ],
+  "paths": [
+    [
+      422,
+      "ATTRIBUTION_INVALID"
+    ],
+    [
+      200,
+      "SUCCESS"
+    ],
+    {
+      "result": "NOT_SCHEDULABLE",
+      "reasons": [
+        "NO_ACTIVE_ATTRIBUTION_PATH"
+      ]
+    }
+  ]
+}

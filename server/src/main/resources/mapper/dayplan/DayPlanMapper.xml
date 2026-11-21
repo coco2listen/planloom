@@ -88,6 +88,15 @@
         ) WHERE position = 1
     </select>
 
+    <select id="historicalTaskId" resultType="java.lang.Long">
+        SELECT i.task_id
+        FROM plan_version_item i
+        JOIN plan_version v ON v.id = i.plan_version_id
+        WHERE i.plan_item_id = #{id}
+        ORDER BY v.version_no DESC
+        LIMIT 1
+    </select>
+
     <select id="rejectionOperation" resultType="long">
         SELECT o.id
         FROM idempotency_record r
