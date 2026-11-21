@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
+import { EntityHistory } from '../../audit/components/EntityHistory';
 import type { Rule, RuleMajorAction } from '../types/rule';
 import { RuleActionDialog, type RuleActionDraft } from './RuleActionDialog';
 import { RuleScope } from './RuleScope';
@@ -50,6 +51,7 @@ export function RuleCard({ rule, readOnly, proposal }: { rule: Rule; readOnly: b
               <button type="button" onClick={() => open('disable')}>停用</button>
             </PopoverContent>
           </Popover>}
+          <EntityHistory type="RULE" id={rule.ruleId} />
           {rule.allowedActions.includes('ENABLE') && <button ref={trigger} type="button" className="button-secondary"
             disabled={readOnly} onClick={() => open('enable')}>恢复</button>}
         </div>

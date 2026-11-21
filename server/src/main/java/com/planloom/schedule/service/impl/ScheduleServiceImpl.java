@@ -1130,7 +1130,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         exceptions.insert(row);
         replaceExceptionSlots(row.getId(), draft);
         long op = audit.operation(operation, false, now);
-        audit.revision(op, EXCEPTION, row.getId(), 0, "slots", null, revisionSlots(draft));
+        audit.revision(op, EXCEPTION, row.getId(), 0, "businessDate", null, date);
+        audit.revision(op, EXCEPTION, row.getId(), 0, "slots", null, slotHistory(resolved.slots()));
         audit.record(key, operation, false, request, null, 201, EXCEPTION, row.getId(), op, now);
         return exceptionView(row, today, resolved.slots(), slots.effectiveTemplate(week, day, refs));
     }
@@ -1159,8 +1160,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         LongFunction<ActivityTagRefVO> refs =
             slotReferences(week.stream(), Stream.concat(before.stream(), draft.stream()));
         ScheduleSlots.Resolution resolved = validateException(draft, day, refs);
-        checkExceptionVersion(row, request.baseVersion(), validateException(before, day, refs).slots(),
-            resolved.slots(), VersionConflict.OperationEnum.MODIFY);
+        List<EffectiveSlotVO> currentSlots = validateException(before, day, refs).slots();
+        checkExceptionVersion(row, request.baseVersion(), currentSlots, resolved.slots(),
+            VersionConflict.OperationEnum.MODIFY);
         List<ExceptionSlotRevision> previous = revisionSlots(before);
         List<ExceptionSlotRevision> next = revisionSlots(draft);
         Instant now = clock.instant();
@@ -1169,7 +1171,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.setUpdatedAt(now.toEpochMilli());
             requireUpdated(exceptions.updateById(row));
             replaceExceptionSlots(row.getId(), draft);
-            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", previous, next);
+            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots",
+                slotHistory(currentSlots), slotHistory(resolved.slots()));
         }
         audit.record(key, operation, false, request, id, 200, EXCEPTION, row.getId(), op, now);
         return exceptionView(row, today, resolved.slots(), slots.effectiveTemplate(week, day, refs));
@@ -1190,7 +1193,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         checkExceptionVersion(row, baseVersion, resolved.slots(), null, VersionConflict.OperationEnum.DELETE);
         Instant now = clock.instant();
         long op = audit.operation(operation, false, now);
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion() + 1, "slots", revisionSlots(before), null);
+        audit.revision(op, EXCEPTION, row.getId(), row.getVersion() + 1, "slots", slotHistory(resolved.slots()), null);
         replaceExceptionSlots(row.getId(), List.of());
         requireUpdated(exceptions.delete(Wrappers.<ScheduleException>query()
             .eq("id", row.getId()).eq("version", row.getVersion())));
@@ -1222,6 +1225,21 @@ public class ScheduleServiceImpl implements ScheduleService {
                 slot.anchoredEnd(), new PreviewRefVO(RefTargetType.ACTIVITY_TAG,
                     slot.activityTag().activityTagId(), slot.activityTag().name(), false)))
             .toList());
+    }
+
+    private static List<ExceptionSlotHistory> slotHistory(List<EffectiveSlotVO> slots) {
+        return slots.stream().map(slot -> new ExceptionSlotHistory(slot.startLocal(), slot.endLocal(),
+            slot.anchoredStart(), slot.anchoredEnd(), slot.activityTag().activityTagId())).toList();
+    }
+
+    /**
+     * 按保存时有效的业务日记录锚定端点。历史渲染再按标识解析标签。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    private record ExceptionSlotHistory(String startLocal, String endLocal, boolean anchoredStart, boolean anchoredEnd,
+        String activityTagId) {
     }
 
     /**

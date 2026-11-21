@@ -1,7 +1,6 @@
 package com.planloom.goal.mapper;
 
 import com.planloom.common.exception.RefTargetType;
-import com.planloom.goal.mapper.GoalMapper.HistoryRow;
 import com.planloom.common.exception.PreviewRefVO;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -223,14 +222,6 @@ public interface RouteDeletionMapper {
      * @return 匹配到的文本字段
      */
     List<TextMatch> revisionText(@Param("names") String names, @Param("excluded") String excluded);
-
-    /**
-     * 读取目标内最近的永久删除事实。
-     *
-     * @param goalId 所属目标标识
-     * @return 按操作时间和标识倒序的无内容删除事实
-     */
-    List<HistoryRow> recentDeletionHistory(long goalId);
 
     /**
      * 将路线预览中的同类型引用按标识解析。

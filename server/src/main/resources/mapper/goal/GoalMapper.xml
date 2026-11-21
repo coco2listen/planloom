@@ -303,52 +303,6 @@
     WHERE f.entity_type = 'GOAL' AND f.entity_id = #{goalId} AND f.field_name = 'status' AND f.entity_version > 0
     ORDER BY f.entity_version DESC, f.id DESC LIMIT 1
   </select>
-  <select id="recentRevisionHistory" resultType="com.planloom.goal.mapper.GoalMapper$HistoryRow">
-    WITH revisions AS (
-      SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
-        f.entity_type, f.entity_id, f.field_name, f.old_value, f.new_value,
-        dense_rank() OVER (ORDER BY o.occurred_at DESC, o.id DESC) AS position
-      FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
-      WHERE (f.entity_type = 'GOAL' AND f.entity_id = #{goalId})
-        <if test="!phaseIds.isEmpty()">
-          OR (f.entity_type = 'PHASE' AND f.entity_id IN
-            <foreach collection="phaseIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
-        </if>
-        <if test="!milestoneIds.isEmpty()">
-          OR (f.entity_type = 'MILESTONE' AND f.entity_id IN
-            <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
-        </if>
-        <if test="!conditionIds.isEmpty()">
-          OR (f.entity_type = 'OUTCOME_CONDITION' AND f.field_name = 'evidence' AND f.entity_id IN
-            <foreach collection="conditionIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
-        </if>
-    )
-    SELECT id, occurred_at, channel, client_label, operation_type, entity_type, entity_id, field_name, old_value,
-      new_value, NULL, NULL, NULL, NULL, NULL, NULL, NULL
-    FROM revisions WHERE position &lt;= 2 ORDER BY position, entity_type, entity_id, field_name
-  </select>
-  <select id="recentProposalHistory" resultType="com.planloom.goal.mapper.GoalMapper$HistoryRow">
-    SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type,
-      p.target_type, p.target_id, NULL, NULL, NULL, p.id, p.change_type, p.status, p.resolved_at, NULL, NULL, NULL
-    FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
-      WHERE (p.target_type = 'GOAL' AND p.target_id = #{goalId})
-      <if test="!milestoneIds.isEmpty()">
-        OR (p.target_type = 'MILESTONE' AND p.target_id IN
-          <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
-      </if>
-    ORDER BY o.occurred_at DESC, o.id DESC LIMIT 2
-  </select>
-  <select id="recentAppliedSources" resultType="com.planloom.goal.mapper.GoalMapper$AppliedSource">
-    SELECT p.resolved_operation_id, p.id, p.change_type, o.occurred_at, o.channel, o.client_label
-    FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
-      WHERE ((p.target_type = 'GOAL' AND p.target_id = #{goalId})
-      <if test="!milestoneIds.isEmpty()">
-        OR (p.target_type = 'MILESTONE' AND p.target_id IN
-          <foreach collection="milestoneIds" item="id" open="(" close=")" separator=",">#{id}</foreach>)
-      </if>
-    ) AND p.status = 'APPLIED' AND p.resolved_operation_id IN
-    <foreach collection="operationIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
-  </select>
   <select id="creationMappings" resultType="string">
     SELECT new_value FROM field_revision
     WHERE operation_id = #{operationId} AND entity_type = 'GOAL' AND field_name = 'creationMappings'

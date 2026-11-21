@@ -12,6 +12,7 @@ import { quickFeedbackLabels, statusLabels } from '../../execution/types/executi
 import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
+import { HistoryCard } from '../../audit/components/EntityHistory';
 import { TaskReviewPanel } from '../../repetition/components/TaskReviewPanel';
 import { transitionTask, useTaskDetail } from '../api/tasks';
 import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
@@ -218,6 +219,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             <Fact label="期限" value={task.dueDate} />
           </dl>
         </details>
+        <HistoryCard type="TASK" id={task.taskId} entries={data.recentHistory} />
       </StickySidebar>
     </div>
   </>;

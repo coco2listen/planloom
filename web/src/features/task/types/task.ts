@@ -1,3 +1,4 @@
+import type { HistoryEntry } from '../../audit/types/history';
 import type { ReviewSequence } from '../../repetition/types/repetition';
 import type { TaskAttributionProposal } from './attribution-correction';
 import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
@@ -162,6 +163,7 @@ export interface TaskDetail {
   executionDayCount: number;
   executionHistoryNextCursor: string | null;
   pendingChanges: TaskAttributionProposal[];
+  recentHistory: HistoryEntry[];
 }
 
 export interface TaskCompletionPreview {

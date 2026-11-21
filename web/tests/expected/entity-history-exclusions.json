@@ -1,0 +1,18 @@
+{
+  "normalWrites": {
+    "template": true,
+    "boundary": true,
+    "activity": [
+      0,
+      true,
+      false,
+      "补录任务用时"
+    ]
+  },
+  "sameHistory": true,
+  "adopted": [
+    200,
+    "COMPLETED"
+  ],
+  "sameHistoryAfterAdopting": true
+}
