@@ -1,6 +1,6 @@
 # 06: 预览并暂停、恢复、取消与归档目标和里程碑
 
-Status: resolved
+Status: ready-for-agent
 Blocked by: 05
 
 ## What to build
@@ -33,3 +33,4 @@ Blocked by: 05
 - MockMvc、正式 Flyway、真实 SQLite 在失效写入处注入故障，目标、修订、待确认提议及导航计数回滚，成功使用原幂等键重试。
 - 浏览器操作通过暂停、回焦、过期预览就地刷新再确认、恢复、取消、徽标及导航回读与归档列表切换。1440×900、1366×768 的页面和弹窗横向溢出均为 0。整页严格比对仍超出 7,000 像素门槛，这一项保留未勾选。暂停预览在两个视口分别相差 71,828 与 64,326 像素，过期预览相差 76,101 与 65,268 像素，取消预览相差 83,174 与 107,943 像素。严格门禁使用 `PLANLOOM_ENFORCE_FORMAL_VISUAL=1`。生命周期按钮沿用标题与编辑栏的高度，原目标列表返回、侧栏滚动与待确认卡片的快照无需更新。
 - [画板和契约覆盖记录](../../planloom-clarify/assets/api-coverage/s2-06-goal-lifecycle.md)。07 可以直接调用 `TaskQueryService.scheduling(long)`，其中目标状态、阶段、里程碑与祖先状态按完整路径计算。13 可复用 `GoalLifecyclePreviewService.goalFacts`、`basis` 与 `verify`，以及 `GoalLifecycleCore.requireVersion` 与状态写入。归档已完成目标若撤销完成，SQLite 要求在同一事务内满足目标归档约束。
+- 集成复核保留正式生命周期画板验收项未通过。真实 HTTP 生命周期、回滚与 Web 交互快照通过，双视口像素残余见 [S2 验收对账](../verification.md#画板和视觉残余)。
