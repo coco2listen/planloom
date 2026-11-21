@@ -2,16 +2,50 @@ package com.planloom.goal.model.entity;
 
 import java.time.LocalDate;
 
-/** 已持久化的目标属性。 */
+/**
+ * 已持久化的目标属性。
+ *
+ * @author silas
+ * @since 2026-11-20
+ */
 public record Goal(
     long id, String name, String description, String currentLevel, String expectedOutcome,
     String completionCriteria, LocalDate deadlineDate, String resourceLimits, Priority priority, Status status,
     Long archivedAt, long version, long createdAt, long updatedAt) {
+    /**
+     * 目标的优先级。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public enum Priority {
-        HIGH, MEDIUM, LOW
+        /** 高。 */
+        HIGH,
+
+        /** 中。 */
+        MEDIUM,
+
+        /** 低。 */
+        LOW
     }
 
+    /**
+     * 业务对象的生命周期状态。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
     public enum Status {
-        ACTIVE, PAUSED, COMPLETED, CANCELLED
+        /** 进行中。 */
+        ACTIVE,
+
+        /** 已暂停。 */
+        PAUSED,
+
+        /** 已完成。 */
+        COMPLETED,
+
+        /** 已取消。 */
+        CANCELLED
     }
 }
