@@ -122,22 +122,25 @@ export function DayDraftPage({ date }: { date: string }) {
     : publishBlock === 'SCHEDULE_NOT_CONFIGURED' ? '配置作息后才能发布'
       : publishBlock === 'UNRESOLVED_CONFLICTS' ? '解决排程冲突后才能发布'
         : undefined;
-  return <div className="day-page day-draft-page page-frame" data-task-draft={taskDraft || undefined}>
+  return <div className="day-page day-draft-page page-frame" data-task-draft={taskDraft || undefined}
+    data-task-draft-unconfigured={missingSchedule || undefined}>
     <DateBar compactPicker={taskDraft} day={day} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
       summary={draft ? <>
-        {draft.latestAiRevision && <>AI {draft.latestAiRevision.kind === 'GENERATED' && taskDraft ? '生成' : '更新'}于 {taskDraft
-          ? `${monthDay(formatLocal(draft.latestAiRevision.revisionAt, zone))} ${formatLocal(draft.latestAiRevision.revisionAt, zone).slice(11)}`
-          : formatLocal(draft.latestAiRevision.revisionAt, zone).replace('T', ' ')}
-          {draft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'}{taskDraft ? '　|　' : ' · '}</>}
-        共 {draft.items.length} 项{taskDraft
-          ? <><span className="draft-saved"><CheckCircle2 size={13} aria-hidden />已保存</span>
+        {draft.latestAiRevision && <span className="draft-revision">
+          AI {draft.latestAiRevision.kind === 'GENERATED' && taskDraft ? '生成' : '更新'}于 {taskDraft
+            ? `${monthDay(formatLocal(draft.latestAiRevision.revisionAt, zone))} ${formatLocal(draft.latestAiRevision.revisionAt, zone).slice(11)}`
+            : formatLocal(draft.latestAiRevision.revisionAt, zone).replace('T', ' ')}
+          {draft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'}{!missingSchedule && (taskDraft ? '　|　' : ' · ')}
+        </span>}
+        <span className="draft-item-total">共 {draft.items.length} 项</span>{taskDraft
+          ? <><span className="draft-saved"><CheckCircle2 size={missingSchedule ? 14 : 13} aria-hidden />已保存</span>
             {missingSchedule && <span className="draft-header-warning"><AlertTriangle size={14} aria-hidden />作息未配置，配置后才能发布</span>}</>
           : ` · 草稿版本 ${draft.draftVersion}`}
       </> : '草稿历史'}
       controls={<>
-        <Link to="/day/$date" params={{ date }} className="button-secondary">返回日计划</Link>
+        <Link to="/day/$date" params={{ date }} className="button-secondary draft-return">返回日计划</Link>
         {draft && <>
-          <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError}
+          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError}
             onClick={() => decide(false)}>拒绝草稿</button>
           <button type="button" className="button-primary" title={publishHint}
             disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
@@ -157,7 +160,7 @@ export function DayDraftPage({ date }: { date: string }) {
         <section className="panel">
           <div className="day-panel-title">
             <div className="day-actions"><h2>计划项</h2>
-              <button type="button" aria-expanded={showReasons} onClick={() => setShowReasons((value) => !value)}>逐项安排理由{taskDraft && <ChevronDown size={14} aria-hidden />}</button>
+              <button type="button" aria-expanded={showReasons} onClick={() => setShowReasons((value) => !value)}>逐项安排理由{taskDraft && <ChevronDown size={missingSchedule ? 16 : 14} aria-hidden />}</button>
               {draft.diffSummary && <label><input type="checkbox" checked={showDiff} onChange={(event) => setShowDiff(event.currentTarget.checked)} /> 显示差异</label>}
             </div>
             <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('CREATE_ITEM') || !planTags.length || draftRead.isError}
@@ -170,7 +173,9 @@ export function DayDraftPage({ date }: { date: string }) {
             {[...draft.items.map((item) => ({ item, removed: false })), ...(showDiff ? (draft.removedItems ?? []).map((item) => ({ item, removed: true })) : [])].map(({ item, removed }) => <article
               className="day-item" id={`draft-${item.planItemId}`} key={item.planItemId} data-selected={activeId === item.planItemId}
               data-tone={(item.activityTag.builtinCode ?? item.activityTag.colorKey)?.toLowerCase()} data-removed={removed}>
-              <div>{displayRange(item.timeRange, zone)}<small>{displayDuration(item.plannedMinutes * 60)}</small></div>
+              <div className="draft-item-time">{displayRange(item.timeRange, zone)}
+                <small>{missingSchedule ? capacityDuration(item.plannedMinutes) : displayDuration(item.plannedMinutes * 60)}</small>
+              </div>
               <div>
                 <button type="button" className="day-item-title" onClick={() => select(item.planItemId)}>{item.title}</button>
                 <small>{item.task?.goalPath.join(' · ')}{item.task?.goalPath.length ? ' · ' : ''}{item.activityTag.name}</small>
@@ -180,7 +185,7 @@ export function DayDraftPage({ date }: { date: string }) {
                       : conflict.notSchedulable ? `不可排程（${notSchedulableReasons[conflict.notSchedulable.reason]}）`
                       : conflict.dependency ? `依赖不满足（${conflict.dependency.taskName}${conflict.dependency.predecessorCancelled ? '已取消' : '尚未完成'}）`
                       : conflict.missingBreak ? `缺少必要休息（相邻任务间隔 ${conflict.missingBreak.gapMinutes} 分钟）` : null;
-                    return message && <small className="draft-item-scheduling" key={index}><AlertTriangle size={13} aria-hidden />排程冲突：{message}</small>;
+                    return message && <small className="draft-item-scheduling" key={index}><AlertTriangle size={missingSchedule ? 14 : 13} aria-hidden />排程冲突：{message}</small>;
                   })}
                 {showReasons && item.aiReason && <p>{item.aiReason}</p>}
                 {showDiff && item.changes?.map((change, index) => <small key={index}>
@@ -229,7 +234,7 @@ export function DayDraftPage({ date }: { date: string }) {
             <dd>剩余 {aiCapacity.remainingMinutes == null ? '未配置' : `${aiCapacity.remainingMinutes} 分钟`}</dd>
           </dl>)}
           {draft.aiRationale.unscheduledTasks.length > 0 && <details className="draft-unscheduled">
-            <summary>未安排的任务（{draft.aiRationale.unscheduledTasks.length}）<ChevronDown size={14} aria-hidden /></summary>
+            <summary>未安排的任务（{draft.aiRationale.unscheduledTasks.length}）<ChevronDown size={missingSchedule ? 16 : 14} aria-hidden /></summary>
             <ul>{draft.aiRationale.unscheduledTasks.map(task => <li key={task.taskId}>{task.name} · {task.reason}</li>)}</ul>
           </details>}
         </section>}
