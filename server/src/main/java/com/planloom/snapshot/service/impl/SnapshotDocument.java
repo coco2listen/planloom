@@ -99,6 +99,8 @@ final class SnapshotDocument {
         if (review.formalPlan() != null) {
             html.append("<span class=\"badge info\">已发布 · 第 ").append(review.formalPlan().versionNo())
                 .append(" 版</span>");
+        } else {
+            html.append("<span class=\"badge neutral\">未发布正式计划</span>");
         }
         if (review.confirmation() == null) {
             html.append("<span class=\"badge neutral\">复盘 · 未确认</span>");

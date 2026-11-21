@@ -213,6 +213,23 @@ class Runtime {
     return undefined;
   }
 
+  #reportSnapshot() {
+    if (!this.workspace) return;
+    const file = join(this.workspace, 'snapshot/planloom-snapshot.html');
+    let observed: { path?: string; lastSuccessAt?: string; lastFailure?: { at: string; code: string } } | undefined;
+    try {
+      const saved = JSON.parse(readFileSync(join(this.app, 'runtime-snapshot-status.json'), 'utf8'));
+      if (saved?.path === file) observed = saved;
+    } catch {
+      // 旧安装与读取失败只能回退到文件自身的时间。
+    }
+    const snapshot = statSync(file, { throwIfNoEntry: false });
+    const generated = observed?.lastSuccessAt ?? (snapshot?.isFile() ? snapshot.mtime.toISOString() : undefined);
+    console.log('快照：' + file + (generated ? '（生成于 ' + generated + '）' : '（生成时间待核实）'));
+    const failure = observed?.lastFailure;
+    console.log('快照最近一次失败：' + (failure ? failure.at + ' ' + failure.code : observed ? '无' : '待核实'));
+  }
+
   async #waitFor(action: 'start' | 'stop', stoppingPid?: number, initialized = false) {
     const deadline = performance.now() + (action === 'start' ? startTimeout : stopTimeout);
     do {
@@ -272,11 +289,7 @@ class Runtime {
       console.log('启动方式：' + mode);
       console.log('服务地址：' + this.address);
       console.log('日志：' + this.logs);
-      const file = this.workspace && join(this.workspace, 'snapshot/planloom-snapshot.html');
-      const snapshot = file && statSync(file, { throwIfNoEntry: false });
-      if (file && snapshot && snapshot.isFile()) {
-        console.log('快照：' + file + '（最后写入 ' + snapshot.mtime.toISOString() + '）');
-      }
+      this.#reportSnapshot();
     }
     return code;
   }

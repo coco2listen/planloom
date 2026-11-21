@@ -44,6 +44,7 @@ test('手动生成的本地快照有七个日期、只读事实和经过转义�
       before: before.fileState, generated: generated.fileState,
       fileMatches: generated.file.path === file, remote,
       dates: await offline.getByRole('navigation', { name: '日期索引' }).getByRole('link').count(),
+      unpublished: await offline.getByText('未发布正式计划', { exact: true }).count(),
       privacy: await offline.getByText(/此本地 HTML 文件可直接读取/).textContent(),
       escaped: html.includes('&lt;script&gt;window.planloomLeak = 1&lt;/script&gt; &amp; 调试'),
       originalShown: await offline.getByText(name, { exact: true }).count(),

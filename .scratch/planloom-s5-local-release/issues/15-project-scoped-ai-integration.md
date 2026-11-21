@@ -44,3 +44,4 @@ Blocked by: 01
 - Verified · 测试前后只对实际 `config.toml` 和用户级 Skill 目录（含 Claude Code 路径）作只读摘要比对。摘要一致，未使用这些配置运行测试。隔离 PTY 的系统 PATH 下，快捷脚本记录 Node 24 实际版本和已失效入口的 `PATH_INVALID`，有效入口以回车选择默认目录且 Codex 项目级注册重复安装返回 `ALREADY_INSTALLED`。PTY 证据位于 `/private/tmp/planloom-s5/15-run/terminal.log`。
 - Unverified · 正式安装版从 launchd 经 Web 到真实 Codex 的审批和运行，Claude Code 项目级兼容性，以及 Finder 双击的实际环境。项目级 Skill 发现和命令行的项目 MCP 读回已分别验证。
 - 2026-11-21 · 评审修复决定：本机和项目安装锁采用 `lockf`，把外部文件操作移出 SQLite 事务。按契约对无项目的 `directory` 与 `recordedDirectory` 显式输出 `null`，用命名字段 HTTP 快照验证。
+- 2026-11-21 · 评审修复决定：ADR 0009 的 2026-11-21 项目级变体由代码约束。浏览器截图保留为实测附件。目录校验、安装结果、信任提示和两个视口零溢出继续使用 Expect Test，避免把浏览器自身截图当作正式画板。

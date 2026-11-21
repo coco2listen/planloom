@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
+import com.planloom.config.LocalEnvironment;
 import com.planloom.setup.model.enums.LocalPath;
 import com.planloom.setup.model.vo.PlanningSpaceVO;
 import com.planloom.setup.service.SetupService;
@@ -49,6 +50,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 在一致读取后生成快照，并在 SQLite 写事务内核对依据和发布。
@@ -72,6 +74,8 @@ public class SnapshotServiceImpl implements SnapshotService {
     private final SetupService setup;
     private final PlatformTransactionManager transactions;
     private final Clock clock;
+    private final LocalEnvironment local;
+    private final ObjectMapper json;
     private final ReentrantLock generation = new ReentrantLock(true);
 
     @Override
@@ -151,6 +155,7 @@ public class SnapshotServiceImpl implements SnapshotService {
                 Files.writeString(pending, SnapshotDocument.render(content));
 
                 if (publish(pending, destination, content.basis().getInvalidationSeq(), replaced)) {
+                    rememberStatus(space);
                     return;
                 }
             } catch (UncheckedIOException failure) {
@@ -221,10 +226,32 @@ public class SnapshotServiceImpl implements SnapshotService {
             }
             new TransactionTemplate(transactions).executeWithoutResult(transaction -> state.update(null, update));
             latest = status(space);
+            rememberStatus(latest);
         } catch (RuntimeException statusUnavailable) {
             return failure(code, SnapshotFileState.STALE, null);
         }
         return failure(code, latest.fileState(), latest.residue());
+    }
+
+    private void rememberStatus(PlanningSpaceVO space) {
+        try {
+            rememberStatus(status(space));
+        } catch (RuntimeException unavailable) {
+            log.warn("无法读回本地快照状态供 CLI 使用");
+        }
+    }
+
+    private void rememberStatus(SnapshotStatusVO observed) {
+        try {
+            LocalEnvironment.writeAtomically(local.home().resolve("runtime-snapshot-status.json"),
+                json.writeValueAsBytes(new LocalSnapshotStatus(observed.file().path(), observed.lastSuccessAt(),
+                    observed.lastFailure())));
+        } catch (IOException | RuntimeException unavailable) {
+            log.warn("无法保存本地快照状态供 CLI 使用");
+        }
+    }
+
+    private record LocalSnapshotStatus(String path, OffsetDateTime lastSuccessAt, SnapshotFailureVO lastFailure) {
     }
 
     private static boolean removeStaleFile(Path destination) {

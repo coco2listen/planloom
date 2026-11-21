@@ -59,7 +59,7 @@ export function usePermanentDeletionResult(onDismiss?: () => void) {
           : '旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果。若有残留，可重新生成或手动删除。'}</p>
         {onDismiss && <p>关闭后返回列表。</p>}
         <div className="snapshot-deletion-buttons">
-          <Link className="button-secondary" to="/settings">前往设置</Link>
+          <Link className="button-secondary" to="/settings" search={{ category: 'data-snapshot' }}>前往设置</Link>
           <DialogClose asChild><button type="button" className="button-primary">知道了</button></DialogClose>
         </div>
       </DialogContent>
