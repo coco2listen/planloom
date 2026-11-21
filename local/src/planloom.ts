@@ -20,7 +20,8 @@ type Inspection =
   | { kind: 'RUNNING' | 'UNMANAGED'; up: boolean; pid: number }
   | { kind: 'STOPPED' | 'EXITED' | 'CONFLICT' | 'UNKNOWN' };
 
-const actionTimeout = 20_000;
+const startTimeout = 35_000;
+const stopTimeout = 20_000;
 
 function field(output: string, key: string) {
   return output.split('\n').find(line => line.startsWith('\t' + key + ' = '))?.split(' = ').slice(1).join(' = ');
@@ -193,7 +194,7 @@ class Runtime {
   }
 
   async #waitFor(action: 'start' | 'stop') {
-    const deadline = performance.now() + actionTimeout;
+    const deadline = performance.now() + (action === 'start' ? startTimeout : stopTimeout);
     do {
       const job = this.job();
       const state = await this.inspect(job);

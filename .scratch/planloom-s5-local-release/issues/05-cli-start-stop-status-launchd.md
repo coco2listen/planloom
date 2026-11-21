@@ -27,3 +27,4 @@ Blocked by: 04
 - 2026-11-21 · 实现决定：发现真实用户的 `~/.local/bin/planloom` 已被现有程序占用，保留这一入口；新版本从默认应用目录的 `local/bin/planloom` 可用。全新安装会创建产品链接。
 - Verified · macOS 27.2.1 arm64 的隔离发行物实测状态、启动、重复启动（PID 相同）、停止、重复停止、立即重启和 SIGKILL 后再次查询，确认不自动重启。`/tmp/planloom-s5/evidence/05/formal-cli.log`、`after-kill-launchctl.log` 和 `formal-user-install.log`。按 plist 路径确认后清理隔离作业。
 - Verified · [CLI Expect Test](../../../local/test/planloom-cli.test.mjs)验证端口冲突和已停止时的退出值；真实 launchd Expect Test 区分非受管 PID 与两种超时。单次正式日志的快照状态由 10 号票联验。
+- 2026-11-21 · 实现决定：并行回归负载下 JAR 实测直到进程运行第 23 秒才接收连接，启动等候调整为 35 秒，停止仍为 20 秒。启动节流、健康读回和超时仍分别核实。
