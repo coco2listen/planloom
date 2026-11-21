@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Calendar, ChevronRight, X } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
@@ -41,7 +41,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.status === 'PENDING' && item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;
-  return <main className={`page-frame goal-page goal-detail-page${routeIsEmpty ? ' goal-detail-empty-route' : ''}`}>
+  return <main className={`page-frame goal-page goal-detail-page ${routeIsEmpty ? 'goal-detail-empty-route' : 'goal-detail-populated-route'}`}
+    data-goal-status={goal.status}>
     <nav aria-label="当前位置" className="goal-breadcrumb">
       <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link><span aria-hidden="true">/</span><span>{goal.name}</span>
     </nav>
@@ -129,20 +130,36 @@ function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
   const { phaseCounts: phases, milestoneCounts: milestones, tasks } = progress;
   const milestoneTotal = milestones.achieved + milestones.paused + milestones.notAchieved;
   const phaseTotal = phases.notStarted + phases.inProgress + phases.completed + phases.cancelled;
-  const phaseText = [
-    [phases.completed, '已完成'], [phases.inProgress, '进行中'], [phases.notStarted, '未开始'], [phases.cancelled, '已取消'],
-  ].filter(([value]) => value !== 0).map(([value, label]) => label + ' ' + value).join(' · ');
+  const phaseGroups = [
+    { state: 'completed', count: phases.completed, label: '已完成' },
+    { state: 'active', count: phases.inProgress, label: '进行中' },
+    { state: 'not-started', count: phases.notStarted, label: '未开始' },
+    { state: 'cancelled', count: phases.cancelled, label: '已取消' },
+  ].filter(group => group.count > 0);
+  const phaseText = phaseGroups.map(group => group.label + ' ' + group.count).join(' · ');
   return <section className="goal-section panel">
     <h2>进度</h2>
     <dl className="goal-progress">
       {phaseTotal + milestoneTotal + tasks.total === 0
         ? <div><dd className="muted">阶段 0 · 里程碑 0 · 关联任务 0</dd></div>
         : <>
-          <div><dt>阶段</dt><dd>{phaseText || '0'}</dd></div>
-          <div><dt>里程碑</dt><dd>{milestones.achieved} / 共 {milestoneTotal} · 已达成
-            <GoalProgressBar done={milestones.achieved} total={milestoneTotal} />
-          </dd></div>
-          <div><dt>关联任务</dt><dd>{tasks.done} / {tasks.total} 项已完成</dd></div>
+          <div className="goal-progress-row">
+            <dt>阶段</dt><dd>{phaseText || '0'}</dd>
+            {phaseTotal > 0 && <dd className="goal-phase-progress" aria-hidden="true">
+              {phaseGroups.flatMap(group => phaseTotal <= 24
+                ? Array.from({ length: group.count }, (_, index) =>
+                  <span key={group.state + index} data-state={group.state} />)
+                : <span key={group.state} data-state={group.state} style={{ flexGrow: group.count }} />)}
+            </dd>}
+          </div>
+          <div className="goal-progress-row goal-milestone-progress">
+            <dt>里程碑</dt><dd>{milestones.achieved} / 共 {milestoneTotal} · 已达成</dd>
+            <dd aria-hidden="true"><DetailProgressBar done={milestones.achieved} total={milestoneTotal} /></dd>
+          </div>
+          <div className="goal-progress-row goal-task-progress">
+            <dt>关联任务</dt><dd>{tasks.done} / {tasks.total} 项已完成</dd>
+            <dd aria-hidden="true"><DetailProgressBar done={tasks.done} total={tasks.total} /></dd>
+          </div>
         </>}
       <div className="goal-investment-pair">
         <div><dt>累计投入</dt><dd data-unrecorded={progress.totalInvestmentSeconds === null || undefined}>
@@ -154,6 +171,14 @@ function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
       </div>
     </dl>
   </section>;
+}
+
+function DetailProgressBar({ done, total }: { done: number; total: number }) {
+  return total <= 24
+    ? <GoalProgressBar done={done} total={total} />
+    : <span className="goal-progress-bar" aria-hidden="true">
+      <span><span className="goal-progress-fill" style={{ width: (done / total) * 100 + '%' }} /></span>
+    </span>;
 }
 
 function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
@@ -183,7 +208,7 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
     {impact && <Feedback>{impact}</Feedback>}
     {(expanded || data.currentLevel || data.resourceLimits) &&
       <button className="list-plain-button goal-attribute-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {expanded ? '收起属性' : '查看全部属性'}
+        {expanded ? '收起属性' : '查看全部属性'}<ChevronDown size={16} aria-hidden="true" />
       </button>}
   </section>;
 }
@@ -195,36 +220,47 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
 function Milestones({ goalId, phases, milestones, pending, onDeleted }: {
   goalId: string; phases: Phase[]; milestones: Milestone[]; pending: Set<string>; onDeleted: (target: { kind: 'phase' | 'milestone'; name: string }) => void;
 }) {
-  return <section className="goal-section panel">
-    <h2>里程碑</h2>
+  return <section className="goal-section panel goal-milestone-section">
+    <div className="goal-milestone-title"><h2>里程碑</h2>
+      {milestones.length > 0 && <small className="muted">已达成 {milestones.filter(item => item.status === 'ACHIEVED').length}
+        {' / 共 ' + milestones.filter(item => item.status !== 'CANCELLED').length}</small>}
+    </div>
     {milestones.length === 0 && <p className="muted goal-empty-section">还没有里程碑</p>}
     {milestones.map((milestone, index) => <details key={milestone.milestoneId} className="goal-milestone" open={index === 0 || undefined}>
       <summary>
-        <div className="goal-node-heading">
-          <strong>{milestone.name}</strong>
-          {pending.has(milestone.milestoneId) && <span className="pending-change-badge">有待确认变更</span>}
-          <GoalStatusBadge status={milestone.status}>{milestoneStatuses[milestone.status]}</GoalStatusBadge>
-        </div>
-        <small className="muted">
+        <ChevronRight className="goal-milestone-chevron" size={14} aria-hidden="true" />
+        <strong>{milestone.name}</strong>
+        <small className="muted goal-milestone-date">
           {phases.find(phase => phase.phaseId === milestone.phaseId)?.name ?? '未归入阶段'}
-          {milestone.expectedDate && ' · 预计 ' + milestone.expectedDate}
+          {milestone.achievedAt
+            ? ' · ' + new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date(milestone.achievedAt)) + ' 已达成'
+            : milestone.expectedDate && ' · 预计 ' + milestone.expectedDate}
         </small>
-        <small className="muted">成果条件 {evidenceCount(milestone.evidenceSummary)}</small>
+        <span className="goal-milestone-status">
+          <GoalStatusBadge status={milestone.status}>{milestoneStatuses[milestone.status]}</GoalStatusBadge>
+          {pending.has(milestone.milestoneId) && <span className="pending-change-badge">有待确认变更</span>}
+          {milestone.evidenceModifiedAfterAchievement && <small className="goal-evidence-warning">证明在达成后有修改</small>}
+        </span>
+        <span className="goal-milestone-evidence">
+          <small className="muted">成果条件 {evidenceCount(milestone.evidenceSummary)}</small>
+          <DetailProgressBar done={milestone.evidenceSummary.valid} total={milestone.evidenceSummary.total} />
+        </span>
       </summary>
-      <div className="goal-milestone-actions">
-        {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
-          target={{ kind: 'milestone', id: milestone.milestoneId }} data={milestone}
-          title="编辑里程碑" triggerText={`编辑里程碑「${milestone.name}」`} />}
-        <GoalLifecycleActions goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId,
-          name: milestone.name, version: milestone.version }} allowed={milestone.allowedActions} />
-        {(milestone.allowedActions.includes('DELETE') || milestone.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
-          goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId, name: milestone.name }} onDeleted={onDeleted} />}
+      <div className="goal-milestone-body">
+        {milestone.description && <p>{milestone.description}</p>}
+        <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} />
+        {milestone.evidenceProblem && <p className="goal-evidence-warning">当前证明存在问题；已达成状态不会自动撤销</p>}
+        <div className="goal-milestone-actions">
+          <MilestoneEvidenceActions milestone={milestone} />
+          {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
+            target={{ kind: 'milestone', id: milestone.milestoneId }} data={milestone}
+            title="编辑里程碑" triggerText={`编辑里程碑「${milestone.name}」`} />}
+          <GoalLifecycleActions goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId,
+            name: milestone.name, version: milestone.version }} allowed={milestone.allowedActions} />
+          {(milestone.allowedActions.includes('DELETE') || milestone.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
+            goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId, name: milestone.name }} onDeleted={onDeleted} />}
+        </div>
       </div>
-      {milestone.description && <p>{milestone.description}</p>}
-      <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} />
-      {milestone.evidenceProblem && <p className="goal-evidence-warning">当前证明存在问题；已达成状态不会自动撤销</p>}
-      {milestone.evidenceModifiedAfterAchievement && <p className="muted">证明在达成后有修改</p>}
-      <MilestoneEvidenceActions milestone={milestone} />
     </details>)}
   </section>;
 }
