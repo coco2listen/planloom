@@ -13,6 +13,7 @@ export function useDay(date: string) {
   async function refresh(throwOnError = false) {
     const options = { throwOnError };
     await Promise.all([
+      client.invalidateQueries({ queryKey: ['tasks'] }, options),
       client.invalidateQueries({ queryKey: dayPlanQueryKey(date) }, options),
       client.invalidateQueries({ queryKey: draftQueryKey(date) }, options),
       client.invalidateQueries({ queryKey: draftRevisionsQueryKey(date) }, options),

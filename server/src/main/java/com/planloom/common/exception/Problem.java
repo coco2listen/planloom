@@ -2,6 +2,7 @@ package com.planloom.common.exception;
 
 import com.planloom.dayplan.model.vo.SchedulingConflictVO;
 import com.planloom.execution.model.enums.ExecutionFact;
+import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
 import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
 import com.planloom.settings.model.vo.BusinessDayConfigVO;
@@ -34,6 +35,7 @@ public final class Problem {
     private DraftChanged draftChanged;
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
+    private QuickFeedbackVO conflictingQuickFeedback;
     private List<FieldError> lockedFields;
     private List<FieldError> routeChangeFields;
     private String goalStatus;

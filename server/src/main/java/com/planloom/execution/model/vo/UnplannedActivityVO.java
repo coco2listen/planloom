@@ -1,6 +1,7 @@
 package com.planloom.execution.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.execution.model.enums.UnplannedActivityAction;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import jakarta.validation.Valid;
@@ -29,6 +30,7 @@ public record UnplannedActivityVO(
     @NotNull String name,
     @Valid ExecutionNoteVO note,
     @NotNull List<@Valid ExecutionSegmentVO> segments,
+    TaskRefVO task,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String unplannedActivityId,
     @NotNull @Min(0L) Long version,
     @NotNull Boolean voided) {

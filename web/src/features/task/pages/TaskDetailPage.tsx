@@ -7,16 +7,20 @@ import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { goalStatuses, milestoneStatuses, phaseStatuses, priorities } from '../../goal/types/goal';
+import { quickFeedbackLabels, statusLabels } from '../../execution/types/execution';
+import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import { transitionTask, useTaskDetail } from '../api/tasks';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
-  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskStatus, type TaskTransition,
+  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
 } from '../types/task';
 import { readTaskListView } from './task-list-state';
 import './task-list.css';
 import './task-detail.css';
+
+const dispositionLabels = { CONTINUE: '继续', DEFER: '延期', PAUSE: '暂停', CANCEL: '取消' } as const;
 
 const reasons = {
   HAS_BUSINESS_HISTORY: '存在应保留的业务历史或关联引用',
@@ -58,6 +62,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
 
 function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promise<unknown> }) {
   const { task, started } = data;
+  const estimate = data.investment.latestEstimatedProgress;
   const [message, setMessage] = useState<unknown>();
   const [submitting, setSubmitting] = useState<TaskTransition>();
   const active = useRef(false);
@@ -144,9 +149,14 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
         <TaskRelations data={data} />
         <section className="panel task-detail-section">
           <div className="task-section-heading">
-            <h2>执行历史 <small className="muted">{data.executionDayCount ? `${data.executionDayCount} 天` : '没有执行记录'}</small></h2>
+            <h2>执行历史 <small className="muted">{data.executionDayCount
+              ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
             <small className="muted">执行状态与反馈在日计划中修改</small>
           </div>
+          {data.recentExecutionDays.map(day => <TaskHistoryDay key={day.businessDate} day={day} />)}
+          {data.executionDayCount > data.recentExecutionDays.length && <small className="muted">
+            显示最近 {data.recentExecutionDays.length} 个有记录的业务日
+          </small>}
           {!data.executionDayCount && <div className="task-detail-empty"><p>还没有执行记录</p>
             <small className="muted">安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。</small></div>}
         </section>
@@ -156,9 +166,14 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           <h2>投入</h2>
           <dl className="task-detail-investment">
             <Fact label="预计耗时" value={data.investment.estimatedMinutes === null ? null : investment(data.investment.estimatedMinutes * 60)} />
-            <Fact label={data.subtasks.length ? '本身累计' : '累计耗时'} value={investment(data.investment.ownActualSeconds ?? 0)} />
-            {data.subtasks.length > 0 && <Fact label="含子任务累计" value={investment(data.investment.includingSubtasksSeconds ?? 0)} />}
+            <Fact label={data.subtasks.length ? '本身累计' : '累计耗时'} value={actual(data.investment.ownActualSeconds)} />
+            {data.subtasks.length > 0 && <Fact label="含子任务累计" value={actual(data.investment.includingSubtasksSeconds)} />}
           </dl>
+          {estimate && <div className="task-detail-estimate">
+            <div><span>最近一次估计进度</span> <strong>{estimate.percent}%</strong>
+              <time dateTime={estimate.businessDate}>{monthDay(estimate.businessDate)}</time></div>
+            <small>进度为单次自评。100% 后仍须确认完成。</small>
+          </div>}
         </section>
         <TaskAttributions data={data} />
         <section className="panel task-detail-section">
@@ -218,6 +233,53 @@ function TaskAttributions({ data }: { data: TaskDetail }) {
     </p>
     {attributions.length > 0 && <small className="muted">历史投入按执行时段发生时的归属统计</small>}
   </section>;
+}
+
+function actual(seconds: number | null) {
+  return seconds === null ? '未记录' : investment(seconds);
+}
+
+function monthDay(date: string) {
+  return `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
+}
+
+function localTime(instant: string) {
+  // 服务按该条记录的业务时区返回偏移，直接显示记录的当地时刻。
+  return instant.slice(11, 16);
+}
+
+function TaskHistoryDay({ day }: { day: TaskExecutionDay }) {
+  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
+    .format(new Date(day.businessDate + 'T12:00:00Z'));
+  return <div className="task-history-day">
+    <div><strong><time dateTime={day.businessDate}>{monthDay(day.businessDate)}</time></strong><small className="muted">{weekday}</small></div>
+    <div>{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>
+    <Link to="/day/$date" params={{ date: day.businessDate }}>查看当日</Link>
+  </div>;
+}
+
+function TaskHistoryEntry({ entry }: { entry: TaskExecutionEntry }) {
+  const range = entry.plannedTimeRange;
+  const recorded = entry.segments.map(segment => `${localTime(segment.startedAt)}—${segment.endedAt ? localTime(segment.endedAt) : '计时中'}`);
+  const feedback = entry.quickFeedback.map(row => quickFeedbackLabels[row.kind]);
+  return <article className="task-history-entry">
+    <div className="task-history-row">
+      <strong>{range ? '计划项' : '计划外活动'}</strong>
+      {range ? <span>{localTime(range.startAt)}–{localTime(range.endAt)} · {displayDuration((Date.parse(range.endAt) - Date.parse(range.startAt)) / 1000)}</span>
+        : <span>{recorded.length === 1 ? recorded[0] + ' · ' : ''}{entry.title}</span>}
+      {entry.executionStatus && <span className="task-history-status" data-status={entry.executionStatus}>{statusLabels[entry.executionStatus]}</span>}
+      <span className="task-history-actual">实际 {displayDuration(entry.actualSeconds)}</span>
+      <span>估计进度 {entry.estimatedProgress == null ? '未填写' : entry.estimatedProgress + '%'}</span>
+    </div>
+    <dl className="task-history-row task-history-facts">
+      {recorded.length > 0 && <Fact label="执行时段" value={recorded.join('、')} />}
+      {feedback.length > 0 && <Fact label="快捷反馈" value={feedback.join('、')} />}
+      {entry.executionPosition && <Fact label="执行位置" value={entry.executionPosition} />}
+      {entry.issue && <Fact label="问题" value={entry.issue} />}
+      {entry.disposition && <Fact label="处置意愿" value={dispositionLabels[entry.disposition.kind]} />}
+      {entry.note && <Fact label="备注" value={entry.note} />}
+    </dl>
+  </article>;
 }
 
 function TaskRelations({ data }: { data: TaskDetail }) {

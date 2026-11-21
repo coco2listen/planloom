@@ -1,8 +1,10 @@
+import type { z } from 'zod';
+import type { createQuickFeedbackSchema, updateQuickFeedbackSchema } from './validation';
 import { request } from '../../../lib/http';
 import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
 import type {
   CreatePlanItemSegmentDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
-  ExecutionSegmentVO, StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
+  ExecutionSegmentVO, QuickFeedbackVO, StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
   UnplannedActivityVO, UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
   UpdateUnplannedActivityDTO, VersionedActionDTO,
 } from '../types/execution';
@@ -45,6 +47,19 @@ export function voidPlanItemNote(id: string, payload: VersionedActionDTO, header
 
 export function restorePlanItemNote(id: string, payload: VersionedActionDTO, headers: HeadersInit) {
   return request<DayPlanItemVO>(`/api/plan-items/${id}/execution/note/restore`, { method: 'POST', json: payload, headers });
+}
+
+export function createQuickFeedback(id: string, payload: z.output<typeof createQuickFeedbackSchema>, headers: HeadersInit) {
+  return request<QuickFeedbackVO>(`/api/plan-items/${id}/quick-feedback`, { method: 'POST', json: payload, headers });
+}
+
+export function updateQuickFeedback(id: string, payload: z.output<typeof updateQuickFeedbackSchema>, headers: HeadersInit) {
+  return request<QuickFeedbackVO>(`/api/quick-feedback/${id}`, { method: 'PATCH', json: payload, headers });
+}
+
+export function setQuickFeedbackVoided(id: string, voided: boolean, payload: VersionedActionDTO, headers: HeadersInit) {
+  const action = voided ? 'void' : 'restore';
+  return request<QuickFeedbackVO>(`/api/quick-feedback/${id}/${action}`, { method: 'POST', json: payload, headers });
 }
 
 export function startPlanItemTimer(id: string, payload: StartPlanItemTimerDTO, headers: HeadersInit) {

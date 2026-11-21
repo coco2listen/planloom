@@ -1,19 +1,20 @@
+import { Link } from '@tanstack/react-router';
+import { useFormContext } from 'react-hook-form';
 import { Ellipsis, Play, Square } from 'lucide-react';
 import * as api from '../api/execution';
 import {
-  activityNameMax, createPlanItemSegmentSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
+  activityNameMax, createPlanItemSegmentSchema, createQuickFeedbackSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
   executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
-  updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateUnplannedActivitySchema, versionedActionSchema,
+  updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
-import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
+import { useListTasks } from '../../task/api/tasks';
+import { taskStatuses } from '../../task/types/task';
+import type { DayPlanItemVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
-import type { ExecutionSegmentVO, ExecutionStatus, UnplannedActivityVO } from '../types/execution';
-import { DayInput, DayTextarea, RangeFields, readRange, idempotencyHeaders, TagField, type DayForm } from '../../dayplan/components/DayDialog';
+import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
+  type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
+import { DayInput, DayTextarea, RangeFields, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
 import { displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
-
-export const statusLabels: Record<ExecutionStatus, string> = {
-  NOT_STARTED: '未开始', IN_PROGRESS: '进行中', COMPLETED: '已完成', INCOMPLETE: '未完成',
-};
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
 
@@ -34,12 +35,37 @@ export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, default
   };
 }
 
+function LinkedTaskField({ task, tags }: { task?: TaskRefVO; tags: ActivityTagVO[] }) {
+  const { register, setValue } = useFormContext<DayFields>();
+  const query = useListTasks({ status: 'all', includeArchived: true });
+  const tasks = query.data?.items ?? [];
+  return <>
+    <label>关联任务（选填）
+      <select defaultValue={task?.taskId ?? ''} {...register('taskId', {
+        onChange: event => {
+          const tag = tasks.find(row => row.taskId === event.target.value)?.activityTag;
+          if (tag && tags.some(row => row.activityTagId === tag.activityTagId)) {
+            setValue('activityTagId', tag.activityTagId);
+          }
+        },
+      })}>
+        <option value="">{query.isPending ? '正在读取任务…' : '不关联任务'}</option>
+        {task && !tasks.some(row => row.taskId === task.taskId) && <option value={task.taskId}>{task.name}</option>}
+        {tasks.map(row => <option key={row.taskId} value={row.taskId}>{row.name} · {taskStatuses[row.status]}</option>)}
+      </select>
+    </label>
+    {query.isError && <p role="alert">{errorMessage(query.error)}
+      <button type="button" className="day-link" onClick={() => void query.refetch()}>重新读取任务</button></p>}
+  </>;
+}
+
 export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayForm {
   return {
     title: '记录计划外活动', submitLabel: '保存',
     content: <>
       <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
       <TagField tags={tags} />
+      <LinkedTaskField tags={tags} />
       <RangeFields required={false} />
       <DayTextarea label="备注（选填）" name="note" maxLength={executionNoteMax} />
     </>,
@@ -47,6 +73,7 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
       const note = data.note?.trim();
       return api.createUnplannedActivity(date, createUnplannedActivitySchema.parse({
         name: data.name?.trim(), activityTagId: data.activityTagId,
+        taskId: data.taskId || undefined,
         ...(data.start || data.end ? { timeRange: readRange(data) } : {}),
         ...(note ? { note } : {}),
       }), idempotencyHeaders(key));
@@ -158,10 +185,39 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       content: <>
         <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={activityNameMax} />
         <TagField tags={tags} value={activity.activityTag.activityTagId} />
+        <LinkedTaskField tags={tags} task={activity.task} />
       </>,
       submit: (data, key) => api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
         baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
+        taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
       }), idempotencyHeaders(key)),
+    });
+  }
+
+  function editExecution() {
+    let baseVersion = version;
+    openForm({
+      title: '编辑执行反馈', submitLabel: '保存',
+      content: <>
+        <DayInput label="估计进度（%）" name="estimatedProgress" type="number" min={0} max={100}
+          defaultValue={execution.estimatedProgress ?? undefined} />
+        <DayTextarea label="执行位置" name="executionPosition" defaultValue={execution.executionPosition ?? undefined} maxLength={2000} />
+        <DayTextarea label="问题" name="issue" defaultValue={execution.issue ?? undefined} maxLength={2000} />
+      </>,
+      submit: (data, key) => {
+        const payload = {
+          baseVersion, estimatedProgress: data.estimatedProgress ? Number(data.estimatedProgress) : null,
+          executionPosition: data.executionPosition?.trim() || null, issue: data.issue?.trim() || null,
+        };
+        const request = idempotencyHeaders(key);
+        return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), request)
+          : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), request);
+      },
+      resolveConflict: async problem => {
+        if (!problem.versionConflict) return false;
+        baseVersion = problem.versionConflict.currentVersion;
+        return true;
+      },
     });
   }
 
@@ -224,9 +280,14 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>}
+      {activity?.task && <p className="day-panel-note">关联任务
+        <Link className="day-task-link" to="/tasks/$taskId" params={{ taskId: activity.task.taskId }}> {activity.task.name}</Link>
+      </p>}
       <div className="day-actual-summary">
         <span className="day-panel-note">实际耗时</span>
         <strong>{isVoid ? '不计入' : displayDuration(execution.actualSeconds)}</strong>
+        {(item?.kind === 'TASK' || activity?.task || execution.estimatedProgress != null) &&
+          <span className="day-panel-note">估计进度 {execution.estimatedProgress == null ? '—' : execution.estimatedProgress + '%'}</span>}
       </div>
       <div className="day-actions">
         {activity && actions.includes('EDIT') && <button type="button" className="button-secondary"
@@ -255,6 +316,15 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </div>)}
       {canAddSegment && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentEdit()}>补录时段</button>}
     </section>
+    {(item?.kind === 'TASK' || activity?.task || execution.executionPosition != null || execution.issue != null) &&
+      <section className="day-detail-section stack" aria-label="执行反馈">
+        <h3>执行反馈</h3>
+        {item?.kind === 'TASK' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
+        {execution.executionPosition && <p><span className="day-panel-note">执行位置 </span>{execution.executionPosition}</p>}
+        {execution.issue && <p><span className="day-panel-note">问题 </span>{execution.issue}</p>}
+        {(actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'))) &&
+          <button type="button" className="day-link" disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
+      </section>}
     <section className="day-detail-section stack" aria-label="备注">
       <h3>备注</h3>
       {note && <p className="day-note-text"><span className={note.voided ? 'day-voided' : undefined}>{note.text}</span>
@@ -266,4 +336,80 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </details>}
     </section>
   </>;
+}
+
+function QuickFeedback({ item, commandsDisabled, openForm, run }: {
+  item: DayPlanItemVO;
+  commandsDisabled: boolean;
+  openForm: (form: DayForm) => void;
+  run: (form: DayForm) => void;
+}) {
+  const feedback = item.execution.quickFeedback;
+  const available = item.allowedActions.includes('ADD_QUICK_FEEDBACK');
+
+  function setVoided(row: QuickFeedbackVO, voided: boolean) {
+    run({
+      title: voided ? '作废快捷反馈' : '撤销反馈作废', submitLabel: voided ? '作废' : '撤销作废',
+      refreshAfterConflict: true,
+      submit: (_, key) => api.setQuickFeedbackVoided(row.quickFeedbackId, voided,
+        actionVersion(row.version), idempotencyHeaders(key)),
+    });
+  }
+
+  function toggle(kind: QuickFeedbackKind, active?: QuickFeedbackVO) {
+    if (active) {
+      setVoided(active, true);
+      return;
+    }
+    const opposite = kind === 'TIME_SHORT' ? 'TIME_LONG' : kind === 'TIME_LONG' ? 'TIME_SHORT' : null;
+    const previous = feedback.find(row => !row.voided && row.kind === opposite);
+    const label = quickFeedbackLabels[kind];
+    const form: DayForm = {
+      title: previous ? '替换快捷反馈' : '添加快捷反馈',
+      submitLabel: previous ? '确认替换' : '添加',
+      refreshAfterConflict: true,
+      content: previous ? <p>「{quickFeedbackLabels[previous.kind]}」与「{label}」不能同时有效。是否作废原反馈并记录「{label}」？</p> : undefined,
+      submit: (_, key) => api.createQuickFeedback(item.planItemId, createQuickFeedbackSchema.parse({
+        kind, replaces: previous ? { quickFeedbackId: previous.quickFeedbackId, baseVersion: previous.version } : undefined,
+      }), idempotencyHeaders(key)),
+    };
+    if (previous) openForm(form);
+    else run(form);
+  }
+
+  function edit(row: QuickFeedbackVO) {
+    const minutes = row.kind === 'TIME_LONG';
+    openForm({
+      title: '快捷反馈附加信息', submitLabel: '保存', refreshAfterConflict: true,
+      content: minutes
+        ? <DayInput label="合理时长（分钟）" name="reasonableMinutes" type="number" min={1} defaultValue={row.reasonableMinutes ?? undefined} />
+        : <DayInput label="重新考虑日期" name="reconsiderDate" type="date" defaultValue={row.reconsiderDate ?? undefined} />,
+      submit: (data, key) => api.updateQuickFeedback(row.quickFeedbackId, updateQuickFeedbackSchema.parse({
+        baseVersion: row.version,
+        ...(minutes ? { reasonableMinutes: data.reasonableMinutes ? Number(data.reasonableMinutes) : null }
+          : { reconsiderDate: data.reconsiderDate || null }),
+      }), idempotencyHeaders(key)),
+    });
+  }
+
+  return <div className="stack">
+    <span className="day-panel-note">快捷反馈</span>
+    <div className="day-actions">
+      {(Object.keys(quickFeedbackLabels) as QuickFeedbackKind[]).map(kind => {
+        const active = feedback.find(row => !row.voided && row.kind === kind);
+        return <div key={kind}>
+          <label><input type="checkbox" checked={!!active} disabled={commandsDisabled || !available}
+            onChange={() => toggle(kind, active)} /> {quickFeedbackLabels[kind]}</label>
+          {active && kind !== 'TIME_SHORT' && <button type="button" className="day-link"
+            disabled={commandsDisabled || !available} onClick={() => edit(active)}>{active.reasonableMinutes != null
+              ? `${active.reasonableMinutes} 分钟` : active.reconsiderDate || '附加信息'}</button>}
+        </div>;
+      })}
+    </div>
+    {feedback.filter(row => row.voided).map(row => <div className="day-row" key={row.quickFeedbackId}>
+      <span className="day-voided">{quickFeedbackLabels[row.kind]}</span>
+      <span className="day-badge">已作废</span>
+      <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => setVoided(row, false)}>撤销作废</button>
+    </div>)}
+  </div>;
 }
