@@ -22,7 +22,7 @@
 | J21 | Verified | Java 25、Node 24、Codex 0.169 均在独立环境进程中验证；无效目录不回退，配置、数据库和令牌按例隔离。01、02、03、20。 |
 | J22 | Verified | 正式 API 两个世界、缓存命中与变更、正常停服及 WAL、克隆独立、改名后身份保持。03。 |
 | J23 | Verified | 真实 Codex 会话续接继承工作目录和沙箱，能调用同一 MCP，JSONL 区分评估者干预。12、13。业务冲突的两条自然流程另见 16、18。 |
-| J24 | Unverified | 51 项定向成功、工具发现、适配异常和 10 项问答已通过。46 项 Skill 用例的逐项结果见下文。 |
+| J24 | Verified | 51 项定向调用、工具发现、适配异常、10 项问答和 46 项 Skill 用例逐项通过。 |
 | J25 | Verified | 隔离安装路径、CLI 权限、冲突、幂等、失效路径、读回与部分失败。20、21。 |
 | J26 | Verified | 临时 Codex 评估注册与正常认证，仓库外载入已安装 Skill，审批配置保留。Claude Code 兼容性为 Unverified。02、20。 |
 | J27 | Verified | S4 共用 AI 安装器、脚本入口和可执行路径逻辑。正式安装包、Finder 和 launchd 联验为 S5。20、21。 |
@@ -32,12 +32,12 @@
 
 | 验证 | 结果 | 证据 |
 | --- | --- | --- |
-| 隔离安装主链 | Verified | 官方安装命令安装两主 Skill 与 MCP。真实 Codex 收到两次正常审批并逐项批准，Goal Planning 与 Plan Tomorrow 各一次实际保存。Web API 读回同一规划空间，配置保留。见 [安装主链投影](../../local/evals/expected/installed-journey.snap) 及 `local/evals/.runs/installed-journey-R3DrYd/`。 |
-| 契约独立性 | Verified | 将 `docs/contracts/openapi.yaml` 移出后，Web build、Vitest、local build 与 tests、Java 25 `./mvnw verify` 均通过，随后恢复契约。日志为 `/private/tmp/planloom-s4-contract-{web-build,web-test,local,mvn}.log`。 |
-| 51 个 MCP 定向成功 | Verified | 01（1 个）、05（9 个）、06（16 个）、07（10 个）、08（11 个）、09（4 个）。实际输入 schema 见 [工具清单](../../local/src/tools-list.snap)，发现见 [Codex 快照](../../local/evals/expected/MCP-discovery.snap)。 |
+| 隔离安装主链 | Verified | 官方安装命令安装两主 Skill 与 MCP。真实 Codex 收到两次正常审批并逐项批准，Goal Planning 接续既有目标，Plan Tomorrow 保存首稿。Web API 读回同一规划空间，Chromium 打开草稿审核页，配置保留。见 [安装主链投影](../../local/evals/expected/installed-journey.snap) 及 `local/evals/.runs/installed-journey-D0zijH/`。 |
+| 契约独立性 | Verified | 将 `docs/contracts/openapi.yaml` 移出后，Web build、Vitest、local build 与 tests、Java 25 `./mvnw verify` 均通过，随后恢复契约。最终日志为 `/private/tmp/planloom-s4-final.dxnXuk/{web-build,web-test,local,mvn}.log`。local 14 项、Web 1 项、后端 36 项通过，Spotless 与 PMD 目标均返回成功。 |
+| 51 个 MCP 定向成功 | Verified | [51 项操作逐一对账](assets/mcp-directed-coverage.md)。实际输入 schema 见 [工具清单](../../local/src/tools-list.snap)，发现见 [Codex 快照](../../local/evals/expected/MCP-discovery.snap)。 |
 | MCP 适配异常 | Verified | 01、04、10。参数类型、多余字段、401、停服、业务拒绝、草稿与字段版本冲突、响应丢失和持续待核实。 |
 | 10 个只读问答 | Verified | 09，`MCP-qa-01..10.snap`。逐例核查真实 JSONL 最终答复。 |
-| Playwright 全量严格门禁 | Failed | `PLANLOOM_ENFORCE_FORMAL_VISUAL=1` 的集成结果 115 通过、21 失败。新增 AI 集成 4 项全部通过。相同 21 项在固定基线已失败（111 通过、21 失败），都是正式画板像素门禁。详见 [基线和集成失败清单](assets/strict-visual-gate.md)。 |
+| Playwright 全量严格门禁 | Failed | `PLANLOOM_ENFORCE_FORMAL_VISUAL=1` 的最终集成结果 115 通过、21 失败，日志 `/private/tmp/planloom-s4-final.dxnXuk/playwright.log`。新增 AI 集成 4 项全部通过。相同 21 项在固定基线已失败（111 通过、21 失败），都是正式画板像素门禁。详见 [基线和集成失败清单](assets/strict-visual-gate.md)。 |
 
 ## S5 联验
 
@@ -45,4 +45,11 @@
 
 ## Skill 用例
 
-待按各场景的实际快照与原生证据汇总。
+46 个定稿用例为 46 Verified、0 Failed、0 Unverified。15 个负向场景新增真实 Codex 原生会话证据，三项正对照分别验证显式正文注入和隐式读取。每个用例的入口、结果、快照和运行轨迹收录于下列票据。
+
+| Skill | 正向 | 负向 | 逐项证据 |
+| --- | ---: | ---: | --- |
+| Goal Planning | 12 | 7 | [19 个用例](issues/16-goal-planning-conflict-stats-history.md#comments) · [场景入口](../../local/evals/scenarios/goal-planning.md) |
+| Plan Tomorrow（含 Review Scheduler） | 19 | 8 | [27 个用例](issues/19-review-scheduler.md#27-个用例对账) · [日期、首稿及查询](../../local/evals/scenarios/plan-tomorrow.md) · [裁决与干预](../../local/evals/scenarios/plan-arbitration.md) · [复习排程](../../local/evals/scenarios/review-scheduler.md) |
+
+负向用例的实际原生会话投影位于 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。正文加载结论限于 Codex 记录。 [期望](../../local/evals/expected/skill-rollout.snap) · [方法与观测范围](../../local/evals/scenarios/skill-rollout.md)

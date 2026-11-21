@@ -1,11 +1,11 @@
 # 正式视觉全量门禁
 
-基线是 S4 拆票前的远端 `main` 合并提交 `db43edbd`。基线 111 项通过、21 项失败，集成分支 115 项通过、21 项失败。集成新增的 4 个 AI 集成浏览器和 HTTP 用例均通过。
+基线是 S4 拆票前的远端 `main` 合并提交 `db43edbd`。基线 111 项通过、21 项失败，集成分支完成复审修复后再次运行，仍为 115 项通过、21 项失败。集成新增的 4 个 AI 集成浏览器和 HTTP 用例均通过。
 
 两次完整运行使用 Java 25 打包 JAR、Playwright Chromium 和 `PLANLOOM_ENFORCE_FORMAL_VISUAL=1`。两次失败集合一致，日志与图像保存在本机。
 
 - 基线日志 `/private/tmp/planloom-s4-baseline-playwright.log`。截图、像素计数与 trace 位于基线工作区的 `web/test-results/`。
-- 集成日志 `/private/tmp/planloom-s4-playwright-integrated.log`。集成截图、像素计数与 trace 位于 `/private/tmp/planloom-s4-playwright-integrated/`。
+- 最终集成日志 `/private/tmp/planloom-s4-final.dxnXuk/playwright.log`。集成截图、像素计数与 trace 位于同目录的 `playwright/`。
 - 核对了规定状态与正式画板。任务列表及规则列表的文字绘制差异尝试了取消页面字体平滑，1440 视口的差异分别增加到 13,560 和 15,860 像素，复原该试验。各门槛和预期保持原值。评估两宽度截图见 `/private/tmp/planloom-s4-visual-smoothing/`。
 - [S3 视觉对账](../../planloom-s3-review-stats/verification.md#严格视觉放行) 给出了相同的部分状态差异与当时的放行。S4 以当前全量严格实测结果记录门禁。
 
@@ -35,7 +35,7 @@
 
 ## 已核实的阻塞条件
 
-- 完成与生命周期的部分旧画板先展示阶段路线。S3 的用户定稿规定所有状态均把里程碑放在阶段路线之前。见 [S3 目标详情票 06](../../planloom-s3-review-stats/issues/06-align-goal-detail-with-boards.md#正式画板冲突)。
+- 完成与生命周期的部分旧画板先展示阶段路线。S3 的用户定稿规定所有状态均把里程碑放在阶段路线之前。见 [S3 目标详情票 06](../../planloom-s3-review-stats/issues/06-align-goal-detail-with-boards.md#comments)。
 - `s3-task-execution-history-formal.json` 的画板只有四个近期日期，页面按已定行为显示七个。现行页面的七日和完整日分页已由同一浏览器用例的业务快照验证。见 [S3 后续票 14](../../planloom-s3-review-stats/visual-follow-ups/14-task-execution-history.md)。
 - `history-deletion-formal.json` 比较的是正式画板「变更历史 · 子任务已永久删除」。实际浏览器用例使用 S3 可达的阶段和里程碑删除，页面仅展示两条近期记录。按正式画板重建状态需要 S5 的子任务永久删除。见 [严格用例](../../../web/tests/history-business-sources.spec.ts) 与 [S3 后续票 19](../../planloom-s3-review-stats/visual-follow-ups/19-history-business-sources.md)。
 - `rule-history-formal.json` 的画板显示已拒绝提议的字段块和具体客户端名。相关正式读取未提供这些字段。缺口和两个视口的历史差异见 [S3 后续票 18](../../planloom-s3-review-stats/visual-follow-ups/18-rule-history.md)。

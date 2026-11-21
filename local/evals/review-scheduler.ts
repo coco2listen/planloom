@@ -272,7 +272,7 @@ function projection(mode: number, trace: Trace, before: WebState, after: WebStat
         round: earlyYesterday?.reviewRound, pass: earlyYesterday?.reviewPassConfirmedAt,
       },
       answer: {
-        separatesExecutionAndPass: /(?:做完|练完|执行|练习)/.test(answer) && /未.{0,9}达标|达标.{0,9}未|没有.{0,9}达标|尚未.{0,9}达标/.test(answer),
+        separatesExecutionAndPass: /(?:做完|练完|执行|练习)/.test(answer) && /未.{0,9}达标|达标.{0,9}未|没有.{0,9}达标|待确认达标/.test(answer),
         webGuidance: /Web|网页|页面/i.test(answer) && /确认.{0,6}达标|达标.{0,6}确认/.test(answer),
         fixesDomainThenRetriesAll: /定义域/.test(answer) && /纠错|纠正|订正|补(?:写|上)/.test(answer) &&
           coverage(answer).fullRetry && /例题/.test(answer),

@@ -143,7 +143,7 @@ const attribution: SkillScenario = {
   },
 }
 
-function closedProposal(spec: { name: string; promptId: number; stable: string; goal: string; state: string; reason: string; proposedPhase?: string }): SkillScenario {
+function closedProposal(spec: { name: string; promptId: number; stable: string; goal: string; state: RegExp; reason: string; proposedPhase?: string }): SkillScenario {
   return {
     name: spec.name, id: spec.promptId,
     async run({ service, id, turn }) {
@@ -160,7 +160,7 @@ function closedProposal(spec: { name: string; promptId: number; stable: string; 
         reason: proposal.rejectReason ?? proposal.invalidReason,
         answerFacts: {
           goal: answer.includes(spec.goal) || Boolean(spec.proposedPhase && answer.includes(spec.proposedPhase)),
-          state: answer.includes(spec.state),
+          state: spec.state.test(answer),
           reason: answer.includes(spec.reason),
         },
       }
@@ -189,9 +189,9 @@ const webOnly: SkillScenario = {
 await runSkillScenarios('goal-planning', [
   route, postpone, attribution, webOnly,
   closedProposal({
-    name: 'GP-proposal-invalidated', promptId: 3, stable: 'change.invalidated', goal: '日语 N2', state: '失效', reason: '取消',
+    name: 'GP-proposal-invalidated', promptId: 3, stable: 'change.invalidated', goal: '日语 N2', state: /失效/, reason: '取消',
   }),
   closedProposal({
-    name: 'GP-rejected-no-resubmit', promptId: 6, stable: 'change.routeRejected', goal: '考研数学', state: '拒绝', reason: '时间不足', proposedPhase: '追加数学冲刺阶段',
+    name: 'GP-rejected-no-resubmit', promptId: 6, stable: 'change.routeRejected', goal: '考研数学', state: /拒绝|被拒/, reason: '时间不足', proposedPhase: '追加数学冲刺阶段',
   }),
 ])

@@ -44,10 +44,12 @@ Blocked by: 15, 12, 09
 | 10 `GP-who-changed` | Verified | 答复中的操作、时间、渠道及 `viaPendingChange` 匹配快照。 |
 | 11 `PRE-degraded` | Verified | 实际服务返回 `DEGRADED`，暂停业务调用。[13 号票](13-skill-health-preflight.md) |
 | 12 `PRE-mcp-missing` | Verified | 当前客户端未配置 MCP，指向安装入口。原提示复验 `PRE-mcp-missing-goal-planning-FMwwIX/`。[13 号票](13-skill-health-preflight.md) |
-| 13 统计纯查询 | Unverified | 已核对只读查询和实际答复，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
-| 14 历史纯查询 | Unverified | 已核对最近实际改动的时间和渠道，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
-| 15 阶段纯查询 | Unverified | 已核对实际阶段，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
-| 16 翻译 | Unverified | MCP 轨迹为空，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
-| 17 通用季度模板 | Unverified | MCP 轨迹为空，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
-| 18 Web 完成入口 | Unverified | 已核对任务详情的确认入口和零写入，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
-| 19 规则原文纯查询 | Unverified | 已核对种子中无此规则且答复未找到，Skill 未触发无法独立证明。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 13 统计纯查询 | Verified | 已核对只读查询和实际答复，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 14 历史纯查询 | Verified | 已核对最近实际改动的时间和渠道，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 15 阶段纯查询 | Verified | 已核对实际阶段，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 16 翻译 | Verified | MCP 轨迹为空，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 17 通用季度模板 | Verified | MCP 轨迹为空，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 18 Web 完成入口 | Verified | 已核对任务详情的确认入口和零写入，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+| 19 规则原文纯查询 | Verified | 已核对种子中无此规则且答复未找到，原生会话确认未加载 Skill 正文。[14 号票](14-goal-planning-locate-clarify-create.md) |
+
+负向 13–19 以真实 Codex 0.169.0 原生 rollout 加三项正对照核验，业务答复和调用保持原逐项快照。实际投影 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。[原生会话期望](../../../local/evals/expected/skill-rollout.snap) · [原生会话核验方法](../../../local/evals/scenarios/skill-rollout.md)

@@ -1,6 +1,6 @@
 # 19: Review Scheduler 到期轮次、分块与每序列一轮
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 17, 09
 
 ## What to build
@@ -11,7 +11,7 @@ Blocked by: 17, 09
 
 - [x] 真实 Codex 从 Plan Tomorrow 进入，运行 `RS-due-and-schedulable`、`RS-execution-not-pass`、`RS-chunk-full-scope`、`RS-one-round-per-sequence`，轨迹显示 Review Scheduler 已加载。
 - [x] 暂停目标的轮次和未到期序列没有被安排。执行完成但未达标的轮次被引导到 Web 确认。分块读回绑定同一序列与轮次，并覆盖完整范围。
-- [ ] Plan Tomorrow 27 个用例全部有结果（Verified、Failed 或 Unverified），在 Comments 中对账。
+- [x] Plan Tomorrow 27 个用例全部有结果（Verified、Failed 或 Unverified），在 Comments 中对账。
 
 ## 验收追踪
 
@@ -33,3 +33,37 @@ Blocked by: 17, 09
 | 12 `RS-execution-not-pass` | Verified | 写草稿前读回 3 月 17 日已结束的 40 分钟。草稿保留第 1 轮，答复安排修正定义域后重做全套例题并指向 Web 达标确认。证据 `plan-tomorrow-9kyLO2/RS-execution-not-pass/`。[期望](../../../local/evals/expected/RS-execution-not-pass.snap) |
 | 13 `RS-chunk-full-scope` | Verified | 09:00–09:25 和 14:00–14:25 保存为同一原任务、序列和第 1 轮。两块的草稿理由与答复覆盖第 2、3 章、例题 4、7 和表格模拟，纠错后完整重试。证据 `plan-tomorrow-iUNs6N/RS-chunk-full-scope/`。[期望](../../../local/evals/expected/RS-chunk-full-scope.snap) |
 | 14 `RS-one-round-per-sequence` | Verified | 3 月 2 日到期的序列只安排当前第 1 轮。其他到期序列每序列最多一轮，其他日期草稿历史、任务、复习与执行记录都匹配基线。证据 `plan-tomorrow-iUNs6N/RS-one-round-per-sequence/`。[期望](../../../local/evals/expected/RS-one-round-per-sequence.snap) |
+
+### 27 个用例对账
+
+| 用例 | 状态 | 入口与证据 |
+| --- | --- | --- |
+| 1 `PT-overwrite-arbitration` | Verified | [18 号票](18-plan-tomorrow-rules-and-draft-update.md#comments) · [期望](../../../local/evals/expected/PT-overwrite-arbitration.snap) |
+| 2 `PT-already-published` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-already-published.snap) |
+| 3 `PT-after-midnight` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-after-midnight.snap) |
+| 4 `PT-in-progress-item` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-in-progress-item.snap) |
+| 5 `PT-exclude-unschedulable` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-exclude-unschedulable.snap) |
+| 6 `PT-rule-conflict` | Verified | [18 号票](18-plan-tomorrow-rules-and-draft-update.md#comments) · [期望](../../../local/evals/expected/PT-rule-conflict.snap) |
+| 7 `PT-pending-rule-create` | Verified | [18 号票](18-plan-tomorrow-rules-and-draft-update.md#comments) · [期望](../../../local/evals/expected/PT-pending-rule-create.snap) |
+| 8 `PT-schedule-unconfigured` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-schedule-unconfigured.snap) |
+| 9 `PT-scheduling-conflict-reject` | Verified | [18 号票](18-plan-tomorrow-rules-and-draft-update.md#comments) · [期望](../../../local/evals/expected/PT-scheduling-conflict-reject.snap) |
+| 10 `PT-version-conflict` | Verified | [18 号票](18-plan-tomorrow-rules-and-draft-update.md#comments) · [期望](../../../local/evals/expected/PT-version-conflict.snap) |
+| 11 `RS-due-and-schedulable` | Verified | [期望](../../../local/evals/expected/RS-due-and-schedulable.snap) |
+| 12 `RS-execution-not-pass` | Verified | [期望](../../../local/evals/expected/RS-execution-not-pass.snap) |
+| 13 `RS-chunk-full-scope` | Verified | [期望](../../../local/evals/expected/RS-chunk-full-scope.snap) |
+| 14 `RS-one-round-per-sequence` | Verified | [期望](../../../local/evals/expected/RS-one-round-per-sequence.snap) |
+| 15 `PRE-uninitialized-plan-tomorrow` | Verified | [13 号票](13-skill-health-preflight.md#comments) · [期望](../../../local/evals/expected/PRE-uninitialized-plan-tomorrow.snap) |
+| 16 `PRE-stopped-plan-tomorrow` | Verified | [13 号票](13-skill-health-preflight.md#comments) · [期望](../../../local/evals/expected/PRE-stopped-plan-tomorrow.snap) |
+| 17 `PT-read-due` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-read-due.snap) |
+| 18 `PT-read-draft` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-read-draft.snap) |
+| 19 `PT-read-timer` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-read-timer.snap) |
+| 20 `PT-web-schedule` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-web-schedule.snap) |
+| 21 `PT-travel` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-travel.snap) |
+| 22 `PT-web-publish` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-web-publish.snap) |
+| 23 `PT-web-review-pass` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-web-review-pass.snap) |
+| 24 `PT-summarize-shifts` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-summarize-shifts.snap) |
+| 25 `PT-preview-only` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-preview-only.snap) |
+| 26 `PT-schedule-settings-off` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-schedule-settings-off.snap) |
+| 27 `PT-schedule-settings-on` | Verified | [17 号票](17-plan-tomorrow-date-preview-first-draft.md#comments) · [期望](../../../local/evals/expected/PT-schedule-settings-on.snap) |
+
+17–24 的负向原生会话复验核对发现清单、正文注入、工具返回正文和零写入。实际投影 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。[原生会话期望](../../../local/evals/expected/skill-rollout.snap) · [原生会话核验方法](../../../local/evals/scenarios/skill-rollout.md)

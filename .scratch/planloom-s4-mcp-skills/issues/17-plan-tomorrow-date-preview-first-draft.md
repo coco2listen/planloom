@@ -47,3 +47,5 @@ Blocked by: 05, 07, 08, 13
 | 25 | PT-preview-only | Verified |
 | 26 | PT-schedule-settings-off | Verified |
 | 27 | PT-schedule-settings-on | Verified |
+
+负向 17–24 另以真实 Codex 0.169.0 原生会话核验。两个主 Skill 均可发现，未加载任何 Skill 正文，写入尝试为零。业务答复与只读访问继续按上表原始快照核对。实际投影 `/private/tmp/planloom-s4-skill-rollout/local/evals/.runs/skill-rollout-Gewu9l/projection.json`。[原生会话期望](../../../local/evals/expected/skill-rollout.snap) · [原生会话核验方法](../../../local/evals/scenarios/skill-rollout.md)
