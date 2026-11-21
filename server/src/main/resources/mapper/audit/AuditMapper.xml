@@ -10,4 +10,9 @@
         ORDER BY r.entity_version DESC, r.id DESC
         LIMIT 1
     </select>
+    <select id="countRevisionVersions" resultType="long">
+        SELECT COUNT(DISTINCT entity_version) FROM field_revision
+        WHERE entity_type = #{type} AND entity_id = #{id}
+          AND entity_version &gt; #{baseVersion} AND entity_version &lt;= #{currentVersion}
+    </select>
 </mapper>

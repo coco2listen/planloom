@@ -14,14 +14,6 @@ const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', h
 const fileLabels = {
   NONE: '尚未生成', CURRENT: '已生成', STALE: '清理结果待核实', REMOVED: '旧文件已移除', RESIDUE: '快照仍有残留',
 };
-const errors = {
-  DISK_FULL: '磁盘空间不足',
-  PERMISSION_DENIED: '无法写入快照文件',
-  ATOMIC_REPLACE_UNSUPPORTED: '目标文件系统不支持原子替换',
-  TIMEOUT: '写入超时',
-  IO_ERROR: '写入文件失败',
-  DATA_READ_FAILED: '无法读取快照所需数据',
-};
 
 function snapshotLabel(status: SnapshotStatusVO, pending: boolean) {
   if (pending || status.generationInProgress) return '生成中';
@@ -118,7 +110,7 @@ export function SnapshotPanel({ canChange }: { canChange: boolean }) {
             <div><dt>包含日期</dt><dd>生成时业务日期、之前 6 天，以及之后已有正式计划的业务日期</dd></div>
             <div><dt>最近一次成功</dt><dd>{status.lastSuccessAt ? date.format(new Date(status.lastSuccessAt)) : '尚未成功'}</dd></div>
             <div><dt>最近一次失败</dt><dd>{status.lastFailure
-              ? date.format(new Date(status.lastFailure.at)) + ' · ' + errors[status.lastFailure.code] : '无'}</dd></div>
+              ? date.format(new Date(status.lastFailure.at)) + ' · ' + snapshotFailureLabels[status.lastFailure.code] : '无'}</dd></div>
           </dl></details>
         </dd></div>}
       </dl>

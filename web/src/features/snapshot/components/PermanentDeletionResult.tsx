@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
 import { SettingsPathRow } from '../../settings/components/SettingsPathRow';
 import { getSnapshotStatus } from '../api/snapshot';
-import type { SnapshotStatusVO } from '../types/snapshot';
+import { snapshotFailureLabels, type SnapshotStatusVO } from '../types/snapshot';
 import './PermanentDeletionResult.css';
 
 type DeletionResult = { title: string; status?: SnapshotStatusVO };
@@ -29,20 +29,24 @@ export function usePermanentDeletionResult() {
   }
 
   const residue = result?.status?.residue;
+  const failure = result?.status?.lastFailure && snapshotFailureLabels[result.status.lastFailure.code];
+  const warning = residue
+    ? `旧快照可能仍包含被删除的内容：新快照生成失败${failure ? '（' + failure + '）' : ''}，旧快照也无法移除。`
+    : result?.status?.fileState === 'STALE'
+      ? '删除成功，快照清理结果尚未确认：旧快照仍待清理。'
+      : '删除成功，快照清理结果尚未确认：暂时无法读取快照状态。';
   const resultDialog = result && (success
     ? <p className="snapshot-deletion-toast" role="status"><CircleCheck size={16} aria-hidden />{result.title}</p>
     : <Dialog open onOpenChange={open => { if (!open) setResult(undefined); }}>
       <DialogContent className="snapshot-deletion-result">
         <DialogTitle>{result.title}</DialogTitle>
-        <DialogDescription>{residue
-          ? '应用内的数据已删除。'
-          : '删除成功，快照清理结果尚未确认'}</DialogDescription>
-        {residue && <>
-          <p className="snapshot-deletion-warning"><TriangleAlert size={16} aria-hidden />
-            旧快照无法移除，新快照也未能生成，旧文件可能仍包含已删除的内容。</p>
-          <dl><SettingsPathRow label="快照文件" value={residue.file} /></dl>
-        </>}
-        <p className="muted">可在设置中查看快照状态并重试清理。</p>
+        <DialogDescription className="snapshot-deletion-warning"><TriangleAlert size={16} aria-hidden />
+          {warning}
+        </DialogDescription>
+        {residue && <dl><SettingsPathRow label="快照文件" value={residue.file} /></dl>}
+        <p className="muted">{residue
+          ? '请在设置的 HTML 快照中重新生成。仍然失败时，可以在访达中手动删除该文件。你自行复制或备份的快照不会被清理。'
+          : '旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果。若有残留，可重新生成或手动删除。'}</p>
         <div className="snapshot-deletion-buttons">
           <Link className="button-secondary" to="/settings">前往设置</Link>
           <DialogClose asChild><button type="button" className="button-primary">知道了</button></DialogClose>

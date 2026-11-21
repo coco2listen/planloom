@@ -1,13 +1,11 @@
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { lstat, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
+import { withPublicationBreakpoint } from './snapshot-publication-breakpoint'
 
 async function observe(database: string, file: string) {
   const sql = new DatabaseSync(database, { readOnly: true })
@@ -144,34 +142,6 @@ async function fileFacts(directory: string, file: string) {
     note: html.includes(privateNote),
     pending: await Promise.all(pending.map(async name => (await readFile(join(directory, name), 'utf8')).includes(privateNote))),
     copy: (await readFile(join(directory, userCopy), 'utf8').catch(() => '')) === '用户副本',
-  }
-}
-
-async function withPublicationBreakpoint<T>(port: number | undefined, mode: string,
-  action: (checkpoint: { pause: () => Promise<void>; proceed: () => void; release: () => Promise<void> }) => Promise<T>) {
-  if (!port) throw new Error('缺少隔离进程的调试端口')
-  const debuggerFile = fileURLToPath(new URL('../../server/src/test/runtime/SnapshotPublicationBreakpoint.java', import.meta.url))
-  const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin/java') : 'java'
-  const listener = spawn(java, ['--add-modules', 'jdk.jdi', debuggerFile, String(port), mode],
-    { stdio: ['pipe', 'pipe', 'inherit'] })
-  const exited = once(listener, 'exit')
-  const messages = createInterface({ input: listener.stdout })[Symbol.asyncIterator]()
-  const readMessage = async (expected: string) => {
-    if ((await messages.next()).value !== expected) throw new Error('未命中快照测试检查点 ' + mode)
-  }
-  const release = async () => {
-    listener.stdin.end()
-    await exited
-  }
-  try {
-    await readMessage('ARMED')
-    return await action({
-      pause: () => readMessage('PAUSED'),
-      proceed: () => listener.stdin.write('next\n'),
-      release,
-    })
-  } finally {
-    await release()
   }
 }
 

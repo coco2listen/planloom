@@ -176,15 +176,17 @@ public interface AuditService {
         String... relatedFields);
 
     /**
-     * 读取仍可能晚于客户端版本的字段永久删除操作。
+     * 通过缺失的修订版本找到晚于客户端版本的字段永久删除操作。 仅用于每次版本递增都会写字段修订、永久删除除外的实体。
      *
      * @param type 资源类型
      * @param id 资源标识
      * @param field 字段
      * @param baseVersion 客户端基准版本
+     * @param currentVersion 当前实体版本
      * @return 字段永久删除的真实来源
      */
-    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion);
+    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion,
+        long currentVersion);
 
     /**
      * 判断记录是否已永久删除。
