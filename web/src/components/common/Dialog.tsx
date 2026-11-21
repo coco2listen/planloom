@@ -1,17 +1,18 @@
 import { useRef, type ReactNode } from 'react';
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
 
-export function Dialog({ title, close, children, busy = false, initialFocus }: {
+export function Dialog({ title, close, children, busy = false, initialFocus, className }: {
   title: string;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
   initialFocus?: () => HTMLElement | null;
+  className?: string;
 }) {
   const trigger = useRef<Element | null>(null);
 
   return <DialogRoot open onOpenChange={(open) => { if (!open && !busy) close(); }}>
-    <DialogContent showCloseButton={false} aria-describedby={undefined}
+    <DialogContent className={className} showCloseButton={false} aria-describedby={undefined}
       onOpenAutoFocus={(event) => {
         trigger.current = document.activeElement;
         const target = initialFocus?.();

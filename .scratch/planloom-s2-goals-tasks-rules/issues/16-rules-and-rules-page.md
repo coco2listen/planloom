@@ -20,3 +20,10 @@ Blocked by: 05
 - 用户故事 30、31、32、34（规则计数）。[验收清单](../../planloom-clarify/assets/implementation-acceptance.md) D9（真实 Codex 只用已生效规则交 S4）、G2（规则 `CURRENT` 两项）。
 - [S2 spec](../spec.md) 实现决定 9 · [OpenAPI](../../../docs/contracts/openapi.yaml) `rule` · [作息规则契约决定](../../planloom-clarify/issues/50-contract-schedule-rule.md#answer) · [作息及规则页面字段覆盖](../../planloom-clarify/assets/api-coverage/schedule-rule-repetition.md)。
 - 17 在规则页加入决策分组。
+
+## Comments
+
+- 目标永久删除触发的 `GOAL_SCOPE_EMPTIED` 属于 S5。规则范围表单可明确选择全局适用。恢复验收在打包 JAR 的隔离 SQLite 库中准备合法的已清空规则后，从正式 HTTP 与 Web 恢复，未选择目标返回 `422 RULE_SCOPE_INVALID`。
+- 预览属于 Web 专属。正式范围、停用和恢复操作在 Web 预览后执行，在 MCP 返回 202 提议。无日期列表展示供审核的提议，带日期规划响应只返回实际生效规则。
+- S2 通过 SQLite 实际 `body` / `scope` 修订与规划当前版本验证 G2 的写入前提。重新指定目标的恢复产生新的 `scope` 修订，随后的提议不会产生生效内容修订。历史接口的 `CURRENT` 标签与历史浮层按契约归 S3。
+- [画板与 API 实施覆盖](../../planloom-clarify/assets/api-coverage/rule-s2-implementation.md)。

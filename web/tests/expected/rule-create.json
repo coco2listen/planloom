@@ -1,0 +1,30 @@
+{
+  "create": [
+    202,
+    "PENDING_CHANGE_CREATED",
+    null,
+    "在上午完成最重要的任务。"
+  ],
+  "early": [
+    200,
+    0,
+    0,
+    1
+  ],
+  "confirm": [
+    200,
+    "APPLIED",
+    true
+  ],
+  "latest": [
+    200,
+    "在上午完成最重要的任务。",
+    0,
+    true,
+    0
+  ],
+  "webCreate": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ]
+}

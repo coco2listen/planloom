@@ -6,13 +6,15 @@ import { usePendingChangeReview } from '../api/pending-changes';
 import type { PendingChange, PendingChangeAction } from '../types/pending-change';
 import './pending-change.css';
 
-export function PendingChangeCard<T extends PendingChange>({ change, label, onResult, onDismiss, children, appliedMessage }: {
+export function PendingChangeCard<T extends PendingChange>({ change, label, onResult, onDismiss, children, appliedMessage, heading: headingText, readOnly = false }: {
   change: T;
   label: string;
   onResult: (result: T) => void;
   onDismiss: () => void;
   children: ReactNode;
   appliedMessage?: ReactNode;
+  heading?: string;
+  readOnly?: boolean;
 }) {
   const [busy, setBusy] = useState<PendingChangeAction>();
   const [rejecting, setRejecting] = useState(false);
@@ -27,7 +29,7 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   const pending = change.status === 'PENDING';
   const invalid = change.status === 'INVALIDATED';
   const mayRetry = !(error instanceof TransportError && error.uncertain);
-  const disabled = Boolean(busy) || checking || !mayRetry;
+  const disabled = readOnly || Boolean(busy) || checking || !mayRetry;
   const confirmBlock = change.blockedActions.find(item => item.action === 'CONFIRM')?.reason;
 
   useEffect(() => {
@@ -89,8 +91,8 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   return <section className="panel pending-change-card" data-status={change.status} aria-labelledby={heading} aria-busy={Boolean(busy) || checking}>
     <header>
       <Clock3 size={17} aria-hidden="true" />
-      <h2 id={heading}>待确认变更</h2>
-      <span className="pending-change-badge">{label}</span>
+      <h2 id={heading}>{headingText ?? "待确认变更"}</h2>
+      {!headingText && <span className="pending-change-badge">{label}</span>}
       {invalid && <span className="pending-change-badge pending-change-invalid">已失效</span>}
       <small className="muted">
         {change.proposedBy.channel === 'MCP' ? 'AI 经 MCP 提议' : 'Web 提议'}
@@ -118,7 +120,7 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       <p>{mayRetry
         ? '保存失败：' + (error instanceof ProblemError ? error.message : '服务暂时不可用。')
         : '结果待核实：请求可能已被处理，但没有收到结果。'}</p>
-      {!mayRetry && <button type="button" className="pending-change-read" onClick={() => void read()} disabled={checking}>重新读取</button>}
+      {!mayRetry && <button type="button" className="pending-change-read" onClick={() => void read()} disabled={readOnly || checking}>重新读取</button>}
     </div>}
     {invalid && <footer><button type="button" className="button-secondary" onClick={onDismiss}>知道了</button></footer>}
     {pending && (rejecting ? <form onSubmit={event => { event.preventDefault(); void submit('REJECT'); }}>
