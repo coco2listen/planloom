@@ -15,6 +15,7 @@ import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
 import com.planloom.task.model.enums.TaskField;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.audit.service.FieldEdits;
 import java.util.Comparator;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -183,6 +184,11 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(readOnly = true)
     public TaskDetailVO detail(long id, boolean mcp) {
         return queries.detail(id, mcp, pending.forTask(id, mcp));
+    }
+
+    @Override
+    public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit) {
+        return queries.executionHistory(taskId, before, limit);
     }
 
     @Override
