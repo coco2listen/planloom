@@ -1,3 +1,5 @@
+import type { HistoryEntry } from '../../audit/types/history';
+import type { ReviewSequence } from '../../repetition/types/repetition';
 import type { TaskAttributionProposal } from './attribution-correction';
 import type { DueHint, Priority, GoalStatus, phaseStatuses, milestoneStatuses } from '../../goal/types/goal';
 import type { TimeRange } from '../../../types/business-time';
@@ -137,6 +139,12 @@ export interface TaskExecutionDay {
 }
 
 type Relation = { task: Ref; status: TaskStatus };
+export interface TaskExecutionHistoryPage {
+  items: TaskExecutionDay[];
+  total: number;
+  nextCursor: string | null;
+}
+
 export interface TaskDetail {
   task: TaskView;
   started: { started: boolean; firstExecutedDate: string | null };
@@ -161,6 +169,7 @@ export interface TaskDetail {
   executionDayCount: number;
   executionHistoryNextCursor: string | null;
   pendingChanges: TaskAttributionProposal[];
+  recentHistory: HistoryEntry[];
 }
 
 export interface TaskCompletionPreview {
@@ -190,18 +199,4 @@ export interface TaskCompletionResult {
   completedBusinessDate: string;
   reviewSequenceStarted: boolean;
   reviewSequenceId: string | null;
-}
-
-interface ReviewSequence {
-  reviewSequenceId: string;
-  status: 'ACTIVE' | 'PAUSED' | 'ENDED' | 'VOIDED';
-  baseBusinessDate: string;
-  voidedAt: string | null;
-  rounds: {
-    round: number;
-    intervalDays: number;
-    dueDate: string | null;
-    passBusinessDate: string | null;
-    passConfirmedAt: string | null;
-  }[];
 }

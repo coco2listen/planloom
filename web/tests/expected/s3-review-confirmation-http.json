@@ -1,0 +1,85 @@
+{
+  "j29Window": {
+    "confirmed": [
+      201,
+      {
+        "businessDate": "2026-11-16",
+        "confirmedAt": "2026-11-16T14:30:00Z"
+      },
+      null
+    ],
+    "readBack": {
+      "firstConfirmedAt": "2026-11-16T14:30:00Z",
+      "updatedAfterConfirmation": false,
+      "lastUpdatedAt": null
+    },
+    "planVersion": 3,
+    "operation": [
+      {
+        "businessDate": "2026-11-16",
+        "operationType": "CONFIRM_DAY_REVIEW",
+        "channel": "WEB",
+        "timeMatches": 1
+      }
+    ]
+  },
+  "unchangedExecution": true,
+  "pendingBeforeAndAfter": [
+    2,
+    2
+  ],
+  "fromMcp": [
+    403,
+    "CHANNEL_FORBIDDEN",
+    null
+  ],
+  "invalidBearer": [
+    401,
+    "MCP_TOKEN_INVALID",
+    null
+  ],
+  "withoutCsrf": [
+    403,
+    "REQUEST_REJECTED",
+    null
+  ],
+  "repeat": [
+    409,
+    "DAY_REVIEW_ALREADY_CONFIRMED",
+    "2026-11-16T14:30:00Z"
+  ],
+  "replay": [
+    201,
+    {
+      "businessDate": "2026-11-16",
+      "confirmedAt": "2026-11-16T14:30:00Z"
+    },
+    null
+  ],
+  "future": [
+    422,
+    "DATE_NOT_OPEN",
+    null
+  ],
+  "older": [
+    201,
+    {
+      "businessDate": "2026-08-16",
+      "confirmedAt": "2026-11-16T14:40:00Z"
+    },
+    null
+  ],
+  "refreshed": {
+    "confirmation": {
+      "firstConfirmedAt": "2026-11-16T14:30:00Z",
+      "updatedAfterConfirmation": true,
+      "lastUpdatedAt": "2026-11-16T14:40:00Z"
+    },
+    "actual": 18000
+  },
+  "mcpRead": {
+    "firstConfirmedAt": "2026-11-16T14:30:00Z",
+    "updatedAfterConfirmation": true,
+    "lastUpdatedAt": "2026-11-16T14:40:00Z"
+  }
+}

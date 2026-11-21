@@ -1,5 +1,5 @@
 import { expect, type APIResponse } from '@playwright/test'
-import { s1ChannelCases, s2ChannelCases } from './channel-cases'
+import { s1ChannelCases, s2ChannelCases, s3ChannelCases } from './channel-cases'
 import { test } from './isolated-server'
 
 async function rejection(response: APIResponse) {
@@ -45,11 +45,11 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ request, se
 test('所有已交付 operation 在初始化前按契约执行认证与渠道校验', async ({ request, service }) => {
   const mcp = 'Bearer ' + await service.mcpToken()
   const matrices = []
-  for (const [slice, cases] of [['S1', s1ChannelCases], ['S2', s2ChannelCases]] as const) {
+  for (const [slice, cases] of [['S1', s1ChannelCases], ['S2', s2ChannelCases], ['S3', s3ChannelCases]] as const) {
     const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, crossSite: 0, channel: 0 }
     const mismatches: string[] = []
     for (const [operation, method, route, channel] of cases) {
-      const url = service.url + route.replace(/\{businessDate\}/g, '2026-11-20').replace(/\{[^}]+\}/g, '1')
+      const url = service.url + route.replace(/\{businessDate\}/g, '2026-11-20').replace('{entityType}', 'TASK').replace(/\{[^}]+\}/g, '1')
       const sameOrigin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
       const send = (headers: Record<string, string>) => request.fetch(url, { method, headers })
 
@@ -72,8 +72,8 @@ test('所有已交付 operation 在初始化前按契约执行认证与渠道校
         else mismatches.push(operation + ' cross-site Fetch Metadata: ' + JSON.stringify(site))
       }
 
-      // S2 在同一未初始化实例中逐一检查两个合法凭据渠道。
-      const candidates = slice === 'S2' ? ['web', 'mcp'] : [channel === 'mcp' ? 'web' : 'mcp']
+      // 从 S2 开始，在同一未初始化实例中逐一检查两个合法凭据渠道。
+      const candidates = slice !== 'S1' ? ['web', 'mcp'] : [channel === 'mcp' ? 'web' : 'mcp']
       for (const candidate of candidates) {
         const response = await send(candidate === 'mcp' ? { ...sameOrigin, Authorization: mcp } : sameOrigin)
         const result = await rejection(response)

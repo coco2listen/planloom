@@ -1,10 +1,11 @@
 package com.planloom.task.model.vo;
 
+import com.planloom.audit.model.vo.HistoryEntryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.execution.model.enums.ExecutionStatus;
-import com.planloom.execution.model.enums.DispositionKind;
+import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.execution.model.enums.SegmentOwnerType;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
@@ -33,7 +34,7 @@ public record TaskDetailVO(
     boolean inheritedFromRoot, SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
     List<TaskExecutionDayVO> recentExecutionDays, int executionDayCount,
     @JsonInclude(ALWAYS) String executionHistoryNextCursor,
-    List<PendingChangeVO> pendingChanges, List<Void> recentHistory) {
+    List<PendingChangeVO> pendingChanges, List<HistoryEntryVO> recentHistory) {
 
     /**
      * 任务本身及其后代的首个执行业务日期。
@@ -152,16 +153,6 @@ public record TaskDetailVO(
         List<ExecutionSegmentVO> segments,
         List<QuickFeedbackVO> quickFeedback, String executionPosition, String issue, DispositionVO disposition,
         String note, Integer reviewRound, Instant reviewPassConfirmedAt) {
-    }
-
-    /**
-     * 历史条目上记录的处置意愿。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    @JsonInclude(ALWAYS)
-    public record DispositionVO(DispositionKind kind, LocalDate notBeforeDate) {
     }
 
     /**

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.stats.mapper.StatsMapper">
+    <select id="versions" resultType="com.planloom.stats.mapper.StatsMapper$VersionRow">
+        SELECT v.id, p.business_date
+        FROM day_plan p
+        JOIN plan_version v ON v.day_plan_id = p.id AND v.version_no = p.current_version_no
+        WHERE p.business_date BETWEEN #{from} AND #{to}
+    </select>
+    <select id="planned" resultType="com.planloom.stats.mapper.StatsMapper$PlannedRow">
+        SELECT plan_item_id AS id, business_date, start_at, end_at, activity_tag_id AS tag_id
+        FROM plan_version_item
+        WHERE plan_version_id IN
+        <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="planGoals" resultType="com.planloom.stats.mapper.StatsMapper$GoalRow">
+        SELECT i.plan_item_id AS owner_id, g.goal_id
+        FROM plan_version_item i
+        JOIN task_goal_period g ON g.task_id = i.task_id
+            AND g.valid_from_at &lt;= i.start_at AND (g.valid_to_at IS NULL OR g.valid_to_at &gt; i.start_at)
+        WHERE i.plan_version_id IN
+        <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="segments" resultType="com.planloom.stats.mapper.StatsMapper$SegmentRow">
+        SELECT s.id, s.business_date, s.started_at, s.ended_at, s.plan_item_id, u.activity_tag_id AS tag_id
+        FROM execution_segment s
+        LEFT JOIN unplanned_activity u ON u.id = s.unplanned_activity_id
+        WHERE s.business_date BETWEEN #{from} AND #{to}
+        AND s.voided_at IS NULL AND u.voided_at IS NULL
+    </select>
+    <select id="segmentGoals" resultType="com.planloom.stats.mapper.StatsMapper$GoalRow">
+        SELECT s.id AS owner_id, g.goal_id
+        FROM execution_segment s
+        JOIN execution_segment_goal g ON g.execution_segment_id = s.id
+        WHERE s.business_date BETWEEN #{from} AND #{to} AND s.voided_at IS NULL AND s.ended_at IS NOT NULL
+    </select>
+    <select id="latestPlanTags" resultType="com.planloom.stats.mapper.StatsMapper$PlanTagRow">
+        SELECT item_id, tag_id FROM (
+            SELECT i.plan_item_id AS item_id, i.activity_tag_id AS tag_id,
+                row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS rank
+            FROM plan_version_item i
+            JOIN plan_version v ON v.id = i.plan_version_id
+            WHERE i.plan_item_id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ) WHERE rank = 1
+    </select>
+    <select id="goals" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
+        SELECT id, name, NULL AS color_key FROM goal WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="tags" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
+        SELECT id, name, coalesce(color_key, lower(builtin_code)) AS color_key FROM activity_tag WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

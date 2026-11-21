@@ -55,7 +55,7 @@
       "dialogWidth": 518
     }
   ],
-  "focusAfterEscape": "暂停目标",
+  "focusAfterEscape": "目标更多操作",
   "additional": "练习接口测试",
   "refreshed": "预览已过期。请核对重新生成的预览后再确认。",
   "announced": "完成订单服务 · 确认取消时转为已失效",

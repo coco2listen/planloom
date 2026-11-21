@@ -19,6 +19,7 @@ from urllib.error import HTTPError
 parser = argparse.ArgumentParser()
 parser.add_argument("java")
 parser.add_argument("jar")
+parser.add_argument("--existing-v1-jar", help="使用先前的 V1 JAR 创建规划空间，再用被测 JAR 重启与接入")
 suite = parser.add_mutually_exclusive_group()
 suite.add_argument("--recovery", action="store_true")
 suite.add_argument("--clock", action="store_true")
@@ -33,7 +34,7 @@ def set_clock(app_home, payload):
     pending.write_text(json.dumps(payload) if isinstance(payload, dict) else payload)
     pending.replace(app_home / "test-clock.json")
 
-def start(app_home, port, fixed, debug_port=None, user_home=None):
+def start(app_home, port, fixed, debug_port=None, user_home=None, jar=None):
     app_home.mkdir(exist_ok=True)
     if not (app_home / "config.json").is_file():
         (app_home / "config.json").write_text(json.dumps({"port": port}))
@@ -45,7 +46,7 @@ def start(app_home, port, fixed, debug_port=None, user_home=None):
         java.append(f"-Duser.home={user_home}")
     if debug_port is not None:
         java.append(f"-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{debug_port}")
-    child = subprocess.Popen([*java, "-jar", args.jar],
+    child = subprocess.Popen([*java, "-jar", jar or args.jar],
         stdout=log, stderr=subprocess.STDOUT,
         env={**os.environ,"PLANLOOM_HOME": str(app_home), "SPRING_PROFILES_ACTIVE": "test"})
     children.append(child)
@@ -127,7 +128,7 @@ def verify_setup():
     cloud_directory.mkdir(parents=True)
     cloud_link = root / "cloud-link"
     cloud_link.symlink_to(cloud_directory, target_is_directory=True)
-    child, initial = start(sandbox_home, port, fixed, user_home=user_home)
+    child, initial = start(sandbox_home, port, fixed, user_home=user_home, jar=args.existing_v1_jar)
     security = csrf(port)
     args_json = {"name": "核心闭环测试", "location": str(workspace), "zoneId": "UTC", "boundaryTime": "04:00"}
     outcome = {
@@ -195,6 +196,11 @@ def verify_setup():
     outcome["restart"] = {"initialized": restarted[1]["data"]["initialized"],
          "pidMatches": restarted[1]["data"]["pid"] == child.pid,
          "tokenRotated": previous_token != (sandbox_home / "mcp-token").read_bytes()}
+    restarted_day = call(port, day_path)
+    outcome["restartReadback"] = [restarted_day[0], [
+        [activity["name"], activity["unplannedActivityId"] == activity_id]
+        for activity in restarted_day[1].get("data", {}).get("unplannedActivities", [])
+    ]]
     stop(child)
     next_home = root / "adopt"
     next_port = portnum()
@@ -224,6 +230,8 @@ def verify_setup():
         digest(workspace) == workspace_before,
     ]
     outcome["adoptWrite"] = compact(call(next_port, "/api/setup/existing", adopt_body, **security))
+    if outcome["adoptWrite"][0] != 200:
+        return outcome
     adopted_day = call(next_port, day_path)[1]["data"]
     outcome["adoptReadback"] = [
         [activity["name"], activity["unplannedActivityId"] == activity_id]
@@ -235,6 +243,10 @@ def verify_setup():
     outcome["adoptedWriteReadback"] = [adopted_activity[0], sorted(
         entry["name"] for entry in after_adopt_write["unplannedActivities"]
     )]
+    with closing(sqlite3.connect(f"{(workspace / 'planloom.db').as_uri()}?mode=ro&readonly_shm=1", uri=True)) as db:
+        outcome["adoptedMigrations"] = db.execute(
+            "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank"
+        ).fetchall()
     return outcome
 
 

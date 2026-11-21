@@ -1,52 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
-import { expect, type Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { test } from './isolated-server'
+import { goalTestSession, seedGoalDetailBoard } from './goal-detail-fixture'
 import { designEvidence, variantEvidence } from './visual-evidence'
 
-type CompletionPreview = {
-  previewBasis: string
-  openMilestones: { name: string }[]
-  activePhases: { name: string }[]
-  todoTasks: { name: string }[]
-}
-
-async function session(page: Page, service: { url: string; workspace: string; mcpToken(): Promise<string> }, setupDate = '2026-11-19') {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL('**/day/' + setupDate)
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
-  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
-  let sequence = 0
-  async function request(method: string, path: string, data?: object, headers: Record<string, string> = web, key = String(++sequence)) {
-    const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...headers, ...(key ? { 'Idempotency-Key': key } : {}) }, data,
-    })
-    return { status: response.status(), body: await response.json() }
-  }
-  async function data(method: string, path: string, body?: object, headers = web, key?: string) {
-    const response = await request(method, path, body, headers, key)
-    if (response.status >= 300) throw new Error(method + ' ' + path + ' ' + JSON.stringify(response))
-    return response.body.data
-  }
-  const createGoal = async (body: object) => data('POST', '/goals', body, mcp)
-  const createTask = async (body: object) => (await data('POST', '/tasks', body, mcp)).taskId as string
-  const preview = async (path: string, baseVersion: number): Promise<CompletionPreview> =>
-    data('POST', path + '/complete/preview', { baseVersion }, web, '')
-  const complete = (path: string, baseVersion: number, previewBasis: string, key?: string) =>
-    request('POST', path + '/complete', { baseVersion, previewBasis }, web, key)
-  return { request, data, mcp, web, createGoal, createTask, preview, complete }
-}
-
-function outcome({ status, body }: Awaited<ReturnType<Awaited<ReturnType<typeof session>>['request']>>) {
+function outcome({ status, body }: Awaited<ReturnType<Awaited<ReturnType<typeof goalTestSession>>['request']>>) {
   return [status, body.code, body.data?.status ?? null]
 }
 
 test('目标完成按实际影响复验范围，保留下级状态和待确认变更', async ({ page, service }) => {
-  const { request, data, mcp, createGoal, createTask, preview, complete } = await session(page, service)
+  const { request, data, mcp, createGoal, createTask, preview, complete } = await goalTestSession(page, service)
   const created = await createGoal({
     name: 'Java 后端',
     phases: [{ clientRef: 'practice', name: '项目实践' }],
@@ -137,7 +101,7 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
 })
 
 test('完成、预览与撤销入口仅接收 Web 凭据', async ({ page, service }) => {
-  const { request, mcp, web, createGoal, preview, complete } = await session(page, service)
+  const { request, mcp, web, createGoal, preview, complete } = await goalTestSession(page, service)
   const path = '/goals/' + (await createGoal({ name: '确认渠道' })).goal.goal.goalId
   const previewBasis = (await preview(path, 0)).previewBasis
   const channels = []
@@ -162,69 +126,7 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const formalPixelLimit = 7_000
 
 test('目标详情展开完成预览、提示过期、重新确认并撤销', async ({ page, service }, info) => {
-  await service.setClock('2026-11-02T13:30:00Z')
-  const { data, mcp, createGoal, createTask } = await session(page, service, '2026-11-02')
-  const created = await createGoal({
-    name: 'Java 后端', description: '转向 Java 后端开发岗位', priority: 'HIGH', deadlineDate: '2027-02-28',
-    currentLevel: '熟悉 Java 基础，做过课程项目',
-    expectedOutcome: '能独立完成中等规模的 Spring Boot 服务',
-    completionCriteria: '拿到至少一个 Java 后端岗位录用通知', resourceLimits: '工作日每天学习不超过 6 小时',
-    phases: [
-      { clientRef: 'base', name: '基础' },
-      { clientRef: 'project', name: '项目实践', predecessorRefs: ['base'] },
-      { clientRef: 'interview', name: '面试准备', predecessorRefs: ['base'] },
-      { clientRef: 'apply', name: '求职冲刺', predecessorRefs: ['project', 'interview'] },
-    ],
-    milestones: [
-      { clientRef: 'order', name: '完成订单服务', phaseRef: 'project', expectedDate: '2026-11-30', conditions: [
-        { content: '订单创建、查询、取消接口全部实现并通过接口测试' },
-        { content: '核心路径单元测试覆盖率不低于 80%' },
-      ] },
-      { clientRef: 'jvm', name: '掌握 JVM 内存模型', phaseRef: 'base' },
-      { clientRef: 'mysql', name: '完成 50 道 MySQL 面试题', expectedDate: '2026-12-10' },
-    ],
-  })
-  const goalId = created.goal.goal.goalId
-  const goalPath = '/goals/' + goalId
-  const mappedId = (ref: string) => created.idMappings.find((row: { clientRef: string }) => row.clientRef === ref).id
-  const currentVersion = async () => (await data('GET', goalPath)).goal.version as number
-  const changePhases = async (complete: string[], start: string[]) => {
-    const baseVersion = await currentVersion()
-    const proposal = await data('POST', goalPath + '/phase-switches', {
-      baseVersion, completePhaseIds: complete.map(mappedId), startPhaseIds: start.map(mappedId),
-    }, mcp)
-    await data('POST', '/pending-changes/' + proposal.pendingChangeId + '/confirm')
-  }
-  await changePhases([], ['base'])
-  await data('POST', '/milestones/' + mappedId('jvm') + '/achieve', { baseVersion: 0 })
-  await service.setClock('2026-11-03T14:12:00Z')
-  await changePhases(['base'], ['project', 'interview'])
-  const orderId = mappedId('order')
-  const finished = ['实现订单接口', '理解 JVM 内存布局', '练习 JVM 调试', '复习 Java 集合',
-    '搭建项目脚手架', '梳理 HTTP 缓存', '复习线程池', '测量查询性能']
-  for (const [index, name] of finished.entries()) {
-    const taskId = await createTask({ name, attributions: [index < 2 ? { goalId, milestoneId: orderId } : { goalId }] })
-    const path = '/tasks/' + taskId + '/complete'
-    const preview = await data('POST', path + '/preview', { baseVersion: 0 })
-    await data('POST', path, { baseVersion: 0, previewBasis: preview.previewBasis })
-    if (index === 0) {
-      const order = (await data('GET', goalPath)).milestones.find((item: { milestoneId: string }) => item.milestoneId === orderId)
-      await data('PUT', '/outcome-conditions/' + order.conditions[0].conditionId + '/evidence', {
-        baseVersion: 0, content: '实现并测试了订单接口。', taskId,
-      })
-    }
-  }
-  const names = ['编写订单服务单元测试', '整理面试笔记', '算法练习：二叉树遍历', '补充订单服务异常场景测试',
-    '梳理 Spring 事务传播与回滚机制', '复习 MySQL MVCC 底层原理', '完成一次 Java 后端模拟面试']
-  for (const [index, name] of names.entries()) {
-    await createTask({ name, attributions: [index === 0 ? { goalId, milestoneId: orderId } : { goalId }] })
-  }
-  await service.setClock('2026-11-14T12:05:00Z')
-  await data('PATCH', goalPath, { baseVersion: await currentVersion(), deadlineDate: '2027-03-31' })
-  await service.setClock('2026-11-15T13:40:00Z')
-  await data('PATCH', '/milestones/' + orderId, { baseVersion: 0, expectedDate: '2026-12-15',
-    aiNote: '单元测试进度落后约一周，按当前每周投入估算需要多两周。' }, mcp)
-  await service.setClock('2026-11-20T11:30:00Z')
+  const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service)
 
   await page.goto(service.url + goalPath)
   const header = page.locator('.goal-detail-heading')
@@ -246,8 +148,38 @@ test('目标详情展开完成预览、提示过期、重新确认并撤销', as
       const result = variant === '默认' ? await designEvidence(info, 'goal-detail', viewport.width, screenshot, 56)
         : await variantEvidence(info, variant + '-' + viewport.width, screenshot, await readFile(reference), { top: 56 })
       formal.push({ variant, width: viewport.width, withinTolerance: result.differingPixels <= formalPixelLimit })
+      if (variant !== '默认' && process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+        const milestones = page.locator('.goal-milestone-section')
+        await milestones.evaluate(node => node.style.order = '1')
+        try {
+          await variantEvidence(info, variant + '-' + viewport.width + '-按画板顺序',
+            await page.screenshot({ animations: 'disabled' }), await readFile(reference), { top: 56 })
+        } finally {
+          await milestones.evaluate(node => node.style.removeProperty('order'))
+        }
+      }
     }
   }
+  const sections = () => page.getByRole('region', { name: '目标路线' }).getByRole('heading', { level: 2 }).allTextContents()
+  const sectionOrder = { active: await sections(), completed: [] as string[] }
+  const route = page.getByRole('heading', { name: '阶段路线' }).locator('..')
+  const phaseButtons = route.getByRole('button')
+  const phasesByColumn = await phaseButtons.evaluateAll(nodes => {
+    const columns = new Map<number, string[]>()
+    for (const node of nodes) {
+      const x = node.getBoundingClientRect().x
+      const phases = columns.get(x) ?? []
+      phases.push(node.querySelector('strong')?.textContent ?? '')
+      columns.set(x, phases)
+    }
+    return [...columns.values()]
+  })
+  const investment = page.locator('.goal-investment-pair').locator('dd').allTextContents()
+  await phaseButtons.filter({ hasText: '项目实践' }).click()
+  const phaseDetail = page.getByRole('dialog', { name: '项目实践' })
+  const relatedPhases = await phaseDetail.locator('section').filter({ has: page.getByRole('heading', { name: /前驱阶段|后继阶段/ }) }).allTextContents()
+  await phaseDetail.getByRole('button', { name: '关闭', exact: true }).click()
+  await phaseDetail.waitFor({ state: 'hidden' })
   await measure('默认')
   await trigger.click()
   await dialog.locator('.goal-lifecycle-summary').getByText('待办任务 7', { exact: true }).waitFor()
@@ -259,6 +191,9 @@ test('目标详情展开完成预览、提示过期、重新确认并撤销', as
   await dialog.getByRole('button', { name: '确认完成', exact: true }).click()
   const completed = await header.getByText('已完成', { exact: true }).textContent()
   const banner = await page.getByRole('status').filter({ hasText: '确认完成' }).textContent()
+  sectionOrder.completed = await sections()
+  const completedControls = await header.getByRole('button').evaluateAll(buttons =>
+    buttons.map(button => button.getAttribute('aria-label') ?? button.textContent))
   await measure('已完成与撤销入口')
   const undo = header.getByRole('button', { name: '撤销完成', exact: true })
   await undo.click()
@@ -277,7 +212,7 @@ test('目标详情展开完成预览、提示过期、重新确认并撤销', as
   const refreshed = await dialog.locator('.goal-lifecycle-summary').getByText('待办任务 8', { exact: true }).textContent()
   await dialog.getByRole('button', { name: '确认完成', exact: true }).click()
   const retried = await header.getByText('已完成', { exact: true }).textContent()
-  await expect(JSON.stringify({ layout, collapsed, expanded, completed, banner, active, message, remainingActive, falseSuccessCount,
+  await expect(JSON.stringify({ layout, sectionOrder, phasesByColumn, relatedPhases, investment: await investment, completedControls, collapsed, expanded, completed, banner, active, message, remainingActive, falseSuccessCount,
     refreshed, retried }, null, 2) + '\n').toMatchSnapshot('goal-completion-browser.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     await expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('goal-completion-formal.json')

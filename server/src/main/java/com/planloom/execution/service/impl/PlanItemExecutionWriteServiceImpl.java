@@ -7,6 +7,7 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
+import com.planloom.execution.model.dto.UpdateDispositionDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
@@ -41,8 +42,16 @@ public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWrite
 
     @Override
     public DayPlanItemVO updateNote(long id, String key, UpdatePlanItemExecutionDTO request) {
-        execution.updatePlanItemExecution(id, key, request);
-        return plans.item(id);
+        Instant now = clock.instant();
+        execution.updatePlanItemExecution(id, key, request, now);
+        return plans.item(id, false, now);
+    }
+
+    @Override
+    public DayPlanItemVO updateDisposition(long id, String key, UpdateDispositionDTO request) {
+        Instant now = clock.instant();
+        execution.updatePlanItemDisposition(id, key, request, now);
+        return plans.item(id, true, now);
     }
 
     @Override

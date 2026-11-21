@@ -1,54 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './isolated-server'
+import { seedGoalDetailBoard } from './goal-detail-fixture'
 import { variantEvidence } from './visual-evidence'
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const formalPixelLimit = 7_000
 
 test('目标详情预览暂停和取消，过期后重新核对，归档列表和导航读回', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
-  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
-  let key = 0
-  async function write(path: string, data?: object, headers: Record<string, string> = mcp, method = 'POST') {
-    const response = await page.request.fetch(service.url + '/api/' + path, { method,
-      headers: { ...headers, 'Idempotency-Key': 'browser-' + (++key) }, data })
-    if (!response.ok()) throw new Error(await response.text())
-    return (await response.json()).data
-  }
-  const created = await write('goals', {
-    name: 'Java 后端', description: '转向 Java 后端开发岗位', priority: 'HIGH', deadlineDate: '2027-03-31',
-    expectedOutcome: '能独立完成中等规模的 Spring Boot 服务', completionCriteria: '拿到至少一个 Java 后端岗位录用通知',
-    phases: [{ clientRef: 'project', name: '项目实践' }, { clientRef: 'interview', name: '面试准备' }],
-    milestones: [
-      { clientRef: 'order', name: '完成订单服务', phaseRef: 'project', expectedDate: '2026-11-30' },
-      { clientRef: 'mysql', name: '完成 50 道 MySQL 面试题', expectedDate: '2026-12-10' },
-    ],
-  })
-  const goalId: string = created.goal.goal.goalId
-  const goalPath = 'goals/' + goalId
-  const phaseIds = created.idMappings.filter((row: { type: string }) => row.type === 'PHASE').map((row: { id: string }) => row.id)
-  const start = await write(goalPath + '/phase-switches', { baseVersion: 0, completePhaseIds: [], startPhaseIds: phaseIds })
-  await write('pending-changes/' + start.pendingChangeId + '/confirm', undefined, web)
-  const otherId = (await write('goals', { name: '数据库专项' })).goal.goal.goalId
-  const add = (name: string, shared = false) => write('tasks', {
-    name, attributions: [{ goalId }, ...(shared ? [{ goalId: otherId }] : [])],
-  })
-  for (const name of ['编写订单服务单元测试', '订单服务接口文档', '整理面试笔记', '补充异常场景',
-    '编写数据库迁移', '制定复习计划', '练习接口测试']) await add(name)
-  await add('MySQL 分析', true)
-  await add('数据库专项笔记', true)
-  const order = created.idMappings.find((row: { clientRef: string }) => row.clientRef === 'order').id
-  await write('milestones/' + order, { baseVersion: 0, expectedDate: '2026-12-15',
-    aiNote: '单元测试进度落后一周，按当前每周投入估算需要多两周。' }, mcp, 'PATCH')
-
-  await page.goto(service.url + '/' + goalPath)
+  const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service, true)
+  const add = (name: string) => createTask({ name, attributions: [{ goalId }] })
+  await page.goto(service.url + goalPath)
   const navigation = page.getByRole('navigation', { name: '主导航' })
   const navBadge = navigation.locator('.pending-change-nav-badge')
   await navBadge.getByText('1', { exact: true }).waitFor()
@@ -69,10 +31,24 @@ test('目标详情预览暂停和取消，过期后重新核对，归档列表�
       const full = await variantEvidence(info, variant + '-' + size.width, await page.screenshot({ animations: 'disabled' }),
         await readFile(path), { top: 56 })
       formal.push({ variant, viewport: size.width, withinTolerance: full.differingPixels <= formalPixelLimit })
+      if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+        const milestones = page.locator('.goal-milestone-section')
+        await milestones.evaluate(node => node.style.order = '1')
+        try {
+          await variantEvidence(info, variant + '-' + size.width + '-按画板顺序',
+            await page.screenshot({ animations: 'disabled' }), await readFile(path), { top: 56 })
+        } finally {
+          await milestones.evaluate(node => node.style.removeProperty('order'))
+        }
+      }
     }
   }
   const header = page.locator('.goal-detail-heading')
-  await header.getByRole('button', { name: '暂停目标' }).click()
+  const openAction = async (name: string) => {
+    await header.getByRole('button', { name: '目标更多操作' }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
+  await openAction('暂停目标')
   let dialog = page.getByRole('dialog', { name: '暂停目标「Java 后端」？' })
   await dialog.getByText('将不可排程 7', { exact: true }).waitFor()
   await measure('暂停目标预览')
@@ -82,9 +58,9 @@ test('目标详情预览暂停和取消，过期后重新核对，归档列表�
     // Radix 在弹窗隐藏后的任务中归还焦点。
     await new Promise(requestAnimationFrame)
     await new Promise(requestAnimationFrame)
-    return document.activeElement?.textContent
+    return document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent
   })
-  await header.getByRole('button', { name: '暂停目标' }).click()
+  await openAction('暂停目标')
   await dialog.getByRole('button', { name: '查看另外 4 个任务' }).click()
   const additional = await dialog.getByText('练习接口测试', { exact: true }).textContent()
   await dialog.getByRole('button', { name: '收起', exact: true }).click()
@@ -100,7 +76,7 @@ test('目标详情预览暂停和取消，过期后重新核对，归档列表�
   dialog = page.getByRole('dialog', { name: '恢复目标「Java 后端」？' })
   await dialog.getByRole('button', { name: '确认恢复' }).click()
   await header.getByText('进行中', { exact: true }).waitFor()
-  await header.getByRole('button', { name: '取消目标' }).click()
+  await openAction('取消目标')
   dialog = page.getByRole('dialog', { name: '取消目标「Java 后端」？' })
   await dialog.locator('.goal-lifecycle-summary').getByText('待确认变更 1', { exact: true }).waitFor()
   const announced = await dialog.getByText(/确认取消时转为已失效/).textContent()
@@ -109,7 +85,7 @@ test('目标详情预览暂停和取消，过期后重新核对，归档列表�
   await header.getByText('已取消', { exact: true }).waitFor()
   await navBadge.waitFor({ state: 'hidden' })
   const cancelled = await header.getByText('已取消', { exact: true }).textContent()
-  await header.getByRole('button', { name: '归档目标' }).click()
+  await openAction('归档目标')
   await page.getByRole('dialog', { name: '归档目标「Java 后端」？' }).getByRole('button', { name: '确认归档' }).click()
   await header.getByText('已归档', { exact: true }).waitFor()
   const archived = await header.getByText('已归档', { exact: true }).textContent()

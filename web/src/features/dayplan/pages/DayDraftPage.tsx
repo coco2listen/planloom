@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useDueReviewRounds } from '../../repetition/api/repetition';
 import { useState } from 'react';
 import * as api from '../api/dayplan';
 import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
@@ -31,6 +32,7 @@ const fieldLabels: Record<DraftItemField, string> = {
 export function DayDraftPage({ date }: { date: string }) {
   const { plan, tags, refresh } = useDay(date);
   const draftRead = api.useGetDraft(date);
+  const dueRounds = useDueReviewRounds(date, !!draftRead.data);
   const [showHistory, setShowHistory] = useState(false);
   const history = api.useListDraftRevisions(date, showHistory || draftRead.data === null);
   const navigate = useNavigate();
@@ -58,16 +60,24 @@ export function DayDraftPage({ date }: { date: string }) {
   function edit(item?: DraftItemVO) {
     if (!draft) return;
     let baseDraftVersion = draft.draftVersion;
+    const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
     setForm({
-      title: item?.kind === 'TASK' ? '编辑计划项' : item ? '修改草稿计划项' : '新增计划项', submitLabel: item ? '保存' : '新增',
-      content: <PlanItemFields item={item} tags={planTags} zone={zone} />,
+      title: item && item.kind !== 'LIFE' ? '编辑计划项' : item ? '修改草稿计划项' : '新增计划项', submitLabel: item ? '保存' : '新增',
+      content: <PlanItemFields item={item} tags={planTags} zone={zone} dueRounds={schedulableRounds} />,
       submit: (data, key) => {
         const activityTagId = data.activityTagId;
         const timeRange = readRange(data, item?.timeRange, zone);
         const kind = item?.kind ?? data.kind;
         const taskId = kind === 'TASK' ? data.taskId : undefined;
-        if (!item) return api.createDraftItem(draft.draftId, createDraftItemSchema.parse({ baseDraftVersion, kind, taskId, activityTagId, timeRange }), idempotencyHeaders(key));
-        const changedTask = taskId !== item.task?.taskId;
+        if (!item) {
+          const selected = kind === 'REVIEW' ? schedulableRounds.find(round => round.reviewSequenceId === data.reviewSequenceId) : undefined;
+          if (kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
+          const review = selected && { reviewSequenceId: selected.reviewSequenceId, round: selected.round };
+          return api.createDraftItem(draft.draftId, createDraftItemSchema.parse({
+            baseDraftVersion, kind, taskId, review, activityTagId, timeRange,
+          }), idempotencyHeaders(key));
+        }
+        const changedTask = kind === 'TASK' && taskId !== item.task?.taskId;
         const changedTag = activityTagId !== item.activityTag.activityTagId;
         const changedTime = timeRange.start.local !== formatLocal(item.timeRange.startAt, zone)
           || timeRange.end.local !== formatLocal(item.timeRange.endAt, zone);
@@ -114,7 +124,7 @@ export function DayDraftPage({ date }: { date: string }) {
     });
   }
 
-  const taskDraft = draft?.items.some(item => item.kind === 'TASK') ?? false;
+  const taskDraft = draft?.items.some(item => item.kind !== 'LIFE') ?? false;
   const missingSchedule = taskDraft && !draft?.scheduleConfigured;
   const aiCapacity = draft?.aiRationale?.capacity;
   const publishBlock = draft?.blockedActions.find((entry) => entry.action === 'PUBLISH')?.reason;
@@ -178,8 +188,9 @@ export function DayDraftPage({ date }: { date: string }) {
               </div>
               <div>
                 <button type="button" className="day-item-title" onClick={() => select(item.planItemId)}>{item.title}</button>
-                <small>{item.task?.goalPath.join(' · ')}{item.task?.goalPath.length ? ' · ' : ''}{item.activityTag.name}</small>
-                {!removed && item.kind === 'TASK' && draft.schedulingConflicts.filter(conflict => conflict.planItemIds.includes(item.planItemId))
+                <small>{item.task?.goalPath.join(' · ')}{item.task?.goalPath.length ? ' · ' : ''}{item.activityTag.name}
+                  {item.review && ` · 第 ${item.review.round} 轮`}</small>
+                {!removed && item.kind !== 'LIFE' && draft.schedulingConflicts.filter(conflict => conflict.planItemIds.includes(item.planItemId))
                   .map((conflict, index) => {
                     const message = conflict.capacity?.scheduleNotConfigured ? '容量超出（作息未配置）'
                       : conflict.notSchedulable ? `不可排程（${notSchedulableReasons[conflict.notSchedulable.reason]}）`
@@ -194,7 +205,7 @@ export function DayDraftPage({ date }: { date: string }) {
                 </small>)}
               </div>
               {!removed && <div className="day-actions">
-                {item.kind !== 'REVIEW' && item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
+                {item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
                   className="day-item-icon" title="修改" disabled={draftRead.isError} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
                 {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError} onClick={() => setForm({
                   title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
@@ -217,6 +228,24 @@ export function DayDraftPage({ date }: { date: string }) {
             : !publishHint && <p className="muted">没有冲突</p>}
           {publishBlock === 'SCHEDULE_NOT_CONFIGURED' && !taskDraft && <Link className="day-link" to="/schedule">前往作息配置</Link>}
         </section>
+        {dueRounds.isError && <section className="panel stack">
+          <h2>到期复习</h2>
+          <p role="alert">{errorMessage(dueRounds.error)}</p>
+          <button type="button" className="button-secondary" onClick={() => void dueRounds.refetch()}>重新读取</button>
+        </section>}
+        {dueRounds.data && dueRounds.data.items.length > 0 && <section className="panel stack">
+          <h2>到期复习</h2>
+          <ul className="draft-due-rounds">
+            {dueRounds.data.items.map((round) => <li key={round.reviewSequenceId}>
+              <Link to="/tasks/$taskId" params={{ taskId: round.task.id }}>{round.task.name}</Link>
+              <small>第 {round.round} 轮 · {monthDay(round.dueDate)}到期
+                {round.overdueDays != null && ` · 逾期 ${round.overdueDays} 天`}</small>
+              {round.reviewSchedulable.result === 'NOT_SCHEDULABLE' && <small>
+                不可排程（{round.reviewSchedulable.reasons.map(reason => notSchedulableReasons[reason]).join('、')}）
+              </small>}
+            </li>)}
+          </ul>
+        </section>}
         {draft.aiRationale && <section className="panel stack">
           <h2>AI 取舍理由</h2>
           {draft.aiRationale.summary && <p>{draft.aiRationale.summary}</p>}

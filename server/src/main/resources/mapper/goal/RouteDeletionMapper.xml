@@ -180,17 +180,6 @@
             ('UNPLANNED_ACTIVITY', 'note')
           )
     </select>
-    <select id="recentDeletionHistory" resultType="com.planloom.goal.mapper.GoalMapper$HistoryRow">
-        SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type, d.entity_type, d.entity_id,
-            NULL AS field_name, NULL AS old_value, NULL AS new_value, NULL AS pending_id, NULL AS change_type,
-            NULL AS proposal_status, NULL AS resolved_at, NULL AS proposed_at, NULL AS proposed_channel,
-            NULL AS proposed_label
-        FROM deletion_record d JOIN operation_record o ON o.id = d.operation_id
-        WHERE d.owner_entity_type = 'GOAL' AND d.owner_entity_id = #{goalId} AND d.field_name IS NULL
-            AND d.entity_type IN ('PHASE', 'MILESTONE')
-        ORDER BY o.occurred_at DESC, o.id DESC LIMIT 2
-    </select>
-
     <select id="previewReferences" resultType="com.planloom.common.exception.PreviewRefVO">
         SELECT #{type} AS type, CAST(ids.value AS TEXT) AS id,
         <choose>

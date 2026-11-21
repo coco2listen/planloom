@@ -1,12 +1,14 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.audit.model.enums.HistoryEntityType;
+import com.planloom.audit.service.EntityHistoryService;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
 import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
 import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
-import com.planloom.task.model.vo.TaskDetailVO.DispositionVO;
+import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;
@@ -37,6 +39,7 @@ import com.planloom.task.model.vo.TaskDetailVO.UnmetReasonVO;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
@@ -69,12 +72,16 @@ import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.vo.TaskListAttributionVO;
 import com.planloom.task.model.vo.TaskListItemVO;
 import com.planloom.task.model.vo.TaskListVO;
+import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -103,9 +110,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class TaskQueryServiceImpl implements TaskQueryService {
+    /** 任务详情展示的最近执行日期数。 */
+    private static final int RECENT_EXECUTION_DAYS = 7;
+
     /** 业务日期范围包含今天在内连续七日。 */
     private static final int LAST_WEEK_OFFSET = 6;
 
+    private final EntityHistoryService changeHistory;
     private final TaskMapper tasks;
     private final TaskExecutionFacts executionFacts;
     private final TaskCompletionParticipant repetition;
@@ -151,7 +162,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
         TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
-        List<RecentExecutionRow> history = executionFacts.recent(task);
+        TaskExecutionFacts.HistoryPage recent = executionFacts.page(task, null, RECENT_EXECUTION_DAYS);
+        List<RecentExecutionRow> history = recent.rows();
         RecentExecutionRow latest = history.isEmpty() ? null : history.getFirst();
         EstimatedProgressVO estimate = latest == null || latest.latestProgress() == null ? null
             : new EstimatedProgressVO(latest.latestProgress(), latest.latestProgressDate());
@@ -161,9 +173,58 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
                 seconds(subtreeMillis), estimate),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
-                repetition.sequences(taskId, today)),
-            recentExecutionDays(history), latest == null ? 0 : Math.toIntExact(latest.dayCount()),
-            null, pendingChanges, List.of());
+                repetition.sequences(taskId, today, !mcp)),
+            recentExecutionDays(history), recent.total(),
+            historyCursor(taskId, recent.nextBefore()), pendingChanges,
+            changeHistory.recent(HistoryEntityType.TASK, taskId));
+    }
+
+    @Override
+    public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit) {
+        Task task = tasks.selectById(taskId);
+        if (task == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        LocalDate boundary = historyDate(taskId, before);
+        TaskExecutionFacts.HistoryPage page = executionFacts.page(task, boundary, limit);
+        return new TaskExecutionHistoryPageVO(recentExecutionDays(page.rows()), page.total(),
+            historyCursor(taskId, page.nextBefore()));
+    }
+
+    private static String historyCursor(long taskId, LocalDate date) {
+        if (date == null) {
+            return null;
+        }
+        String combined = historyPrefix(taskId) + date;
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(combined.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static LocalDate historyDate(long taskId, String cursor) {
+        if (cursor == null) {
+            return null;
+        }
+        try {
+            String input = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            String prefix = historyPrefix(taskId);
+            if (input.startsWith(prefix)) {
+                LocalDate date = LocalDate.parse(input.substring(prefix.length()));
+                if (cursor.equals(historyCursor(taskId, date))) {
+                    return date;
+                }
+            }
+        } catch (IllegalArgumentException | DateTimeParseException error) {
+            throw invalidHistoryCursor();
+        }
+        throw invalidHistoryCursor();
+    }
+
+    private static String historyPrefix(long taskId) {
+        return "1:" + taskId + ":";
+    }
+
+    private static BusinessException invalidHistoryCursor() {
+        return new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "执行历史游标无效",
+            problem -> problem.setFieldErrors(List.of(new FieldError("before", "请使用该任务上次读取返回的游标"))));
     }
 
     private List<TaskExecutionDayVO> recentExecutionDays(List<RecentExecutionRow> history) {
@@ -205,7 +266,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             row.kind() == SegmentOwnerType.PLAN_ITEM ? feedback.getOrDefault(row.id(), List.of()) : List.of(),
             row.executionPosition(), row.issue(),
             row.disposition() == null ? null : new DispositionVO(row.disposition(), row.notBeforeDate()),
-            row.note(), row.reviewRound(), null);
+            row.note(), row.reviewRound(),
+            row.reviewPassConfirmedAt() == null ? null : Instant.ofEpochMilli(row.reviewPassConfirmedAt()));
     }
 
     /**
@@ -275,6 +337,60 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
                 predecessors.getOrDefault(task.id(), List.of()), task.canComplete());
         }));
+    }
+
+    @Override
+    public Map<Long, ReviewTaskFacts> reviewFacts(Set<Long> taskIds) {
+        if (taskIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Task> records = tasks.selectList(Wrappers.<Task>query()
+            .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
+        AttributionFacts facts = attributionFacts(taskIds);
+        return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            HierarchyRow hierarchy = facts.hierarchy().get(task.id());
+            List<NotSchedulableReason> blockers = new ArrayList<>();
+            if (task.status() != TaskStatus.COMPLETED) {
+                blockers.add(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
+            }
+            if (hierarchy.blockedAncestor()) {
+                blockers.add(NotSchedulableReason.ANCESTOR_PAUSED_OR_CANCELLED);
+            }
+            List<TaskGoalLink> attributions = facts.links(hierarchy);
+            if (!attributions.isEmpty()
+                && attributions.stream().noneMatch(link -> isReviewPath(link, facts.references()))) {
+                blockers.add(NotSchedulableReason.NO_ACTIVE_ATTRIBUTION_PATH);
+            }
+            SchedulabilityVO schedulability = new SchedulabilityVO(blockers.isEmpty()
+                ? SchedulabilityStatus.REVIEW_SCHEDULABLE : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
+            return new ReviewTaskFacts(ref(RefTargetType.TASK, task.id(), task.name()), task.executionScope(),
+                task.completionCriteria(), schedulability);
+        }));
+    }
+
+    private static boolean isReviewPath(TaskGoalLink link, References refs) {
+        GoalRow goal = refs.goals().get(link.goalId());
+        boolean usableGoal = goal != null
+            && (goal.status() == Goal.Status.ACTIVE || goal.status() == Goal.Status.COMPLETED);
+        if (!usableGoal || !isReviewPhase(link.phaseId(), refs)) {
+            return false;
+        }
+        if (link.milestoneId() == null) {
+            return true;
+        }
+        MilestoneRow milestone = refs.milestones().get(link.milestoneId());
+        return milestone != null
+            && (milestone.status() == Milestone.Status.NOT_ACHIEVED || milestone.status() == Milestone.Status.ACHIEVED)
+            && isReviewPhase(milestone.phaseId(), refs);
+    }
+
+    private static boolean isReviewPhase(Long phaseId, References refs) {
+        if (phaseId == null) {
+            return true;
+        }
+        PhaseRow phase = refs.phases().get(phaseId);
+        return phase != null
+            && (phase.status() == Phase.Status.IN_PROGRESS || phase.status() == Phase.Status.COMPLETED);
     }
 
     @Override

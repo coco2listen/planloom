@@ -1,4 +1,4 @@
-import type { PendingChangeStatus } from '../../pendingchange/types/pending-change';
+import type { HistoryEntry } from '../../audit/types/history';
 import type { GoalPendingChange } from './pending-changes';
 
 export const goalStatuses = {
@@ -163,13 +163,5 @@ export interface GoalDetail {
     totalInvestmentSeconds: number | null;
     monthInvestmentSeconds: number | null;
   };
-  recentHistory: {
-    operationId: string;
-    operationType: string;
-    occurredAt: string;
-    channel: string;
-    subject: Reference & { deleted: boolean };
-    viaPendingChange: { pendingChangeId: string; changeType: string } | null;
-    proposal: { pendingChangeId: string; changeType: string; status: PendingChangeStatus } | null;
-  }[];
+  recentHistory: HistoryEntry[];
 }

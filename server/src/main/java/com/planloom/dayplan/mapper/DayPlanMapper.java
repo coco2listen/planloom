@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -36,7 +37,12 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review) {
+        public Item(long planItemId, long activityTagId, long startAt, long endAt,
+            String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+            this(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, null);
+        }
+
         public Item(long planItemId, long activityTagId, long startAt, long endAt, String lifeTitle, String aiReason) {
             this(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, PlanItemKind.LIFE, null);
         }
@@ -49,9 +55,10 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound) {
         public Item item() {
-            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId);
+            ReviewRoundKey review = reviewSequenceId == null ? null : new ReviewRoundKey(reviewSequenceId, reviewRound);
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review);
         }
     }
 
@@ -84,6 +91,26 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      */
     public CurrentItem currentExecutionItem(@Param("id") long id, @Param("dayPlanId") long dayPlanId,
         @Param("versionNo") int versionNo);
+
+    /**
+     * 读取正式计划指定版本中引用目标序列的计划项。
+     *
+     * @param planId 正式计划标识
+     * @param versionNo 正式计划的有效版本号
+     * @param sequenceIds JSON 数组形式的序列标识
+     * @return 按时段和标识排序的同轮计划项
+     */
+    public List<RoundPlanRow> reviewRoundItems(@Param("planId") long planId, @Param("versionNo") int versionNo,
+        @Param("sequenceIds") String sequenceIds);
+
+    /**
+     * 对应计划版本快照中的复习承载记录。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record RoundPlanRow(long sequenceId, int round, long itemId, long startAt, long endAt) {
+    }
 
     /**
      * 批量读取草稿修订及操作来源。

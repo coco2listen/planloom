@@ -3,6 +3,7 @@ package com.planloom.execution.model.vo;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.execution.model.enums.UnplannedActivityAction;
+import com.planloom.repetition.model.vo.ReviewRoundVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -24,11 +25,13 @@ public record UnplannedActivityVO(
     @NotNull List<UnplannedActivityAction> allowedActions,
     @NotNull List<@Valid UnplannedActivityBlockedActionVO> blockedActions,
     @NotNull @Valid LocalDate businessDate,
+    @Valid DispositionVO disposition,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
     @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
     @JsonInclude(JsonInclude.Include.ALWAYS) String issue,
     @NotNull String name,
     @Valid ExecutionNoteVO note,
+    @Valid ReviewRoundVO review,
     @NotNull List<@Valid ExecutionSegmentVO> segments,
     TaskRefVO task,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String unplannedActivityId,

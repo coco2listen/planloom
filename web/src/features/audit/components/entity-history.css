@@ -1,0 +1,48 @@
+.entity-history-card { display: grid; gap: 8px; padding: 15px; min-width: 0; overflow-wrap: anywhere; }
+.entity-history-card h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 600; }
+.entity-history-list { list-style: none; padding: 0; margin: 0; min-width: 0; }
+.entity-history-line { position: relative; display: grid; gap: 4px; padding: 7px 0 7px 22px; min-width: 0; overflow-wrap: anywhere; }
+.entity-history-line::before {
+  content: ""; position: absolute; left: 0; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-track);
+}
+.entity-history-line[data-proposal]::before { background: var(--color-warning-dot); }
+.entity-history-line[data-executed]::before { background: var(--color-success); }
+.entity-history-meta { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; font-size: var(--text-xs); line-height: var(--leading-sm); }
+.entity-history-card .entity-history-line, .entity-history-card .entity-history-trigger { border-top: 1px solid var(--color-divider); }
+.entity-history-trigger { display: block; width: 100%; text-align: center; padding-top: 6px; color: var(--color-primary); font-size: var(--text-sm); }
+.entity-history-title-trigger:hover, .entity-history-trigger:hover { text-decoration: underline; }
+.entity-history-trigger:disabled { color: var(--color-subtle-foreground); }
+.app-dialog.entity-history-dialog {
+  inset: auto 32px 16px auto; transform: none; width: min(420px, calc(100vw - 32px));
+  max-height: min(645px, calc(100dvh - 88px)); padding: 19px;
+  display: flex; flex-direction: column; gap: 16px; overflow: hidden;
+  box-shadow: none; border: 1px solid var(--color-border);
+}
+.app-dialog.entity-history-dialog[data-entity="RULE"] {
+  width: min(440px, calc(100vw - 32px));
+  inset-block-end: max(16px, calc((100dvh - 645px) / 2 - 44px));
+}
+.entity-history-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
+.entity-history-dialog .section-title { margin: 0; font-size: var(--text-lg); line-height: var(--leading-lg); }
+.entity-history-close { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); }
+.entity-history-close:hover { background: var(--color-secondary); }
+.entity-history-scroll { overflow-y: auto; min-width: 0; display: grid; gap: 12px; }
+.entity-history-dialog .entity-history-list { display: grid; gap: 5px; }
+.entity-history-dialog .entity-history-line { padding-block: 5px; }
+.entity-history-dialog footer { border-top: 1px solid var(--color-divider); padding-top: 15px; }
+.entity-history-dialog :is(footer, .entity-history-help, .entity-history-changes) { font-size: var(--text-xs); line-height: var(--leading-sm); }
+.entity-history-dialog[data-entity="RULE"] .entity-history-line { padding: 10px; border: 1px solid transparent; border-radius: var(--radius-md); }
+.entity-history-dialog[data-entity="RULE"] .entity-history-line::before { display: none; }
+.entity-history-dialog[data-entity="RULE"] .entity-history-source { order: 2; margin-inline-start: auto; }
+.entity-history-dialog .entity-history-line[data-current] { border-color: var(--color-primary); background: var(--color-accent); }
+.entity-history-dialog[data-entity="RULE"] .entity-history-list { gap: 11px; }
+.entity-history-dialog[data-entity="RULE"] time { color: var(--color-foreground); font-weight: 600; }
+.entity-history-proposal {
+  border-radius: var(--radius-full); background: var(--color-neutral-soft); color: var(--color-neutral-foreground); padding-inline: 8px;
+}
+.entity-history-proposal[data-proposal-status="PENDING"] { background: var(--color-warning-soft); color: var(--color-warning); }
+.entity-history-proposal[data-proposal-status="APPLIED"] { background: var(--color-success-soft); color: var(--color-success-foreground); }
+.entity-history-current { border-radius: var(--radius-full); background: var(--color-success-soft); color: var(--color-success-foreground); padding-inline: 8px; }
+@media (max-width: 740px) {
+  .app-dialog.entity-history-dialog { inset-inline-end: 16px; }
+}

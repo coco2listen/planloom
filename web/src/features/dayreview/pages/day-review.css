@@ -1,0 +1,77 @@
+.day-review-page .day-date > .day-row { column-gap: 10px; }
+.day-review-page .day-date nav { margin-inline-start: 10px; }
+.day-review-page .day-header-controls > a { min-height: 32px; padding-block: 4px; }
+.day-review-page .day-date .day-badge { padding-inline: 10px; color: var(--color-foreground-soft); font-size: var(--text-sm); line-height: 20px; }
+.day-review-page .review-timeline .day-track-label { grid-template-columns: 38px 35px 34px; }
+.review-track-block, .review-track-lane { position: absolute; border-radius: var(--radius-xs); }
+.review-track-block[data-line=planned], .review-track-lane[data-line=planned] { left: 43px; width: 35px; }
+.review-track-block[data-line=actual], .review-track-lane[data-line=actual] { left: 83px; width: 34px; }
+.review-track-lane { inset-block: 0; background: var(--color-muted); }
+.review-track-block { background: var(--day-accent, var(--color-neutral-foreground)); }
+.review-track-block[data-unplanned=true] { background: var(--day-tone, var(--color-neutral-soft)); border: 1px solid var(--day-accent, var(--color-neutral-foreground)); }
+.review-track-block[aria-pressed=true] { outline: 2px solid var(--color-primary); }
+.review-track-now { color: var(--color-destructive); background: var(--color-card); }
+.review-track-now-line { position: absolute; left: 43px; width: 74px; border-top: 1.5px solid var(--color-destructive); pointer-events: none; }
+.review-checks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 12px 14px; background: var(--color-warning-soft); border-radius: var(--radius-md); }
+.review-checks svg, .review-checks h2 { color: var(--color-warning); }
+.review-checks svg { margin-top: 3px; }
+.review-checks h2 { font-size: var(--text-base); font-weight: var(--font-weight-medium); }
+.review-checks > div { display: grid; gap: 6px; }
+.review-check-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; font-size: var(--text-sm); }
+.review-check-line[data-kind=RUNNING_TIMER] { min-height: 28px; }
+.review-check-line button { flex: none; }
+.review-checks small { color: var(--color-foreground-soft); font-size: var(--text-xs); }
+.review-overview { display: grid; gap: 10px; min-height: 180px; }
+.review-overview header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-inline: 4px; }
+.review-overview header h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--font-weight-semibold); }
+.review-overview dl { margin: 0; border-radius: var(--radius-md); background: var(--color-secondary); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.review-overview dl > div { padding: 10px 14px; display: grid; gap: 2px; align-content: start; }
+.review-overview dl > div + div { border-inline-start: 1px solid var(--color-border); }
+.review-overview dt, .review-overview small { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: var(--leading-xs); }
+.review-overview dd { font-size: var(--text-xl); font-weight: var(--font-weight-semibold); line-height: var(--leading-xl); }
+.day-review-page .day-plan-card .day-panel-title small { font-size: var(--text-xs); }
+.day-review-page .review-plan-row { min-height: 56px; align-items: center; }
+.review-row-facts { display: grid; grid-template-columns: 96px 108px 1fr; gap: 12px; align-items: center; }
+.review-row-duration { font-size: var(--text-sm); color: var(--color-foreground-soft); }
+.review-row-facts .review-passed { color: var(--color-success-foreground); white-space: nowrap; }
+@media (min-width: 1001px) {
+  .day-review-page .day-item.review-plan-row { grid-template-columns: 94px minmax(0, 1fr) minmax(225px, 48%); gap: 10px; }
+}
+@media (max-width: 1000px) {
+  .review-row-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 660px) {
+  .review-overview dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-check-line { flex-wrap: wrap; }
+  .review-row-facts { grid-column: 2; }
+}
+
+.review-section-title { display: flex; align-items: baseline; gap: 8px; }
+.day-review-page .day-empty { min-height: 132px; align-content: center; }
+.day-review-page .day-plan-card:has(.day-empty) { min-height: 202px; }
+.day-review-page .review-row-facts > .day-item-status {
+  padding: 4px 9px;
+  min-height: 32px;
+  align-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+.day-review-page .day-item.review-plan-row { min-height: 56px; }
+
+.day-review-page .day-date .day-badge[data-tone=confirmed] {
+  background: var(--color-success-soft);
+  color: var(--color-success-foreground);
+}
+.day-review-page .day-header-controls > button { min-height: 32px; padding: 4px 14px; }
+.review-confirmation-times { color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.review-confirmation-dialog.app-dialog:has([data-draft-decision]) { padding-block-start: 25px; }
+.review-confirmation-dialog:has([data-draft-decision]) [data-slot=dialog-title] { min-height: 22px; font-size: 16px; line-height: 22px; }
+.review-confirmation-dialog.app-dialog:has([data-draft-decision]) > .stack { gap: 2px; }
+.review-confirmation-dialog .day-dialog-form[data-draft-decision] footer .button-secondary:focus:not(:focus-visible) { outline: none; }
+.review-confirmation-body { display: grid; gap: 16px; color: var(--color-foreground-soft); }
+.review-confirmation-body dd { color: var(--color-foreground); font-weight: var(--font-weight-normal); }
+.review-confirmation-body > p { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.review-confirmation-body .day-alert { display: flex; align-items: flex-start; gap: 8px; }
+.review-confirmation-body .day-alert svg { flex: none; margin-top: 2px; }
+.day-review-page .day-item > .review-passed { text-align: end; color: var(--color-success-foreground); }

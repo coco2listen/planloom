@@ -1,0 +1,258 @@
+{
+  "passOrder": [
+    [
+      "CONFIRM_REVIEW_PASS",
+      "WEB",
+      "REVIEW_SEQUENCE",
+      [
+        [
+          "REVIEW_PASS",
+          null,
+          {
+            "type": "REVIEW_PASS",
+            "reviewPass": {
+              "roundNo": 1,
+              "completionBusinessDate": "2026-11-16",
+              "carrier": {
+                "deleted": false,
+                "id": "<id>",
+                "name": "再次复习",
+                "type": "UNPLANNED_ACTIVITY"
+              }
+            }
+          }
+        ]
+      ]
+    ],
+    [
+      "UNDO_REVIEW_PASS",
+      "WEB",
+      "REVIEW_SEQUENCE",
+      [
+        [
+          "REVIEW_PASS",
+          {
+            "type": "REVIEW_PASS",
+            "reviewPass": {
+              "roundNo": 1,
+              "completionBusinessDate": "2026-11-16",
+              "carrier": {
+                "deleted": false,
+                "id": "<id>",
+                "name": "首次复习",
+                "type": "UNPLANNED_ACTIVITY"
+              }
+            }
+          },
+          null
+        ]
+      ]
+    ],
+    [
+      "CONFIRM_REVIEW_PASS",
+      "WEB",
+      "REVIEW_SEQUENCE",
+      [
+        [
+          "REVIEW_PASS",
+          null,
+          {
+            "type": "REVIEW_PASS",
+            "reviewPass": {
+              "roundNo": 1,
+              "completionBusinessDate": "2026-11-16",
+              "carrier": {
+                "deleted": false,
+                "id": "<id>",
+                "name": "首次复习",
+                "type": "UNPLANNED_ACTIVITY"
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  ],
+  "counts": [
+    4,
+    4,
+    4,
+    null
+  ],
+  "sameRead": true,
+  "sameTaskPasses": true,
+  "sameTaskRecent": true,
+  "corrections": [
+    [
+      {
+        "channel": "WEB",
+        "via": "MCP",
+        "proposal": null,
+        "subject": {
+          "deleted": false,
+          "id": "<id>",
+          "name": "刷 MySQL 面试题",
+          "type": "TASK"
+        },
+        "changes": [
+          {
+            "subject": {
+              "deleted": false,
+              "id": "<id>",
+              "name": "刷 MySQL 面试题",
+              "type": "TASK"
+            },
+            "field": "ATTRIBUTION_CORRECTION",
+            "oldValue": null,
+            "newValue": {
+              "type": "ATTRIBUTION_CORRECTION",
+              "attributionCorrection": {
+                "task": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "刷 MySQL 面试题",
+                  "type": "TASK"
+                },
+                "dateFrom": "2026-11-15",
+                "dateTo": "2026-11-15",
+                "fromGoal": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "原归属",
+                  "type": "GOAL"
+                },
+                "toGoal": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "更正归属",
+                  "type": "GOAL"
+                }
+              }
+            },
+            "contentDeleted": false
+          }
+        ]
+      },
+      {
+        "channel": "MCP",
+        "via": null,
+        "proposal": "APPLIED",
+        "subject": {
+          "deleted": false,
+          "id": "<id>",
+          "name": "刷 MySQL 面试题",
+          "type": "TASK"
+        },
+        "changes": []
+      }
+    ],
+    [
+      {
+        "channel": "WEB",
+        "via": "MCP",
+        "proposal": null,
+        "subject": {
+          "deleted": false,
+          "id": "<id>",
+          "name": "刷 MySQL 面试题",
+          "type": "TASK"
+        },
+        "changes": [
+          {
+            "subject": {
+              "deleted": false,
+              "id": "<id>",
+              "name": "刷 MySQL 面试题",
+              "type": "TASK"
+            },
+            "field": "ATTRIBUTION_CORRECTION",
+            "oldValue": null,
+            "newValue": {
+              "type": "ATTRIBUTION_CORRECTION",
+              "attributionCorrection": {
+                "task": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "刷 MySQL 面试题",
+                  "type": "TASK"
+                },
+                "dateFrom": "2026-11-15",
+                "dateTo": "2026-11-15",
+                "fromGoal": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "原归属",
+                  "type": "GOAL"
+                },
+                "toGoal": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "更正归属",
+                  "type": "GOAL"
+                }
+              }
+            },
+            "contentDeleted": false
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "channel": "WEB",
+        "via": "MCP",
+        "proposal": null,
+        "subject": {
+          "deleted": false,
+          "id": "<id>",
+          "name": "刷 MySQL 面试题",
+          "type": "TASK"
+        },
+        "changes": [
+          {
+            "subject": {
+              "deleted": false,
+              "id": "<id>",
+              "name": "刷 MySQL 面试题",
+              "type": "TASK"
+            },
+            "field": "ATTRIBUTION_CORRECTION",
+            "oldValue": null,
+            "newValue": {
+              "type": "ATTRIBUTION_CORRECTION",
+              "attributionCorrection": {
+                "task": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "刷 MySQL 面试题",
+                  "type": "TASK"
+                },
+                "dateFrom": "2026-11-15",
+                "dateTo": "2026-11-15",
+                "fromGoal": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "原归属",
+                  "type": "GOAL"
+                },
+                "toGoal": {
+                  "deleted": false,
+                  "id": "<id>",
+                  "name": "更正归属",
+                  "type": "GOAL"
+                }
+              }
+            },
+            "contentDeleted": false
+          }
+        ]
+      }
+    ],
+    []
+  ],
+  "ui": [
+    "11月16日 14:00·Web确认复习达标第 1 轮 · 2026-11-16 · 再次复习",
+    "11月16日 14:00·Web撤销复习达标第 1 轮 · 2026-11-16 · 首次复习",
+    "11月16日 14:00·Web确认复习达标第 1 轮 · 2026-11-16 · 首次复习"
+  ]
+}

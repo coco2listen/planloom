@@ -12,7 +12,9 @@ import { quickFeedbackLabels, statusLabels } from '../../execution/types/executi
 import { displayDuration } from '../../dayplan/components/DayFrame';
 import { investment } from '../../goal/pages/goal-display';
 import { tagColor } from '../../schedule/components/schedulePresentation';
-import { transitionTask, useTaskDetail } from '../api/tasks';
+import { HistoryCard } from '../../audit/components/EntityHistory';
+import { TaskReviewPanel } from '../../repetition/components/TaskReviewPanel';
+import { transitionTask, useTaskDetail, useTaskExecutionHistory } from '../api/tasks';
 import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
@@ -23,8 +25,6 @@ import {
 import { readTaskListView } from './task-list-state';
 import './task-list.css';
 import './task-detail.css';
-
-const reviewStatuses = { ACTIVE: '进行中', PAUSED: '已暂停', ENDED: '已结束', VOIDED: '已作废' } as const;
 
 const dispositionLabels = { CONTINUE: '继续', DEFER: '延期', PAUSE: '暂停', CANCEL: '取消' } as const;
 
@@ -48,6 +48,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   async function refresh() {
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['tasks'] }),
+      cache.invalidateQueries({ queryKey: ['due-review-rounds'] }),
       cache.invalidateQueries({ queryKey: ['goals'] }),
       cache.invalidateQueries({ queryKey: ['app-shell'] }),
       cache.invalidateQueries({ queryKey: ['pending-changes'] }),
@@ -177,19 +178,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           </details>
         </section>
         <TaskRelations data={data} />
-        <section className="panel task-detail-section task-history-panel">
-          <div className="task-section-heading">
-            <h2>执行历史 <small className="muted">{data.executionDayCount
-              ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
-            <small className="muted">执行状态与反馈在日计划中修改</small>
-          </div>
-          {data.recentExecutionDays.map(day => <TaskHistoryDay key={day.businessDate} day={day} />)}
-          {data.executionDayCount > data.recentExecutionDays.length && <small className="muted">
-            显示最近 {data.recentExecutionDays.length} 个有记录的业务日
-          </small>}
-          {!data.executionDayCount && <div className="task-detail-empty"><p>还没有执行记录</p>
-            <small className="muted">安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。</small></div>}
-        </section>
+        <TaskExecutionHistory taskId={task.taskId} data={data} />
       </div>
       <StickySidebar className="task-detail-sidebar" label="投入、目标归属及任务属性">
         <section className="panel task-detail-section task-investment-panel">
@@ -206,23 +195,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           </div>}
         </section>
         <TaskAttributions data={data} refresh={refresh} />
-        <section className="panel task-detail-section task-review-panel">
-          <h2>复习</h2>
-          <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
-            + (data.review.locked ? '（已锁定）' : '')} /></dl>
-          {!data.review.locked && <small className="muted">{data.review.needsReview
-            ? '确认任务完成后开启复习序列，并锁定「需要复习」。'
-            : '设为「是」后，确认任务完成时开启复习序列。'}</small>}
-          {data.review.sequences.map(sequence => <section className="task-review-sequence" key={sequence.reviewSequenceId}>
-            <h3>复习序列 <span className="task-badge">{reviewStatuses[sequence.status]}</span></h3>
-            <p className="muted">基准：{shortDate(sequence.baseBusinessDate)} 确认完成</p>
-            <ol>{sequence.rounds.map(round => <li key={round.round}>
-              <strong>第 {round.round} 轮</strong> <span>间隔 {round.intervalDays} 天</span>
-              <small className="muted">{round.dueDate ? `到期 ${shortDate(round.dueDate)}` : `上一轮完成后 ${round.intervalDays} 天`}</small>
-              {round.passBusinessDate && <small>{shortDate(round.passBusinessDate)} 达标</small>}
-            </li>)}</ol>
-          </section>)}
-        </section>
+        <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh} />
         <details className="panel task-detail-section task-detail-collapse task-attributes-panel">
           <summary>任务属性与编辑 <ChevronDown size={16} aria-hidden="true" /></summary>
           <TaskEditDialog task={task} section="attributes" refresh={refresh} />
@@ -234,6 +207,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
             <Fact label="期限" value={task.dueDate} />
           </dl>
         </details>
+        <HistoryCard type="TASK" id={task.taskId} entries={data.recentHistory} />
       </StickySidebar>
     </div>
   </>;
@@ -292,6 +266,33 @@ function localTime(instant: string) {
   return instant.slice(11, 16);
 }
 
+function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDetail }) {
+  const older = useTaskExecutionHistory(taskId, data.executionHistoryNextCursor);
+  const initial = new Set(data.recentExecutionDays.map(day => day.businessDate));
+  const pages = older.data?.pages.flatMap(page => page.items) ?? [];
+  const days = [...data.recentExecutionDays, ...pages.filter(day => !initial.has(day.businessDate))];
+  const hasMore = data.executionHistoryNextCursor && (!older.data || older.hasNextPage);
+  return <section className="panel task-detail-section task-history-panel">
+    <div className="task-section-heading">
+      <h2>执行历史 <small className="muted">{data.executionDayCount
+        ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
+      <small className="muted">执行状态与反馈在日计划中修改</small>
+    </div>
+    {days.map(day => <TaskHistoryDay key={day.businessDate} day={day} />)}
+    {hasMore && <div className="task-history-more" aria-busy={older.isFetching}>
+      {older.isError && <p role="alert">未能加载更多执行历史，已显示的记录仍可查看。</p>}
+      <div><small className="muted">已显示 {days.length} 个日期，共 {data.executionDayCount} 个</small>
+        <button className="button-secondary" type="button" disabled={older.isFetching}
+          onClick={() => void older.fetchNextPage()}>
+          {older.isFetching ? '正在加载…' : older.isError ? '重试' : '加载更多'}
+        </button>
+      </div>
+    </div>}
+    {!data.executionDayCount && <div className="task-detail-empty"><p>还没有执行记录</p>
+      <small className="muted">安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。</small></div>}
+  </section>;
+}
+
 function TaskHistoryDay({ day }: { day: TaskExecutionDay }) {
   const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
     .format(new Date(day.businessDate + 'T12:00:00Z'));
@@ -316,6 +317,9 @@ function TaskHistoryEntry({ entry }: { entry: TaskExecutionEntry }) {
       <span className="task-history-progress">估计进度 {entry.estimatedProgress == null ? '未填写' : entry.estimatedProgress + '%'}</span>
     </div>
     <dl className="task-history-row task-history-facts">
+      {entry.reviewRound != null && <Fact label="复习" value={<>第 {entry.reviewRound} 轮
+        {entry.reviewPassConfirmedAt && <> · <time dateTime={entry.reviewPassConfirmedAt}>已达标</time></>}
+      </>} />}
       {recorded.length > 0 && <Fact label="执行时段" value={recorded.join('、')} />}
       {feedback.length > 0 && <Fact label="快捷反馈" value={feedback.join('、')} />}
       {entry.executionPosition && <Fact label="执行位置" value={entry.executionPosition} />}

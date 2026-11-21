@@ -1,22 +1,28 @@
+import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
+import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
-import { useFormContext } from 'react-hook-form';
-import { Ellipsis, Play, Square } from 'lucide-react';
+import { ProblemError } from '../../../lib/http';
+import { useRef, useState, type ReactNode } from 'react';
+import { useFormContext, useWatch } from 'react-hook-form';
+import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import * as api from '../api/execution';
+import { DispositionField } from './DispositionField';
 import {
   activityNameMax, createPlanItemSegmentSchema, createQuickFeedbackSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
   executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
   updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
-import { useListTasks } from '../../task/api/tasks';
+import { readTaskDetail, useListTasks, useTaskDetail } from '../../task/api/tasks';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
 import { taskStatuses } from '../../task/types/task';
-import type { DayPlanItemVO, TaskRefVO } from '../../dayplan/types/dayplan';
+import { reviewRefSchema } from '../../dayplan/api/validation';
+import type { DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
-import { DayInput, DayTextarea, RangeFields, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
-import { displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
+import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
+import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
 
@@ -24,13 +30,28 @@ function actionVersion(baseVersion: number) {
   return versionedActionSchema.parse({ baseVersion });
 }
 
-export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, defaultEnd?: string): DayForm {
+export function stopTimerAction(segment: ExecutionSegmentVO): DayForm {
   return {
-    title: '修正结束时刻', submitLabel: '停止计时',
+    title: '停止计时', submitLabel: '现在停止',
+    submit: (_, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({ baseVersion: segment.version }),
+      idempotencyHeaders(key)),
+  };
+}
+
+export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, defaultEnd?: string): DayForm {
+  const start = displayBusinessTime(segment.startedAt, zone);
+  return {
+    title: '修正结束时刻', submitLabel: '保存', variant: 'timer-correction',
+    invalidRangeMessage: ({ end }) => end && end <= formatLocal(segment.startedAt, zone)
+      ? `未保存：结束时刻须晚于开始时刻 ${start}。` : '未保存：结束时刻不可晚于当前时刻。',
     content: <>
-      <label>开始时刻 <input readOnly value={formatLocal(segment.startedAt, zone).replace('T', ' ')} /></label>
-      <DayInput label="结束时刻" name="end" type="datetime-local" required defaultValue={defaultEnd} />
+      <p className="muted">{segment.ownerName} · {start.split(' ')[0]}</p>
+      <div className="day-temporal-fields">
+        <label>开始 <input aria-label="开始时刻" readOnly value={start} /></label>
+        <TemporalInput label="结束" name="end" required defaultValue={defaultEnd} />
+      </div>
     </>,
+    contentAfterFeedback: <small className="muted">填写实际停止的时刻，系统不推测结束时刻。保存后计时停止，执行状态不变。</small>,
     submit: (data, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({
       baseVersion: segment.version, endedAt: { local: data.end },
     }), idempotencyHeaders(key)),
@@ -45,13 +66,15 @@ function LinkedTaskField({ task, tags }: { task?: TaskRefVO; tags: ActivityTagVO
     <label>关联任务（选填）
       <select defaultValue={task?.taskId ?? ''} {...register('taskId', {
         onChange: event => {
+          setValue('reviewMarked', '');
+          setValue('reviewSequenceId', '');
           const tag = tasks.find(row => row.taskId === event.target.value)?.activityTag;
           if (tag && tags.some(row => row.activityTagId === tag.activityTagId)) {
             setValue('activityTagId', tag.activityTagId);
           }
         },
       })}>
-        <option value="">{query.isPending ? '正在读取任务…' : '不关联任务'}</option>
+        <option value="">{query.isPending ? '正在读取任务…' : '未关联'}</option>
         {task && !tasks.some(row => row.taskId === task.taskId) && <option value={task.taskId}>{task.name}</option>}
         {tasks.map(row => <option key={row.taskId} value={row.taskId}>{row.name} · {taskStatuses[row.status]}</option>)}
       </select>
@@ -61,21 +84,83 @@ function LinkedTaskField({ task, tags }: { task?: TaskRefVO; tags: ActivityTagVO
   </>;
 }
 
+function reviewOption(sequenceId: string, round: number) {
+  return sequenceId + ':' + round;
+}
+
+function selectedReview(data: DayFields) {
+  if (data.reviewMarked !== 'yes') return undefined;
+  if (!data.reviewSequenceId) throw new Error('请选择复习序列与轮次。');
+  const [reviewSequenceId, round] = data.reviewSequenceId.split(':');
+  return reviewRefSchema.parse({ reviewSequenceId, round: Number(round) });
+}
+
+function showDate(date: string) {
+  const [, month, day] = date.split('-').map(Number);
+  return month + '月' + day + '日';
+}
+
+function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewRoundVO }) {
+  const { control, register, formState } = useFormContext<DayFields>();
+  const taskId = useWatch({ control, name: 'taskId', defaultValue: task?.taskId ?? '' }) ?? '';
+  const marked = useWatch({ control, name: 'reviewMarked', defaultValue: review ? 'yes' : undefined }) === 'yes';
+  const taskQuery = useTaskDetail(taskId, marked && Boolean(taskId));
+  const selected = taskId === task?.taskId && review ? reviewOption(review.reviewSequenceId, review.round) : undefined;
+  const options = (taskQuery.data?.review.sequences ?? []).filter(sequence => sequence.status !== 'VOIDED')
+    .flatMap(sequence => sequence.rounds.filter(round => round.dueDate != null).map(round => ({
+      value: reviewOption(sequence.reviewSequenceId, round.round),
+      label: sequence.baseBusinessDate + ' 开启 · 第 ' + round.round + ' 轮 · ' + showDate(round.dueDate!) + ' 到期',
+    })));
+  return <>
+    <div className="day-review-mark-row">
+      <label className="day-review-mark">
+        <input type="checkbox" role="switch" value="yes" defaultChecked={Boolean(review)}
+          disabled={!taskId} {...register('reviewMarked')} /> 标记为复习
+      </label>
+      {!taskId && <small className="muted">须先关联原任务</small>}
+    </div>
+    {marked && taskId && <>
+      <label>复习序列与轮次
+        <select required defaultValue={selected ?? ''} aria-invalid={!!formState.errors.reviewSequenceId}
+          {...register('reviewSequenceId')}>
+          <option value="" disabled>{taskQuery.isPending ? '正在读取复习序列…' : '请选择复习序列与轮次'}</option>
+          {review && selected && !options.some(option => option.value === selected) &&
+            <option value={selected}>第 {review.round} 轮 · {showDate(review.dueDate)} 到期</option>}
+          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      {taskQuery.isError && <p role="alert">{errorMessage(taskQuery.error)}
+        <button type="button" className="day-link" onClick={() => void taskQuery.refetch()}>重新读取复习序列</button></p>}
+      {taskQuery.isSuccess && options.length === 0 && !selected && <p className="muted">当前没有可关联的复习轮次。</p>}
+    </>}
+  </>;
+}
+
 export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayForm {
   return {
-    title: '记录计划外活动', submitLabel: '保存',
+    title: '记录计划外活动', submitLabel: '保存', variant: 'activity-create',
     content: <>
-      <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
-      <TagField tags={tags} />
-      <LinkedTaskField tags={tags} />
-      <RangeFields required={false} />
-      <DayTextarea label="备注（选填）" name="note" maxLength={executionNoteMax} />
+      <DayInput label="活动名称" displayLabel="名称" name="name" required maxLength={activityNameMax} />
+      <div className="day-temporal-fields">
+        <TagField tags={tags} />
+        <LinkedTaskField tags={tags} />
+      </div>
+      <ReviewLinkFields />
+      <div className="day-temporal-fields">
+        <TemporalInput label="开始" name="start" />
+        <TemporalInput label="结束" name="end" />
+      </div>
+    </>,
+    contentAfterFeedback: <>
+      <DayTextarea label="备注（选填）" name="note" placeholder="未填写" maxLength={executionNoteMax} />
+      <small className="muted">记录计划外活动不改变正式计划。</small>
     </>,
     submit: (data, key) => {
       const note = data.note?.trim();
       return api.createUnplannedActivity(date, createUnplannedActivitySchema.parse({
         name: data.name?.trim(), activityTagId: data.activityTagId,
         taskId: data.taskId || undefined,
+        review: selectedReview(data),
         ...(data.start || data.end ? { timeRange: readRange(data) } : {}),
         ...(note ? { note } : {}),
       }), idempotencyHeaders(key));
@@ -115,10 +200,7 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
     else run(form);
   }
   if (actions.includes('STOP_TIMER') && running && running.ownerId === ownerId) {
-    return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run({
-      title: '停止计时', submitLabel: '现在停止',
-      submit: (_, key) => api.stopTimer(running.segmentId, stopTimerSchema.parse({ baseVersion: running.version }), idempotencyHeaders(key)),
-    })}><Square aria-hidden size={15} /></button>;
+    return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run(stopTimerAction(running))}><Square aria-hidden size={15} /></button>;
   }
   if (!actions.includes('START_TIMER') && !startBlock) return null;
   return <button type="button" className="button-secondary day-icon" disabled={commandsDisabled || (!!startBlock && !resumeRequired)}
@@ -136,9 +218,14 @@ type DetailsProps = Owner & {
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
+  future?: boolean;
+  saved?: boolean;
+  taskTitle?: ReactNode;
+  planActions?: { editTime: () => void; remove: () => void };
 };
 
-export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh }: DetailsProps) {
+export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
+  future, saved, taskTitle, planActions }: DetailsProps) {
   const execution = item?.execution ?? activity!;
   const version = execution.version;
   const actions: readonly (DayPlanItemVO['allowedActions'][number] | UnplannedActivityVO['allowedActions'][number])[] =
@@ -150,15 +237,28 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
   const [completion, setCompletion] = useState<TaskCompletionAction>();
-  const [canEditNote, canAddSegment] = [actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT')), actions.includes('ADD_SEGMENT')];
+  const [dispositionPending, setDispositionPending] = useState(false);
+  const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
+  const canAddSegment = actions.includes('ADD_SEGMENT');
+  const canEditFeedback = actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'));
+  const canDelete = actions.includes('DELETE');
+  const deleteBlock = item?.blockedActions.find(block => block.action === 'DELETE');
+  const passBlockedDeletion = deleteBlock?.reason === 'HAS_EXECUTION_FACTS' &&
+    (!deleteBlock.facts?.length || actions.includes('UNDO_REVIEW_PASS')
+      || item?.blockedActions.some(block => block.action === 'UNDO_REVIEW_PASS'));
+  const deleteReason = passBlockedDeletion ? '请先撤销达标，再删除计划项' : deleteBlock?.reason === 'HAS_EXECUTION_FACTS'
+    ? deleteBlock.facts?.length === 1 && deleteBlock.facts.includes('NOTE')
+      ? '已有执行事实（备注），不能删除' : '已有执行事实，不能删除'
+    : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结' : deleteBlock?.reason;
+  const task = item?.task ?? activity?.task;
+  const activityTag = item?.activityTag ?? activity!.activityTag;
 
-  function editNote() {
+  function editNote(text: string) {
     let baseVersion = version;
-    openForm({
+    run({
       title: '编辑执行备注', submitLabel: '保存',
-      content: <DayTextarea label="备注" name="note" defaultValue={note?.text} maxLength={executionNoteMax} />,
-      submit: (data, key) => {
-        const payload = { baseVersion, note: data.note?.trim() || null };
+      submit: (_, key) => {
+        const payload = { baseVersion, note: text.trim() || null };
         return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), idempotencyHeaders(key)) : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), idempotencyHeaders(key));
       },
       resolveConflict: async (problem) => {
@@ -182,6 +282,55 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     });
   }
 
+  const [reviewError, setReviewError] = useState('');
+  const review = item?.review ?? activity?.review;
+  const canConfirmReview = actions.includes('CONFIRM_REVIEW_PASS');
+  const canUndoReview = actions.includes('UNDO_REVIEW_PASS');
+  const laterRoundPassed = (item?.blockedActions ?? activity?.blockedActions)?.some(block =>
+    block.action === 'UNDO_REVIEW_PASS' && block.reason === 'LATER_ROUND_PASSED');
+  const activityPassBlocksVoid = activity?.blockedActions.some(block =>
+    block.action === 'VOID' && block.reason === 'CARRIES_REVIEW_PASS');
+
+  function reviewPassForm(undo = false) {
+    if (!review || !task) return;
+    setReviewError('');
+    const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
+    let baseVersion: number | undefined;
+    openForm({
+      title: undo ? '撤销复习达标' : '确认复习达标', submitLabel: undo ? '确认撤销' : '确认达标',
+      danger: undo,
+      content: undo
+        ? <p>撤销后第 {review.round} 轮恢复为待完成。保留确认、撤销和原执行记录。</p>
+        : <>
+          <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
+          {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
+          {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
+        </>,
+      submit: async (_, key) => {
+        if (baseVersion === undefined) {
+          const detail = await readTaskDetail(task.taskId);
+          const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
+          if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
+          baseVersion = sequence.version;
+        }
+        try {
+          return undo
+            ? await undoReviewPass(review.reviewSequenceId, review.round, baseVersion, idempotencyHeaders(key))
+            : await confirmReviewPass(review.reviewSequenceId, review.round, { baseVersion, carrier }, idempotencyHeaders(key));
+        } catch (error) {
+          if (!(error instanceof ProblemError) || !['REVIEW_NOT_DUE', 'REVIEW_ROUND_ORDER', 'REVIEW_ROUND_ALREADY_PASSED', 'LATER_ROUND_PASSED'].includes(error.problem.code)) throw error;
+          setReviewError(error.message);
+          return;
+        }
+      },
+      resolveConflict: async (problem) => {
+        if (!problem.versionConflict) return false;
+        baseVersion = problem.versionConflict.currentVersion;
+        return true;
+      },
+    });
+  }
+
   function editActivity() {
     if (!activity) return;
     openForm({
@@ -190,11 +339,18 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={activityNameMax} />
         <TagField tags={tags} value={activity.activityTag.activityTagId} />
         <LinkedTaskField tags={tags} task={activity.task} />
+        <ReviewLinkFields task={activity.task} review={activity.review} />
       </>,
-      submit: (data, key) => api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
-        baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
-        taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
-      }), idempotencyHeaders(key)),
+      submit: (data, key) => {
+        const review = selectedReview(data);
+        const previous = activity.review;
+        const reviewChanged = review?.reviewSequenceId !== previous?.reviewSequenceId || review?.round !== previous?.round;
+        return api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
+          baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
+          taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
+          review: reviewChanged ? review ?? null : undefined,
+        }), idempotencyHeaders(key));
+      },
     });
   }
 
@@ -281,76 +437,241 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     else run(form);
   }
 
-  return <>
+  const canEditDisposition = item ? actions.includes('EDIT_EXECUTION') : actions.includes('EDIT_DISPOSITION');
+  const feedback = <div className="day-feedback-fields">
+    <div className="day-detail-field"><span>执行位置</span>
+      <span className="day-feedback-value">{execution.executionPosition || '未填写'}</span></div>
+    <div className="day-detail-field"><span>问题</span>
+      <span className="day-feedback-value">{execution.issue || '未填写'}</span></div>
+    {activity && !task ? <div className="day-detail-field"><span>处置意愿</span>
+      <span className="day-feedback-hint">关联任务后才能记录处置意愿</span></div>
+      : <DispositionField value={execution.disposition} version={version} zone={zone} run={run}
+        disabled={commandsDisabled || !canEditDisposition} onConflict={setDispositionPending}
+        update={(baseVersion, disposition, headers) => {
+          const payload = { baseVersion, disposition };
+          return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), headers)
+            : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), headers);
+        }} />}
+    {canEditFeedback && !dispositionPending && <button type="button" className="day-link day-detail-indented"
+      disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
+  </div>;
+
+  const reviewPassAction = canConfirmReview ? <button type="button" className="button-primary day-detail-action"
+    disabled={commandsDisabled} onClick={() => reviewPassForm()}>确认复习达标</button>
+    : canUndoReview ? <button type="button" className="day-link" disabled={commandsDisabled}
+      onClick={() => reviewPassForm(true)}>撤销达标</button>
+      : laterRoundPassed ? <p className="day-panel-note">后续轮次已达标，不能撤销本轮</p> : null;
+
+  return <section className="panel day-selected-item" data-kind={item?.kind}>
     {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
-    <section className="day-detail-section stack" aria-label="执行概况">
-      <h3>执行概况</h3>
-      {item && status && <label className="day-row">执行状态
-        <select aria-label="执行状态" value={status} disabled={commandsDisabled || !actions.includes('CHANGE_STATUS')}
-          onChange={(event) => changeStatus(event.currentTarget.value as ExecutionStatus)}>
-          {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-      </label>}
-      {activity?.task && <p className="day-panel-note">关联任务
-        <Link className="day-task-link" to="/tasks/$taskId" params={{ taskId: activity.task.taskId }}> {activity.task.name}</Link>
-        {activity.allowedActions.includes('COMPLETE_TASK') && <button type="button" className="day-link"
-          disabled={commandsDisabled} onClick={() => setCompletion({
-            taskId: activity.task!.taskId, taskName: activity.task!.name,
-          })}>确认任务完成</button>}
+    <header className="day-detail-heading">
+      <div className="day-row day-selected-heading">
+        <h2 className={isVoid ? 'day-voided' : undefined}>{taskTitle ?? (item?.task
+          ? <Link to="/tasks/$taskId" params={{ taskId: item.task.taskId }} className="day-task-link">{ownerName}</Link>
+          : ownerName)}</h2>
+        {dispositionPending ? <span className="day-panel-note day-saved day-saved-conflict" role="status">
+          <CircleCheck size={14} aria-hidden />其他修改已保存 · <span><TriangleAlert size={14} aria-hidden />处置意愿待解决</span>
+        </span> : saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+      </div>
+      <div className="day-item-context">
+        {activity && <span>计划外活动</span>}
+        {item?.review && <span>复习 · 第 {item.review.round} 轮</span>}
+        {activity?.review && <span>复习 · 第 {activity.review.round} 轮</span>}
+        {Boolean(item?.task?.goalPath.length) && <span>{item?.task?.goalPath.join(' · ')}</span>}
+        <span className="day-panel-note day-detail-tag"
+          data-tone={(activityTag.colorKey ?? activityTag.builtinCode)?.toLowerCase()}>{activityTag.name}</span>
+      </div>
+      {item?.kind === 'LIFE' && <p className="muted day-life-note">
+        生活计划项可选记录：「未开始」不视为未完成，复盘不强制处置。
       </p>}
-      <div className="day-actual-summary">
-        <span className="day-panel-note">实际耗时</span>
-        <strong>{isVoid ? '不计入' : displayDuration(execution.actualSeconds)}</strong>
-        {(item?.kind === 'TASK' || activity?.task || execution.estimatedProgress != null) &&
-          <span className="day-panel-note">估计进度 {execution.estimatedProgress == null ? '—' : execution.estimatedProgress + '%'}</span>}
+    </header>
+    {activity && <section className="day-detail-section" aria-label="活动信息">
+      <h3>活动信息</h3>
+      <div className="day-detail-field"><span>关联任务</span>{task
+        ? <div className="day-actions">
+          <Link className="day-task-link" to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
+          {activity.allowedActions.includes('COMPLETE_TASK') && <button type="button" className="day-link"
+            disabled={commandsDisabled} onClick={() => setCompletion({ taskId: task.taskId, taskName: task.name })}>确认任务完成</button>}
+        </div>
+        : <span className="muted">未关联任务</span>}
       </div>
-      <div className="day-actions">
-        {activity && actions.includes('EDIT') && <button type="button" className="button-secondary"
-          disabled={commandsDisabled} onClick={editActivity}>编辑活动</button>}
-        {activity && (actions.includes('VOID') || actions.includes('RESTORE')) && <button type="button" className="button-secondary"
-          disabled={commandsDisabled} onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>}
-      </div>
-      <h3>执行时段</h3>
-      {execution.segments.map((segment) => <div className="day-row" key={segment.segmentId}>
-        <span className={segment.voided ? 'day-voided' : undefined}>
-          {segment.endedAt ? displayRange({ startAt: segment.startedAt, endAt: segment.endedAt }, zone)
-            : `${displayTime(segment.startedAt, zone)}—计时中`}
-        </span>
-        {segment.voided && <span className="day-badge">{segment.voidSource === 'ACTIVITY' ? '随活动作废' : '已作废'}</span>}
-        {segment.endedAt && !isVoid && <details>
-          <summary className="day-item-icon" aria-label="执行时段操作"><Ellipsis aria-hidden size={16} /></summary>
-          <div className="day-actions">
-            {!segment.voided && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentEdit(segment)}>修改时段</button>}
-            <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentAction(segment)}>
-              {segment.voided ? '撤销作废' : '作废时段'}
-            </button>
+      <p className="day-panel-note">不改变正式计划；关联任务后投入仍计入计划外实际投入。</p>
+      {actions.includes('EDIT') && <button type="button" className="day-link day-detail-action day-activity-edit"
+        aria-label="编辑活动" disabled={commandsDisabled} onClick={editActivity}>编辑名称、标签与关联任务</button>}
+      {activity.review && <section className="day-review-scope" data-passed={Boolean(activity.review.passedAt)} aria-label="复习范围与完成标准">
+        <h3>复习范围与完成标准</h3>
+        <dl className="day-review-requirements">
+          <dt>锁定范围（原任务「{activity.review.sourceTaskName}」）</dt>
+          <dd>{activity.review.lockedScope || '未填写'}</dd>
+          <dt>完成标准</dt>
+          <dd>{activity.review.completionCriteria || '未填写'}</dd>
+        </dl>
+        <p className="day-review-due">第 {activity.review.round} 轮 · {showDate(activity.review.dueDate)} 到期</p>
+        {activity.review.passedAt ? <>
+          <div className="day-row day-review-passed-row">
+            <span className="day-review-passed"><CircleCheck size={15} aria-hidden />
+              第 {activity.review.round} 轮已于 {displayBusinessTime(activity.review.passedAt, zone)} 确认达标
+            </span>
+            {reviewPassAction}
           </div>
-        </details>}
-        {segment.state === 'RUNNING' && <button type="button" className="day-link" disabled={commandsDisabled}
-          onClick={() => openForm(stopTimerForm(segment, zone))}>修正结束时刻</button>}
-      </div>)}
-      {canAddSegment && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentEdit()}>补录时段</button>}
-    </section>
-    {(item?.kind === 'TASK' || activity?.task || execution.executionPosition != null || execution.issue != null) &&
-      <section className="day-detail-section stack" aria-label="执行反馈">
-        <h3>执行反馈</h3>
-        {item?.kind === 'TASK' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
-        {execution.executionPosition && <p><span className="day-panel-note">执行位置 </span>{execution.executionPosition}</p>}
-        {execution.issue && <p><span className="day-panel-note">问题 </span>{execution.issue}</p>}
-        {(actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'))) &&
-          <button type="button" className="day-link" disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
+          {canUndoReview && <p className="day-panel-note day-review-undo-hint">只能撤销该复习序列最近一次达标。之后的轮次已达标时，不能撤销这一轮。</p>}
+        </> : null}
       </section>}
-    <section className="day-detail-section stack" aria-label="备注">
-      <h3>备注</h3>
-      {note && <p className="day-note-text"><span className={note.voided ? 'day-voided' : undefined}>{note.text}</span>
-        {note.voided && <span className="day-badge">已作废</span>}</p>}
-      {canEditNote && !note?.voided && <button type="button" className="day-link" disabled={commandsDisabled} onClick={editNote}>编辑备注</button>}
-      {note && !isVoid && <details>
-        <summary className="day-item-icon" aria-label="备注操作"><Ellipsis aria-hidden size={16} /></summary>
-        <button type="button" className="day-link" disabled={commandsDisabled} onClick={noteAction}>{note.voided ? '撤销备注作废' : '作废备注'}</button>
-      </details>}
+    </section>}
+    {item?.review && <ReviewRoundDetails review={item.review} zone={zone} action={reviewPassAction} />}
+    {activity && !activity.review?.passedAt && reviewPassAction && <div className="day-actions">{reviewPassAction}</div>}
+    {reviewError && <p role="alert" className="day-alert">{reviewError}</p>}
+    <section className="day-detail-section" aria-label="执行概况">
+      <h3>执行概况</h3>
+      {future && <p className="day-future-notice"><Info size={16} aria-hidden />
+        未来日期只能填写备注；执行状态、计时与补录在当天开放。
+      </p>}
+      {status && <div className="day-detail-field">
+        <span>执行状态</span><StatusControl status={status}
+          disabled={commandsDisabled || !actions.includes('CHANGE_STATUS')} change={changeStatus} />
+      </div>}
+      <div className="day-actual-summary">
+        <div>
+          <span className="day-panel-note">实际耗时</span>
+          <strong data-unrecorded={execution.actualSeconds == null}>
+            {isVoid ? '不计入' : execution.actualSeconds == null ? '未记录'
+              : displayDuration(execution.actualSeconds).replace(/(小时 \d+)分钟$/, '$1分')}
+          </strong>
+          {activity && !isVoid && <span className="day-panel-note">计入计划外实际投入</span>}
+        </div>
+        {(item?.kind !== 'LIFE' || execution.estimatedProgress != null) && <div>
+          <span className="day-panel-note">估计进度（选填）</span>
+          <div className="day-actions">
+            <button type="button" className="button-secondary day-progress-edit" aria-label="编辑估计进度"
+              disabled={commandsDisabled || !canEditFeedback} onClick={editExecution}>
+              {execution.estimatedProgress == null ? '未填写' : execution.estimatedProgress + '%'}
+            </button>
+            <span className="day-panel-note">按{task ? '任务整体' : '本项工作'}估计</span>
+          </div>
+        </div>}
+      </div>
+      <div className="day-detail-field day-execution-times">
+        <span>执行时段</span>
+        <div>
+          {!execution.segments.length && <p className="muted">暂无执行时段</p>}
+          {execution.segments.map((segment) => <div className="day-row day-segment" key={segment.segmentId}>
+            <span className={segment.voided ? 'day-voided' : undefined}>
+              {segment.endedAt ? displayRange({ startAt: segment.startedAt, endAt: segment.endedAt }, zone)
+                : `${displayTime(segment.startedAt, zone)}—计时中`}
+            </span>
+            {segment.endedAt && <span className="muted">{displayDuration(
+              (new Date(segment.endedAt).getTime() - new Date(segment.startedAt).getTime()) / 1000,
+            ).replace(/(小时 \d+)分钟$/, '$1分')}</span>}
+            {segment.voided && <span className="day-badge">{segment.voidSource === 'ACTIVITY' ? '随活动作废' : '已作废'}</span>}
+            {segment.endedAt && !isVoid && <details>
+              <summary className="day-item-icon" aria-label="执行时段操作"><Ellipsis aria-hidden size={16} /></summary>
+              <div className="day-actions">
+                {!segment.voided && <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentEdit(segment)}>修改时段</button>}
+                <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => segmentAction(segment)}>
+                  {segment.voided ? '撤销作废' : '作废时段'}
+                </button>
+              </div>
+            </details>}
+            {segment.state === 'RUNNING' && <button type="button" className="day-link" disabled={commandsDisabled}
+              onClick={() => openForm(stopTimerForm(segment, zone))}>修正结束时刻</button>}
+          </div>)}
+          {canAddSegment && <button type="button" className="day-link day-detail-action"
+            disabled={commandsDisabled} onClick={() => segmentEdit()}>补录时段</button>}
+        </div>
+      </div>
     </section>
-  </>;
+    <section className="day-detail-section" aria-label="执行反馈">
+      <h3>执行反馈</h3>
+      {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} />}
+      {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
+        <summary><span className="day-feedback-closed">位置、问题与处置意愿</span>
+          <span className="day-feedback-open">收起反馈详情</span><ChevronDown size={16} aria-hidden /></summary>
+        {feedback}
+      </details>}
+      {activity && feedback}
+      <div role="region" aria-label="备注" className="day-detail-field day-note">
+        <span>备注</span>
+        <div>
+          {canEditNote && !note?.voided
+            ? <InlineNote key={note?.text ?? ''} text={note?.text ?? ''} disabled={commandsDisabled} save={editNote} />
+            : <p className="day-note-text"><span className={note?.voided ? 'day-voided' : undefined}>{note?.text || '未填写'}</span>
+              {note?.voided && <span className="day-badge">已作废</span>}</p>}
+          {note && !isVoid && <details className="day-note-actions">
+            <summary className="day-item-icon" aria-label="备注操作"><Ellipsis aria-hidden size={16} /></summary>
+            <button type="button" className="day-link" disabled={commandsDisabled} onClick={noteAction}>{note.voided ? '撤销备注作废' : '作废备注'}</button>
+          </details>}
+        </div>
+      </div>
+    </section>
+    {item && <section className="day-detail-section">
+      <h3>计划安排</h3>
+      <div className="day-detail-field"><span>时段</span><div className="day-row day-plan-time">
+        <span>{displayRange(item.timeRange, zone)} · {displayDuration(item.plannedMinutes * 60)}</span>
+        {planActions && actions.includes('EDIT_TIME_RANGE') && <button type="button" className="day-item-icon"
+          aria-label="修改计划时段" title="修改计划时段" disabled={commandsDisabled} onClick={planActions.editTime}><Pencil size={16} aria-hidden /></button>}
+      </div></div>
+      {planActions && (canDelete || deleteBlock) && <div className="day-row">
+        <button type="button" className="day-link day-detail-action" disabled={commandsDisabled || !canDelete}
+          onClick={planActions.remove}>删除计划项</button>
+        {deleteReason && <span className="day-panel-note">{deleteReason}</span>}
+      </div>}
+    </section>}
+    {item?.aiReason && <section className="day-detail-section day-item-reason">
+      <h3>AI 安排理由</h3><p>{item.aiReason}</p>
+    </section>}
+    {activity && (actions.includes('VOID') || actions.includes('RESTORE')) && <section className="day-detail-section">
+      <button type="button" className="day-link day-detail-action" disabled={commandsDisabled}
+        onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>
+      {activityPassBlocksVoid && <div>
+        <button className="day-link" type="button" disabled>作废活动</button>
+        <p className="day-panel-note">请先撤销达标，再作废活动</p>
+      </div>}
+    </section>}
+  </section>;
+}
+
+function StatusControl({ status, disabled, change }: {
+  status: ExecutionStatus;
+  disabled: boolean;
+  change: (status: ExecutionStatus) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pendingSelection = useRef<ExecutionStatus | undefined>(undefined);
+  return <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Trigger ref={trigger} className="button-secondary day-status-control" disabled={disabled} aria-label="执行状态">
+      <span className="day-item-status" data-status={status}>{statusLabels[status]}</span>
+      <ChevronDown size={14} aria-hidden />
+    </DropdownMenu.Trigger>
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content className="day-status-options" align="start" sideOffset={4} onCloseAutoFocus={event => {
+        const next = pendingSelection.current;
+        pendingSelection.current = undefined;
+        if (next == null) return;
+        event.preventDefault();
+        trigger.current?.focus();
+        change(next);
+      }}>
+        <DropdownMenu.RadioGroup value={status}>
+          {(Object.keys(statusLabels) as ExecutionStatus[]).map(value => <DropdownMenu.RadioItem key={value} value={value}
+            className="day-item-status" data-status={value} onSelect={() => { pendingSelection.current = value; }}>
+            {statusLabels[value]}
+          </DropdownMenu.RadioItem>)}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  </DropdownMenu.Root>;
+}
+
+function InlineNote({ text, disabled, save }: { text: string; disabled: boolean; save: (value: string) => void }) {
+  const [draft, setDraft] = useState(text);
+  return <form className="day-inline-note" onSubmit={event => {
+    event.preventDefault();
+    if (draft.trim() !== text) save(draft);
+  }}>
+    <textarea aria-label="备注" placeholder="未填写" maxLength={executionNoteMax}
+      value={draft} disabled={disabled} onChange={event => setDraft(event.currentTarget.value)} />
+    {draft.trim() !== text && <button type="submit" className="button-secondary day-detail-action" disabled={disabled}>保存备注</button>}
+  </form>;
 }
 
 function QuickFeedback({ item, commandsDisabled, openForm, run }: {
@@ -407,24 +728,26 @@ function QuickFeedback({ item, commandsDisabled, openForm, run }: {
     });
   }
 
-  return <div className="stack">
-    <span className="day-panel-note">快捷反馈</span>
-    <div className="day-actions">
-      {(Object.keys(quickFeedbackLabels) as QuickFeedbackKind[]).map(kind => {
-        const active = feedback.find(row => !row.voided && row.kind === kind);
-        return <div key={kind}>
-          <label><input type="checkbox" checked={!!active} disabled={commandsDisabled || !available}
-            onChange={() => toggle(kind, active)} /> {quickFeedbackLabels[kind]}</label>
-          {active && kind !== 'TIME_SHORT' && <button type="button" className="day-link"
-            disabled={commandsDisabled || !available} onClick={() => edit(active)}>{active.reasonableMinutes != null
-              ? `${active.reasonableMinutes} 分钟` : active.reconsiderDate || '附加信息'}</button>}
-        </div>;
-      })}
+  return <div className="day-detail-field day-quick-feedback">
+    <span>快捷反馈</span>
+    <div>
+      <div className="day-actions">
+        {(Object.keys(quickFeedbackLabels) as QuickFeedbackKind[]).map(kind => {
+          const active = feedback.find(row => !row.voided && row.kind === kind);
+          return <div key={kind}>
+            <button type="button" className="day-feedback-chip" aria-pressed={!!active} disabled={commandsDisabled || !available}
+              onClick={() => toggle(kind, active)}>{active && <Check size={14} aria-hidden />}{quickFeedbackLabels[kind]}</button>
+            {active && kind !== 'TIME_SHORT' && <button type="button" className="day-link"
+              disabled={commandsDisabled || !available} onClick={() => edit(active)}>{active.reasonableMinutes != null
+                ? `${active.reasonableMinutes} 分钟` : active.reconsiderDate || '附加信息'}</button>}
+          </div>;
+        })}
+      </div>
+      {feedback.filter(row => row.voided).map(row => <div className="day-row" key={row.quickFeedbackId}>
+        <span className="day-voided">{quickFeedbackLabels[row.kind]}</span>
+        <span className="day-badge">已作废</span>
+        <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => setVoided(row, false)}>撤销作废</button>
+      </div>)}
     </div>
-    {feedback.filter(row => row.voided).map(row => <div className="day-row" key={row.quickFeedbackId}>
-      <span className="day-voided">{quickFeedbackLabels[row.kind]}</span>
-      <span className="day-badge">已作废</span>
-      <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => setVoided(row, false)}>撤销作废</button>
-    </div>)}
   </div>;
 }

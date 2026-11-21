@@ -1,0 +1,73 @@
+{
+  "preview": "确认只记录这一次的确认时间，不修改任何执行记录。\n\n复盘日期\n11月16日 星期一 · 业务日至次日 04:00 结束\n当前记录\n计划内 4 小时 40 分 · 计划外 1 小时 · 总投入 5 小时 40 分\n\n还有 2 项待核对：1 个计时仍在运行，1 个计划项仍为进行中。可以先确认，之后再处理。\n\n确认只代表当前的记录情况，不表示业务日已结束。确认后仍可补录与修正，页面会显示「复盘确认后有更新」。",
+  "focusReturned": true,
+  "requestCount": 1,
+  "disabledWhilePending": true,
+  "confirmed": "首次确认于 11月16日 22:25",
+  "afterConfirm": "2 项待核对",
+  "updated": "首次确认于 11月16日 22:25 · 最近更新 11月16日 22:40",
+  "afterUpdate": [
+    "6 小时 50 分",
+    "6 小时 10 分",
+    "1 小时",
+    "7 小时 10 分"
+  ],
+  "passed": {
+    "task": [
+      "2026-11-16",
+      "2026-11-16T14:40:00Z"
+    ],
+    "passTime": "2026-11-16T14:40:00Z",
+    "status": "第 1 轮已于 11月16日 22:40 确认达标"
+  },
+  "undone": {
+    "task": [
+      null,
+      null
+    ],
+    "passTime": null
+  },
+  "dayPlanCanPass": true,
+  "overflow": [
+    {
+      "variant": "确认复盘弹窗",
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "variant": "确认复盘弹窗",
+      "width": 1366,
+      "overflow": 0
+    },
+    {
+      "variant": "复盘已确认",
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "variant": "复盘已确认",
+      "width": 1366,
+      "overflow": 0
+    },
+    {
+      "variant": "确认后有更新",
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "variant": "确认后有更新",
+      "width": 1366,
+      "overflow": 0
+    },
+    {
+      "variant": "计划外活动_复习已达标",
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "variant": "计划外活动_复习已达标",
+      "width": 1366,
+      "overflow": 0
+    }
+  ]
+}

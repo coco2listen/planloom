@@ -1,15 +1,12 @@
 package com.planloom.goal.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
-import com.planloom.pendingchange.model.enums.PendingChangeStatus;
-import com.planloom.pendingchange.model.enums.PendingChangeType;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -362,44 +359,6 @@ public interface GoalMapper extends BaseMapper<Goal> {
         @Param("achievedAt") Long achievedAt, @Param("version") long version, @Param("time") long time);
 
     /**
-     * 读取目标近期审计记录。
-     *
-     * @param goalId 目标标识
-     * @param phaseIds 当前所属阶段标识
-     * @param milestoneIds 当前所属里程碑标识
-     * @param conditionIds 成果条件标识
-     * @return 近期操作及相关字段修订
-     */
-    List<HistoryRow> recentRevisionHistory(@Param("goalId") long goalId, @Param("phaseIds") List<Long> phaseIds,
-        @Param("milestoneIds") List<Long> milestoneIds, @Param("conditionIds") List<Long> conditionIds);
-
-    /**
-     * 按发生时刻与操作标识读取目标及里程碑的近期提议。
-     *
-     * @param goalId 目标标识
-     * @param milestoneIds 当前所属里程碑
-     * @return 最近两条提议操作
-     */
-    List<HistoryRow> recentProposalHistory(@Param("goalId") long goalId,
-        @Param("milestoneIds") List<Long> milestoneIds);
-
-    /**
-     * 还原近期已执行操作的提议来源。
-     *
-     * @param goalId 目标标识
-     * @param milestoneIds 当前所属里程碑
-     * @param operationIds 近期已执行操作
-     * @return 通过确认提议执行的操作及提议来源
-     */
-    List<AppliedSource> recentAppliedSources(@Param("goalId") long goalId,
-        @Param("milestoneIds") List<Long> milestoneIds, @Param("operationIds") List<Long> operationIds);
-
-    /** 已执行操作的提议来源。 */
-    record AppliedSource(long operationId, long pendingId, PendingChangeType changeType, long proposedAt,
-        OperationChannel proposedChannel, String proposedLabel) {
-    }
-
-    /**
      * 读取创建操作所记录的标识映射。
      *
      * @param operationId 审计操作标识
@@ -468,21 +427,4 @@ public interface GoalMapper extends BaseMapper<Goal> {
     record EvidenceReferenceRow(long conditionId, String content, long evidenceId) {
     }
 
-    /**
-     * 目标及其下属阶段、里程碑的近期操作与字段修订。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record HistoryRow(long operationId, long occurredAt, OperationChannel channel, String clientLabel,
-        String operationType, String entityType, long entityId, String field, String oldValue, String newValue,
-        Long pendingId, PendingChangeType changeType, PendingChangeStatus proposalStatus, Long resolvedAt,
-        Long proposedAt, OperationChannel proposedChannel, String proposedLabel) {
-        /** @return 同一修订及关联提议的来源 */
-        public HistoryRow withSource(AppliedSource source) {
-            return source == null ? this : new HistoryRow(operationId, occurredAt, channel, clientLabel,
-                operationType, entityType, entityId, field, oldValue, newValue, source.pendingId(),
-                source.changeType(), null, null, source.proposedAt(), source.proposedChannel(), source.proposedLabel());
-        }
-    }
 }

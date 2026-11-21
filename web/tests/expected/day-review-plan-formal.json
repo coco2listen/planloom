@@ -1,0 +1,22 @@
+[
+  {
+    "state": "today",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "today",
+    "width": 1366,
+    "withinTolerance": true
+  },
+  {
+    "state": "past",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "past",
+    "width": 1366,
+    "withinTolerance": true
+  }
+]

@@ -3,6 +3,7 @@ package com.planloom.task.service;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
 import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
@@ -37,6 +38,16 @@ public interface TaskQueryService {
     public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges);
 
     /**
+     * 按业务日期倒序分页读取完整的任务执行记录。
+     *
+     * @param taskId 任务标识
+     * @param before 下一页游标
+     * @param limit 每页的业务日期数
+     * @return 任务执行历史及日期总量
+     */
+    public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
+
+    /**
      * 读取排序、草稿保存及发布需要的当前排程条件和真实依赖状态。
      *
      * @param taskId 任务标识
@@ -61,6 +72,24 @@ public interface TaskQueryService {
      * @return 按标识索引的现存任务事实
      */
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
+
+    /**
+     * 批量读取到期复习轮次所需的原任务属性与复习可排程状态。
+     *
+     * @param taskIds 原任务标识
+     * @return 按标识索引的原任务事实
+     */
+    public Map<Long, ReviewTaskFacts> reviewFacts(Set<Long> taskIds);
+
+    /**
+     * 原任务完成后锁定的复习要求与当前排程条件。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    record ReviewTaskFacts(PreviewRefVO task, String lockedScope, String completionCriteria,
+        SchedulabilityVO schedulability) {
+    }
 
     /**
      * 确认全部任务引用仍存在。

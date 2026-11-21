@@ -2,6 +2,7 @@ package com.planloom.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
+import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.entity.QuickFeedback;
 import com.planloom.execution.model.enums.DispositionKind;
 import com.planloom.execution.model.enums.ExecutionStatus;
@@ -268,6 +269,14 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<PlanSnapshotRow> executionPlanSnapshots(long taskId);
 
     /**
+     * 按执行计划项批读当前状态。
+     *
+     * @param planIds 计划项标识 JSON 数组
+     * @return 有效计划项的当前执行状态
+     */
+    List<PlanItemExecution> executionPlanStates(String planIds);
+
+    /**
      * 读取选中任务执行历史的计划外来源。
      *
      * @param taskId 任务标识
@@ -346,7 +355,7 @@ public interface TaskMapper extends BaseMapper<Task> {
     record RecentExecutionRow(SegmentOwnerType kind, long id, LocalDate businessDate, String title, String zoneId,
         Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
         Integer estimatedProgress, String executionPosition, String issue, String note, Integer reviewRound,
-        DispositionKind disposition, LocalDate notBeforeDate,
+        Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
         long dayCount, Long dayMillis, Integer latestProgress, LocalDate latestProgressDate) {
     }
 

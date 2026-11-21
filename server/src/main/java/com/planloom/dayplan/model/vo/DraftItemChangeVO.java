@@ -5,6 +5,7 @@ import com.planloom.dayplan.model.enums.DiffSource;
 import com.planloom.dayplan.model.enums.DraftChangeKind;
 import com.planloom.dayplan.model.enums.DraftItemField;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.repetition.model.vo.ReviewRefVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -24,9 +25,10 @@ public record DraftItemChangeVO(
     @NotNull @Valid DraftChangeKind kind,
     @NotNull @Size(min = 1) List<DiffSource> sources,
     @Valid PlanItemKind baselineKind,
-    @Valid TaskRefVO baselineTask) {
+    @Valid TaskRefVO baselineTask,
+    @Valid ReviewRefVO baselineReview) {
     public DraftItemChangeVO(ActivityTagRefVO baselineActivityTag, TimeRange baselineTimeRange,
         DraftItemField field, DraftChangeKind kind, List<DiffSource> sources) {
-        this(baselineActivityTag, baselineTimeRange, field, kind, sources, null, null);
+        this(baselineActivityTag, baselineTimeRange, field, kind, sources, null, null, null);
     }
 }

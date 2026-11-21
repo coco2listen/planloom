@@ -141,6 +141,9 @@
     )
     SELECT plan_item_id, business_date, start_at, end_at, review_round FROM snapshots WHERE position = 1
   </select>
+  <select id="executionPlanStates" resultType="com.planloom.execution.model.entity.PlanItemExecution">
+    SELECT * FROM plan_item_execution WHERE plan_item_id IN (SELECT value FROM json_each(#{planIds}))
+  </select>
   <select id="executionActivityRows" resultType="com.planloom.task.mapper.TaskMapper$ActivityHistoryRow">
     SELECT id, business_date, name, estimated_progress, execution_position, issue,
       CASE WHEN note_voided_at IS NULL THEN note END, review_round, updated_at

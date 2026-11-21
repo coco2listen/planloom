@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.audit.mapper.EntityHistoryMapper">
+  <select id="goalChildren" resultType="long">
+    SELECT id FROM ${table.tableName} WHERE goal_id = #{id}
+  </select>
+  <select id="goalConditions" resultType="long">
+    SELECT id FROM outcome_condition WHERE
+    <trim prefixOverrides="OR">
+      <if test="!phases.isEmpty()">
+        OR phase_id IN <foreach collection="phases" item="id" open="(" separator="," close=")">#{id}</foreach>
+      </if>
+      <if test="!milestones.isEmpty()">
+        OR milestone_id IN <foreach collection="milestones" item="id" open="(" separator="," close=")">#{id}</foreach>
+      </if>
+    </trim>
+  </select>
+  <select id="goalEvidence" resultType="long">
+    SELECT id FROM outcome_evidence WHERE outcome_condition_id IN
+    <foreach collection="conditions" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <sql id="revisionScope">
+    <foreach collection="scope" item="group" separator=" OR ">
+      (f.entity_type = #{group.type} AND f.entity_id IN
+      <foreach collection="group.ids" item="id" open="(" separator="," close=")">#{id}</foreach>)
+    </foreach>
+  </sql>
+  <sql id="parentScope">
+    f.entity_type = 'TASK' AND f.field_name = 'parent'
+  </sql>
+  <sql id="revisionFields">
+    <foreach collection="fields" item="field" open="(" separator="," close=")">#{field}</foreach>
+  </sql>
+  <sql id="revisionIds">
+    SELECT f.operation_id FROM field_revision f WHERE (<include refid="revisionScope"/>)
+      AND f.field_name IN <include refid="revisionFields"/>
+    <if test="parent != null">
+      UNION SELECT f.operation_id FROM field_revision f WHERE <include refid="parentScope"/> AND f.old_value = #{parent}
+      UNION SELECT f.operation_id FROM field_revision f WHERE <include refid="parentScope"/> AND f.new_value = #{parent}
+    </if>
+  </sql>
+  <sql id="pageOrder">
+    <if test="before != null">
+      AND (o.occurred_at, o.id) &lt; (#{before.occurredAt}, #{before.id})
+    </if>
+    ORDER BY o.occurred_at DESC, o.id DESC LIMIT #{limit}
+  </sql>
+  <sql id="operationFilter">
+    o.operation_type IN <foreach collection="operations" item="op" open="(" separator="," close=")">#{op}</foreach>
+  </sql>
+  <sql id="operationColumns">
+    o.id, o.occurred_at, o.channel, o.client_label, o.operation_type
+  </sql>
+  <select id="revisionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    SELECT DISTINCT <include refid="operationColumns"/>
+      FROM (<include refid="revisionIds"/>) f JOIN operation_record o ON o.id = f.operation_id
+    WHERE <include refid="operationFilter"/>
+    <include refid="pageOrder"/>
+  </select>
+  <select id="revisionTotal" resultType="long">
+    SELECT count(DISTINCT o.id)
+      FROM (<include refid="revisionIds"/>) f JOIN operation_record o ON o.id = f.operation_id
+    WHERE <include refid="operationFilter"/>
+  </select>
+  <select id="ruleContentOperation" resultType="long">
+    SELECT o.id FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
+    WHERE f.entity_type = 'RULE' AND f.entity_id = #{id}
+      AND f.field_name IN ('body', 'scope') AND f.old_value IS NOT f.new_value
+      AND <include refid="operationFilter"/>
+    ORDER BY o.occurred_at DESC, o.id DESC LIMIT 1
+  </select>
+  <select id="revisions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$RevisionRow">
+    SELECT f.operation_id, f.entity_type, f.entity_id, f.field_name, f.old_value, f.new_value
+    FROM field_revision f WHERE f.operation_id IN
+    <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+    AND ((<include refid="revisionScope"/>) AND f.field_name IN <include refid="revisionFields"/>
+      <if test="parent != null">
+        OR (<include refid="parentScope"/> AND (f.old_value = #{parent} OR f.new_value = #{parent}))
+      </if>)
+    ORDER BY f.id
+  </select>
+  <sql id="proposalScope">
+    <foreach collection="scope" item="group" separator=" OR ">
+      (p.target_type = #{group.type} AND p.target_id IN
+      <foreach collection="group.ids" item="id" open="(" separator="," close=")">#{id}</foreach>)
+    </foreach>
+  </sql>
+  <select id="proposalOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    SELECT DISTINCT <include refid="operationColumns"/>
+    FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
+    WHERE (<include refid="proposalScope"/>) AND <include refid="operationFilter"/>
+    <include refid="pageOrder"/>
+  </select>
+  <select id="proposalTotal" resultType="long">
+    SELECT count(DISTINCT o.id) FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
+    WHERE (<include refid="proposalScope"/>) AND <include refid="operationFilter"/>
+  </select>
+  <sql id="proposalColumns">
+    p.id, p.target_type, p.target_id, p.change_type, p.status, p.resolved_at,
+    o.occurred_at, o.channel, o.client_label
+  </sql>
+  <select id="proposals" resultType="com.planloom.audit.mapper.EntityHistoryMapper$ProposalRow">
+    SELECT p.proposed_operation_id, <include refid="proposalColumns"/>
+    FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
+    WHERE p.target_id IS NOT NULL AND p.proposed_operation_id IN
+    <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="appliedSources" resultType="com.planloom.audit.mapper.EntityHistoryMapper$ProposalRow">
+    SELECT p.resolved_operation_id, <include refid="proposalColumns"/>
+    FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
+    WHERE p.status = 'APPLIED' AND p.resolved_operation_id IN
+    <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY p.id
+  </select>
+  <sql id="deletionScope">
+    f.owner_entity_type = #{type} AND f.owner_entity_id = #{id} AND f.field_name IS NULL
+  </sql>
+  <select id="deletionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    SELECT DISTINCT <include refid="operationColumns"/>
+    FROM deletion_record f JOIN operation_record o ON o.id = f.operation_id
+    WHERE <include refid="deletionScope"/>
+    <include refid="pageOrder"/>
+  </select>
+  <select id="deletionTotal" resultType="long">
+    SELECT count(DISTINCT f.operation_id) FROM deletion_record f WHERE <include refid="deletionScope"/>
+  </select>
+  <select id="ownedDeletions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$DeletionRow">
+    SELECT operation_id, entity_type, entity_id, field_name
+    FROM deletion_record f WHERE <include refid="deletionScope"/> AND operation_id IN
+    <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY id
+  </select>
+  <select id="reviewSequences" resultType="long">
+    SELECT id FROM review_sequence WHERE task_id = #{task}
+  </select>
+  <sql id="passScope">
+    review_sequence_id IN
+    <foreach collection="sequences" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </sql>
+  <sql id="passRows">
+    WITH r AS (SELECT operation_id, revoked_operation_id FROM review_pass WHERE <include refid="passScope"/>)
+  </sql>
+  <sql id="passIds">
+    SELECT operation_id FROM r
+    UNION
+    SELECT revoked_operation_id FROM r WHERE revoked_operation_id IS NOT NULL
+  </sql>
+  <select id="reviewPassOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    <include refid="passRows"/>
+    SELECT <include refid="operationColumns"/> FROM operation_record o
+    WHERE o.id IN (<include refid="passIds"/>)
+    <include refid="pageOrder"/>
+  </select>
+  <select id="reviewPassTotal" resultType="long">
+    <include refid="passRows"/>
+    SELECT count(*) FROM (<include refid="passIds"/>)
+  </select>
+  <select id="reviewPasses" resultType="com.planloom.audit.mapper.EntityHistoryMapper$ReviewPassRow">
+    SELECT operation_id, revoked_operation_id, review_sequence_id, round_no, completion_business_date,
+      plan_item_id, unplanned_activity_id FROM review_pass
+    WHERE <include refid="passScope"/> AND (
+      operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+      OR revoked_operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>)
+  </select>
+  <sql id="correctionScope">
+    <choose>
+      <when test="type.name() == 'TASK'">c.task_id = #{id}</when>
+      <otherwise>(c.from_goal_id = #{id} OR c.to_goal_id = #{id})</otherwise>
+    </choose>
+  </sql>
+  <select id="correctionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+    SELECT DISTINCT <include refid="operationColumns"/>
+    FROM attribution_correction c JOIN operation_record o ON o.id = c.operation_id
+    WHERE <include refid="correctionScope"/>
+    <include refid="pageOrder"/>
+  </select>
+  <select id="correctionTotal" resultType="long">
+    SELECT count(DISTINCT c.operation_id) FROM attribution_correction c WHERE <include refid="correctionScope"/>
+  </select>
+  <select id="corrections" resultType="com.planloom.audit.mapper.EntityHistoryMapper$CorrectionRow">
+    SELECT operation_id, task_id, date_from, date_to, from_goal_id, to_goal_id FROM attribution_correction
+    WHERE operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="deletions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$DeletionRow">
+    SELECT operation_id, entity_type, entity_id, field_name FROM deletion_record f
+    WHERE <include refid="revisionScope"/>
+  </select>
+  <select id="names" resultType="com.planloom.audit.mapper.EntityHistoryMapper$NameRow">
+    SELECT id, ${table.nameColumn} FROM ${table.tableName} WHERE id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="evidence" resultType="com.planloom.audit.mapper.EntityHistoryMapper$EvidenceRow">
+    SELECT id, content, link_url, local_path, task_id FROM outcome_evidence WHERE id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+</mapper>

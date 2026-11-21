@@ -43,6 +43,12 @@
     200,
     "COMPLETED"
   ],
+  "adoptedMigrations": [
+    [
+      "1",
+      1
+    ]
+  ],
   "adoptedWriteReadback": [
     201,
     [
@@ -124,6 +130,15 @@
     "pidMatches": true,
     "tokenRotated": true
   },
+  "restartReadback": [
+    200,
+    [
+      [
+        "计划外散步",
+        true
+      ]
+    ]
+  ],
   "rows": {
     "fieldRevisions": 40,
     "initialOperations": [

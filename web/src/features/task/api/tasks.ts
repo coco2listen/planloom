@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import type { TaskExecutionHistoryPage } from '../types/task';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
@@ -64,11 +65,27 @@ export async function createIndependentTask(values: IndependentTaskInput, header
 
 export const taskDetailKey = (taskId: string) => ['tasks', 'detail', taskId] as const;
 
-export function useTaskDetail(taskId: string) {
+export function useTaskDetail(taskId: string, enabled = true) {
   return useQuery({
     queryKey: taskDetailKey(taskId),
+    enabled,
     queryFn: ({ signal }) => readTaskDetail(taskId, signal),
     refetchInterval: 60_000,
+  });
+}
+
+export function useTaskExecutionHistory(taskId: string, afterRecent: string | null) {
+  return useInfiniteQuery({
+    queryKey: ['tasks', 'execution-history', taskId, afterRecent],
+    initialPageParam: afterRecent,
+    queryFn: async ({ pageParam, signal }) => {
+      const query = pageParam ? '?' + new URLSearchParams({ before: pageParam }) : '';
+      return (await request<TaskExecutionHistoryPage>('/api/tasks/' + encodeURIComponent(taskId) + '/execution-history' + query,
+        { signal })).data.data;
+    },
+    getNextPageParam: page => page.nextCursor,
+    enabled: false,
+    retry: false,
   });
 }
 

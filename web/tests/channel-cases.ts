@@ -141,3 +141,33 @@ export const s2ChannelCases = [
   ['voidQuickFeedback', 'POST', '/api/quick-feedback/{quickFeedbackId}/void', 'web'],
   ['withdrawOutcomeEvidence', 'POST', '/api/outcome-conditions/{conditionId}/evidence/withdraw', 'web'],
 ] as const
+
+const s3ExtendedOperations = [
+  'getDayPlan', 'getDraft', 'replaceDraft', 'listDraftRevisions', 'createDraftItem',
+  'updateDraftItem', 'deleteDraftItem', 'publishDraft', 'createPlanItem', 'updatePlanItem', 'deletePlanItem',
+  'listPlanVersions', 'updatePlanItemExecution', 'updatePlanItemExecutionStatus',
+  'startPlanItemTimer', 'stopTimer', 'createPlanItemExecutionSegment', 'updateExecutionSegment',
+  'voidExecutionSegment', 'restoreExecutionSegment', 'createUnplannedActivity', 'updateUnplannedActivity',
+  'voidUnplannedActivity', 'restoreUnplannedActivity', 'createUnplannedActivityExecutionSegment',
+  'createQuickFeedback', 'updateQuickFeedback', 'voidQuickFeedback', 'restoreQuickFeedback',
+  'completePlanItemWithTask', 'startUnplannedActivityTimer', 'voidPlanItemNote', 'restorePlanItemNote',
+  'voidUnplannedActivityNote', 'restoreUnplannedActivityNote', 'getTaskDetail', 'getGoalDetail', 'listRules',
+] as const
+
+export const s3ChannelCases = [
+  ...s1ChannelCases.filter(([operation]) => s3ExtendedOperations.some(target => target === operation)),
+  ...s2ChannelCases.filter(([operation]) => s3ExtendedOperations.some(target => target === operation)),
+  ['listDueReviewRounds', 'GET', '/api/review-rounds/due', 'shared'],
+  ['confirmReviewPass', 'POST', '/api/review-sequences/{sequenceId}/rounds/{round}/pass', 'web'],
+  ['undoReviewPass', 'POST', '/api/review-sequences/{sequenceId}/rounds/{round}/pass/undo', 'web'],
+  ['pauseReviewSequence', 'POST', '/api/review-sequences/{sequenceId}/pause', 'web'],
+  ['resumeReviewSequence', 'POST', '/api/review-sequences/{sequenceId}/resume', 'web'],
+  ['updateReviewSequenceIntervals', 'PATCH', '/api/review-sequences/{sequenceId}/intervals', 'web'],
+  ['getDayReview', 'GET', '/api/days/{businessDate}/review', 'shared'],
+  ['confirmDayReview', 'POST', '/api/days/{businessDate}/review/confirmation', 'web'],
+  ['updatePlanItemDisposition', 'PATCH', '/api/plan-items/{planItemId}/disposition', 'mcp'],
+  ['updateUnplannedActivityDisposition', 'PATCH', '/api/unplanned-activities/{unplannedActivityId}/disposition', 'mcp'],
+  ['listTaskExecutionHistory', 'GET', '/api/tasks/{taskId}/execution-history', 'web'],
+  ['getStats', 'GET', '/api/stats', 'shared'],
+  ['listEntityHistory', 'GET', '/api/history/{entityType}/{entityId}', 'shared'],
+] as const

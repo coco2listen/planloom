@@ -1,0 +1,102 @@
+{
+  "first": {
+    "count": 14,
+    "total": 44,
+    "from": "2026-11-16",
+    "to": "2026-11-01",
+    "more": true
+  },
+  "max": {
+    "count": 30,
+    "total": 44,
+    "from": "2026-11-16",
+    "to": "2026-10-16",
+    "more": true
+  },
+  "following": [
+    {
+      "count": 14,
+      "total": 45,
+      "from": "2026-10-31",
+      "to": "2026-10-18",
+      "more": true
+    },
+    {
+      "count": 14,
+      "total": 45,
+      "from": "2026-10-17",
+      "to": "2026-10-04",
+      "more": true
+    },
+    {
+      "count": 2,
+      "total": 45,
+      "from": "2026-10-03",
+      "to": "2026-10-02",
+      "more": false
+    }
+  ],
+  "uniqueDates": 44,
+  "sameDate": 2,
+  "historyStart": "2026-11-07",
+  "detail": [
+    7,
+    44,
+    34800
+  ],
+  "invalid": [
+    [
+      400,
+      "VALIDATION_FAILED"
+    ],
+    [
+      400,
+      "VALIDATION_FAILED"
+    ],
+    [
+      400,
+      "VALIDATION_FAILED"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ],
+  "missing": 404,
+  "shownWhileLoading": 7,
+  "shownAfterError": 7,
+  "error": "未能加载更多执行历史，已显示的记录仍可查看。",
+  "browser": [
+    "11月17日",
+    "11月16日",
+    "11月15日",
+    "11月13日",
+    "11月12日",
+    "11月10日",
+    "11月9日",
+    "11月8日",
+    "11月7日",
+    "11月6日",
+    "11月5日",
+    "11月4日",
+    "11月3日",
+    "11月2日",
+    "11月1日",
+    "10月31日",
+    "10月30日",
+    "10月29日",
+    "10月28日",
+    "10月27日",
+    "10月26日"
+  ],
+  "layouts": [
+    {
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "width": 1366,
+      "overflow": 0
+    }
+  ]
+}

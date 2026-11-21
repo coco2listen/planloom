@@ -121,7 +121,7 @@ class ExecutionContractTest {
         String single = measureActivities();
         String betaBody = activityInput("乙", tag, ",\"timeRange\":" + range("10:00", "10:30"));
         Reply beta = send(post(DAY + "/unplanned-activities"), DAY + "/unplanned-activities", "beta", betaBody);
-        assertThat(single + " -> " + measureActivities()).isEqualTo("1/2/1 -> 2/2/1");
+        assertThat(single + " -> " + measureActivities()).isEqualTo("1/3/1 -> 2/3/1");
         JsonNode betaData = beta.body().path("data");
         String betaId = betaData.path("unplannedActivityId").asString();
         String earlier = betaData.path(SEGMENTS).path(0).path("segmentId").asString();
@@ -336,6 +336,13 @@ class ExecutionContractTest {
             """));
         String aggregatePath = "/api/days/2026-10-31";
         JsonNode aggregate = request(get(aggregatePath), aggregatePath).body().path("data").path(UNPLANNED_ACTIVITIES);
+        send(post(fallDay), fallDay, "boundary", activityInput("跨日界", tag, """
+            ,"timeRange":{"start":{"local":"2026-11-01T03:50"},"end":{"local":"2026-11-01T04:10"}}
+            """));
+        String earlierReview = aggregatePath + "/review";
+        String laterReview = "/api/days/2026-11-01/review";
+        JsonNode dayWithOverlap = request(get(earlierReview), earlierReview).body().path("data");
+        JsonNode afterBoundary = request(get(laterReview), laterReview).body().path("data");
         JsonNode earlierSegment = earlier.body().path("data").path(SEGMENTS).path(0);
         JsonNode laterSegment = later.body().path("data").path(SEGMENTS).path(0);
         List<Object> projection = List.of(
@@ -344,13 +351,17 @@ class ExecutionContractTest {
             List.of(later.status(), laterSegment.path("startedAt").asString(), laterSegment.path("endedAt").asString()),
             List.of(incorrect.status(), incorrect.body().path("code").asString()),
             List.of(gap.status(), gap.body().path("code").asString()),
-            aggregate.size());
+            aggregate.size(),
+            dayWithOverlap.path(UNPLANNED_ACTIVITIES).valueStream()
+                .map(row -> row.path(SEGMENTS).path(0).path("businessDate").asString()).toList(),
+            dayWithOverlap.path("summary").path("unplannedActualSeconds").asInt(),
+            afterBoundary.path("summary").path("unplannedActualSeconds").asInt());
         assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree("""
             [[201,"2026-11-01T05:20:00Z","2026-11-01T05:40:00Z"],
              [201,"2026-11-01T06:20:00Z","2026-11-01T06:40:00Z"],
              [422,"INVALID_LOCAL_TIME"],
              [422,"INVALID_LOCAL_TIME"],
-             2]
+             2,["2026-10-31","2026-10-31","2026-10-31"],3600,0]
             """));
     }
 

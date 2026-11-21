@@ -5,6 +5,7 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
+import com.planloom.config.McpTool;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
@@ -15,6 +16,7 @@ import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
 import com.planloom.execution.model.dto.StartUnplannedActivityTimerDTO;
 import com.planloom.execution.model.dto.StopTimerDTO;
 import com.planloom.execution.model.dto.UpdateExecutionSegmentDTO;
+import com.planloom.execution.model.dto.UpdateDispositionDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
@@ -102,6 +104,28 @@ public class ExecutionController {
         @Valid @RequestBody UpdateUnplannedActivityDTO request) {
 
         return Result.success(execution.updateUnplannedActivity(id(activityId), key, request));
+    }
+
+    /**
+     * 经 MCP 写入关联任务的活动处置意愿。
+     *
+     * @param activityId 计划外活动标识
+     * @param key 幂等键
+     * @param request 活动基准版本及拟写入值
+     * @return 写入后的计划外活动
+     * @throws BusinessException 活动失效、未关联任务或版本冲突时
+     */
+    @Operation(
+        summary = "写入计划外活动处置意愿（MCP）",
+        description = "MCP only. Requires a linked task. Shares the activity version and field conflict detection with Web.")
+    @McpTool(value = "update_unplanned_activity_disposition", mcpOnly = true)
+    @PatchMapping("/unplanned-activities/{unplannedActivityId}/disposition")
+    public Result<UnplannedActivityVO> updateUnplannedActivityDisposition(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Valid @RequestBody UpdateDispositionDTO request) {
+
+        return Result.success(execution.updateUnplannedActivityDisposition(id(activityId), key, request));
     }
 
     /**
@@ -207,6 +231,29 @@ public class ExecutionController {
         @Valid @RequestBody UpdatePlanItemExecutionDTO request) {
 
         return Result.success(planItemExecution.updateNote(id(planItemId), key, request));
+    }
+
+    /**
+     * 经 MCP 写入正式计划项的处置意愿。
+     *
+     * @param planItemId 计划项标识
+     * @param key 幂等键
+     * @param request 执行层基准版本及拟写入值
+     * @return 写入后的正式计划项
+     * @throws BusinessException 当前计划不含该项、日期未开放、字段不适用或版本冲突时
+     */
+    @Operation(
+        summary = "写入计划项处置意愿（MCP）",
+        description = "MCP only; the only execution-side write MCP may perform (04 Q8). Shares the execution layer "
+            + "version and field conflict detection with Web.")
+    @McpTool(value = "update_plan_item_disposition", mcpOnly = true)
+    @PatchMapping("/plan-items/{planItemId}/disposition")
+    public Result<DayPlanItemVO> updatePlanItemDisposition(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Valid @RequestBody UpdateDispositionDTO request) {
+
+        return Result.success(planItemExecution.updateDisposition(id(planItemId), key, request));
     }
 
     /**

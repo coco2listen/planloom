@@ -1,0 +1,22 @@
+[
+  {
+    "state": "today",
+    "width": 1440,
+    "overflow": 0
+  },
+  {
+    "state": "today",
+    "width": 1366,
+    "overflow": 0
+  },
+  {
+    "state": "past",
+    "width": 1440,
+    "overflow": 0
+  },
+  {
+    "state": "past",
+    "width": 1366,
+    "overflow": 0
+  }
+]

@@ -116,11 +116,11 @@ async function sampleLayouts(page: Page, activityTagId: string) {
     });
   }
 
-  await page.getByRole('button', { name: '编辑备注', exact: true }).click();
-  const note = dialog(page, '编辑执行备注');
-  await note.getByLabel('备注', { exact: true }).fill(Array.from({ length: 54 }, (_, index) => '会议事项 ' + (index + 1)).join('\n'));
-  await note.getByRole('button', { name: '保存', exact: true }).click();
-  await note.waitFor({ state: 'hidden' });
+  const note = page.getByRole('textbox', { name: '备注', exact: true });
+  await note.fill(Array.from({ length: 54 }, (_, index) => '会议事项 ' + (index + 1)).join('\n'));
+  const save = page.getByRole('button', { name: '保存备注', exact: true });
+  await save.click();
+  await save.waitFor({ state: 'hidden' });
 
   const long = [];
   for (const size of sizes) {
@@ -215,7 +215,7 @@ test('初始化后记录计划外活动，处理运行中冲突并恢复作废�
   const stop = write(page, 'POST', /\/execution-segments\/\d+\/stop$/);
   const correction = dialog(page, '修正结束时刻');
   await correction.getByLabel('结束时刻', { exact: true }).fill(date + 'T12:05');
-  await correction.getByRole('button', { name: '停止计时', exact: true }).click();
+  await correction.getByRole('button', { name: '保存', exact: true }).click();
   const stopResponse = await stop;
   const stoppedActivity = await readActivity(page, '临时工作');
   await correction.waitFor({ state: 'hidden' });

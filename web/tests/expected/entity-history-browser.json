@@ -1,0 +1,75 @@
+{
+  "observed": [
+    {
+      "route": "goals",
+      "latest": "Web",
+      "count": 2,
+      "last": "创建目标「Java 后端」",
+      "viewed": 2
+    },
+    {
+      "route": "tasks",
+      "latest": "AI 经 MCP",
+      "count": 50,
+      "last": "创建任务「刷 MySQL 面试题」",
+      "viewed": 51
+    },
+    {
+      "route": "rules",
+      "latest": "Web",
+      "count": 2,
+      "last": "创建规则",
+      "viewed": 2
+    }
+  ],
+  "overflow": [
+    {
+      "route": "goals",
+      "width": 1440,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
+      "route": "goals",
+      "width": 1366,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
+      "route": "tasks",
+      "width": 1440,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
+      "route": "tasks",
+      "width": 1366,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
+      "route": "rules",
+      "width": 1440,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
+      "route": "rules",
+      "width": 1366,
+      "value": [
+        0,
+        0
+      ]
+    }
+  ]
+}

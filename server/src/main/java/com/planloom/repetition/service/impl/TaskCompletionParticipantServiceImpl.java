@@ -5,21 +5,19 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
+import com.planloom.repetition.model.converter.ReviewSequenceConverter;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
-import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -50,11 +48,12 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public long open(long taskId, LocalDate date, Instant now, List<Integer> intervals) {
+    public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals) {
         long id = ids.nextId(taskId).longValue();
         sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, date, intervals.get(0),
             intervals.get(1), intervals.get(2), intervals.get(3), intervals.get(4), 0,
             now.toEpochMilli(), now.toEpochMilli()));
+        audit.revision(operation, "REVIEW_SEQUENCE", id, 0, "baseBusinessDate", null, date);
         return id;
     }
 
@@ -71,7 +70,7 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
     }
 
     @Override
-    public List<ReviewSequenceVO> sequences(long taskId, LocalDate today) {
+    public List<ReviewSequenceVO> sequences(long taskId, LocalDate today, boolean web) {
         List<ReviewSequence> rows = sequences.selectList(Wrappers.<ReviewSequence>query()
             .eq("task_id", taskId).orderByDesc("created_at", "id"));
         if (rows.isEmpty()) {
@@ -80,29 +79,8 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
         Map<Long, List<ReviewPass>> bySequence = passes.selectList(Wrappers.<ReviewPass>query()
             .in("review_sequence_id", rows.stream().map(ReviewSequence::id).toList()).isNull("revoked_at")).stream()
             .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
-        return rows.stream().map(row -> view(row, today, bySequence.getOrDefault(row.id(), List.of()))).toList();
-    }
-
-    private static ReviewSequenceVO view(ReviewSequence row, LocalDate today, List<ReviewPass> facts) {
-        Map<Integer, ReviewPass> byRound = facts.stream()
-            .collect(Collectors.toMap(ReviewPass::getRoundNo, Function.identity()));
-        List<Integer> intervals = List.of(row.intervalDays1(), row.intervalDays2(), row.intervalDays3(),
-            row.intervalDays4(), row.intervalDays5());
-        List<ReviewRoundStateVO> rounds = new ArrayList<>(intervals.size());
-        LocalDate baseline = row.baseBusinessDate();
-        for (int index = 0; index < intervals.size(); index++) {
-            int round = index + 1;
-            int days = intervals.get(index);
-            LocalDate due = baseline == null ? null : baseline.plusDays(days);
-            ReviewPass passed = byRound.get(round);
-            baseline = passed == null ? null : LocalDate.parse(passed.getCompletionBusinessDate());
-            Long overdue = passed == null && due != null && today.isAfter(due)
-                && row.status() == ReviewSequenceStatus.ACTIVE ? ChronoUnit.DAYS.between(due, today) : null;
-            rounds.add(new ReviewRoundStateVO(round, days, due, overdue, baseline,
-                passed == null ? null : Instant.ofEpochMilli(passed.getConfirmedAt())));
-        }
-        Instant voidedAt = row.status() == ReviewSequenceStatus.VOIDED ? Instant.ofEpochMilli(row.updatedAt()) : null;
-        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.baseBusinessDate(),
-            List.copyOf(rounds), voidedAt, List.of());
+        return rows.stream().sorted(Comparator.comparing(ReviewSequence::status))
+            .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web))
+            .toList();
     }
 }

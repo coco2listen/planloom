@@ -133,11 +133,11 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   </main>;
 }
 
-export function GoalProgressBar({ done, total }: ProgressRatio) {
+export function GoalProgressBar({ done, total, gap }: ProgressRatio & { gap?: number }) {
   if (total <= 0) return null;
   return <span className="goal-progress-bar" aria-hidden="true" style={{
     gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`,
-    columnGap: Math.min(3, Math.floor(36 / total)),
+    columnGap: gap ?? Math.min(3, Math.floor(36 / total)),
   }}>
     {Array.from({ length: total }, (_, index) => <span key={index} data-achieved={index < done || undefined} />)}
   </span>;
