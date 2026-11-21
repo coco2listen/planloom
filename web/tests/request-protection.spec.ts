@@ -1,5 +1,5 @@
 import { expect, type APIResponse } from '@playwright/test'
-import { channelCases } from './channel-cases'
+import { s1ChannelCases, s2ChannelCases } from './channel-cases'
 import { test } from './isolated-server'
 
 async function rejection(response: APIResponse) {
@@ -44,39 +44,49 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ request, se
 
 test('所有已交付 operation 在初始化前按契约执行认证与渠道校验', async ({ request, service }) => {
   const mcp = 'Bearer ' + await service.mcpToken()
-  const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, channel: 0 }
-  const mismatches: string[] = []
+  const matrices = []
+  for (const [slice, cases] of [['S1', s1ChannelCases], ['S2', s2ChannelCases]] as const) {
+    const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, crossSite: 0, channel: 0 }
+    const mismatches: string[] = []
+    for (const [operation, method, route, channel] of cases) {
+      const url = service.url + route.replace(/\{businessDate\}/g, '2026-11-20').replace(/\{[^}]+\}/g, '1')
+      const sameOrigin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
+      const send = (headers: Record<string, string>) => request.fetch(url, { method, headers })
 
-  for (const [operation, method, route, channel] of channelCases) {
-    const url = service.url + route.replace(/\{businessDate\}/g, '2026-11-20').replace(/\{[^}]+\}/g, '1')
-    const sameOrigin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
-    const send = (headers: Record<string, string>) => request.fetch(url, { method, headers })
+      const invalid = await send({ ...sameOrigin, Authorization: 'Bearer invalid' })
+      const badToken = await rejection(invalid)
+      if (badToken.status === 401 && badToken.code === 'MCP_TOKEN_INVALID' && badToken.problem
+        && invalid.headers()['www-authenticate']?.startsWith('Bearer')) checks.invalidBearer++
+      else mismatches.push(operation + ' invalid Bearer: ' + JSON.stringify(badToken))
 
-    const invalid = await send({ ...sameOrigin, Authorization: 'Bearer invalid' })
-    const badToken = await rejection(invalid)
-    if (badToken.status === 401 && badToken.code === 'MCP_TOKEN_INVALID' && badToken.problem
-      && invalid.headers()['www-authenticate']?.startsWith('Bearer')) checks.invalidBearer++
-    else mismatches.push(operation + ' invalid Bearer: ' + JSON.stringify(badToken))
+      const host = await rejection(await send({ ...sameOrigin, Host: 'example.invalid' }))
+      if (host.status === 403 && host.code === 'REQUEST_REJECTED' && host.problem) checks.wrongHost++
+      else mismatches.push(operation + ' wrong Host: ' + JSON.stringify(host))
 
-    const host = await rejection(await send({ ...sameOrigin, Host: 'example.invalid' }))
-    if (host.status === 403 && host.code === 'REQUEST_REJECTED' && host.problem) checks.wrongHost++
-    else mismatches.push(operation + ' wrong Host: ' + JSON.stringify(host))
+      if (operation !== 'getHealth') {
+        const origin = await rejection(await send({ ...sameOrigin, Origin: 'https://example.invalid' }))
+        if (origin.status === 403 && origin.code === 'REQUEST_REJECTED' && origin.problem) checks.foreignOrigin++
+        else mismatches.push(operation + ' foreign Origin: ' + JSON.stringify(origin))
+        const site = await rejection(await send({ ...sameOrigin, 'Sec-Fetch-Site': 'cross-site' }))
+        if (site.status === 403 && site.code === 'REQUEST_REJECTED' && site.problem) checks.crossSite++
+        else mismatches.push(operation + ' cross-site Fetch Metadata: ' + JSON.stringify(site))
+      }
 
-    if (operation !== 'getHealth') {
-      const origin = await rejection(await send({ Origin: 'https://example.invalid', 'Sec-Fetch-Site': 'cross-site' }))
-      if (origin.status === 403 && origin.code === 'REQUEST_REJECTED' && origin.problem) checks.foreignOrigin++
-      else mismatches.push(operation + ' foreign Origin: ' + JSON.stringify(origin))
+      // S2 在同一未初始化实例中逐一检查两个合法凭据渠道。
+      const candidates = slice === 'S2' ? ['web', 'mcp'] : [channel === 'mcp' ? 'web' : 'mcp']
+      for (const candidate of candidates) {
+        const response = await send(candidate === 'mcp' ? { ...sameOrigin, Authorization: mcp } : sameOrigin)
+        const result = await rejection(response)
+        const accepted = operation === 'getHealth' ? result.status === 200
+          : result.status === 409 && result.code === 'NOT_INITIALIZED' && result.problem
+        const rejected = result.status === 403 && result.code === 'CHANNEL_FORBIDDEN' && result.problem
+        const allowed = channel === 'shared' || candidate === channel
+        if (allowed ? accepted : rejected) checks.channel++
+        else mismatches.push(operation + ' ' + candidate + ': ' + JSON.stringify(result))
+      }
     }
-
-    const response = await send(channel === 'mcp' ? sameOrigin : { ...sameOrigin, Authorization: mcp })
-    const channelResult = await rejection(response)
-    const channelAccepted = operation === 'getHealth' ? response.status() === 200
-      : response.status() === 409 && channelResult.code === 'NOT_INITIALIZED'
-    const rejected = response.status() === 403 && channelResult.code === 'CHANNEL_FORBIDDEN'
-    if (channel === 'shared' ? channelAccepted : rejected) checks.channel++
-    else mismatches.push(operation + ' channel: ' + JSON.stringify(channelResult))
+    matrices.push({ slice, operations: cases.length, checks, mismatches })
   }
 
-  expect(JSON.stringify({ operations: channelCases.length, checks, mismatches }, null, 2) + '\n')
-    .toMatchSnapshot('operation-channel-matrix.json')
+  expect(JSON.stringify(matrices, null, 2) + '\n').toMatchSnapshot('operation-channel-matrix.json')
 })

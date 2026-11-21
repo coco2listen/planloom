@@ -1,10 +1,26 @@
-{
-  "operations": 80,
-  "checks": {
-    "invalidBearer": 80,
-    "wrongHost": 80,
-    "foreignOrigin": 79,
-    "channel": 80
+[
+  {
+    "slice": "S1",
+    "operations": 58,
+    "checks": {
+      "invalidBearer": 58,
+      "wrongHost": 58,
+      "foreignOrigin": 57,
+      "crossSite": 57,
+      "channel": 58
+    },
+    "mismatches": []
   },
-  "mismatches": []
-}
+  {
+    "slice": "S2",
+    "operations": 79,
+    "checks": {
+      "invalidBearer": 79,
+      "wrongHost": 79,
+      "foreignOrigin": 79,
+      "crossSite": 79,
+      "channel": 158
+    },
+    "mismatches": []
+  }
+]
