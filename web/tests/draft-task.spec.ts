@@ -213,6 +213,6 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
   }
   expect(JSON.stringify(sample, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal)).toMatchInlineSnapshot(`"[{"width":1440,"bodyWithinBoardTolerance":true},{"width":1366,"bodyWithinBoardTolerance":true}]"`)
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured-formal.json')
   }
 })
