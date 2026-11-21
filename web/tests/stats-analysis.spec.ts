@@ -1,0 +1,163 @@
+import { expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import type { StatsVO } from '../src/features/stats/types/stats';
+import type { BusinessDayChangePreviewVO } from '../src/features/settings/types/settings';
+import type { AttributionCorrectionPreview } from '../src/features/task/types/attribution-correction';
+import { test } from './isolated-server';
+import { readData, seedStatsAnalysisBoard, seedStatsFacts, seedStatsShared, setupStats } from './stats-fixture';
+import { componentEvidence } from './visual-evidence';
+
+test('趋势窗口使用周一和完整有记录周期，当前月保留整日计划差值', async ({ page, service }) => {
+  const { read } = await setupStats(page, service);
+  seedStatsAnalysisBoard((await service.readWorkspace()).database.path, true);
+  const stats = async (query = '') => readData<StatsVO>(await read('stats' + query));
+  const month = await stats();
+  const week = await stats('?period=WEEK&anchor=2026-11-15');
+  const day = await stats('?period=DAY');
+  const invalid = await read('stats?period=BIWEEK');
+  const measures = month.measures;
+  const trend = (p: StatsVO) => ({
+    range: p.range,
+    count: p.trend.points.length,
+    first: p.trend.points[0].startDate,
+    points: p.trend.points.map(point => [point.startDate, point.complete, point.actualSeconds, point.plannedMinutes]),
+    average: [p.trend.completeAverageSeconds, p.trend.completeRecordedCount],
+    peak: p.trend.peak ? [p.trend.peak.startDate, p.trend.peak.actualSeconds] : null,
+  });
+  expect(JSON.stringify({
+    defaults: [month.period, month.dimension, month.filter.kind, month.currentBusinessDate],
+    currentComparison: [measures.totalActualSeconds, measures.plannedMinutes, measures.plannedDeltaSeconds],
+    lastTwoDays: month.buckets.slice(15, 17).map(b => [b.businessDate, b.beyondAsOf, b.actualSeconds, b.plannedMinutes]),
+    month: trend(month),
+    week: { ...trend(week), buckets: week.buckets.map(b => b.businessDate) },
+    day: { ...trend(day), recorded: day.recordedBucketCount },
+    invalid: [invalid.status(), (await invalid.json()).code],
+  }, null, 2) + '\n').toMatchSnapshot('stats-analysis-periods.json');
+});
+
+test('统计日视图按实际日界分桶，跨日界时段完整归入开始日期', async ({ page, service }) => {
+  const { read, write } = await setupStats(page, service, {
+    instant: '2026-11-01T04:00:00Z', date: '2026-10-31', zone: 'America/New_York',
+  });
+  const settings = { boundaryTime: '02:00', zoneId: 'America/New_York' };
+  const preview = await readData<BusinessDayChangePreviewVO>(await write('POST', 'settings/business-day/preview', settings));
+  await readData(await write('PUT', 'settings/business-day', { ...settings, previewBasis: preview.previewBasis }));
+  await service.setClock('2026-11-03T14:00:00Z');
+  const tags = await readData<{ items: { builtinCode: string; activityTagId: string }[] }>(await read('activity-tags'));
+  const tag = tags.items.find(item => item.builtinCode === 'STUDY')!.activityTagId;
+  await readData(await write('POST', 'days/2026-10-31/unplanned-activities', {
+    name: '跨夏令时和日界时段', activityTagId: tag,
+    timeRange: { start: { local: '2026-11-01T03:30' }, end: { local: '2026-11-01T09:00' } },
+  }));
+  const dates = ['2026-10-31', preview.effectiveFromDate!, '2026-11-02'];
+  const result = [];
+  for (const date of dates) {
+    const stats = await readData<StatsVO>(await read('stats?period=DAY&anchor=' + date));
+    result.push({
+      date, actual: stats.measures.totalActualSeconds, recorded: stats.recordedBucketCount,
+      buckets: stats.buckets.map(bucket => [bucket.startAt, bucket.endAt, bucket.actualSeconds]),
+    });
+  }
+  expect(JSON.stringify({ effective: preview.effectiveFromDate, result }, null, 2) + '\n').toMatchSnapshot('stats-analysis-buckets.json');
+});
+
+test('目标历史更正只改变物化实际归属，归档目标和停用标签仍在统计中', async ({ page, service }) => {
+  const { read, write, mcp } = await setupStats(page, service);
+  seedStatsFacts((await service.readWorkspace()).database.path);
+  const { items } = await readData<{ items: { builtinCode: string; activityTagId: string; version: number }[] }>(
+    await read('activity-tags'));
+  const tag = items.find(item => item.builtinCode === 'STUDY')!;
+  await readData(await write('POST', 'activity-tags/' + tag.activityTagId + '/disable', { baseVersion: tag.version }));
+  const projection = async () => {
+    const get = async (search = '') => readData<StatsVO>(await read('stats' + search));
+    const all = await get();
+    const target = await get('?filter=40');
+    const original = await get('?filter=10');
+    const archived = await get('?filter=20');
+    const category = await get('?dimension=ACTIVITY_TAG&filter=' + tag.activityTagId);
+    const measures = (s: StatsVO) => [s.filter.ref?.name, s.measures.totalActualSeconds, s.measures.plannedMinutes];
+    return {
+      target: measures(target), original: measures(original), archived: measures(archived), disabled: measures(category),
+      all: [all.measures.totalActualSeconds, all.breakdown.overlapSeconds],
+      categories: all.breakdown.items.map(item =>
+        [item.category.kind, item.category.ref?.name ?? '未归属', item.actualSeconds, item.shareBasisPoints, item.distributionBasisPoints]),
+      tags: [category.breakdown.overlapSeconds, category.breakdown.items.map(item =>
+        [item.category.ref?.name, item.category.colorKey, item.actualSeconds, item.shareBasisPoints, item.distributionBasisPoints])],
+    };
+  };
+  const changed = await readData<{ version: number }>(await write('PUT', 'tasks/1/attributions', {
+    baseVersion: 0, attributions: [{ goalId: '10' }, { goalId: '40' }],
+  }, mcp));
+  const before = await projection();
+  const path = 'tasks/1/attribution-corrections';
+  const basis = { baseVersion: changed.version, dateFrom: '2026-11-16', dateTo: '2026-11-16', fromGoalId: '10', toGoalId: '40' };
+  const preview = await readData<AttributionCorrectionPreview>(await write('POST', path + '/preview', basis));
+  await readData(await write('POST', path, { ...basis, previewBasis: preview.previewBasis }));
+  expect(JSON.stringify({ before, corrected: await projection() }, null, 2) + '\n').toMatchSnapshot('stats-analysis-correction.json');
+});
+
+test('统计趋势、构成、共享及日分桶在筛选和周期切换中保持对应口径', async ({ page, service }, info) => {
+  await setupStats(page, service);
+  const database = (await service.readWorkspace()).database.path;
+  seedStatsAnalysisBoard(database);
+  await page.goto(service.url + '/stats');
+  await page.getByRole('heading', { name: '近 6 个月投入', exact: true }).waitFor();
+  const analysis = page.locator('.stats-analysis');
+  const breakdown = page.getByRole('region', { name: '分类投入' });
+  const trend = page.getByRole('region', { name: '跨周期趋势' });
+  const center = () => breakdown.locator('.stats-donut-center strong').textContent();
+  const legend = () => breakdown.locator('.stats-breakdown-list li').allTextContents();
+  const ring = () => breakdown.locator('.recharts-pie-sector path').count();
+  const formal = [];
+  const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
+  const overflow = [];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    });
+    const screen = await page.screenshot({ animations: 'disabled' });
+    const reference = await readFile(new URL(`../../docs/design/frontend/exports/stats-${viewport.width}.png`, import.meta.url));
+    const region = { top: 700 };
+    const measurement = await componentEvidence(info, 'stats-analysis-' + viewport.width, screen, reference, region, region);
+    formal.push({ viewport, withinTolerance: measurement.differingPixels <= 7_000 });
+    overflow.push({ viewport, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+  }
+  const fullBoard = await readFile(new URL(
+    '../../.scratch/planloom-clarify/assets/design-review-57/before-after/后_stats_1366_全高.png', import.meta.url));
+  const fullScreen = await page.screenshot({ animations: 'disabled', fullPage: true });
+  // 全高画板在分类与趋势之前多保留 24px。两个默认视口保留原坐标，整卡另按卡片顶缘对齐。
+  const fullMeasurement = await componentEvidence(info, 'stats-analysis-1366-full', fullScreen, fullBoard,
+    { top: 716, bottom: 1080 }, { top: 740, bottom: 1104 });
+  formal.push({ viewport: viewports[1], region: '全高的分类和趋势', withinTolerance: fullMeasurement.differingPixels <= 7_000 });
+  const month = { title: await trend.locator('h2').textContent(), note: await trend.locator(':scope > small').textContent(),
+    summary: await trend.locator('.stats-chart-summary').textContent(), incomplete: await trend.locator('.stats-trend-incomplete').count(),
+    center: await center(), legend: await legend(), ring: await ring() };
+  await page.getByRole('button', { name: '统计范围', exact: true }).click();
+  await page.getByRole('button', { name: 'Java 后端', exact: true }).click();
+  await breakdown.getByText('全部目标 · 不受范围筛选影响').waitFor();
+  const filtered = { center: await center(), legend: await legend(), ring: await ring(),
+    kpi: await page.locator('.stats-kpis dd').first().textContent() };
+  seedStatsShared(database);
+  await page.reload();
+  await breakdown.getByText('共享投入', { exact: false }).first().waitFor();
+  const shared = { text: await analysis.locator('.stats-overlap').textContent(), center: await center(), legend: await legend() };
+  await page.getByRole('button', { name: '按活动类别', exact: true }).click();
+  await breakdown.getByText('按活动类别', { exact: true }).waitFor();
+  const activity = { center: await center(), legend: await legend(), ring: await ring(),
+    composition: await breakdown.locator('.stats-composition small').textContent() };
+  await page.getByRole('button', { name: '日', exact: true }).click();
+  await page.getByRole('heading', { name: '近 14 天投入', exact: true }).waitFor();
+  const main = page.locator('.stats-main-plot');
+  await main.getByText('04–08', { exact: true }).waitFor();
+  const day = {
+    buckets: await main.getAttribute('data-bucket-count'),
+    labels: await main.locator('text').filter({ hasText: /^\d{2}–\d{2}$/ }).allTextContents(),
+    recorded: await page.getByText(/有记录 \d+ 个时段/).textContent(),
+  };
+  expect(JSON.stringify({ month, filtered, shared, activity, day, overflow }, null, 2) + '\n').toMatchSnapshot('stats-analysis-browser.json');
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('stats-analysis-formal.json');
+  }
+});

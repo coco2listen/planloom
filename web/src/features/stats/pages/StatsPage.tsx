@@ -10,6 +10,8 @@ import { useListActivityTags } from '../../schedule/api/schedule';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { useStats } from '../api/stats';
 import { statsDuration, shortStatsDate } from '../components/StatsDuration';
+import { StatsBreakdown } from '../components/StatsBreakdown';
+import { StatsTrend } from '../components/StatsTrend';
 import { StatsMainChart } from '../components/StatsMainChart';
 import type { StatsSearch, StatsVO } from '../types/stats';
 import './stats.css';
@@ -27,8 +29,11 @@ function nextAnchor(data: StatsVO, interval: number) {
 function periodLabel(data: StatsVO) {
   const [year, month] = data.range.startDate.split('-');
   if (data.period === 'MONTH') return `${year}年${Number(month)}月`;
-  if (data.period === 'WEEK') return `${shortStatsDate(data.range.startDate)}–${shortStatsDate(data.range.endDate)}`;
-  return data.range.startDate;
+  const local = (date: string) => shortStatsDate(date).replace('/', '月') + '日';
+  if (data.period === 'WEEK') return `${local(data.range.startDate)}–${local(data.range.endDate)}`;
+  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', timeZone: 'UTC' })
+    .format(new Date(data.range.startDate + 'T12:00:00Z'));
+  return `${local(data.range.startDate)} ${weekday}`;
 }
 
 export function StatsPage() {
@@ -85,6 +90,7 @@ export function StatsPage() {
         {' '}开始的计时仍在进行中，结束后按开始业务日期计入统计。
       </p>}
       <StatsMainChart data={data} zone={zone} />
+      <div className="stats-analysis"><StatsBreakdown data={data} /><StatsTrend data={data} /></div>
     </> : !stats.error && <div className="panel stats-loading" role="status">正在读取统计…</div>}
   </main>;
 }

@@ -1,8 +1,38 @@
+import { randomUUID } from 'node:crypto';
+import type { APIResponse, Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
+
+const now = '2026-11-16T06:20:00Z';
+
+export async function setupStats(page: Page, service: {
+  url: string; workspace: string; mcpToken: () => Promise<string>; setClock(instant: string): Promise<void>;
+}, options: { instant?: string; zone?: string; date?: string } = {}) {
+  await service.setClock(options.instant ?? now);
+  await page.goto(service.url + '/setup');
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
+  await page.getByLabel('业务时区', { exact: true }).fill(options.zone ?? 'Asia/Shanghai');
+  await page.getByLabel('日界', { exact: true }).selectOption('04:00');
+  await page.getByRole('button', { name: '确认创建', exact: true }).click();
+  await page.waitForURL(`**/day/${options.date ?? '2026-11-16'}`);
+  const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
+  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
+  const api = service.url + '/api/';
+  const read = (path: string, headers: Record<string, string> = web) => page.request.get(api + path, { headers });
+  const write = (verb: 'PATCH' | 'POST' | 'PUT', path: string, payload: unknown, headers: Record<string, string> = web) =>
+    page.request.fetch(api + path, { method: verb, data: payload, headers: { ...headers, 'Idempotency-Key': randomUUID() } });
+  return { read, write, mcp };
+}
+
+export async function readData<T>(response: APIResponse): Promise<T> {
+  if (!response.ok()) throw new Error(`HTTP ${response.status()} ${await response.text()}`);
+  return (await response.json()).data;
+}
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
-const dateOf = (dayOfMonth: number) => `2026-11-${String(dayOfMonth).padStart(2, '0')}`;
+const dateOf = (dayOfMonth: number | string) => typeof dayOfMonth === 'string'
+  ? dayOfMonth : `2026-11-${String(dayOfMonth).padStart(2, '0')}`;
 const businessStart = (date: string) => Date.parse(date + 'T04:00:00+08:00');
 
 function prepare(db: DatabaseSync) {
@@ -29,8 +59,9 @@ function prepare(db: DatabaseSync) {
   return tag;
 }
 
-function plan(db: DatabaseSync, number: number, tag: string, oldMinutes: number, newMinutes?: number) {
-  const date = dateOf(number);
+function plan(db: DatabaseSync, value: number | string, tag: string, oldMinutes: number, newMinutes?: number) {
+  const date = dateOf(value);
+  const number = typeof value === 'number' ? value : Number(value.replaceAll('-', ''));
   const start = businessStart(date);
   db.prepare('UPDATE business_day SET published_at = ? WHERE business_date = ?').run(start, date);
   db.prepare("INSERT INTO operation_record VALUES (?, 'WEB', NULL, 'PUBLISH_DRAFT', ?)").run(number, start);
@@ -56,9 +87,10 @@ function plan(db: DatabaseSync, number: number, tag: string, oldMinutes: number,
   }
 }
 
-function execution(db: DatabaseSync, number: number, id: number, tag: string, localMinute: number,
+function execution(db: DatabaseSync, value: number | string, id: number, tag: string, localMinute: number,
   duration: number | null, planned: boolean, goals: number[]) {
-  const date = dateOf(number);
+  const date = dateOf(value);
+  const number = typeof value === 'number' ? value : Number(value.replaceAll('-', ''));
   const start = businessStart(date) + localMinute * minute;
   if (!planned) {
     db.prepare(`INSERT INTO unplanned_activity (id, business_date, name, activity_tag_id, created_at, updated_at)
@@ -112,4 +144,93 @@ export function seedStatsBoard(database: string) {
     }
     execution(db, 16, 1900, tag, 570, null, false, []);
   });
+}
+
+/** 用真实日期、版本与时段重建统计画板的历史曲线和分类投入。 */
+export function seedStatsAnalysisBoard(database: string, omitJuly = false) {
+  seedStatsBoard(database);
+  withAnalysisSeed(database, (db, tag) => {
+    const history = [[6, 2060, 2160], [7, 1690, 1800], [8, 2380, 2520], [9, 1880, 1980], [10, 1610, 1800]];
+    plan(db, 17, tag, 120);
+    for (const [month, actual, estimate] of history) {
+      if (omitJuly && month === 7) continue;
+      for (let date = 1; date <= 4; date++) {
+        const value = `2026-${String(month).padStart(2, '0')}-0${date}`;
+        plan(db, value, tag, estimate / 4);
+        execution(db, value, 10_000 + month * 10 + date, tag, 30, actual / 4, true, [10]);
+      }
+    }
+
+    // 保留主图各业务日的时长，把实际时段的归属拆成画板的四类。
+    const memberships = [[10, 730], [20, 200], [30, 70]];
+    const existing = db.prepare(`SELECT s.id FROM execution_segment s
+      WHERE business_date BETWEEN '2026-11-01' AND '2026-11-16' AND ended_at IS NOT NULL
+      ORDER BY ended_at - started_at, id`).all();
+    const current = db.prepare(`SELECT business_date, started_at, ended_at, plan_item_id, unplanned_activity_id
+      FROM execution_segment WHERE id = ?`);
+    const tagMembership = db.prepare('DELETE FROM execution_segment_goal WHERE execution_segment_id = ?');
+    const assign = db.prepare('INSERT INTO execution_segment_goal VALUES (?, ?)');
+    const trim = db.prepare('UPDATE execution_segment SET ended_at = ? WHERE id = ?');
+    const insert = db.prepare(`INSERT INTO execution_segment
+      (id, business_date, started_at, ended_at, plan_item_id, unplanned_activity_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    let nextId = 5000;
+    for (const row of existing) {
+      let id = Number(row.id);
+      const facts = current.get(id)!;
+      let start = Number(facts.started_at);
+      const end = Number(facts.ended_at);
+      tagMembership.run(id);
+      while (memberships.length > 0 && start < end) {
+        const [goal, remaining] = memberships[0];
+        const used = Math.min(remaining, (end - start) / minute);
+        const cut = start + used * minute;
+        assign.run(id, goal);
+        memberships[0][1] -= used;
+        if (memberships[0][1] === 0) memberships.shift();
+        if (cut < end) {
+          trim.run(cut, id);
+          id = nextId++;
+          insert.run(id, facts.business_date, cut, end, facts.plan_item_id, facts.unplanned_activity_id, start, start);
+        }
+        start = cut;
+      }
+    }
+
+  });
+}
+
+function withAnalysisSeed(database: string, seed: (db: DatabaseSync, tag: string) => void) {
+  const db = new DatabaseSync(database);
+  try {
+    db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE;');
+    const prepareDay = db.prepare(`INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time,
+      day_boundary_setting_id) SELECT ?, ?, ?, zone_id, boundary_time, id FROM day_boundary_setting
+      ORDER BY effective_from_date LIMIT 1`);
+    for (let start = businessStart('2026-10-31'); start >= businessStart('2026-06-01'); start -= day) {
+      const date = new Date(start + 8 * 60 * minute).toISOString().slice(0, 10);
+      if (!db.prepare('SELECT 1 FROM business_day WHERE business_date = ?').get(date)) {
+        prepareDay.run(date, start, start + day);
+      }
+    }
+    const tag = String(db.prepare("SELECT CAST(id AS TEXT) AS id FROM activity_tag WHERE builtin_code = 'STUDY'").get()?.id);
+    seed(db, tag);
+    db.exec('COMMIT;');
+  } finally {
+    db.close();
+  }
+}
+
+/** 添加一小时共享事实，并保留去重后的同一组执行时段。 */
+export function seedStatsShared(database: string) {
+  const db = new DatabaseSync(database);
+  try {
+    db.exec('PRAGMA foreign_keys = ON');
+    db.prepare(`INSERT INTO execution_segment_goal
+      SELECT s.id, 20 FROM execution_segment s JOIN execution_segment_goal g ON g.execution_segment_id = s.id
+      WHERE s.business_date BETWEEN '2026-11-01' AND '2026-11-16' AND g.goal_id = 10
+        AND s.ended_at - s.started_at = 3600000 ORDER BY s.id LIMIT 1`).run();
+  } finally {
+    db.close();
+  }
 }
