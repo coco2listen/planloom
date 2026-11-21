@@ -1,0 +1,97 @@
+{
+  "focusAfterEscape": true,
+  "draftAfterSwitch": "带回的草稿",
+  "dirtyLabel": "有未保存的修改",
+  "focusAfterSave": true,
+  "savedValue": "带回的草稿",
+  "blockedAction": true,
+  "blockedReason": "存在应保留的业务历史或关联引用",
+  "viewports": [
+    {
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "before": {
+        "aligned": true,
+        "columns": [
+          912,
+          440
+        ]
+      },
+      "observations": [
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        },
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        },
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        },
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "size": {
+        "width": 1366,
+        "height": 768
+      },
+      "before": {
+        "aligned": true,
+        "columns": [
+          838,
+          440
+        ]
+      },
+      "observations": [
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        },
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        },
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        },
+        {
+          "short": true,
+          "stickyTop": true,
+          "contained": true,
+          "internalOverflow": 0,
+          "overflow": 0
+        }
+      ]
+    }
+  ]
+}

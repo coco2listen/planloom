@@ -48,4 +48,80 @@
     WHERE revision.entity_type = 'TASK' AND revision.entity_id = #{taskId} AND revision.field_name = 'status'
     ORDER BY revision.entity_version DESC, revision.id DESC LIMIT 1
   </select>
+  <select id="subtree" resultType="com.planloom.task.model.entity.Task">
+    WITH RECURSIVE descendants(id) AS (
+      SELECT #{taskId}
+      UNION ALL
+      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id
+    )
+    SELECT task.* FROM task JOIN descendants ON task.id = descendants.id ORDER BY task.id
+  </select>
+  <select id="ancestors" resultType="com.planloom.task.model.entity.Task">
+    WITH RECURSIVE ancestors(id, parent_id, depth) AS (
+      SELECT id, parent_id, 0 FROM task WHERE id = #{taskId}
+      UNION ALL
+      SELECT parent.id, parent.parent_id, ancestors.depth + 1
+      FROM task parent JOIN ancestors ON parent.id = ancestors.parent_id
+    )
+    SELECT task.* FROM ancestors JOIN task ON task.id = ancestors.id ORDER BY ancestors.depth
+  </select>
+  <select id="related" resultType="com.planloom.task.mapper.TaskMapper$DependencyRow">
+    SELECT predecessor.id, predecessor.name, predecessor.status, 1 AS predecessor, dep.unmet_reason, dep.unmet_reason_at
+    FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
+    WHERE dep.task_id = #{taskId}
+    UNION ALL
+    SELECT successor.id, successor.name, successor.status, 0, NULL, NULL
+    FROM task_dependency dep JOIN task successor ON successor.id = dep.task_id
+    WHERE dep.depends_on_task_id = #{taskId}
+    ORDER BY id
+  </select>
+  <select id="dependencies" resultType="com.planloom.task.model.entity.TaskDependency">
+    SELECT task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at
+    FROM task_dependency WHERE task_id = #{taskId} ORDER BY depends_on_task_id
+  </select>
+  <select id="detailExecution" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
+    WITH RECURSIVE descendants(id) AS (
+      SELECT #{taskId}
+      UNION ALL
+      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id
+    ), items AS (
+      SELECT DISTINCT version.plan_item_id, version.task_id, item.business_date
+      FROM plan_version_item version JOIN descendants ON descendants.id = version.task_id
+      JOIN plan_item item ON item.id = version.plan_item_id
+    ), facts(task_id, duration_millis, business_date) AS (
+      SELECT items.task_id, segment.ended_at - segment.started_at, segment.business_date
+      FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
+      WHERE segment.voided_at IS NULL
+      UNION ALL
+      SELECT activity.task_id, segment.ended_at - segment.started_at, segment.business_date
+      FROM unplanned_activity activity JOIN descendants ON descendants.id = activity.task_id
+      JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
+      WHERE activity.voided_at IS NULL AND segment.voided_at IS NULL
+      UNION ALL
+      SELECT items.task_id, NULL, items.business_date
+      FROM items JOIN plan_item_execution execution ON execution.plan_item_id = items.plan_item_id
+      WHERE execution.status IN ('IN_PROGRESS', 'COMPLETED')
+    )
+    SELECT task_id, SUM(duration_millis) AS duration_millis, MIN(business_date) AS first_executed_date
+    FROM facts GROUP BY task_id
+  </select>
+  <select id="hasBusinessHistory" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM task WHERE parent_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM task_dependency WHERE task_id = #{taskId} OR depends_on_task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM attribution_correction WHERE task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM draft_revision_item WHERE task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM draft_revision_unscheduled WHERE task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM plan_version_item WHERE task_id = #{taskId})
+        OR EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
+  </select>
+  <select id="hasPendingChange" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM pending_change
+      WHERE target_type = 'TASK' AND target_id = #{taskId} AND status = 'PENDING')
+  </select>
+  <select id="wasDeleted" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM deletion_record
+      WHERE entity_type = 'TASK' AND entity_id = #{taskId} AND field_name IS NULL)
+  </select>
 </mapper>

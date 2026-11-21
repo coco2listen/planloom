@@ -1,0 +1,75 @@
+{
+  "outcomes": [
+    [
+      200,
+      "SUCCESS",
+      null,
+      null
+    ],
+    [
+      422,
+      "GRAPH_INVALID",
+      "TASK_DEPENDENCY",
+      "CYCLE"
+    ]
+  ],
+  "before": [
+    [
+      "TODO",
+      false,
+      false,
+      "等待另一项工作",
+      "2026-11-19T04:00:00Z"
+    ]
+  ],
+  "after": [
+    [
+      "CANCELLED",
+      false,
+      true,
+      "等待另一项工作",
+      "2026-11-19T04:00:00Z"
+    ]
+  ],
+  "versionsAndEdges": [
+    1,
+    0,
+    0,
+    1
+  ],
+  "rootDetail": [
+    [
+      "子任务"
+    ],
+    {
+      "done": 0,
+      "total": 1
+    },
+    [
+      {
+        "action": "DELETE",
+        "reason": "HAS_BUSINESS_HISTORY"
+      }
+    ]
+  ],
+  "child": [
+    "根任务",
+    "根任务",
+    true,
+    [
+      [
+        "进行中的目标",
+        true
+      ]
+    ]
+  ],
+  "ancestorBlock": true,
+  "cycleAndAncestor": [
+    422,
+    "GRAPH_INVALID"
+  ],
+  "schedulabilityWithUnmet": {
+    "result": "SCHEDULABLE",
+    "reasons": []
+  }
+}

@@ -1,6 +1,11 @@
 package com.planloom.task.service;
 
 import com.planloom.task.model.dto.TaskListQueryDTO;
+import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
+import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
+import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskAttributionVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.common.exception.PreviewRefVO;
@@ -17,6 +22,33 @@ import java.util.List;
  * @since 2026-11-20
  */
 public interface TaskQueryService {
+    /**
+     * 在固定业务时刻聚合任务详情。
+     *
+     * @param taskId 任务标识
+     * @param mcp 是否为 MCP 渠道
+     * @return 任务详情
+     */
+    public TaskDetailVO detail(long taskId, boolean mcp);
+
+    /**
+     * 读取排序、草稿保存及发布需要的当前排程条件和真实依赖状态。
+     *
+     * @param taskId 任务标识
+     * @return 同一事务中的排程事实
+     */
+    public SchedulingFacts scheduling(long taskId);
+
+    /**
+     * 任务归属路径、排程状态和当下的依赖事实。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    record SchedulingFacts(SchedulabilityVO schedulability, List<TaskAttributionVO> attributions,
+        List<PredecessorVO> predecessors, List<SuccessorVO> successors) {
+    }
+
     /**
      * 读取任务的属性和当前版本。
      *

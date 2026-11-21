@@ -1,8 +1,13 @@
 package com.planloom.task.service;
 
+import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.CreateIndependentTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
+import com.planloom.task.model.dto.UpdateTaskDTO;
+import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
+import com.planloom.task.model.enums.TaskAction;
+import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import java.time.Instant;
@@ -49,6 +54,47 @@ public interface TaskService {
      * @return 每个任务一个条目
      */
     public TaskListVO list(TaskListQueryDTO query);
+
+    /**
+     * 读取任务详情及同一时刻的业务关系。
+     *
+     * @param id 任务标识
+     * @param mcp 是否为 MCP 渠道
+     * @return 任务详情
+     */
+    public TaskDetailVO detail(long id, boolean mcp);
+
+    /**
+     * 从 MCP 修改任务属性和结构。
+     *
+     * @param id 任务标识
+     * @param request 待合并的属性及结构
+     * @param key 幂等键
+     * @return 当前任务
+     */
+    public TaskVO update(long id, UpdateTaskDTO request, String key);
+
+    /**
+     * 从 Web 修改任务属性和执行详情。
+     *
+     * @param id 任务标识
+     * @param request 待合并的属性
+     * @param key 幂等键
+     * @return 当前任务
+     */
+    public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request, String key);
+
+    /**
+     * 暂停、恢复、取消任务或将已取消任务恢复为待办。
+     *
+     * @param id 任务标识
+     * @param action 生命周期动作
+     * @param request 版本依据
+     * @param key 幂等键
+     * @param mcp 是否为 MCP 渠道
+     * @return 当前任务
+     */
+    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp);
 
     /**
      * 嵌套任务的正式标识及解析后的创建内容。
