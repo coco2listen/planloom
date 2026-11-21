@@ -112,6 +112,6 @@ export class CodexSession {
       .map(event => event.item?.text)
     const commands = events.filter(event => event.type === 'item.completed' && event.item?.type === 'command_execution')
       .map(event => ({ command: event.item?.command, exitCode: event.item?.exit_code }))
-    return { sessionId, calls, commands, answer: messages.at(-1) }
+    return { sessionId, calls, commands, events, answer: messages.at(-1) }
   }
 }
