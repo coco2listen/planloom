@@ -42,5 +42,7 @@ export function useRuleWrite(id: string) {
     await refresh();
   }
 
-  return { edit, preview, apply, refresh };
+  const readLatest = () => query.refetchQueries({ queryKey: ['rules'], type: 'active' },
+    { throwOnError: true, cancelRefetch: false });
+  return { edit, preview, apply, refresh, readLatest };
 }

@@ -36,11 +36,14 @@ test('已打开设置区分数据库异常、连接中断和规划空间未初�
   });
 
   await service.stopProcess();
-  await page.getByRole('button', { name: '连接中断，刷新状态' }).waitFor();
-  const disconnected = {
-    cachedWorkspace: await page.getByRole('button', { name: '复制规划空间位置', exact: true }).count(),
-    cachedHint: await page.getByText('连接中断，保留上次读取的内容。').count(),
-  };
+  await page.getByRole('button', { name: '服务不可用，刷新状态' }).waitFor();
+  const cachedWorkspace = await page.getByRole('button', { name: '复制规划空间位置', exact: true }).count();
+  const cachedHint = await page.getByText('缓存数据可能已过期。').count();
+  await page.getByRole('link', { name: '目标', exact: true }).click();
+  const emptyAfterStop = await page.getByText('暂无可用数据。').textContent();
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await page.getByRole('link', { name: '数据与快照', exact: true }).click();
+  const disconnected = { cachedWorkspace, cachedHint, emptyAfterStop };
 
   // 延后健康检查的响应，让真实 409 先送达已打开的读取区。
   let releaseHealth = () => {};
@@ -68,4 +71,50 @@ test('已打开设置区分数据库异常、连接中断和规划空间未初�
   };
 
   expect(JSON.stringify({ redirectedBeforeSetup, degraded, disconnected, lost }, null, 2) + '\n').toMatchSnapshot('workspace-availability.json');
+});
+
+
+test('断连禁用已打开的编辑提交，恢复后重读并保留输入，首次访问空缓存有明确提示', async ({ page, service }, info) => {
+  await page.goto(service.url + '/setup');
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
+  await page.getByRole('button', { name: '确认创建', exact: true }).click();
+  await page.waitForURL(/\/day\/2026-11-19$/);
+  await page.getByRole('link', { name: '作息', exact: true }).click();
+  await page.getByRole('button', { name: '编辑规划偏好' }).click();
+  const dialog = page.getByRole('dialog', { name: '编辑规划偏好' });
+  const focus = dialog.getByLabel('默认专注时长（分钟）');
+  const save = dialog.getByRole('button', { name: '保存规划偏好' });
+  await focus.fill('42');
+
+  let disconnected = true;
+  await page.route('**/api/**', route => disconnected ? route.abort('failed') : route.continue());
+  await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor();
+  const offline = { input: await focus.inputValue(), saveDisabled: await save.isDisabled() };
+  await info.attach('断连保留输入', { body: await page.screenshot(), contentType: 'image/png' });
+
+  disconnected = false;
+  const reload = page.waitForResponse(response => new URL(response.url()).pathname === '/api/schedule' && response.ok());
+  await page.locator('.connection').filter({ hasText: '已连接' }).waitFor();
+  const read = await reload;
+  await save.click({ trial: true });
+  const recovered = { http: read.status(), input: await focus.inputValue(), saveDisabled: await save.isDisabled() };
+  await info.attach('重连保留输入', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await dialog.getByRole('button', { name: '取消' }).click();
+  disconnected = true;
+  await page.getByRole('button', { name: /刷新状态/ }).click();
+  await page.getByRole('button', { name: '服务不可用，刷新状态' }).waitFor();
+  const hint = page.locator('span').filter({ hasText: /^上次读取：/ });
+  const cached = { hints: await hint.count(), readTimePresent: Number.isFinite(Date.parse(await hint.locator('time').getAttribute('datetime') ?? '')) };
+  await page.getByRole('link', { name: '目标', exact: true }).click();
+  const empty = await page.getByText('暂无可用数据。').textContent();
+  await info.attach('首次访问无缓存', { body: await page.screenshot(), contentType: 'image/png' });
+
+  const overflow: Record<number, number> = {};
+  for (const [width, height] of [[1440, 900], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    overflow[width] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  }
+  const projection = { offline, recovered, cached, empty, overflow };
+  expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('connection-recovery.json');
 });

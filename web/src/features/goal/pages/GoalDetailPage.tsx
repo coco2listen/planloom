@@ -1,3 +1,4 @@
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Link } from '@tanstack/react-router';
 import { Calendar, ChevronDown, ChevronRight, X } from 'lucide-react';
@@ -40,6 +41,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   if (!detail.data) {
     return <main className="page-frame goal-page">
       <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link>
+      <ConnectionReadStatus time={detail.dataUpdatedAt} />
       {detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <p role="status">正在读取目标…</p>}
     </main>;
   }
@@ -55,6 +57,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     <nav aria-label="当前位置" className="goal-breadcrumb">
       <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link><span aria-hidden="true">/</span><span>{goal.name}</span>
     </nav>
+    <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     <header className="goal-detail-heading">
       <div className="goal-lifecycle-heading">

@@ -19,6 +19,7 @@ import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Dialog } from '../../../components/common/Dialog';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Feedback } from '../../../components/common/Feedback';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
@@ -79,6 +80,7 @@ function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; degrade
   const data = read.data?.data.data;
   return <>
     <h2 className="section-title" aria-label="业务日界与业务时区">业务日期</h2>
+    <ConnectionReadStatus time={read.dataUpdatedAt} />
     {read.isPending && <SettingsLoading label="正在读取业务日期" rows={4} />}
     {read.isError && <SettingsReadFailure retry={() => void read.refetch()}>
       {degraded ? '数据库暂时不可用，无法读取业务日期设置。' : '无法读取业务日期设置。'}
@@ -255,6 +257,7 @@ function PlanningSpacePanel() {
   const data = read.data?.data.data;
   return <>
     <h2 className="section-title">数据与快照</h2>
+    <ConnectionReadStatus time={read.dataUpdatedAt} />
     {(read.isPending || read.isError) && !data && <section className="panel stack settings-panel settings-space-panel">
       <h3 className="section-title">规划空间</h3>
       {read.isPending && <SettingsLoading label="正在读取规划空间" rows={2} />}

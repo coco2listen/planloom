@@ -1,3 +1,6 @@
+import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -45,6 +48,7 @@ function checkFailure(reason: IntegrationCheckFailureReason, client: Integration
 
 export function IntegrationPanel() {
   const read = useGetIntegrationStatus();
+  const disconnected = useServiceUnavailable();
   const query = useQueryClient();
   const [opened, setOpened] = useState<IntegrationClient[]>([]);
   const [results, setResults] = useState<IntegrationInstallItemVO[]>([]);
@@ -63,16 +67,20 @@ export function IntegrationPanel() {
     },
   });
   const busy = install.isPending || read.isFetching;
+  const writeBlocked = busy || disconnected || read.isError || isUncertainWrite(install.error);
   async function refresh() {
-    const next = await read.refetch();
+    const next = await read.refetch({ cancelRefetch: false });
     if (next.isSuccess) {
       setResults([]);
       install.reset();
     }
   }
 
+  useOnServiceRecovery(() => { if (isUncertainWrite(install.error)) void refresh(); });
+
   return <>
     <h2 className="section-title">AI 集成</h2>
+    <ConnectionReadStatus time={read.dataUpdatedAt} />
     <div className="panel integration-panel" aria-busy={busy}>
       {install.isError && <Notice tone="danger" alert>
         {install.error instanceof ProblemError ? install.error.message : '安装结果待核实。请重新检查实际状态。'}
@@ -91,10 +99,10 @@ export function IntegrationPanel() {
         无法读取客户端安装状态。
         <button type="button" className="integration-link" disabled={busy} onClick={() => void refresh()}>重试</button>
       </Notice>}
-      {data && !read.isError && <>
+      {data && <>
         {data.clients.map(client => <ClientRow key={client.client} data={client}
           checkedAt={data.checkedAt} open={opened.includes(client.client)}
-          busy={busy} outcomes={results.filter(item => item.client === client.client)}
+          busy={writeBlocked} outcomes={results.filter(item => item.client === client.client)}
           toggle={() => setOpened(current => current.includes(client.client)
             ? current.filter(item => item !== client.client) : [...current, client.client])}
           show={() => setOpened(current => [...new Set([...current, client.client])])}
@@ -104,7 +112,7 @@ export function IntegrationPanel() {
           <div className="integration-row">
             <span className="integration-label">安装范围</span>
             <span>两个客户端的 MCP 与 Skill</span>
-            <button type="button" className="button-secondary" disabled={busy}
+            <button type="button" className="button-secondary" disabled={writeBlocked}
               onClick={() => install.mutate({ items: data.clients.flatMap(({ client }) => installItems(client)) })}>安装全部</button>
           </div>
           <p className="integration-footnote">安装到用户级配置，跳过指向其他程序的同名项。也可运行安装包内的「安装 AI 集成.command」。</p>

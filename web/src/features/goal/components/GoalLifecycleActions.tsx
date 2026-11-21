@@ -1,5 +1,7 @@
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -38,12 +40,16 @@ export function GoalLifecycleActions({ goalId, target, allowed }: Props) {
 function LifecycleActionButton({ goalId, target, action, menu }: Omit<Props, 'allowed'> & { action: LifecycleAction | ArchiveAction; menu?: GoalMenuDialog }) {
   const api = useGoalLifecycle(goalId);
   const idempotency = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const [outdated, setOutdated] = useState(false);
   const [error, setError] = useState<unknown>();
+  const recovery = useWriteReadBack(api.currentDetail);
+  const original = useRef<{ version: number; basis: string | undefined }>(undefined);
+  const uncertain = isUncertainWrite(error);
   const archive = action === 'ARCHIVE' || action === 'UNARCHIVE';
   const verb = actionVerb(action);
   const object = target.kind === 'goal' ? '目标' : '里程碑';
@@ -73,18 +79,20 @@ function LifecycleActionButton({ goalId, target, action, menu }: Omit<Props, 'al
   }
 
   async function confirm() {
-    if (!archive && !preview) return;
+    if (disconnected || recovery.required || (!archive && !preview)) return;
     setError(undefined);
     setBusy(true);
-    const version = preview?.version ?? target.version;
-    const basis = preview?.data.previewBasis;
+    const { version, basis } = original.current ?? { version: preview?.version ?? target.version, basis: preview?.data.previewBasis };
     try {
       await api.apply(target, action, version, idempotency.headers({ action, version, basis }).headers, basis);
       setOpen(false);
       menu?.close();
       idempotency.clear();
     } catch (failure) {
+      original.current = isUncertainWrite(failure) ? { version, basis } : undefined;
+      recovery.requireFor(failure);
       if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
+        idempotency.clear();
         setOutdated(true);
         await prepare(true);
       } else {
@@ -99,6 +107,8 @@ function LifecycleActionButton({ goalId, target, action, menu }: Omit<Props, 'al
     if (!next && (busy || refreshing)) return;
     setOpen(next);
     if (next) {
+      original.current = undefined;
+      recovery.clear();
       setOutdated(false);
       setError(undefined);
       void prepare();
@@ -132,7 +142,8 @@ function LifecycleActionButton({ goalId, target, action, menu }: Omit<Props, 'al
         预览已过期。{preview ? '请核对重新生成的预览后再确认。' : '请重新预览。'}
       </div>}
       {refreshing && <p role="status">正在预览…</p>}
-      {error !== undefined && <Feedback error={error} />}
+      {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+      <Feedback error={recovery.error} />
       {archive && <p>{action === 'ARCHIVE' ? '归档后可通过「包含已归档」在目标列表查看。' : '取消归档后可在目标列表按状态查看。'}</p>}
       {!archive && preview && <LifecycleImpactContent data={preview.data} action={action} />}
       <footer className="goal-lifecycle-footer">
@@ -142,7 +153,8 @@ function LifecycleActionButton({ goalId, target, action, menu }: Omit<Props, 'al
         {!archive && error && !preview
           ? <Button type="button" disabled={refreshing} onClick={() => void prepare(true)}>重新预览</Button>
           : <Button type="button" variant={action === 'CANCEL' ? 'destructive' : 'default'}
-            disabled={busy || refreshing || (!archive && !preview)} onClick={() => void confirm()}>确认{verb}</Button>}
+            disabled={disconnected || recovery.required || busy || refreshing || (!archive && !preview)}
+            onClick={() => void confirm()}>{uncertain ? '按原请求重试' : '确认' + verb}</Button>}
       </footer>
     </DialogContent>
   </Dialog>;
