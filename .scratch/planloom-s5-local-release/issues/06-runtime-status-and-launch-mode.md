@@ -29,3 +29,4 @@ Blocked by: 01, 05
 - Verified · 通过独立 LaunchAgent 用同一 Java 25 可执行文件实测，临时对照目录读取成功，当前用户的 `~/Documents` 触发 macOS TCC 提示（`AUTHREQ_PROMPTING`），10 秒内访问未返回。保留系统权限并清理隔离作业。授权后和明确拒绝后的行为未验证。证据 `/tmp/planloom-s5/evidence/06/privacy-launchd.log`、`privacy-tcc.log`。
 - Verified · [Chromium Expect Test](../../../web/tests/runtime-settings.spec.ts) 三项通过。已保存 1440×900 与 1366×768 的全页、画板对照及差异图，加载、失败和读回后横向溢出均为 0。受管进程单独用真实 launchd 核对，视觉测试的直接启动进程状态行对照非受管变体。六次像素比较均在容差内。证据 `/tmp/planloom-s5/evidence/06/playwright`。前端构建及后端 `mvn -DskipTests verify` 通过。
 - 2026-11-21 · 集成决定：移除初始化回归中专门断言旧版本不存在 `/api/settings/runtime` 的观察。06 的 MockMvc/Playwright 正向验收已覆盖正式入口，旧期望在本票交付后失效。
+- 2026-11-21 · 评审修复决定：用 macOS `lockf` 串行化设置、CLI 启停及安装器的操作。进程退出后管道关闭，释放锁；外部文件和 launchd 调用均在数据库事务之外。前端请求按工程规范归属 settings API，并以 Zod 校验写入参数。

@@ -28,3 +28,4 @@ Blocked by: 08
 - Verified · 在生成已读旧设置、刚写完临时文件时，以 JDI 暂停真实进程并提交 PATCH。暂停期间正式文件和旧临时文件仍含备注。恢复后旧临时文件被淘汰，下一次待发布文件、正式文件均无备注，两个请求成功。见[并发快照](../../../web/tests/expected/snapshot-notes-publication.json)。
 - Verified · 隔离实例模拟生成数据读取失败。已失效的旧文件可移除时返回 200 `REMOVED`，通过 macOS `uchg` 阻止移除时返回 200 `RESIDUE` 和真实路径，开关均已关闭。后者同时保留早先的永久删除原因及最早时刻，失效序号继续推进。见[旧文件结果](../../../web/tests/expected/snapshot-notes-failed.json)。
 - Verified · Playwright 键盘切换后读回实际设置，1440×900 与 1366×768 的横向溢出均为 0。丢弃已提交 PATCH 的浏览器响应后，开关与手动生成先锁定，完成 GET 回读后显示已保存的值，可继续操作。见[1440×900](../../../web/tests/expected/snapshot-notes-off-1440.png)、[1366×768](../../../web/tests/expected/snapshot-notes-off-1366.png)和[回读快照](../../../web/tests/expected/snapshot-notes-readback.json)。页面图片是打包服务的浏览器回归基线，与正式画板的全页像素差仍由集成视觉门禁核验。
+- 2026-11-21 · 评审修复决定：提交 API 增加契约的 Zod 约束，与读取和生成的契约描述一起按工程规范校正。共用窗口读取 Service 保留 SQLite 只读边界。

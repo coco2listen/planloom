@@ -33,6 +33,8 @@ public interface SnapshotContentService {
     public Content read(Instant now);
 
     /**
+     * 从当前业务日期向前数六日，统一快照读取和复盘刷新范围。
+     *
      * @param today 快照使用的业务日期
      * @return 窗口最早包含的日期
      */
