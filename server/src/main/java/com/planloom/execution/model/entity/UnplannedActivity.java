@@ -24,6 +24,11 @@ public class UnplannedActivity {
     private Long activityTagId;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long taskId;
+    private Boolean isReview;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Long reviewSequenceId;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Integer reviewRound;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer estimatedProgress;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)

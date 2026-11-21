@@ -390,3 +390,45 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-review-badge {
   margin-inline-end: 0.4rem;
 }
+.day-dialog-form .day-review-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+.day-review-mark input {
+  appearance: none;
+  width: 32px;
+  height: 18px;
+  padding: 1px;
+  border: 1px solid var(--color-muted-foreground);
+  border-radius: var(--radius-full);
+  background: var(--color-muted-foreground);
+  cursor: pointer;
+}
+.day-review-mark input::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-card);
+  transition: transform 150ms ease;
+}
+.day-review-mark input:checked { border-color: var(--color-primary); background: var(--color-primary); }
+.day-review-mark input:checked::before { transform: translateX(14px); }
+.day-review-mark input:disabled { opacity: .55; cursor: default; }
+.day-review-scope { display: grid; gap: 8px; min-width: 0; }
+.day-review-requirements {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--color-foreground-soft);
+  background: var(--color-muted);
+  border-radius: var(--radius-md);
+}
+.day-review-requirements dt { font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--color-muted-foreground); }
+.day-review-requirements dd { margin: 0; font-size: var(--text-sm); line-height: var(--leading-sm); overflow-wrap: anywhere; }
+.day-review-requirements dd + dt { margin-top: 6px; }
+.day-review-due { color: var(--color-foreground-soft); font-size: var(--text-sm); line-height: var(--leading-sm); }

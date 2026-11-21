@@ -25,5 +25,5 @@ Blocked by: 03, 05
 
 - Verified · J2、H3。真实 JAR 先发布失败，返回 `409 SCHEDULING_CONFLICTS_UNRESOLVED` 和祖先暂停原因，恢复后发布成功。正式计划中再暂停祖先后读回同一原因，原计划项保留。新增、调整、删除分别创建第 2、3、4 版，历史读回 `ADDED`、`MOVED`、`REMOVED` 和轮次身份。见 `s3-formal-review-items.json`。S5 可沿正式版本和操作记录联验快照触发。
 - Verified · Playwright 普通行为。浏览器展开学习范围，在有资格警告的正式复习条目上开始计时并补录。真实执行回读为两个有效结束时段、1,680 秒，MCP 没有写操作。两个视口的混合正式计划和草稿均无横向溢出。JDK 25 打包 30/30，Spotless 与 p3c 检查通过。
-- Verified · [设计与 API 对账](../../planloom-clarify/assets/api-coverage/s3-04-formal-review-items.md)。自主裁定：已冻结历史和当日已达标条目保持读回，继续显示的警告仅适用于仍需安排的未冻结复习。洗掉业务警告会丢失待处理信息，因此未达标的有效计划保留警告及执行入口。
+- Verified · [设计与 API 对账](../../planloom-clarify/assets/api-coverage/s3-04-formal-review-items.md)。自主裁定：已冻结历史和当日已达标条目保持读回，继续显示的警告仅适用于仍需安排的未冻结复习。未达到排程资格的有效计划项保留原条目及执行入口。
 - Failed · 严格视觉，自主放行。使用同一隔离规划空间作出含「Redis 持久化」复习与五项任务的草稿和正式计划，再按对应页面导出做正文比对，门槛均为 7,000 像素。正式计划 1440 × 900 差 34,573 像素，1366 × 768 差 32,291 像素。草稿分别差 46,127、45,603 像素。当前差异涉及时间轴、行布局、顶部页面内容与右栏，画板的默认 AI 换版和冲突状态也与此刚生成草稿不同。含视觉验收保留未勾选，后续见[混合计划视觉修复票](../follow-ups/04-mixed-review-formal-visual.md)。

@@ -1,7 +1,7 @@
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { useFormContext } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import * as api from '../api/execution';
@@ -10,10 +10,11 @@ import {
   executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
   updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
-import { useListTasks } from '../../task/api/tasks';
+import { useListTasks, useTaskDetail } from '../../task/api/tasks';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
 import { taskStatuses } from '../../task/types/task';
-import type { DayPlanItemVO, TaskRefVO } from '../../dayplan/types/dayplan';
+import { reviewRefSchema } from '../../dayplan/api/validation';
+import type { DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
@@ -47,6 +48,8 @@ function LinkedTaskField({ task, tags }: { task?: TaskRefVO; tags: ActivityTagVO
     <label>关联任务（选填）
       <select defaultValue={task?.taskId ?? ''} {...register('taskId', {
         onChange: event => {
+          setValue('reviewMarked', '');
+          setValue('reviewSequenceId', '');
           const tag = tasks.find(row => row.taskId === event.target.value)?.activityTag;
           if (tag && tags.some(row => row.activityTagId === tag.activityTagId)) {
             setValue('activityTagId', tag.activityTagId);
@@ -63,6 +66,56 @@ function LinkedTaskField({ task, tags }: { task?: TaskRefVO; tags: ActivityTagVO
   </>;
 }
 
+function reviewOption(sequenceId: string, round: number) {
+  return sequenceId + ':' + round;
+}
+
+function selectedReview(data: DayFields) {
+  if (data.reviewMarked !== 'yes') return undefined;
+  if (!data.reviewSequenceId) throw new Error('请选择复习序列与轮次。');
+  const [reviewSequenceId, round] = data.reviewSequenceId.split(':');
+  return reviewRefSchema.parse({ reviewSequenceId, round: Number(round) });
+}
+
+function showDate(date: string) {
+  const [, month, day] = date.split('-').map(Number);
+  return month + '月' + day + '日';
+}
+
+function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewRoundVO }) {
+  const { control, register, formState } = useFormContext<DayFields>();
+  const taskId = useWatch({ control, name: 'taskId', defaultValue: task?.taskId ?? '' }) ?? '';
+  const marked = useWatch({ control, name: 'reviewMarked', defaultValue: review ? 'yes' : undefined }) === 'yes';
+  const taskQuery = useTaskDetail(taskId, marked && Boolean(taskId));
+  const selected = taskId === task?.taskId && review ? reviewOption(review.reviewSequenceId, review.round) : undefined;
+  const options = (taskQuery.data?.review.sequences ?? []).filter(sequence => sequence.status !== 'VOIDED')
+    .flatMap(sequence => sequence.rounds.filter(round => round.dueDate != null).map(round => ({
+      value: reviewOption(sequence.reviewSequenceId, round.round),
+      label: sequence.baseBusinessDate + ' 开启 · 第 ' + round.round + ' 轮 · ' + showDate(round.dueDate!) + ' 到期',
+    })));
+  return <>
+    <label className="day-review-mark">
+      <input type="checkbox" role="switch" value="yes" defaultChecked={Boolean(review)}
+        disabled={!taskId} {...register('reviewMarked')} /> 标记为复习
+    </label>
+    {!taskId && <p className="muted">关联任务后才能标记为复习。</p>}
+    {marked && taskId && <>
+      <label>复习序列与轮次
+        <select required defaultValue={selected ?? ''} aria-invalid={!!formState.errors.reviewSequenceId}
+          {...register('reviewSequenceId')}>
+          <option value="" disabled>{taskQuery.isPending ? '正在读取复习序列…' : '请选择复习序列与轮次'}</option>
+          {review && selected && !options.some(option => option.value === selected) &&
+            <option value={selected}>第 {review.round} 轮 · {showDate(review.dueDate)} 到期</option>}
+          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      {taskQuery.isError && <p role="alert">{errorMessage(taskQuery.error)}
+        <button type="button" className="day-link" onClick={() => void taskQuery.refetch()}>重新读取复习序列</button></p>}
+      {taskQuery.isSuccess && options.length === 0 && !selected && <p className="muted">当前没有可关联的复习轮次。</p>}
+    </>}
+  </>;
+}
+
 export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayForm {
   return {
     title: '记录计划外活动', submitLabel: '保存',
@@ -70,6 +123,7 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
       <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
       <TagField tags={tags} />
       <LinkedTaskField tags={tags} />
+      <ReviewLinkFields />
       <RangeFields required={false} />
       <DayTextarea label="备注（选填）" name="note" maxLength={executionNoteMax} />
     </>,
@@ -78,6 +132,7 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
       return api.createUnplannedActivity(date, createUnplannedActivitySchema.parse({
         name: data.name?.trim(), activityTagId: data.activityTagId,
         taskId: data.taskId || undefined,
+        review: selectedReview(data),
         ...(data.start || data.end ? { timeRange: readRange(data) } : {}),
         ...(note ? { note } : {}),
       }), idempotencyHeaders(key));
@@ -206,11 +261,18 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={activityNameMax} />
         <TagField tags={tags} value={activity.activityTag.activityTagId} />
         <LinkedTaskField tags={tags} task={activity.task} />
+        <ReviewLinkFields task={activity.task} review={activity.review} />
       </>,
-      submit: (data, key) => api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
-        baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
-        taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
-      }), idempotencyHeaders(key)),
+      submit: (data, key) => {
+        const review = selectedReview(data);
+        const previous = activity.review;
+        const reviewChanged = review?.reviewSequenceId !== previous?.reviewSequenceId || review?.round !== previous?.round;
+        return api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
+          baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
+          taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
+          review: reviewChanged ? review ?? null : undefined,
+        }), idempotencyHeaders(key));
+      },
     });
   }
 
@@ -317,6 +379,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
         {item?.review && <span className="day-badge day-review-badge">复习 · 第 {item.review.round} 轮</span>}
+        {activity?.review && <span>复习 · 第 {activity.review.round} 轮</span>}
         {Boolean(item?.task?.goalPath.length) && <span>{item?.task?.goalPath.join(' · ')}</span>}
         <span className="day-panel-note day-detail-tag"
           data-tone={(activityTag.colorKey ?? activityTag.builtinCode)?.toLowerCase()}>{activityTag.name}</span>
@@ -338,6 +401,16 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <p className="day-panel-note">不改变正式计划；关联任务后投入仍计入计划外实际投入。</p>
       {actions.includes('EDIT') && <button type="button" className="day-link day-detail-action"
         aria-label="编辑活动" disabled={commandsDisabled} onClick={editActivity}>编辑名称、标签与关联任务</button>}
+      {activity.review && <section className="day-review-scope" aria-label="复习范围与完成标准">
+        <h3>复习范围与完成标准</h3>
+        <dl className="day-review-requirements">
+          <dt>锁定范围（原任务「{activity.review.sourceTaskName}」）</dt>
+          <dd>{activity.review.lockedScope || '未填写'}</dd>
+          <dt>完成标准</dt>
+          <dd>{activity.review.completionCriteria || '未填写'}</dd>
+        </dl>
+        <p className="day-review-due">第 {activity.review.round} 轮 · {showDate(activity.review.dueDate)} 到期</p>
+      </section>}
     </section>}
     {item?.review && <ReviewRoundDetails review={item.review} />}
     <section className="day-detail-section" aria-label="执行概况">

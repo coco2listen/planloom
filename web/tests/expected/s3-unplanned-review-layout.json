@@ -1,0 +1,40 @@
+{
+  "savedReviews": [
+    [
+      "回看 JVM 内存模型笔记",
+      "JVM 内存模型",
+      1
+    ],
+    [
+      "追加复习",
+      "JVM 内存模型",
+      1
+    ]
+  ],
+  "controls": {
+    "initiallyDisabled": true,
+    "unlink": {
+      "disabled": true,
+      "checked": false
+    }
+  },
+  "details": [
+    "复习范围与完成标准",
+    "锁定范围（原任务「JVM 内存模型」）",
+    "运行时数据区（堆、栈、方法区）、对象分配与 TLAB、happens-before 规则",
+    "完成标准",
+    "不看笔记画出运行时数据区，并讲清 volatile 的可见性与有序性保证",
+    "",
+    "第 1 轮 · 11月16日 到期"
+  ],
+  "layout": [
+    {
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "width": 1366,
+      "overflow": 0
+    }
+  ]
+}

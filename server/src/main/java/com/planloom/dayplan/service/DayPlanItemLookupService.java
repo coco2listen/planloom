@@ -1,7 +1,10 @@
 package com.planloom.dayplan.service;
 
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.repetition.model.vo.ReviewRoundVO.RoundPlanItemVO;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -54,4 +57,13 @@ public interface DayPlanItemLookupService {
      * @return 任务标识，计划项无任务引用时为 {@code null}
      */
     public Long historicalTaskId(long id);
+
+    /**
+     * 批量读取该日期正式计划中的同轮复习计划项，使用有效计划版本。
+     *
+     * @param date 计划项所属业务日期
+     * @param sequenceIds 待查询的复习序列
+     * @return 按序列及轮次索引的计划项
+     */
+    public Map<ReviewRoundKey, List<RoundPlanItemVO>> reviewRoundItems(LocalDate date, Set<Long> sequenceIds);
 }
