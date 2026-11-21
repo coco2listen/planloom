@@ -163,6 +163,8 @@ public interface AuditService {
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
 
     /**
+     * 清理任务修订并保留无内容删除记录，标明删除时的父任务。
+     *
      * @param operation 删除操作标识
      * @param id 子任务标识
      * @param parentId 删除时所属父任务

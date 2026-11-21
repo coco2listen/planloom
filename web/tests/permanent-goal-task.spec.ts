@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { HistoryPage } from '../src/features/audit/types/history';
 import { expect, type Locator } from '@playwright/test';
 import { test } from './isolated-server';
+import { goalTestSession } from './goal-detail-fixture';
 
 test('永久删除目标解除归属后可删除任务，重放与版本冲突通过 HTTP 返回', async ({ page, service }) => {
   await page.goto(service.url + '/setup');
@@ -26,8 +27,9 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const goalCreateKey = randomUUID();
   const goalInput = { name: '旧目标名称', phases: [
     { clientRef: 'phase', name: '要清除的阶段', exitConditions: [{ content: '私有退出条件' }] },
-  ], milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '要清除的里程碑' }] };
-  const goal = (await ok(send('POST', 'goals', goalInput, mcp, goalCreateKey))).goal.goal;
+  ], milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '要清除的里程碑', expectedDate: '2026-11-21' }] };
+  const creation = (await ok(send('POST', 'goals', goalInput, mcp, goalCreateKey))).goal;
+  const goal = creation.goal;
   const taskCreateKey = randomUUID();
   const taskInput = { name: '删除任务观察', attributions: [{ goalId: goal.goalId }] };
   const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
@@ -43,10 +45,16 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
     body: '清空范围的规则', goalIds: [goal.goalId], dateFrom: '2026-11-19', dateTo: '2026-11-24',
   }, mcp))).rule;
   await ok(send('PATCH', goalPath, { baseVersion: 0, name: '删除目标观察' }, mcp));
+  const proposal = (await ok(send('PATCH', 'milestones/' + creation.milestones[0].milestoneId,
+    { baseVersion: 0, expectedDate: '2026-11-24', aiNote: '拒绝后随目标清理' }, mcp))).pendingChange;
+  await ok(send('POST', 'pending-changes/' + proposal.pendingChangeId + '/reject', { reason: '不调整' }));
   const staleBasis = await preview(goalPath);
   await ok(send('POST', 'decisions', {
     question: '保留旧目标名称的决策', conclusion: '仍保留决策正文', status: 'CONFIRMED',
-    links: [{ targetType: 'GOAL', targetId: goal.goalId }],
+    links: [
+      { targetType: 'GOAL', targetId: goal.goalId },
+      { targetType: 'PHASE', targetId: creation.phases[0].phaseId },
+    ],
   }, mcp));
   const basis = await preview(goalPath);
   const remove = (path: string, version: number, token: string, key = randomUUID()) =>
@@ -83,8 +91,10 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const dbFacts = {
     deletion: rows("select entity_type, owner_entity_type from deletion_record order by entity_type, owner_entity_type"),
     versions: rows("select t.name, t.version, g.name as goal from task t join task_goal_link l on l.task_id = t.id join goal g on g.id = l.goal_id"),
+    periods: rows("select count(*) as count from task_goal_period"),
     deletedRevisions: rows("select count(*) as count from field_revision f join deletion_record d on f.entity_type=d.entity_type and f.entity_id=d.entity_id"),
     decision: rows("select question, (select count(*) from decision_link) as links from decision"),
+    decisionRevisions: rows("select count(*) as count from field_revision f join operation_record o on o.id=f.operation_id where o.operation_type='DELETE_GOAL' and f.entity_type='DECISION' and f.field_name='links'"),
     rule: rows("select status, disabled_reason, (select count(*) from rule_goal) as scopes from rule"),
     audit: rows("select operation_type, count(*) as count from operation_record where operation_type in ('DELETE_GOAL','DELETE_TASK') group by operation_type order by operation_type"),
   };
@@ -105,7 +115,78 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   }, null, 2) + '\n').toMatchSnapshot('permanent-goal-task.json');
 });
 
-test('目标与任务从详情页预览、确认，并在删除后报告快照结果', async ({ page, service }, info) => {
+test('删除矩阵保留作废投入、待确认变更、验收、复习与计划引用', async ({ page, service }) => {
+  const { data, request, mcp, createGoal, createTask, preview, complete } = await goalTestSession(page, service);
+  const created = await createGoal({
+    name: '有业务历史的目标',
+    phases: [{ clientRef: 'phase', name: '进入实践' }],
+    milestones: [{ clientRef: 'milestone', name: '验收实践', conditions: [{ content: '提交结果' }] }],
+  });
+  const goalId = created.goal.goal.goalId;
+  const goalPath = '/goals/' + goalId;
+  const tags = (await data('GET', '/activity-tags')).items;
+  const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  const taskId = await createTask({
+    name: '有业务历史的任务', activityTagId, needsReview: true, attributions: [{ goalId }],
+  });
+  await createTask({ name: '后续任务', dependencies: [{ dependsOnTaskId: taskId }] });
+  const taskPath = '/tasks/' + taskId;
+  const readPreview = (path: string) => data('POST', path + '/deletion-preview');
+  const project = (value: { blockers: {
+    kind: string; count: number; seconds?: number | null; dates: string[];
+    refs: { name: string }[];
+  }[] }) => value.blockers.map(item => [item.kind, item.count, item.seconds ?? null, item.dates,
+    item.refs.map(ref => ref.name)]);
+  const proposed = await data('POST', goalPath + '/phase-switches', {
+    baseVersion: 0, startPhaseIds: [created.goal.phases[0].phaseId], completePhaseIds: [],
+  }, mcp);
+  const pendingBlock = project(await readPreview(goalPath));
+  await data('POST', '/pending-changes/' + proposed.pendingChangeId + '/confirm');
+  const today = '2026-11-19';
+  const tomorrow = '2026-11-20';
+  const template = {
+    baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null, effectiveFromDate: tomorrow,
+    slots: Array.from({ length: 7 }, (_, index) => ({
+      weekday: index + 1, start: '04:00', end: '04:00', activityTagId, fixedOccupied: false,
+    })),
+  };
+  const config = await data('POST', '/schedule/week-template/preview', template);
+  await data('PUT', '/schedule/week-template', { ...template, previewBasis: config.previewBasis });
+  await data('PUT', '/days/' + tomorrow + '/draft', {
+    draftId: null, baseDraftVersion: null, aiSummary: null, items: [],
+    unscheduledTasks: [{ taskId, reason: '等待安排执行' }],
+  }, mcp);
+  await service.setClock('2026-11-19T05:00:00Z');
+  const activity = await data('POST', '/days/' + today + '/unplanned-activities', {
+    name: '已有时段的活动', activityTagId, taskId,
+  });
+  const segment = await data('POST', '/unplanned-activities/' + activity.unplannedActivityId + '/execution-segments', {
+    timeRange: { start: { local: today + 'T12:10' }, end: { local: today + 'T12:20' } },
+  });
+  await data('POST', '/execution-segments/' + segment.segmentId + '/void', { baseVersion: segment.version });
+  const taskCompletion = await preview(taskPath, 0);
+  await complete(taskPath, 0, taskCompletion.previewBasis);
+  const conditionId = created.goal.milestones[0].conditions[0].conditionId;
+  const evidence = await data('PUT', '/outcome-conditions/' + conditionId + '/evidence', {
+    baseVersion: 0, content: '保留曾有的证明', taskId,
+  });
+  await data('POST', '/outcome-conditions/' + conditionId + '/evidence/withdraw', { baseVersion: evidence.version });
+  const goalVersion = (await data('GET', goalPath)).goal.version;
+  const goalCompletion = await preview(goalPath, goalVersion);
+  await complete(goalPath, goalVersion, goalCompletion.previewBasis);
+  async function blockedDeletion(path: string, version: number) {
+    const basis = await readPreview(path);
+    const params = new URLSearchParams({ baseVersion: String(version), previewBasis: basis.previewBasis });
+    const response = await request('DELETE', path + '?' + params);
+    return [project(basis), response.status, response.body.code, project({ blockers: response.body.deletionBlockers })];
+  }
+  const goal = await blockedDeletion(goalPath, goalVersion + 1);
+  const task = await blockedDeletion(taskPath, 1);
+  expect(JSON.stringify({ pendingBlock, goal, task }, null, 2) + '\n')
+    .toMatchSnapshot('permanent-goal-task-blockers.json');
+});
+
+test('目标与任务从详情页预览、确认，并在删除后报告快照结果', async ({ page, service }) => {
   await page.goto(service.url + '/setup');
   await page.getByLabel('位置', { exact: true }).fill(service.workspace);
   await page.getByRole('button', { name: '确认创建' }).click();
@@ -123,8 +204,8 @@ test('目标与任务从详情页预览、确认，并在删除后报告快照�
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport);
       await page.evaluate(() => document.fonts.ready);
-      const body = await dialog.screenshot({ animations: 'disabled' });
-      await info.attach(name + ' ' + viewport.width, { body, contentType: 'image/png' });
+      await expect(dialog).toHaveScreenshot('s5-permanent-goal-task-' + name + '-' + viewport.width + '.png',
+        { animations: 'disabled' });
       const overflow = await dialog.evaluate(element => [
         document.documentElement.scrollWidth - document.documentElement.clientWidth,
         element.scrollWidth - element.clientWidth,
@@ -140,7 +221,7 @@ test('目标与任务从详情页预览、确认，并在删除后报告快照�
   const goalDialog = page.getByRole('dialog', { name: '永久删除目标「待删除目标」？' });
   await goalDialog.getByText('将成为独立任务').waitFor();
   const goalPreview = await goalDialog.ariaSnapshot();
-  await capture(goalDialog, '目标预览');
+  await capture(goalDialog, 'goal-preview');
   await goalDialog.getByRole('button', { name: '永久删除' }).click();
   const goalResult = page.getByRole('status').filter({ hasText: '已永久删除「待删除目标」' });
   await goalResult.waitFor();
@@ -152,13 +233,13 @@ test('目标与任务从详情页预览、确认，并在删除后报告快照�
   const taskDialog = page.getByRole('dialog', { name: '永久删除任务「待删除任务」？' });
   await taskDialog.getByRole('button', { name: '永久删除' }).waitFor();
   const taskPreview = await taskDialog.ariaSnapshot();
-  await capture(taskDialog, '任务预览');
+  await capture(taskDialog, 'task-preview');
   await page.route('**/api/snapshot', route => route.abort());
   await taskDialog.getByRole('button', { name: '永久删除' }).click();
   const taskResult = page.getByRole('dialog', { name: '已永久删除「待删除任务」' });
   await taskResult.waitFor();
   const taskResultText = await taskResult.ariaSnapshot();
-  await capture(taskResult, '任务快照状态未确认');
+  await capture(taskResult, 'task-unconfirmed');
   await taskResult.getByRole('button', { name: '知道了' }).click();
   await page.waitForURL('**/tasks');
   expect(JSON.stringify({ goalPreview, goalResultText, taskPreview, taskResultText, taskReturn: new URL(page.url()).pathname, layout },

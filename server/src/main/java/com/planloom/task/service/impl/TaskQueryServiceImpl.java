@@ -166,7 +166,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .filter(Objects::nonNull).reduce(Long::sum).orElse(null);
         long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
         long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
-        TaskVO view = view(path, today, mcp, !mcp && tasks.hasPendingChange(taskId));
+        TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
         TaskExecutionFacts.HistoryPage recent = executionFacts.page(task, null, RECENT_EXECUTION_DAYS);
         List<RecentExecutionRow> history = recent.rows();
         RecentExecutionRow latest = history.isEmpty() ? null : history.getFirst();

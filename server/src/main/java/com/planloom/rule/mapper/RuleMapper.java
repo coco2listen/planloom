@@ -111,6 +111,8 @@ public interface RuleMapper {
     void insertGoals(@Param("id") long id, @Param("goalIds") List<Long> goalIds);
 
     /**
+     * 按目标查询适用范围受影响的规则。
+     *
      * @param goalId 目标标识
      * @return 引用目标的规则标识
      */

@@ -7,8 +7,9 @@
            OR milestone_id IN (SELECT value FROM json_each(#{milestones}))
         ORDER BY id
     </select>
-    <select id="hasInvestments" resultType="boolean">
+    <select id="hasInvestmentOrCorrection" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM execution_segment_goal WHERE goal_id = #{id})
+            OR EXISTS(SELECT 1 FROM attribution_correction WHERE from_goal_id = #{id} OR to_goal_id = #{id})
     </select>
     <select id="investments" resultType="com.planloom.goal.mapper.GoalDeletionMapper$Investment">
         SELECT s.id, s.business_date, CASE WHEN s.voided_at IS NULL THEN

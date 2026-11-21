@@ -9,6 +9,7 @@ import com.planloom.decision.model.vo.DecisionListVO;
 import com.planloom.decision.model.vo.DecisionVO;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 使用正式决策入口读写规划结论、关联对象和决策依赖。
@@ -65,4 +66,16 @@ public interface DecisionService {
      */
     public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now);
 
+    /**
+     * 在同一操作中解除多个对象的关联，每个决策只记录一次 links 修订。
+     *
+     * @param targets 同时删除的对象
+     * @param operation 本次删除的审计操作
+     * @param now 操作时刻
+     */
+    public void unlinkDeletedTargets(Set<DeletedTarget> targets, long operation, Instant now);
+
+    /** 正在永久删除的决策关联目标。 */
+    public record DeletedTarget(LinkTargetType type, long id) {
+    }
 }

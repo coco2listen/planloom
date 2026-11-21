@@ -37,6 +37,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -160,17 +161,25 @@ public class DecisionServiceImpl implements DecisionService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now) {
-        List<Long> decisions = linkedDecisions(type, id);
+        unlinkDeletedTargets(Set.of(new DeletedTarget(type, id)), operation, now);
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public void unlinkDeletedTargets(Set<DeletedTarget> targets, long operation, Instant now) {
+        List<Long> decisions = targets.stream().flatMap(target -> linkedDecisions(target.type(), target.id()).stream())
+            .distinct().sorted().toList();
         if (decisions.isEmpty()) {
             return;
         }
-        Link target = new Link(type, id);
+        Set<Link> removed = targets.stream().map(target -> new Link(target.type(), target.id()))
+            .collect(Collectors.toUnmodifiableSet());
         Map<Long, List<Link>> all = mapper.links(ids(decisions)).stream().collect(Collectors.groupingBy(
             LinkRow::decisionId, Collectors.mapping(LinkRow::key, Collectors.toList())));
-        mapper.deleteTargetLinks(type, id);
+        targets.forEach(target -> mapper.deleteTargetLinks(target.type(), target.id()));
         for (Decision decision : mapper.selectByIds(decisions)) {
             List<Link> before = all.get(decision.id());
-            List<Link> after = before.stream().filter(link -> !link.equals(target)).toList();
+            List<Link> after = before.stream().filter(link -> !removed.contains(link)).toList();
             long version = decision.version() + 1;
             mapper.update(Wrappers.<Decision>update().eq("id", decision.id())
                 .set("version", version).set("updated_at", now.toEpochMilli()));

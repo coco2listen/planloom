@@ -94,7 +94,6 @@ export interface Phase {
   phaseId: string;
   version: number;
   allowedActions: string[];
-  blockedActions?: { action: string; reason: string }[];
   name: string;
   description: string | null;
   status: keyof typeof phaseStatuses;
@@ -110,7 +109,6 @@ export interface Milestone {
   milestoneId: string;
   version: number;
   allowedActions: string[];
-  blockedActions?: { action: string; reason: string }[];
   name: string;
   description: string | null;
   phaseId: string | null;
