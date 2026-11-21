@@ -6,6 +6,7 @@ import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useGoalDetail } from '../api/goals';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
+import { GoalLifecycleActions } from '../components/GoalLifecycleActions';
 import { GoalPendingChanges } from '../components/GoalPendingChanges';
 import {
   goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type Milestone, type OutcomeCondition, type Phase,
@@ -27,7 +28,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     </main>;
   }
   const { goal, phases, milestones, pendingChanges } = detail.data;
-  const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
+  const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.status === 'PENDING' && item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
   return <main className="page-frame goal-page goal-detail-page">
     <nav aria-label="当前位置" className="goal-breadcrumb">
@@ -35,10 +36,14 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     </nav>
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     <header className="goal-detail-heading">
-      <div className="goal-title-row">
-        <h1 className="page-title">{goal.name}</h1>
-        <GoalStatusBadge status={goal.status}>{goalStatuses[goal.status]}</GoalStatusBadge>
-        {goal.archivedAt && <GoalStatusBadge status="CANCELLED">已归档</GoalStatusBadge>}
+      <div className="goal-lifecycle-heading">
+        <div className="goal-title-row">
+          <h1 className="page-title">{goal.name}</h1>
+          <GoalStatusBadge status={goal.status}>{goalStatuses[goal.status]}</GoalStatusBadge>
+          {goal.archivedAt && <GoalStatusBadge status="CANCELLED">已归档</GoalStatusBadge>}
+        </div>
+        <GoalLifecycleActions goalId={goalId} target={{ kind: 'goal', id: goalId, name: goal.name, version: goal.version }}
+          allowed={goal.allowedActions} />
       </div>
       <div className="goal-detail-meta">
         <span className="goal-priority-pill">优先级 {priorities[goal.priority]}</span>
@@ -85,6 +90,9 @@ const historyActions: Record<string, string> = {
   CREATE_GOAL: '创建目标', UPDATE_GOAL: '更新目标',
   CREATE_PHASE: '新增阶段', UPDATE_PHASE: '更新阶段', UPDATE_PHASE_INFO: '更新阶段',
   CHANGE_GOAL_ROUTE: '变更路线', SWITCH_PHASE: '切换阶段',
+  PAUSE_GOAL: '暂停目标', RESUME_GOAL: '恢复目标', CANCEL_GOAL: '取消目标',
+  ARCHIVE_GOAL: '归档目标', UNARCHIVE_GOAL: '取消归档',
+  PAUSE_MILESTONE: '暂停里程碑', RESUME_MILESTONE: '恢复里程碑', CANCEL_MILESTONE: '取消里程碑',
   CREATE_MILESTONE: '新增里程碑', UPDATE_MILESTONE: '更新里程碑', UPDATE_MILESTONE_INFO: '更新里程碑',
 };
 
@@ -179,6 +187,8 @@ function Milestones({ goalId, phases, milestones, pending }: { goalId: string; p
       {milestone.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
         target={{ kind: 'milestone', id: milestone.milestoneId }} data={milestone}
         title="编辑里程碑" triggerText={`编辑里程碑「${milestone.name}」`} />}
+      <GoalLifecycleActions goalId={goalId} target={{ kind: 'milestone', id: milestone.milestoneId,
+        name: milestone.name, version: milestone.version }} allowed={milestone.allowedActions} />
       {milestone.description && <p>{milestone.description}</p>}
       <Conditions conditions={milestone.conditions} />
       {milestone.evidenceProblem && <p className="goal-overdue">有成果证明已失效</p>}

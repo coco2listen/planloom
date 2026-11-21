@@ -1,0 +1,146 @@
+{
+  "D6": {
+    "responses": [
+      [
+        200,
+        "SUCCESS",
+        "PAUSED"
+      ],
+      [
+        409,
+        "GOAL_STATUS_CONFLICT",
+        null
+      ],
+      [
+        200,
+        "SUCCESS",
+        "ACTIVE"
+      ],
+      [
+        200,
+        "SUCCESS",
+        "APPLIED"
+      ]
+    ],
+    "pendingBlocked": "PENDING",
+    "blockedPhase": "NOT_STARTED",
+    "switchedPhase": "IN_PROGRESS"
+  },
+  "D8": {
+    "responses": [
+      [
+        200,
+        "SUCCESS",
+        "PAUSED"
+      ],
+      [
+        200,
+        "SUCCESS",
+        "NOT_ACHIEVED"
+      ],
+      [
+        200,
+        "SUCCESS",
+        "CANCELLED"
+      ],
+      [
+        409,
+        "PREVIEW_OUTDATED",
+        null
+      ],
+      [
+        200,
+        "SUCCESS",
+        "CANCELLED"
+      ],
+      [
+        200,
+        "SUCCESS",
+        "CANCELLED"
+      ],
+      [
+        200,
+        "SUCCESS",
+        "CANCELLED"
+      ]
+    ],
+    "milestoneInvalidation": [
+      [
+        "评审"
+      ],
+      "INVALIDATED",
+      "里程碑已取消"
+    ],
+    "goalInvalidation": [
+      [
+        "交付"
+      ],
+      "INVALIDATED",
+      "目标已取消"
+    ],
+    "pendingCounts": [
+      1,
+      0
+    ],
+    "archivedCounts": [
+      0,
+      1
+    ],
+    "archived": true,
+    "unarchived": null,
+    "irrecoverable": [
+      [
+        409,
+        "INVALID_STATUS_TRANSITION",
+        null
+      ],
+      [
+        409,
+        "INVALID_STATUS_TRANSITION",
+        null
+      ]
+    ]
+  },
+  "revisions": [
+    [
+      "WEB",
+      "status",
+      "\"PAUSED\""
+    ],
+    [
+      "WEB",
+      "status",
+      "\"ACTIVE\""
+    ],
+    [
+      "WEB",
+      "status",
+      "\"PAUSED\""
+    ],
+    [
+      "WEB",
+      "status",
+      "\"NOT_ACHIEVED\""
+    ],
+    [
+      "WEB",
+      "status",
+      "\"CANCELLED\""
+    ],
+    [
+      "WEB",
+      "status",
+      "\"CANCELLED\""
+    ],
+    [
+      "WEB",
+      "archivedAt",
+      "timestamp"
+    ],
+    [
+      "WEB",
+      "archivedAt",
+      null
+    ]
+  ]
+}

@@ -90,7 +90,7 @@ public class PendingChangeService {
             resolve(current, PendingChangeStatus.SUPERSEDED, null, current.targetId(), operation, now);
         }
         long id = ids.nextId(RESOURCE).longValue();
-        PendingChangePreviewVO stored = references(executor(proposal.type()), prepared.preview(), true);
+        PendingChangePreviewVO stored = store(executor(proposal.type()), prepared.preview());
         PendingChange change = new PendingChange(id, proposal.targetType(), targetId, proposal.type(),
             json.writeValueAsString(payload), json.writeValueAsString(stored),
             json.writeValueAsString(prepared.boundVersions()), proposal.aiNote(), PendingChangeStatus.PENDING,
@@ -98,7 +98,7 @@ public class PendingChangeService {
         mapper.insert(change);
         audit.record(proposal.key(), proposal.operationName(), true, proposal.request(), proposal.scope(),
             HttpStatus.ACCEPTED.value(), RESOURCE, id, operation, now);
-        return view(change, prepared.preview(), false, prepared.blockReason(), true, context(List.of(change)));
+        return view(change, stored, false, prepared.blockReason(), true, context(List.of(change)));
     }
 
     private static boolean matchesNewProposal(PendingChange current, Proposal proposal) {
@@ -226,7 +226,7 @@ public class PendingChangeService {
         }
         audit.record(key, operationName, false, input, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
         PendingChangeBlockReason block = prepared == null ? null : prepared.blockReason();
-        return view(change, references(executor, preview, false), false, block, false, context(List.of(change)));
+        return view(change, preview, false, block, false, context(List.of(change)));
     }
 
     private PendingChange require(long id) {
@@ -261,13 +261,13 @@ public class PendingChangeService {
             boolean inactive = change.changeType() == PendingChangeType.PHASE_SWITCH
                 && !"ACTIVE".equals(current.goalStatus());
             PendingChangeBlockReason block = inactive ? PendingChangeBlockReason.GOAL_NOT_ACTIVE : null;
-            return view(change, references(executor, preview, false), current.stale(), block, mcp, context);
+            return view(change, preview, current.stale(), block, mcp, context);
         }).toList();
     }
 
-    private static <V extends PendingChangePreviewVO> V references(PendingChangeExecutor<?, V> executor,
-        PendingChangePreviewVO preview, boolean store) {
-        return executor.previewReferences(executor.previewType().cast(preview), store);
+    private static <V extends PendingChangePreviewVO> V store(PendingChangeExecutor<?, V> executor,
+        PendingChangePreviewVO preview) {
+        return executor.store(executor.previewType().cast(preview));
     }
 
     private Context context(List<PendingChange> changes) {
@@ -288,7 +288,7 @@ public class PendingChangeService {
         PendingChangePreviewVO original, Instant now) {
         P payload = json.readValue(change.payload(), executor.payloadType());
         try {
-            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now);
+            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now, change.id());
             boolean changed = !original.previewBasis().equals(prepared.preview().previewBasis())
                 || !change.boundVersions().equals(json.writeValueAsString(prepared.boundVersions()));
             return new Assessment(prepared,
@@ -328,7 +328,12 @@ public class PendingChangeService {
             context.operations().get(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
             change.rejectReason(), change.resolvedAt() == null ? null : Instant.ofEpochMilli(change.resolvedAt()),
             resolvedBy, id(target.supersededById()), id(change.supersedesId()), webPath, actions, blocked,
-            preview);
+            display(executor(change.changeType()), preview));
+    }
+
+    private static <P, V extends PendingChangePreviewVO> V display(PendingChangeExecutor<P, V> executor,
+        PendingChangePreviewVO stored) {
+        return executor.display(executor.previewType().cast(stored));
     }
 
     private static String appliedOperation(PendingChangeType type) {

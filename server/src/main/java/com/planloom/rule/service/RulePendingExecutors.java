@@ -61,8 +61,13 @@ public class RulePendingExecutors {
         }
 
         @Override
-        public V previewReferences(V preview, boolean store) {
-            return references.apply(preview, store);
+        public V store(V preview) {
+            return references.apply(preview, true);
+        }
+
+        @Override
+        public V display(V stored) {
+            return references.apply(stored, false);
         }
     }
 

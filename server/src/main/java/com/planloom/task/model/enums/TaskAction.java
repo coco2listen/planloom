@@ -38,5 +38,21 @@ public enum TaskAction {
     DELETE,
 
     /** 更正历史归属。 */
-    CORRECT_ATTRIBUTION
+    CORRECT_ATTRIBUTION;
+
+    /**
+     * 按未归档任务的当前状态决定普通动作的目标状态。
+     *
+     * @param status 当前状态
+     * @return 合法的目标状态，否则为空
+     */
+    public TaskStatus transitionFrom(TaskStatus status) {
+        return switch (this) {
+            case PAUSE -> status == TaskStatus.TODO ? TaskStatus.PAUSED : null;
+            case RESUME -> status == TaskStatus.PAUSED ? TaskStatus.TODO : null;
+            case CANCEL -> status == TaskStatus.TODO || status == TaskStatus.PAUSED ? TaskStatus.CANCELLED : null;
+            case RESTORE -> status == TaskStatus.CANCELLED ? TaskStatus.TODO : null;
+            default -> null;
+        };
+    }
 }

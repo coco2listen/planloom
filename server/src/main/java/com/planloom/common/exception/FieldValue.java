@@ -1,6 +1,7 @@
 package com.planloom.common.exception;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.planloom.common.model.enums.TimeRange;
 import java.time.LocalDate;
@@ -31,6 +32,8 @@ public final class FieldValue {
     private TimeRange timeRange;
     private PreviewRefVO reference;
     private List<SlotValue> slots;
+    private List<DependencyValue> dependencies;
+    private List<PreviewRefVO> references;
     private RouteValue route;
 
     public static FieldValue text(String text) {
@@ -81,10 +84,31 @@ public final class FieldValue {
         return value;
     }
 
+    public static FieldValue dependencies(List<DependencyValue> dependencies) {
+        FieldValue value = new FieldValue(FieldValueType.DEPENDENCY_LIST);
+        value.dependencies = dependencies;
+        return value;
+    }
+
+    public static FieldValue references(List<PreviewRefVO> references) {
+        FieldValue value = new FieldValue(FieldValueType.REFERENCE_LIST);
+        value.references = references;
+        return value;
+    }
+
     public static FieldValue route(RouteValue route) {
         FieldValue value = new FieldValue(FieldValueType.ROUTE);
         value.route = route;
         return value;
+    }
+
+    /**
+     * 版本冲突中的依赖及记录的原因。
+     *
+     * @author silas
+     * @since 2026-11-20
+     */
+    public record DependencyValue(PreviewRefVO task, @JsonInclude(JsonInclude.Include.ALWAYS) String unmetReason) {
     }
 
     public record RouteValue(List<PreviewRefVO> phases, List<RoutePrecedenceValue> precedences) {

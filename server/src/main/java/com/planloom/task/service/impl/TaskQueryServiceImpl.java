@@ -1,5 +1,22 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.task.mapper.TaskMapper.DependencyRow;
+import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
+import com.planloom.task.model.enums.SchedulabilityStatus;
+import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.vo.TaskBlockedActionVO;
+import com.planloom.task.model.vo.TaskBlockedActionVO.Reason;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
+import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
+import com.planloom.task.model.vo.TaskDetailVO.SubtaskVO;
+import com.planloom.task.model.vo.TaskDetailVO.SubtaskCountsVO;
+import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskAttributionVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskInvestmentVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskReviewVO;
+import com.planloom.task.model.vo.TaskDetailVO.TaskStartedVO;
+import com.planloom.task.model.vo.TaskDetailVO.UnmetReasonVO;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.PreviewRefVO;
@@ -21,6 +38,7 @@ import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
+import com.planloom.task.mapper.TaskMapper.LifecycleTaskRow;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
@@ -77,22 +95,126 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     @Override
     public TaskVO view(long taskId, LocalDate today, boolean mcp) {
-        Task task = tasks.selectById(taskId);
-        if (task == null) {
-            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
-        }
-        Task parent = task.parentId() == null ? null : tasks.selectById(task.parentId());
-        Task root = parent;
-        while (root != null && root.parentId() != null) {
-            root = tasks.selectById(root.parentId());
-        }
+        return view(requirePath(taskId), today, mcp);
+    }
+
+    private TaskVO view(List<Task> path, LocalDate today, boolean mcp) {
+        Task task = path.getFirst();
+        long taskId = task.id();
+        Task parent = path.size() > 1 ? path.get(1) : null;
+        Task root = parent == null ? null : path.getLast();
         ActivityTagRefVO tag = task.activityTagId() == null ? null : schedule.tagRef(task.activityTagId().toString());
         return new TaskVO(Long.toString(taskId), task.version(), task.name(), tag, task.description(),
             task.priority(), task.dueDate(), task.estimatedMinutes(), task.completionCriteria(),
             task.executionScope(), task.materials(), task.steps(), task.needsReview(), task.status(),
             instant(task.archivedAt()), instant(task.completedAt()), task.completedBusinessDate(),
             instant(tasks.statusChangedAt(taskId)), taskRef(parent), taskRef(root), dueHint(task, today),
-            lockedFields(task.status()), actions(task, mcp), List.of());
+            TaskField.lockedAt(task.status()), actions(task, mcp), blockedActions(taskId, mcp));
+    }
+
+    @Override
+    public TaskDetailVO detail(long taskId, boolean mcp) {
+        LocalDate today = businessDays.today();
+        List<Task> path = requirePath(taskId);
+        Task task = path.getFirst();
+        SchedulingFacts scheduling = scheduling(path);
+        List<Task> subtree = tasks.subtree(taskId);
+        Map<Long, DetailExecutionRow> execution = tasks.detailExecution(taskId).stream()
+            .collect(Collectors.toMap(DetailExecutionRow::taskId, Function.identity()));
+        List<SubtaskVO> subtasks = subtree.stream().filter(row -> Objects.equals(row.parentId(), taskId))
+            .map(row -> new SubtaskVO(taskRef(row), row.status(), actualSeconds(execution.get(row.id())))).toList();
+        DetailExecutionRow own = execution.get(taskId);
+        LocalDate first = execution.values().stream().map(DetailExecutionRow::firstExecutedDate)
+            .min(LocalDate::compareTo).orElse(null);
+        Long subtreeMillis = execution.values().stream().map(DetailExecutionRow::durationMillis)
+            .filter(Objects::nonNull).reduce(Long::sum).orElse(null);
+        long done = subtasks.stream().filter(child -> child.status() == TaskStatus.COMPLETED).count();
+        long total = subtasks.stream().filter(child -> child.status() != TaskStatus.CANCELLED).count();
+        TaskVO view = view(path, today, mcp);
+        return new TaskDetailVO(view, new TaskStartedVO(first != null, first), subtasks,
+            new SubtaskCountsVO(done, total),
+            scheduling.predecessors(), scheduling.successors(), scheduling.attributions(), path.size() > 1,
+            scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
+                subtreeMillis == null ? null : Duration.ofMillis(subtreeMillis).toSeconds()),
+            new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED, List.of()),
+            List.of(), 0, null, List.of(), List.of());
+    }
+
+    @Override
+    public SchedulingFacts scheduling(long taskId) {
+        return scheduling(requirePath(taskId));
+    }
+
+    private SchedulingFacts scheduling(List<Task> path) {
+        Task task = path.getFirst();
+        boolean blockedAncestor = path.stream().skip(1)
+            .anyMatch(row -> row.status() == TaskStatus.PAUSED || row.status() == TaskStatus.CANCELLED);
+        HierarchyRow hierarchy = new HierarchyRow(task.id(), path.getLast().id(), blockedAncestor);
+        List<TaskGoalLink> attributions = links.selectList(Wrappers.<TaskGoalLink>query()
+            .eq("task_id", hierarchy.rootId()).orderByAsc("id"));
+        References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
+            ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
+        SchedulabilityVO schedulability = switch (task.status()) {
+            case COMPLETED -> new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING,
+                List.of(NotSchedulableReason.TASK_COMPLETED));
+            case CANCELLED -> new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING,
+                List.of(NotSchedulableReason.TASK_CANCELLED));
+            case PAUSED -> new SchedulabilityVO(SchedulabilityStatus.NOT_SCHEDULABLE,
+                List.of(NotSchedulableReason.TASK_PAUSED));
+            case TODO -> {
+                List<NotSchedulableReason> blockers = reasons(task, hierarchy, attributions, refs);
+                yield new SchedulabilityVO(blockers.isEmpty() ? SchedulabilityStatus.SCHEDULABLE
+                    : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
+            }
+        };
+        List<DependencyRow> related = tasks.related(task.id());
+        return new SchedulingFacts(schedulability,
+            attributions.stream().map(link -> detailAttribution(link, refs)).toList(),
+            related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList(),
+            related.stream().filter(row -> !row.predecessor())
+                .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
+    }
+
+    private List<Task> requirePath(long taskId) {
+        List<Task> path = tasks.ancestors(taskId);
+        if (path.isEmpty()) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        return path;
+    }
+
+    private static Long actualSeconds(DetailExecutionRow row) {
+        return row == null || row.durationMillis() == null ? null : Duration.ofMillis(row.durationMillis()).toSeconds();
+    }
+
+    private static PredecessorVO predecessor(DependencyRow row) {
+        boolean satisfied = row.status() == TaskStatus.COMPLETED;
+        UnmetReasonVO unmetReason = satisfied || row.unmetReason() == null ? null
+            : new UnmetReasonVO(row.unmetReason(), instant(row.unmetReasonAt()));
+        return new PredecessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status(), satisfied,
+            row.status() == TaskStatus.CANCELLED, unmetReason);
+    }
+
+    private static TaskAttributionVO detailAttribution(TaskGoalLink link, References refs) {
+        TaskListAttributionVO path = attribution(link, refs);
+        return new TaskAttributionVO(path.goal(), refs.goals().get(link.goalId()).status(),
+            path.phase(), link.phaseId() == null ? null : refs.phases().get(link.phaseId()).status(),
+            path.milestone(), link.milestoneId() == null ? null : refs.milestones().get(link.milestoneId()).status(),
+            isActivePath(link, refs));
+    }
+
+    private List<TaskBlockedActionVO> blockedActions(long taskId, boolean mcp) {
+        if (mcp) {
+            return List.of();
+        }
+        List<TaskBlockedActionVO> blockers = new ArrayList<>();
+        if (tasks.hasBusinessHistory(taskId)) {
+            blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_BUSINESS_HISTORY));
+        }
+        if (tasks.hasPendingChange(taskId)) {
+            blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_PENDING_CHANGE));
+        }
+        return blockers;
     }
 
     @Override
@@ -206,12 +328,32 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     private static boolean isActivePath(TaskGoalLink link, References refs) {
+        return attributionPath(link, refs).active();
+    }
+
+    private static AttributionPath attributionPath(TaskGoalLink link, References refs) {
         MilestoneRow milestone = link.milestoneId() == null ? null : refs.milestones().get(link.milestoneId());
         Long phaseId = link.phaseId() != null ? link.phaseId() : milestone == null ? null : milestone.phaseId();
-        return refs.goals().get(link.goalId()).status() == Goal.Status.ACTIVE
-            && (phaseId == null || refs.phases().get(phaseId).status() == Phase.Status.IN_PROGRESS)
-            && (milestone == null || milestone.status() == Milestone.Status.NOT_ACHIEVED
-                || milestone.status() == Milestone.Status.ACHIEVED);
+        return new AttributionPath(link.goalId(), refs.goals().get(link.goalId()).status(),
+            phaseId, phaseId == null ? null : refs.phases().get(phaseId).status(),
+            link.milestoneId(), milestone == null ? null : milestone.status());
+    }
+
+    @Override
+    public List<LifecycleTaskFacts> lifecycleFacts(long goalId, Long milestoneId) {
+        var related = tasks.lifecycleTasks(goalId, milestoneId);
+        if (related.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> roots = related.stream().map(LifecycleTaskRow::rootId).collect(Collectors.toSet());
+        List<TaskGoalLink> relevant = links.selectList(Wrappers.<TaskGoalLink>query().in("task_id", roots)
+            .orderByAsc("goal_id"));
+        References refs = goalReferences.references(ids(relevant, TaskGoalLink::goalId),
+            ids(relevant, TaskGoalLink::phaseId), ids(relevant, TaskGoalLink::milestoneId));
+        Map<Long, List<AttributionPath>> byRoot = relevant.stream().collect(Collectors.groupingBy(TaskGoalLink::taskId,
+            Collectors.mapping(link -> attributionPath(link, refs), Collectors.toList())));
+        return related.stream().map(task -> new LifecycleTaskFacts(ref(RefTargetType.TASK, task.taskId(), task.name()),
+            task.blockedAncestor(), byRoot.get(task.rootId()))).toList();
     }
 
     private static TaskListAttributionVO attribution(TaskGoalLink link, References refs) {
@@ -275,16 +417,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             combined = combined == null ? second.durationMillis() : combined + second.durationMillis();
         }
         return new Actual(combined, Math.max(first.lastExecutedAt(), second.lastExecutedAt()));
-    }
-
-    private static List<TaskField> lockedFields(TaskStatus status) {
-        return switch (status) {
-            case TODO, PAUSED -> List.of();
-            case CANCELLED -> List.of(TaskField.COMPLETION_CRITERIA, TaskField.EXECUTION_SCOPE,
-                TaskField.MATERIALS, TaskField.STEPS);
-            case COMPLETED -> List.of(TaskField.COMPLETION_CRITERIA, TaskField.EXECUTION_SCOPE,
-                TaskField.MATERIALS, TaskField.STEPS, TaskField.NEEDS_REVIEW);
-        };
     }
 
     private static List<TaskAction> actions(Task task, boolean mcp) {

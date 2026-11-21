@@ -367,6 +367,54 @@ class GoalTransactionTest {
                 """);
     }
 
+    @Test
+    void cancellingGoalRollsBackStatusRevisionAndPendingInvalidationTogether() throws Exception {
+        String goalId = goalForPending("cancel-atomic-create");
+        String path = GOALS + "/" + goalId;
+        MvcResult proposal =
+            send(write(post(path + "/route-changes"), "cancel-atomic-propose", routeForPending("新阶段")));
+        String id = data(proposal).path("pendingChangeId").asString();
+        MvcResult preview = send(webPost(path + "/cancel/preview", "cancel-atomic-preview")
+            .contentType(MediaType.APPLICATION_JSON).content("{\"baseVersion\":0}"));
+        String body = """
+            {"baseVersion":0,"previewBasis":"%s"}
+            """.formatted(data(preview).path("previewBasis").asString());
+        int before = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
+        sqlite("""
+            CREATE TRIGGER abort_cancel_invalidation BEFORE UPDATE ON pending_change
+            WHEN NEW.status = 'INVALIDATED' AND OLD.id = %s
+            BEGIN SELECT RAISE(ABORT, 'TEST_CANCEL_INVALIDATION_FAILURE'); END
+            """.formatted(id));
+        MvcResult failed;
+        try {
+            failed = send(webPost(path + "/cancel", "cancel-atomic-write")
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+        } finally {
+            sqlite("DROP TRIGGER abort_cancel_invalidation");
+        }
+        JsonNode unchanged = data(send(get(path)));
+        int rolledBack = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
+        MvcResult success = send(webPost(path + "/cancel", "cancel-atomic-write")
+            .contentType(MediaType.APPLICATION_JSON).content(body));
+        JsonNode applied = data(send(get(path)));
+        JsonNode invalid = data(send(get("/api/pending-changes/" + id)));
+        int after = data(send(get("/api/app-shell"))).path("pendingGoalChangeCount").asInt();
+
+        assertThat(String.join("\n", "故障 " + failed.getResponse().getStatus() + " " + code(failed),
+            "回滚 " + unchanged.path("goal").path("status").asString() + "/"
+                + unchanged.path("goal").path("version").asInt()
+                + "，提议 " + unchanged.path("pendingChanges").path(0).path("status").asString() + "，计数未变 "
+                + (before == rolledBack),
+            "原键重试 " + success.getResponse().getStatus() + "，目标 " + applied.path("goal").path("status").asString()
+                + "，提议 " + invalid.path("status").asString() + "，计数减少 " + (before - after))
+            + "\n")
+            .isEqualTo("""
+                故障 500 INTERNAL_ERROR
+                回滚 ACTIVE/0，提议 PENDING，计数未变 true
+                原键重试 200，目标 CANCELLED，提议 INVALIDATED，计数减少 1
+                """);
+    }
+
     private String goalForPending(String key) throws Exception {
         return data(send(create(key, "{\"name\":\"待确认变更事务\"}"))).path("goal").path("goal").path("goalId").asString();
     }

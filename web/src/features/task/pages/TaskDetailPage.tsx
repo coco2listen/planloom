@@ -1,21 +1,270 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, Flag } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
-import { useListTasks } from '../api/tasks';
+import { StickySidebar } from '../../../components/common/StickySidebar';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
+import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { goalStatuses, milestoneStatuses, phaseStatuses, priorities } from '../../goal/types/goal';
+import { investment } from '../../goal/pages/goal-display';
+import { tagColor } from '../../schedule/components/schedulePresentation';
+import { transitionTask, useTaskDetail } from '../api/tasks';
+import { TaskEditDialog } from '../components/TaskEditDialog';
+import {
+  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskStatus, type TaskTransition,
+} from '../types/task';
 import { readTaskListView } from './task-list-state';
+import './task-list.css';
+import './task-detail.css';
 
-const allTasks = { status: 'all', includeArchived: true } as const;
+const reasons = {
+  HAS_BUSINESS_HISTORY: '存在应保留的业务历史或关联引用',
+  HAS_PENDING_CHANGE: '存在待确认变更',
+} as const;
+
+function isTransition(action: string): action is TaskTransition {
+  return Object.hasOwn(taskTransitionLabels, action);
+}
 
 export function TaskDetailPage({ taskId }: { taskId: string }) {
-  const view = readTaskListView();
-  const selection = useListTasks(view?.search ?? allTasks);
-  const selected = selection.data?.items.find(task => task.taskId === taskId);
-  const all = useListTasks(allTasks, !selected && selection.isSuccess);
-  const task = selected ?? all.data?.items.find(item => item.taskId === taskId);
+  const list = readTaskListView();
+  const detail = useTaskDetail(taskId);
+  const cache = useQueryClient();
 
-  return <main className="page-frame">
-    <nav aria-label="当前位置"><Link to="/tasks" search={view?.search ?? {}}>任务</Link></nav>
-    {task ? <h1 className="page-title">{task.name}</h1>
-      : selection.error || all.error ? <Feedback error={selection.error ?? all.error} />
-        : <p className="muted">{all.isSuccess ? '找不到任务' : '加载中…'}</p>}
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [taskId]);
+
+  async function refresh() {
+    await cache.invalidateQueries({ queryKey: ['tasks'] });
+  }
+
+  return <main className="page-frame task-detail-page">
+    <nav className="task-breadcrumb" aria-label="当前位置">
+      <Link to="/tasks" search={list?.search ?? {}} resetScroll={false}>任务</Link>
+      {detail.data?.task.parent && <>
+        <span aria-hidden="true">/</span>
+        <TaskLink task={detail.data.task.parent} />
+      </>}
+      {detail.data && <><span aria-hidden="true">/</span><span>{detail.data.task.name}</span></>}
+    </nav>
+    {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
+    {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh} />
+      : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;
+}
+
+function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promise<unknown> }) {
+  const { task, started } = data;
+  const [message, setMessage] = useState<unknown>();
+  const [submitting, setSubmitting] = useState<TaskTransition>();
+  const active = useRef(false);
+  const actionKey = useIdempotencyKey();
+
+  async function transition(action: TaskTransition) {
+    if (active.current) return;
+    active.current = true;
+    setSubmitting(action);
+    setMessage(undefined);
+    try {
+      const payload = { action, baseVersion: task.version };
+      await transitionTask(task.taskId, action, task.version, actionKey.headers(payload).headers);
+      actionKey.clear();
+    } catch (error) {
+      setMessage(error);
+    } finally {
+      await refresh();
+      active.current = false;
+      setSubmitting(undefined);
+    }
+  }
+
+  return <>
+    <header className="task-detail-head">
+      <div className="task-detail-title">
+        <h1 className="page-title">{task.name}</h1>
+        <StatusBadge status={task.status} strong />
+        {task.archivedAt && <span className="task-badge task-archived">已归档</span>}
+      </div>
+      <div className="task-detail-actions" aria-label="任务操作">
+        {task.allowedActions.filter(isTransition).map(action =>
+          <button type="button" className="button task-detail-action" key={action} disabled={submitting !== undefined}
+            data-danger={action === 'CANCEL' || undefined} onClick={() => void transition(action)}>
+            {submitting === action ? '提交中…' : taskTransitionLabels[action]}
+          </button>)}
+        {task.blockedActions.length > 0 && <Popover>
+          <PopoverTrigger asChild><button type="button" className="button task-detail-more" aria-label="更多操作">
+            <Ellipsis size={16} aria-hidden="true" />
+          </button></PopoverTrigger>
+          <PopoverContent className="task-action-blockers" align="end">
+            {task.blockedActions.some(item => item.action === 'DELETE') &&
+              <div>
+                <button type="button" className="button" disabled aria-describedby="task-delete-reason">永久删除</button>
+                <ul id="task-delete-reason">{task.blockedActions.filter(item => item.action === 'DELETE')
+                  .map(item => <li key={item.reason}>{reasons[item.reason]}</li>)}</ul>
+              </div>}
+          </PopoverContent>
+        </Popover>}
+      </div>
+      <div className="task-detail-meta">
+        {task.activityTag && <span className="task-tag" style={{ background: tagColor(task.activityTag) }}>
+          <span aria-hidden="true" style={{ background: tagColor(task.activityTag, true) }} />{task.activityTag.name}
+        </span>}
+        <span className="task-badge task-detail-priority" data-priority={task.priority}>优先级 {priorities[task.priority]}</span>
+        <span><CalendarDays size={15} aria-hidden="true" />期限 {task.dueDate ?? '未设置'}</span>
+        <span className="muted">{started.started ? `已开始 · 首次执行 ${shortDate(started.firstExecutedDate)}` : '未开始'}</span>
+      </div>
+    </header>
+    {message != null && <Feedback error={message} />}
+    <div className="task-detail-grid">
+      <div className="task-detail-main">
+        {task.status === 'PAUSED' && <p className="task-detail-state">任务已暂停。本任务及其子任务不参与排程，已有计划项与执行记录保留。</p>}
+        {task.status === 'CANCELLED' && <p className="task-detail-state">任务已取消。依赖本任务的后续任务将显示「依赖已取消」。</p>}
+        <section className="panel task-detail-section">
+          <div className="task-section-heading">
+            <h2>完成标准与执行详情</h2>
+            <div><small className="muted">{task.lockedFields.includes('COMPLETION_CRITERIA') ? '已锁定' : '确认完成后锁定'}</small>
+              <TaskEditDialog task={task} section="execution" refresh={refresh} />
+            </div>
+          </div>
+          <dl className="task-detail-facts">
+            <Fact label="完成标准" value={task.completionCriteria} />
+            <Fact label="范围" value={task.executionScope} />
+          </dl>
+          <details className="task-detail-collapse">
+            <summary>资料与执行步骤 <ChevronDown size={14} aria-hidden="true" /></summary>
+            <dl className="task-detail-facts">
+              <Fact label="资料与出处" value={task.materials} />
+              <Fact label="步骤" value={task.steps} />
+            </dl>
+          </details>
+        </section>
+        <TaskRelations data={data} />
+        <section className="panel task-detail-section">
+          <div className="task-section-heading">
+            <h2>执行历史 <small className="muted">{data.executionDayCount ? `${data.executionDayCount} 天` : '没有执行记录'}</small></h2>
+            <small className="muted">执行状态与反馈在日计划中修改</small>
+          </div>
+          {!data.executionDayCount && <div className="task-detail-empty"><p>还没有执行记录</p>
+            <small className="muted">安排进日计划或记录计划外活动后，这里按日期显示执行时段、耗时与反馈。</small></div>}
+        </section>
+      </div>
+      <StickySidebar className="task-detail-sidebar" label="投入、目标归属及任务属性">
+        <section className="panel task-detail-section">
+          <h2>投入</h2>
+          <dl className="task-detail-investment">
+            <Fact label="预计耗时" value={data.investment.estimatedMinutes === null ? null : investment(data.investment.estimatedMinutes * 60)} />
+            <Fact label={data.subtasks.length ? '本身累计' : '累计耗时'} value={investment(data.investment.ownActualSeconds ?? 0)} />
+            {data.subtasks.length > 0 && <Fact label="含子任务累计" value={investment(data.investment.includingSubtasksSeconds ?? 0)} />}
+          </dl>
+        </section>
+        <TaskAttributions data={data} />
+        <section className="panel task-detail-section">
+          <h2>复习</h2>
+          <dl className="task-detail-facts"><Fact label="需要复习" value={(data.review.needsReview ? '是' : '否')
+            + (data.review.locked ? '（已锁定）' : '')} /></dl>
+          {!data.review.locked && <small className="muted">设为「是」后，确认任务完成时开启复习序列。</small>}
+        </section>
+        <details className="panel task-detail-section task-detail-collapse">
+          <summary>任务属性与编辑 <ChevronDown size={14} aria-hidden="true" /></summary>
+          <TaskEditDialog task={task} section="attributes" refresh={refresh} />
+          <dl className="task-detail-facts">
+            <Fact label="名称" value={task.name} />
+            <Fact label="类型" value={task.activityTag?.name} />
+            <Fact label="说明" value={task.description} />
+            <Fact label="优先级" value={priorities[task.priority]} />
+            <Fact label="期限" value={task.dueDate} />
+          </dl>
+        </details>
+      </StickySidebar>
+    </div>
+  </>;
+}
+
+function shortDate(value: string | null) {
+  if (!value) return '';
+  const [, month, day] = value.split('-');
+  return `${Number(month)}月${Number(day)}日`;
+}
+
+function TaskAttributions({ data }: { data: TaskDetail }) {
+  const { attributions, inheritedFromRoot, schedulability } = data;
+  const schedulable = schedulability.result === 'SCHEDULABLE';
+  const paths = attributions.filter(item => item.pathValid).length;
+  return <section className="panel task-detail-section">
+    <h2>目标归属 {inheritedFromRoot && <small className="muted">继承根任务</small>}</h2>
+    {attributions.length === 0 && <p>独立任务：不归属任何目标</p>}
+    {attributions.length > 0 && <ul className="task-attribution-list">{attributions.map(item => <li key={item.goal.id}>
+      <Flag size={16} aria-hidden="true" />
+      <div><Link to="/goals/$goalId" params={{ goalId: item.goal.id }}>{item.goal.name}</Link>
+        <small className="muted">
+          {item.phase && `阶段：${item.phase.name}（${phaseStatuses[item.phaseStatus!]}）`}
+          {item.phase && item.milestone && ' · '}
+          {item.milestone && `里程碑：${item.milestone.name}（${milestoneStatuses[item.milestoneStatus!]}）`}
+          {!item.phase && !item.milestone && '未指定阶段或里程碑'}
+        </small>
+      </div>
+      <span className={'task-badge ' + (item.pathValid ? 'task-status-todo' : 'task-status-cancelled')}>
+        {goalStatuses[item.goalStatus]}
+      </span>
+    </li>)}</ul>}
+    <p className={'task-scheduling ' + (schedulable ? 'task-scheduling-valid' : 'task-detail-state')}>
+      {schedulable && <CircleCheck size={15} aria-hidden="true" />}
+      {schedulable ? (attributions.length ? `可排程：任务为待办，${paths} 条归属路径有效` : '可排程：独立任务，任务为待办')
+        : schedulability.result === 'REVIEW_SCHEDULABLE' ? '复习可排程'
+          : `${schedulability.result === 'NOT_PARTICIPATING' ? '不参与排程' : '不可排程'}：${schedulability.reasons.map(reason => notSchedulableReasons[reason]).join('、')}`}
+    </p>
+    {attributions.length > 0 && <small className="muted">历史投入按执行时段发生时的归属统计</small>}
+  </section>;
+}
+
+function TaskRelations({ data }: { data: TaskDetail }) {
+  const cancelled = data.predecessors.filter(row => row.cancelled);
+  return <section className="panel task-detail-section">
+    <div className="task-section-heading"><h2>子任务与依赖</h2><small className="muted">在 Goal Planning 维护关系</small></div>
+    <RelationGroup label="子任务" empty="没有子任务"
+      count={data.subtasks.length > 0 && `已完成 ${data.subtaskCounts.done} / 共 ${data.subtaskCounts.total}`}>
+      {data.subtasks.map(row => <RelationRow row={row} key={row.task.id}
+        summary={row.ownActualSeconds === null ? '未记录耗时' : investment(row.ownActualSeconds)} />)}
+    </RelationGroup>
+    <RelationGroup label="前置任务" empty="没有前置任务">
+      {data.predecessors.map(row => <RelationRow row={row} key={row.task.id}
+        summary={row.satisfied ? '依赖已满足' : row.cancelled ? '依赖已取消' : '依赖不满足'} reason={row.unmetReason?.text} />)}
+    </RelationGroup>
+    {cancelled.length > 0 && <p className="task-detail-state">依赖不满足：前置任务「{cancelled.map(row => row.task.name).join('、')}」已取消。</p>}
+    <RelationGroup label="后续任务" empty="没有后续任务">
+      {data.successors.map(row => <RelationRow row={row} key={row.task.id}
+        summary={data.task.status === 'COMPLETED' ? '本任务已完成' : '等待本任务完成'} />)}
+    </RelationGroup>
+  </section>;
+}
+
+function StatusBadge({ status, strong = false }: { status: TaskStatus; strong?: boolean }) {
+  return <span className={'task-badge task-status-' + status.toLowerCase()} data-strong={strong || undefined}>{taskStatuses[status]}</span>;
+}
+
+function TaskLink({ task }: { task: { id: string; name: string } }) {
+  return <Link to="/tasks/$taskId" params={{ taskId: task.id }}>{task.name}</Link>;
+}
+
+function RelationGroup({ label, count, empty, children }: { label: string; count?: ReactNode; empty: string; children: ReactNode[] }) {
+  return <section className="task-relation-group">
+    <h3>{label}{count && <small className="muted">{count}</small>}</h3>
+    {children.length ? <ul>{children}</ul> : <p className="muted">{empty}</p>}
+  </section>;
+}
+
+function RelationRow({ row, summary, reason }: {
+  row: { task: { id: string; name: string }; status: TaskStatus }; summary: string; reason?: string;
+}) {
+  return <li>
+    <Link to="/tasks/$taskId" params={{ taskId: row.task.id }}>
+      <StatusBadge status={row.status} /><span>{row.task.name}</span>
+      <span className="muted">{summary}</span><ChevronRight size={15} aria-hidden="true" />
+      {reason && <small className="muted">{reason}</small>}
+    </Link>
+  </li>;
+}
+
+function Fact({ label, value }: { label: string; value: ReactNode }) {
+  return <div><dt>{label}</dt><dd>{value ?? <span className="muted">未填写</span>}</dd></div>;
 }
