@@ -104,6 +104,10 @@
         "owner_entity_type": null
       },
       {
+        "entity_type": "PENDING_CHANGE",
+        "owner_entity_type": null
+      },
+      {
         "entity_type": "PHASE",
         "owner_entity_type": "GOAL"
       },
@@ -121,6 +125,11 @@
         "name": "共享任务",
         "version": 1,
         "goal": "保留目标"
+      }
+    ],
+    "periods": [
+      {
+        "count": 1
       }
     ],
     "deletedRevisions": [
