@@ -141,8 +141,11 @@ public class GoalReadConverter {
             }
         } else if (goal.status() == Goal.Status.PAUSED) {
             actions.addAll(List.of(Action.RESUME, Action.CANCEL));
+            if (!mcp) {
+                actions.add(Action.COMPLETE);
+            }
         } else if (!mcp) {
-            if (goal.status() == Goal.Status.COMPLETED) {
+            if (goal.status() == Goal.Status.COMPLETED && goal.archivedAt() == null) {
                 actions.add(Action.UNDO_COMPLETION);
             }
             actions.add(goal.archivedAt() == null ? Action.ARCHIVE : Action.UNARCHIVE);
