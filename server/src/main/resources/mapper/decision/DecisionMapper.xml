@@ -80,4 +80,7 @@
         SELECT decision_id FROM decision_link WHERE target_type = #{type} AND target_id = #{id} ORDER BY decision_id
     </select>
 
+    <delete id="deleteTargetLinks">
+        DELETE FROM decision_link WHERE target_type = #{type} AND target_id = #{id}
+    </delete>
 </mapper>

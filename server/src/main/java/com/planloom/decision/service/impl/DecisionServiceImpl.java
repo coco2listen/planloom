@@ -167,13 +167,13 @@ public class DecisionServiceImpl implements DecisionService {
         Link target = new Link(type, id);
         Map<Long, List<Link>> all = mapper.links(ids(decisions)).stream().collect(Collectors.groupingBy(
             LinkRow::decisionId, Collectors.mapping(LinkRow::key, Collectors.toList())));
+        mapper.deleteTargetLinks(type, id);
         for (Decision decision : mapper.selectByIds(decisions)) {
             List<Link> before = all.get(decision.id());
             List<Link> after = before.stream().filter(link -> !link.equals(target)).toList();
             long version = decision.version() + 1;
             mapper.update(Wrappers.<Decision>update().eq("id", decision.id())
                 .set("version", version).set("updated_at", now.toEpochMilli()));
-            replaceLinks(decision.id(), after);
             audit.revision(operation, TYPE, decision.id(), version, LINKS, linkKeys(before), linkKeys(after));
         }
     }

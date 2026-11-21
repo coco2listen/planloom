@@ -68,7 +68,7 @@ public class GoalHistoryConverter {
             .forEach(row -> subjects.put(row.id(), ref(RefTargetType.OUTCOME_CONDITION, row.id(), row.content())));
         Map<Long, List<HistoryRow>> operations = history.stream().collect(Collectors.groupingBy(
             HistoryRow::operationId, LinkedHashMap::new, Collectors.toList()));
-        return operations.values().stream().map(rows -> operation(goalRef, subjects, rows)).toList();
+        return operations.values().stream().limit(2).map(rows -> operation(goalRef, subjects, rows)).toList();
     }
 
     private GoalHistoryEntryVO operation(PreviewRefVO goal, Map<Long, PreviewRefVO> subjects, List<HistoryRow> rows) {

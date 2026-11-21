@@ -22,11 +22,11 @@ import './goal.css';
 export function GoalDetailPage({ goalId }: { goalId: string }) {
   const detail = useGoalDetail(goalId);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
-  const [deletionNotice, setDeletionNotice] = useState('');
+  const [deletionNotice, setDeletionNotice] = useState<{ goalId: string; text: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   function onRouteDeleted({ kind, name }: { kind: 'phase' | 'milestone'; name: string }) {
     const label = kind === 'phase' ? '阶段' : '里程碑';
-    setDeletionNotice('已永久删除' + label + '「' + name + '」');
+    setDeletionNotice({ goalId, text: '已永久删除' + label + '「' + name + '」' });
     window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
   }
   const previous = readGoalListView();
@@ -67,7 +67,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         </span>}
       </div>
     </header>
-    {deletionNotice && <p className="goal-deletion-success" role="status">{deletionNotice}</p>}
+    {deletionNotice?.goalId === goalId && <p className="goal-deletion-success" role="status">{deletionNotice.text}</p>}
     <div className="goal-detail-grid">
       <div className="goal-detail-main" aria-label="目标路线">
         {goal.status === 'COMPLETED' && <GoalCompletionBanner changedAt={goal.statusChangedAt} />}

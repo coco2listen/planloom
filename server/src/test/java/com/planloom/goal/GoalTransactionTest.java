@@ -194,8 +194,8 @@ class GoalTransactionTest {
             "下一请求 " + nextDay,
             concurrent) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
-                短路线 阶段 2／里程碑 1，查询 20，连接 1，[DEFERRED/false/true]，还有 1 天
-                长路线 阶段 24／里程碑 24，查询 20，连接 1，[DEFERRED/false/true]，还有 1 天
+                短路线 阶段 2／里程碑 1，查询 21，连接 1，[DEFERRED/false/true]，还有 1 天
+                长路线 阶段 24／里程碑 24，查询 21，连接 1，[DEFERRED/false/true]，还有 1 天
                 下一请求 DUE_TODAY
                 并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
                 """);

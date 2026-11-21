@@ -10,6 +10,8 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.service.RouteDeletionEligibility;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.GoalMapper.HistoryRow;
+import com.planloom.goal.mapper.RouteDeletionMapper;
 import com.planloom.goal.model.dto.CreateGoalDTO;
 import com.planloom.goal.model.dto.CreateGoalMilestoneDTO;
 import com.planloom.goal.model.dto.CreateGoalPhaseDTO;
@@ -52,6 +54,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -78,6 +81,7 @@ public class GoalServiceImpl implements GoalService {
 
     private final GoalMapper mapper;
     private final GoalReadConverter views;
+    private final RouteDeletionMapper deletionHistory;
     private final RouteDeletionEligibility eligibility;
     private final PhaseGraphService graphs;
     private final TaskService tasks;
@@ -243,12 +247,17 @@ public class GoalServiceImpl implements GoalService {
         Set<Long> evidenceEdited = achieved.isEmpty() ? Set.of()
             : Set.copyOf(mapper.milestonesWithEvidenceEditsAfterAchievement(achieved));
         GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
+        List<HistoryRow> ordinaryHistory = mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
+            milestones.stream().map(Milestone::id).toList(),
+            conditions.stream().map(GoalMapper.ConditionRow::id).toList());
+        List<HistoryRow> recentHistory = Stream
+            .concat(ordinaryHistory.stream(), deletionHistory.recentDeletionHistory(id).stream())
+            .sorted(
+                Comparator.comparingLong(HistoryRow::occurredAt).thenComparingLong(HistoryRow::operationId).reversed())
+            .toList();
         return views.detail(goal, today, mcp, mapper.statusChangedAt(id), phases, mapper.precedences(id),
             milestones, conditions, evidenceTasks, aggregate,
-            mapper.milestoneTaskCounts(id), evidenceEdited,
-            mapper.recentHistory(id, phases.stream().map(Phase::id).toList(),
-                milestones.stream().map(Milestone::id).toList(),
-                conditions.stream().map(GoalMapper.ConditionRow::id).toList()),
+            mapper.milestoneTaskCounts(id), evidenceEdited, recentHistory,
             aggregate.pending() ? pendingChanges.forGoal(id, mcp) : List.of(),
             eligibility.forRoute(goal, phases, milestones, mcp));
     }

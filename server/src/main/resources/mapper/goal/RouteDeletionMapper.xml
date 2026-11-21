@@ -180,6 +180,34 @@
             ('UNPLANNED_ACTIVITY', 'note')
           )
     </select>
+    <select id="recentDeletionHistory" resultType="com.planloom.goal.mapper.GoalMapper$HistoryRow">
+        SELECT o.id, o.occurred_at, o.channel, o.client_label, o.operation_type, d.entity_type, d.entity_id,
+            NULL AS field_name, NULL AS old_value, NULL AS new_value, NULL AS pending_id, NULL AS change_type,
+            NULL AS proposal_status, NULL AS resolved_at, NULL AS proposed_at, NULL AS proposed_channel,
+            NULL AS proposed_label
+        FROM deletion_record d JOIN operation_record o ON o.id = d.operation_id
+        WHERE d.owner_entity_type = 'GOAL' AND d.owner_entity_id = #{goalId} AND d.field_name IS NULL
+            AND d.entity_type IN ('PHASE', 'MILESTONE')
+        ORDER BY o.occurred_at DESC, o.id DESC LIMIT 2
+    </select>
+
+    <select id="previewReferences" resultType="com.planloom.common.exception.PreviewRefVO">
+        SELECT #{type} AS type, CAST(ids.value AS TEXT) AS id,
+        <choose>
+            <when test="type.name() == 'OUTCOME_CONDITION'">r.content</when>
+            <otherwise>r.name</otherwise>
+        </choose> AS name, d.id IS NOT NULL AS deleted
+        FROM json_each(#{ids}) ids
+        <choose>
+            <when test="type.name() == 'PHASE'">LEFT JOIN phase r ON r.id = ids.value</when>
+            <when test="type.name() == 'MILESTONE'">LEFT JOIN milestone r ON r.id = ids.value</when>
+            <when test="type.name() == 'OUTCOME_CONDITION'">
+                LEFT JOIN outcome_condition r ON r.id = ids.value
+            </when>
+        </choose>
+        LEFT JOIN deletion_record d ON d.entity_type = #{type} AND d.entity_id = ids.value AND d.field_name IS NULL
+    </select>
+
     <select id="proved" resultType="long">
         SELECT DISTINCT coalesce(c.phase_id, c.milestone_id)
         FROM outcome_condition c JOIN outcome_evidence e ON e.outcome_condition_id = c.id

@@ -88,7 +88,10 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
   const first = await send('DELETE', operation, undefined, web, key);
   const repeat = await send('DELETE', operation, undefined, web, key);
   const writeReplay = await send('PATCH', phasePath + '/info', info, web, infoKey);
-  const removed = await send('DELETE', deletePath(milestonePath, 0, ms.previewBasis));
+  const milestoneDeletion = deletePath(milestonePath, 0, ms.previewBasis);
+  const milestoneDeleteKey = randomUUID();
+  const removed = await send('DELETE', milestoneDeletion, undefined, web, milestoneDeleteKey);
+  const removedReplay = await send('DELETE', milestoneDeletion, undefined, web, milestoneDeleteKey);
   const proposalReplay = await postpone(pendingFirst, proposalKey);
   const proposalGone = await send('GET', terminalPath);
   const routeHistory = await ok(send('GET', routePath));
@@ -105,7 +108,8 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
     privateRouteRevision: rows(`select count(*) as n from field_revision where entity_id = ${creation.goal.goal.goalId}
       and field_name = 'route' and (instr(old_value, '旧阶段') > 0 or instr(new_value, '旧阶段') > 0
         or instr(old_value, '新阶段') > 0 or instr(new_value, '新阶段') > 0)`),
-    retainedPending: rows("select target_type, status from pending_change order by id"),
+    retainedPending: rows(`select target_type, status,
+      (instr(preview, '旧阶段') > 0 or instr(preview, '新阶段') > 0) as has_name from pending_change order by id`),
     links: rows("select count(*) as n from decision_link"),
     decision: rows("select question, conclusion, version from decision"),
     audit: rows(`select o.operation_type, r.entity_type, r.field_name, count(*) as n
@@ -121,10 +125,11 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
   }
   expect(JSON.stringify({
     stale: responsePair(stale),
-    blocked: [blocked.deletable, blocked.blockers.map((b: { kind: string }) => b.kind), responsePair(refused)],
+    blocked: [blocked.deletable, blocked.blockers.map((b: { kind: string }) => b.kind), responsePair(refused),
+      refused.body.deletionBlockers.map((b: { kind: string }) => b.kind)],
     phase: [after.conditionCount, after.removedPrecedences.map((p: { successor: { name: string } }) => p.successor.name),
       after.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(first), responsePair(repeat), responsePair(writeReplay)],
-    milestone: [ms.conditionCount, ms.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(removed)],
+    milestone: [ms.conditionCount, ms.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(removed), responsePair(removedReplay)],
     detail: [goal.phases.map((p: { name: string }) => p.name), goal.milestones.map((m: { name: string }) => m.name)],
     decisionIdReturned: typeof decision.decisionId,
     pendingRef: [[pendingPhase.blockers.map((item: { kind: string }) => item.kind), responsePair(pendingPhaseDelete)],

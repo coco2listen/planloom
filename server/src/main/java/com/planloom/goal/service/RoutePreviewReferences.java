@@ -1,7 +1,9 @@
 package com.planloom.goal.service;
 
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.common.exception.RefTargetType;
+import com.planloom.goal.mapper.RouteDeletionMapper;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -22,7 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class RoutePreviewReferences {
-    private final GoalMapper mapper;
+    private final RouteDeletionMapper mapper;
     private final ObjectMapper json;
 
     /**
@@ -41,8 +43,12 @@ public class RoutePreviewReferences {
         if (refs.isEmpty()) {
             return proposal;
         }
-        Map<String, PreviewRefVO> current = mapper.lifecyclePreviewRefs(json.writeValueAsString(refs)).stream()
-            .collect(Collectors.toMap(RoutePreviewReferences::key, Function.identity()));
+        Map<RefTargetType, List<String>> grouped = refs.stream().collect(Collectors.groupingBy(
+            PreviewRefVO::type, Collectors.mapping(PreviewRefVO::id, Collectors.toList())));
+        Map<String,
+            PreviewRefVO> current = grouped.entrySet().stream().flatMap(
+                entry -> mapper.previewReferences(entry.getKey(), json.writeValueAsString(entry.getValue())).stream())
+                .collect(Collectors.toMap(RoutePreviewReferences::key, Function.identity()));
         return map.apply(proposal, ref -> {
             PreviewRefVO resolved = current.get(key(ref));
             boolean existing = resolved != null && (resolved.name() != null || resolved.deleted());

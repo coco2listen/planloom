@@ -127,4 +127,11 @@ public interface DecisionMapper extends BaseMapper<Decision> {
      */
     List<Long> linkedDecisionIds(@Param("type") LinkTargetType type, @Param("id") long id);
 
+    /**
+     * 清理已经永久删除的对象的决策链接。
+     *
+     * @param type 已删除的对象类型
+     * @param id 已删除的对象标识
+     */
+    void deleteTargetLinks(@Param("type") LinkTargetType type, @Param("id") long id);
 }
