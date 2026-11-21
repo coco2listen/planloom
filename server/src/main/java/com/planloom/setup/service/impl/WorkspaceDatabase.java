@@ -11,21 +11,27 @@ import com.planloom.setup.model.entity.PlanningSpace;
 import com.planloom.setup.model.enums.SchemaCompatibility;
 import com.planloom.snapshot.service.SnapshotStateService;
 import com.zaxxer.hikari.HikariDataSource;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.Properties;
+import javax.sql.DataSource;
 import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -43,8 +49,11 @@ import org.sqlite.SQLiteDataSource;
 class WorkspaceDatabase {
     /** 规划空间中 SQLite 主数据库的文件名。 */
     static final String DATABASE_NAME = "planloom.db";
-    /** 当前应用可直接接入的数据库结构版本。 */
-    static final String SCHEMA_VERSION = "1";
+    /** Flyway 与目标版本探测共享同一迁移资源目录。 */
+    private static final String MIGRATION_DIRECTORY = "db/migration";
+    /** SQLite 完整性检查成功时返回的唯一行。 */
+    private static final String SQLITE_INTEGRITY_OK = "ok";
+    private final MigrationVersion schemaVersion = resolveSchemaVersion();
     private final RoutingDataSource routing;
     private final PlatformTransactionManager transactions;
     private final PlanningSpaceMapper spaces;
@@ -91,24 +100,15 @@ class WorkspaceDatabase {
         if (version == null) {
             return SchemaCompatibility.UNREADABLE;
         }
-        if (!SCHEMA_VERSION.equals(version)) {
-            try {
-                MigrationVersion applied = org.flywaydb.core.api.MigrationVersion.fromVersion(version);
-                MigrationVersion expected = org.flywaydb.core.api.MigrationVersion.fromVersion(SCHEMA_VERSION);
-                return applied.compareTo(expected) > 0 ? SchemaCompatibility.NEWER_THAN_APP
-                    : SchemaCompatibility.UPGRADE_REQUIRED;
-            } catch (RuntimeException e) {
+        try {
+            int comparison = MigrationVersion.fromVersion(version).compareTo(schemaVersion);
+            if (comparison > 0) {
+                return SchemaCompatibility.NEWER_THAN_APP;
+            }
+            if (!flyway(readOnlySource(file)).validateWithResult().validationSuccessful) {
                 return SchemaCompatibility.UNREADABLE;
             }
-        }
-        try {
-            Properties properties = new java.util.Properties();
-            properties.setProperty("busy_timeout", "1500");
-            String url = readOnlyUrl(file);
-            SQLiteDataSource dataSource = new org.sqlite.SQLiteDataSource(new SQLiteConfig(properties));
-            dataSource.setUrl(url);
-            return flyway(dataSource).validateWithResult().validationSuccessful
-                ? SchemaCompatibility.CURRENT : SchemaCompatibility.UNREADABLE;
+            return comparison == 0 ? SchemaCompatibility.CURRENT : SchemaCompatibility.UPGRADE_REQUIRED;
         } catch (SQLException | RuntimeException e) {
             return SchemaCompatibility.UNREADABLE;
         }
@@ -119,14 +119,14 @@ class WorkspaceDatabase {
             return false;
         }
         try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
-            return SCHEMA_VERSION.equals(version(statement))
-                && classify(file, SCHEMA_VERSION) == SchemaCompatibility.CURRENT;
+            String version = version(statement);
+            return version != null && classify(file, version) == SchemaCompatibility.CURRENT;
         } catch (SQLException e) {
             return false;
         }
     }
 
-    private static String version(java.sql.Statement statement) {
+    private static String version(Statement statement) {
         try (ResultSet row = statement
             .executeQuery("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1")) {
             return row.next() && row.getBoolean(2) ? row.getString(1) : null;
@@ -143,12 +143,12 @@ class WorkspaceDatabase {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new SQLException("Invalid planning space database");
         }
-        Path wal = file.resolveSibling(DATABASE_NAME + "-wal");
-        Path sharedMemory = file.resolveSibling(DATABASE_NAME + "-shm");
+        Path wal = file.resolveSibling(file.getFileName() + "-wal");
+        Path sharedMemory = file.resolveSibling(file.getFileName() + "-shm");
         boolean pendingWal = Files.exists(wal, LinkOption.NOFOLLOW_LINKS);
-        boolean linkedSidecar = Files.isSymbolicLink(wal) || Files.isSymbolicLink(sharedMemory);
-        boolean safeSidecars =
-            !linkedSidecar && (!pendingWal || Files.isRegularFile(sharedMemory, LinkOption.NOFOLLOW_LINKS));
+        boolean safeSidecars = !Files.isSymbolicLink(sharedMemory) && (!pendingWal
+            || Files.isRegularFile(wal, LinkOption.NOFOLLOW_LINKS)
+                && Files.isRegularFile(sharedMemory, LinkOption.NOFOLLOW_LINKS));
         if (!safeSidecars) {
             throw new SQLException("Cannot inspect this database without creating SQLite sidecars");
         }
@@ -161,8 +161,87 @@ class WorkspaceDatabase {
         flyway(SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.DEFERRED)).migrate();
     }
 
-    private static Flyway flyway(javax.sql.DataSource dataSource) {
-        return Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load();
+    String schemaVersion() {
+        return schemaVersion.toString();
+    }
+
+    private static MigrationVersion resolveSchemaVersion() {
+        try {
+            return Arrays.stream(new PathMatchingResourcePatternResolver()
+                .getResources("classpath*:" + MIGRATION_DIRECTORY + "/V*__*.sql"))
+                .map(resource -> Objects.requireNonNull(resource.getFilename()))
+                .map(name -> MigrationVersion.fromVersion(name.substring(1, name.indexOf("__"))))
+                .max(MigrationVersion::compareTo).orElseThrow();
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot resolve the Planloom migration resources", e);
+        }
+    }
+
+    private static DataSource readOnlySource(Path file) throws SQLException {
+        Properties properties = new Properties();
+        properties.setProperty("busy_timeout", "1500");
+        SQLiteDataSource dataSource = new SQLiteDataSource(new SQLiteConfig(properties));
+        dataSource.setUrl(readOnlyUrl(file));
+        return dataSource;
+    }
+
+    private static Flyway flyway(DataSource dataSource) {
+        return Flyway.configure().dataSource(dataSource).locations("classpath:" + MIGRATION_DIRECTORY)
+            .ignoreMigrationPatterns("*:pending").load();
+    }
+
+    void upgrade(Path file) {
+        Flyway migration = flyway(SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.DEFERRED));
+        migration.validate();
+        migration.migrate();
+    }
+
+    void backup(Path file, Path target) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString()
+            + "?mode=rw");
+            PreparedStatement statement = connection.prepareStatement("VACUUM INTO ?")) {
+            statement.setQueryTimeout(2);
+            statement.setString(1, target.toString());
+            statement.execute();
+        }
+    }
+
+    void verifyIntegrity(Path file) throws SQLException {
+        try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement();
+            ResultSet integrity = statement.executeQuery("PRAGMA integrity_check")) {
+            if (!integrity.next() || !SQLITE_INTEGRITY_OK.equals(integrity.getString(1)) || integrity.next()) {
+                throw new SQLException("SQLite integrity check failed");
+            }
+        }
+    }
+
+    void verifyUpgrade(Path file) throws SQLException {
+        verifyIntegrity(file);
+        if (!migrated(file)) {
+            throw new SQLException("Latest schema migration is unavailable");
+        }
+        try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
+            try (ResultSet violations = statement.executeQuery("PRAGMA foreign_key_check")) {
+                if (violations.next()) {
+                    throw new SQLException("SQLite foreign key check failed");
+                }
+            }
+            // 同时核实规划空间的核心结构与必需的单例配置。
+            requireRow(statement, "SELECT name, setup_completed_at FROM planning_space WHERE id=1"
+                + " AND setup_completed_at IS NOT NULL");
+            requireRow(statement, "SELECT zone_id, boundary_time FROM day_boundary_setting LIMIT 1");
+            requireRow(statement, "SELECT id FROM schedule_setting WHERE id=1");
+            requireRow(statement, "SELECT id FROM repetition_setting WHERE id=1");
+            requireRow(statement, "SELECT id FROM snapshot_state WHERE id=1");
+        }
+    }
+
+    private static void requireRow(Statement statement, String sql) throws SQLException {
+        try (ResultSet row = statement.executeQuery(sql)) {
+            if (!row.next()) {
+                throw new SQLException("Required planning space settings are unavailable");
+            }
+        }
     }
 
     void initialize(Path file, String name, ZoneId zone, LocalTime boundary, Instant now, boolean resuming) {

@@ -1,4 +1,4 @@
-import { CalendarClock, CircleAlert, CircleCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { CalendarClock, CircleAlert, CircleCheck, Clipboard, Folder, Info, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -10,6 +10,7 @@ import {
 import { healthQueryKey } from '../../settings/api/health';
 import { startSetupSchema, setupLocationMax, setupNameMax } from '../api/validation';
 import type { SetupLocationInaccessibleReason, SetupStateVO, StartSetupDTO } from '../types/setup';
+import { ProblemError } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import { queryClient } from '../../../app/providers';
 import { Brand } from '../../../components/common/Brand';
@@ -44,7 +45,11 @@ const stepLabels = {
 
 const stateLabels = { PENDING: '待开始', RUNNING: '进行中', DONE: '完成', FAILED: '失败', INTERRUPTED: '已中断' };
 
-function StepList({ steps }: { steps: SetupStateVO['steps'] }) {
+function stepLabel(step: keyof typeof stepLabels, upgrade: boolean) {
+  return upgrade && step === 'MIGRATE_SCHEMA' ? '迁移数据结构' : stepLabels[step];
+}
+
+function StepList({ steps, upgrade = false }: { steps: SetupStateVO['steps']; upgrade?: boolean }) {
   return <ol className="details-list setup-steps">{steps.map(({ step, state }) => (
     <li className="row between" key={step} data-state={state}>
       <span className="row">
@@ -52,11 +57,95 @@ function StepList({ steps }: { steps: SetupStateVO['steps'] }) {
           : state === 'RUNNING' ? <LoaderCircle size={16} aria-hidden="true" />
           : state === 'FAILED' || state === 'INTERRUPTED' ? <CircleAlert size={16} aria-hidden="true" />
           : <span className="setup-step-empty" aria-hidden="true" />}
-        {stepLabels[step]}
+        {stepLabel(step, upgrade)}
       </span>
       <span className="setup-step-state">{stateLabels[state]}</span>
     </li>
   ))}</ol>;
+}
+
+function UpgradeNotice({ tone, title, children }: {
+  tone: 'muted' | 'warning' | 'danger';
+  title?: string;
+  children: string;
+}) {
+  const Icon = tone === 'danger' ? CircleAlert : tone === 'warning' ? TriangleAlert : Info;
+  return <div role={tone === 'danger' ? 'alert' : 'status'}
+    className="setup-location-note setup-upgrade-notice" data-tone={tone}>
+    <Icon size={16} aria-hidden="true" />
+    <div>{title && <strong>{title}</strong>}<p>{children}</p></div>
+  </div>;
+}
+
+function UpgradeProgress({ state, busy, error, onResume, onChange }: {
+  state: SetupStateVO; busy: boolean; error: unknown; onResume: () => void; onChange: () => void;
+}) {
+  const [copyStatus, setCopyStatus] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const running = state.status === 'IN_PROGRESS';
+  const cleanup = state.failure?.code === 'BACKUP_REMOVAL_FAILED';
+  const failed = state.status === 'FAILED';
+  const recovery = state.failure?.recoveryFile;
+  useEffect(() => {
+    if (!running) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(interval);
+  }, [running]);
+  const duration = state.startedAt ? Math.max(0, Math.floor((now - Date.parse(state.startedAt)) / 1000)) : 0;
+  const heading = running ? '正在升级规划空间' : cleanup ? '临时备份尚未清理'
+    : failed ? '升级未完成' : '升级尚未完成';
+  const badge = running ? '进行中' : cleanup ? '待清理' : failed ? '已停止' : '已中断';
+
+  return <>
+    <div className="setup-heading">
+      <h1 className="page-title">{heading}</h1>
+      {running && <p className="muted">正在升级 {state.location?.displayPath} 的数据库；完成后会自动进入今日日计划。</p>}
+      {cleanup && <p className="muted">数据库已升级成功。清理完成前，规划空间暂不可用。</p>}
+    </div>
+    <section className="panel stack setup-existing">
+      <div className="row between">
+        <div className="row">
+          <h2 className="section-title">升级进度</h2>
+          <span className="setup-ready-badge" data-upgrade-state={cleanup ? 'CLEANUP' : state.status}>{badge}</span>
+        </div>
+        <span className="muted">{running ? `已用时 ${duration} 秒`
+          : state.lastAttemptAt && `最近尝试 ${setupDate.format(new Date(state.lastAttemptAt))}`}</span>
+      </div>
+      <div className="setup-upgrade-progress" aria-hidden="true">
+        {state.steps.map(({ step, state }) => <div key={step} data-state={state} />)}
+      </div>
+      <div className="row setup-upgrade-target muted"><Folder size={14} aria-hidden="true" />
+        <span>位置</span><span>{state.location?.displayPath}</span><span>planloom.db</span>
+      </div>
+      <StepList steps={state.steps} upgrade />
+      {running && <UpgradeNotice tone="muted">升级期间不能进行其他操作；可以关闭此页面，重新打开时会显示实际进度。</UpgradeNotice>}
+      {!running && state.failure && <UpgradeNotice tone={cleanup ? 'warning' : 'danger'}
+        title={cleanup ? '无法移除临时备份' : `第 ${state.steps.findIndex(step => step.step === state.failure?.step) + 1} 步「${stepLabel(state.failure.step, true)}」失败`}>
+        {cleanup ? `${state.failure.detail ?? ''}也可以在访达中手动移除本次临时备份，再点「重试」核实。`
+          : state.failure.detail ?? state.failure.code}
+      </UpgradeNotice>}
+      {!running && !failed && <UpgradeNotice tone="warning">升级已中断。继续前会核实已完成的步骤和恢复文件。</UpgradeNotice>}
+      {recovery && <div className="row setup-upgrade-recovery">
+        <span className="muted">{cleanup ? '临时备份' : '恢复文件'}</span>
+        <p>{recovery.displayPath}</p>
+        <button className="setup-location-link" type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(recovery.path);
+            setCopyStatus('已复制');
+          } catch {
+            setCopyStatus('复制失败，请手动复制路径。');
+          }
+        }}><Clipboard size={14} aria-hidden="true" />复制路径</button>
+        {copyStatus && <span role="status">{copyStatus}</span>}
+      </div>}
+    </section>
+    <Feedback error={error} />
+    {!running && state.location && <div className="row setup-upgrade-actions">
+      <p className="muted">{cleanup ? '重试只继续清理临时备份。' : '继续前会重新检查位置与数据库版本。'}</p>
+      {!cleanup && <button className="button-secondary" onClick={onChange} disabled={busy}>更换位置</button>}
+      <button className="button-primary" onClick={onResume} disabled={busy}>{failed ? '重试' : '继续升级'}</button>
+    </div>}
+  </>;
 }
 
 export function SetupPage() {
@@ -137,6 +226,12 @@ function SetupForm({ state }: { state: SetupStateVO }) {
   }
 
   if (progressing || (recoverable && !editingLocation)) {
+    if (state.kind === 'UPGRADE_EXISTING') {
+      return <UpgradeProgress state={state} busy={busy} error={actionError} onChange={changeLocation}
+        onResume={() => {
+          if (state.location) resume.mutate({ location: state.location.path }, { onSuccess: onProgress });
+        }} />;
+    }
     const stopped = state.status === 'FAILED';
     return <>
       <div className="setup-heading">
@@ -172,47 +267,78 @@ function SetupForm({ state }: { state: SetupStateVO }) {
   if (reviewExisting && checked && location.status === 'EXISTING_SPACE' && location.existingSpace) {
     const existing = location.existingSpace;
     const usable = existing.schemaCompatibility === 'CURRENT';
+    const needsUpgrade = existing.schemaCompatibility === 'UPGRADE_REQUIRED';
+    const newer = existing.schemaCompatibility === 'NEWER_THAN_APP';
+    const canUse = usable || needsUpgrade;
+    const unreadable = existing.schemaCompatibility === 'UNREADABLE';
+    const title = usable ? '检测到已有规划空间' : needsUpgrade ? '已有规划空间需要升级'
+      : newer ? '规划空间版本过新' : '无法读取已有规划空间';
     return <>
       <div className="setup-heading">
-        <h1 className="page-title">{usable ? '检测到已有规划空间' : '无法继续使用已有规划空间'}</h1>
+        <h1 className="page-title">{title}</h1>
         {usable && <p className="muted">继续使用会保留已有数据。</p>}
+        {newer && <p className="muted">该位置的规划空间由更新版本的 Planloom 创建，当前程序无法使用。</p>}
+        {unreadable && <p className="muted">该位置有 Planloom 数据库，但无法确认它的版本。</p>}
       </div>
       <section className="panel stack setup-existing">
         <div className="row between">
           <div className="row">
             <h2 className="section-title">已有规划空间</h2>
-            {usable && <span className="setup-ready-badge">已初始化</span>}
+            <span className="setup-ready-badge" data-upgrade-state={usable ? undefined : needsUpgrade ? 'CLEANUP' : 'FAILED'}>
+              {usable ? '已初始化' : needsUpgrade ? '需要升级' : newer ? '版本过新' : '无法读取'}
+            </span>
           </div>
-          {usable && <span className="muted">初始化完成于 {setupDate.format(new Date(existing.setupCompletedAt))}</span>}
+          {!unreadable && <span className="muted">初始化完成于 {setupDate.format(new Date(existing.setupCompletedAt))}</span>}
         </div>
         <dl className="details-list">
-          <div><dt>名称</dt><dd>{existing.name}</dd></div>
+          {!unreadable && <div><dt>名称</dt><dd>{existing.name}</dd></div>}
           <div><dt>位置</dt><dd>{location.location.displayPath}</dd></div>
           <div><dt>数据库</dt><dd>{existing.database.displayPath}</dd></div>
           {usable
             ? <div><dt>最近使用</dt><dd>{existing.lastUsedAt ? setupDate.format(new Date(existing.lastUsedAt)) : '暂无记录'}</dd></div>
-            : <div><dt>数据库版本</dt><dd>{existing.schemaVersion ?? '无法确认'}</dd></div>}
+            : <div><dt>数据库版本</dt><dd>{existing.schemaVersion
+              ? `${existing.schemaVersion}（本程序${newer ? '最高支持 ' : ' '}${existing.appSchemaVersion}）` : '无法确认'}</dd></div>}
         </dl>
         {usable && <p className="muted">继续后进入今日日计划。</p>}
-        {!usable && <Feedback>{existing.schemaCompatibility === 'UNREADABLE' ? '无法读取已有规划空间。' : '该规划空间的数据库版本与当前程序不兼容。'}</Feedback>}
+        {needsUpgrade && <UpgradeNotice tone="warning"
+          title={`将把数据库从版本 ${existing.schemaVersion} 升级到 ${existing.appSchemaVersion}`}>
+          升级会修改数据库结构，完成后不能撤销。升级前先生成临时备份并校验，升级后检查完整性，成功后移除备份。迁移失败时保留升级前的临时备份。升级期间不能进行其他操作。
+        </UpgradeNotice>}
+        {newer && <UpgradeNotice tone="danger" title="请先升级 Planloom">
+          更新 Planloom 后重新选择该位置，或改用其他位置。
+        </UpgradeNotice>}
+        {unreadable && <UpgradeNotice tone="danger" title="数据库无法识别">
+          迁移历史与本程序不一致，或文件已损坏。可以改用其他位置，或从你自己的备份恢复后重新选择。
+        </UpgradeNotice>}
         {location.cloudSync.state !== 'NONE' && <Feedback>此位置可能由云服务同步，数据库文件可能因同步冲突而损坏。</Feedback>}
       </section>
       <Feedback error={actionError} />
       <div className="row justify-end">
-        <button className={usable ? 'button-secondary' : 'button-primary'} onClick={changeLocation} disabled={busy}>更换位置</button>
-        {usable && <button className="button-primary" disabled={busy}
-          onClick={() => adopt.mutate({ location: location.location.path }, { onSuccess: onProgress })}>继续使用</button>}
+        <button className="button-secondary" onClick={changeLocation} disabled={busy}>更换位置</button>
+        <button className="button-primary" disabled={busy || !canUse} onClick={() => {
+          const confirmedUpgrade = needsUpgrade && existing.schemaVersion
+            ? { fromSchemaVersion: existing.schemaVersion, toSchemaVersion: existing.appSchemaVersion } : undefined;
+          adopt.mutate({ location: location.location.path, confirmedUpgrade }, {
+            onSuccess: onProgress,
+            onError: error => {
+              if (error instanceof ProblemError && error.problem.code === 'SETUP_LOCATION_CHANGED') {
+                void check.refetch();
+              }
+            },
+          });
+        }}>{needsUpgrade ? '确认升级并使用' : '继续使用'}</button>
       </div>
     </>;
   }
 
   if (reviewExisting && checked && location.status === 'INTERRUPTED_SETUP' && location.interruptedSetup) {
+    const upgrade = location.interruptedSetup.kind === 'UPGRADE_EXISTING';
     return <>
-      <h1 className="page-title">初始化尚未完成</h1>
+      <h1 className="page-title">{upgrade ? '升级尚未完成' : '初始化尚未完成'}</h1>
       <section className="panel stack setup-existing">
         <div className="row between">
           <div className="row">
-            <h2 className="section-title">未完成的初始化</h2>
+            <h2 className="section-title">{upgrade ? '未完成的升级' : '未完成的初始化'}</h2>
             <span className="setup-ready-badge">已完成 {location.interruptedSetup.steps.filter(step => step.state === 'DONE').length} / {location.interruptedSetup.steps.length} 步</span>
           </div>
           <span className="muted">最近尝试 {setupDate.format(new Date(location.interruptedSetup.lastAttemptAt))}</span>
@@ -221,13 +347,13 @@ function SetupForm({ state }: { state: SetupStateVO }) {
           <div><dt>名称</dt><dd>{location.interruptedSetup.name}</dd></div>
           <div><dt>位置</dt><dd>{location.location.displayPath}</dd></div>
         </dl>
-        <StepList steps={location.interruptedSetup.steps} />
-        <p className="muted">继续初始化会从中断的步骤开始。已完成的数据会保留。</p>
+        <StepList steps={location.interruptedSetup.steps} upgrade={upgrade} />
+        <p className="muted">{upgrade ? '继续前会核实已完成的步骤和恢复文件。' : '继续初始化会从中断的步骤开始。已完成的数据会保留。'}</p>
       </section>
       <Feedback error={actionError} />
       <div className="row justify-end">
         <button className="button-secondary" onClick={changeLocation} disabled={busy}>更换位置</button>
-        <button className="button-primary" onClick={() => resume.mutate({ location: location.location.path }, { onSuccess: onProgress })} disabled={busy}>继续初始化</button>
+        <button className="button-primary" onClick={() => resume.mutate({ location: location.location.path }, { onSuccess: onProgress })} disabled={busy}>{upgrade ? '继续升级' : '继续初始化'}</button>
       </div>
     </>;
   }
