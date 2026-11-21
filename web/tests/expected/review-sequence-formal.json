@@ -1,0 +1,22 @@
+[
+  {
+    "state": "explanation",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "explanation",
+    "width": 1366,
+    "withinTolerance": true
+  },
+  {
+    "state": "active",
+    "width": 1440,
+    "withinTolerance": true
+  },
+  {
+    "state": "active",
+    "width": 1366,
+    "withinTolerance": true
+  }
+]

@@ -44,7 +44,8 @@ public interface TaskCompletionParticipant {
      *
      * @param taskId 任务标识
      * @param today 当前业务日期
+     * @param web 是否返回 Web 专属写操作
      * @return 当前序列在前，历史序列按开启时刻倒序
      */
-    public List<ReviewSequenceVO> sequences(long taskId, LocalDate today);
+    public List<ReviewSequenceVO> sequences(long taskId, LocalDate today, boolean web);
 }
