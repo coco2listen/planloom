@@ -82,6 +82,13 @@ public interface PendingChangeMapper {
     List<PendingChange> forGoal(long goalId);
 
     /**
+     * 读取规则及未创建规则的全部待确认变更。
+     *
+     * @return 规则页可审核的提议
+     */
+    List<PendingChange> forRules();
+
+    /**
      * 按主目标统计待确认提议。
      *
      * @return 当前待确认变更的导航计数

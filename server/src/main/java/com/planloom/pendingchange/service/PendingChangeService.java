@@ -71,9 +71,16 @@ public class PendingChangeService {
     public PendingChangeVO propose(Proposal proposal, Record payload, Prepared<?> prepared, Instant now) {
         Long targetId = proposal.targetId();
         PendingChange current = targetId == null ? null : mapper.pending(proposal.targetType(), targetId);
+        if (targetId == null && proposal.supersedesId() != null) {
+            current = mapper.find(proposal.supersedesId());
+            if (current == null || !matchesNewProposal(current, proposal)) {
+                throw resolved();
+            }
+        }
         if (current != null && !Objects.equals(current.id(), proposal.supersedesId())) {
+            String existingId = Long.toString(current.id());
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PENDING_CHANGE_EXISTS, "已有待确认变更",
-                problem -> problem.setExistingPendingChangeId(Long.toString(current.id())));
+                problem -> problem.setExistingPendingChangeId(existingId));
         }
         if (current == null && proposal.supersedesId() != null) {
             throw resolved();
@@ -83,14 +90,21 @@ public class PendingChangeService {
             resolve(current, PendingChangeStatus.SUPERSEDED, null, current.targetId(), operation, now);
         }
         long id = ids.nextId(RESOURCE).longValue();
+        PendingChangePreviewVO stored = store(executor(proposal.type()), prepared.preview());
         PendingChange change = new PendingChange(id, proposal.targetType(), targetId, proposal.type(),
-            json.writeValueAsString(payload), json.writeValueAsString(prepared.preview()),
+            json.writeValueAsString(payload), json.writeValueAsString(stored),
             json.writeValueAsString(prepared.boundVersions()), proposal.aiNote(), PendingChangeStatus.PENDING,
             null, null, current == null ? null : current.id(), operation, null, null, now.toEpochMilli());
         mapper.insert(change);
         audit.record(proposal.key(), proposal.operationName(), true, proposal.request(), proposal.scope(),
             HttpStatus.ACCEPTED.value(), RESOURCE, id, operation, now);
-        return view(change, prepared.preview(), false, prepared.blockReason(), true, context(List.of(change)));
+        return view(change, stored, false, prepared.blockReason(), true, context(List.of(change)));
+    }
+
+    private static boolean matchesNewProposal(PendingChange current, Proposal proposal) {
+        boolean sameType = current.targetType() == proposal.targetType() && current.changeType() == proposal.type();
+        boolean stillPending = current.targetId() == null && current.status() == PendingChangeStatus.PENDING;
+        return sameType && stillPending;
     }
 
     /**
@@ -134,6 +148,12 @@ public class PendingChangeService {
         List<PendingChange> page = rows.subList(0, Math.min(rows.size(), limit));
         String next = rows.size() > limit ? Cursor.encode(page.getLast()) : null;
         return new PendingChangePageVO(views(page, mcp), mapper.total(filter), next);
+    }
+
+    /** @return 规则及新规则的待确认提议 */
+    @Transactional(readOnly = true)
+    public List<PendingChangeVO> forRules(boolean mcp) {
+        return views(mapper.forRules(), mcp);
     }
 
     /** @return 按主目标分类统计的待确认数量 */
@@ -243,6 +263,11 @@ public class PendingChangeService {
             PendingChangeBlockReason block = inactive ? PendingChangeBlockReason.GOAL_NOT_ACTIVE : null;
             return view(change, preview, current.stale(), block, mcp, context);
         }).toList();
+    }
+
+    private static <V extends PendingChangePreviewVO> V store(PendingChangeExecutor<?, V> executor,
+        PendingChangePreviewVO preview) {
+        return executor.store(executor.previewType().cast(preview));
     }
 
     private Context context(List<PendingChange> changes) {

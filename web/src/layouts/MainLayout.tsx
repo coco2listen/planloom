@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, Goal, ListTodo, MoonStar, Settings2 } from 'lucide-react';
+import { CalendarClock, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useGetHealth } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
@@ -20,6 +20,7 @@ export function MainLayout() {
   const shell = useAppShell(Boolean(initialized && !setupRoute && !lost));
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
+  const ruleCount = shell.data?.pendingRuleChangeCount ?? 0;
 
   useEffect(() => {
     const onLost = () => { if (admitted && !setupRoute) setLost(true); };
@@ -80,6 +81,7 @@ export function MainLayout() {
           <Link to="/goals" search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" />目标{goalCount > 0 && <span className="pending-change-nav-badge">{goalCount}</span>}</Link>
           <Link to="/tasks" search={{}} activeOptions={{ exact: false }}><ListTodo size={16} aria-hidden="true" />任务{taskCount > 0 && <span className="pending-change-nav-badge">{taskCount}</span>}</Link>
           <Link to="/schedule" search={{}}><MoonStar size={16} aria-hidden="true" />作息</Link>
+          <Link to="/rules"><Workflow size={16} aria-hidden="true" />规则与决策{ruleCount > 0 && <span className="pending-change-nav-badge">{ruleCount}</span>}</Link>
         </nav>
         <div className="topbar-actions">
           <button className="connection" onClick={refresh} aria-label={connection + '，刷新状态'}>

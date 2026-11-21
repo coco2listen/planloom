@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.rule.mapper.RuleMapper">
+  <sql id="columns">
+    id, body, date_from, date_to, status, disabled_reason, version, created_at, updated_at
+  </sql>
+  <select id="find" resultType="com.planloom.rule.model.entity.Rule">
+    SELECT <include refid="columns"/> FROM rule WHERE id = #{id}
+  </select>
+  <select id="list" resultType="com.planloom.rule.model.entity.Rule">
+    SELECT <include refid="columns"/> FROM rule r
+    <where>
+      <choose>
+        <when test="date != null">
+          r.status = 'ACTIVE' AND (r.date_from IS NULL OR #{date} BETWEEN r.date_from AND r.date_to)
+          AND (NOT EXISTS (SELECT 1 FROM rule_goal WHERE rule_id = r.id)
+            OR EXISTS (
+              SELECT 1 FROM rule_goal rg JOIN goal g ON g.id = rg.goal_id
+              WHERE rg.rule_id = r.id AND g.status != 'CANCELLED'
+              <if test="!goalIds.isEmpty()">
+                AND g.id IN
+                <foreach collection="goalIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+              </if>
+            ))
+        </when>
+        <when test="!includeDisabled">r.status != 'DISABLED'</when>
+      </choose>
+    </where>
+    ORDER BY updated_at DESC, id DESC
+  </select>
+  <select id="scopeGoals" resultType="com.planloom.rule.mapper.RuleMapper$RuleGoal">
+    SELECT rg.rule_id, g.id, g.name, g.status, g.version
+    FROM rule_goal rg JOIN goal g ON g.id = rg.goal_id
+    WHERE rg.rule_id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
+    ORDER BY g.id
+  </select>
+  <select id="lookupGoals" resultType="com.planloom.rule.mapper.RuleMapper$ReferencedGoal">
+    SELECT id, name, status, version FROM goal WHERE id IN
+    <foreach collection="goalIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY id
+  </select>
+  <select id="deletedGoals" resultType="long">
+    SELECT entity_id FROM deletion_record WHERE entity_type = 'GOAL' AND field_name IS NULL AND entity_id IN
+    <foreach collection="goalIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+  </select>
+  <select id="provenance" resultType="com.planloom.rule.mapper.RuleMapper$Provenance">
+    SELECT t.id, t.operation_id,
+      EXISTS (SELECT 1 FROM pending_change p WHERE p.resolved_operation_id = t.operation_id AND p.status = 'APPLIED'),
+      CASE WHEN t.status = 'DISABLED' THEN
+        (SELECT o.occurred_at FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
+          WHERE f.entity_type = 'RULE' AND f.entity_id = t.id AND f.field_name = 'status'
+            AND f.new_value = '"DISABLED"'
+          ORDER BY f.entity_version DESC LIMIT 1)
+      END
+    FROM (
+      SELECT r.id, r.status, (SELECT f.operation_id FROM field_revision f
+        WHERE f.entity_type = 'RULE' AND f.entity_id = r.id ORDER BY f.entity_version DESC LIMIT 1) AS operation_id
+      FROM rule r WHERE r.id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
+    ) AS t
+    WHERE t.operation_id IS NOT NULL
+  </select>
+  <select id="statusCounts" resultType="com.planloom.rule.mapper.RuleMapper$StatusCount">
+    SELECT CASE
+      WHEN status = 'DISABLED' THEN 'DISABLED'
+      WHEN date_to &lt; #{today} THEN 'EXPIRED'
+      ELSE 'ACTIVE'
+      END AS display_status, count(*)
+    FROM rule GROUP BY display_status
+  </select>
+  <insert id="insert">
+    INSERT INTO rule (<include refid="columns"/>) VALUES (#{id}, #{body}, #{dateFrom}, #{dateTo}, #{status},
+      #{disabledReason}, #{version}, #{createdAt}, #{updatedAt})
+  </insert>
+  <update id="update">
+    UPDATE rule SET body = #{body}, date_from = #{dateFrom}, date_to = #{dateTo}, status = #{status},
+      disabled_reason = #{disabledReason}, version = #{version}, updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+  <delete id="deleteGoals">DELETE FROM rule_goal WHERE rule_id = #{id}</delete>
+  <insert id="insertGoals">
+    INSERT INTO rule_goal (rule_id, goal_id) VALUES
+    <foreach collection="goalIds" item="goalId" separator=",">(#{id}, #{goalId})</foreach>
+  </insert>
+</mapper>

@@ -54,6 +54,11 @@
     WHERE status = 'PENDING' AND <include refid="goalScope"><property name="goalId" value="goalId"/></include>
     ORDER BY created_at DESC, id DESC
   </select>
+  <select id="forRules" resultType="com.planloom.pendingchange.model.entity.PendingChange">
+    SELECT <include refid="columns"/> FROM pending_change
+    WHERE status = 'PENDING' AND target_type = 'RULE'
+    ORDER BY created_at DESC, id DESC
+  </select>
   <select id="counts" resultType="com.planloom.pendingchange.mapper.PendingChangeMapper$Counts">
     SELECT count(*) FILTER (WHERE target_type IN ('GOAL', 'MILESTONE')),
       count(*) FILTER (WHERE target_type = 'TASK'), count(*) FILTER (WHERE target_type = 'RULE')
@@ -63,14 +68,26 @@
     SELECT p.id,
       CASE p.target_type
         WHEN 'GOAL' THEN g.name WHEN 'MILESTONE' THEN m.name
-        WHEN 'TASK' THEN t.name WHEN 'RULE' THEN r.body
+        WHEN 'TASK' THEN t.name WHEN 'RULE' THEN coalesce(r.body, json_extract(p.payload, '$.body'))
       END,
       coalesce(CASE WHEN p.target_type = 'GOAL' THEN p.target_id END, m.goal_id,
         CASE WHEN d.owner_entity_type = 'GOAL' THEN d.owner_entity_id END),
       d.id IS NOT NULL,
       (SELECT next.id FROM pending_change next WHERE next.supersedes_id = p.id),
       p.status = 'PENDING' AND (
-        coalesce(g.status = 'CANCELLED', 0) OR coalesce(m.status = 'CANCELLED', 0) OR d.id IS NOT NULL OR EXISTS (
+        coalesce(g.status = 'CANCELLED', 0) OR coalesce(m.status = 'CANCELLED', 0) OR d.id IS NOT NULL
+        OR (p.target_type = 'RULE' AND EXISTS (
+          SELECT 1
+          FROM json_each(p.preview, CASE p.change_type
+            WHEN 'RULE_CREATE' THEN '$.ruleCreate.scope.goals'
+            WHEN 'RULE_SCOPE_CHANGE' THEN '$.ruleScopeChange.after.goals'
+            WHEN 'RULE_DISABLE' THEN '$.ruleDisable.scopeAfter.goals'
+            WHEN 'RULE_ENABLE' THEN '$.ruleEnable.scopeAfter.goals'
+          END) AS scoped_goal
+          LEFT JOIN goal current_goal ON current_goal.id = CAST(json_extract(scoped_goal.value, '$.goal.id') AS INTEGER)
+          WHERE json_extract(scoped_goal.value, '$.status') IS NOT current_goal.status
+        ))
+        OR EXISTS (
           SELECT 1 FROM json_each(p.bound_versions) AS bound
           WHERE bound.value IS NOT (
             SELECT CASE substr(bound.key, 1, instr(bound.key, ':') - 1)
