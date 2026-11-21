@@ -1,6 +1,8 @@
 .settings-panel { padding: 12px 23px 13px; }
 .settings-frame .section-title { font-size: var(--text-lg); line-height: var(--leading-lg); }
-.settings-frame .settings-grid > section { gap: 14px; }
+.settings-frame .settings-grid > section { align-content: start; gap: 12px; }
+.settings-frame .settings-grid > section > .section-title { font-size: var(--text-xl); line-height: var(--leading-xl); }
+.settings-panel:has(> .settings-loading:only-child, > .settings-read-failure:only-child) { padding-block: 11px; }
 .settings-effective-row > summary {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
   cursor: pointer; list-style: none;
@@ -38,14 +40,10 @@ details[open] > summary .settings-summary-open { display: inline; }
 .settings-space-panel .feedback { align-items: flex-start; justify-content: flex-start; }
 .settings-space-panel .feedback svg { flex: none; margin-top: 3px; }
 .settings-space-details > summary { margin-block-start: 2px; }
-.settings-problem { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-radius: var(--radius-md); background: var(--color-warning-soft); color: var(--color-warning); }
-.settings-problem svg { flex: none; margin-block-start: 3px; }
-.settings-recovery { display: grid; justify-items: start; gap: 8px; }
-.settings-recovery .button-secondary { min-height: 28px; padding-block: 2px; }
-.settings-loading { display: grid; gap: 14px; padding: 14px 23px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-card); }
-.settings-space-panel > .settings-loading { border: 0; padding-inline: 0; }
-.settings-loading > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; min-height: 38px; gap: 12px; }
-.settings-loading span { height: 12px; width: 60%; border-radius: var(--radius-full); background: var(--color-muted); }
+.settings-problem { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--text-sm); line-height: var(--leading-sm); }
+.settings-problem svg { flex: none; margin-block-start: 2px; }
+.settings-space-read-panel { padding-block: 11px; gap: 0; }
+.settings-space-read-panel > .row { min-height: 40px; margin-block-end: 0; }
 
 .settings-panel .settings-scheduled-row { display: block; padding-block: 0 8px; border-top: 0; }
 .settings-scheduled { display: flex; gap: 8px; align-items: flex-start; padding: 12px; border-radius: var(--radius-md); background: var(--color-info-soft); color: var(--color-info-foreground); font-size: var(--text-sm); }
