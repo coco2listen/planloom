@@ -1,0 +1,89 @@
+{
+  "added": [
+    201,
+    "TASK",
+    true,
+    [
+      "TASK_PAUSED"
+    ]
+  ],
+  "moved": [
+    200,
+    "TASK",
+    true,
+    [
+      {
+        "gapMinutes": 5,
+        "requiredMinutes": 10
+      }
+    ]
+  ],
+  "frozen": [
+    true,
+    0,
+    [
+      [
+        "TASK",
+        "正式首项"
+      ],
+      [
+        "TASK",
+        "正式新增的任务"
+      ]
+    ]
+  ],
+  "history": [
+    {
+      "version": 3,
+      "final": true,
+      "channel": "WEB",
+      "origin": "PLAN_EDIT",
+      "entries": [
+        [
+          "TASK",
+          true,
+          "03:05"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "正式新增的任务",
+          true,
+          "03:20",
+          "03:05"
+        ]
+      ]
+    },
+    {
+      "version": 2,
+      "final": false,
+      "channel": "WEB",
+      "origin": "PLAN_EDIT",
+      "entries": [
+        [
+          "TASK",
+          true,
+          "03:20"
+        ]
+      ],
+      "changes": [
+        [
+          "ADDED",
+          "正式新增的任务",
+          true,
+          null,
+          "03:20"
+        ]
+      ]
+    },
+    {
+      "version": 1,
+      "final": false,
+      "channel": "WEB",
+      "origin": "PUBLISHED_FROM_DRAFT",
+      "entries": [],
+      "changes": []
+    }
+  ]
+}

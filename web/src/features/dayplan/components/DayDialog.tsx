@@ -143,7 +143,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   const uncertain = error instanceof TransportError && error.uncertain;
-  const draftChanged = problem?.code === 'DRAFT_CHANGED';
+  const draftChanged = problem?.code === 'DRAFT_CHANGED' || problem?.code === 'SCHEDULING_CONFLICTS_UNRESOLVED'
+    || problem?.code === 'SCHEDULE_NOT_CONFIGURED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
   return <Dialog title={action.title} close={cancel} busy={saving}
     initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
