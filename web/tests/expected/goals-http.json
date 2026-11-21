@@ -36,7 +36,8 @@
       "UPDATE",
       "PAUSE",
       "CANCEL",
-      "COMPLETE"
+      "COMPLETE",
+      "DELETE"
     ],
     "versions": [
       0,

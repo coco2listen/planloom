@@ -30,3 +30,4 @@ Blocked by: 12
 - Verified · 隔离打包服务启动所有业务模块后，Playwright 从详情进入确认和阻断对话框，覆盖删除成功、快照状态未确认及返回任务列表。目标预览、任务预览及任务快照状态未确认各有 1440×900 与 1366×768 的截图基线，横向溢出均为 0。见 [浏览器期望](../../../web/tests/expected/permanent-goal-task-browser.json)和 [OpenPencil 覆盖](../../planloom-clarify/assets/api-coverage/s5-14-permanent-goal-task-deletion.md)。
 - 已与工单 18 同步任务历史画板 `0:75883` 的差异。画板仍显示已删除子任务的新增条目，数据库矩阵要求随子任务修订一起清除。实现和验收按已定的历史清理规则。
 - Failed · 同对象、同空状态、双视口的独立正式弹窗比对未过 7,000 像素门槛。目标预览为 13,400/13,407，任务预览为 14,596/14,797，任务清理未确认为 11,851/11,853。所有实际横向溢出均为 0。正式图、浏览器图和差异见 `/tmp/planloom-s5/evidence/permanent-goal-task-design/`。结果计入 18 的视觉门禁。
+- 2026-11-21 · 全量回归核实原有目标详情样例符合新删除条件。Web `allowedActions` 增加 `DELETE`，MCP 原期望不变。复查前后实际 HTTP 只有这个字段的改动后，更新 `goals-http.json`。
