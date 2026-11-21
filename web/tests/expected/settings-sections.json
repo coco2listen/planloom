@@ -1,0 +1,103 @@
+{
+  "observations": [
+    {
+      "category": "业务日期",
+      "loading": [
+        {
+          "width": 1440,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        },
+        {
+          "width": 1366,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        }
+      ],
+      "controlsWhileLoading": 0,
+      "failed": [
+        {
+          "width": 1440,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        },
+        {
+          "width": 1366,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        }
+      ],
+      "recovered": 200,
+      "retryAfterRecovery": 0
+    },
+    {
+      "category": "数据与快照",
+      "loading": [
+        {
+          "width": 1440,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        },
+        {
+          "width": 1366,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        }
+      ],
+      "controlsWhileLoading": 0,
+      "failed": [
+        {
+          "width": 1440,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        },
+        {
+          "width": 1366,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        }
+      ],
+      "recovered": 200,
+      "retryAfterRecovery": 0
+    },
+    {
+      "category": "AI 集成",
+      "loading": [
+        {
+          "width": 1440,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        },
+        {
+          "width": 1366,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        }
+      ],
+      "controlsWhileLoading": 0,
+      "failed": [
+        {
+          "width": 1440,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        },
+        {
+          "width": 1366,
+          "overflow": 0,
+          "withinBoardTolerance": true
+        }
+      ],
+      "recovered": 200,
+      "retryAfterRecovery": 0
+    }
+  ],
+  "stale": {
+    "clients": [
+      "Codex",
+      "Claude Code"
+    ],
+    "previouslyRead": 1,
+    "availableActions": 1,
+    "installEnabled": false
+  }
+}
