@@ -3,10 +3,11 @@ import { readFile, readdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
 import { withPublicationBreakpoint } from './snapshot-publication-breakpoint'
+import { dialogEvidence } from './visual-evidence'
 
 const date = '2026-11-19'
 const timeRange = (from: string, to: string) => ({
@@ -55,10 +56,12 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
   const snapshot = await data('GET', '/snapshot')
   const invalidation = () => db.prepare('SELECT invalidation_seq AS seq FROM snapshot_state').get()!.seq
   const seq = invalidation()
+  const removed = (await readFile(file, 'utf8')).includes('15 分钟')
   await service.setClock('2026-11-19T05:01:00Z')
   const replay = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
   const after = await data('GET', '/snapshot')
-  const replayEvidence = [seq, invalidation(), snapshot.lastSuccessAt, after.lastSuccessAt]
+  const replayEvidence = [seq, invalidation(), snapshot.fileState, after.fileState, removed,
+    (await readFile(file, 'utf8')).includes('15 分钟')]
   const ordinaryReplay = await request('POST', setupPath, createBody, web, 'segment-create')
   const ordinaryWrite = await request('POST', path + '/void', { baseVersion: updated.version })
   const day = await data('GET', '/days/' + date)
@@ -125,6 +128,8 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
   using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
   const seq = () => db.prepare('SELECT invalidation_seq AS seq FROM snapshot_state').get()!.seq
   const mutations = []
+  const file = join(service.workspace, 'snapshot/planloom-snapshot.html')
+  const deletedSamples = ['40 分钟', '计划原备注', '活动原备注']
   for (const [index, [path, staleVersion, version]] of baseVersions.entries()) {
     const exact = path + '?baseVersion=' + version
     const key = 'delete-' + index
@@ -132,10 +137,13 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
     const deleted = await request('DELETE', exact, undefined, web, key)
     const snapshot = await data('GET', '/snapshot')
     const appliedSeq = seq()
+    const text = deletedSamples[index]
+    const removed = (await readFile(file, 'utf8')).includes(text)
     await service.setClock(date + 'T04:0' + (index + 1) + ':00Z')
     const replay = await request('DELETE', exact, undefined, web, key)
     const after = await data('GET', '/snapshot')
-    const replayEvidence = [appliedSeq, seq(), snapshot.lastSuccessAt, after.lastSuccessAt]
+    const replayEvidence = [appliedSeq, seq(), snapshot.fileState, after.fileState, removed,
+      (await readFile(file, 'utf8')).includes(text)]
     const repeatedWithoutKey = await request('DELETE', exact)
     const reused = await request('DELETE', path + '?baseVersion=' + staleVersion, undefined, web, key)
     mutations.push({
@@ -260,13 +268,21 @@ test.describe('真实删除事务与 HTML 文件替换的次序', () => {
   }
 })
 
+async function observeDialog(info: TestInfo, dialog: Locator, board: string, width: number) {
+  const screenshot = () => dialog.screenshot({ animations: 'disabled' });
+  const first = await screenshot();
+  const repeat = await screenshot();
+  return dialogEvidence(info, board, width, first, repeat);
+}
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-  test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }) => {
+  test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }, info) => {
     const { data, web, id } = await planForDeletion(page, service)
+    await service.setClock(date + 'T04:10:00Z')
     const item = '/plan-items/' + id
     await data('PATCH', item + '/execution', { baseVersion: 0, note: '随计划删除的备注' })
     await data('POST', item + '/execution-segments', {
-      baseVersion: 1, timeRange: timeRange('09:40', '09:55'),
+      baseVersion: 1, timeRange: timeRange('11:58', '12:06'),
     })
     const snapshot = await data('GET', '/snapshot')
     if (!snapshot.includeNotes) await data('PATCH', '/snapshot/settings', { baseVersion: snapshot.version, includeNotes: true })
@@ -275,11 +291,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     await page.setViewportSize(viewport)
     await page.goto(service.url + '/day/' + date)
     const segmentMenu = page.locator('summary[aria-label="执行时段操作"]')
+    const segmentDelete = page.locator('.day-segment').getByRole('button', { name: '永久删除', exact: true })
     await segmentMenu.click()
-    await page.locator('.day-segment').getByRole('button', { name: '永久删除', exact: true }).click()
+    await segmentDelete.click()
     const confirmation = page.getByRole('dialog', { name: '永久删除执行时段？' })
-    const suffix = viewport.width + '.png'
-    expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot('s5-delete-confirm-' + suffix)
+    const visual = [await observeDialog(info, confirmation, 's5-delete-segment-confirm', viewport.width)]
     await confirmation.getByRole('button', { name: '取消', exact: true }).click()
     const cancellation = await data('GET', '/days/' + date)
     expect(JSON.stringify({
@@ -287,48 +303,60 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     }, null, 2) + '\n').toMatchSnapshot('s5-delete-layout-' + viewport.width + '.json')
 
-    await page.locator('summary[aria-label="备注操作"]').click()
-    await page.getByRole('region', { name: '备注', exact: true })
-      .getByRole('button', { name: '永久删除', exact: true }).click()
-    const deleteNote = page.getByRole('dialog', { name: '永久删除备注？' })
+    if (!await segmentDelete.isVisible()) await segmentMenu.click()
+    await segmentDelete.click()
     execFileSync('/usr/bin/chflags', ['uchg', file])
     try {
-      await deleteNote.getByRole('button', { name: '永久删除', exact: true }).click()
-      const residue = page.getByRole('dialog', { name: '已永久删除备注' })
+      await confirmation.getByRole('button', { name: '永久删除', exact: true }).click()
+      const residue = page.getByRole('dialog', { name: '已永久删除执行时段 11:58–12:06' })
       await residue.getByRole('button', { name: '复制快照文件' }).waitFor()
-      expect(await page.screenshot({ animations: 'disabled', mask: [residue.locator('.settings-path > span').first()], maskColor: '#e5e7eb' }))
-        .toMatchSnapshot('s5-delete-residue-' + suffix)
+      visual.push(await observeDialog(info, residue, 's5-delete-snapshot-residue', viewport.width))
       await residue.getByRole('button', { name: '知道了' }).click()
     } finally {
       execFileSync('/usr/bin/chflags', ['nouchg', file])
     }
 
     await page.route('**/api/snapshot', route => route.abort('failed'))
-    const segmentDelete = page.locator('.day-segment').getByRole('button', { name: '永久删除', exact: true })
-    if (!await segmentDelete.isVisible()) await segmentMenu.click()
-    await segmentDelete.click()
-    await confirmation.getByRole('button', { name: '永久删除', exact: true }).click()
-    const pending = page.getByRole('dialog', { name: /已永久删除执行时段/ })
+    await page.locator('summary[aria-label="备注操作"]').click()
+    await page.getByRole('region', { name: '备注', exact: true })
+      .getByRole('button', { name: '永久删除', exact: true }).click()
+    const deleteNote = page.getByRole('dialog', { name: '永久删除备注？' })
+    await deleteNote.getByRole('button', { name: '永久删除', exact: true }).click()
+    const pending = page.getByRole('dialog', { name: '已永久删除备注' })
     await pending.getByText('删除成功，快照清理结果尚未确认：暂时无法读取快照状态。', { exact: true }).waitFor()
-    expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot('s5-delete-unconfirmed-' + suffix)
+    visual.push(await observeDialog(info, pending, 's5-delete-snapshot-unconfirmed', viewport.width))
+    if (viewport.width === 1440) {
+      await page.unroute('**/api/snapshot')
+      await pending.getByRole('link', { name: '前往设置' }).click()
+      const heading = page.getByRole('heading', { name: 'HTML 只读快照', exact: true })
+      await heading.waitFor()
+      const url = new URL(page.url())
+      const active = page.getByRole('navigation', { name: '设置分类' }).locator('a[aria-current=page]')
+      expect(JSON.stringify({
+        path: url.pathname, category: url.searchParams.get('category'),
+        selected: await active.innerText(), section: await heading.innerText(),
+      }, null, 2) + '\n').toMatchSnapshot('s5-delete-snapshot-settings-destination.json')
+    }
+    expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('s5-delete-day-visual.json')
   })
 }
 
-test('复盘从已作废的快捷反馈、计划外活动备注进入确认并回读成功', async ({ page, service }) => {
+test('复盘从已作废的快捷反馈、计划外活动备注进入确认并回读成功', async ({ page, service }, info) => {
   const { data, id, activityTagId } = await planForDeletion(page, service)
   const feedback = await data('POST', '/plan-items/' + id + '/quick-feedback', {
     kind: 'NOT_NOW', reconsiderDate: '2026-11-20',
   })
   await data('POST', '/quick-feedback/' + feedback.quickFeedbackId + '/void', { baseVersion: feedback.version })
   await data('POST', '/days/' + date + '/unplanned-activities', {
-    name: '复盘活动确认', activityTagId, note: '复盘需要清理的备注',
+    name: '复盘活动确认', activityTagId, note: '连接池最大连接数改为 20 后恢复',
   })
 
   await page.goto(service.url + '/day/' + date + '/review')
   const sidebar = page.locator('.day-sidebar')
   await sidebar.getByRole('button', { name: '永久删除', exact: true }).click()
   const feedbackConfirm = page.getByRole('dialog', { name: '永久删除快捷反馈「暂时不想做」？' })
-  expect(await feedbackConfirm.screenshot({ animations: 'disabled' })).toMatchSnapshot('s5-delete-feedback-confirm.png')
+  const width = page.viewportSize()!.width
+  const visual = [await observeDialog(info, feedbackConfirm, 's5-delete-feedback-confirm', width)]
   await feedbackConfirm.getByRole('button', { name: '永久删除' }).click()
   await page.getByText('已永久删除快捷反馈「暂时不想做」', { exact: true }).waitFor()
 
@@ -336,7 +364,7 @@ test('复盘从已作废的快捷反馈、计划外活动备注进入确认并�
   await sidebar.locator('summary[aria-label="备注操作"]').click()
   await sidebar.getByRole('button', { name: '永久删除', exact: true }).click()
   const noteConfirm = page.getByRole('dialog', { name: '永久删除备注？' })
-  expect(await noteConfirm.screenshot({ animations: 'disabled' })).toMatchSnapshot('s5-delete-activity-note-confirm.png')
+  visual.push(await observeDialog(info, noteConfirm, 's5-delete-activity-note-confirm', width))
   await noteConfirm.getByRole('button', { name: '永久删除' }).click()
   await page.getByText('已永久删除备注', { exact: true }).waitFor()
   const day = await data('GET', '/days/' + date + '/review')
@@ -344,4 +372,5 @@ test('复盘从已作废的快捷反馈、计划外活动备注进入确认并�
     remaining: [day.items[0].item.execution.quickFeedback.length, day.unplannedActivities[0].note ?? null],
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-review-browser.json')
+  expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('s5-delete-review-visual.json')
 })

@@ -34,8 +34,10 @@
       "replayEvidence": [
         1,
         1,
-        "2026-11-19T04:00:00Z",
-        "2026-11-19T04:00:00Z"
+        "CURRENT",
+        "CURRENT",
+        false,
+        false
       ],
       "repeatedWithoutKey": [
         404,
@@ -82,8 +84,10 @@
       "replayEvidence": [
         2,
         2,
-        "2026-11-19T04:01:00Z",
-        "2026-11-19T04:01:00Z"
+        "CURRENT",
+        "CURRENT",
+        false,
+        false
       ],
       "repeatedWithoutKey": [
         404,
@@ -130,8 +134,10 @@
       "replayEvidence": [
         3,
         3,
-        "2026-11-19T04:02:00Z",
-        "2026-11-19T04:02:00Z"
+        "CURRENT",
+        "CURRENT",
+        false,
+        false
       ],
       "repeatedWithoutKey": [
         404,

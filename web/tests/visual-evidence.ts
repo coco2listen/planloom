@@ -110,3 +110,45 @@ export async function pixelCalibration(info: TestInfo, original: Buffer, repeat:
   await info.attach(label + '-校准计数', { path: calibrationPath, contentType: 'application/json' });
   return { repeatedPixels: repeated.pixels, deliberateShiftRejected: shiftedAgainstBoard.pixels > toleratedPixels };
 }
+
+export async function dialogEvidence(info: TestInfo, name: string, viewportWidth: number, first: Buffer, repeat: Buffer) {
+  const label = name + '-' + viewportWidth;
+  const browser = PNG.sync.read(first);
+  const design = PNG.sync.read(await readFile(new URL('../../docs/design/frontend/exports/' + name + '.png', import.meta.url)));
+  const browserRepeat = PNG.sync.read(repeat);
+  const region = { right: Math.min(browser.width, design.width), bottom: Math.min(browser.height, design.height) };
+  const designDiff = compare(cropRegion(browser, region), cropRegion(design, region));
+  const repeated = compare(browser, browserRepeat);
+  const shifted = new PNG({ width: browser.width, height: browser.height });
+  for (let row = 0; row < browser.height; row++) {
+    const start = row * browser.width * 4;
+    browser.data.copy(shifted.data, start, start, start + 4);
+    browser.data.copy(shifted.data, start + 4, start, start + browser.width * 4 - 4);
+  }
+  const offset = compare(browser, shifted);
+  const toleratedPixels = 24;
+  const evidence = {
+    name, viewportWidth,
+    browser: [browser.width, browser.height],
+    design: [design.width, design.height],
+    region,
+    differingPixels: designDiff.pixels,
+    repeatedPixels: repeated.pixels,
+    shiftedPixels: offset.pixels,
+    toleratedPixels,
+  };
+  const artifacts = [
+    [label + '-browser.png', first],
+    [label + '-openpencil.png', PNG.sync.write(design)],
+    [label + '-difference.png', designDiff.image],
+    [label + '-shifted-difference.png', offset.image],
+    [label + '.pixels.json', JSON.stringify(evidence, null, 2)],
+  ] as const;
+  await Promise.all(artifacts.map(([file, contents]) => writeFile(info.outputPath(file), contents)));
+  return {
+    name,
+    dimensionsMatch: browser.width === design.width && browser.height === design.height,
+    designMatches: designDiff.pixels <= toleratedPixels,
+    calibrationPasses: repeated.pixels <= toleratedPixels && offset.pixels > toleratedPixels,
+  };
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "s5-delete-feedback-confirm",
+    "dimensionsMatch": true,
+    "designMatches": true,
+    "calibrationPasses": true
+  },
+  {
+    "name": "s5-delete-activity-note-confirm",
+    "dimensionsMatch": true,
+    "designMatches": true,
+    "calibrationPasses": true
+  }
+]
