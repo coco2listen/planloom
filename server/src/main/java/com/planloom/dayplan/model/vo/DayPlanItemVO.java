@@ -31,5 +31,6 @@ public record DayPlanItemVO(
     @NotNull @Min(0) Integer plannedMinutes,
     @NotNull List<@Valid SchedulingConflictVO> schedulingConflicts,
     @NotNull @Valid TimeRange timeRange,
-    @NotNull String title) {
+    @NotNull String title,
+    @Valid TaskRefVO task) {
 }

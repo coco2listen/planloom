@@ -213,9 +213,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
         Function<Long, ActivityTagRefVO> tags = references(activityTags);
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags);
-        Map<Long, PlanItemExecutionVO> states =
-            execution.planItemExecutions(items.stream().collect(Collectors.toMap(Item::planItemId, Item::lifeTitle)));
+        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
+        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts);
+        Map<Long, PlanItemExecutionVO> states = execution.planItemExecutions(items.stream()
+            .collect(Collectors.toMap(Item::planItemId, item -> itemTitle(item, taskFacts))));
         List<DayPlanItemVO> views = items.stream().map(item -> planItem(
             plan,
             item,
@@ -223,6 +224,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             conflicts,
             tags,
             states.get(item.planItemId()),
+            taskRef(item, taskFacts),
             mcp)).toList();
         EnumMap<ExecutionStatus, Integer> counts = new EnumMap<>(ExecutionStatus.class);
         views.forEach(item -> counts.merge(item.execution().status(), 1, Integer::sum));
@@ -230,7 +232,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             counts.getOrDefault(ExecutionStatus.COMPLETED, 0),
             counts.getOrDefault(ExecutionStatus.IN_PROGRESS, 0),
             counts.getOrDefault(ExecutionStatus.INCOMPLETE, 0),
-            views.size(),
+            lifeCount(items),
             counts.getOrDefault(ExecutionStatus.NOT_STARTED, 0),
             views.size());
         List<DayAction> dayActions = mcp ? List.of() : day.allowedActions();
@@ -247,7 +249,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 slot.timeRange()))
             .toList();
         List<UnplannedActivityVO> unplannedActivities = execution.unplannedActivities(date, days.today(), mcp);
-        FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items.size());
+        FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items);
         DraftSummaryVO draftSummary = null;
         Draft draft = drafts.active(date.toString());
         if (draft != null) {
@@ -267,13 +269,15 @@ public class DayPlanServiceImpl implements DayPlanService {
         LocalDate date = LocalDate.parse(plan.getBusinessDate());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
+        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
         return planItem(
             plan,
             item,
             days.businessDay(date),
-            conflicts(items, effective, tags),
+            conflicts(items, effective, tags, taskFacts),
             references(tags),
-            execution.planItemExecution(item.planItemId(), item.lifeTitle()),
+            execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
+            taskRef(item, taskFacts),
             false);
     }
 
@@ -417,7 +421,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             .filter(NumberUtil::isLong).map(Long::parseLong).collect(Collectors.toSet());
         Map<Long, ActivityTagVO> requestedTags = schedule.tags(tagIds);
         for (ReplaceDraftItemDTO input : inputItems) {
-            Long taskId = draftTaskId(input.kind(), input.taskId(), input.review());
+            Long taskId = planTaskId(input.kind(), input.taskId(), input.review());
             if (!input.aiReason().isPresent()) {
                 throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "请提供安排理由或 null");
             }
@@ -481,7 +485,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "草稿版本不存在");
         }
         Instant now = clock.instant();
-        Long taskId = draftTaskId(request.kind(), request.taskId(), request.review());
+        Long taskId = planTaskId(request.kind(), request.taskId(), request.review());
         LocalDate date = LocalDate.parse(active.getBusinessDate());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         List<Item> items = new ArrayList<>(currentDraftItems(draft));
@@ -629,10 +633,6 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (!conflicts.isEmpty()) {
             throw conflicts(HttpStatus.CONFLICT, SCHEDULING_CONFLICTS_UNRESOLVED, conflicts);
         }
-        // TASK 发布由票 08 接通正式版本快照后开放。
-        if (items.stream().anyMatch(item -> item.kind() == PlanItemKind.TASK)) {
-            throw error(HttpStatus.CONFLICT, SCHEDULING_CONFLICTS_UNRESOLVED, "当前版本尚不能发布含任务的草稿");
-        }
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
         long planId = nextId();
@@ -659,7 +659,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             planId,
             operationId,
             now,
-            summary(mapper.selectById(planId), items.size()));
+            summary(mapper.selectById(planId), items));
     }
 
     @Override
@@ -715,16 +715,21 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (request.basePlanVersion() > plan.getVersion()) {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "计划版本不存在");
         }
-        requireLife(request.kind(), request.taskId(), request.review());
+        Long taskId = planTaskId(request.kind(), request.taskId(), request.review());
+        if (taskId != null && !taskQuery.referencesExist(Set.of(taskId))) {
+            throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务不存在");
+        }
         Instant now = clock.instant();
         long id = newIdentity(date, now);
         Item item = newItem(
             id,
-            availableTag(request.activityTagId()),
+            availableTag(request.activityTagId(), request.kind()),
             request.timeRange(),
             null,
             days.day(date),
-            schedule.effectiveDay(date));
+            schedule.effectiveDay(date),
+            request.kind(),
+            taskId);
         List<Item> items = new ArrayList<>(currentItems(plan));
         items.add(item);
         long operationId = audit.operation(operation, false, now);
@@ -758,7 +763,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             millis(range.startAt()),
             millis(range.endAt()),
             old.lifeTitle(),
-            old.aiReason());
+            old.aiReason(),
+            old.kind(),
+            old.taskId());
         checkPlanFields(plan, id, request.basePlanVersion(), old, changed, false);
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
@@ -798,7 +805,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
-        advancePlan(plan, items.stream().filter(item -> item.planItemId() != id).toList(), operationId, now);
+        List<Item> remaining = items.stream().filter(item -> item.planItemId() != id).toList();
+        advancePlan(plan, remaining, operationId, now);
         return saved(
             key,
             operation,
@@ -810,7 +818,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             plan.getId(),
             operationId,
             now,
-            summary(mapper.selectById(plan.getId()), items.size() - 1));
+            summary(mapper.selectById(plan.getId()), remaining));
     }
 
     @Override
@@ -866,8 +874,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         versionIds.add(currentVersion.getId());
         Map<Long, List<Item>> snapshots = versionItems(versionIds, plan.getPublishedDraftRevisionId());
         Map<Long, Item> current = byId(snapshots.getOrDefault(currentVersion.getId(), List.of()));
-        Function<Long, ActivityTagRefVO> tags =
-            references(lookupTags(snapshots.values().stream().flatMap(List::stream).toList()));
+        List<Item> allItems = snapshots.values().stream().flatMap(List::stream).toList();
+        Function<Long, ActivityTagRefVO> tags = references(lookupTags(allItems));
+        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(allItems);
         boolean frozen = !clock.instant().isBefore(days.day(date).end());
         ArrayList<PlanVersionVO> history = new ArrayList<>();
         int size = Math.min(page.size(), limit);
@@ -886,10 +895,11 @@ public class DayPlanServiceImpl implements DayPlanService {
                 draftOrigin = new PlanVersionDraftOriginVO(origin.aiGenerated(), origin.webEditedBeforePublish());
             }
             List<PlanVersionItemVO> versionItems = items.stream().map(item -> new PlanVersionItemVO(
-                tags.apply(item.activityTagId()), PlanItemKind.LIFE, text(item.planItemId()), range(item),
-                item.lifeTitle())).toList();
+                tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()), range(item),
+                itemTitle(item, taskFacts), taskRef(item, taskFacts))).toList();
             history.add(new PlanVersionVO(sources.get(version.getOperationId()),
-                first ? List.of() : planChanges(prior, items, current), draftOrigin, isCurrent, isCurrent && frozen,
+                first ? List.of() : planChanges(prior, items, current, taskFacts), draftOrigin, isCurrent,
+                isCurrent && frozen,
                 items.size(), versionItems,
                 first ? PlanVersionOrigin.PUBLISHED_FROM_DRAFT : PlanVersionOrigin.PLAN_EDIT,
                 number));
@@ -899,7 +909,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static List<PlanVersionChangeVO> planChanges(List<Item> previous, List<Item> later,
-        Map<Long, Item> current) {
+        Map<Long, Item> current, Map<Long, PlanTaskFacts> taskFacts) {
         Map<Long, Item> before = byId(previous);
         Map<Long, Item> after = byId(later);
         Set<Long> ids = new LinkedHashSet<>(before.keySet());
@@ -917,7 +927,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             Item reference = Objects.requireNonNullElse(item, old);
             changes.add(new PlanVersionChangeVO(
                 item == null ? null : range(item), old == null ? null : range(old),
-                current.containsKey(id), kind, text(id), reference.lifeTitle()));
+                current.containsKey(id), kind, text(id), itemTitle(reference, taskFacts)));
         }
         return changes;
     }
@@ -1132,7 +1142,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
-        Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, boolean mcp) {
+        Function<Long, ActivityTagRefVO> tags, PlanItemExecutionVO state, TaskRefVO task, boolean mcp) {
         Instant now = clock.instant();
         long elapsedMillis = 1_000L * Objects.requireNonNullElse(state.actualSeconds(), 0);
         Optional<ExecutionSegmentVO> running = state.segments().stream()
@@ -1145,7 +1155,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         ArrayList<PlanItemAction> allowed = new ArrayList<>();
         ArrayList<PlanItemBlockedActionVO> blocked = new ArrayList<>();
         if (!mcp) {
-            allowed.add(PlanItemAction.EDIT_NOTE);
+            if (item.kind() == PlanItemKind.LIFE) {
+                allowed.add(PlanItemAction.EDIT_NOTE);
+            }
             if (day.planLayerFrozen()) {
                 blocked.add(new PlanItemBlockedActionVO(PlanItemAction.EDIT_TIME_RANGE, null,
                     PlanItemBlockReason.PLAN_LAYER_FROZEN));
@@ -1161,34 +1173,39 @@ public class DayPlanServiceImpl implements DayPlanService {
                         PlanItemBlockReason.HAS_EXECUTION_FACTS));
                 }
             }
-            if (day.relation() == DayRelation.FUTURE) {
-                for (PlanItemAction action : List.of(
-                    PlanItemAction.START_TIMER,
-                    PlanItemAction.ADD_SEGMENT,
-                    PlanItemAction.CHANGE_STATUS)) {
-                    blocked.add(new PlanItemBlockedActionVO(action, null, PlanItemBlockReason.FUTURE_DATE_NOTE_ONLY));
-                }
-            } else {
-                allowed.add(PlanItemAction.ADD_SEGMENT);
-                allowed.add(PlanItemAction.CHANGE_STATUS);
-                if (running.isPresent()) {
-                    allowed.add(PlanItemAction.STOP_TIMER);
-                } else if (day.relation() == DayRelation.TODAY) {
-                    ExecutionStatus status = state.status();
-                    if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
-                        blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null,
-                            PlanItemBlockReason.EXECUTION_NOT_RESUMED));
-                    } else {
-                        allowed.add(PlanItemAction.START_TIMER);
-                    }
-                }
+            // TASK 的执行写入在执行模块接通后开放。
+            if (item.kind() == PlanItemKind.LIFE) {
+                executionActions(day, state.status(), running.isPresent(), allowed, blocked);
             }
         }
         List<SchedulingConflictVO> itemConflicts =
             conflicts.stream().filter(conflict -> conflict.planItemIds().contains(text(item.planItemId()))).toList();
         return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state, hints,
-            PlanItemKind.LIFE, text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, range(item),
-            item.lifeTitle());
+            item.kind(), text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, range(item),
+            task == null ? item.lifeTitle() : task.name(), task);
+    }
+
+    private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,
+        List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
+        if (day.relation() == DayRelation.FUTURE) {
+            for (PlanItemAction action : List.of(
+                PlanItemAction.START_TIMER, PlanItemAction.ADD_SEGMENT, PlanItemAction.CHANGE_STATUS)) {
+                blocked.add(new PlanItemBlockedActionVO(action, null, PlanItemBlockReason.FUTURE_DATE_NOTE_ONLY));
+            }
+            return;
+        }
+        allowed.add(PlanItemAction.ADD_SEGMENT);
+        allowed.add(PlanItemAction.CHANGE_STATUS);
+        if (running) {
+            allowed.add(PlanItemAction.STOP_TIMER);
+        } else if (day.relation() == DayRelation.TODAY) {
+            if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
+                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null,
+                    PlanItemBlockReason.EXECUTION_NOT_RESUMED));
+            } else {
+                allowed.add(PlanItemAction.START_TIMER);
+            }
+        }
     }
 
     private static List<ExecutionFact> executionFacts(PlanItemExecutionVO state) {
@@ -1570,13 +1587,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new BusinessException(status, code, "安排仍有排程冲突", problem -> problem.setSchedulingConflicts(conflicts));
     }
 
-    private static void requireLife(PlanItemKind kind, String task, ReviewRefDTO review) {
-        if (kind != PlanItemKind.LIFE || task != null || review != null) {
-            throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "当前版本仅支持不关联任务或复习的生活计划项");
-        }
-    }
-
-    private static Long draftTaskId(PlanItemKind kind, String task, ReviewRefDTO review) {
+    private static Long planTaskId(PlanItemKind kind, String task, ReviewRefDTO review) {
         if (kind == PlanItemKind.TASK && task != null && review == null) {
             return id(task);
         }
@@ -1584,11 +1595,6 @@ public class DayPlanServiceImpl implements DayPlanService {
             return null;
         }
         throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "计划项类型与关联内容不匹配");
-    }
-
-    private Item newItem(long id, ActivityTagVO tag, TimeRangeDTO input, String aiReason, Day day,
-        EffectiveScheduleDayVO effective) {
-        return newItem(id, tag, input, aiReason, day, effective, PlanItemKind.LIFE, null);
     }
 
     private Item newItem(long id, ActivityTagVO tag, TimeRangeDTO input, String aiReason, Day day,
@@ -1603,10 +1609,6 @@ public class DayPlanServiceImpl implements DayPlanService {
             aiReason,
             kind,
             taskId);
-    }
-
-    private ActivityTagVO availableTag(String id) {
-        return availableTag(id, PlanItemKind.LIFE);
     }
 
     private ActivityTagVO availableTag(String id, PlanItemKind kind) {
@@ -1748,7 +1750,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                     row.getStartAt(),
                     row.getEndAt(),
                     row.getLifeTitle(),
-                    original == null ? null : original.getAiReason()));
+                    original == null ? null : original.getAiReason(),
+                    PlanItemKind.valueOf(row.getKind()),
+                    row.getTaskId()));
         }
         return result;
     }
@@ -1772,7 +1776,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         PlanVersionItem row = new PlanVersionItem();
         row.setPlanVersionId(version);
         row.setBusinessDate(date);
-        row.setKind("LIFE");
+        row.setKind(item.kind().name());
+        row.setTaskId(item.taskId());
         row.setPlanItemId(item.planItemId());
         row.setActivityTagId(item.activityTagId());
         row.setStartAt(item.startAt());
@@ -1858,14 +1863,18 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private FormalPlanSummaryVO summary(DayPlan plan) {
-        return summary(plan, currentItems(plan).size());
+        return summary(plan, currentItems(plan));
     }
 
-    private static FormalPlanSummaryVO summary(DayPlan plan, int count) {
+    private static int lifeCount(List<Item> items) {
+        return (int)items.stream().filter(item -> item.kind() == PlanItemKind.LIFE).count();
+    }
+
+    private static FormalPlanSummaryVO summary(DayPlan plan, List<Item> items) {
         return new FormalPlanSummaryVO(
             LocalDate.parse(plan.getBusinessDate()),
-            count,
-            count,
+            items.size(),
+            lifeCount(items),
             plan.getVersion(),
             at(plan.getPublishedAt()),
             plan.getCurrentVersionNo(),
