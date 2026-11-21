@@ -26,6 +26,8 @@ import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.UnplannedActivityDeletionService;
+import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
 import com.planloom.snapshot.service.SnapshotService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -63,6 +65,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ExecutionController {
     private final ExecutionService execution;
+    private final UnplannedActivityDeletionService activityDeletion;
     private final SnapshotService snapshots;
     private final PlanItemExecutionWriteService planItemExecution;
 
@@ -584,6 +587,41 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, false));
+    }
+
+    /**
+     * 预览计划外活动的永久删除范围、阻断及自由文本匹配。
+     *
+     * @param activityId 活动标识
+     * @return 该活动的当前删除预览
+     */
+    @Operation(summary = "预览永久删除计划外活动")
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/deletion-preview")
+    public Result<UnplannedActivityDeletionPreviewVO> previewUnplannedActivityDeletion(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
+        return Result.success(activityDeletion.preview(id(activityId)));
+    }
+
+    /**
+     * 复核预览后永久删除计划外活动，提交后刷新快照。
+     *
+     * @param activityId 活动标识
+     * @param baseVersion 用户确认时读取的活动版本
+     * @param basis 预览返回的依据
+     * @param key 幂等键
+     * @return 删除或重放成功的响应
+     */
+    @Operation(summary = "永久删除计划外活动")
+    @DeleteMapping("/unplanned-activities/{unplannedActivityId}")
+    public Result<Void> deleteUnplannedActivity(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
+        @NotNull @Size(min = 1, max = 512) @RequestParam("previewBasis") String basis,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        if (activityDeletion.delete(id(activityId), baseVersion, basis, key)) {
+            snapshots.refreshAfterCommit();
+        }
+        return Result.success(null);
     }
 
     /**
