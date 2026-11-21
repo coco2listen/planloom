@@ -13,6 +13,8 @@ public record GoalHistoryEntryVO(String operationId, Instant occurredAt, Operati
     String clientLabel, String operationType, PreviewRefVO subject, List<FieldChangeVO> changes,
     Void viaPendingChange, Void proposal, Void deletion, Void contentVersion) {
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    public record FieldChangeVO(PreviewRefVO subject, String field, FieldValue oldValue, FieldValue newValue, boolean contentDeleted) {}
+    public record FieldChangeVO(PreviewRefVO subject, String field, FieldValue oldValue, FieldValue newValue,
+        boolean contentDeleted) {
+    }
 
 }

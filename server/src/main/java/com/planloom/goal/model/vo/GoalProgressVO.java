@@ -7,9 +7,12 @@ import java.time.YearMonth;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GoalProgressVO(StatusCountsVO phaseCounts, MilestoneCountsVO milestoneCounts, ProgressRatioVO tasks,
     Long totalInvestmentSeconds, Long monthInvestmentSeconds, YearMonth month) {
-    public record StatusCountsVO(long notStarted, long inProgress, long completed, long cancelled) {}
+    public record StatusCountsVO(long notStarted, long inProgress, long completed, long cancelled) {
+    }
 
-    public record MilestoneCountsVO(long notAchieved, long paused, long achieved, long cancelled) {}
+    public record MilestoneCountsVO(long notAchieved, long paused, long achieved, long cancelled) {
+    }
 
-    public record ProgressRatioVO(long done, long total) {}
+    public record ProgressRatioVO(long done, long total) {
+    }
 }

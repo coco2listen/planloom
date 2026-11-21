@@ -20,8 +20,7 @@ public record CreateGoalMilestoneDTO(
     @NotNull @Size(min = 1, max = 200) String name,
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String description,
     @JsonSetter(nulls = Nulls.FAIL) LocalDate expectedDate,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid ConditionDTO> conditions
-) {
+    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid ConditionDTO> conditions) {
     public CreateGoalMilestoneDTO {
         conditions = conditions == null ? List.of() : conditions;
     }
@@ -30,6 +29,6 @@ public record CreateGoalMilestoneDTO(
     @Jacksonized
     public record ConditionDTO(
         @NotNull @Size(min = 1, max = 2000) String content,
-        @JsonSetter(nulls = Nulls.FAIL) @Pattern(regexp = "[0-9]{1,19}") String referencedMilestoneId
-    ) {}
+        @JsonSetter(nulls = Nulls.FAIL) @Pattern(regexp = "[0-9]{1,19}") String referencedMilestoneId) {
+    }
 }

@@ -52,10 +52,12 @@ public class SqlObservation implements Interceptor {
 
     private final ThreadLocal<Recording> active = new ThreadLocal<>();
 
-    public record StatementSample(String sql, Connection connection) {}
+    public record StatementSample(String sql, Connection connection) {
+    }
 
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include) throws Exception {
-        return measure(request, include, statement -> {});
+        return measure(request, include, statement -> {
+        });
     }
 
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include,
@@ -77,7 +79,7 @@ public class SqlObservation implements Interceptor {
             StatementHandler handler = (StatementHandler)invocation.getTarget();
             String sql = handler.getBoundSql().getSql().strip().toLowerCase(Locale.ROOT);
             if (recording.include.test(sql)) {
-                Connection connection = (Connection) invocation.getArgs()[0];
+                Connection connection = (Connection)invocation.getArgs()[0];
                 recording.statements++;
                 recording.connections.add(connection);
                 recording.observe.accept(new StatementSample(sql, connection));

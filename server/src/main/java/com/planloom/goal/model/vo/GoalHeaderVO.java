@@ -14,11 +14,15 @@ public record GoalHeaderVO(
     String description, String currentLevel, String expectedOutcome, String completionCriteria,
     LocalDate deadlineDate, String resourceLimits, Priority priority,
     @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint,
-    List<Action> allowedActions, List<BlockedActionVO> blockedActions
-) {
-    public enum Action { UPDATE, PAUSE, RESUME, CANCEL, COMPLETE, UNDO_COMPLETION, ARCHIVE, UNARCHIVE, DELETE }
+    List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
+    public enum Action {
+        UPDATE, PAUSE, RESUME, CANCEL, COMPLETE, UNDO_COMPLETION, ARCHIVE, UNARCHIVE, DELETE
+    }
 
-    public enum BlockReason { HAS_PENDING_CHANGE, HAS_BUSINESS_HISTORY }
+    public enum BlockReason {
+        HAS_PENDING_CHANGE, HAS_BUSINESS_HISTORY
+    }
 
-    public record BlockedActionVO(Action action, BlockReason reason) {}
+    public record BlockedActionVO(Action action, BlockReason reason) {
+    }
 }

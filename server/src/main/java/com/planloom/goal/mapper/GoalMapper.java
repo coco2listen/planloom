@@ -35,7 +35,8 @@ public interface GoalMapper {
 
     List<Milestone> milestones(long goalId);
 
-    List<ConditionRow> conditions(@Param("phaseIds") List<Long> phaseIds, @Param("milestoneIds") List<Long> milestoneIds);
+    List<ConditionRow> conditions(@Param("phaseIds") List<Long> phaseIds,
+        @Param("milestoneIds") List<Long> milestoneIds);
 
     List<EvidenceTaskRow> evidenceTasks(List<Long> ids);
 
@@ -60,20 +61,27 @@ public interface GoalMapper {
     String creationMappings(long operationId);
 
     record GoalStatsRow(long goalId, long tasksDone, long tasksTotal, long milestonesDone, long milestonesTotal,
-        Long totalInvestment, Long monthInvestment, boolean pending) {}
+        Long totalInvestment, Long monthInvestment, boolean pending) {
+    }
 
-    record CountsRow(long goalId, long done, long total) {}
+    record CountsRow(long goalId, long done, long total) {
+    }
 
-    record InvestmentRow(long goalId, Long total, Long month) {}
+    record InvestmentRow(long goalId, Long total, Long month) {
+    }
 
-    record EvidenceTaskRow(long id, String name, String status) {}
+    record EvidenceTaskRow(long id, String name, String status) {
+    }
 
-    record MilestoneTaskCount(long milestoneId, long count) {}
+    record MilestoneTaskCount(long milestoneId, long count) {
+    }
 
     record ConditionRow(long id, Long milestoneId, Long phaseId, String content, Long referencedMilestoneId,
         long version, Long evidenceId, String evidenceContent, String linkUrl, String localPath, Long taskId,
-        Long recordedAt, Long evidenceChangedAt) {}
+        Long recordedAt, Long evidenceChangedAt) {
+    }
 
     record HistoryRow(long operationId, long occurredAt, OperationChannel channel, String clientLabel,
-        String operationType, String oldValue, String newValue) {}
+        String operationType, String oldValue, String newValue) {
+    }
 }

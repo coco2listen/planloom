@@ -11,9 +11,14 @@ public record PhaseVO(String phaseId, long version, String name, String descript
     Instant completedAt, boolean skipped, int displayOrder, List<String> predecessorPhaseIds,
     List<String> successorPhaseIds, List<OutcomeConditionVO> exitConditions, EvidenceSummaryVO evidenceSummary,
     List<String> milestoneIds, List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
-    public enum Action { UPDATE_INFO, DELETE }
+    public enum Action {
+        UPDATE_INFO, DELETE
+    }
 
-    public enum BlockReason { GOAL_CANCELLED, HAS_BUSINESS_HISTORY }
+    public enum BlockReason {
+        GOAL_CANCELLED, HAS_BUSINESS_HISTORY
+    }
 
-    public record BlockedActionVO(Action action, BlockReason reason) {}
+    public record BlockedActionVO(Action action, BlockReason reason) {
+    }
 }

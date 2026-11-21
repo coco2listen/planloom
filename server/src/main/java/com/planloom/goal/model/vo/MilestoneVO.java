@@ -12,9 +12,14 @@ public record MilestoneVO(String milestoneId, long version, String name, String 
     LocalDate expectedDate, Status status, Instant achievedAt, List<OutcomeConditionVO> conditions,
     EvidenceSummaryVO evidenceSummary, boolean evidenceModifiedAfterAchievement, boolean evidenceProblem,
     long linkedTaskCount, List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
-    public enum Action { UPDATE_INFO, PAUSE, RESUME, CANCEL, ACHIEVE, UNDO_ACHIEVEMENT, DELETE }
+    public enum Action {
+        UPDATE_INFO, PAUSE, RESUME, CANCEL, ACHIEVE, UNDO_ACHIEVEMENT, DELETE
+    }
 
-    public enum BlockReason { EVIDENCE_MISSING, GOAL_CANCELLED, HAS_PENDING_CHANGE, HAS_BUSINESS_HISTORY }
+    public enum BlockReason {
+        EVIDENCE_MISSING, GOAL_CANCELLED, HAS_PENDING_CHANGE, HAS_BUSINESS_HISTORY
+    }
 
-    public record BlockedActionVO(Action action, BlockReason reason) {}
+    public record BlockedActionVO(Action action, BlockReason reason) {
+    }
 }
