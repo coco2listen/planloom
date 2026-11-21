@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, X } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarDays, ChevronRight, X } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -15,11 +15,12 @@ import './goal.css';
 
 export function GoalDetailPage({ goalId }: { goalId: string }) {
   const detail = useGoalDetail(goalId);
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
   const previous = readGoalListView();
   const returnSearch = previous?.selected === goalId ? previous.search : {};
   if (!detail.data) {
     return <main className="page-frame goal-page">
-      <Link to="/goals" search={returnSearch}>目标</Link>
+      <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link>
       {detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <p role="status">正在读取目标…</p>}
     </main>;
   }
@@ -27,7 +28,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
 
   return <main className="page-frame goal-page goal-detail-page">
     <nav aria-label="当前位置" className="goal-breadcrumb">
-      <Link to="/goals" search={returnSearch}>目标</Link><span aria-hidden="true">/</span><span>{goal.name}</span>
+      <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link><span aria-hidden="true">/</span><span>{goal.name}</span>
     </nav>
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     <header className="goal-detail-heading">
@@ -37,8 +38,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         {goal.archivedAt && <GoalStatusBadge status="CANCELLED">已归档</GoalStatusBadge>}
       </div>
       <div className="goal-detail-meta">
-        <span>优先级 {priorities[goal.priority]}</span>
-        <span>截止 {goal.deadlineDate ?? '未设置'}</span>
+        <span className="goal-priority-pill">优先级 {priorities[goal.priority]}</span>
+        <span className="goal-deadline-meta"><CalendarDays size={15} aria-hidden="true" />截止 {goal.deadlineDate ?? '未设置'}</span>
         {goal.deadlineHint && <span className={goal.deadlineHint.kind === 'OVERDUE' ? 'goal-overdue' : 'muted'}>
           {deadlineHint(goal.deadlineHint)}
         </span>}
@@ -50,7 +51,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         <section className="goal-section panel">
           <h2>阶段路线</h2>
           {phases.length === 0
-            ? <p className="muted">还没有阶段路线</p>
+            ? <p className="muted goal-empty-section">还没有阶段路线</p>
             : <div className="goal-phase-list">{phases.map(phase =>
               <PhaseDetails key={phase.phaseId} phase={phase} phases={phases} milestones={milestones} />)}</div>}
         </section>
@@ -94,8 +95,10 @@ function GoalProgress({ progress }: { progress: GoalDetail['progress'] }) {
           </dd></div>
           <div><dt>关联任务</dt><dd>{tasks.done} / {tasks.total} 项已完成</dd></div>
         </>}
-      <div><dt>累计投入</dt><dd>{investment(progress.totalInvestmentSeconds)}</dd></div>
-      <div><dt>本月</dt><dd>{investment(progress.monthInvestmentSeconds)}</dd></div>
+      <div className="goal-investment-pair">
+        <div><dt>累计投入</dt><dd>{investment(progress.totalInvestmentSeconds)}</dd></div>
+        <div><dt>本月</dt><dd>{investment(progress.monthInvestmentSeconds)}</dd></div>
+      </div>
     </dl>
   </section>;
 }
@@ -115,9 +118,10 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
         <Attribute label="截止日期" value={data.deadlineDate} />
       </>}
     </dl>
-    <button className="goal-plain-button goal-attribute-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      {expanded ? '收起属性' : '查看全部属性'}
-    </button>
+    {(data.currentLevel || data.resourceLimits) &&
+      <button className="goal-plain-button goal-attribute-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? '收起属性' : '查看全部属性'}
+      </button>}
   </section>;
 }
 
@@ -128,7 +132,7 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
 function Milestones({ phases, milestones }: { phases: Phase[]; milestones: Milestone[] }) {
   return <section className="goal-section panel">
     <h2>里程碑</h2>
-    {milestones.length === 0 && <p className="muted">还没有里程碑</p>}
+    {milestones.length === 0 && <p className="muted goal-empty-section">还没有里程碑</p>}
     {milestones.map((milestone, index) => <details key={milestone.milestoneId} className="goal-milestone" open={index === 0 || undefined}>
       <summary>
         <div className="goal-node-heading">
@@ -167,18 +171,23 @@ function PhaseDetails({ phase, phases, milestones }: { phase: Phase; phases: Pha
       .map(item => item.name + '（' + phaseStatuses[item.status] + '）');
   }
 
+  const trigger = useRef<HTMLButtonElement>(null);
   const previous = names(phase.predecessorPhaseIds);
   const next = names(phase.successorPhaseIds);
   const linked = milestones.filter(milestone => phase.milestoneIds.includes(milestone.milestoneId));
   return <Dialog>
     <DialogTrigger asChild>
-      <button type="button" className="goal-phase-trigger">
+      <button ref={trigger} type="button" className="goal-phase-trigger">
         <span className="goal-node-heading"><strong>{phase.name}</strong><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge></span>
         <small className="muted">退出条件 {phase.evidenceSummary.withEvidence}/{phase.evidenceSummary.total} 条已有证明</small>
         <ChevronRight className="goal-phase-chevron" size={16} aria-hidden="true" />
       </button>
     </DialogTrigger>
-    <DialogContent className="goal-phase-dialog" aria-describedby={undefined} showCloseButton={false}>
+    <DialogContent className="goal-phase-dialog" aria-describedby={undefined} showCloseButton={false}
+      onCloseAutoFocus={event => {
+        event.preventDefault();
+        trigger.current?.focus({ preventScroll: true });
+      }}>
       <div className="goal-title-row">
         <DialogTitle>{phase.name}</DialogTitle><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge>
         <DialogClose className="goal-plain-button goal-phase-close" aria-label="关闭"><X size={17} /></DialogClose>

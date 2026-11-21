@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useListGoals } from '../api/goals';
@@ -21,24 +21,36 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const order = search.sort ?? 'PRIORITY';
   const filtered = search.q || search.status !== 'all' || search.priority || search.deadline || search.includeArchived;
   const clear = () => change({ status: 'all', sort: search.sort });
+  const noGoals = goals.data?.total === 0 && !search.q && !search.priority && !search.deadline
+    && (!search.status || search.status === 'all');
 
+  const restoredSelection = useRef<string | undefined>(undefined);
+  const selectedId = selection?.selected;
+  const selectedScroll = selection?.scroll;
   useLayoutEffect(() => {
-    if (!selection || goals.isPlaceholderData || !goals.data?.items.some(item => item.goalId === selection.selected)) return;
-    document.getElementById('goal-' + selection.selected)?.focus({ preventScroll: true });
-    window.scrollTo(0, selection.scroll);
-  // 只有当前列表首次读回或回到原筛选时才恢复位置。
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals.data, goals.isPlaceholderData]);
+    if (!selectedId || goals.isPlaceholderData || !goals.data?.items.some(item => item.goalId === selectedId)) {
+      restoredSelection.current = undefined;
+      return;
+    }
+    if (restoredSelection.current === selectedId) return;
+    const frame = requestAnimationFrame(() => {
+      restoredSelection.current = selectedId;
+      document.getElementById('goal-' + selectedId)?.focus({ preventScroll: true });
+      window.scrollTo(0, selectedScroll ?? 0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [goals.data, goals.isPlaceholderData, selectedId, selectedScroll]);
 
   useEffect(() => {
-    if (!selection) return;
+    if (!selectedId) return;
     function saveScroll() {
+      if (restoredSelection.current !== selectedId || location.pathname.replace(/\/$/, '') !== '/goals') return;
       const view = readGoalListView();
       if (view && sameGoalSearch(view.search, search)) rememberGoalListView({ ...view, scroll: window.scrollY });
     }
     window.addEventListener('scroll', saveScroll, { passive: true });
     return () => window.removeEventListener('scroll', saveScroll);
-  }, [search, selection]);
+  }, [search, selectedId]);
 
   function showDetail(item: GoalListItem) {
     rememberGoalListView({ search, selected: item.goalId, scroll: window.scrollY });
@@ -53,7 +65,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     <div className="goal-filters" aria-label="筛选目标">
       <label className="goal-search">
         <Search size={16} aria-hidden="true" />
-        <input aria-label="搜索名称" placeholder="搜索名称" maxLength={200} value={search.q ?? ''}
+        <input type="search" aria-label="搜索名称" placeholder="搜索名称" maxLength={200} value={search.q ?? ''}
           disabled={goals.isError} onChange={event => change({ ...search, q: event.target.value || undefined }, true)} />
         {search.q && <button aria-label="清除搜索" className="goal-plain-button" disabled={goals.isError}
           onClick={() => change({ ...search, q: undefined }, true)}><X size={15} /></button>}
@@ -71,18 +83,18 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
         包含已归档
       </label>
       {filtered && <button className="goal-plain-button" disabled={goals.isError} onClick={clear}>清除筛选</button>}
+      <div className="goal-list-toolbar">
+        <p className="muted" role="status">{goals.data ? `共 ${goals.data.total} 个` : '加载中…'}</p>
+        <SelectMenu label={'排序：' + sorts[order]} values={sorts} current={order} disabled={goals.isError}
+          onChange={value => change({ ...search, sort: value as GoalSort })} align="end" />
+      </div>
     </div>
     {search.includeArchived && activeStates.length > 0 && !activeStates.some(state => ['completed', 'cancelled'].includes(state)) &&
       <p className="muted goal-filter-note">当前状态筛选只包含未归档的目标。</p>}
-    <div className="goal-list-toolbar">
-      <p className="muted" role="status">{goals.data ? `共 ${goals.data.total} 个` : '加载中…'}</p>
-      <SelectMenu label={'排序：' + sorts[order]} values={sorts} current={order} disabled={goals.isError}
-        onChange={value => change({ ...search, sort: value as GoalSort })} align="end" />
-    </div>
     <div className="goal-table" aria-label="目标列表">
-      <div className="goal-table-row goal-table-header">
+      {!noGoals && <div className="goal-table-row goal-table-header">
         {['目标', '状态', '进度', '优先级', '截止', '累计投入'].map(label => <span key={label}>{label}</span>)}
-      </div>
+      </div>}
       {goals.data?.items.map(item =>
         <Link key={item.goalId} id={'goal-' + item.goalId} className="goal-table-row goal-table-link" to="/goals/$goalId"
           params={{ goalId: item.goalId }} onClick={() => showDetail(item)}
@@ -110,7 +122,8 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       {goals.data?.total === 0 && <div className="goal-empty">
         <p>{search.q ? '没有符合搜索与筛选条件的目标'
           : search.priority || search.deadline || search.status && search.status !== 'all' ? '没有符合筛选条件的目标' : '还没有目标'}</p>
-        {filtered && <button className="button-secondary" onClick={clear}>清除筛选</button>}
+        {noGoals && <small className="muted">目标由 Goal Planning 对话创建并维护，创建后会出现在这里。</small>}
+        {!noGoals && filtered && <button className="button-secondary" onClick={clear}>清除筛选</button>}
       </div>}
     </div>
   </main>;
@@ -122,9 +135,11 @@ export function GoalStatusBadge({ status, children }: { status: string; children
 
 export function GoalProgressBar({ done, total }: ProgressRatio) {
   if (total <= 0) return null;
-  return <span className="goal-progress-bar" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${Math.min(total, 20)}, minmax(0, 1fr))` }}>
-    {Array.from({ length: Math.min(total, 20) }, (_, index) =>
-      <span key={index} data-achieved={index < Math.round(done * Math.min(total, 20) / total) || undefined} />)}
+  return <span className="goal-progress-bar" aria-hidden="true" style={{
+    gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`,
+    columnGap: Math.min(3, Math.floor(36 / total)),
+  }}>
+    {Array.from({ length: total }, (_, index) => <span key={index} data-achieved={index < done || undefined} />)}
   </span>;
 }
 
@@ -136,14 +151,19 @@ function MultiFilter({ label, values, selected, disabled, onChange, clear }: {
   onChange: (next: string[]) => void;
   clear: () => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return <div className="goal-filter-chip" data-applied={selected.length > 0}>
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="goal-filter-trigger" disabled={disabled}>
+      <DropdownMenu.Trigger ref={trigger} className="goal-filter-trigger" disabled={disabled}>
         {label}{selected.length > 0 && '：' + selected.map(value => values[value.toUpperCase()]).join('、')}
         <ChevronDown size={14} aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="panel goal-menu" align="start" sideOffset={4}>
+        <DropdownMenu.Content className="panel goal-menu" align="start" sideOffset={4}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            trigger.current?.focus({ preventScroll: true });
+          }}>
           {Object.entries(values).map(([key, text]) => {
             const value = key.toLowerCase();
             return <DropdownMenu.CheckboxItem className="goal-menu-item" key={value} checked={selected.includes(value)}

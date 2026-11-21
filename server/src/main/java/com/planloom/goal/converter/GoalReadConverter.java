@@ -1,6 +1,7 @@
 package com.planloom.goal.converter;
 
 import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.FieldValue;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.EvidenceTaskRow;
@@ -186,8 +187,8 @@ public class GoalReadConverter {
             row.clientLabel(), row.operationType(), subject, List.of(change), null, null, null, null);
     }
 
-    private GoalHistoryEntryVO.HistoryValueVO textValue(String value) {
-        return value == null ? null : new GoalHistoryEntryVO.HistoryValueVO("TEXT", json.readValue(value, String.class));
+    private FieldValue textValue(String value) {
+        return value == null ? null : FieldValue.text(json.readValue(value, String.class));
     }
 
     private static EvidenceSummaryVO evidenceSummary(List<OutcomeConditionVO> conditions) {

@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.Objects;
@@ -158,6 +159,10 @@ public class GoalServiceImpl implements GoalService {
         LocalDate today = businessDays.today();
         YearMonth month = YearMonth.from(today);
         List<Goal> goals = mapper.list(filters, today, today.plusDays(6));
+        if (filters.q() != null) {
+            String name = filters.q().toLowerCase(Locale.ROOT);
+            goals = goals.stream().filter(goal -> goal.name().toLowerCase(Locale.ROOT).contains(name)).toList();
+        }
         var stats = new HashMap<Long, GoalMapper.GoalStatsRow>();
         for (int start = 0; start < goals.size(); start += STATS_BATCH_SIZE) {
             var ids = goals.subList(start, Math.min(start + STATS_BATCH_SIZE, goals.size())).stream().map(Goal::id).toList();

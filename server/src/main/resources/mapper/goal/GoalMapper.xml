@@ -153,7 +153,6 @@
     SELECT <include refid="goalColumns"/> FROM goal
     <where>
       <if test="!filters.includeArchived">AND archived_at IS NULL</if>
-      <if test="filters.q != null">AND instr(lower(name), lower(#{filters.q})) > 0</if>
       <if test="!filters.statuses.isEmpty()">
         AND status IN <foreach collection="filters.statuses" item="status" open="(" close=")" separator=",">#{status}</foreach>
       </if>
