@@ -1,0 +1,62 @@
+{
+  "installed": [
+    200,
+    [
+      {
+        "item": "CODEX MCP",
+        "outcome": "INSTALLED"
+      },
+      {
+        "item": "CODEX SKILL",
+        "outcome": "INSTALLED"
+      }
+    ]
+  ],
+  "actual": [
+    {
+      "client": "CODEX",
+      "compatibility": "VERIFIED",
+      "mcp": "INSTALLED",
+      "skills": "INSTALLED",
+      "installed": [
+        2,
+        2
+      ]
+    },
+    {
+      "client": "CLAUDE_CODE",
+      "compatibility": "UNVERIFIED",
+      "mcp": "NOT_INSTALLED",
+      "skills": "NOT_INSTALLED",
+      "installed": [
+        0,
+        2
+      ]
+    }
+  ],
+  "duplicate": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "extraField": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "numeric": [
+    400,
+    "MALFORMED_REQUEST"
+  ],
+  "concurrent": [
+    409,
+    "INTEGRATION_INSTALL_IN_PROGRESS"
+  ],
+  "first": [
+    200,
+    [
+      {
+        "item": "CLAUDE_CODE MCP",
+        "outcome": "UNCONFIRMED"
+      }
+    ]
+  ]
+}

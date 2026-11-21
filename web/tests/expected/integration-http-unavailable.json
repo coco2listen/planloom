@@ -1,0 +1,43 @@
+{
+  "initialized": false,
+  "read": [
+    200,
+    "SUCCESS",
+    [
+      [
+        "CODEX",
+        "UNKNOWN",
+        "VERIFIED",
+        "UNKNOWN",
+        "INSTALLER_UNAVAILABLE",
+        "UNKNOWN",
+        null,
+        2,
+        "INSTALLER_UNAVAILABLE"
+      ],
+      [
+        "CLAUDE_CODE",
+        "UNKNOWN",
+        "UNVERIFIED",
+        "UNKNOWN",
+        "INSTALLER_UNAVAILABLE",
+        "UNKNOWN",
+        null,
+        2,
+        "INSTALLER_UNAVAILABLE"
+      ]
+    ]
+  ],
+  "unavailable": [
+    500,
+    "INTEGRATION_INSTALLER_UNAVAILABLE"
+  ],
+  "mcpRead": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ],
+  "mcpWrite": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ]
+}
