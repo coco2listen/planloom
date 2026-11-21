@@ -1,0 +1,120 @@
+import { readFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { expect } from '@playwright/test'
+import type { TaskDetail, TaskExecutionDay } from '../src/features/task/types/task'
+import { test } from './isolated-server'
+import { taskDetailFixture } from './task-detail-fixture'
+import { componentEvidence } from './visual-evidence'
+
+test.use({ initialClock: '2026-11-16T14:00:00Z' })
+
+test('任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序', async ({ page, service }, info) => {
+  const { taskId, study } = await taskDetailFixture(page, service)
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+  try {
+    db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE')
+    const insertDay = db.prepare(`INSERT OR IGNORE INTO business_day
+      (business_date, start_at, end_at, zone_id, boundary_time, day_boundary_setting_id)
+      SELECT ?, ?, ?, zone_id, boundary_time, id FROM day_boundary_setting ORDER BY effective_from_date DESC LIMIT 1`)
+    const insertActivity = db.prepare(`INSERT INTO unplanned_activity
+      (id, business_date, name, activity_tag_id, task_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    const insertSegment = db.prepare(`INSERT INTO execution_segment
+      (id, unplanned_activity_id, business_date, started_at, ended_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    let id = 100
+    for (let day = 0; day < 40; day++) {
+      const start = Date.parse('2026-11-10T04:00:00+08:00') - day * 86_400_000
+      const date = new Date(start + 8 * 3_600_000).toISOString().slice(0, 10)
+      insertDay.run(date, start, start + 86_400_000)
+      for (let index = 0; index < (day === 7 ? 2 : 1); index++) {
+        const actual = start + (index + 5) * 3_600_000
+        insertActivity.run(id, date, '历史练习', study, taskId, actual, actual)
+        insertSegment.run(id, id, date, actual, actual + 600_000, actual, actual)
+        id++
+      }
+    }
+    db.exec('COMMIT')
+  } finally {
+    db.close()
+  }
+  const web = { 'Sec-Fetch-Site': 'same-origin' }
+  const path = service.url + '/api/tasks/' + taskId + '/execution-history'
+  type History = { items: TaskExecutionDay[]; total: number; nextCursor: string | null }
+  async function list(query = '', headers: Record<string, string> = web) {
+    const response = await page.request.get(path + query, { headers })
+    const data = await response.json()
+    return { status: response.status(), code: data.code, data: data.data as History }
+  }
+  const first = await list()
+  if (!first.data) throw new Error(JSON.stringify(first))
+  const max = await list('?limit=30')
+  const from = (before: string) => '?' + new URLSearchParams({ before })
+  const bad = await Promise.all([list('?limit=31'), list('?limit=0'), list('?before=2026-11-16')])
+  const forbidden = await list('', { Authorization: 'Bearer ' + await service.mcpToken() })
+  const missing = await page.request.get(service.url + '/api/tasks/1/execution-history', { headers: web })
+  const detail = (await (await page.request.get(service.url + '/api/tasks/' + taskId, { headers: web })).json()).data as TaskDetail
+  await service.setClock('2026-11-17T14:00:00Z')
+  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
+  const write = await page.request.post(service.url + '/api/days/2026-11-17/unplanned-activities', {
+    headers: { ...web, Origin: service.url, 'X-XSRF-TOKEN': decodeURIComponent(csrf.value), 'Idempotency-Key': 'history-newest' },
+    data: { name: '翻页期间补录', taskId, activityTagId: study },
+  })
+  if (!write.ok()) throw new Error(await write.text())
+  const second = await list(from(first.data.nextCursor!))
+  const third = await list(from(second.data.nextCursor!))
+  const last = await list(from(third.data.nextCursor!))
+  const startAfterRecent = await list(from(detail.executionHistoryNextCursor!))
+  const dateDigest = (history: History) => ({
+    count: history.items.length, total: history.total, from: history.items[0]?.businessDate,
+    to: history.items.at(-1)?.businessDate, more: history.nextCursor !== null,
+  })
+
+  await page.goto(service.url + '/day/2026-11-16')
+  await page.getByRole('link', { name: '刷 MySQL 面试题', exact: true }).click()
+  await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
+  const more = page.getByRole('button', { name: '加载更多', exact: true })
+  await more.waitFor()
+  const layouts = []
+  const formal = []
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(viewport)
+    await page.evaluate(() => document.fonts.ready)
+    const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal'
+    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+      + '/task-detail_变体_执行历史_加载更多.png', import.meta.url))
+    const region = { top: 56, bottom: viewport.height }
+    const result = await componentEvidence(info, '任务执行历史-' + viewport.width,
+      await page.screenshot({ animations: 'disabled' }), reference, region, region)
+    layouts.push({ width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
+    formal.push({ width: viewport.width, withinTolerance: result.differingPixels <= 7_000 })
+  }
+
+  const loading = Promise.withResolvers<void>()
+  const pattern = '**/execution-history?*'
+  await page.route(pattern, async route => {
+    await loading.promise
+    await route.abort('failed')
+  }, { times: 1 })
+  const history = page.locator('.task-history-day time')
+  await more.click()
+  const pending = page.getByRole('button', { name: '正在加载…', exact: true })
+  await pending.waitFor()
+  const shownWhileLoading = await history.count()
+  loading.resolve()
+  const error = await page.getByRole('alert').innerText()
+  const shownAfterError = await history.count()
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await more.waitFor()
+  const browser = await history.allTextContents()
+  expect(JSON.stringify({
+    first: dateDigest(first.data), max: dateDigest(max.data),
+    following: [second, third, last].map(row => dateDigest(row.data)),
+    uniqueDates: new Set([first, second, third, last].flatMap(row => row.data.items.map(day => day.businessDate))).size,
+    sameDate: first.data.items.find(day => day.businessDate === '2026-11-03')?.entries.length,
+    historyStart: startAfterRecent.data.items[0]?.businessDate,
+    detail: [detail.recentExecutionDays.length, detail.executionDayCount, detail.investment.ownActualSeconds],
+    invalid: [...bad, forbidden].map(row => [row.status, row.code]), missing: missing.status(), shownWhileLoading, shownAfterError, error, browser, layouts,
+  }, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history.json')
+  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history-formal.json')
+  }
+})
