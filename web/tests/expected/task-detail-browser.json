@@ -12,86 +12,122 @@
         "width": 1440,
         "height": 900
       },
-      "before": {
-        "aligned": true,
-        "columns": [
-          912,
-          440
-        ]
+      "short": {
+        "short": true,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": true,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      "observations": [
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        },
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        },
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        },
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        }
-      ]
+      "down": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": true,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      },
+      "reverse": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      },
+      "forward": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      },
+      "up": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      }
     },
     {
       "size": {
         "width": 1366,
         "height": 768
       },
-      "before": {
-        "aligned": true,
-        "columns": [
-          838,
-          440
-        ]
+      "short": {
+        "short": true,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": true,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
       },
-      "observations": [
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        },
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        },
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        },
-        {
-          "short": true,
-          "stickyTop": true,
-          "contained": true,
-          "internalOverflow": 0,
-          "overflow": 0
-        }
-      ]
+      "down": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": true,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      },
+      "reverse": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      },
+      "forward": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": false,
+        "atStartAligned": null,
+        "topPinned": false,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      },
+      "up": {
+        "short": false,
+        "moved": true,
+        "atPageEdge": true,
+        "atStartAligned": null,
+        "topPinned": true,
+        "bottomPinned": false,
+        "internalScroll": 0,
+        "overflow": 0,
+        "violations": []
+      }
     }
   ]
 }

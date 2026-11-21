@@ -17,22 +17,24 @@ export function evidenceCount(summary: EvidenceSummary) {
     : `${summary.withEvidence}/${summary.total} 条已有证明`;
 }
 
-export function EvidenceConditions({ conditions, milestones, milestone }: {
+export function EvidenceConditions({ conditions, milestones, milestone, readOnly = false }: {
   conditions: OutcomeCondition[];
   milestones: Milestone[];
   milestone?: Milestone;
+  readOnly?: boolean;
 }) {
   if (conditions.length === 0) return null;
   return <ul className="goal-conditions">
-    {conditions.map(condition => <EvidenceCondition key={condition.conditionId} condition={condition} milestone={milestone}
+    {conditions.map(condition => <EvidenceCondition key={condition.conditionId} condition={condition} milestone={milestone} readOnly={readOnly}
       referenced={milestones.find(item => item.milestoneId === condition.referencedMilestone?.id)} />)}
   </ul>;
 }
 
-function EvidenceCondition({ condition, milestone, referenced }: {
+function EvidenceCondition({ condition, milestone, referenced, readOnly }: {
   condition: OutcomeCondition;
   milestone?: Milestone;
   referenced?: Milestone;
+  readOnly: boolean;
 }) {
   const editor = useRef<HTMLButtonElement>(null);
   const evidence = condition.evidence;
@@ -46,23 +48,25 @@ function EvidenceCondition({ condition, milestone, referenced }: {
         ? <small className={valid ? 'muted' : 'goal-evidence-warning'}>
           里程碑：{condition.referencedMilestone.name} · {valid ? '已达成' : '缺少达成确认'}
         </small>
-        : evidence ? <EvidenceCaption evidence={evidence} />
+        : evidence ? <EvidenceCaption evidence={evidence} includeInvalidContent={readOnly} />
           : <small className="goal-evidence-warning">缺少成果证明</small>}
     </div>
-    <div className="goal-condition-actions">
+    {!readOnly && <div className="goal-condition-actions">
       {condition.allowedActions.includes('RECORD_EVIDENCE') && <EvidenceEditor condition={condition} trigger={editor} />}
       {condition.allowedActions.includes('WITHDRAW_EVIDENCE') && evidence &&
         <WithdrawEvidence condition={condition} evidence={evidence} milestone={milestone} editor={editor} />}
-    </div>
+    </div>}
   </li>;
 }
 
-function EvidenceCaption({ evidence }: { evidence: Evidence }) {
-  if (evidence.invalidReason === 'TASK_NOT_COMPLETED') {
+function EvidenceCaption({ evidence, includeInvalidContent }: { evidence: Evidence; includeInvalidContent: boolean }) {
+  const invalid = evidence.invalidReason === 'TASK_NOT_COMPLETED';
+  if (invalid && !includeInvalidContent) {
     return <small className="goal-evidence-warning">证明已失效：引用的任务「{evidence.task?.name}」已撤销完成确认</small>;
   }
-  return <small className="muted">
-    {evidence.task && <>已完成任务：{evidence.task.name} · </>}
+  return <small className={invalid ? 'goal-evidence-warning' : 'muted'}>
+    {invalid ? <>证明已失效：引用的任务「{evidence.task?.name}」已撤销完成确认 · </>
+      : evidence.task && <>已完成任务：{evidence.task.name} · </>}
     {evidence.content}
     {evidence.linkUrl && <> · <span>{evidence.linkUrl}</span></>}
     {evidence.localPath && <> · <span>{evidence.localPath}</span></>}

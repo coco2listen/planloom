@@ -34,7 +34,7 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   await goalDialog.getByRole('button', { name: '保存', exact: true }).click()
   const local = goalDialog.getByRole('button', { name: '保留我的值：我的演讲计划' })
   await local.waitFor()
-  const choices = await goalDialog.locator('.goal-field-conflict button').allTextContents()
+  const choices = await goalDialog.getByRole('status').filter({ hasText: '其他渠道修改' }).getByRole('button').allTextContents()
   const dialogOverflow = await goalDialog.evaluate(node => node.scrollWidth - node.clientWidth)
   await page.keyboard.press('Escape')
   await goalDialog.waitFor({ state: 'hidden' })

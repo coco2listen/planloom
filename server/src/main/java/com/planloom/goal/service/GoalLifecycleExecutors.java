@@ -1,7 +1,6 @@
 package com.planloom.goal.service;
 
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.model.vo.GoalStatusImpactVO;
 import com.planloom.goal.model.vo.LifecycleProposalVO;
 import com.planloom.goal.model.vo.MilestoneStatusImpactVO;
@@ -10,13 +9,13 @@ import com.planloom.goal.service.GoalLifecycleCore.Plan;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * 按提议类型注册相同的生命周期业务校验和事务写入。
@@ -31,9 +30,7 @@ public class GoalLifecycleExecutors {
 
     private final GoalChangeSupport support;
 
-    private final GoalMapper mapper;
-
-    private final ObjectMapper json;
+    private final GoalLifecycleReferences references;
 
     @Bean
     PendingChangeExecutor<Payload, LifecycleProposalVO> goalPauseExecutor() {
@@ -74,7 +71,12 @@ public class GoalLifecycleExecutors {
     public record Payload(long baseVersion) {
     }
 
-    static PendingChangeExecutor.Prepared<LifecycleProposalVO> goal(
+    /**
+     * @param plan 已校验的生命周期计划
+     * @param action 生命周期动作
+     * @return 可以存储的提议与版本、执行计划
+     */
+    public static PendingChangeExecutor.Prepared<LifecycleProposalVO> goal(
         Plan<GoalStatusImpactVO> plan,
         Action action) {
         var preview = plan.preview();
@@ -88,7 +90,12 @@ public class GoalLifecycleExecutors {
             plan.execution());
     }
 
-    static PendingChangeExecutor.Prepared<LifecycleProposalVO> milestone(
+    /**
+     * @param plan 已校验的生命周期计划
+     * @param action 生命周期动作
+     * @return 可以存储的提议与版本、执行计划
+     */
+    public static PendingChangeExecutor.Prepared<LifecycleProposalVO> milestone(
         Plan<MilestoneStatusImpactVO> plan, Action action) {
         var preview = plan.preview();
         LifecycleProposalVO proposal = switch (action) {
@@ -145,12 +152,11 @@ public class GoalLifecycleExecutors {
         }
 
         @Override
-        public LifecycleProposalVO display(LifecycleProposalVO stored) {
-            String ids = json.writeValueAsString(stored.references().stream().map(GoalLifecycleExecutors::idOnly)
-                .distinct().toList());
-            Map<String, PreviewRefVO> resolved = mapper.lifecyclePreviewRefs(ids).stream()
+        public List<LifecycleProposalVO> displayAll(List<LifecycleProposalVO> stored) {
+            List<PreviewRefVO> ids = stored.stream().flatMap(proposal -> proposal.references().stream()).toList();
+            Map<String, PreviewRefVO> resolved = references.read(ids).stream()
                 .collect(Collectors.toMap(GoalLifecycleExecutors::refKey, Function.identity()));
-            return stored.mapRefs(ref -> {
+            return stored.stream().map(proposal -> proposal.mapRefs(ref -> {
                 PreviewRefVO current = resolved.get(refKey(ref));
                 if (current == null) {
                     throw new IllegalStateException("缺少生命周期预览引用");
@@ -159,7 +165,7 @@ public class GoalLifecycleExecutors {
                     throw new IllegalStateException("生命周期预览引用缺少对象或删除记录");
                 }
                 return current;
-            });
+            })).toList();
         }
 
         private Prepared<LifecycleProposalVO> prepareWithExclusion(long targetId, Instant now, Long excluded) {

@@ -1,0 +1,17 @@
+{
+  "before": {
+    "conditions": [
+      "验收条件\n初版验收报告",
+      "上线条件\n缺少成果证明"
+    ],
+    "confirmBlocked": true
+  },
+  "after": {
+    "conditions": [
+      "验收条件\n新版验收报告",
+      "上线条件\n上线已核对"
+    ],
+    "confirmBlocked": false
+  },
+  "phase": "COMPLETED"
+}

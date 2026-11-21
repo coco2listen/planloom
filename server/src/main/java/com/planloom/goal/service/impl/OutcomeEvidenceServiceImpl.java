@@ -9,6 +9,8 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.MilestoneMapper;
+import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.EvidenceTaskRow;
 import com.planloom.goal.mapper.OutcomeEvidenceMapper;
@@ -50,6 +52,8 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
     private static final String MILESTONE = "MILESTONE";
 
     private final GoalMapper mapper;
+    private final MilestoneMapper milestoneRows;
+    private final PhaseMapper phaseRows;
     private final OutcomeEvidenceMapper evidence;
     private final TaskMapper tasks;
     private final OutcomeEvidenceReadService reads;
@@ -172,7 +176,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
 
     private long ownerGoalId(ConditionRow condition) {
         return condition.phaseId() == null ? support.existingMilestone(condition.milestoneId()).goalId()
-            : mapper.findPhase(condition.phaseId()).goalId();
+            : phaseRows.selectById(condition.phaseId()).goalId();
     }
 
     private long completedTask(String value) {
@@ -206,7 +210,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
     private OutcomeConditionVO conditionView(long id) {
         ConditionRow condition = requireCondition(id);
         Milestone reference = condition.referencedMilestoneId() == null ? null
-            : mapper.findMilestone(condition.referencedMilestoneId());
+            : milestoneRows.selectById(condition.referencedMilestoneId());
         EvidenceTaskRow task = condition.taskId() == null ? null
             : mapper.evidenceTasks(List.of(condition.taskId())).stream().findFirst().orElse(null);
         boolean cancelled = support.existingGoal(ownerGoalId(condition)).status() == Goal.Status.CANCELLED;

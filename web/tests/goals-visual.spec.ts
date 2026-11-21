@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, type TestInfo } from '@playwright/test'
 import { test } from './isolated-server'
+import { sidebarWheel } from './sidebar-wheel'
 import { pixelCalibration, variantEvidence } from './visual-evidence'
 
 const boardPixelLimit = 7_000
@@ -23,21 +24,6 @@ async function frame(page: Page) {
   return page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 }
 
-async function geometry(page: Page) {
-  return page.evaluate(() => {
-    const sidebar = document.querySelector<HTMLElement>('.goal-detail-sidebar')!
-    const region = sidebar.parentElement!.getBoundingClientRect()
-    const body = sidebar.getBoundingClientRect()
-    return {
-      pageY: Math.round(window.scrollY),
-      sidebarTop: Math.round(body.top),
-      sidebarBottom: Math.round(body.bottom),
-      heightClass: body.height > window.innerHeight - 32 ? '长' : '短',
-      bounded: body.top >= region.top && body.bottom <= region.bottom,
-      internalScroll: sidebar.scrollHeight - sidebar.clientHeight,
-    }
-  })
-}
 
 test('目标列表恢复筛选、选中目标和滚动位置，并记录双视口的页面与侧栏', async ({ page, request, service }, info) => {
   await page.goto(service.url + '/setup')
@@ -105,7 +91,9 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   const selected = await create('selected', {
     name: 'Java 目标 99', priority: 'HIGH', deadlineDate: '2026-12-24', description: '用于核对筛选恢复。',
     resourceLimits: '用于验证长侧栏的资源限制。\n'.repeat(44),
-    phases: [mainPhase, ...branchPhases],
+    phases: [mainPhase, ...branchPhases, ...Array.from({ length: 12 }, (_, index) => ({
+      clientRef: 'scroll-' + index, name: '滚动验证阶段 ' + index,
+    }))],
     milestones: [{ clientRef: 'quiz', name: '基础测验', phaseRef: 'base', conditions: [{ content: '正确回答题目' }] }],
   })
   for (let index = 1; index <= 22; index++) {
@@ -150,28 +138,20 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   await frame(page)
   const phaseFocus = await page.evaluate(() => document.activeElement?.classList.contains('goal-phase-trigger'))
 
-  const sidebar: Record<string, Awaited<ReturnType<typeof geometry>>[]> = {}
+  const sidebar: Record<string, Record<string, Awaited<ReturnType<typeof sidebarWheel>>>> = {}
   for (const viewport of viewports) {
+    const selector = '.goal-detail-sidebar'
     await page.setViewportSize(viewport)
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await frame(page)
-    const initial = await geometry(page)
-    await page.evaluate(() => window.scrollTo(0, 420))
-    await frame(page)
-    const short = await geometry(page)
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await frame(page)
+    await sidebarWheel(page, selector, 'up')
+    const short = await sidebarWheel(page, selector, 'down')
+    await sidebarWheel(page, selector, 'up')
+    await sidebarWheel(page, selector, 'down', 4)
     await page.getByRole('button', { name: '查看全部属性' }).click()
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await frame(page)
-    const expanded = await geometry(page)
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await frame(page)
-    const down = await geometry(page)
-    await page.evaluate(() => window.scrollBy(0, -100))
-    await frame(page)
-    const up = await geometry(page)
-    sidebar[viewport.width] = [initial, short, expanded, down, up]
+    const down = await sidebarWheel(page, selector, 'down')
+    const reverse = await sidebarWheel(page, selector, 'up', 2)
+    const forward = await sidebarWheel(page, selector, 'down', 1)
+    const up = await sidebarWheel(page, selector, 'up')
+    sidebar[viewport.width] = { short, down, reverse, forward, up }
     await page.getByRole('button', { name: '收起属性' }).click()
   }
 

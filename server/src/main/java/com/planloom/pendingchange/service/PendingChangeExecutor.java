@@ -5,6 +5,7 @@ import com.planloom.pendingchange.model.enums.PendingChangeBlockReason;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import java.time.Instant;
+import java.util.List;
 import java.util.SortedMap;
 
 /**
@@ -72,12 +73,12 @@ public interface PendingChangeExecutor<P, V extends PendingChangePreviewVO> {
     }
 
     /**
-     * 读取已保存预览的当前显示内容。
+     * 批量读取同类型预览的当前显示内容。
      *
      * @param stored 提议时保存的结构化事实
-     * @return 显示给用户的预览
+     * @return 与输入等长、顺序一致的显示内容
      */
-    public default V display(V stored) {
+    public default List<V> displayAll(List<V> stored) {
         return stored;
     }
 

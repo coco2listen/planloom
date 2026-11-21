@@ -1,0 +1,9 @@
+.field-conflict > div { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; }
+.field-conflict {
+  margin-block-start: .4rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.field-conflict button { white-space: normal; text-align: start; }

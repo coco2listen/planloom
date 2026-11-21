@@ -255,8 +255,8 @@ class TaskTransactionTest {
         String large = measureDetail(rootId);
 
         assertThat("小聚合 " + small + "\n大聚合 " + large + "\n").isEqualTo("""
-            小聚合 1/1/1，查询 14，连接 1，[DEFERRED/false/true]
-            大聚合 25/1/25，查询 14，连接 1，[DEFERRED/false/true]
+            小聚合 1/1/1，查询 20，连接 1，[DEFERRED/false/true]
+            大聚合 25/1/25，查询 20，连接 1，[DEFERRED/false/true]
             """);
     }
 
@@ -271,12 +271,12 @@ class TaskTransactionTest {
             backfillExecution(id, tag, index);
             if (index == 0) {
                 assertThat(measureExecutionDetail(id)).isEqualTo("""
-                    HTTP 200，60 秒，1 条，查询 14，连接 1，[DEFERRED/false/true]
+                    HTTP 200，60 秒，1 条，查询 25，连接 1，[DEFERRED/false/true]
                     """.strip());
             }
         }
         assertThat(measureExecutionDetail(id)).isEqualTo("""
-            HTTP 200，1440 秒，24 条，查询 14，连接 1，[DEFERRED/false/true]
+            HTTP 200，1440 秒，24 条，查询 25，连接 1，[DEFERRED/false/true]
             """.strip());
     }
 

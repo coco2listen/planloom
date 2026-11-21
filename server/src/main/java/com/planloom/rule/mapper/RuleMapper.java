@@ -24,14 +24,21 @@ public interface RuleMapper {
     Rule find(long id);
 
     /**
+     * 批量读取提议或规则页所需的规则。
+     *
+     * @param ids 规则标识数组
+     * @return 当前可读取的规则
+     */
+    List<Rule> findByIds(List<Long> ids);
+
+    /**
      * 按查询用途读取规则，规划读取包含日期和目标过滤。
      *
      * @param date 规划业务日期，无日期时为页面查询
-     * @param goalIds 规划查询的目标集合
      * @param includeDisabled 页面是否包含已停用的规则
      * @return 匹配的规则
      */
-    List<Rule> list(@Param("date") LocalDate date, @Param("goalIds") List<Long> goalIds,
+    List<Rule> list(@Param("date") LocalDate date,
         @Param("includeDisabled") boolean includeDisabled);
 
     /**
@@ -112,7 +119,7 @@ public interface RuleMapper {
     }
 
     /** 版本来源。提议只有在确认后写入字段修订。 */
-    record Provenance(long ruleId, long operationId, boolean fromProposal, Long disabledAt) {
+    record Provenance(long ruleId, long operationId, Long disabledOperationId) {
     }
 
     /** 按当前业务日期计算的状态计数。 */

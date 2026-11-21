@@ -54,32 +54,36 @@ public interface PendingChangeMapper {
         @Param("targetId") Long targetId, @Param("operation") long operation, @Param("time") long time);
 
     /**
-     * 按时间和确定性游标读取列表。
+     * 按游标读取符合条件的提议。
      *
      * @param filter 列表过滤条件
+     * @param milestoneIds 按目标过滤时关联的里程碑 JSON 标识
      * @param beforeTime 游标所在时间
      * @param beforeId 游标所在提议
      * @param limit 最大行数
      * @return 符合条件的提议
      */
-    List<PendingChange> page(@Param("filter") Filter filter, @Param("beforeTime") Long beforeTime,
+    List<PendingChange> page(@Param("filter") Filter filter, @Param("milestoneIds") String milestoneIds,
+        @Param("beforeTime") Long beforeTime,
         @Param("beforeId") Long beforeId, @Param("limit") int limit);
 
     /**
      * 统计符合筛选条件的全部提议。
      *
      * @param filter 列表过滤条件
+     * @param milestoneIds 按目标过滤时关联的里程碑 JSON 标识
      * @return 符合条件的提议总数
      */
-    long total(@Param("filter") Filter filter);
+    long total(@Param("filter") Filter filter, @Param("milestoneIds") String milestoneIds);
 
     /**
      * 读取目标和里程碑上所有待确认变更。
      *
      * @param goalId 目标标识
+     * @param milestoneIds 所属里程碑 JSON 标识
      * @return 目标及其里程碑的所有待确认变更
      */
-    List<PendingChange> forGoal(long goalId);
+    List<PendingChange> forGoal(@Param("goalId") long goalId, @Param("milestoneIds") String milestoneIds);
 
     /**
      * 读取规则及未创建规则的全部待确认变更。
@@ -96,12 +100,24 @@ public interface PendingChangeMapper {
     Counts counts();
 
     /**
-     * 批量读取提议的主目标、取代关系与绑定版本提示。
+     * 批量检查提议是否已被取代。
      *
      * @param ids 提议标识的 JSON 数组
-     * @return 对应提议的当前事实
+     * @return 已取代这些提议的新提议标识
      */
-    List<Observation> observe(String ids);
+    List<Superseding> superseding(String ids);
+
+    /**
+     * 批量识别经确认执行的操作。
+     *
+     * @param ids 操作标识的 JSON 数组
+     * @return 待确认变更执行后生效的操作标识
+     */
+    List<Long> appliedOperations(String ids);
+
+    /** 提议及取代它的提议。 */
+    record Superseding(long original, long replacement) {
+    }
 
     /**
      * 审核列表的组合过滤条件。
@@ -119,16 +135,6 @@ public interface PendingChangeMapper {
      * @since 2026-11-20
      */
     record Counts(int goals, int tasks, int rules) {
-    }
-
-    /**
-     * 主目标读取结果及审核页面的目标归属。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record Observation(long pendingId, String name, Long goalId, boolean deleted, Long supersededById,
-        boolean stale, String goalStatus) {
     }
 
     /**

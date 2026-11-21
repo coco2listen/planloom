@@ -57,8 +57,8 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
     }
 
     @Override
-    public ProposalVO display(ProposalVO proposal) {
-        return references.references(proposal, ProposalVO::mapRefs, false);
+    public List<ProposalVO> displayAll(List<ProposalVO> proposals) {
+        return references.references(proposals, ProposalVO::mapRefs, false);
     }
 
     @Override

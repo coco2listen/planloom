@@ -1,3 +1,5 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
@@ -6,6 +8,7 @@ import { useListGoals } from '../../goal/api/goals';
 import { goalStatuses } from '../../goal/types/goal';
 import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { ruleActionFormSchema, type RuleActionForm } from '../api/validation';
 import { useRuleWrite } from '../api/rules';
 import type { Rule, RuleDraft, RuleMajorAction, RuleMajorPreview } from '../types/rule';
 import { ScopeComparison } from './RuleProposalCard';
@@ -17,7 +20,7 @@ const labels = {
   disable: { title: '停用规则', apply: '停用规则' },
 };
 
-export type RuleActionDraft = { selected: string[]; from: string; to: string };
+export type RuleActionDraft = RuleActionForm;
 
 export function RuleActionDialog({ rule, action, staged, close }: {
   rule: Rule;
@@ -28,9 +31,16 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   const reselect = action === 'enable' && rule.disabledReason === 'GOAL_SCOPE_EMPTIED';
   const selects = action === 'scope' || reselect;
   const [version, setVersion] = useState(rule.version);
-  const [selected, setSelected] = useState(() => staged?.selected ?? rule.scope.goals.map(({ goal }) => goal.id));
-  const [from, setFrom] = useState(staged?.from ?? rule.scope.dateFrom ?? '');
-  const [to, setTo] = useState(staged?.to ?? rule.scope.dateTo ?? '');
+  const form = useForm<RuleActionForm>({
+    resolver: zodResolver(ruleActionFormSchema(action, reselect)),
+    mode: 'onChange',
+    defaultValues: staged ?? {
+      selected: rule.scope.goals.map(({ goal }) => goal.id),
+      from: rule.scope.dateFrom ?? '',
+      to: rule.scope.dateTo ?? '',
+    },
+  });
+  const selected = useWatch({ control: form.control, name: 'selected' });
   const [preview, setPreview] = useState<RuleMajorPreview>();
   const [error, setError] = useState<unknown>();
   const [recheck, setRecheck] = useState(false);
@@ -49,8 +59,6 @@ export function RuleActionDialog({ rule, action, staged, close }: {
     retry: false,
   });
   const impact = preview ?? (recheck ? undefined : initial.data);
-  const invalidDates = action === 'scope' && ((!from !== !to) || Boolean(from && to && from > to));
-  const hasError = invalidDates || reselect && !selected.length;
   const description = {
     scope: '选择适用的目标和业务日期区间。日期区间包含首尾两天。',
     disable: '停用后，规划对话将不再读取这条规则。你可以随时恢复。',
@@ -63,23 +71,24 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   }
 
   function toggle(id: string) {
-    setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+    form.setValue('selected', selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id],
+      { shouldDirty: true, shouldValidate: true });
     changed();
   }
 
-  function draft(): RuleDraft {
+  function draft({ selected, from, to }: RuleActionForm): RuleDraft {
     if (action === 'scope') return { baseVersion: version, goalIds: selected, dateFrom: from || null, dateTo: to || null };
     if (reselect) return { baseVersion: version, goalIds: selected };
     return { baseVersion: version };
   }
 
-  async function submit(apply: boolean) {
-    if (processing.current || hasError) return;
+  async function submit(data: RuleActionForm, apply: boolean) {
+    if (processing.current) return;
     processing.current = true;
     setBusy(apply ? 'apply' : 'preview');
     setError(undefined);
     try {
-      const values = draft();
+      const values = draft(data);
       if (apply && impact) {
         const input = { ...values, previewBasis: impact.previewBasis };
         await api.apply(action, input, keys.headers(input).headers);
@@ -101,8 +110,8 @@ export function RuleActionDialog({ rule, action, staged, close }: {
     }
   }
 
-  return <Dialog className={action === "scope" ? "rule-edit-dialog" : "rule-status-dialog"} title={labels[action].title} close={() => close(selects ? { selected, from, to } : undefined)} busy={Boolean(busy)}>
-    <form className="stack rule-form" onSubmit={event => { event.preventDefault(); void submit(Boolean(impact)); }}>
+  return <Dialog className={action === "scope" ? "rule-edit-dialog" : "rule-status-dialog"} title={labels[action].title} close={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy)}>
+    <form className="stack rule-form" onSubmit={form.handleSubmit(data => submit(data, Boolean(impact)))}>
       <p className="muted">{description}</p>
       {action !== 'scope' && <div className="rule-form-value"><strong>规则</strong><p>{rule.body}</p></div>}
       {reselect && rule.disabledAt && <p className="muted">
@@ -119,12 +128,12 @@ export function RuleActionDialog({ rule, action, staged, close }: {
         {reselect && selected.length === 0 && <p className="muted">请至少选择一个目标</p>}
       </fieldset>}
       {action === 'scope' && <div className="field-pair">
-        <label className="field">开始日期<input type="date" value={from} disabled={Boolean(busy)}
-          onChange={event => { setFrom(event.target.value); changed(); }} /></label>
-        <label className="field">结束日期<input type="date" value={to} disabled={Boolean(busy)}
-          onChange={event => { setTo(event.target.value); changed(); }} /></label>
+        <label className="field">开始日期<input type="date" disabled={Boolean(busy)}
+          {...form.register('from', { deps: 'to', onChange: changed })} /></label>
+        <label className="field">结束日期<input type="date" disabled={Boolean(busy)}
+          {...form.register('to', { onChange: changed })} /></label>
       </div>}
-      {invalidDates && <Feedback>请填写完整日期区间，结束日期不能早于开始日期。</Feedback>}
+      {form.formState.errors.to && <Feedback>{form.formState.errors.to.message}</Feedback>}
       {impact && <section className="rule-form-impact" aria-label="影响预览">
         <strong>影响预览</strong>
         {'before' in impact ? <>
@@ -138,7 +147,7 @@ export function RuleActionDialog({ rule, action, staged, close }: {
       <footer className="rule-dialog-footer">
         <button type="button" className="button-secondary" disabled={Boolean(busy)} onClick={() => close()}>取消</button>
         <button type="submit" className={action === 'disable' && impact ? 'button-danger' : 'button-primary'}
-          disabled={Boolean(busy) || hasError || !selects && initial.isFetching || selects && (!options || goals.isError)}>
+          disabled={Boolean(busy) || !form.formState.isValid || !selects && initial.isFetching || selects && (!options || goals.isError)}>
           {busy === 'preview' ? '正在预览…' : busy === 'apply' ? '正在执行…' : impact ? labels[action].apply : '预览影响'}
         </button>
       </footer>

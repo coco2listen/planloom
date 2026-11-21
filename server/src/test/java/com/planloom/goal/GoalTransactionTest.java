@@ -127,6 +127,35 @@ class GoalTransactionTest {
         properties.add("PLANLOOM_HOME", home::toString);
     }
 
+    @Test
+    void planningRuleReadBatchesSourceAndScopeAsRuleCountGrows() throws Exception {
+        String goal = data(send(create("observe-rule-goal", "{\"name\":\"规则读取事务\"}")))
+            .path("goal").path("goal").path("goalId").asString();
+        List<String> observed = new ArrayList<>();
+        for (int index = 1; index <= ROUTE_SIZE; index++) {
+            send(write(post("/api/rules"), "observe-rule-" + index, """
+                {
+                  "body":"规则读取 %s","goalIds":["%s"],"dateFrom":"2026-11-18","dateTo":"2026-11-30"
+                }
+                """.formatted(index, goal)));
+            if (index == 1 || index == ROUTE_SIZE) {
+                Set<String> mode = new LinkedHashSet<>();
+                Sample<MvcResult> sample = sql.measure(
+                    () -> send(get("/api/rules").param("date", "2026-11-20").param("goalIds", goal)
+                        .header("Authorization", "Bearer " + bearer)),
+                    statement -> statement.startsWith("select") || statement.startsWith("with"),
+                    row -> mode.add(mode(row)));
+                observed.add("HTTP " + sample.response().getResponse().getStatus() + "，"
+                    + data(sample.response()).path("items").size() + " 条，查询 " + sample.statements()
+                    + "，连接 " + sample.connections() + "，" + mode);
+            }
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            HTTP 200，1 条，查询 8，连接 1，[DEFERRED/false/true]
+            HTTP 200，24 条，查询 8，连接 1，[DEFERRED/false/true]
+            """.strip());
+    }
+
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
@@ -194,8 +223,8 @@ class GoalTransactionTest {
             "下一请求 " + nextDay,
             concurrent) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1，语句 [图校验:IMMEDIATE/false/false, 关系写入:IMMEDIATE/false/false]
-                短路线 阶段 2／里程碑 1，查询 21，连接 1，[DEFERRED/false/true]，还有 1 天
-                长路线 阶段 24／里程碑 24，查询 21，连接 1，[DEFERRED/false/true]，还有 1 天
+                短路线 阶段 2／里程碑 1，查询 23，连接 1，[DEFERRED/false/true]，还有 1 天
+                长路线 阶段 24／里程碑 24，查询 23，连接 1，[DEFERRED/false/true]，还有 1 天
                 下一请求 DUE_TODAY
                 并发锁交错 1，先提交成功，后提交 GRAPH_INVALID；A 后继 1，B 后继 0
                 """);

@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PendingChangeInvalidationService {
     private final PendingChangeMapper mapper;
+    private final PendingChangeObservations observations;
 
     /**
      * @param goalId 所属目标标识
@@ -30,7 +31,7 @@ public class PendingChangeInvalidationService {
      * @return 取消后失效的待确认提议
      */
     public List<PendingChange> affected(long goalId, Long milestoneId, Long excludedId) {
-        return mapper.forGoal(goalId).stream()
+        return mapper.forGoal(goalId, observations.milestoneScope(goalId)).stream()
             .filter(row -> !Objects.equals(row.id(), excludedId))
             .filter(row -> milestoneId == null
                 || row.targetType() == PendingChangeTargetType.MILESTONE && milestoneId.equals(row.targetId()))

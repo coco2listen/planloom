@@ -35,13 +35,25 @@ public class RoutePreviewReferences {
      * @return 仅存标识的预览或读取时重新解析的预览
      */
     public <T> T references(T proposal, BiFunction<T, UnaryOperator<PreviewRefVO>, T> map, boolean store) {
+        return references(List.of(proposal), map, store).getFirst();
+    }
+
+    /**
+     * @param <T> 提议预览类型
+     * @param proposals 同类预览
+     * @param map 访问预览引用
+     * @param store 是否按存储口径输出
+     * @return 与输入顺序一致的预览
+     */
+    public <T> List<T> references(List<T> proposals, BiFunction<T, UnaryOperator<PreviewRefVO>, T> map,
+        boolean store) {
         Set<PreviewRefVO> refs = new LinkedHashSet<>();
-        map.apply(proposal, ref -> {
+        proposals.forEach(proposal -> map.apply(proposal, ref -> {
             refs.add(idOnly(ref));
             return ref;
-        });
+        }));
         if (refs.isEmpty()) {
-            return proposal;
+            return proposals;
         }
         Map<RefTargetType, List<String>> grouped = refs.stream().collect(Collectors.groupingBy(
             PreviewRefVO::type, Collectors.mapping(PreviewRefVO::id, Collectors.toList())));
@@ -49,7 +61,7 @@ public class RoutePreviewReferences {
             PreviewRefVO> current = grouped.entrySet().stream().flatMap(
                 entry -> mapper.previewReferences(entry.getKey(), json.writeValueAsString(entry.getValue())).stream())
                 .collect(Collectors.toMap(RoutePreviewReferences::key, Function.identity()));
-        return map.apply(proposal, ref -> {
+        return proposals.stream().map(proposal -> map.apply(proposal, ref -> {
             PreviewRefVO resolved = current.get(key(ref));
             boolean existing = resolved != null && (resolved.name() != null || resolved.deleted());
             if (!existing) {
@@ -57,7 +69,7 @@ public class RoutePreviewReferences {
                 return ref;
             }
             return store ? idOnly(ref) : resolved;
-        });
+        })).toList();
     }
 
     private static String key(PreviewRefVO ref) {

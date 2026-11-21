@@ -67,22 +67,16 @@
     </select>
 
     <select id="currentExecutionItem" resultType="com.planloom.dayplan.service.DayPlanItemLookupService$CurrentItem">
-        SELECT i.plan_item_id AS id, i.business_date AS date,
-               COALESCE(i.life_title, t.name) AS title, i.kind, i.task_id
-        FROM plan_version_item i
-        JOIN plan_version v ON v.id = i.plan_version_id
-        JOIN day_plan d ON d.id = v.day_plan_id AND d.current_version_no = v.version_no
-        LEFT JOIN task t ON t.id = i.task_id
-        WHERE i.plan_item_id = #{id}
+        SELECT i.plan_item_id AS id, i.business_date AS date, i.life_title AS title, i.kind, i.task_id
+        FROM plan_version_item i JOIN plan_version v ON v.id = i.plan_version_id
+        WHERE i.plan_item_id = #{id} AND v.day_plan_id = #{dayPlanId} AND v.version_no = #{versionNo}
     </select>
 
     <select id="historicalTitles" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemTitle">
-        SELECT id, title FROM (
-            SELECT i.plan_item_id AS id, COALESCE(i.life_title, t.name) AS title,
+        SELECT id, title, task_id FROM (
+            SELECT i.plan_item_id AS id, i.life_title AS title, i.task_id,
                    row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS position
-            FROM plan_version_item i
-            JOIN plan_version v ON v.id = i.plan_version_id
-            LEFT JOIN task t ON t.id = i.task_id
+            FROM plan_version_item i JOIN plan_version v ON v.id = i.plan_version_id
             WHERE i.plan_item_id IN
             <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         ) WHERE position = 1

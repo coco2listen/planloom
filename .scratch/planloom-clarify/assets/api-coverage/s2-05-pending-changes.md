@@ -14,3 +14,4 @@
 - `PendingChangeService.propose` 在调用方写事务内保存提议、处理原提议和登记幂等。`PendingChangeExecutor<P,V>.prepare` 计算依据和原始类型化预览，返回共享事务中的写入入口。确认后的业务操作和原提议经 `viaPendingChange` 关联，拒绝、失效保留各自的审计记录。目标详情的近期历史通过 `proposal` 读回原始提议状态。
 - `PhaseSwitchExecutor` 的目标绑定采用最近非生命周期字段版本。目标暂停和恢复仍分别更新自身版本，有关阶段的直接写入版本与前驱事实持续校验。SQL 预置暂停和恢复用于验收 05 自身的 `409 GOAL_STATUS_CONFLICT` 与恢复后的原键确认。06 使用真实业务入口覆盖 D6，12 补充退出条件与成果证明校验。
 - 里程碑移动更新与新阶段冲突的显式当前任务归属、任务版本与修订。继承归属随根任务读取，历史目标归属及执行事实保留。现有 `outcome_condition(referenced_milestone_id, phase_id)` 复合外键覆盖已退休条件。移动这类仍有历史引用的里程碑返回 `422 REFERENCE_INVALID`，保留历史验收依据与数据库约束。
+- 评审回归将 `getGoalDetail` 阶段的当前 `exitConditions` 和成果证明用于阶段切换审核卡。证明的内容、缺少状态、引用和撤回有效性沿用 `goal-detail` 0:5979 与成果证明区域的组件语义。审核状态由现有 `getPendingChange`、`revalidatePendingChange` 与 `confirmPendingChange` 结果决定。见 `pending-phase-evidence.json`。

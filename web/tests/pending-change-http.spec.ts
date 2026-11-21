@@ -199,3 +199,71 @@ test('打包服务按原子审核、幂等和渠道规则处理延期、路线�
     pendingCount, counted,
   }, null, 2) + '\n').toMatchSnapshot('pending-change-http.json')
 })
+
+test('生产 SQLite 约束通过公开 HTTP 返回具体 Problem 并回滚写入', async ({ page, service }) => {
+  await page.goto(service.url + '/setup')
+  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
+  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
+  await page.getByRole('button', { name: '确认创建' }).click()
+  await page.waitForURL(/\/day\/2026-11-19$/)
+  const headers = { Authorization: 'Bearer ' + await service.mcpToken() }
+  async function send(method: string, path: string, key: string, data?: object) {
+    const response = await page.request.fetch(service.url + '/api' + path, {
+      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+    })
+    return { status: response.status(), body: await response.json() }
+  }
+  const seeded = await send('POST', '/goals', 'constraint-fixture', {
+    name: '原始目标',
+    phases: [{ clientRef: 'phase', name: '同一阶段' }],
+    milestones: [{ clientRef: 'milestone', name: '待延期', expectedDate: '2026-12-01' }],
+    tasks: [{ clientRef: 'task', name: '关联任务', attribution: {} }],
+  })
+  if (seeded.status !== 201) throw new Error(JSON.stringify(seeded))
+  const goal = seeded.body.data.goal.goal.goalId
+  const milestone = seeded.body.data.goal.milestones[0].milestoneId
+  const phase = seeded.body.data.goal.phases[0].phaseId
+  const proposed = await send('PATCH', '/milestones/' + milestone, 'constraint-pending', {
+    baseVersion: 0, expectedDate: '2026-12-07',
+  })
+  if (proposed.status !== 202) throw new Error(JSON.stringify(proposed))
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+  try {
+    // 公开写入先做领域校验。在同一条 UPDATE 上触发真实生产 DDL 的兜底约束。
+    db.exec(`
+      CREATE TRIGGER verify_attribution BEFORE UPDATE OF name ON goal WHEN NEW.name = '归属约束'
+      BEGIN
+        INSERT INTO task_goal_period (id, task_id, goal_id, valid_from_at)
+        SELECT -1, task_id, goal_id, valid_from_at FROM task_goal_period WHERE goal_id = NEW.id LIMIT 1;
+      END;
+      CREATE TRIGGER verify_pending BEFORE UPDATE OF name ON goal WHEN NEW.name = '提议约束'
+      BEGIN
+        INSERT INTO pending_change (id, target_type, target_id, change_type, payload, preview, bound_versions,
+          status, proposed_operation_id, created_at)
+        SELECT -2, target_type, target_id, change_type, payload, preview, bound_versions, status,
+          proposed_operation_id, created_at FROM pending_change WHERE target_id = ${milestone} AND status = 'PENDING';
+      END;
+      CREATE TRIGGER verify_graph BEFORE UPDATE OF name ON goal WHEN NEW.name = '图约束'
+      BEGIN
+        INSERT INTO phase_precedence (goal_id, predecessor_phase_id, successor_phase_id)
+        VALUES (NEW.id, ${phase}, ${phase});
+      END;
+      CREATE TRIGGER verify_fk BEFORE UPDATE OF name ON goal WHEN NEW.name = '未知外键'
+      BEGIN
+        INSERT INTO phase_precedence (goal_id, predecessor_phase_id, successor_phase_id)
+        VALUES (NEW.id, ${phase}, -9999);
+      END;
+    `)
+  } finally {
+    db.close()
+  }
+  const path = '/goals/' + goal
+  const errors = []
+  for (const [index, name] of ['归属约束', '提议约束', '图约束', '未知外键'].entries()) {
+    const failure = await send('PATCH', path, 'force-constraint-' + index, { baseVersion: 0, name })
+    errors.push([failure.status, failure.body.code, failure.body.graphViolation?.relation ?? null])
+  }
+  const stored = (await send('GET', path, 'read-after-constraints')).body.data.goal
+  expect(JSON.stringify({ errors, stored: [stored.name, stored.version] }, null, 2) + '\n')
+    .toMatchSnapshot('s2-constraint-problems.json')
+})

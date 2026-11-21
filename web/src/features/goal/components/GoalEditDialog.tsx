@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { FieldConflictChoices } from '../../../components/common/ContractFormFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -132,10 +133,10 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
         setConflict(cause.problem.versionConflict);
         // 只有这批提交过的字段经过冲突检查，可以基于新版本重试。
         setRetryFields(changed);
-        refresh();
       } else {
         setError(cause);
       }
+      if (cause instanceof ProblemError && cause.problem.status === 409) refresh();
     } finally {
       writing.current = false;
       setPending(false);
@@ -167,17 +168,9 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
                 ? <Input id={id} disabled={disabled} value={draft[field]} type={field === 'deadlineDate' ? 'date' : 'text'} required={field === 'name'}
                   maxLength={field === 'name' ? 200 : undefined} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />
                 : <textarea id={id} disabled={disabled} value={draft[field]} rows={2} maxLength={4000} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />}
-              {changedByOther && <div className="goal-field-conflict" role="status">
-                <p>{label}已被其他渠道修改，请选择保留哪一个值</p>
-                {changedByOther.lastChange && <small>
-                  {changedByOther.lastChange.clientLabel || (changedByOther.lastChange.channel === 'MCP' ? 'AI 经 MCP' : changedByOther.lastChange.channel)}
-                  {' · '}{new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(changedByOther.lastChange.changedAt))}
-                </small>}
-                <div>
-                  <Button type="button" variant="outline" onClick={() => resolve(field, current, false)}>保留当前值：{displayValue(field, current)}</Button>
-                  <Button type="button" variant="outline" onClick={() => resolve(field, current, true)}>保留我的值：{displayValue(field, draft[field] ?? '')}</Button>
-                </div>
-              </div>}
+              {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
+                current={displayValue(field, current)} mine={displayValue(field, draft[field] ?? '')}
+                choose={keepMine => resolve(field, current, keepMine)} />}
             </div>;
           })}
         </fieldset>

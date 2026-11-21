@@ -159,13 +159,14 @@ public class AttributionCorrectionExecutor
     }
 
     @Override
-    public ProposalVO display(ProposalVO stored) {
-        AttributionCorrectionPreviewVO preview = stored.taskAttributionCorrection();
-        Set<Long> ids = goalIds(Long.parseLong(preview.fromGoal().id()),
-            preview.toGoal() == null ? null : Long.valueOf(preview.toGoal().id()));
-        preview.deltas().forEach(delta -> ids.add(Long.valueOf(delta.goal().id())));
+    public List<ProposalVO> displayAll(List<ProposalVO> stored) {
+        Set<Long> ids = new HashSet<>();
+        stored.forEach(proposal -> project(proposal, ref -> {
+            ids.add(Long.valueOf(ref.id()));
+            return ref;
+        }));
         Map<Long, PreviewRefVO> refs = goals.previewReferences(ids);
-        return project(stored, ref -> refs.get(Long.valueOf(ref.id())));
+        return stored.stream().map(proposal -> project(proposal, ref -> refs.get(Long.valueOf(ref.id())))).toList();
     }
 
     @Override

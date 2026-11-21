@@ -1,5 +1,8 @@
 package com.planloom.goal.model.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+
 /**
  * 目标路线的一个阶段。
  *
@@ -7,7 +10,8 @@ package com.planloom.goal.model.entity;
  * @since 2026-11-20
  */
 public record Phase(
-    long id, long goalId, String name, String description, Status status, Long completedAt, Long skipConfirmedAt,
+    @TableId(type = IdType.INPUT) long id, long goalId, String name, String description, Status status,
+    Long completedAt, Long skipConfirmedAt,
     int displayOrder, long version, long createdAt, long updatedAt) {
     /**
      * 业务对象的生命周期状态。

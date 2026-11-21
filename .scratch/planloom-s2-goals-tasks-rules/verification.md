@@ -37,7 +37,7 @@
 | E1 | Verified | 打包 HTTP 与同库最小取证。缺 `clearOwnAttributions` 返回 422。显式移动后整棵子树统一切换并保留旧区间时段。故障后旧状态、关系、版本与修订均保持。见 `task-current-attribution.json`、`task-historical-attribution.json` 和 `TaskTransactionTest.movingAttributedRootRollsBackAllWritesAfterRecordingRevisions`。 |
 | E3 | Verified | 打包 HTTP。撤销完成后任务待办、序列 `VOIDED`、引用证明 `TASK_NOT_COMPLETED`，已达成里程碑状态保留。后续序列与历史读取待 S3。见 `task-completion-http.json`、`outcome-evidence-http.json`。 |
 | E4 | Verified · S2；Unverified · S5 | 真实 Spring 打包 JAR 从健康检查和 Flyway 初始化到实际确认、开启序列、组合完成与撤销。生产配置未开启循环依赖。受控故障证明来自 MockMvc 正式 Flyway 与真实 SQLite 的 `GoalTransactionTest` 和 `ExecutionContractTest.completionAndRollbackKeepRepetitionAndExecutionInOneImmediateTransaction`。任务、执行、计时和序列在一个 `IMMEDIATE` 连接，无重复 `BEGIN`，失败后原键可重试。打包 HTTP 的业务冲突也保留原状态。完整产品 Bean 图与目标永久删除待 S5。 |
-| E5 | Verified · 近期聚合；Unverified · 完整历史与真实 MCP 上下文 | 打包 HTTP。9 个有事实日期仅返回最新 7 个，含子任务累计 6,600 秒及记录形状，Playwright 附件实测 HTTP 200，响应 6,831 字节。MockMvc 的 1 与 24 条执行事实时各 13 次查询，在一个只读连接内。完整分页与大数据量性能待 S3，MCP 上下文待 S4。见 `task-execution-facts.json`、`TaskTransactionTest.executionDetailReadsInOneSnapshotAtDifferentVolumes`。 |
+| E5 | Verified · 近期聚合；Unverified · 完整历史与真实 MCP 上下文 | 打包 HTTP。9 个有事实日期仅返回最新 7 个，含子任务累计 6,600 秒及记录形状，Playwright 附件实测 HTTP 200，响应 6,831 字节。评审回归在 1 与 24 条执行事实时各记录 25 次查询，在一个只读连接内。完整分页与大数据量性能待 S3，MCP 上下文待 S4。见 `task-execution-facts.json`、`TaskTransactionTest.executionDetailReadsInOneSnapshotAtDifferentVolumes`。 |
 | F6 | Verified · 交互；Failed · 全正文视觉 | Playwright 中周模板及作息设置成功、复习间隔失败，保留失败输入，只重试间隔。结果区域 3,404 / 3,404 像素，完整正文 15,381 / 13,089，双视口横向溢出为 0。两对象部分保存沿用 S1 快照。见 `schedule-partial-repetition-save.json`、`schedule-partial-repetition-visual.json`。 |
 | F7 | Verified | 正式 Spring/SQLite 故障注入。序列开启和作废在 task 写事务执行；同一个 `IMMEDIATE` 连接，无重复 `BEGIN`。MCP 达标并发和幂等交 S3。见 E4。 |
 | G1 | Verified · 恢复回读；Unverified · 真实删除触发及历史 | 票 16 在隔离 SQLite 准备合法的 `GOAL_SCOPE_EMPTIED` 状态，以真实 HTTP 验证未重新选择目标拒绝恢复，以及指定目标后恢复。实际目标永久删除触发待 S5，历史标签待 S3。见 `rule-empty-scope.json`、`rule-lifecycle.json`。 |
@@ -48,19 +48,19 @@
 | I2 | Verified | MockMvc、正式 Flyway、真实 SQLite 与生产 XML。阶段前驱、任务父子、任务依赖、决策依赖的递归 CTE 和写入共享同一事务连接。并发取证见 `GoalTransactionTest`、`TaskTransactionTest` 和 `DecisionTransactionTest`。 |
 | J2 | Verified | 打包 HTTP。发布前重新计算最新任务状态与真实前置完成。暂停/取消后不生成计划，正式完成前置后解除冲突。见 `published-task-http.json`、`draft-task-http.json`。`REVIEW` 待 S3。 |
 | J3 | Verified · 任务执行与归属；Unverified · 统计和跨片历史 | 打包 HTTP 及同库取证。实际时段、关联活动和子任务派生开始及累计，跨日开始时刻物化归属，作废恢复保持归属。见 `task-execution-facts.json`、`task-historical-attribution.json`。去重与历史统计读回待 S3。 |
-| J5 | Unverified · 底层异常翻译矩阵 | 任务图、归属及待确认约束有真实业务拒绝和强制并发结果，注入触发器验证无半写。现有证据未逐项强制触发底层索引/触发器违例并验 cause 到各 contract `Problem` 的翻译。DDL 检查为参考。 |
+| J5 | Verified · 四类实测因果；Unverified · 完整故障矩阵 | 打包 HTTP 通过生产 DDL 分别触发归属区间重叠、待确认主目标唯一索引、阶段自环 CHECK 和无法归类的外键，实际得到 422 `ATTRIBUTION_INVALID`、409 `PENDING_CHANGE_EXISTS`、422 `GRAPH_INVALID` 和 500 `INTERNAL_ERROR`。同一目标的值与版本在事务回滚后保持原值。见 `s2-constraint-problems.json`。其余底层约束尚无逐条强制故障矩阵。 |
 | J7 | Verified | 四种图的递归校验、批量失败、并发边及具体状态错误见 I1、I2。普通阶段创建只能加新节点，模拟竞态采用同一生产 Mapper/Service seam；实际可加阶段先后边的路线 proposal 由 05 验证。跨目标依赖的实际 HTTP 并发由 `updateTask` 验证。 |
 | J8 | Verified | 打包 HTTP。前置实际完成才解除，已取消有专门标记。发布重新读任务状态，PATCH 越权字段及延期组合按合同拒绝。见 `draft-task-http.json`、`published-task-http.json`、`goal-edit-route-http.json`、`task-detail-status.json`、`rule-channels.json`。 |
 | J9 | Verified | 打包 HTTP、实际 Web 预览与同库最小取证。区间切换、历史物化、更正到已有目标或空归属、后续补录、旧计划保持、失效与顺序均有期望。见 `task-historical-attribution.json`、`task-attribution-correction.json`、`task-attribution-correction-browser.json`。统计待 S3。 |
 | J10 | Verified | 打包 HTTP、实际 Web 预览与 MockMvc 回滚。阶段或里程碑残留有限匹配，过期须重预览，删除按引用阻断并清除结构化修订。匿名占位与资源不存在分开表示。见 `goal-deletion.json`、`goal-deletion-browser.json`。 |
-| J11 | Verified · 目标和任务；Unverified · 规则查询量 | MockMvc 观察目标详情的业务时刻固定与同连接只读快照，关系数增长时查询数恒定。任务列表与详情的关联或执行记录增长时查询数恒定。规则读取经过正式 HTTP 和浏览器，尚无同等的规则批量规模、采样时刻和连接观测。 |
+| J11 | Verified · 目标、任务和规则批读 | MockMvc 中，2／24 个阶段的目标详情各 23 次查询，1／25 条任务关系的详情各 20 次查询，1／24 条任务执行事实的详情各 25 次查询，1／24 条按日期及目标匹配的规则各 8 次查询。各请求均在同一 `DEFERRED/false/true` 只读连接内观察。目标详情跨边界的业务日期取样、输出及关联规模见 `GoalTransactionTest`，执行事实见 `TaskTransactionTest`。 |
 | J12 | Verified | 打包 HTTP。目标和任务依据复核直接版本与实质影响，忽略无关预计耗时；规则范围/启停及提议复验见对应 HTTP 快照。确认在真实写事务内，预览写前后审计和版本保持。见 D1–D6、`task-completion-combo.json`、`rule-proposal-revalidation.json`。 |
 | J13 | Verified · 字段版本与冲突；Unverified · 跨片历史聚合 | 两渠道共享版本，横跨目标、任务、规则和决策的互不相涉写入可合并，同字段冲突返回双方值与来源。删后重放见 B2。冻结历史聚合及去重待 S3。见 `goal-edit-http.json`、`task-detail-status.json`、`rule-lifecycle.json`、`decisions-fields.json`。 |
-| J14 | Verified | 打包 HTTP 与 Playwright 核对动作可用性、阻断原因与写入重查。浏览器覆盖目标/规则审核后的刷新、计时后执行、组合完成后任务和目标重读。见 `pending-change-browser.json`、`rules-browser.json`、`s2-packaged-journey.json`。 |
+| J14 | Verified | 打包 HTTP 与 Playwright 核对动作可用性、阻断原因与写入重查。浏览器覆盖目标/规则审核回读、跨业务日规则状态更新、外部计时开始和停止后保留任务筛选、组合完成后任务和目标回读。见 `pending-change-browser.json`、`rules-day-refresh.json`、`task-timer-refresh.json`、`s2-packaged-journey.json`。 |
 | J15 | Verified · S2 | 手写 DTO/VO 和唯一 `Result<T>`，真实 200/201/202 与 Problem；字段限制、非法空值和渠道拒绝可观察。Redocly、反向夹具、契约静态校验通过。历史生成器措辞按 ADR 0014，MCP 适配结果待 S4。 |
 | J16 | Verified · 构建和局部结构；Unverified · 全量审查 | Web/JVM 构建、Spotless、p3c、分离的 Vitest/Playwright、JAR 启动及 `git diff --check` 通过。S2 范围为手写业务模块与冻结契约分离。集成分支两轴审查另有工作记录，全量 S5 容器不在本次。 |
 | J17 | Failed · 视觉；Verified · 双视口溢出；Unverified · 混合 REVIEW 画板 | 见下方逐画板结果。严格视觉存在实测超门槛；涉及尚未交付的 `REVIEW` 项和跨片状态，保持未验证。 |
-| J18 | Verified · 已有交互；Unverified · 逐变体动效与全量侧栏 | 打包 Playwright 核对目标、任务、规则及日计划的回焦、防重复、未保存输入、选中项与返回位置，目标详情双视口侧栏采样见 `goals-visual.json`。未逐一量测所有新增浮层的 CSS 动效时长和全部变体的边界，S5 汇合全页布局。 |
+| J18 | Verified · 已有交互；Unverified · 逐变体动效与全量侧栏 | 打包 Playwright 核对目标、任务、规则及日计划的回焦、防重复、未保存输入、选中项与返回位置，目标和任务详情在两个视口以 100 px 滚轮步长取证。短栏吸顶，在页面中部展开后长栏吸底、反向移动并吸顶，边界、连续性和溢出检查通过。见 `goals-visual.json`、`task-detail-browser.json`。全部新增浮层动效时长与逐变体边界留待后续联验。 |
 | J20 | Verified | 打包 Playwright。新提议单独显示，既有规则提议就地显示，`INVALIDATED` 报真实结果。见 `rules-browser.json`、`rules-browser-scope.json`、`rules-browser-invalidated.json`。标签已有 S1 证据，统计交 S3。 |
 | J29 | Unverified · HTML 快照 | S2 已通过正式 `TASK` 发布与修改。单文件生成、窗口、转义、离线渲染及隐私开关均需要 S5 正式快照入口。见 J2、H3。 |
 
@@ -88,3 +88,23 @@
 - 任务归档适用已完成和已取消；组合完成任务版本冲突是 `TASK_CHANGED`，执行版本冲突是 `VERSION_CONFLICT`，缺少必填依据是 400，格式合法但过期为 `PREVIEW_OUTDATED`。上游票正文的措辞与快照差异保留在 11 的 Comments。
 - 作息读取只声明间隔和版本，来源见真实版本冲突响应。当前任务关系变更限 MCP，Web 只读；历史更正的同一路由按渠道执行或提议。逐时段物化目标的公开读回及跨片历史待后续切片。
 - 目标与任务永久删除、HTML 快照、完整产品 Bean 图归 S5，`REVIEW`、复盘、任务执行历史分页、去重统计与规则历史 `CURRENT` 归 S3，MCP 工具发现与实际 Codex 归 S4。已通过普通业务验收和发布门禁的严格结果以各自记录为准。
+
+## 评审修复与证据
+
+| 评审发现 | 状态与验证 |
+|---|---|
+| 规格 · 任务同字段版本冲突 | **Verified**。打包 JAR 中，MCP 同时修改两个字段后，Web 保留两份草稿值，按字段分别保留本页和当前值，以新基准提交已检查字段，原有不冲突字段完整合并。见 `task-detail-conflict.json`。 |
+| 规格 · 阶段切换审核的退出条件 | **Verified**。目标详情的当前条件和成果证明直接进入审核卡。用真实 Web 请求修改和补齐证明后重验，显示新版证明，确认动作由阻断转为可用，阶段实际完成。见 `pending-phase-evidence.json`。画板检查使用 `goal-detail` 0:5979、0:8455 与已有成果证明行。 |
+| 规格 · 聚合刷新 | **Verified**。规则随业务日变化重新读取，任务列表在外部计时开始和停止后更新并保留筛选，待确认审核及相关写入的成功和冲突刷新关联查询。见 J14 与既有组合完成、提议、目标及任务编辑回归。 |
+| 规格 · SQLite 原因翻译 | **Verified · 评审列出的类型**。真实 DDL 触发公开 HTTP 的三类 Problem 和未知外键分支，见 J5。 |
+| 规范 · 每条查询最多两张业务表 | **Verified**。PendingChange、Goal、Task、Rule 与 DayPlan 以同一事务批读键、当前实体、事实和来源，再组合响应。待确认预览按类型批量还原引用。静态检查剩余的 `DecisionMapper.linkNames` 和 `RouteDeletionMapper.previewReferences` 为互斥 MyBatis 分支，实际每条语句分别读一张和两张业务表。查询规模和连接证据见 J11。 |
+| 规范 · 完成及达成日期字段修订 | **Verified**。`outcome-evidence-http.json` 记录 `achievedAt`、`completedAt` 及撤销达成后清空时间，旧值和新值精确匹配测试时钟。目标详情仍按唯一操作分组，既有历史快照通过。 |
+| 规范 · 侧栏滚动 | **Verified**。按 100 px 实际滚动，两个视口各有短栏吸顶、展开后长栏吸底、反转及长栏向上吸顶。横向和侧栏内部溢出均为 0，见 J18。 |
+| 规范 · 目标、阶段、里程碑常规读取 | **Verified**。主键通过 `selectById`，对应存在性和计数经类型化 BaseMapper。原有生命周期、编辑、成果证明、路线与删除回归使用正常入口。 |
+| 规范 · Service 接口及实现目录 | **Verified**。`RuleService`、`GoalLifecycleService`、`PendingChangeService` 的普通入口通过接口和 `service/impl`，打包 Spring 容器与写事务回滚快照通过。 |
+| 规范 · 待确认变更 Controller 注解 | **Verified**。5 个 `@Operation` 的摘要和说明与 OpenAPI 逐字核对，类级前缀为 `/api`。渠道矩阵和正式路由读取通过。 |
+| 规范 · 共享状态徽标 | **Verified · 样式规则**。目标和任务列表与页头复用同一徽标，按 `status-badge.md` 的语义色调和尺寸，详情暂停使用 Warning Solid。OpenPencil 来源为 Components 0:20、目标暂停 0:5221 和任务暂停 0:6177。全页正式视觉的现存差异见上表。 |
+| 规范 · 规则表单 | **Verified**。规则正文和重大变更使用 React Hook Form、模块 Zod schema 和统一 HTTP 层，正文、无效输入、范围预览、重新选目标、停用和恢复通过打包浏览器回归。设计节点为规则正文 0:5889、校验错误 0:6232、范围 0:6918、范围校验错误 0:7293。 |
+| 判断项 · 阶段切换版本依据 | **Verified**。`PhaseSwitchExecutor` 和提议观察共用排除状态及归档字段的版本查询，D6 真实 HTTP 验证暂停阻断、恢复后实际确认。 |
+
+按数据库 §4.6，普通幂等重放读取资源当前表示。规格评审已经撤回该项发现。

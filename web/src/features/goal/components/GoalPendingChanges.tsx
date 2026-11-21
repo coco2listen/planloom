@@ -1,6 +1,8 @@
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { PendingChangeCard } from '../../pendingchange/components/PendingChangeCard';
+import type { Milestone, Phase } from '../types/goal';
+import { EvidenceConditions } from './OutcomeEvidence';
 import { LifecycleImpactContent } from './GoalLifecycleActions';
 import type { GoalPendingChange, RouteEditPreview } from '../types/pending-changes';
 
@@ -10,7 +12,11 @@ const labels = {
   MILESTONE_PAUSE: '暂停里程碑', MILESTONE_RESUME: '恢复里程碑', MILESTONE_CANCEL: '取消里程碑',
 };
 
-export function GoalPendingChanges({ changes }: { changes: GoalPendingChange[] }) {
+export function GoalPendingChanges({ changes, phases, milestones }: {
+  changes: GoalPendingChange[];
+  phases: Phase[];
+  milestones: Milestone[];
+}) {
   const [results, setResults] = useState<GoalPendingChange[]>([]);
   const terminal = results.filter(item => item.status !== 'PENDING');
   const shown = [...terminal, ...changes.filter(item => !terminal.some(result => result.pendingChangeId === item.pendingChangeId))];
@@ -23,7 +29,7 @@ export function GoalPendingChanges({ changes }: { changes: GoalPendingChange[] }
   return shown.map(change => <PendingChangeCard key={change.pendingChangeId} change={change}
     label={labels[change.changeType]} appliedMessage={appliedMessage(change)} onResult={onResult}
     onDismiss={() => setResults(items => items.filter(item => item.pendingChangeId !== change.pendingChangeId))}>
-    <GoalPendingChangeImpact change={change} />
+    <GoalPendingChangeImpact change={change} phases={phases} milestones={milestones} />
   </PendingChangeCard>);
 }
 
@@ -33,7 +39,11 @@ function appliedMessage(change: GoalPendingChange) {
   return <span>已执行：里程碑「{milestone.name}」{toDate ? <>预计时间改为 {dateLabel(toDate)}</> : '已清空预计时间'}</span>;
 }
 
-function GoalPendingChangeImpact({ change }: { change: GoalPendingChange }) {
+function GoalPendingChangeImpact({ change, phases, milestones }: {
+  change: GoalPendingChange;
+  phases: Phase[];
+  milestones: Milestone[];
+}) {
   switch (change.changeType) {
     case 'GOAL_PAUSE': return <LifecycleImpactContent data={change.goalPause} action="PAUSE" />;
     case 'GOAL_RESUME': return <LifecycleImpactContent data={change.goalResume} action="RESUME" />;
@@ -58,12 +68,12 @@ function GoalPendingChangeImpact({ change }: { change: GoalPendingChange }) {
       const { complete, start } = change.phaseSwitch;
       return <div className="goal-pending-impact">
         {complete.length > 0 && <div><strong>完成阶段</strong><ul>
-          {complete.map(item => <li key={item.phase.id}>{item.phase.name}
-            {item.exitConditions.some(condition => !condition.valid) && <ul>
-              {item.exitConditions.filter(condition => !condition.valid).map(({ condition }) =>
-                <li key={condition.id}>{condition.name} · 提议时缺少有效证明</li>)}
-            </ul>}
-          </li>)}
+          {complete.map(item => {
+            const phase = phases.find(phase => phase.phaseId === item.phase.id);
+            return <li key={item.phase.id}>{phase?.name ?? item.phase.name ?? '已删除的阶段'}
+              {phase && <EvidenceConditions conditions={phase.exitConditions} milestones={milestones} readOnly />}
+            </li>;
+          })}
         </ul></div>}
         {start.length > 0 && <p><strong>启动阶段</strong> · {start.map(phase => phase.name).join('、')}</p>}
       </div>;

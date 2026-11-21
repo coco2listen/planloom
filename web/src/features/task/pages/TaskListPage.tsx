@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Search, X } from 'lucide-react';
@@ -212,12 +213,12 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
         {!!reasons && <span className="task-badge task-warning task-schedulability">不可排程
           <span className="panel task-schedulability-tip" aria-hidden="true">{reasons}</span>
         </span>}
-        {item.archived && <span className="task-badge task-archived">已归档</span>}
+        {item.archived && <StatusBadge status="ARCHIVED">已归档</StatusBadge>}
         {item.hasPendingChange && <span className="task-badge task-warning">有待确认变更</span>}
       </div>
       {item.parent && <small>父任务：{item.parent.name}</small>}
     </div>
-    <div className="task-row-status"><span className={'task-badge task-status-' + item.status.toLowerCase()}>{taskStatuses[item.status]}</span>
+    <div className="task-row-status"><StatusBadge status={item.status}>{taskStatuses[item.status]}</StatusBadge>
       <small>{item.started ? '已开始' : '未开始'}</small></div>
     <div className={!first ? 'muted' : undefined}>{path}
       {others.length > 0 && <small>另 {others.length} 个：{others.map(other => other.goal.name).join('、')}</small>}

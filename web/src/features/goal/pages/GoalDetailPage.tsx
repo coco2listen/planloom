@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Link } from '@tanstack/react-router';
 import { Calendar, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import {
 } from '../types/goal';
 import { deadlineHint, investment } from './goal-display';
 import { readGoalListView } from './goal-list-state';
-import { GoalProgressBar, GoalStatusBadge } from './GoalListPage';
+import { GoalProgressBar } from './GoalListPage';
 import './goal.css';
 
 export function GoalDetailPage({ goalId }: { goalId: string }) {
@@ -51,8 +52,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       <div className="goal-lifecycle-heading">
         <div className="goal-title-row">
           <h1 className="page-title" ref={heading} tabIndex={-1}>{goal.name}</h1>
-          <GoalStatusBadge status={goal.status}>{goalStatuses[goal.status]}</GoalStatusBadge>
-          {goal.archivedAt && <GoalStatusBadge status="CANCELLED">已归档</GoalStatusBadge>}
+          <StatusBadge className="goal-badge" status={goal.status} detail>{goalStatuses[goal.status]}</StatusBadge>
+          {goal.archivedAt && <StatusBadge className="goal-badge" status="ARCHIVED" detail>已归档</StatusBadge>}
         </div>
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={{ kind: 'goal', id: goalId, name: goal.name, version: goal.version }}
@@ -72,7 +73,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     <div className="goal-detail-grid">
       <div className="goal-detail-main" aria-label="目标路线">
         {goal.status === 'COMPLETED' && <GoalCompletionBanner changedAt={goal.statusChangedAt} />}
-        <GoalPendingChanges key={goalId} changes={pendingChanges} />
+        <GoalPendingChanges key={goalId} changes={pendingChanges} phases={phases} milestones={milestones} />
         {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones} pending={milestonesWithChanges} onDeleted={onRouteDeleted} />}
         <section className="goal-section panel">
           <h2>阶段路线</h2>
@@ -237,7 +238,7 @@ function Milestones({ goalId, phases, milestones, pending, onDeleted }: {
             : milestone.expectedDate && ' · 预计 ' + milestone.expectedDate}
         </small>
         <span className="goal-milestone-status">
-          <GoalStatusBadge status={milestone.status}>{milestoneStatuses[milestone.status]}</GoalStatusBadge>
+          <StatusBadge className={milestone.status === "NOT_ACHIEVED" ? "goal-milestone-badge-open" : undefined} status={milestone.status}>{milestoneStatuses[milestone.status]}</StatusBadge>
           {pending.has(milestone.milestoneId) && <span className="pending-change-badge">有待确认变更</span>}
           {milestone.evidenceModifiedAfterAchievement && <small className="goal-evidence-warning">证明在达成后有修改</small>}
         </span>
@@ -280,7 +281,7 @@ function PhaseDetails({ goalId, phase, phases, milestones, onDeleted }: {
   return <Dialog>
     <DialogTrigger asChild>
       <button ref={trigger} type="button" className="goal-phase-trigger">
-        <span className="goal-node-heading"><strong>{phase.name}</strong><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge></span>
+        <span className="goal-node-heading"><strong>{phase.name}</strong><StatusBadge className="goal-badge" status={phase.status}>{phaseStatuses[phase.status]}</StatusBadge></span>
         <small className="muted">退出条件 {evidenceCount(phase.evidenceSummary)}</small>
         <ChevronRight className="goal-phase-chevron" size={16} aria-hidden="true" />
       </button>
@@ -291,7 +292,7 @@ function PhaseDetails({ goalId, phase, phases, milestones, onDeleted }: {
         trigger.current?.focus({ preventScroll: true });
       }}>
       <div className="goal-title-row">
-        <DialogTitle>{phase.name}</DialogTitle><GoalStatusBadge status={phase.status}>{phaseStatuses[phase.status]}</GoalStatusBadge>
+        <DialogTitle>{phase.name}</DialogTitle><StatusBadge className="goal-badge" status={phase.status}>{phaseStatuses[phase.status]}</StatusBadge>
         <DialogClose className="list-plain-button goal-phase-close" aria-label="关闭"><X size={17} /></DialogClose>
       </div>
       {phase.description && <p>{phase.description}</p>}
@@ -304,7 +305,7 @@ function PhaseDetails({ goalId, phase, phases, milestones, onDeleted }: {
       <section>
         <h3>归入本阶段的里程碑</h3>
         {linked.length > 0 ? <ul>{linked.map(item => <li className="goal-node-heading" key={item.milestoneId}>
-          {item.name}<GoalStatusBadge status={item.status}>{milestoneStatuses[item.status]}</GoalStatusBadge>
+          {item.name}<StatusBadge className="goal-badge" status={item.status}>{milestoneStatuses[item.status]}</StatusBadge>
         </li>)}</ul> : <p className="muted">无</p>}
       </section>
       <div className="goal-phase-actions">

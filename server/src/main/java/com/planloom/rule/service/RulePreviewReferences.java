@@ -2,8 +2,10 @@ package com.planloom.rule.service;
 
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
+import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import com.planloom.rule.mapper.RuleMapper;
 import com.planloom.rule.mapper.RuleMapper.ReferencedGoal;
+import com.planloom.rule.model.entity.Rule;
 import com.planloom.rule.model.vo.RuleCreatePreviewVO;
 import com.planloom.rule.model.vo.RuleCreatePreviewVO.CreateProposalVO;
 import com.planloom.rule.model.vo.RuleScopePreviewVO;
@@ -13,7 +15,7 @@ import com.planloom.rule.model.vo.RuleScopeVO.RuleGoalVO;
 import com.planloom.rule.model.vo.RuleStatusPreviewVO;
 import com.planloom.rule.model.vo.RuleStatusPreviewVO.DisableProposalVO;
 import com.planloom.rule.model.vo.RuleStatusPreviewVO.EnableProposalVO;
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,60 +35,73 @@ import org.springframework.stereotype.Service;
 public class RulePreviewReferences {
     private final RuleMapper mapper;
 
-    public CreateProposalVO project(CreateProposalVO proposal, boolean store) {
-        RuleCreatePreviewVO preview = proposal.ruleCreate();
-        Function<PreviewRefVO, PreviewRefVO> goals = goals(store, preview.scope());
-        return new CreateProposalVO(new RuleCreatePreviewVO(preview.previewBasis(), preview.body(),
-            scope(preview.scope(), goals)));
+    /**
+     * @param <V> 提议类型
+     * @param proposal 计算后的预览
+     * @param type 提议模型
+     * @return 只保存引用标识的预览
+     */
+    public <V extends PendingChangePreviewVO> V store(V proposal, Class<V> type) {
+        return type.cast(project(proposal, RulePreviewReferences::identifier));
     }
 
-    public ScopeProposalVO project(ScopeProposalVO proposal, boolean store) {
-        RuleScopePreviewVO preview = proposal.ruleScopeChange();
-        Function<PreviewRefVO, PreviewRefVO> goals = goals(store, preview.before(), preview.after());
-        return new ScopeProposalVO(new RuleScopePreviewVO(preview.previewBasis(), rule(preview.rule(), store),
-            scope(preview.before(), goals), scope(preview.after(), goals),
-            preview.addedGoals().stream().map(goals).toList(),
-            preview.removedGoals().stream().map(goals).toList()));
-    }
-
-    public DisableProposalVO project(DisableProposalVO proposal, boolean store) {
-        return new DisableProposalVO(status(proposal.ruleDisable(), store));
-    }
-
-    public EnableProposalVO project(EnableProposalVO proposal, boolean store) {
-        return new EnableProposalVO(status(proposal.ruleEnable(), store));
-    }
-
-    private RuleStatusPreviewVO status(RuleStatusPreviewVO preview, boolean store) {
-        return new RuleStatusPreviewVO(preview.previewBasis(), rule(preview.rule(), store),
-            preview.fromStatus(), preview.toStatus(), scope(preview.scopeAfter(), goals(store, preview.scopeAfter())));
-    }
-
-    private PreviewRefVO rule(PreviewRefVO ref, boolean store) {
-        if (store) {
-            return identifier(ref);
-        }
-        var rule = mapper.find(Long.parseLong(ref.id()));
-        if (rule == null) {
-            throw new IllegalStateException("未找到规则提议引用的规则");
-        }
-        return new PreviewRefVO(RefTargetType.RULE, ref.id(), rule.body(), false);
-    }
-
-    private Function<PreviewRefVO, PreviewRefVO> goals(boolean store, RuleScopeVO... scopes) {
-        if (store) {
-            return RulePreviewReferences::identifier;
-        }
-        List<Long> ids = Arrays.stream(scopes).flatMap(scope -> scope.goals().stream())
-            .map(goal -> Long.parseLong(goal.goal().id())).distinct().toList();
-        if (ids.isEmpty()) {
-            return Function.identity();
-        }
-        Map<Long, ReferencedGoal> current = mapper.lookupGoals(ids).stream()
-            .collect(Collectors.toMap(ReferencedGoal::goalId, Function.identity()));
-        List<Long> missing = ids.stream().filter(id -> !current.containsKey(id)).toList();
+    /**
+     * @param <V> 提议类型
+     * @param proposals 同类待显示的预览
+     * @param type 提议模型
+     * @return 保留原顺序并还原当前名称的预览
+     */
+    public <V extends PendingChangePreviewVO> List<V> display(List<V> proposals, Class<V> type) {
+        Set<Long> goalIds = new HashSet<>();
+        Set<Long> ruleIds = new HashSet<>();
+        proposals.forEach(proposal -> project(proposal, ref -> {
+            Set<Long> ids = ref.type() == RefTargetType.RULE ? ruleIds : goalIds;
+            ids.add(Long.valueOf(ref.id()));
+            return ref;
+        }));
+        Map<Long, ReferencedGoal> current = goalIds.isEmpty() ? Map.of() : mapper.lookupGoals(List.copyOf(goalIds))
+            .stream().collect(Collectors.toMap(ReferencedGoal::goalId, Function.identity()));
+        List<Long> missing = goalIds.stream().filter(id -> !current.containsKey(id)).toList();
         Set<Long> deleted = missing.isEmpty() ? Set.of() : Set.copyOf(mapper.deletedGoals(missing));
-        return ref -> goal(ref, current, deleted);
+        Map<Long, String> rules = ruleIds.isEmpty() ? Map.of() : mapper.findByIds(List.copyOf(ruleIds)).stream()
+            .collect(Collectors.toMap(Rule::id, Rule::body));
+        return proposals.stream().map(proposal -> type.cast(project(proposal, ref -> {
+            if (ref.type() != RefTargetType.RULE) {
+                return goal(ref, current, deleted);
+            }
+            String body = rules.get(Long.valueOf(ref.id()));
+            if (body == null) {
+                throw new IllegalStateException("未找到规则提议引用的规则");
+            }
+            return new PreviewRefVO(ref.type(), ref.id(), body, false);
+        }))).toList();
+    }
+
+    private static PendingChangePreviewVO project(PendingChangePreviewVO proposal,
+        Function<PreviewRefVO, PreviewRefVO> refs) {
+        return switch (proposal) {
+            case CreateProposalVO create -> {
+                RuleCreatePreviewVO preview = create.ruleCreate();
+                yield new CreateProposalVO(new RuleCreatePreviewVO(preview.previewBasis(), preview.body(),
+                    scope(preview.scope(), refs)));
+            }
+            case ScopeProposalVO change -> {
+                RuleScopePreviewVO preview = change.ruleScopeChange();
+                yield new ScopeProposalVO(new RuleScopePreviewVO(preview.previewBasis(), refs.apply(preview.rule()),
+                    scope(preview.before(), refs), scope(preview.after(), refs),
+                    preview.addedGoals().stream().map(refs).toList(),
+                    preview.removedGoals().stream().map(refs).toList()));
+            }
+            case DisableProposalVO disable -> new DisableProposalVO(status(disable.ruleDisable(), refs));
+            case EnableProposalVO enable -> new EnableProposalVO(status(enable.ruleEnable(), refs));
+            default -> throw new IllegalArgumentException("未知的规则预览类型");
+        };
+    }
+
+    private static RuleStatusPreviewVO status(RuleStatusPreviewVO preview,
+        Function<PreviewRefVO, PreviewRefVO> refs) {
+        return new RuleStatusPreviewVO(preview.previewBasis(), refs.apply(preview.rule()),
+            preview.fromStatus(), preview.toStatus(), scope(preview.scopeAfter(), refs));
     }
 
     private static PreviewRefVO goal(PreviewRefVO ref, Map<Long, ReferencedGoal> current, Set<Long> deleted) {

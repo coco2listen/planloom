@@ -40,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-11-20
  */
 @RestController
-@RequestMapping("/api/pending-changes")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class PendingChangeController {
     private static final String ID = "[0-9]{1,19}";
@@ -48,8 +48,10 @@ public class PendingChangeController {
     private final PendingChangeService changes;
 
     @McpTool("list_pending_changes")
-    @Operation(summary = "读取待确认变更")
-    @GetMapping
+    @Operation(summary = "读取待确认变更",
+        description = "Newest first with an opaque cursor. Omitted status means PENDING. goalId selects changes of the "
+            + "goal and its milestones.")
+    @GetMapping("/pending-changes")
     public Result<PendingChangePageVO> listPendingChanges(
         @RequestParam(required = false) List<PendingChangeStatus> status,
         @RequestParam(required = false) PendingChangeTargetType targetType,
@@ -69,23 +71,30 @@ public class PendingChangeController {
     }
 
     @McpTool("get_pending_change")
-    @Operation(summary = "读取单个待确认变更")
-    @GetMapping("/{pendingChangeId}")
+    @Operation(summary = "读取单个待确认变更",
+        description = "By id; the status tells whether it was applied.")
+    @GetMapping("/pending-changes/{pendingChangeId}")
     public Result<PendingChangeVO> getPendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId, HttpServletRequest request) {
         return Result.success(changes.get(id(pendingChangeId), SecurityConfig.isMcp(request)));
     }
 
-    @Operation(summary = "确认执行待确认变更")
-    @PostMapping("/{pendingChangeId}/confirm")
+    @Operation(summary = "确认执行待确认变更",
+        description = "Web only. Recomputes the impact through the executor of its change type and compares it with the "
+            + "basis at proposal time. Equal: executes the business write and becomes APPLIED. Different: becomes "
+            + "INVALIDATED with a reason, committed with its audit and idempotency records in the same "
+            + "transaction, and still returns 200; the caller must show data.status (ticket 49 Q16). Temporarily "
+            + "blocked (goal not active, missing evidence): 409, stays PENDING, no partial write.")
+    @PostMapping("/pending-changes/{pendingChangeId}/confirm")
     public Result<PendingChangeVO> confirmPendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
         @RequestHeader(KEY) @Size(min = 1, max = 128) String key) {
         return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.CONFIRM, null, key));
     }
 
-    @Operation(summary = "拒绝待确认变更")
-    @PostMapping("/{pendingChangeId}/reject")
+    @Operation(summary = "拒绝待确认变更",
+        description = "Web only; reason optional (02 Q16).")
+    @PostMapping("/pending-changes/{pendingChangeId}/reject")
     public Result<PendingChangeVO> rejectPendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
         @RequestHeader(KEY) @Size(min = 1, max = 128) String key,
@@ -93,8 +102,10 @@ public class PendingChangeController {
         return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REJECT, input, key));
     }
 
-    @Operation(summary = "重新校验待确认变更")
-    @PostMapping("/{pendingChangeId}/revalidate")
+    @Operation(summary = "重新校验待确认变更",
+        description = "Web only. Same checks as confirmation without the business write: stays PENDING or becomes "
+            + "INVALIDATED (02 Q12.4).")
+    @PostMapping("/pending-changes/{pendingChangeId}/revalidate")
     public Result<PendingChangeVO> revalidatePendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
         @RequestHeader(KEY) @Size(min = 1, max = 128) String key) {

@@ -1,6 +1,7 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
 import '../features/pendingchange/components/pending-change.css';
@@ -21,6 +22,35 @@ export function MainLayout() {
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
   const ruleCount = shell.data?.pendingRuleChangeCount ?? 0;
+  const businessDate = shell.data?.currentBusinessDate;
+  const watchingAggregates = ['/goals', '/tasks', '/rules'].some(path => pathname === path || pathname.startsWith(path + '/'));
+  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && !lost), refetchInterval: 5000 });
+  const running = timer.data?.runningTimer;
+  const timerVersion = timer.isSuccess ? (running ? running.segmentId + ':' + running.version : null) : undefined;
+  const lastShell = useRef<{ businessDate: string; goalCount: number; taskCount: number; ruleCount: number } | undefined>(undefined);
+  const lastTimer = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!businessDate) return;
+    const previous = lastShell.current;
+    lastShell.current = { businessDate, goalCount, taskCount, ruleCount };
+    if (!previous) return;
+    const dayChanged = previous.businessDate !== businessDate;
+    if (dayChanged || previous.goalCount !== goalCount) void queryClient.invalidateQueries({ queryKey: ['goals'] });
+    if (dayChanged || previous.taskCount !== taskCount) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    if (dayChanged || previous.ruleCount !== ruleCount) void queryClient.invalidateQueries({ queryKey: ['rules'] });
+  }, [businessDate, goalCount, taskCount, ruleCount]);
+
+  useEffect(() => {
+    if (timerVersion === undefined) return;
+    const previous = lastTimer.current;
+    lastTimer.current = timerVersion;
+    if (previous !== undefined && previous !== timerVersion) {
+      void queryClient.invalidateQueries({ queryKey: ['goals'] });
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    }
+  }, [timerVersion]);
+
 
   useEffect(() => {
     const onLost = () => { if (admitted && !setupRoute) setLost(true); };

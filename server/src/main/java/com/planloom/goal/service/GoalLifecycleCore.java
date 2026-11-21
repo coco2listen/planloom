@@ -7,6 +7,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
@@ -45,6 +46,7 @@ import static com.planloom.goal.service.GoalChangeSupport.ref;
 @RequiredArgsConstructor
 public class GoalLifecycleCore {
     private final GoalMapper mapper;
+    private final PhaseMapper phaseRows;
 
     private final GoalChangeSupport support;
 
@@ -113,7 +115,7 @@ public class GoalLifecycleCore {
         MilestoneStatusImpactVO view = new MilestoneStatusImpactVO(basis,
             ref(RefTargetType.MILESTONE, milestone.id(), milestone.name()), milestone.status(), to,
             impact.losing(), impact.regaining(), conditions.stream().map(row -> ref(RefTargetType.OUTCOME_CONDITION,
-                row.id(), row.content() == null ? mapper.findPhase(row.phaseId()).name() : row.content())).toList(),
+                row.id(), row.content() == null ? phaseRows.selectById(row.phaseId()).name() : row.content())).toList(),
             pendingRefs(goal, pending));
         return new Plan<>(view, target, operation -> {
             setMilestoneStatus(milestone, to, operation, now);
@@ -145,6 +147,11 @@ public class GoalLifecycleCore {
         Long achievedAt = to == Milestone.Status.ACHIEVED ? now.toEpochMilli() : null;
         mapper.updateMilestoneLifecycle(milestone.id(), to, achievedAt, version, now.toEpochMilli());
         audit.revision(operation, "MILESTONE", milestone.id(), version, "status", milestone.status(), to);
+        if (!Objects.equals(milestone.achievedAt(), achievedAt)) {
+            audit.revision(operation, "MILESTONE", milestone.id(), version, "achievedAt",
+                milestone.achievedAt() == null ? null : Instant.ofEpochMilli(milestone.achievedAt()),
+                achievedAt == null ? null : Instant.ofEpochMilli(achievedAt));
+        }
     }
 
     /**

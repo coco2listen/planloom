@@ -1,5 +1,8 @@
 package com.planloom.goal.model.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+
 import java.time.LocalDate;
 
 /**
@@ -9,7 +12,8 @@ import java.time.LocalDate;
  * @since 2026-11-20
  */
 public record Milestone(
-    long id, long goalId, Long phaseId, String name, String description, LocalDate expectedDate,
+    @TableId(type = IdType.INPUT) long id, long goalId, Long phaseId, String name, String description,
+    LocalDate expectedDate,
     Status status, Long achievedAt, long version, long createdAt, long updatedAt) {
     /**
      * 业务对象的生命周期状态。

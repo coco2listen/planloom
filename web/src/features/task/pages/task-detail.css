@@ -7,8 +7,7 @@
 .task-detail-meta { grid-column: 1 / -1; padding-inline-start: 4px; gap: 16px; color: var(--color-foreground-soft); }
 .task-detail-meta > span { display: inline-flex; align-items: center; gap: 6px; }
 .task-detail-meta .task-tag { padding-block: 2px; }
-.task-detail-title .task-badge, .task-detail-meta .task-badge { padding: 2px 10px; font-size: var(--text-sm); line-height: var(--leading-sm); }
-.task-detail-title .task-badge[data-strong].task-status-todo { background: var(--color-info-foreground); color: var(--color-card); }
+.task-detail-meta .task-badge { padding: 2px 10px; font-size: var(--text-sm); line-height: var(--leading-sm); }
 .task-detail-priority[data-priority="HIGH"] { background: var(--color-warning-soft); color: var(--color-warning); }
 .task-detail-priority:not([data-priority="HIGH"]) { background: var(--color-muted); color: var(--color-foreground-soft); }
 .task-detail-actions .task-detail-action { min-height: 32px; padding: 0 13px; font-weight: var(--font-weight-normal); border-radius: var(--radius-md); }
@@ -50,7 +49,7 @@
 .task-relation-group ul { list-style: none; box-shadow: inset 0 0 0 1px var(--color-border); border-radius: var(--radius-md); padding: 0; }
 .task-relation-group li + li { border-top: 1px solid var(--color-divider); }
 .task-relation-group li a { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; min-height: 36px; padding: 7px 10px; }
-.task-relation-group li a .task-badge { justify-self: start; }
+.task-relation-group li a .status-badge { justify-self: start; }
 .task-relation-group li a > .muted, .task-relation-group li a svg { color: var(--color-muted-foreground); }
 .task-relation-group li a > span.muted { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .task-relation-group li .task-parent-link { grid-template-columns: minmax(0, 1fr) auto; }
@@ -72,6 +71,7 @@
 .task-attributions-panel .task-attribution-history small, .task-attributions-panel .task-correction-trigger { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .task-attributions-panel .task-correction-trigger { min-height: 24px; padding-inline: 2px; }
 .task-detail-empty { padding: 12px 8px; border-top: 1px solid var(--color-divider); }
+.task-edit-dialog fieldset > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .task-edit-dialog { max-height: calc(100% - 32px); overflow: auto; }
 @media (max-width: 800px) {
   .task-detail-head, .task-detail-grid { grid-template-columns: minmax(0, 1fr); }
