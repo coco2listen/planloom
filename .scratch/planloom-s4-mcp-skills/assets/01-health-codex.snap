@@ -1,0 +1,87 @@
+{
+  "uninitialized": {
+    "server": "planloom",
+    "tool": "get_health",
+    "arguments": {},
+    "status": "completed",
+    "data": {
+      "initialized": false,
+      "pid": "<service-pid>",
+      "service": "planloom",
+      "status": "UP"
+    },
+    "textMatchesStructuredContent": true
+  },
+  "initialized": {
+    "server": "planloom",
+    "tool": "get_health",
+    "arguments": {},
+    "status": "completed",
+    "data": {
+      "initialized": true,
+      "pid": "<service-pid>",
+      "service": "planloom",
+      "status": "UP"
+    },
+    "textMatchesStructuredContent": true
+  },
+  "invalidToken": {
+    "server": "planloom",
+    "tool": "get_health",
+    "arguments": {},
+    "status": "failed",
+    "data": {
+      "type": "urn:planloom:problem:mcp-token-invalid",
+      "title": "身份校验失败",
+      "status": 401,
+      "code": "MCP_TOKEN_INVALID",
+      "detail": "MCP 令牌无效"
+    },
+    "textMatchesStructuredContent": true
+  },
+  "stopped": {
+    "server": "planloom",
+    "tool": "get_health",
+    "arguments": {},
+    "status": "failed",
+    "data": {
+      "type": "urn:planloom:problem:service-unavailable",
+      "title": "Planloom 服务不可用",
+      "status": 503,
+      "code": "SERVICE_UNAVAILABLE",
+      "detail": "请运行 planloom start 启动本地服务后重试。"
+    },
+    "textMatchesStructuredContent": true
+  },
+  "invalidIsolation": {
+    "server": "planloom",
+    "tool": "get_health",
+    "arguments": {},
+    "status": "failed",
+    "data": {
+      "type": "urn:planloom:problem:invalid-local-configuration",
+      "title": "Planloom 本地配置无效",
+      "status": 500,
+      "code": "INVALID_LOCAL_CONFIGURATION",
+      "detail": "PLANLOOM_HOME 必须为可访问且已存在的绝对目录。"
+    },
+    "textMatchesStructuredContent": true
+  },
+  "restart": {
+    "tokenRotated": true,
+    "sameRegistration": true,
+    "call": {
+      "server": "planloom",
+      "tool": "get_health",
+      "arguments": {},
+      "status": "completed",
+      "data": {
+        "initialized": true,
+        "pid": "<service-pid>",
+        "service": "planloom",
+        "status": "UP"
+      },
+      "textMatchesStructuredContent": true
+    }
+  }
+}
