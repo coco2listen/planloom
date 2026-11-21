@@ -25,7 +25,6 @@ test("公开的 MCP 工具名及输入 schema", async () => {
   }
 });
 
-
 test("运行中的 MCP 重读令牌，报告认证失败并保留成功响应中的 null", async () => {
   const home = await mkdtemp(join(tmpdir(), "planloom-mcp-"));
   const tokenFile = join(home, "mcp-token");
@@ -97,6 +96,52 @@ test("运行中的 MCP 重读令牌，报告认证失败并保留成功响应中
           "pid": 123,
           "service": "planloom",
           "status": "UP",
+        },
+      }
+    `);
+  } finally {
+    await client.close();
+    server.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("旧版作息响应缺少规划设置时提示更新服务与 MCP", async () => {
+  const home = await mkdtemp(join(tmpdir(), "planloom-legacy-schedule-"));
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ code: "SUCCESS", message: "操作成功", data: { days: [] } }));
+  });
+  const client = new Client({ name: "planloom-expect-test", version: "1.0.0" });
+  try {
+    const listening = once(server, "listening");
+    server.listen(0, "127.0.0.1");
+    await listening;
+    const { port } = server.address() as AddressInfo;
+    await writeFile(join(home, "config.json"), JSON.stringify({ port }));
+    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../dist/planloom-mcp.js", import.meta.url))],
+      env: { PLANLOOM_HOME: home },
+    }));
+    const result = await client.callTool({
+      name: "get_effective_schedule", arguments: { from: "2026-03-19", to: "2026-03-20" },
+    });
+    expect({ isError: result.isError, problem: result.structuredContent }).toMatchInlineSnapshot(`
+      {
+        "isError": true,
+        "problem": {
+          "code": "INVALID_SERVICE_RESPONSE",
+          "detail": "服务响应缺少 focusMinutes、restMinutes、researchAdviceEnabled。请将服务和 MCP 更新到支持契约 1.2.0 的版本。",
+          "missingFields": [
+            "focusMinutes",
+            "restMinutes",
+            "researchAdviceEnabled",
+          ],
+          "status": 502,
+          "title": "作息规划设置缺失",
+          "type": "urn:planloom:problem:schedule-settings-unavailable",
         },
       }
     `);
