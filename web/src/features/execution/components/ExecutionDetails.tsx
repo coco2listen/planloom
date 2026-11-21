@@ -515,10 +515,11 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
             {reviewPassAction}
           </div>
           {canUndoReview && <p className="day-panel-note day-review-undo-hint">只能撤销该复习序列最近一次达标。之后的轮次已达标时，不能撤销这一轮。</p>}
-        </> : reviewPassAction}
+        </> : null}
       </section>}
     </section>}
     {item?.review && <ReviewRoundDetails review={item.review} zone={zone} action={reviewPassAction} />}
+    {activity && !activity.review?.passedAt && reviewPassAction && <div className="day-actions">{reviewPassAction}</div>}
     {reviewError && <p role="alert" className="day-alert">{reviewError}</p>}
     <section className="day-detail-section" aria-label="执行概况">
       <h3>执行概况</h3>
