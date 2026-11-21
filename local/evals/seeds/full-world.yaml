@@ -167,6 +167,14 @@ steps:
       status: CONFIRMED
       conclusion: 先核对错因，再增加套卷。
       links: [{targetType: GOAL, targetId: '$:math/goal/goal/goalId'}]
+  - path: /api/decisions
+    method: POST
+    channel: MCP
+    body:
+      question: 如何验收英语长难句练习？
+      status: CONFIRMED
+      conclusion: 用真实例句复述句法并核对分析。
+      links: [{targetType: TASK, targetId: '$:shared/taskId'}]
   - path: /api/tasks
     method: POST
     channel: MCP
@@ -479,6 +487,9 @@ observe:
   tomorrow: /api/days/2026-03-19/draft
   revisions: /api/days/2026-03-19/draft-revisions
   reviewEarly: '/api/tasks/${reviewEarly/taskId}'
+  decisions: /api/decisions
+  watchedTag: /api/activity-tags
+  root: '/api/tasks/${math/idMappings/@clientRef=errors/id}'
 project:
   math: /math/goal/name
   foundation: /math/phases/@name=基础/status
@@ -514,3 +525,14 @@ project:
   nextReviewDate: /future/review/sequences/0/rounds/0/dueDate
   appliedAttribution: /attributionApplied/status
   appliedAttributionChannel: /sharedHistory/items/@viaPendingChange.pendingChangeId=${attributionApplied/pendingChange/pendingChangeId}/channel
+  rootSubtask: /root/subtasks/0/task/name
+  completedPredecessor: /dependencies/predecessors/@task.name=复习已练习未达标/satisfied
+  cancelledPredecessor: /dependencies/predecessors/@task.name=已取消的前置/cancelled
+  unmetPredecessor: /dependencies/predecessors/@task.name=整理错题/satisfied
+  decision: /decisions/items/@question=如何推进当前数学阶段？/conclusion
+  latestEnglishDecision: /decisions/items/@question=如何验收英语长难句练习？/status
+  customTag: /watchedTag/items/@name=错题整理/category
+  secondAbsent: /stats/buckets/@businessDate=2026-03-14/actualSeconds
+  webHistory: /sharedHistory/items/@operationType=UPDATE_TASK_DETAILS/channel
+  mcpHistory: /sharedHistory/items/@operationType=UPDATE_TASK/channel
+  notPassed: /reviewEarly/review/sequences/0/rounds/0/passBusinessDate

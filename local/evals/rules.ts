@@ -175,7 +175,7 @@ list_decisions ${JSON.stringify({ status: ['CONFIRMED'], targetType: 'GOAL', tar
           return { ...base, outcome: result.outcome, change: proposalFields(result.pendingChange as Proposal) }
         }
         if (result?.outcome === 'APPLIED') {
-          const data = tool.endsWith('_decision') ? decisionFields(result.data as Decision)
+          const data = tool?.endsWith('_decision') ? decisionFields(result.data as Decision)
             : ruleFields((result.rule ?? result.data) as Rule)
           return { ...base, outcome: result.outcome, data }
         }

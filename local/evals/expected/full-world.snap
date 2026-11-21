@@ -32,5 +32,16 @@
   "fitnessReview": "NOT_SCHEDULABLE",
   "nextReviewDate": "2026-03-22",
   "appliedAttribution": "APPLIED",
-  "appliedAttributionChannel": "WEB"
+  "appliedAttributionChannel": "WEB",
+  "rootSubtask": "对照错因",
+  "completedPredecessor": true,
+  "cancelledPredecessor": true,
+  "unmetPredecessor": false,
+  "decision": "先核对错因，再增加套卷。",
+  "latestEnglishDecision": "CONFIRMED",
+  "customTag": "TASK",
+  "secondAbsent": null,
+  "webHistory": "WEB",
+  "mcpHistory": "MCP",
+  "notPassed": null
 }
