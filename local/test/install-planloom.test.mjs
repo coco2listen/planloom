@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,7 +11,7 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
   await new Promise(resolve => occupied.listen(0, '127.0.0.1', resolve));
   const { port } = occupied.address();
   await new Promise(resolve => occupied.close(resolve));
-  const fixture = mkdtempSync(join(tmpdir(), 'Planloom 安装 & '));
+  const fixture = realpathSync(mkdtempSync(join(tmpdir(), 'Planloom 安装 & ')));
   try {
     const release = join(fixture, '发行目录 &');
     const home = join(fixture, '用户目录 &');
