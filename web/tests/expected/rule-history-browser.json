@@ -1,0 +1,25 @@
+{
+  "current": "调整适用范围",
+  "rowSources": [
+    "AI 经 MCP",
+    "Web",
+    "Web",
+    "AI 经 MCP"
+  ],
+  "defaultStatuses": [
+    "已拒绝"
+  ],
+  "overflow": [
+    [
+      1440,
+      0,
+      0
+    ],
+    [
+      1366,
+      0,
+      0
+    ]
+  ],
+  "afterReopen": "修改正文"
+}

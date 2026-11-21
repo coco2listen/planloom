@@ -72,6 +72,15 @@ public interface EntityHistoryMapper {
         @Param("parent") String parent, @Param("operations") List<String> operations);
 
     /**
+     * 读取实际更改规则正文或范围的最新操作，不受历史游标和页大小限制。
+     *
+     * @param id 规则标识
+     * @param operations 公开的操作类型
+     * @return 当前内容版本的操作标识，未产生内容修订时为空
+     */
+    public Long ruleContentOperation(@Param("id") long id, @Param("operations") List<String> operations);
+
+    /**
      * 对当前页批量展开同一范围内的公开修订。
      * 
      * @param scope 对象范围
