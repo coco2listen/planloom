@@ -1,6 +1,6 @@
 # 页面布局与滚动规范
 
-适用于全部 Web 页面的跨页布局规则。页面画板以 `docs/design/frontend/planloom.fig` 为准，本文只规定画板无法表达的滚动行为及其验收条件。决定来源：[day-review 设计](../../../.scratch/planloom-clarify/issues/31-day-review-design.md) Comments（2026-11-16 用户决定）。
+适用于全部 Web 页面的跨页布局规则。页面画板见[前端设计索引](README.md)。本文规定跨页滚动行为及其验收条件。决定来源：[day-review 设计](../../../.scratch/planloom-clarify/issues/31-day-review-design.md) Comments（2026-11-16 用户决定）。
 
 ## 整页滚动
 
@@ -26,7 +26,7 @@ HTML 只读快照是离线静态文档，不受侧栏吸附规则约束。整页
 | `rules` | 单栏（规则区、决策区） | 无（单栏页面不吸附） |
 | `stats` | 单栏（筛选、KPI、主图、分类、趋势） | 无（单栏页面不吸附） |
 | `settings` | 右侧当前分类面板（872 px），随整页自然滚动 | 左侧分类导航（208 px），与内容间隔 40 px，按短侧栏规则吸顶 |
-| `setup` | 单栏（内容列 720 水平居中，无主导航与连接状态） | 无（单栏页面不吸附） |
+| `setup` | 单栏（内容列 720 水平居中，无主导航与连接状态）：logo、标题、焦点卡、任务列表 | 无（单栏页面不吸附） |
 | `day-versions` | 覆盖层（Popover/Panel），不受本规范约束 | 宿主 `day-plan` 的主栏与吸附不变 |
 
 各页主栏的决定来源：`task-detail` 见 [task-detail 设计](../../../.scratch/planloom-clarify/issues/33-task-detail-design.md)，`task-list`、`goal-list` 见各自设计 ticket，`day-versions` 见 [day-versions 设计](../../../.scratch/planloom-clarify/issues/32-day-versions-design.md)；本表于 2026-11-18 [跨页一致性收口](../../../.scratch/planloom-clarify/issues/19-full-replica.md) 补全。设置的分类布局与作息的默认视图以[全站设计定稿](../../../.scratch/planloom-figma-ia/issues/07-verification-and-handoff.md#answer)为准。
