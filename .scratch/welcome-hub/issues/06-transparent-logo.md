@@ -6,7 +6,7 @@
 
 **Status:** resolved
 
-- [x] 把 `.scratch/welcome-redesign/assets/` 中的 `logo-source.png`、`logo-mark-{64,128,256,512}.png`、`favicon-{32,48}.png` 放入前端静态资源，命名遵守 `docs/engineering/code-structure.md`
+- [x] 把 `logo-source.png`、`logo-mark-{64,128,256,512}.png`、`favicon-{32,48}.png` 放入前端静态资源，命名遵守 `docs/engineering/code-structure.md`。设计阶段的原始 PNG 见提交 `a35bf7c4`。见[前端静态资源](../../../web/public/)
 - [x] `Brand` 组件与 favicon 改用新图，提供合适的替代文本；旧 logo 资源若不再被引用则删除
 - [x] 受影响的视觉或 aria 快照经检查后更新；仓库级验证通过
 

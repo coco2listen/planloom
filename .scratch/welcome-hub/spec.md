@@ -1,6 +1,6 @@
 # 首次引导改为单页引导页（A3 定稿）
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -21,7 +21,7 @@ Status: ready-for-agent
 - 点「开始规划」后进入目标列表，引导页不再出现。
 - 回看模式整体删除。
 
-决策依据：设计 `.scratch/welcome-redesign/planloom-welcome-v3.figcraft` 的「21 A3 · 定稿」页、「10 Components (local)」页与「30 Behavior notes」页（归档后为 `docs/design/frontend/features/welcome.figcraft`）；本轮讨论的 Q14–Q19 及后续确认。
+决策依据包括正式设计的「21 A3 · 定稿」「10 Components (local)」「30 Behavior notes」三页，以及本轮讨论的 Q14–Q19 和后续确认。归档前的原稿可在提交 `a35bf7c4` 中查阅。见[首次引导设计归档](../../docs/design/frontend/features/welcome.figcraft)。
 
 ## User Stories
 
@@ -132,7 +132,7 @@ Status: ready-for-agent
 - 设计归档：只把 A3 定稿页、它用到的本地组件和行为说明存为 `docs/design/frontend/features/welcome.figcraft`。
 - 设计索引：新建 `docs/design/frontend/README.md`，welcome 条目写明设计文件、路由 `/welcome`、代码模块 `setup`、依赖的功能页（`/schedule`、`/settings?category=business-day`、`/settings?category=ai`），以及复核约束：优化这三处的页面或功能时，必须回头复核引导页的状态推导、行内值、焦点卡与返回引导条。
 - AGENTS.md「Frontend design」把功能设计文件格式由 `.fig` 改为 `.figcraft`，并同步索引的说法。
-- `docs/design/frontend/page-layout.md` 中 `setup` 一行改为「单栏（内容列 720 水平居中，无主导航与连接状态）：logo、标题、焦点卡、任务列表」。`.scratch/welcome-redesign/page-layout-revision.md` 中按五步向导写的草案作废，不并入。
+- 页面布局中 `setup` 一行改为「单栏（内容列 720 水平居中，无主导航与连接状态）：logo、标题、焦点卡、任务列表」。五步向导的布局草案已作废，历史记录见提交 `a35bf7c4`。见[页面布局](../../docs/design/frontend/page-layout.md)。
 
 ## Testing Decisions
 
@@ -148,7 +148,7 @@ Status: ready-for-agent
 - 作息页、设置页业务日期与 AI 集成分类本身的重新设计或功能改动；它们只增加「返回引导条」与放行。
 - 新的矢量 logo；本次只使用用户提供的透明 PNG。
 - 引导页以外页面的视觉调整。
-- 删除 `.scratch/welcome-redesign/` 在最后一张工单执行：设计已归档、logo 已进入前端静态资源、实现完成且全仓无引用后直接删除（用户已在拆票时授权，无需再次确认）。
+- 临时设计目录的清理范围、删除前的核对条件与用户授权见[工单 07](issues/07-cleanup-welcome-redesign.md)。
 
 ## Further Notes
 

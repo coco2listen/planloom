@@ -6,11 +6,11 @@
 
 **Status:** resolved
 
-- [x] 通过 FigCraft MCP 把 `.scratch/welcome-redesign/planloom-welcome-v3.figcraft` 中「21 A3 · 定稿」、它用到的本地组件（含 `Welcome palette` 变量）与行为说明另存为 `docs/design/frontend/features/welcome.figcraft`；不含 A1、A2 比较稿与 lo-fi 页；用 FigCraft 重新打开新文件并截图，确认画板、组件实例与 logo 正常渲染
+- [x] 通过 FigCraft MCP 将「21 A3 · 定稿」、它用到的本地组件（含 `Welcome palette` 变量）和行为说明另存为正式设计。归档只包含上述内容。定稿原件、A1、A2 与 lo-fi 比较稿可在提交 `a35bf7c4` 中查阅。用 FigCraft 重新打开归档并截图，确认画板、组件实例与 logo 正常渲染。见[首次引导设计](../../../docs/design/frontend/features/welcome.figcraft)
 - [x] 新建 `docs/design/frontend/README.md`：welcome 条目链接设计文件，写明路由 `/welcome`、代码模块 `setup`、依赖的功能页（`/schedule`、`/settings?category=business-day`、`/settings?category=ai`）与复核约束（状态推导、行内值、焦点卡、返回引导条）
 - [x] AGENTS.md「Frontend design」把功能设计文件格式由 `.fig` 改为 `.figcraft`，并同步索引说法；保持全英文
 - [x] `GLOSSARY.md`「首次引导」改为单页引导页的定义
-- [x] `docs/design/frontend/page-layout.md` 的 `setup` 一行按 spec 修订；不并入 `.scratch/welcome-redesign/page-layout-revision.md`
+- [x] `docs/design/frontend/page-layout.md` 的 `setup` 一行按 spec 修订。五步向导的布局草案已作废，历史记录见提交 `a35bf7c4`
 - [x] 不修改代码；不保存或覆盖任何 `.fig`
 
 ## Comments
