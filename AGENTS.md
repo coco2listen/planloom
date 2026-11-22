@@ -30,7 +30,7 @@ Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming
 
 ## API contract
 
-`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Business conventions are in `.scratch/planloom-clarify/issues/15-api-draft.md` `## Answer`. When designing or changing an operation, base it on all three sources: the final requirements and business rules, the database design and ADRs, and the final page requirements and interaction specs. Record design coverage in `.scratch/planloom-clarify/assets/api-coverage/`.
+`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Business conventions are in `.scratch/planloom-clarify/issues/15-api-draft.md` `## Answer`. When designing or changing an operation, base it on all four sources: the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the actual boards and Components in `docs/design/frontend/planloom.fig` (read them with the OpenPencil CLI; never infer from page names or summaries). Record design coverage in `.scratch/planloom-clarify/assets/api-coverage/`. Raise conflicts between the design file and settled business rules to the user instead of changing either.
 
 ## Testing
 
