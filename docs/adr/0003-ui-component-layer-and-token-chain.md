@@ -1,5 +1,14 @@
 # 组件层采用 shadcn/ui（Radix）+ Tailwind v4，OpenPencil token 是唯一主题来源
 
+> **工具链迁移（2026-11-22）**：设计工具由 OpenPencil `0.16.0` 迁移到 FigCraft `0.18.1`。下文与 OpenPencil 绑定的操作细节由本节取代，组件层与令牌链的决策不变；历史正文保留以便追溯。
+>
+> - **CLI 与 MCP**：`figcraft-cli` 全局安装在 `~/.local/bin/figcraft-cli`（0.18.1）。项目级 MCP 见 `.mcp.json`（Claude Code）与 `.codex/config.toml`（Codex），以 `mcp --attach 7979` 连接用 `--control 7979` 启动的 FigCraft App；不属于全局 MCP 配置。
+> - **令牌导出**：FigCraft 0.18.1 的 `variable.export` 支持 `tailwind` 格式（经 `figcraft-cli run` 或 MCP `run_command` 调用），可重新生成 Tailwind v4 主题。实测 `planloom.fig` 导出 111 个令牌，与版本控制的 `theme.css` 令牌集合一致；其中 5 个令牌写法不同，分 3 类：`--color-overlay` 写作 `0.10`（原 `0.1`，等价）、`--font-weight-normal/medium/semibold` 输出 `400px/500px/600px`（应为无单位数值）、`--font-sans` 输出 `" PingFang SC , …"`（引号包住整个字体栈）。文件头为 `@import "tailwindcss"` 与 `@theme static`，也与现有 `@theme` 的引入方式不同。在副本上实测：把三个 `font-weight/*` 变量的作用域设为 `FONT_WEIGHT` 后，导出为无单位数值；`font/sans` 即使去掉值内的引号，仍被整串加引号，需后处理或上游修正。因此 `theme.css` 暂不直接替换：先决定在后处理脚本中归一化、修正变量作用域，还是等上游修正；替换前须逐令牌 diff，并验证字重与字体栈在前端生效。
+> - **字体**：FigCraft CLI 自行索引 macOS 系统字体，`planloom.fig` 的 `info` 报告无缺失字体，PingFang SC 可用。OpenPencil 锁定 `0.16.0` 与 `fontManager.markLoaded` 预加载脚本不再适用，相关脚本已删除。FigCraft 对缺失字体会回退绘制并报告 `missingFonts`，导出成功仍不代表字体正确，每次导出都要检查文字完整性。
+> - **组件对照代码**：用 FigCraft 的 `inspect.code`（React 等）读取组件代码作对照；生成代码同样不进仓库，组件仍一律经 shadcn CLI 添加后再按定稿调整。
+> - **数字样式**：维持既有画板的比例数字，前端不加 `tabular-nums`。FigCraft 支持 OpenType 特性不等于要改设计稿；切换等宽数字属于设计变更，须单独确认并重新校准像素比对。
+> - **`.fig` 兼容性**：FigCraft 以 best effort 打开 `.fig`。只读读取 `planloom.fig` 已验证为 15 页、135,501 节点、111 个变量，无导入告警；写入与另存未验证，FigCraft 的另存格式是 `.figcraft`，因此在完成读写往返验证前不得用 FigCraft 覆盖或转换 `.fig`。
+
 页面在 OpenPencil 中定稿，Components 页是组件视觉验收标准，实现须逐像素对齐，因此组件源码要留在仓库内可改，主题值要能从设计文件直接导出。决定采用 shadcn/ui + Tailwind v4，底座统一为 Radix（`npx shadcn@latest init -b radix`）；`docs/design/frontend/planloom.fig` 中的设计变量是颜色、圆角、间距、字号等具体值的唯一来源，用 `openpencil tokens docs/design/frontend/planloom.fig --format tailwind` 生成 `docs/design/frontend/tokens/theme.css` 并纳入版本控制，前端在 Tailwind 导入之后引入。只做浅色主题；界面只用 PingFang SC 一个字体族。决策细节见 [前端组件库与 UI 相关选型确认](../../.scratch/planloom-clarify/issues/24-ui-stack-selection.md) 第一至三轮。
 
 ## Consequences

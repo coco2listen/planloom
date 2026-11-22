@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "figcraft": {
+      "command": "/Users/silas/.local/bin/figcraft-cli",
+      "args": ["mcp", "--attach", "7979"]
+    }
+  }
+}
