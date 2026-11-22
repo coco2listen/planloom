@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { ArrowRight } from 'lucide-react';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import './WelcomeDestinationLayout.css';
 
@@ -15,7 +16,7 @@ export function WelcomeDestinationLayout({ title, children }: { title: string; c
     <header className="welcome-return-bar">
       <span>首次引导 · {title}</span>
       <Link className="welcome-return-link" to="/welcome" data-saved={savedTitle === title}>
-        返回引导<span aria-hidden="true">→</span>
+        返回引导<ArrowRight size={15} aria-hidden="true" />
       </Link>
     </header>
     {children}

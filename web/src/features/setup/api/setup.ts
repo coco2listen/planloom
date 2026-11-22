@@ -44,5 +44,5 @@ const completeWelcomeSchema = z.strictObject({ aiSkipped: z.boolean() });
 export function completeWelcome(aiSkipped: boolean) {
   return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/complete', {
     method: 'POST', json: completeWelcomeSchema.parse({ aiSkipped }),
-  }).then(result => result.data.data);
+  });
 }

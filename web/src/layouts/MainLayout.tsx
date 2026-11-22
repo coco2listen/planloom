@@ -11,6 +11,7 @@ import { Brand } from '../components/common/Brand';
 import { useWelcomeProgress } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
 import { WelcomeDestinationLayout } from '../features/setup/components/WelcomeDestinationLayout';
+import { welcomeDestinations } from '../features/setup/types/setup';
 import { validateSettingsSearch } from '../routes/settings';
 
 export function MainLayout() {
@@ -27,10 +28,9 @@ export function MainLayout() {
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
   const admitted = Boolean(welcome.data?.completedAt);
-  const welcomeDestination = pathname === '/schedule' ? '作息'
-    : settingsCategory === 'business-day' ? '业务日期'
-    : settingsCategory === 'ai' ? 'AI 集成'
-    : undefined;
+  const welcomeDestination = Object.values(welcomeDestinations).find(({ destination }) =>
+    destination.to === pathname && (destination.to !== '/settings' || destination.search.category === settingsCategory),
+  );
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
@@ -95,7 +95,7 @@ export function MainLayout() {
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
   if (inWelcome) return <Outlet />;
   if (ready && !admitted && welcomeDestination) {
-    return <WelcomeDestinationLayout title={welcomeDestination}><Outlet /></WelcomeDestinationLayout>;
+    return <WelcomeDestinationLayout title={welcomeDestination.title}><Outlet /></WelcomeDestinationLayout>;
   }
 
   const connection = unavailable ? '服务不可用' : abnormal ? '服务异常' : '已连接';

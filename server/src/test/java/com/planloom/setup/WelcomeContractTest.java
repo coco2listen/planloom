@@ -74,13 +74,13 @@ class WelcomeContractTest {
         String readback = observe(send(get(WELCOME)));
 
         assertThat(String.join("\n", initial, rejected, after, "模板 " + saved, completed, retry, readback)).isEqualTo("""
-            200 SUCCESS {"aiSkipped":null,"completedAt":null}
-            422 WELCOME_STEP_INVALID
-            200 SUCCESS {"aiSkipped":null,"completedAt":null}
+            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
+            422 application/problem+json WELCOME_STEP_INVALID
+            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
             模板 201
-            200 SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
-            200 SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
-            200 SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}""");
+            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
+            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
+            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}""");
     }
 
     @Test
@@ -93,11 +93,11 @@ class WelcomeContractTest {
         String number = observe(complete("{\"aiSkipped\":0}"));
 
         assertThat(String.join("\n", missing, explicitNull, extra, string, number)).isEqualTo("""
-            400 VALIDATION_FAILED
-            400 VALIDATION_FAILED
-            400 VALIDATION_FAILED
-            400 MALFORMED_REQUEST
-            400 MALFORMED_REQUEST""");
+            400 application/problem+json VALIDATION_FAILED
+            400 application/problem+json VALIDATION_FAILED
+            400 application/problem+json VALIDATION_FAILED
+            400 application/problem+json MALFORMED_REQUEST
+            400 application/problem+json MALFORMED_REQUEST""");
     }
 
     @Test
@@ -110,9 +110,9 @@ class WelcomeContractTest {
             .contentType(MediaType.APPLICATION_JSON).content(body)));
 
         assertThat(String.join("\n", withoutCsrf, mcpRead, mcpWrite)).isEqualTo("""
-            403 REQUEST_REJECTED
-            403 CHANNEL_FORBIDDEN
-            403 CHANNEL_FORBIDDEN""");
+            403 application/problem+json;charset=UTF-8 REQUEST_REJECTED
+            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN
+            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN""");
     }
 
     @Test
@@ -123,8 +123,8 @@ class WelcomeContractTest {
         String replay = observe(send(post(WELCOME + "/replay")));
 
         assertThat(String.join("\n", step, replay)).isEqualTo("""
-            404 NOT_FOUND
-            404 NOT_FOUND""");
+            404 application/problem+json NOT_FOUND
+            404 application/problem+json NOT_FOUND""");
     }
 
     private MvcResult complete(String body) throws Exception {
@@ -147,7 +147,7 @@ class WelcomeContractTest {
     private String observe(MvcResult result) throws IOException {
         int status = result.getResponse().getStatus();
         JsonNode body = json.readTree(result.getResponse().getContentAsString());
-        String outcome = status + " " + body.path("code").asString();
+        String outcome = status + " " + result.getResponse().getContentType() + " " + body.path("code").asString();
         if (status != HttpStatus.OK.value()) {
             return outcome;
         }

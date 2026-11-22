@@ -3,18 +3,23 @@ name: 仓库验证
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
 
-concurrency:
-  group: verify-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   verify:
     name: macOS 仓库验证
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'verify-macos') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'verify-macos')
+    concurrency:
+      group: verify-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     # 运行器需安装 Node 24、JDK 25、Maven 和视觉基线使用的 PingFang SC。
+    # 注册一次性运行器时使用 --ephemeral --no-default-labels --labels planloom-visual-macos。
     runs-on: planloom-visual-macos
     timeout-minutes: 30
     steps:

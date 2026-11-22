@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import type { IntegrationStatusVO } from '../src/features/integration/types/integration';
+import type { Result } from '../src/types/api';
 import { test } from './isolated-server';
 import { observePage } from './trim-observation';
 
@@ -9,6 +11,7 @@ const path = (page: Page) => {
 const mainNav = (page: Page) => page.getByRole('navigation', { name: '主导航' });
 const returnBar = (page: Page) => page.getByRole('banner').filter({ hasText: '首次引导' });
 const returnLink = (page: Page) => returnBar(page).getByRole('link', { name: '返回引导', exact: true });
+const integrationTask = (page: Page) => page.getByRole('group', { name: 'AI 集成', exact: true });
 
 async function observeDestination(page: Page) {
   return {
@@ -23,6 +26,8 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
   await page.waitForURL('**/welcome');
   const scheduleLink = page.getByRole('region', { name: '作息', exact: true }).getByRole('link', { name: '去设置', exact: true });
   await scheduleLink.waitFor();
+  const handleIntegration = integrationTask(page).getByRole('link', { name: '去处理', exact: true });
+  await handleIntegration.waitFor();
   const initial = await observePage(page);
   const entry = path(page);
   const navDuringWelcome = await mainNav(page).count();
@@ -54,6 +59,7 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
   await page.waitForURL('**/welcome');
   const start = page.getByRole('button', { name: '开始规划', exact: true });
   await start.waitFor();
+  await handleIntegration.waitFor();
   const readsOnReturn = Object.fromEntries(await readback);
   const ready = await observePage(page);
   const readMotion = () => start.evaluate(button => getComputedStyle(button.parentElement!).animationDuration);
@@ -65,8 +71,7 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
   const destination = path(page);
   const headers = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' };
   const progress = await page.request.get(service.url + '/api/welcome', { headers });
-  if (!progress.ok()) throw new Error(await progress.text());
-  const completed = (await progress.json()).data;
+  const completed = [progress.status(), (await progress.json()).data];
   await page.goto(service.url + '/welcome');
   await page.waitForURL('**/goals');
   const reopened = path(page);
@@ -80,6 +85,77 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
   expect(JSON.stringify({ entry, navDuringWelcome, initial, taskDescriptions, schedule, afterSave, readsOnReturn,
     ready, duration, reducedDuration, destination, completed, reopened, normalSchedule, normalSettings }, null, 2) + '\n')
     .toMatchSnapshot('welcome-progression.json');
+});
+
+test('AI 状态读取失败或尚未返回时仍可开始规划', async ({ page, service }) => {
+  const headers = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' };
+  await page.request.get(service.url + '/api/welcome', { headers });
+  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
+  const template = await page.request.put(service.url + '/api/schedule/template', {
+    headers: { ...headers, 'Idempotency-Key': 'welcome-optional-ai', 'X-XSRF-TOKEN': decodeURIComponent(csrf?.value ?? '') },
+    data: { baseSlots: [], weekdayOverrides: [] },
+  });
+
+  const requested = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let failImmediately = true;
+  await page.route('**/api/integrations', async route => {
+    if (!failImmediately) {
+      requested.resolve();
+      await release.promise;
+    }
+    await route.abort();
+  });
+
+  const start = page.getByRole('button', { name: '开始规划', exact: true });
+  const ai = integrationTask(page);
+  await page.goto(service.url + '/welcome');
+  const feedback = page.getByRole('alert').filter({ hasText: '无法连接 Planloom 服务。' });
+  await feedback.waitFor();
+  const failed = { startEnabled: await start.isEnabled(), ai: await ai.ariaSnapshot() };
+
+  failImmediately = false;
+  try {
+    await page.reload();
+    await requested.promise;
+    await start.waitFor();
+    const pending = { startEnabled: await start.isEnabled(), ai: await ai.ariaSnapshot() };
+    const completion = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/welcome/complete');
+    await start.click();
+    const result = await completion;
+    await page.waitForURL('**/goals');
+    const completed = [result.status(), (await result.json()).data];
+    expect(JSON.stringify({ template: template.status(), failed, pending, completed, destination: path(page) }, null, 2) + '\n')
+      .toMatchSnapshot('welcome-optional-ai.json');
+  } finally {
+    release.resolve();
+  }
+});
+
+test('同一客户端的 MCP 与 Skill 只有一项就绪时显示部分安装', async ({ page, service }) => {
+  await page.route('**/api/integrations', route => route.fulfill({
+    json: {
+      code: 'SUCCESS', message: '', data: {
+        clients: [{
+          client: 'CODEX', program: 'AVAILABLE', compatibility: 'VERIFIED',
+          mcp: { state: 'INSTALLED' },
+          skills: { state: 'NOT_INSTALLED', installedCount: 0, expectedCount: 2, conflicts: [] },
+        }],
+        checkedAt: '2026-11-19T04:00:00Z', directory: null, recordedDirectory: null,
+      },
+    } satisfies Result<IntegrationStatusVO>,
+  }));
+  await page.goto(service.url + '/welcome');
+  const ai = integrationTask(page);
+  const handle = ai.getByRole('link', { name: '去处理', exact: true });
+  await handle.waitFor();
+  const welcome = { aria: await ai.ariaSnapshot(), description: await ai.getAttribute('aria-description') };
+  await handle.click();
+  const partial = page.getByRole('region', { name: 'Codex' }).getByText('部分安装', { exact: true });
+  await partial.waitFor();
+  expect(JSON.stringify({ welcome, destination: path(page), panelStatus: await partial.textContent() }, null, 2) + '\n')
+    .toMatchSnapshot('welcome-partial-ai.json');
 });
 
 test('引导期间设置只放行明确访问的业务日期与 AI 集成', async ({ page, service }) => {

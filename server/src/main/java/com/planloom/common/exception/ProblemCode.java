@@ -107,7 +107,7 @@ public enum ProblemCode {
     ROUTE_CHANGE_REQUIRED,
     /** 当前状态不允许请求的状态转换。 */
     INVALID_STATUS_TRANSITION,
-    /** 首次引导步骤所需的设置尚未就绪。 */
+    /** 完成首次引导所需的设置尚未就绪。 */
     WELCOME_STEP_INVALID,
     /** 当前操作无权修改受保护的字段。 */
     FIELD_LOCKED,

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Check } from 'lucide-react';
+import { Check, ExclamationMark } from 'lucide-react';
 import { useId } from 'react';
 import { Button } from '../../../components/ui/button';
 import type { WelcomeTask } from '../types/setup';
@@ -14,7 +14,10 @@ export function TaskRow({ task }: { task: WelcomeTask }) {
   return <li>
     <div className="welcome-task" data-state={task.state} role="group" aria-labelledby={titleId}
       aria-description={optional ? description + '，可选' : description}>
-      <span key={task.state} className="welcome-task-mark" aria-hidden="true">{task.state === 'done' && <Check size={20} strokeWidth={2.4} />}</span>
+      <span key={task.state} className="welcome-task-mark" aria-hidden="true">
+        {task.state === 'done' && <Check size={20} strokeWidth={2.4} />}
+        {task.state === 'error' && <ExclamationMark size={18} strokeWidth={3} />}
+      </span>
       <div className="welcome-task-copy">
         <h2 id={titleId}>{task.title}</h2>
         {task.value && <p key={task.value}>{task.value}</p>}

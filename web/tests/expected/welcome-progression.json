@@ -29,10 +29,13 @@
   "duration": "0.2s",
   "reducedDuration": "0s",
   "destination": "/goals",
-  "completed": {
-    "aiSkipped": true,
-    "completedAt": "2026-11-19T04:00:00Z"
-  },
+  "completed": [
+    200,
+    {
+      "aiSkipped": true,
+      "completedAt": "2026-11-19T04:00:00Z"
+    }
+  ],
   "reopened": "/goals",
   "normalSchedule": {
     "path": "/schedule",

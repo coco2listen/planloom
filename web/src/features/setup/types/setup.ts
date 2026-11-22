@@ -34,10 +34,25 @@ export interface WelcomeProgressVO {
   completedAt: string | null;
 }
 
-export type WelcomeTask = {
-  id: 'business-day' | 'schedule' | 'ai';
-  title: string;
+export const welcomeDestinations = {
+  'business-day': {
+    id: 'business-day',
+    title: '业务日期',
+    destination: { to: '/settings', search: { category: 'business-day' } },
+  },
+  schedule: {
+    id: 'schedule',
+    title: '作息',
+    destination: { to: '/schedule', search: {} },
+  },
+  ai: {
+    id: 'ai',
+    title: 'AI 集成',
+    destination: { to: '/settings', search: { category: 'ai' } },
+  },
+} as const;
+
+export type WelcomeTask = (typeof welcomeDestinations)[keyof typeof welcomeDestinations] & {
   value?: string;
   state: 'done' | 'todo' | 'optional' | 'error';
-  destination: { to: '/schedule'; search: Record<string, never> } | { to: '/settings'; search: { category: 'business-day' | 'ai' } };
 };

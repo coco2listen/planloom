@@ -1,0 +1,8 @@
+{
+  "welcome": {
+    "aria": "- group \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - paragraph: Codex 部分安装\n  - link \"去处理\":\n    - /url: /settings?category=ai",
+    "description": "异常，可选"
+  },
+  "destination": "/settings?category=ai",
+  "panelStatus": "部分安装"
+}

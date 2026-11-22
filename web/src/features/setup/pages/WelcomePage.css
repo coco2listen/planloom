@@ -99,7 +99,6 @@
 
 .welcome-task-mark {
   display: grid;
-  position: relative;
   place-items: center;
   width: 28px;
   height: 28px;
@@ -122,27 +121,8 @@
 }
 
 .welcome-task[data-state='error'] .welcome-task-mark {
+  color: var(--color-welcome-error-text);
   background: var(--color-welcome-error);
-}
-
-.welcome-task[data-state='error'] .welcome-task-mark::before,
-.welcome-task[data-state='error'] .welcome-task-mark::after {
-  position: absolute;
-  border-radius: var(--radius-full);
-  background: var(--color-welcome-error-text);
-  content: '';
-}
-
-.welcome-task[data-state='error'] .welcome-task-mark::before {
-  top: 7px;
-  width: 2px;
-  height: 9px;
-}
-
-.welcome-task[data-state='error'] .welcome-task-mark::after {
-  top: 18.5px;
-  width: 3px;
-  height: 3px;
 }
 
 .welcome-task-copy {

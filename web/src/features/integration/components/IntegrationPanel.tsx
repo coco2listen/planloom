@@ -8,14 +8,14 @@ import { useOnServiceRecovery } from '../../settings/api/health';
 import type { LocalPath } from '../../setup/types/setup';
 import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
-import { installIntegrations, integrationDirectoryQueryKey, integrationQueryKey, useGetIntegrationStatus } from '../api/integration';
+import { installIntegrations, integrationDirectoryQueryKey, integrationQueryKey, isPlanningIntegrationPartiallyInstalled, useGetIntegrationStatus } from '../api/integration';
+import { integrationClientNames as clientNames, partialIntegrationLabel } from '../types/integration';
 import type {
   IntegrationCheckFailureReason, IntegrationClient, IntegrationClientStatusVO, IntegrationConflictVO,
   IntegrationFailureCode, IntegrationInstallItemVO, IntegrationItemDTO, IntegrationKind, ProgramState,
 } from '../types/integration';
 import './IntegrationPanel.css';
 
-const clientNames: Record<IntegrationClient, string> = { CODEX: 'Codex', CLAUDE_CODE: 'Claude Code' };
 const kinds: IntegrationKind[] = ['MCP', 'SKILL'];
 const installItems = (client: IntegrationClient): IntegrationItemDTO[] => kinds.map(kind => ({ client, kind }));
 const programLabels: Record<ProgramState, string> = {
@@ -188,8 +188,8 @@ function clientPresentation(data: IntegrationClientStatusVO, outcomes: Integrati
     return { text: '目录尚未受信任', tone: 'warning', verb: '重新检查' };
   }
   if (states.every(state => state === 'INSTALLED')) return { text: '已安装', tone: 'success', verb: '重新安装' };
-  if (states.some(state => state === 'INSTALLED' || state === 'PARTIAL')) {
-    return { text: '部分安装', tone: 'warning', verb: '安装' };
+  if (isPlanningIntegrationPartiallyInstalled(data)) {
+    return { text: partialIntegrationLabel, tone: 'warning', verb: '安装' };
   }
   return { text: '未安装', tone: 'neutral', verb: '安装' };
 }
