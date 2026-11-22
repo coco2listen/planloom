@@ -91,6 +91,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   await page.goto(service.url + '/settings')
   const nav = page.getByRole('navigation', { name: '设置分类' })
+  await nav.waitFor()
+  const aria = await page.getByRole('main').ariaSnapshot({ depth: 1 })
   const categories = ['业务日期', '本地服务', '数据与快照', 'AI 集成']
   const keyboard = []
   await nav.getByRole('link', { name: categories[0], exact: true }).focus()
@@ -127,7 +129,7 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     }
     scroll.push({ viewport, horizontalOverflow: await horizontalOverflow(page), samples })
   }
-  expect(JSON.stringify({ keyboard, scroll }, null, 2) + '\n').toMatchSnapshot('settings-navigation.json')
+  expect(JSON.stringify({ aria, keyboard, scroll }, null, 2) + '\n').toMatchSnapshot('settings-navigation.json')
 
   async function inspectLayout() {
     return nav.evaluate(element => {

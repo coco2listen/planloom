@@ -72,6 +72,27 @@
   --color-label-free-accent: #A79B8E;
   --color-page-day-background: #FAF9F6;
   --color-page-day-border: #E5E8E7;
+  /* welcome.figcraft · Welcome palette 与 A3 组件 */
+  --color-welcome-canvas: #FAF7F2;
+  --color-welcome-text: #22302F;
+  --color-welcome-muted: #5B6866;
+  --color-welcome-focus: #EAF2F1;
+  --color-welcome-return-border: #DCEAE8;
+  --color-welcome-primary: #467F7C;
+  --color-welcome-disabled: #ECE8E1;
+  --color-welcome-disabled-text: #9AA3A1;
+  --color-welcome-action: #E6EFEE;
+  --color-welcome-action-text: #2F5F5C;
+  --color-welcome-quiet-text: #3F6F6C;
+  --color-welcome-done: #F5E6C6;
+  --color-welcome-done-text: #7D5F27;
+  --color-welcome-error: #FBEEEB;
+  --color-welcome-error-text: #A9483B;
+  --color-welcome-status-border: #B9C6C3;
+  --color-welcome-divider: #E6E1D8;
+  --color-welcome-timeline: #F7FAF9;
+  --color-welcome-timeline-border: #B9CCC9;
+  --color-welcome-timeline-text: #4E5C5A;
   --font-sans: "PingFang SC", -apple-system, sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;

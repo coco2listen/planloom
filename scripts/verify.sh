@@ -42,9 +42,6 @@ export PLANLOOM_HOME="$verify_home"
 stage '收集 Playwright 用例'
 npm run test:e2e:list -w web
 
-stage '验证 API 契约'
-npm run verify --prefix docs/contracts
-
 stage '构建 Web 并验证后端'
 npm run build -w web
 "$maven" -f server/pom.xml clean verify

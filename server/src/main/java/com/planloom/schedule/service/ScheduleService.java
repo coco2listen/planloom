@@ -177,11 +177,11 @@ public interface ScheduleService {
     public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, SaveScheduleTemplateDTO request);
 
     /**
-     * 检查最新保存的模板是否包含任何时段。
+     * 检查是否已保存过作息基础模板。
      *
-     * @return 基础模板或星期覆盖至少有一个时段时为 true
+     * @return 有已保存的模板时为 true，包括空模板
      */
-    public boolean hasTemplateSlots();
+    public boolean hasSavedTemplate();
 
     /**
      * 创建类别固定的自定义活动标签，并记录字段初始值。

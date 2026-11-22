@@ -2,7 +2,6 @@ package com.planloom.setup.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.planloom.setup.model.enums.WelcomeStep;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,7 +19,6 @@ public class PlanningSpace {
     @TableId(type = IdType.INPUT)
     private Long id;
     private Long setupCompletedAt;
-    private WelcomeStep welcomeStep;
     private Boolean welcomeAiSkipped;
     private Long welcomeCompletedAt;
     private Long version;

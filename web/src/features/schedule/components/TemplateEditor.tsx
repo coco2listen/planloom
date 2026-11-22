@@ -12,6 +12,7 @@ import { saveScheduleTemplate, schedulePageQueryKey, scheduleVersionsQueryKey } 
 import { saveScheduleTemplateSchema } from '../api/validation';
 import type { ActivityTagVO, SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateSlotDTO, ScheduleTemplateSlotVO } from '../types/schedule';
 import { weekdayOf, weekdays } from './schedulePresentation';
+import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 
 const examples = [
   ['23:00', '07:00', '睡眠'],
@@ -29,11 +30,10 @@ function toDraft({ startTime, endTime, activityTag, activityName, fixedOccupied 
   return { startTime, endTime, activityTagId: activityTag.activityTagId, activityName, fixedOccupied };
 }
 
-export function TemplateEditor({ page, suspended = false, onSaved, guide = false }: {
+export function TemplateEditor({ page, suspended = false, onSaved }: {
   page: SchedulePageVO;
   suspended?: boolean;
   onSaved: () => void | Promise<void>;
-  guide?: boolean;
 }) {
   const [baseSlots, setBase] = useState(() => page.template?.baseSlots.length ? page.template.baseSlots.map(toDraft) : examples.map(blankSlot));
   const [weekdayOverrides, setOverrides] = useState(() => page.template?.weekdayOverrides.map(override => ({ weekday: override.weekday, slots: override.slots.map(toDraft) })) ?? []);
@@ -43,6 +43,7 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
   const [confirm, setConfirm] = useState<SaveScheduleTemplateDTO>();
   const [invalid, setInvalid] = useState('');
   const key = useIdempotencyKey();
+  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
   const recovery = useWriteReadBack(() => queryClient.refetchQueries({ queryKey: schedulePageQueryKey() }, { throwOnError: true }));
   const save = useMutation({
     mutationFn: (payload: SaveScheduleTemplateDTO) => saveScheduleTemplate(payload, key.headers(payload).headers),
@@ -58,6 +59,7 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
         queryClient.invalidateQueries({ queryKey: scheduleVersionsQueryKey() }),
         queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') }),
       ]);
+      markWelcomeDestinationSaved();
       await onSaved();
     },
   });
@@ -72,10 +74,6 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
   function submit() {
     if (retry) {
       save.mutate(retry);
-      return;
-    }
-    if (guide && !payload.baseSlots.length && !payload.weekdayOverrides.some(override => override.slots.length)) {
-      setInvalid('请至少保存一个作息时段。');
       return;
     }
     const parsed = saveScheduleTemplateSchema.safeParse(payload);
@@ -133,7 +131,7 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
       {recovery.required && <div><Button type="button" variant="outline" disabled={busy}
         onClick={() => void recovery.read()}>读回作息</Button></div>}
       <div><Button type="button" disabled={suspended || busy || recovery.required} onClick={submit}>
-        {retry ? '按原请求重试' : guide ? '保存并下一步' : '保存作息'}
+        {retry ? '按原请求重试' : '保存作息'}
       </Button></div>
     </div>
     <aside className="panel stack template-preview" aria-label="模板预览">

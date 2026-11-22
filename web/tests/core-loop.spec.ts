@@ -44,10 +44,10 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await measure('首次引导')
   const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (!xsrfCookie) throw new Error('缺少隔离浏览器 CSRF Cookie')
-  async function write(method: 'PATCH' | 'PUT', path: string, input: object) {
+  async function write(method: 'PATCH' | 'PUT' | 'POST', path: string, input: object) {
     const response = await page.request.fetch(service.url + path, {
       method, data: input, headers: {
-        ...web.headers, Origin: service.url, 'Idempotency-Key': randomUUID(),
+        ...web.headers, Origin: service.url, ...(method === 'POST' ? {} : { 'Idempotency-Key': randomUUID() }),
         'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie!.value),
       },
     })
@@ -60,9 +60,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await write('PUT', '/api/schedule/template', { baseSlots: [
     { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [], todayRemaining: 'USE_NEW' })
-  for (const step of ['OVERVIEW', 'BUSINESS_DAY', 'SCHEDULE', 'AI', 'FINISH']) {
-    await write('PUT', '/api/welcome/step', { step, ...(step === 'AI' ? { aiSkipped: true } : {}) })
-  }
+  await write('POST', '/api/welcome/complete', { aiSkipped: true })
   const space = await service.readWorkspace()
   await page.goto(service.url + '/schedule')
   await page.getByRole('heading', { name: '基础模板', exact: true }).waitFor()

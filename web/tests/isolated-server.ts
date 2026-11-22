@@ -242,7 +242,7 @@ export async function prepareWorkspace(page: Page, url: string, zoneId = 'Asia/S
     db.exec('PRAGMA busy_timeout=2000')
     db.prepare('UPDATE day_boundary_setting SET zone_id=?, boundary_time=?, effective_from_date=? WHERE id=(SELECT MIN(id) FROM day_boundary_setting)')
       .run(zoneId, boundaryTime, effectiveFrom)
-    db.exec("UPDATE planning_space SET welcome_step='FINISH', welcome_ai_skipped=1, welcome_completed_at=setup_completed_at WHERE id=1")
+    db.exec("UPDATE planning_space SET welcome_ai_skipped=1, welcome_completed_at=setup_completed_at WHERE id=1")
   } finally {
     db.close()
   }

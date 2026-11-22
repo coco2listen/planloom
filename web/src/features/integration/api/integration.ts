@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
-import type { InstallIntegrationsDTO, IntegrationInstallResultVO, IntegrationStatusVO } from '../types/integration';
+import type { InstallIntegrationsDTO, IntegrationClientStatusVO, IntegrationInstallResultVO, IntegrationStatusVO } from '../types/integration';
 
 export const integrationQueryKey = ['/api/integrations'] as const;
 const installIntegrationsSchema = z.strictObject({
@@ -33,4 +33,9 @@ export function installIntegrations(input: InstallIntegrationsDTO) {
 
 export function hasInstalledPlanningIntegration(status?: IntegrationStatusVO) {
   return status?.clients.some(client => client.mcp.state === 'INSTALLED' && client.skills.state === 'INSTALLED') ?? false;
+}
+
+export function isPlanningIntegrationPartiallyInstalled(client: IntegrationClientStatusVO) {
+  const states = [client.mcp.state, client.skills.state];
+  return states.includes('PARTIAL') || (states.includes('INSTALLED') && states.includes('NOT_INSTALLED'));
 }

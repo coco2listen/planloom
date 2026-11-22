@@ -1,4 +1,5 @@
 {
+  "aria": "- main:\n  - heading \"设置\" [level=1]\n  - navigation \"设置分类\"\n  - region \"业务日期\"",
   "keyboard": [
     {
       "focusedLink": "业务日期",
@@ -27,22 +28,22 @@
       "samples": [
         {
           "pageY": 0,
-          "navigationTop": 144,
-          "categoryTop": 144,
+          "navigationTop": 140,
+          "categoryTop": 140,
           "topbarTop": 0,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 100,
-          "navigationTop": 44,
-          "categoryTop": 44,
+          "navigationTop": 40,
+          "categoryTop": 40,
           "topbarTop": -100,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 200,
           "navigationTop": 16,
-          "categoryTop": -56,
+          "categoryTop": -60,
           "topbarTop": -200,
           "navigationInternalScroll": 0
         }
@@ -57,22 +58,22 @@
       "samples": [
         {
           "pageY": 0,
-          "navigationTop": 144,
-          "categoryTop": 144,
+          "navigationTop": 140,
+          "categoryTop": 140,
           "topbarTop": 0,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 100,
-          "navigationTop": 44,
-          "categoryTop": 44,
+          "navigationTop": 40,
+          "categoryTop": 40,
           "topbarTop": -100,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 200,
           "navigationTop": 16,
-          "categoryTop": -56,
+          "categoryTop": -60,
           "topbarTop": -200,
           "navigationInternalScroll": 0
         }

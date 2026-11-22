@@ -29,11 +29,30 @@ export interface PlanningSpaceVO {
   cloudSync: CloudSyncVO;
 }
 
-export const welcomeSteps = ['OVERVIEW', 'BUSINESS_DAY', 'SCHEDULE', 'AI', 'FINISH'] as const;
-export type WelcomeStep = typeof welcomeSteps[number];
-
 export interface WelcomeProgressVO {
-  lastCompletedStep: WelcomeStep | null;
   aiSkipped: boolean | null;
   completedAt: string | null;
 }
+
+export const welcomeDestinations = {
+  'business-day': {
+    id: 'business-day',
+    title: '业务日期',
+    destination: { to: '/settings', search: { category: 'business-day' } },
+  },
+  schedule: {
+    id: 'schedule',
+    title: '作息',
+    destination: { to: '/schedule', search: {} },
+  },
+  ai: {
+    id: 'ai',
+    title: 'AI 集成',
+    destination: { to: '/settings', search: { category: 'ai' } },
+  },
+} as const;
+
+export type WelcomeTask = (typeof welcomeDestinations)[keyof typeof welcomeDestinations] & {
+  value?: string;
+  state: 'done' | 'todo' | 'optional' | 'error';
+};

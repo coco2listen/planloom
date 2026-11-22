@@ -6,7 +6,7 @@ info:
   description: |
     Planloom 本机服务的 HTTP 接口设计文档。Web、Spring Boot 与 MCP 在开发前评审确认后，分别参照实现（ADR 0014）。
     1.0.0 已于 2026-11-19 按 ADR 0006 的原冻结标准冻结（tag `contract-v1.0.0`，对账见 `.scratch/planloom-clarify/issues/20-contract-freeze.md`）。
-    契约变更须经 HITL 确认。编辑本文档时可在 `docs/contracts/` 下手动运行 `npm run lint`。
+    首次引导改版按其 spec 由独立智能体评审。其余契约变更须经 HITL 确认。编辑本文档时可在 `docs/contracts/` 下手动运行 `npm run lint`。
     全局约定见 `.scratch/planloom-clarify/issues/15-api-draft.md` 第一轮。
 
     全局约定：
@@ -17,10 +17,10 @@ info:
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
-      幂等键例外：安排或取消规划空间搬迁、自然幂等的首次引导步骤、
-      启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）与手动生成快照（`generateSnapshot`）不与数据库
-      事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全；外部操作失败或结果无法确认时
-      重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*` 与 `replayWelcome`）同样不带。
+      幂等键例外：完成首次引导（`completeWelcome`）按已持久化的完成状态保证自然幂等，不带 `Idempotency-Key`。
+      安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）与手动生成快照（`generateSnapshot`）
+      不与数据库事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全。外部操作失败或
+      结果无法确认时重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*`）同样不带。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
     - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `baseDraftVersion`、`basePlanVersion`）。
     - 草稿写入同时绑定 `draftId` 与 `baseDraftVersion`；草稿 ID 与当前活动草稿不符时返回 409 `DRAFT_CHANGED`（ticket 48 补充约束）。
@@ -9716,6 +9716,7 @@ paths:
       tags: [setup]
       operationId: getWelcomeProgress
       summary: 读取首次引导
+      description: 读取当前规划空间的首次引导进度。`completedAt` 为 null 时表示引导尚未完成。
       security:
       - {}
       responses:
@@ -9729,6 +9730,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
       x-problem-codes:
@@ -9737,13 +9740,19 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/welcome/step:
-    put:
+  /api/welcome/complete:
+    post:
       tags: [setup]
-      operationId: completeWelcomeStep
-      summary: 完成首次引导步骤
+      operationId: completeWelcome
+      summary: 完成首次引导
+      description: |
+        首次完成时，在同一写事务内检查作息基础模板是否已保存，并记录请求中的 `aiSkipped` 与服务端完成时刻。
+        没有基础模板时返回 422 `WELCOME_STEP_INVALID`，进度保持原样。已完成时直接返回现有进度，即使请求中的
+        `aiSkipped` 不同或已经没有基础模板，也不改写已保存的两个字段。AI 集成状态不阻塞完成。
       security:
       - csrfHeader: []
       requestBody:
@@ -9751,7 +9760,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CompleteWelcomeStepDTO'
+              $ref: '#/components/schemas/CompleteWelcomeDTO'
       responses:
         '200':
           description: Success.
@@ -9765,52 +9774,25 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
       x-problem-codes:
         '400':
+        - MALFORMED_REQUEST
         - VALIDATION_FAILED
         '401':
         - MCP_TOKEN_INVALID
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - INVALID_STATUS_TRANSITION
         '422':
         - WELCOME_STEP_INVALID
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/welcome/replay:
-    post:
-      tags: [setup]
-      operationId: replayWelcome
-      summary: 重新查看首次引导
-      security:
-      - csrfHeader: []
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WelcomeProgressVOResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
   /api/snapshot:
@@ -10370,31 +10352,26 @@ components:
           type: string
         deleteOldDirectory:
           type: boolean
-    WelcomeStep:
-      type: string
-      enum: [OVERVIEW, BUSINESS_DAY, SCHEDULE, AI, FINISH]
-    CompleteWelcomeStepDTO:
+    CompleteWelcomeDTO:
       type: object
       additionalProperties: false
-      required: [step]
+      required: [aiSkipped]
       properties:
-        step:
-          $ref: '#/components/schemas/WelcomeStep'
         aiSkipped:
-          type: [boolean, 'null']
-          description: Required for AI and otherwise omitted.
+          type: boolean
+          description: 用户完成首次引导时是否跳过 AI 集成。
     WelcomeProgressVO:
       type: object
+      additionalProperties: false
+      required: [aiSkipped, completedAt]
       properties:
-        lastCompletedStep:
-          anyOf:
-          - $ref: '#/components/schemas/WelcomeStep'
-          - type: 'null'
         aiSkipped:
           type: [boolean, 'null']
+          description: 已保存的 AI 集成跳过标记，尚未记录时为 null。
         completedAt:
           type: [string, 'null']
           format: date-time
+          description: 服务端记录的 UTC 完成时刻，尚未完成时为 null。
     WelcomeProgressVOResult:
       type: object
       required: [code, message, data]

@@ -2,7 +2,7 @@ import { ArrowRight, ChevronDown, ChevronRight, Info, TriangleAlert, FolderInput
 import { useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
 import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
@@ -17,7 +17,7 @@ import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from 
 import type {
   BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
 } from '../types/settings';
-import { cancelRelocation, planningSpaceQueryKey, replayWelcome, scheduleRelocation, useGetPlanningSpace } from '../../setup/api/setup';
+import { cancelRelocation, planningSpaceQueryKey, scheduleRelocation, useGetPlanningSpace } from '../../setup/api/setup';
 import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -30,6 +30,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Route, type SettingsCategory } from '../../../routes/settings';
+import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 import './SettingsPage.css';
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -55,13 +56,8 @@ export function SettingsPage() {
   const connected = Boolean(health.data) && !health.isError;
   const canChange = connected && !degraded;
   const content = useRef<HTMLElement>(null);
-  const navigate = useNavigate();
-  const replay = useMutation({ mutationFn: replayWelcome, onSuccess: () => navigate({ to: '/welcome', search: { replay: true } }) });
   return <main className="page-frame settings-frame stack">
-    <div className="row between settings-heading"><h1 className="page-title">设置</h1>
-      <Button variant="outline" disabled={!canChange || replay.isPending} onClick={() => replay.mutate()}>重新查看首次引导</Button>
-    </div>
-    <Feedback error={replay.error} />
+    <h1 className="page-title">设置</h1>
     {degraded && <div className="settings-problem" role="status">
       <TriangleAlert size={16} aria-hidden="true" />数据库暂时不可用，依赖数据库的设置无法读取或修改。
     </div>}
@@ -164,6 +160,7 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
   const [mustPreview, setMustPreview] = useState(false);
   const recovery = useWriteReadBack(readLatest);
   const key = useIdempotencyKey();
+  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
   const preview = useMutation({ mutationFn: (payload: PreviewBusinessDayChangeDTO) => previewBusinessDayChange(payload) });
   const confirm = useMutation({
     mutationFn: (payload: UpdateBusinessDaySettingsDTO) =>
@@ -171,6 +168,7 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
     onSuccess: async (response) => {
       queryClient.setQueryData(businessDaySettingsQueryKey, response);
       await queryClient.invalidateQueries({ queryKey: businessDaySettingsQueryKey });
+      markWelcomeDestinationSaved();
       saved();
     },
     onError: (error) => {

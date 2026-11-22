@@ -731,6 +731,8 @@ GROUP BY p.business_date;
 
 > 已被取代（2026-11-21）：本节的初始化、接续、接入已有规划空间、需确认的升级与「名称」列，已由 [ADR 0015](../../adr/0015-planning-space-auto-provisioning.md) 取代：服务启动时幂等自动建库与自动升级，删除 `planloom-setup.json` 与 `name`；`setup_completed_at` 保留为初始配置已写入的幂等标记。以下保留原设计供追溯。
 
+首次引导的持久状态由 `welcome_ai_skipped`（可空的 0 或 1）与 `welcome_completed_at`（可空的 UTC 毫秒时间戳）记录。完成时间为空表示引导尚未完成。V5 迁移删除 `welcome_step` 并保留这两个字段。
+
 规划空间单行记录；`setup_completed_at` 为空表示初始化未完成、可接续。
 
 初始化与接入（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q15、Q16）：

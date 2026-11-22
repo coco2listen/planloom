@@ -1,6 +1,8 @@
 import type { LocalPath } from '../../setup/types/setup';
 
 export type IntegrationClient = 'CODEX' | 'CLAUDE_CODE';
+export const integrationClientNames: Record<IntegrationClient, string> = { CODEX: 'Codex', CLAUDE_CODE: 'Claude Code' };
+export const partialIntegrationLabel = '部分安装';
 export type IntegrationKind = 'MCP' | 'SKILL';
 export type IntegrationState = 'INSTALLED' | 'WRITTEN_UNTRUSTED' | 'PARTIAL' | 'NOT_INSTALLED' | 'CONFLICT' | 'UNKNOWN';
 export type IntegrationCheckFailureReason =

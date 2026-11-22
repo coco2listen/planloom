@@ -1,7 +1,6 @@
 package com.planloom.setup.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.planloom.setup.model.enums.WelcomeStep;
 import java.time.Instant;
 
 /**
@@ -11,5 +10,5 @@ import java.time.Instant;
  * @since 2026-11-21
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record WelcomeProgressVO(WelcomeStep lastCompletedStep, Boolean aiSkipped, Instant completedAt) {
+public record WelcomeProgressVO(Boolean aiSkipped, Instant completedAt) {
 }

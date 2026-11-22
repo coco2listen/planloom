@@ -4,8 +4,6 @@ import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * 从 Web HTTP 入口核对首次引导的步骤与持久化进度。
+ * 从 Web HTTP 入口核对首次引导的完成条件与持久化进度。
  *
  * @author silas
  * @since 2026-11-21
@@ -40,6 +38,8 @@ class WelcomeContractTest {
     private static final String HOST = "127.0.0.1:18098";
     /** 首次引导状态的读取入口。 */
     private static final String WELCOME = "/api/welcome";
+    /** 首次引导的完成入口。 */
+    private static final String COMPLETE = WELCOME + "/complete";
 
     /** Web 请求签发的 CSRF Cookie 名称。 */
     private static final String CSRF_COOKIE = "XSRF-TOKEN";
@@ -60,52 +60,80 @@ class WelcomeContractTest {
     }
 
     @Test
-    void progressesAndReplaysWithoutResettingTheCompletionMarker() throws Exception {
-        List<String> observations = new ArrayList<>();
-        observations.add(observe(send(get(WELCOME))));
-        observations.add(observe(step("BUSINESS_DAY")));
-        observations.add(observe(step("OVERVIEW")));
-        observations.add(observe(step("BUSINESS_DAY")));
-        observations.add(observe(step("SCHEDULE")));
-        observations.add(observe(send(get(WELCOME))));
-
-        JsonNode tags = data(send(get("/api/activity-tags"))).path("items");
-        String tagId = tags.get(0).path("activityTagId").asString();
-        send(put("/api/schedule/template").header("Idempotency-Key", "welcome-template")
+    void savedTemplateAllowsCompletionAndRetriesKeepTheOriginalChoice() throws Exception {
+        String initial = observe(send(get(WELCOME)));
+        String rejected = observe(complete("{\"aiSkipped\":true}"));
+        String after = observe(send(get(WELCOME)));
+        int saved = send(put("/api/schedule/template").header("Idempotency-Key", "welcome-template")
             .contentType(MediaType.APPLICATION_JSON).content("""
-                {"baseSlots":[{"startTime":"12:00","endTime":"13:00","activityTagId":"%s",
-                "fixedOccupied":false}],"weekdayOverrides":[]}
-                """.formatted(tagId)));
-        observations.add(observe(step("SCHEDULE")));
-        observations.add(observe(send(put(WELCOME + "/step").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"step\":\"AI\",\"aiSkipped\":true}"))));
-        observations.add(observe(step("FINISH")));
-        observations.add(observe(send(post(WELCOME + "/replay"))));
-        observations.add(observe(step("FINISH")));
-        observations.add(observe(send(get(WELCOME))));
+                {"baseSlots":[],"weekdayOverrides":[]}
+                """)).getResponse().getStatus();
+        String completed = observe(complete("{\"aiSkipped\":false}"));
+        Files.writeString(home.resolve("test-clock.json"), "{\"mode\":\"FIXED\",\"instant\":\"2026-11-22T10:00:00Z\"}");
+        String retry = observe(complete("{\"aiSkipped\":true}"));
+        String readback = observe(send(get(WELCOME)));
 
-        assertThat(String.join("\n", observations)).isEqualTo("""
-            200 null null null
-            409 INVALID_STATUS_TRANSITION
-            200 OVERVIEW null null
-            200 BUSINESS_DAY null null
-            422 WELCOME_STEP_INVALID
-            200 BUSINESS_DAY null null
-            200 SCHEDULE null null
-            200 AI true null
-            200 FINISH true 2026-11-21T10:00:00Z
-            200 FINISH true 2026-11-21T10:00:00Z
-            200 FINISH true 2026-11-21T10:00:00Z
-            200 FINISH true 2026-11-21T10:00:00Z""");
+        assertThat(String.join("\n", initial, rejected, after, "模板 " + saved, completed, retry, readback)).isEqualTo("""
+            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
+            422 application/problem+json WELCOME_STEP_INVALID
+            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
+            模板 201
+            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
+            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
+            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}""");
     }
 
-    private MvcResult step(String name) throws Exception {
-        return send(put(WELCOME + "/step").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"step\":\"" + name + "\"}"));
+    @Test
+    void rejectsMissingNullExtraAndCoercedInput() throws Exception {
+        send(get(WELCOME));
+        String missing = observe(complete("{}"));
+        String explicitNull = observe(complete("{\"aiSkipped\":null}"));
+        String extra = observe(complete("{\"aiSkipped\":true,\"step\":\"FINISH\"}"));
+        String string = observe(complete("{\"aiSkipped\":\"true\"}"));
+        String number = observe(complete("{\"aiSkipped\":0}"));
+
+        assertThat(String.join("\n", missing, explicitNull, extra, string, number)).isEqualTo("""
+            400 application/problem+json VALIDATION_FAILED
+            400 application/problem+json VALIDATION_FAILED
+            400 application/problem+json VALIDATION_FAILED
+            400 application/problem+json MALFORMED_REQUEST
+            400 application/problem+json MALFORMED_REQUEST""");
+    }
+
+    @Test
+    void restrictsCompletionToWebWithCsrf() throws Exception {
+        String body = "{\"aiSkipped\":true}";
+        String withoutCsrf = observe(complete(body));
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        String mcpRead = observe(send(get(WELCOME).header("Authorization", "Bearer " + bearer)));
+        String mcpWrite = observe(send(post(COMPLETE).header("Authorization", "Bearer " + bearer)
+            .contentType(MediaType.APPLICATION_JSON).content(body)));
+
+        assertThat(String.join("\n", withoutCsrf, mcpRead, mcpWrite)).isEqualTo("""
+            403 application/problem+json;charset=UTF-8 REQUEST_REJECTED
+            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN
+            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN""");
+    }
+
+    @Test
+    void removedRoutesReturnNotFound() throws Exception {
+        send(get(WELCOME));
+        String step = observe(send(put(WELCOME + "/step").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"step\":\"FINISH\"}")));
+        String replay = observe(send(post(WELCOME + "/replay")));
+
+        assertThat(String.join("\n", step, replay)).isEqualTo("""
+            404 application/problem+json NOT_FOUND
+            404 application/problem+json NOT_FOUND""");
+    }
+
+    private MvcResult complete(String body) throws Exception {
+        return send(post(COMPLETE).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request) throws Exception {
-        request.header("Host", HOST).header("Origin", "http://" + HOST).header("Sec-Fetch-Site", "same-origin");
+        request.servletPath(request.buildRequest(null).getRequestURI())
+            .header("Host", HOST).header("Origin", "http://" + HOST).header("Sec-Fetch-Site", "same-origin");
         if (csrf != null) {
             request.cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
         }
@@ -116,18 +144,13 @@ class WelcomeContractTest {
         return result;
     }
 
-    private JsonNode data(MvcResult result) throws IOException {
-        return json.readTree(result.getResponse().getContentAsString()).path("data");
-    }
-
     private String observe(MvcResult result) throws IOException {
         int status = result.getResponse().getStatus();
         JsonNode body = json.readTree(result.getResponse().getContentAsString());
+        String outcome = status + " " + result.getResponse().getContentType() + " " + body.path("code").asString();
         if (status != HttpStatus.OK.value()) {
-            return status + " " + body.path("code").asString();
+            return outcome;
         }
-        JsonNode state = body.path("data");
-        return status + " " + state.path("lastCompletedStep").asString("null")
-            + " " + state.path("aiSkipped").asString("null") + " " + state.path("completedAt").asString("null");
+        return outcome + " " + body.path("data");
     }
 }
