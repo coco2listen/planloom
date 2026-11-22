@@ -1,12 +1,11 @@
 package com.planloom.setup.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.setup.mapper.PlanningSpaceMapper;
-import com.planloom.setup.model.dto.CompleteWelcomeStepDTO;
 import com.planloom.setup.model.entity.PlanningSpace;
-import com.planloom.setup.model.enums.WelcomeStep;
 import com.planloom.setup.model.vo.WelcomeProgressVO;
 import com.planloom.setup.service.WelcomeService;
 import java.time.Clock;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 在规划空间中保存首次引导的步骤及完成标记。
+ * 在规划空间中保存首次引导的完成记录。
  *
  * @author silas
  * @since 2026-11-21
@@ -37,37 +36,25 @@ public class WelcomeServiceImpl implements WelcomeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public WelcomeProgressVO complete(CompleteWelcomeStepDTO body) {
+    public WelcomeProgressVO complete(boolean aiSkipped) {
         PlanningSpace space = spaces.selectById(1L);
-        int previous = space.getWelcomeStep() == null ? -1 : space.getWelcomeStep().ordinal();
-        if (body.step().ordinal() <= previous) {
+        if (space.getWelcomeCompletedAt() != null) {
             return progress(space);
         }
-        if (body.step().ordinal() != previous + 1) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION, "请按顺序完成首次引导。");
-        }
-        if (body.step() == WelcomeStep.SCHEDULE && !schedules.hasTemplateSlots()) {
+        if (!schedules.hasSavedTemplate()) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.WELCOME_STEP_INVALID,
-                "请至少保存一个作息时段。");
+                "请先保存作息基础模板。");
         }
-        if ((body.step() == WelcomeStep.AI) != (body.aiSkipped() != null)) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.WELCOME_STEP_INVALID,
-                "请在 AI 集成步骤记录是否跳过。");
-        }
-        space.setWelcomeStep(body.step());
-        if (body.step() == WelcomeStep.AI) {
-            space.setWelcomeAiSkipped(body.aiSkipped());
-        }
-        if (body.step() == WelcomeStep.FINISH) {
-            space.setWelcomeCompletedAt(clock.millis());
-        }
-        spaces.updateById(space);
-        return progress(space);
+
+        long completedAt = clock.millis();
+        spaces.update(Wrappers.<PlanningSpace>update().eq("id", space.getId())
+            .set("welcome_ai_skipped", aiSkipped).set("welcome_completed_at", completedAt));
+        return new WelcomeProgressVO(aiSkipped, Instant.ofEpochMilli(completedAt));
     }
 
     private static WelcomeProgressVO progress(PlanningSpace space) {
         Long completedAt = space.getWelcomeCompletedAt();
-        return new WelcomeProgressVO(space.getWelcomeStep(), space.getWelcomeAiSkipped(),
+        return new WelcomeProgressVO(space.getWelcomeAiSkipped(),
             completedAt == null ? null : Instant.ofEpochMilli(completedAt));
     }
 }

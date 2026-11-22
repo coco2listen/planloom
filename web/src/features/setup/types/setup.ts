@@ -29,11 +29,15 @@ export interface PlanningSpaceVO {
   cloudSync: CloudSyncVO;
 }
 
-export const welcomeSteps = ['OVERVIEW', 'BUSINESS_DAY', 'SCHEDULE', 'AI', 'FINISH'] as const;
-export type WelcomeStep = typeof welcomeSteps[number];
-
 export interface WelcomeProgressVO {
-  lastCompletedStep: WelcomeStep | null;
   aiSkipped: boolean | null;
   completedAt: string | null;
 }
+
+export type WelcomeTask = {
+  id: 'business-day' | 'schedule' | 'ai';
+  title: string;
+  value?: string;
+  state: 'done' | 'todo' | 'optional' | 'error';
+  destination: { to: '/schedule'; search: Record<string, never> } | { to: '/settings'; search: { category: 'business-day' | 'ai' } };
+};

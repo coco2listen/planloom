@@ -54,6 +54,8 @@ class PlanningSpaceStartupTest {
     private static final String HEALTH = "/api/health";
     /** 需要访问业务数据库的标签读取。 */
     private static final String TAGS = "/api/activity-tags";
+    /** 首次引导的进度读取入口。 */
+    private static final String WELCOME = "/api/welcome";
     /** 只观察 HTTP 响应与数据库发布后的文件。 */
     private static final String DATABASE = "planloom.db";
     /** 默认 Flyway 迁移的位置。 */
@@ -138,6 +140,33 @@ class PlanningSpaceStartupTest {
                 0
                 [planloom.db, snapshot]
                 """.strip());
+    }
+
+    @Test
+    void upgradesCompletedWelcomeWithoutTemplate() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("legacy-welcome"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "4");
+        execute(database, """
+            INSERT INTO planning_space (id, created_at, updated_at, welcome_step, welcome_ai_skipped,
+              welcome_completed_at) VALUES (1, 1, 1, 'FINISH', 1, 42)
+            """);
+
+        try (Session running = start(home, port)) {
+            MvcResult progress = running.request(get(WELCOME));
+            MvcResult retry = running.write(post(WELCOME + "/complete"), "{\"aiSkipped\":false}");
+            String schema = query(database,
+                "SELECT count(*) FROM pragma_table_info('planning_space') WHERE name='welcome_step'");
+            assertThat(String.join("\n", running.status(), "旧列: " + schema,
+                progress.getResponse().getStatus() + " " + running.data(progress),
+                retry.getResponse().getStatus() + " " + running.data(retry))).isEqualTo("""
+                    200 UP
+                    旧列: 0
+                    200 {"aiSkipped":true,"completedAt":"1970-01-01T00:00:00.042Z"}
+                    200 {"aiSkipped":true,"completedAt":"1970-01-01T00:00:00.042Z"}""");
+        }
     }
 
     @Test
@@ -226,7 +255,7 @@ class PlanningSpaceStartupTest {
         int port = config(home, old);
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
-            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42, welcome_step='FINISH'");
+            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
             Files.writeString(old.resolve("old-marker"), "应随整个目录清除");
             observed.add(running.schedule("MOVE", target, false, null));

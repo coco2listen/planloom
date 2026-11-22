@@ -206,10 +206,8 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
-    public boolean hasTemplateSlots() {
-        ScheduleTemplateVersion latest = latestTemplate();
-        return latest != null && templateSlots.exists(Wrappers.<ScheduleTemplateSlot>query()
-            .eq("template_version_id", latest.getId()));
+    public boolean hasSavedTemplate() {
+        return latestTemplate() != null;
     }
 
     private List<EffectiveScheduleDayVO> effectiveWindow(LocalDate from, LocalDate to) {
