@@ -6,6 +6,7 @@ import { Brand } from '../../../components/common/Brand';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { Route } from '../../../routes/welcome';
 import { hasInstalledPlanningIntegration, useGetIntegrationStatus } from '../../integration/api/integration';
@@ -13,8 +14,9 @@ import { IntegrationPanel } from '../../integration/components/IntegrationPanel'
 import { useGetSchedulePage } from '../../schedule/api/schedule';
 import { TemplateEditor } from '../../schedule/components/TemplateEditor';
 import { useGetHealth } from '../../settings/api/health';
-import { businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings } from '../../settings/api/settings';
-import type { PreviewBusinessDayChangeDTO } from '../../settings/types/settings';
+import { businessDaySettingsQueryKey, getBusinessDaySettings, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings } from '../../settings/api/settings';
+import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../../settings/api/validation';
+import type { PreviewBusinessDayChangeDTO, UpdateBusinessDaySettingsDTO } from '../../settings/types/settings';
 import { completeWelcomeStep, useWelcomeProgress, welcomeQueryKey } from '../api/setup';
 import { welcomeSteps, type WelcomeStep } from '../types/setup';
 import '../../schedule/pages/SchedulePage.css';
@@ -44,7 +46,11 @@ export function WelcomePage() {
   const installed = hasInstalledPlanningIntegration(integration.data?.data.data);
   const advance = useMutation({
     mutationFn: ({ step, aiSkipped }: { step: WelcomeStep; aiSkipped?: boolean }) => completeWelcomeStep(step, aiSkipped),
-    onSuccess: updated => queryClient.setQueryData([...welcomeQueryKey, pid], updated),
+    onSuccess: async updated => {
+      const queryKey = [...welcomeQueryKey, pid];
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, updated);
+    },
   });
   const pending = advance.isPending;
 
@@ -131,25 +137,39 @@ function WelcomeBusinessDay({ initial, reviewing, pending, next }: {
   const [zoneId, setZoneId] = useState(initial.zoneId);
   const [boundaryTime, setBoundaryTime] = useState(initial.boundaryTime);
   const key = useIdempotencyKey();
+  const [sent, setSent] = useState<UpdateBusinessDaySettingsDTO>();
+  const recovery = useWriteReadBack(async () => {
+    const actual = await getBusinessDaySettings();
+    queryClient.setQueryData(businessDaySettingsQueryKey, actual);
+  });
   const change = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (retry?: UpdateBusinessDaySettingsDTO) => {
       if (reviewing || (zoneId === initial.zoneId && boundaryTime === initial.boundaryTime)) return;
-      const input = { zoneId, boundaryTime };
+      if (retry) {
+        await updateBusinessDaySettings(retry, key.headers(retry).headers);
+        return;
+      }
+      const input = previewBusinessDayChangeSchema.parse({ zoneId, boundaryTime });
       const preview = (await previewBusinessDayChange(input)).data.data;
       if (!preview.applicable) throw new Error('无法应用所选时区或日界。');
-      const body = { ...input, previewBasis: preview.previewBasis };
+      const body = updateBusinessDaySettingsSchema.parse({ ...input, previewBasis: preview.previewBasis });
+      setSent(body);
       await updateBusinessDaySettings(body, key.headers(body).headers);
     },
     onSuccess: async () => {
       await next();
       await queryClient.invalidateQueries({ queryKey: businessDaySettingsQueryKey });
     },
+    onError: recovery.requireFor,
   });
-  const busy = pending || change.isPending;
-  return <form className="stack" onSubmit={event => { event.preventDefault(); change.mutate(); }}>
+  const busy = pending || change.isPending || recovery.reading;
+  return <form className="stack" onSubmit={event => { event.preventDefault(); change.mutate(isUncertainWrite(change.error) ? sent : undefined); }}>
     <BusinessDateFields zoneId={zoneId} boundaryTime={boundaryTime} onZone={setZoneId}
-      onBoundary={setBoundaryTime} disabled={busy || reviewing} />
-    <Feedback error={change.error} />
-    <div><Button type="submit" disabled={busy}>下一步</Button></div>
+      onBoundary={setBoundaryTime} disabled={busy || reviewing || isUncertainWrite(change.error)} />
+    <Feedback error={change.error ?? recovery.error} />
+    {recovery.required && <div><Button variant="outline" type="button" disabled={busy}
+      onClick={() => void recovery.read()}>读回业务日期</Button></div>}
+    <div><Button type="submit" disabled={busy || recovery.required || !zoneId}>{isUncertainWrite(change.error)
+      ? '按原请求重试' : '下一步'}</Button></div>
   </form>;
 }

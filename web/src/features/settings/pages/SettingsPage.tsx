@@ -179,6 +179,7 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
     },
   });
   const result = preview.data?.data.data;
+  const replacesInitial = result?.delay?.reason === 'INITIAL_REPLACEMENT';
   const retry = isUncertainWrite(confirm.error) ? confirm.variables : undefined;
   const busy = preview.isPending || confirm.isPending || recovery.reading;
   function changed(field: keyof PreviewBusinessDayChangeDTO, value: string) {
@@ -206,12 +207,12 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
           <div><dt>生效日期</dt><dd>{result.effectiveFromDate
             ? effectiveLabel(result.effectiveFromDate) + '（' + weekdayFormatter.format(new Date(result.effectiveFromDate + 'T00:00:00Z')) + '）'
             : '无法确定（需先修正衔接问题）'}</dd></div>
-          <div><dt>过渡日</dt><dd>{result.transitionDay
-            ? intervalText(result.transitionDay, result.current.zoneId, result.proposed.zoneId) + ' · ' + durationText(result.transitionDay.durationMinutes)
+          <div><dt>{replacesInitial ? '新业务日' : '过渡日'}</dt><dd>{result.transitionDay
+            ? intervalText(result.transitionDay, replacesInitial ? result.proposed.zoneId : result.current.zoneId, result.proposed.zoneId) + ' · ' + durationText(result.transitionDay.durationMinutes)
             : '—'}</dd></div>
         </dl>
       </section>
-      {result.delay && result.applicable && result.effectiveFromDate && <div className="feedback settings-preview-note" role="status">
+      {result.delay && !replacesInitial && result.applicable && result.effectiveFromDate && <div className="feedback settings-preview-note" role="status">
         <TriangleAlert size={16} aria-hidden="true" />
         <div><strong>生效日期延后</strong>
           <p>{result.delay.reason === 'BUSINESS_DAY_FIXED' && result.delay.lastFixedDate
@@ -225,7 +226,9 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
           {entry.businessDate} · {entry.valid ? '可以衔接' : entry.issues.map((issue) => [issue.kind, issue.start, issue.end].filter(Boolean).join(' ')).join('、')}
         </li>)}
       </ul></div>}
-      <p className="muted settings-preview-footnote">确认后会写入配置并保留生效历史。修改只影响生效日期及之后的业务日，不能撤销。</p>
+      <p className="muted settings-preview-footnote">{replacesInitial
+        ? '尚无业务日固化。确认后会替换初始设置，立即生效。'
+        : '确认后会写入配置并保留生效历史。修改影响生效日期及之后的业务日。'}</p>
     </div>}
     <ContractFormFeedback errors={fields.formState.errors} labels={{ zoneId: '业务时区', boundaryTime: '日界' }} />
     <Feedback error={preview.error ?? confirm.error} />

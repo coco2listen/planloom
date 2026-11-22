@@ -197,7 +197,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     public EffectiveScheduleDayVO effectiveDay(LocalDate date) {
-        return effectiveDays(List.of(businessDays.day(date))).getFirst();
+        return effectiveWindow(date, date).getFirst();
     }
 
     @Override
@@ -210,6 +210,45 @@ public class ScheduleServiceImpl implements ScheduleService {
         ScheduleTemplateVersion latest = latestTemplate();
         return latest != null && templateSlots.exists(Wrappers.<ScheduleTemplateSlot>query()
             .eq("template_version_id", latest.getId()));
+    }
+
+    private List<EffectiveScheduleDayVO> effectiveWindow(LocalDate from, LocalDate to) {
+        List<EffectiveScheduleDayVO> days = effectiveDays(businessDays.days(from.minusDays(1), to.plusDays(1)));
+        List<EffectiveScheduleDayVO> requested = new ArrayList<>();
+        for (int i = 1; i < days.size() - 1; i++) {
+            EffectiveScheduleDayVO day = days.get(i);
+            EffectiveSlotVO previous = days.get(i - 1).slots().getLast();
+            EffectiveSlotVO following = days.get(i + 1).slots().getFirst();
+            List<EffectiveSlotVO> segments = new ArrayList<>(day.slots());
+            int last = segments.size() - 1;
+            EffectiveSlotVO firstSlot = segments.getFirst();
+            EffectiveSlotVO lastSlot = segments.getLast();
+            String fromTime = continuous(previous, firstSlot) ? previous.startLocal().substring(11) : null;
+            String toTime = continuous(lastSlot, following) ? following.endLocal().substring(11) : null;
+            if (last == 0) {
+                segments.set(0, continuations(firstSlot, fromTime, toTime));
+            } else {
+                segments.set(0, continuations(firstSlot, fromTime, firstSlot.continuesUntil()));
+                segments.set(last, continuations(lastSlot, lastSlot.continuedFrom(), toTime));
+            }
+            requested.add(new EffectiveScheduleDayVO(day.businessDate(), day.startAt(), day.endAt(), day.configured(),
+                day.source(), day.templateVersionId(), day.exceptionId(), segments, day.budget()));
+        }
+        return requested;
+    }
+
+    private static boolean continuous(EffectiveSlotVO previous, EffectiveSlotVO following) {
+        return previous.continuesUntil() != null && following.continuedFrom() != null
+            && previous.timeRange().endAt().isEqual(following.timeRange().startAt())
+            && Objects.equals(previous.activityTag(), following.activityTag())
+            && Objects.equals(previous.activityName(), following.activityName())
+            && Objects.equals(previous.fixedOccupied(), following.fixedOccupied());
+    }
+
+    private static EffectiveSlotVO continuations(EffectiveSlotVO slot, String from, String to) {
+        return new EffectiveSlotVO(slot.timeRange(), slot.startLocal(), slot.endLocal(), slot.anchoredStart(),
+            slot.anchoredEnd(), slot.activityTag(), slot.activityName(), slot.fixedOccupied(), slot.allocatable(),
+            slot.source(), from, to);
     }
 
     /**
@@ -225,7 +264,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         templates.addAll(versions.selectList(Wrappers.<ScheduleTemplateVersion>query()
             .gt(prior != null, "id", prior == null ? null : prior.getId())
-            .eq("superseded", false).gt("effective_at", first.start().toEpochMilli()).lt("effective_at", last.end().toEpochMilli())
+            .eq("superseded", false).gt("effective_at", first.start().toEpochMilli())
+            .lt("effective_at", last.end().toEpochMilli())
             .orderByAsc("id")));
         Map<Long, List<ScheduleTemplateSlot>> byTemplate = templateSlotsByVersion(templates);
         List<ScheduleException> records = exceptions.selectList(Wrappers.<ScheduleException>query()
@@ -268,7 +308,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             latest = templates.reversed().stream().filter(row -> row.getEffectiveAt() <= epoch)
                 .findFirst().orElse(null);
             ScheduleExceptionRevision exception = activeException(changes, epoch);
-            ScheduleSlice next = exception == null ? new ScheduleSlice(latest, null) : new ScheduleSlice(null, exception);
+            ScheduleSlice next =
+                exception == null ? new ScheduleSlice(latest, null) : new ScheduleSlice(null, exception);
             if (!next.equals(current)) {
                 if (current != null) {
                     effective.addAll(resolveSlice(current, sliceStart, start, day, byTemplate, exceptionEntries,
@@ -289,7 +330,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             effective.addAll(resolveSlice(current, sliceStart, day.end(), day, byTemplate, exceptionEntries,
                 references));
             source = sliceCount > 1 ? EffectiveScheduleSource.MIXED
-                : current.exception() != null ? EffectiveScheduleSource.EXCEPTION : templateSource(current.template(), day);
+                : current.exception() != null ? EffectiveScheduleSource.EXCEPTION
+                    : templateSource(current.template(), day);
         }
         return new EffectiveScheduleDayVO(
             day.date(),
@@ -360,12 +402,12 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "只可读取连续 31 个业务日期");
         }
         ScheduleSettingsVO settings = settingsView(preferences.selectById(1));
-        return new EffectiveScheduleVO(effectiveDays(businessDays.days(from, to)), settings.focusMinutes(),
+        return new EffectiveScheduleVO(effectiveWindow(from, to), settings.focusMinutes(),
             settings.restMinutes(), settings.researchAdviceEnabled());
     }
 
     @Override
-    public ExceptionImpact previewExceptions(LocalDate from, Function<LocalDate, Day> resolver) {
+    public ExceptionImpact previewExceptions(LocalDate from, Instant now, Function<LocalDate, Day> resolver) {
         List<ScheduleException> affected = exceptions.selectList(Wrappers.<ScheduleException>query()
             .ge(from != null, "business_date", from == null ? null : from.toString()).orderByAsc("business_date"));
         ArrayList<AffectedScheduleExceptionVO> output = new ArrayList<>();
@@ -380,6 +422,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             LocalDate date = LocalDate.parse(entry.getKey());
             Day proposed = resolver.apply(date);
             List<ScheduleExceptionRevision> changes = revisionsForDate(entry.getValue(), revisions);
+            changes.forEach(revision -> reanchorException(revision, now, proposed));
             TreeSet<Instant> boundaries = new TreeSet<>();
             boundaries.add(proposed.start());
             changes.forEach(revision -> addBoundary(boundaries, revision.getEffectiveAt(), proposed));
@@ -589,7 +632,8 @@ public class ScheduleServiceImpl implements ScheduleService {
                 CONFLICT,
                 ACTIVITY_TAG_IN_USE,
                 "活动标签仍被作息引用",
-                problem -> problem.setActivityTagReferences(new ProblemActivityTagReferences(current, upcoming, dates)));
+                problem -> problem
+                    .setActivityTagReferences(new ProblemActivityTagReferences(current, upcoming, dates)));
         }
     }
 
@@ -854,9 +898,9 @@ public class ScheduleServiceImpl implements ScheduleService {
                     view.changedSlotSummary()));
             }
         }
-        List<EffectiveScheduleDayVO> nextSevenDays = effectiveDays(businessDays.days(today, today.plusDays(6)));
+        List<EffectiveScheduleDayVO> nextSevenDays = effectiveWindow(today, today.plusDays(6));
         EffectiveScheduleDayVO selectedDay = nextSevenDays.stream().filter(entry -> entry.businessDate().equals(date))
-            .findFirst().orElseGet(() -> effectiveDays(List.of(day)).getFirst());
+            .findFirst().orElseGet(() -> effectiveDay(date));
         boolean todayHasException = exceptionAt(today) != null;
         List<ScheduleAction> actions = date.isBefore(today) ? List.of(ScheduleAction.SAVE_TEMPLATE)
             : List.of(ScheduleAction.SAVE_TEMPLATE, ScheduleAction.CREATE_EXCEPTION);
@@ -896,12 +940,48 @@ public class ScheduleServiceImpl implements ScheduleService {
             Wrappers.<ScheduleTemplateVersion>query()
                 .and(anchor != null, query -> query.lt("effective_at", anchor.getEffectiveAt())
                     .or(tie -> tie.eq("effective_at", anchor.getEffectiveAt()).lt("id", anchor.getId())))
-                .orderByDesc("effective_at", "id")).getRecords();
+                .orderByDesc("effective_at", "id"))
+            .getRecords();
         boolean more = page.size() > limit;
         List<ScheduleTemplateVersionVO> output = page.stream().limit(limit).map(ScheduleServiceImpl::versionView)
             .toList();
         return new ScheduleTemplateVersionPageVO(output, Math.toIntExact(versions.selectCount(null)),
             more ? output.getLast().versionId() : null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void reanchorPendingSchedule(Instant now) {
+        ScheduleTemplateVersion latest = latestTemplate();
+        if (latest != null && latest.getEffectiveAt() > now.toEpochMilli()) {
+            latest.setEffectiveAt(businessDays.day(businessDays.currentDate(now)).end().toEpochMilli());
+            versions.updateById(latest);
+        }
+        List<ScheduleExceptionRevision> pending = exceptionRevisionMapper.selectList(
+            Wrappers.<ScheduleExceptionRevision>query().gt("effective_at", now.toEpochMilli()));
+        if (pending.isEmpty()) {
+            return;
+        }
+        Map<Long, LocalDate> dates = exceptions.selectByIds(pending.stream()
+            .map(ScheduleExceptionRevision::getScheduleExceptionId).distinct().toList()).stream()
+            .collect(Collectors.toMap(ScheduleException::getId, row -> LocalDate.parse(row.getBusinessDate())));
+        Map<LocalDate, Day> intervals = businessDays.days(Set.copyOf(dates.values()));
+        for (ScheduleExceptionRevision revision : pending) {
+            Day day = intervals.get(dates.get(revision.getScheduleExceptionId()));
+            if (reanchorException(revision, now, day)) {
+                exceptionRevisionMapper.updateById(revision);
+            }
+        }
+    }
+
+    private static boolean reanchorException(ScheduleExceptionRevision revision, Instant now, Day proposed) {
+        long effective = revision.getEffectiveAt();
+        long newStart = proposed.start().toEpochMilli();
+        if (effective <= now.toEpochMilli() || effective == newStart) {
+            return false;
+        }
+        revision.setEffectiveAt(newStart);
+        return true;
     }
 
     @Override
@@ -1321,8 +1401,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         List<ScheduleTemplateSlot> template = forDay(rows(version), day, source);
         List<ScheduleExceptionSlot> overrides = storedExceptionSlots(row);
         LongFunction<ActivityTagRefVO> refs = slotReferences(template.stream(), overrides.stream());
-        ScheduleExceptionRevision revision = exceptionRevisionMapper.selectOne(Wrappers.<ScheduleExceptionRevision>query()
-            .eq("schedule_exception_id", row.getId()).eq("exception_version", row.getVersion()));
+        ScheduleExceptionRevision revision =
+            exceptionRevisionMapper.selectOne(Wrappers.<ScheduleExceptionRevision>query()
+                .eq("schedule_exception_id", row.getId()).eq("exception_version", row.getVersion()));
         long effective = revision.getEffectiveAt();
         Instant effectiveAt = effective == Long.MIN_VALUE ? day.start() : Instant.ofEpochMilli(effective);
         return exceptionView(row, today, slots.resolveException(overrides, day, refs).slots(),

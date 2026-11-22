@@ -1,7 +1,5 @@
 package com.planloom.schedule.model.enums;
 
-
-
 /**
  * 有效作息的来源或未安排状态。
  *

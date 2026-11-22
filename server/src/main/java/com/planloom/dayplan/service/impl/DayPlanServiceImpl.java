@@ -1734,7 +1734,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<FreeSlotVO> free = new ArrayList<>();
         for (EffectiveSlotVO slot : effective.slots()) {
             ActivityTagRefVO tag = slot.activityTag();
-            if (slot.fixedOccupied() || tag != null && tag.category() != ActivityTagCategory.TASK) {
+            boolean lifeSlot = tag != null && tag.category() != ActivityTagCategory.TASK;
+            if (slot.fixedOccupied() || lifeSlot) {
                 continue;
             }
             long cursor = millis(slot.timeRange().startAt());
@@ -1766,7 +1767,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             if (end <= cursor) {
                 continue;
             }
-            if (start > cursor || slot.activityTag() != null && !tagId.equals(slot.activityTag().activityTagId())) {
+            boolean differentTag = slot.activityTag() != null && !tagId.equals(slot.activityTag().activityTagId());
+            if (start > cursor || differentTag) {
                 return false;
             }
             cursor = end;

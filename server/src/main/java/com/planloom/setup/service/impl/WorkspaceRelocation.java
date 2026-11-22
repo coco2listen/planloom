@@ -46,24 +46,26 @@ class WorkspaceRelocation {
     }
 
     private void verifySeparation(Path source, Path target) throws IOException {
-        if (WorkspaceFiles.overlaps(source, target)
-            || target.equals(Path.of(System.getProperty("user.home")))
-            || target.startsWith(environment.home()) && !environment.isolated()
-            || environment.home().startsWith(target)
-            || WorkspaceFiles.overlaps(environment.logDirectory(), target)) {
+        boolean protectedHome = target.equals(Path.of(System.getProperty("user.home")));
+        boolean separate = !WorkspaceFiles.overlaps(source, target);
+        if (protectedHome || !separate || overlapsApplication(target)) {
             throw new IOException("新位置必须与当前规划空间、应用目录和日志目录分开");
         }
     }
 
     String checkDelete(Path source) throws IOException {
         Path userHome = Path.of(System.getProperty("user.home")).toRealPath();
-        if (userHome.startsWith(source) || environment.home().startsWith(source)
-            || source.startsWith(environment.home()) && !environment.isolated()
-            || WorkspaceFiles.overlaps(environment.logDirectory(), source)
-            || !source.equals(source.toRealPath())) {
+        if (userHome.startsWith(source) || overlapsApplication(source) || !source.equals(source.toRealPath())) {
             throw new IOException("当前规划空间目录不可安全删除");
         }
         return WorkspaceFiles.identity(source);
+    }
+
+    private boolean overlapsApplication(Path path) {
+        Path application = environment.home();
+        boolean affectsApplication = application.startsWith(path)
+            || !environment.isolated() && path.startsWith(application);
+        return affectsApplication || WorkspaceFiles.overlaps(environment.logDirectory(), path);
     }
 
     void apply(Instant now) throws IOException {
@@ -94,8 +96,9 @@ class WorkspaceRelocation {
             database.verifyUpgrade(candidate);
             database.enable(candidate, now);
             database.disengage();
-            Cleanup cleanup = new Cleanup(request.id(), request.deleteOldDirectory() ? source.toString() : null,
-                request.sourceKey());
+            Cleanup cleanup = new Cleanup(request.id(), source.toString(), originalDirectoryKey(source, request),
+                request.deleteOldDirectory(), WorkspaceFiles.identity(target),
+                WorkspaceFiles.databaseIdentity(candidate));
             environment.save(new Settings(settings.port(), target.toString(), null, cleanup, null,
                 settings.residualPath()));
         } catch (IOException | SQLException | RuntimeException failure) {
@@ -105,6 +108,55 @@ class WorkspaceRelocation {
             String detail = failure instanceof IOException ? failure.getMessage() : "复制或校验新规划空间失败";
             environment.save(new Settings(settings.port(), settings.workspace(), null, null, detail,
                 residue == null ? settings.residualPath() : residue));
+        }
+    }
+
+    private static String originalDirectoryKey(Path source, Relocation request) {
+        if (request.sourceKey() != null) {
+            return request.sourceKey();
+        }
+        try {
+            return WorkspaceFiles.identity(source);
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
+    void restoreIfTargetWasReplaced() throws IOException {
+        Settings settings = environment.settings();
+        Cleanup cleanup = settings.cleanup();
+        if (cleanup == null || matchesPublishedTarget(settings, cleanup)) {
+            return;
+        }
+        Path old = Path.of(cleanup.directory());
+        Path oldDatabase = old.resolve(WorkspaceDatabase.DATABASE_NAME);
+        if (!Files.isDirectory(old, LinkOption.NOFOLLOW_LINKS) || cleanup.key() == null
+            || !cleanup.key().equals(WorkspaceFiles.identity(old))) {
+            throw new IOException("搬迁目标已丢失或更换，无法验证原规划空间");
+        }
+        SchemaCompatibility status = database.inspect(oldDatabase);
+        if (status == SchemaCompatibility.UNREADABLE || status == SchemaCompatibility.NEWER_THAN_APP) {
+            throw new IOException("搬迁目标已丢失或更换，原规划空间不可用");
+        }
+        // 保留用户放到目标位置的内容，也不执行曾安排的删除。
+        environment.save(new Settings(settings.port(), old.toString(), null, null,
+            "搬迁目标已丢失或更换，继续使用原规划空间", settings.residualPath()));
+    }
+
+    boolean publishedTargetAvailable() {
+        Settings settings = environment.settings();
+        Cleanup cleanup = settings.cleanup();
+        return cleanup == null || matchesPublishedTarget(settings, cleanup);
+    }
+
+    private static boolean matchesPublishedTarget(Settings settings, Cleanup cleanup) {
+        Path target = Path.of(settings.workspace());
+        try {
+            Path candidate = target.resolve(WorkspaceDatabase.DATABASE_NAME);
+            return WorkspaceFiles.identity(target).equals(cleanup.targetKey())
+                && WorkspaceFiles.databaseIdentity(candidate).equals(cleanup.targetDatabaseKey());
+        } catch (IOException invalid) {
+            return false;
         }
     }
 
@@ -155,6 +207,9 @@ class WorkspaceRelocation {
         if (cleanup == null) {
             return;
         }
+        if (!matchesPublishedTarget(settings, cleanup)) {
+            throw new IOException("搬迁目标已丢失或更换，保留原规划空间");
+        }
         Path target = Path.of(settings.workspace());
         String residue = settings.residualPath();
         try {
@@ -165,8 +220,11 @@ class WorkspaceRelocation {
             log.warn("无法移除规划空间搬迁标记", failure);
             residue = target.resolve(MARKER).toString();
         }
-        if (cleanup.directory() != null) {
+        if (cleanup.deleteOldDirectory()) {
             Path old = Path.of(cleanup.directory());
+            if (!matchesPublishedTarget(settings, cleanup)) {
+                throw new IOException("搬迁目标已丢失或更换，保留原规划空间");
+            }
             try {
                 verifySeparation(old, target);
                 if (!Files.notExists(old, LinkOption.NOFOLLOW_LINKS)) {

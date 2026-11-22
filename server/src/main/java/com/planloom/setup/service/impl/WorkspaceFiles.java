@@ -1,6 +1,7 @@
 package com.planloom.setup.service.impl;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -65,6 +66,15 @@ final class WorkspaceFiles {
         return attributes.fileKey().toString();
     }
 
+    static String databaseIdentity(Path file) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class,
+            LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isRegularFile() || attributes.fileKey() == null) {
+            throw new IOException("规划空间数据库的文件身份不可验证");
+        }
+        return attributes.fileKey().toString();
+    }
+
     static boolean overlaps(Path left, Path right) {
         return left.startsWith(right) || right.startsWith(left);
     }
@@ -95,6 +105,8 @@ final class WorkspaceFiles {
             for (Path file : entries.sorted(Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
+        } catch (UncheckedIOException failure) {
+            throw failure.getCause();
         }
     }
 

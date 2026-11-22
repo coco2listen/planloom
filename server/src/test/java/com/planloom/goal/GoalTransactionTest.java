@@ -81,8 +81,6 @@ class GoalTransactionTest {
     /** 列表响应中的条目字段。 */
     private static final String ITEMS = "items";
 
-
-
     /** 长路线的阶段数和里程碑数。 */
     private static final int ROUTE_SIZE = 24;
 
@@ -96,8 +94,6 @@ class GoalTransactionTest {
     private static final String PHASE_READ_SQL = "from phase where";
     /** 完整阶段图校验的 SQL 前缀。 */
     private static final String PHASE_GRAPH_SQL = "with recursive edges";
-
-
 
     @TempDir
     static Path root;

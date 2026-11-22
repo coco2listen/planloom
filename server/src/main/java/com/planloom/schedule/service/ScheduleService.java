@@ -107,10 +107,18 @@ public interface ScheduleService {
      * 按拟议业务日区间重新解析生效日期起的作息例外，供日界变更预览使用。
      *
      * @param from 拟议配置的首个生效业务日期，空值表示替换初始配置并重算全部日期
+     * @param now 本次日界变更请求的时刻
      * @param resolver 将业务日期解析为拟议业务日区间的函数
      * @return 受影响的作息例外、覆盖诊断和预览基准
      */
-    public ExceptionImpact previewExceptions(LocalDate from, Function<LocalDate, Day> resolver);
+    public ExceptionImpact previewExceptions(LocalDate from, Instant now, Function<LocalDate, Day> resolver);
+
+    /**
+     * 根据变更后的业务日期重算仍未生效的作息模板与例外切换时刻。
+     *
+     * @param now 日界变更请求的时刻
+     */
+    public void reanchorPendingSchedule(Instant now);
 
     /**
      * 读取指定业务日期的作息页面聚合数据。

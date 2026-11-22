@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -39,6 +40,9 @@ class WelcomeContractTest {
     private static final String HOST = "127.0.0.1:18098";
     /** 首次引导状态的读取入口。 */
     private static final String WELCOME = "/api/welcome";
+
+    /** Web 请求签发的 CSRF Cookie 名称。 */
+    private static final String CSRF_COOKIE = "XSRF-TOKEN";
 
     @TempDir
     static Path home;
@@ -106,8 +110,8 @@ class WelcomeContractTest {
             request.cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
         }
         MvcResult result = mvc.perform(request).andReturn();
-        if (result.getResponse().getCookie("XSRF-TOKEN") != null) {
-            csrf = result.getResponse().getCookie("XSRF-TOKEN");
+        if (result.getResponse().getCookie(CSRF_COOKIE) != null) {
+            csrf = result.getResponse().getCookie(CSRF_COOKIE);
         }
         return result;
     }
@@ -119,7 +123,7 @@ class WelcomeContractTest {
     private String observe(MvcResult result) throws IOException {
         int status = result.getResponse().getStatus();
         JsonNode body = json.readTree(result.getResponse().getContentAsString());
-        if (status != 200) {
+        if (status != HttpStatus.OK.value()) {
             return status + " " + body.path("code").asString();
         }
         JsonNode state = body.path("data");

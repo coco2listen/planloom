@@ -11,4 +11,5 @@ import java.time.Instant;
  * @since 2026-11-21
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record WelcomeProgressVO(WelcomeStep lastCompletedStep, Boolean aiSkipped, Instant completedAt) {}
+public record WelcomeProgressVO(WelcomeStep lastCompletedStep, Boolean aiSkipped, Instant completedAt) {
+}

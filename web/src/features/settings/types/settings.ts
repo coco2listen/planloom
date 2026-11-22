@@ -68,7 +68,7 @@ export interface BusinessDayChangePreviewVO {
   applicable: boolean;
   effectiveFromDate: string | null;
   delay?: {
-    reason: 'CURRENT_DAY_STARTED' | 'BUSINESS_DAY_FIXED';
+    reason: 'INITIAL_REPLACEMENT' | 'CURRENT_DAY_STARTED' | 'BUSINESS_DAY_FIXED';
     lastFixedDate?: string;
     fixedBy?: ('DRAFT' | 'FORMAL_PLAN' | 'EXECUTION_SEGMENT' | 'UNPLANNED_ACTIVITY' | 'REVIEW_PASS')[];
   };

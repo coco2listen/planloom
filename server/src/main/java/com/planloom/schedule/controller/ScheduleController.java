@@ -168,7 +168,8 @@ public class ScheduleController {
      * @return 包含新作息模板版本的成功响应
      * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、时段重叠或标签不可用时
      */
-    @Operation(summary = "保存基础模板和星期覆盖")
+    @Operation(summary = "保存基础模板和星期覆盖",
+        description = "Saves one template version with optional whole-day weekday overrides and the choice for the rest of today.")
     @PutMapping("/schedule/template")
     public Result<ScheduleTemplateVersionVO> saveScheduleTemplate(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,

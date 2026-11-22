@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -171,7 +172,7 @@ class PlanningSpaceStartupTest {
         UUID id = UUID.randomUUID();
         Files.writeString(home.resolve("workspace-staging.json"),
             JsonMapper.shared().writeValueAsString(new StagingFixture(workspace.toString(),
-                Files.readAttributes(workspace, BasicFileAttributes.class).fileKey().toString(), id)));
+                fileKey(workspace), id)));
         Path stage = Files.createDirectory(workspace.resolve(".planloom-workspace-" + id));
         Path backup = Files.writeString(stage.resolve("backup.db"), "恢复文件");
         Files.setPosixFilePermissions(stage, PosixFilePermissions.fromString("r-x------"));
@@ -313,6 +314,44 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
+    void recoversOriginalIfPublishedTargetDisappearsBeforeOldDeletion() throws Exception {
+        Path home = home();
+        Path old = root.toRealPath().resolve("recover-source");
+        Path target = Files.createDirectory(root.toRealPath().resolve("recover-target"));
+        int port = config(home, old);
+        String before;
+        try (Session running = start(home, port)) {
+            before = running.status();
+            execute(old.resolve(DATABASE),
+                "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '保留原目标', 1, 1)");
+        }
+        Path published = Files.copy(old.resolve(DATABASE), target.resolve(DATABASE));
+        CleanupFixture cleanup = new CleanupFixture(UUID.randomUUID(), old.toString(), fileKey(old), true,
+            fileKey(target), fileKey(published));
+        Files.writeString(home.resolve("config.json"),
+            JsonMapper.shared().writeValueAsString(new PublishedFixture(port, target.toString(), cleanup)));
+        Files.delete(published);
+        Files.delete(target);
+        try (Session restarted = start(home, port)) {
+            JsonNode state = restarted.data(restarted.request(get(SPACE)));
+            assertThat(before + " → " + restarted.status() + " "
+                + Path.of(state.path("directory").asString()).getFileName()
+                + "\n" + state.path("relocationFailure").asString()
+                + "\n" + Files.exists(target)
+                + "\n" + query(old.resolve(DATABASE), "SELECT name FROM goal WHERE id=11")).isEqualTo("""
+                    200 UP → 200 UP recover-source
+                    搬迁目标已丢失或更换，继续使用原规划空间
+                    false
+                    保留原目标
+                    """.strip());
+        }
+    }
+
+    private static String fileKey(Path path) throws IOException {
+        return Files.readAttributes(path, BasicFileAttributes.class).fileKey().toString();
+    }
+
+    @Test
     void keepsNewSpaceAvailableAndReportsOldDirectoryWhenDeletionFails() throws Exception {
         Path home = home();
         Path old = root.toRealPath().resolve("delete-source");
@@ -343,7 +382,8 @@ class PlanningSpaceStartupTest {
             port = socket.getLocalPort();
         }
         JsonMapper json = JsonMapper.shared();
-        Files.writeString(home.resolve("config.json"), json.writeValueAsString(new ConfigFixture(port, workspace == null ? null : workspace.toString())));
+        Files.writeString(home.resolve("config.json"),
+            json.writeValueAsString(new ConfigFixture(port, workspace == null ? null : workspace.toString())));
         Files.writeString(home.resolve("test-clock.json"), """
             {"mode":"FIXED","instant":"2026-11-19T04:00:00Z"}
             """);
@@ -353,13 +393,14 @@ class PlanningSpaceStartupTest {
     private static Session start(Path home, int port) {
         ConfigurableApplicationContext context = new SpringApplicationBuilder(PlanloomApplication.class)
             .properties("PLANLOOM_HOME=" + home).profiles("test").run();
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context)
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext)context)
             .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
         return new Session(context, mvc, context.getBean(JsonMapper.class), "127.0.0.1:" + port);
     }
 
     private static void migrate(Path database, String version) {
-        FluentConfiguration config = Flyway.configure().dataSource("jdbc:sqlite:" + database, null, null).locations(MIGRATIONS);
+        FluentConfiguration config =
+            Flyway.configure().dataSource("jdbc:sqlite:" + database, null, null).locations(MIGRATIONS);
         if (version != null) {
             config.target(version);
         }
@@ -401,7 +442,8 @@ class PlanningSpaceStartupTest {
      * @since 2026-11-21
      */
     private record Session(ConfigurableApplicationContext context, MockMvc mvc, JsonMapper json, String host)
-        implements AutoCloseable {
+        implements
+            AutoCloseable {
         MvcResult request(MockHttpServletRequestBuilder request) throws Exception {
             return mvc.perform(request.servletPath(request.buildRequest(null).getRequestURI())
                 .header("Host", host).header("Origin", "http://" + host)).andReturn();
@@ -420,9 +462,10 @@ class PlanningSpaceStartupTest {
         }
 
         String schedule(String mode, Path target, boolean deleteOld, String confirmation) throws Exception {
-            String body = json.writeValueAsString(new RelocationFixture(mode, target.toString(), deleteOld, confirmation));
+            String body =
+                json.writeValueAsString(new RelocationFixture(mode, target.toString(), deleteOld, confirmation));
             MvcResult result = write(post(RELOCATION), body);
-            if (result.getResponse().getStatus() != 200) {
+            if (result.getResponse().getStatus() != HttpStatus.OK.value()) {
                 return problem(result);
             }
             JsonNode pending = data(result).path("pendingRelocation");
@@ -455,6 +498,13 @@ class PlanningSpaceStartupTest {
     }
 
     private record StagingFixture(String workspace, String workspaceKey, UUID id) {
+    }
+
+    private record PublishedFixture(int port, String workspace, CleanupFixture cleanup) {
+    }
+
+    private record CleanupFixture(UUID id, String directory, String key, boolean deleteOldDirectory,
+        String targetKey, String targetDatabaseKey) {
     }
 
     private record RelocationFixture(String mode, String directory, boolean deleteOldDirectory, String confirmation) {

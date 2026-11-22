@@ -5,16 +5,14 @@
       "DEGRADED"
     ],
     true,
-    true,
     [
-      "initialized",
       "pid",
       "service",
       "status"
     ],
     [
-      500,
-      "INTERNAL_ERROR"
+      503,
+      "SERVICE_UNAVAILABLE"
     ],
     200,
     true,
@@ -74,9 +72,9 @@
     ]
   ],
   "noRejectedSideEffects": [
+    2,
+    0,
     1,
-    0,
-    0,
     0
   ],
   "requestSample": [
@@ -111,8 +109,11 @@
       1440
     ]
   ],
-  "setup": [
-    200,
-    "COMPLETED"
+  "startup": [
+    [
+      200,
+      "UP"
+    ],
+    200
   ]
 }

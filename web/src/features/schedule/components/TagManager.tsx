@@ -100,8 +100,8 @@ export function TagManager({ close, reload, openTemplate, openException, suspend
       {action && <section className="panel stack" aria-label="确认标签操作">
         <strong>{action.kind === 'disable' ? '停用' : '恢复启用'}「{action.tag.name}」？</strong>
         {blocked && <div className="stack">
-          {blocked.weekTemplateSlotCount > 0 && <p>当前周模板有 {blocked.weekTemplateSlotCount} 个引用。</p>}
-          {blocked.pendingTemplateSlotCount > 0 && <p>待生效周模板有 {blocked.pendingTemplateSlotCount} 个引用。</p>}
+          {blocked.weekTemplateSlotCount > 0 && <p>有效作息模板有 {blocked.weekTemplateSlotCount} 个引用。</p>}
+          {blocked.pendingTemplateSlotCount > 0 && <p>最新保存的作息模板有 {blocked.pendingTemplateSlotCount} 个引用。</p>}
           {(blocked.weekTemplateSlotCount > 0 || blocked.pendingTemplateSlotCount > 0) &&
             <div><button className="button-secondary" disabled={!openTemplate} onClick={openTemplate}>去调整基础模板</button></div>}
           {blocked.exceptionDates.map((date) => <div key={date}><button className="button-secondary"

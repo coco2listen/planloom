@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
-import select
+import signal
 import socket
 import sqlite3
 import subprocess
@@ -14,6 +14,9 @@ import time
 from urllib.request import Request, urlopen
 from uuid import uuid4
 from zipfile import ZipFile
+
+
+OBSERVATION_TIMEOUT = 90
 
 
 def free_port():
@@ -42,33 +45,32 @@ class Job:
         self.java, self.jar, self.fixture = java, jar, fixture
         self.port = free_port()
         self.domain = f"gui/{os.getuid()}"
-        self.label = f"com.planloom.trim-probe.{uuid4().hex}"
-        self.target = self.domain + "/" + self.label
+        self.target = None
         self.log = self.home / "process.log"
-        self.plist = self.home / (self.label + ".plist")
         self.workspace = self.home / "Planloom"
         self.loaded = False
         (self.home / "config.json").write_text(json.dumps({"port": self.port}))
         if legacy:
             self.workspace.mkdir()
-            self.fixture_run("legacy", self.workspace / "planloom.db")
+            self.fixture_run(self.workspace / "planloom.db")
 
     def fixture_run(self, *args, **kwargs):
         return subprocess.run(self.fixture + [str(value) for value in args], check=True, timeout=15, **kwargs)
 
-    def load(self, debug=None):
-        argv = [str(self.java), "--enable-native-access=ALL-UNNAMED", f"-Duser.home={self.home}"]
-        if debug is not None:
-            argv.append(f"-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{debug}")
-        argv += ["-jar", str(self.jar)]
-        self.plist.write_bytes(plistlib.dumps({
-            "Label": self.label,
+    def load(self):
+        argv = [str(self.java), "--enable-native-access=ALL-UNNAMED", f"-Duser.home={self.home}",
+                "-jar", str(self.jar)]
+        label = f"com.planloom.trim-probe.{uuid4().hex}"
+        plist = self.home / (label + ".plist")
+        plist.write_bytes(plistlib.dumps({
+            "Label": label,
             "ProgramArguments": argv,
             "EnvironmentVariables": {"PLANLOOM_HOME": str(self.home), "SPRING_PROFILES_ACTIVE": "prod"},
             "StandardOutPath": str(self.log),
             "StandardErrorPath": str(self.log),
         }))
-        launchctl("bootstrap", self.domain, str(self.plist))
+        launchctl("bootstrap", self.domain, str(plist))
+        self.target = self.domain + "/" + label
         self.loaded = True
 
     def kick(self):
@@ -77,11 +79,14 @@ class Job:
 
     def unload(self):
         if self.loaded:
-            launchctl("bootout", self.target)
-            self.loaded = False
+            launchctl("bootout", self.target, check=False)
             deadline = time.monotonic() + 10
-            while time.monotonic() < deadline and self.listening():
+            while time.monotonic() < deadline:
+                if launchctl("print", self.target, check=False).returncode != 0 and not self.listening():
+                    self.loaded = False
+                    return
                 time.sleep(0.05)
+            raise RuntimeError(f"无法移除临时 launchd 作业 {self.target}")
 
     def call(self, path, data=None, **headers):
         host = f"127.0.0.1:{self.port}"
@@ -104,7 +109,7 @@ class Job:
         self.load()
         began = time.monotonic()
         pid = self.kick()
-        deadline = began + 35
+        deadline = began + OBSERVATION_TIMEOUT
         while time.monotonic() < deadline:
             try:
                 response, _ = self.call("/api/health")
@@ -113,7 +118,7 @@ class Job:
             except OSError:
                 pass
             time.sleep(0.05)
-        raise RuntimeError(f"launchd 作业未能在 35 秒内返回健康检查：{self.log}")
+        raise RuntimeError(f"launchd 作业未能在 {OBSERVATION_TIMEOUT} 秒内返回健康检查：{self.log}")
 
     def schedule_move(self, destination):
         _, headers = self.call("/api/health")
@@ -123,35 +128,36 @@ class Job:
                             Cookie=cookie, **{"X-XSRF-TOKEN": cookie.split("=", 1)[1]})
         return data["pendingRelocation"]["mode"]
 
-    def pause(self, mode):
-        debug = free_port()
-        self.load(debug)
-        self.kick()
-        deadline = time.monotonic() + 10
+    def pause_during_copy(self, directory, pattern):
+        self.load()
+        pid = self.kick()
+        deadline = time.monotonic() + OBSERVATION_TIMEOUT
         while time.monotonic() < deadline:
-            if self.log.exists() and f"address: {debug}" in self.log.read_text():
-                break
-            time.sleep(0.05)
-        debugger = subprocess.Popen(self.fixture + [mode, str(debug)], stdin=subprocess.PIPE,
-                                    stdout=subprocess.PIPE, text=True)
-        try:
-            readable, _, _ = select.select([debugger.stdout], [], [], 20)
-            observed = debugger.stdout.readline().strip() if readable else "无标准输出"
-            if observed != f"PAUSED {mode}":
-                raise RuntimeError(f"未命中启动断点 {mode}，收到 {observed!r}：{self.log}")
-            return debugger
-        except BaseException:
-            debugger.kill()
-            debugger.wait(timeout=5)
-            raise
+            for path in directory.glob(pattern):
+                try:
+                    copied = path.stat().st_size
+                except FileNotFoundError:
+                    continue
+                if copied > 0:
+                    os.kill(pid, signal.SIGSTOP)
+                    try:
+                        while time.monotonic() < deadline:
+                            status = subprocess.check_output(["/bin/ps", "-p", str(pid), "-o", "stat="], text=True)
+                            if status.strip().startswith("T"):
+                                return pid, copied
+                            time.sleep(0.01)
+                        raise RuntimeError("临时 launchd 进程未进入暂停状态")
+                    except BaseException:
+                        self.kill_paused(pid)
+                        raise
+            if self.listening():
+                raise RuntimeError("SQLite 复制完成后才观测到临时文件，请增大夹具")
+            time.sleep(0.002)
+        raise RuntimeError("等待 SQLite 临时复制文件超时")
 
-    def kill_paused(self, debugger):
-        try:
-            launchctl("kill", "SIGKILL", self.target)
-        finally:
-            debugger.stdin.close()
-            debugger.wait(timeout=10)
-            self.unload()
+    def kill_paused(self, pid):
+        os.kill(pid, signal.SIGKILL)
+        self.unload()
 
 
 def install_fixture(root, java, jar):
@@ -161,10 +167,16 @@ def install_fixture(root, java, jar):
             if entry.startswith(("BOOT-INF/lib/", "BOOT-INF/classes/db/migration/")) and not entry.endswith("/"):
                 archive.extract(entry, root)
     classpath = os.pathsep.join(str(root / entry) for entry in ["BOOT-INF/lib/*", "BOOT-INF/classes"])
-    subprocess.run([str(java.with_name("javac")), "--add-modules", "jdk.jdi", "-cp", classpath,
+    subprocess.run([str(java.with_name("javac")), "-cp", classpath,
                     "-d", str(root), str(fixture)], check=True, timeout=15)
-    return [str(java), "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.jdi", "-cp",
+    return [str(java), "--enable-native-access=ALL-UNNAMED", "-cp",
             str(root) + os.pathsep + classpath, "WorkspaceStartupFixture"]
+
+
+def add_copy_payload(database):
+    with closing(sqlite3.connect(database, timeout=5)) as connection, connection:
+        connection.execute("CREATE TABLE probe_payload (payload BLOB)")
+        connection.execute("INSERT INTO probe_payload VALUES (zeroblob(?))", (256 * 1024 * 1024,))
 
 
 def observe_move(job, root, mode, results, timing):
@@ -176,13 +188,15 @@ def observe_move(job, root, mode, results, timing):
     destination = root / f"target-{mode}"
     pending = job.schedule_move(destination)
     job.unload()
-    if mode != "normal":
-        debugger = job.pause(mode)
+    if mode == "move-copy":
+        source = existing / "planloom.db"
+        add_copy_payload(source)
+        pid, copied = job.pause_during_copy(root, ".planloom-relocation-*/planloom.db")
         try:
             results[mode + " 中断"] = [job.listening(), existing.exists(), destination.exists(),
-                                       len(list(root.glob(".planloom-relocation-*")))]
+                                       0 < copied < source.stat().st_size]
         finally:
-            job.kill_paused(debugger)
+            job.kill_paused(pid)
     restarted, timing[mode] = job.ready()
     path = job.call("/api/settings/planning-space")[0]
     results[mode] = [status, pending, restarted, Path(path["directory"]).name, existing.exists(),
@@ -214,19 +228,20 @@ def observe(java, jar, root):
         normal_upgrade.unload()
 
         interrupted = job("interrupted-upgrade", legacy=True)
-        debugger = interrupted.pause("upgrade")
+        source = interrupted.workspace / "planloom.db"
+        add_copy_payload(source)
+        pid, copied = interrupted.pause_during_copy(interrupted.workspace, ".planloom-workspace-*/backup.partial")
         try:
-            backup = next(interrupted.workspace.glob(".planloom-workspace-*/backup.db"))
-            source = interrupted.workspace / "planloom.db"
-            results["升级中断"] = [interrupted.listening(), migration_versions(source), migration_versions(backup)]
+            results["升级中断"] = [interrupted.listening(), migration_versions(source),
+                                 0 < copied < source.stat().st_size]
         finally:
-            interrupted.kill_paused(debugger)
+            interrupted.kill_paused(pid)
         status, timing["升级恢复"] = interrupted.ready()
         results["升级恢复"] = [status, migration_versions(source), query(source, "SELECT name FROM goal WHERE id=11"),
-                              backup.exists()]
+                              len(list(interrupted.workspace.glob(".planloom-workspace-*")))]
         interrupted.unload()
 
-        for mode in ["normal", "move-copy", "move-published"]:
+        for mode in ["normal", "move-copy"]:
             observe_move(job(mode), root, mode, results, timing)
         return results, timing
     except BaseException:

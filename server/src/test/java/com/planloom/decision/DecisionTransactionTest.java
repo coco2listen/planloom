@@ -67,15 +67,11 @@ class DecisionTransactionTest {
     /** 等待另一笔请求争用连接写锁的 SQL。 */
     private static final String INSERT_DEPENDENCY = "insert into decision_dependency";
 
-
-
     /** 写连接池容量，用于为所有连接安装锁交错观察器。 */
     private static final int WRITE_POOL_SIZE = 4;
 
     /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
-
-
 
     @TempDir
     static Path root;

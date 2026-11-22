@@ -756,7 +756,7 @@ class DayPlanContractTest {
             reject: 200/REJECTED
             new draft: 201/0
             stale publish: 409/DRAFT_CHANGED requested=true active=true
-            draft aggregate growth: items=1 queries=10 -> items=2 queries=10
+            draft aggregate growth: items=1 queries=11 -> items=2 queries=11
             draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
             published: 201/201 version=1 items=1
             fixed by: ["DRAFT","FORMAL_PLAN"]
@@ -1317,7 +1317,7 @@ class DayPlanContractTest {
         Reply reply = write(put(path), "boundary", """
             {"zoneId":"UTC","boundaryTime":"04:00","previewBasis":"%s"}
             """.formatted(basis), false);
-        if (reply.status() != 200) {
+        if (reply.status() != HttpStatus.OK.value()) {
             throw new IllegalStateException("测试环境日界设置失败：" + reply.body());
         }
     }
@@ -1348,7 +1348,7 @@ class DayPlanContractTest {
         String body = json.writeValueAsString(Map.of("baseSlots", slots, "weekdayOverrides", List.of(),
             "todayRemaining", "USE_NEW"));
         Reply reply = write(put("/api/schedule/template"), "template", body, false);
-        if (reply.status() != 200 && reply.status() != 201) {
+        if (!HttpStatus.valueOf(reply.status()).is2xxSuccessful()) {
             throw new IllegalStateException("测试作息保存失败：" + reply.body());
         }
     }

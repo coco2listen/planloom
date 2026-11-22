@@ -138,6 +138,10 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
     </div>
     <aside className="panel stack template-preview" aria-label="模板预览">
       <h2 className="section-title">预览与未来 7 天</h2>
+      <section aria-label="编辑中的基础模板">
+        <h3 className="schedule-caption">编辑中的基础模板</h3>
+        <PreviewSlots slots={payload.baseSlots} tags={page.activityTags} />
+      </section>
       {page.nextSevenDays.map(day => {
         const dayOfWeek = weekdayOf(day.businessDate);
         const override = payload.weekdayOverrides.find(item => item.weekday === dayOfWeek);
@@ -147,11 +151,7 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
           <summary>{day.businessDate} · {weekdays[dayOfWeek - 1]} · {exception ? '作息例外' : override ? '星期覆盖' : '基础模板'}</summary>
           {exception ? <ul>{day.slots.map(slot => <li key={slot.timeRange.startAt}>
             {slot.startLocal.slice(11, 16)}–{slot.endLocal.slice(11, 16)} {slot.activityName ?? slot.activityTag?.name ?? '未安排'}
-          </li>)}</ul> : <ul>
-            {slots.map((slot, index) => <li key={index}>{slot.startTime}–{slot.endTime} {slot.activityName
-              || page.activityTags.find(tag => tag.activityTagId === slot.activityTagId)?.name}</li>)}
-            {!slots.length && <li>未安排</li>}
-          </ul>}
+          </li>)}</ul> : <PreviewSlots slots={slots} tags={page.activityTags} />}
         </details>;
       })}
     </aside>
@@ -167,6 +167,18 @@ export function TemplateEditor({ page, suspended = false, onSaved, guide = false
       </div>
     </Dialog>}
   </div>;
+}
+
+function PreviewSlots({ slots, tags }: { slots: ScheduleTemplateSlotDTO[]; tags: ActivityTagVO[] }) {
+  const complete = slots.filter(slot => slot.startTime && slot.endTime && slot.activityTagId);
+  return <ul className="schedule-slot-list">
+    {complete.map((slot, index) => <li key={index}>
+      <span>{slot.startTime}–{slot.endTime <= slot.startTime && '次日 '}{slot.endTime}</span>
+      <span>{slot.activityName || tags.find(tag => tag.activityTagId === slot.activityTagId)?.name}
+        {slot.fixedOccupied && ' · 固定占用'}</span>
+    </li>)}
+    {!complete.length && <li>未安排</li>}
+  </ul>;
 }
 
 function SlotRows({ label, slots, tags, onChange, disabled, examplesEnabled }: {

@@ -176,16 +176,10 @@ public class SettingsController {
      */
     @Operation(
         summary = "修改业务日界与业务时区",
-        description = "Web only. Writes a new immutable day_boundary_setting row effective from the date the "
-            + "preview computed (ADR 0001, schema 4.1); existing plans, execution records and fixed "
-            + "business days are unchanged. In one write transaction the backend re-checks that no "
-            + "other change is scheduled (409 BUSINESS_DAY_CHANGE_SCHEDULED), recomputes the preview "
-            + "with the same impact calculation and compares previewBasis (409 PREVIEW_OUTDATED), and "
-            + "rejects a change that cannot be applied (422 BUSINESS_DAY_CHANGE_INVALID with the "
-            + "blocking reasons). Schedule exceptions are re-resolved when read and are not rewritten. "
-            + "The snapshot window follows the new configuration only when it takes effect (07 Q11.10)."
-            + " New configurations accept whole hours only; stored historical configurations keep any "
-            + "valid HH:mm (ticket 52 Q17).")
+        description = "Web only. With no fixed business day, replaces the initial configuration and takes effect "
+            + "immediately. Otherwise writes a new configuration for the effective date returned by the preview "
+            + "(ADR 0001). For either case, recomputes the preview inside the write transaction and rejects stale "
+            + "or invalid requests. A deferred template follows the resulting end of the current business day.")
     @PutMapping("/settings/business-day")
     public Result<BusinessDaySettingsVO> updateBusinessDaySettings(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key",

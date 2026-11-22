@@ -11,4 +11,5 @@ import jakarta.validation.constraints.NotNull;
  * @author silas
  * @since 2026-11-21
  */
-public record CompleteWelcomeStepDTO(@NotNull WelcomeStep step, @JsonSetter(nulls = Nulls.SET) Boolean aiSkipped) {}
+public record CompleteWelcomeStepDTO(@NotNull WelcomeStep step, @JsonSetter(nulls = Nulls.SET) Boolean aiSkipped) {
+}

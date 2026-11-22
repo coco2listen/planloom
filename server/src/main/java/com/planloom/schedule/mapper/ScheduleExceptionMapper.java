@@ -22,6 +22,7 @@ public interface ScheduleExceptionMapper extends BaseMapper<ScheduleException> {
      * @return 含引用的业务日期，去重后按日期升序排列
      */
     public List<String> referencedDates(@Param("id") long id, @Param("today") String today);
+
     /**
      * 检查业务日内是否曾有作息例外生效。
      *

@@ -76,8 +76,6 @@ class TaskTransactionTest {
     /** 任务 API 端点。 */
     private static final String TASKS = "/api/tasks";
 
-
-
     /** 批量任务数。 */
     private static final int BATCH_SIZE = 24;
 
@@ -86,8 +84,6 @@ class TaskTransactionTest {
 
     /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
-
-
 
     /** 已执行的待确认变更按操作标识查询的 SQL 特征。 */
     private static final String HISTORY_APPLIED_SOURCE = "p.resolved_operation_id in";

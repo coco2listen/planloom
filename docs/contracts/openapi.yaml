@@ -7136,6 +7136,7 @@ paths:
       tags: [schedule]
       operationId: saveScheduleTemplate
       summary: 保存基础模板和星期覆盖
+      description: Saves one template version with optional whole-day weekday overrides and the choice for the rest of today.
       security:
       - csrfHeader: []
       parameters:
@@ -7165,6 +7166,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
       x-problem-codes:
         '400':
+        - MALFORMED_REQUEST
         - VALIDATION_FAILED
         '401':
         - MCP_TOKEN_INVALID
@@ -7174,7 +7176,7 @@ paths:
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - SCHEDULE_COVERAGE_INVALID
-        - REFERENCE_INVALID
+        - ACTIVITY_TAG_UNAVAILABLE
         '503':
         - SERVICE_UNAVAILABLE
   /api/schedule/exceptions:
@@ -7183,7 +7185,7 @@ paths:
       - schedule
       operationId: createScheduleException
       summary: 新建作息例外
-      description: Whole-day replacement for today or a future date, effective immediately; does not pin the business day. Prefill from getEffectiveSchedule.
+      description: Starts at save time today or the business day start on a future date; does not pin the business day. Prefill from getEffectiveSchedule.
       security:
       - csrfHeader: []
       parameters:
@@ -7304,7 +7306,7 @@ paths:
       - schedule
       operationId: deleteScheduleException
       summary: 删除作息例外
-      description: The date returns to the week template; today and future dates only. Not a permanent deletion of business history (schema.md 4.8).
+      description: The template resumes from now today or from the business day start on future dates. Not a permanent deletion of business history (schema.md 4.8).
       security:
       - csrfHeader: []
       parameters:
@@ -8864,7 +8866,7 @@ paths:
       - settings
       operationId: updateBusinessDaySettings
       summary: 修改业务日界与业务时区
-      description: 'Web only. Writes a new immutable day_boundary_setting row effective from the date the preview computed (ADR 0001, schema 4.1); existing plans, execution records and fixed business days are unchanged. In one write transaction the backend re-checks that no other change is scheduled (409 BUSINESS_DAY_CHANGE_SCHEDULED), recomputes the preview with the same impact calculation and compares previewBasis (409 PREVIEW_OUTDATED), and rejects a change that cannot be applied (422 BUSINESS_DAY_CHANGE_INVALID with the blocking reasons). Schedule exceptions are re-resolved when read and are not rewritten. The snapshot window follows the new configuration only when it takes effect (07 Q11.10). New configurations accept whole hours only; stored historical configurations keep any valid HH:mm (ticket 52 Q17).'
+      description: 'Web only. With no fixed business day, replaces the initial configuration and takes effect immediately. Otherwise writes a new configuration for the effective date returned by the preview (ADR 0001). For either case, recomputes the preview inside the write transaction and rejects stale or invalid requests. A deferred template follows the resulting end of the current business day.'
       security:
       - csrfHeader: []
       parameters:
@@ -9690,7 +9692,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Conflict:
-      description: Version conflict, state conflict, or the planning space is not initialized.
+      description: Version or state conflict.
       content:
         application/problem+json:
           schema:
@@ -9957,12 +9959,12 @@ components:
           $ref: '#/components/schemas/HealthVO'
     AppShellVO:
       type: object
-      required: [currentBusinessDate, pendingGoalChangeCount, pendingTaskChangeCount, pendingRuleChangeCount]
+      required: [pendingGoalChangeCount, pendingTaskChangeCount, pendingRuleChangeCount]
       properties:
         currentBusinessDate:
-          type: [string, "null"]
+          type: string
           format: date
-          description: Current business date. Null while degraded.
+          description: Current business date. Absent while degraded.
         pendingGoalChangeCount:
           type: integer
           minimum: 0
@@ -17592,7 +17594,7 @@ components:
           minimum: 1
     CoverageIssueVO:
       type: object
-      description: weekday for a week template issue, businessDate for an exception issue.
+      description: weekday for a template issue, businessDate for an exception issue.
       required:
       - kind
       - start
@@ -17609,7 +17611,7 @@ components:
           format: date
         start:
           type: string
-          description: Local time HH:mm (week template) or local date-time (exception).
+          description: Local time HH:mm (template) or local date-time (exception).
         end:
           type: string
     EffectiveSlotVO:
@@ -17782,7 +17784,7 @@ components:
           type: array
           items:
             type: string
-          description: e.g. "19:30–20:30 用餐改为自由"; derived from the week template of that date.
+          description: e.g. "19:30–20:30 用餐改为自由"; relative to the template of that date.
         editable:
           type: boolean
           description: Only today and future dates.
@@ -19657,7 +19659,7 @@ components:
           description: Present for SCHEDULE_EXCEPTION_EXISTS.
         activityTagReferences:
           type: object
-          description: 'Present for ACTIVITY_TAG_IN_USE: current and pending week template slots and today-or-future exceptions.'
+          description: 'Present for ACTIVITY_TAG_IN_USE: effective and latest saved template slots, and today-or-future exceptions.'
           required:
           - weekTemplateSlotCount
           - pendingTemplateSlotCount

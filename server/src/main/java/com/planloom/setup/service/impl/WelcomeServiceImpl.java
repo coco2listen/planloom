@@ -36,7 +36,7 @@ public class WelcomeServiceImpl implements WelcomeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public WelcomeProgressVO complete(CompleteWelcomeStepDTO body) {
         PlanningSpace space = spaces.selectById(1L);
         int previous = space.getWelcomeStep() == null ? -1 : space.getWelcomeStep().ordinal();

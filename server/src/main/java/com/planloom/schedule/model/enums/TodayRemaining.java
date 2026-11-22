@@ -1,7 +1,5 @@
 package com.planloom.schedule.model.enums;
 
-
-
 /**
  * 保存作息时对当前业务日剩余时间的选择。
  *

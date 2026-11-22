@@ -140,18 +140,19 @@ class ScheduleContractTest {
             versions.valueStream().map(row -> row.path("effectiveAt").asString()
                 + (row.path("superseded").asBoolean() ? " superseded" : "")).toList(),
             overlap.status(), overlap.code(), overlap.body().path("coverageIssues").path(0).path("kind").asString()))
-            .isEqualTo("""
-                blank: configured=false slots=[00:00–00:00 UNSCHEDULED]
-                first: 201 effective=2026-03-08T08:00:00Z
-                hold: 201 2026-03-10T00:00:00Z banner=true editor=工作 today=[00:00–09:00 UNSCHEDULED, 09:00–12:00 BASE_TEMPLATE 学习, 12:00–00:00 UNSCHEDULED]
-                switch: 201/201 same=true banner=false next=7
-                today: [00:00–09:00 UNSCHEDULED, 09:00–11:00 BASE_TEMPLATE 学习, 11:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED] minutes=240
-                tuesday: [00:00–13:00 UNSCHEDULED, 13:00–16:00 WEEKDAY_OVERRIDE 学习, 16:00–00:00 UNSCHEDULED]
-                wednesday: [00:00–10:00 UNSCHEDULED, 10:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED]
-                mcp: 200 same=true
-                history: [2026-03-10T00:00:00Z superseded, 2026-03-09T11:00:00Z, 2026-03-08T08:00:00Z]
-                overlap: 422 SCHEDULE_COVERAGE_INVALID OVERLAP
-                """);
+            .isEqualTo(
+                """
+                    blank: configured=false slots=[00:00–00:00 UNSCHEDULED]
+                    first: 201 effective=2026-03-08T08:00:00Z
+                    hold: 201 2026-03-10T00:00:00Z banner=true editor=工作 today=[00:00–09:00 UNSCHEDULED, 09:00–12:00 BASE_TEMPLATE 学习, 12:00–00:00 UNSCHEDULED]
+                    switch: 201/201 same=true banner=false next=7
+                    today: [00:00–09:00 UNSCHEDULED, 09:00–11:00 BASE_TEMPLATE 学习, 11:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED] minutes=240
+                    tuesday: [00:00–13:00 UNSCHEDULED, 13:00–16:00 WEEKDAY_OVERRIDE 学习, 16:00–00:00 UNSCHEDULED]
+                    wednesday: [00:00–10:00 UNSCHEDULED, 10:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED]
+                    mcp: 200 same=true
+                    history: [2026-03-10T00:00:00Z superseded, 2026-03-09T11:00:00Z, 2026-03-08T08:00:00Z]
+                    overlap: 422 SCHEDULE_COVERAGE_INVALID OVERLAP
+                    """);
     }
 
     @Test
@@ -172,10 +173,12 @@ class ScheduleContractTest {
         Observation template = saveTemplate("ignore-hold", work, "00:00", "00:00", "KEEP_OLD");
         JsonNode during = request(get("/api/schedule")).data();
         clock("2026-03-08T10:30:00Z");
-        Observation invalid = request(write(put(path), "overlap", """
-            {"baseVersion":0,"slots":[{"start":null,"end":{"local":"%1$sT12:00"},"activityTagId":"%2$s","fixedOccupied":false},
-                 {"start":{"local":"%1$sT11:00"},"end":null,"activityTagId":"%2$s","fixedOccupied":false}]}
-            """.formatted(date, study)));
+        Observation invalid = request(write(put(path), "overlap",
+            """
+                {"baseVersion":0,"slots":[{"start":null,"end":{"local":"%1$sT12:00"},"activityTagId":"%2$s","fixedOccupied":false},
+                     {"start":{"local":"%1$sT11:00"},"end":null,"activityTagId":"%2$s","fixedOccupied":false}]}
+                """
+                .formatted(date, study)));
         Observation changed = request(write(put(path), "empty-exception", """
             {"baseVersion":0,"slots":[]}
             """));
@@ -200,17 +203,19 @@ class ScheduleContractTest {
             namedSlots(during.path("selectedDay")),
             invalid.status(), invalid.code(), invalid.body().path("coverageIssues").path(0).path("kind").asString(),
             changed.status(), changed.data().path("effectiveAt").asString(), removed.status(), namedSlots(day),
-            day.path("budget").path("allocatableMinutes").asInt(), day.path("budget").path("fixedOccupiedMinutes").asInt(),
+            day.path("budget").path("allocatableMinutes").asInt(),
+            day.path("budget").path("fixedOccupiedMinutes").asInt(),
             recreated.status(), !recreated.data().path("exceptionId").equals(created.data().path("exceptionId"))))
-            .isEqualTo("""
-                created: 201 at=2026-03-08T08:30:00Z
-                save: 201 at=2026-03-08T09:00:00Z hasException=true banner=false
-                during: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–00:00 UNSCHEDULED]
-                edits: 422/SCHEDULE_COVERAGE_INVALID/OVERLAP 200/2026-03-08T10:30:00Z 200
-                after: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–10:30 UNSCHEDULED, 10:30–12:00 UNSCHEDULED, 12:00–00:00 BASE_TEMPLATE 工作]
-                budget: 1230 allocatable/90 fixed
-                recreated: 201 distinct=true
-                """);
+            .isEqualTo(
+                """
+                    created: 201 at=2026-03-08T08:30:00Z
+                    save: 201 at=2026-03-08T09:00:00Z hasException=true banner=false
+                    during: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–00:00 UNSCHEDULED]
+                    edits: 422/SCHEDULE_COVERAGE_INVALID/OVERLAP 200/2026-03-08T10:30:00Z 200
+                    after: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–10:30 UNSCHEDULED, 10:30–12:00 UNSCHEDULED, 12:00–00:00 BASE_TEMPLATE 工作]
+                    budget: 1230 allocatable/90 fixed
+                    recreated: 201 distinct=true
+                    """);
     }
 
     @Test
@@ -265,12 +270,86 @@ class ScheduleContractTest {
             next: %s–%s continued from %s
             """.formatted(
             first.path("startAt").asString(), first.path("endAt").asString(),
-            left.path("startLocal").asString(), left.path("endLocal").asString(), left.path("continuesUntil").asString(),
-            right.path("startLocal").asString(), right.path("endLocal").asString(), right.path("continuedFrom").asString()))
+            left.path("startLocal").asString(), left.path("endLocal").asString(),
+            left.path("continuesUntil").asString(),
+            right.path("startLocal").asString(), right.path("endLocal").asString(),
+            right.path("continuedFrom").asString()))
             .isEqualTo("""
                 DST business day: 2026-03-08T00:00:00-05:00–2026-03-09T00:00:00-04:00
                 last: 2026-03-08T23:00–2026-03-09T00:00 continues until 07:00
                 next: 2026-03-09T00:00–2026-03-09T07:00 continued from 23:00
+                """);
+    }
+
+    @Test
+    void emptyWeekdayOverrideStopsThePreviousNightContinuation() throws Exception {
+        initialize("UTC", "00:00");
+        ObjectNode base = template(builtin("SLEEP"), "23:00", "07:00", "USE_NEW");
+        base.withArray("weekdayOverrides").addObject().put("weekday", 2).putArray("slots");
+        request(write(put(TEMPLATE), "weekend-gap", base.toString()));
+        JsonNode day = effective("2026-03-09", "2026-03-10");
+        JsonNode mondayEnd = day.path(0).path("slots").path(2);
+        JsonNode tuesdayStart = day.path(1).path("slots").path(0);
+
+        assertThat("""
+            monday: %s/%s
+            tuesday: %s/%s
+            """.formatted(mondayEnd.path("activityTag").path("name").asString(), mondayEnd.path("continuesUntil"),
+            tuesdayStart.path("source").asString(), tuesdayStart.path("continuedFrom")))
+            .isEqualTo("""
+                monday: 睡眠/null
+                tuesday: UNSCHEDULED/null
+                """);
+    }
+
+    @Test
+    void replacingTheInitialBoundaryReanchorsDeferredTemplateToTomorrow() throws Exception {
+        initialize("UTC", "00:00");
+        clock("2026-03-08T09:00:00Z");
+        saveTemplate("base", builtin("STUDY"), "00:00", "00:00", "USE_NEW");
+        Observation deferred = saveTemplate("deferred", builtin("WORK"), "00:00", "00:00", "KEEP_OLD");
+        ObjectNode change = json.createObjectNode().put("boundaryTime", "04:00").put("zoneId", "UTC");
+        Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
+        Observation updated = request(confirmBoundary(change, preview.data(), "change-initial-boundary"));
+        JsonNode days = effective("2026-03-08", "2026-03-09");
+        JsonNode history = request(get(TEMPLATE + "/versions")).data().path("items").path(0);
+
+        assertThat("""
+            original: %s
+            boundary: %d
+            first: %s
+            next: %s
+            reanchored: %s
+            """.formatted(deferred.data().path("effectiveAt").asString(), updated.status(), namedSlots(days.path(0)),
+            namedSlots(days.path(1)), history.path("effectiveAt").asString()))
+            .isEqualTo("""
+                original: 2026-03-09T00:00:00Z
+                boundary: 200
+                first: [04:00–09:00 UNSCHEDULED, 09:00–00:00 BASE_TEMPLATE 学习, 00:00–04:00 BASE_TEMPLATE 学习]
+                next: [04:00–00:00 BASE_TEMPLATE 工作, 00:00–04:00 BASE_TEMPLATE 工作]
+                reanchored: 2026-03-09T04:00:00Z
+                """);
+    }
+
+    @Test
+    void futureExceptionFollowsAnEarlierReplacedBoundary() throws Exception {
+        initialize("UTC", "04:00");
+        String future = "2026-03-08";
+        Observation original = request(write(post(EXCEPTIONS), "future-earlier", """
+            {"businessDate":"%s","slots":[{"start":null,"end":null,"activityTagId":"%s","fixedOccupied":true}]}
+            """.formatted(future, builtin("SLEEP"))));
+        ObjectNode change = json.createObjectNode().put("boundaryTime", "00:00").put("zoneId", "UTC");
+        Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
+        Observation updated = request(confirmBoundary(change, preview.data(), "advance-future-boundary"));
+        JsonNode effective = effective(future, future).path(0);
+
+        assertThat("""
+            original: %s
+            replacement: %d %s
+            """.formatted(original.data().path("effectiveAt").asString(), updated.status(), namedSlots(effective)))
+            .isEqualTo("""
+                original: 2026-03-08T04:00:00Z
+                replacement: 200 [00:00–00:00 EXCEPTION 睡眠]
                 """);
     }
 

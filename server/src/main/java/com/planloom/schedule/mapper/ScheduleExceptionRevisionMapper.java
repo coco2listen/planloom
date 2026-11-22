@@ -11,5 +11,4 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026-11-21
  */
 @Mapper
-public interface ScheduleExceptionRevisionMapper extends BaseMapper<ScheduleExceptionRevision> {
-}
+public interface ScheduleExceptionRevisionMapper extends BaseMapper<ScheduleExceptionRevision> {}

@@ -180,7 +180,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 reasons.add(BusinessDayChangeBlockReason.INVALID_INTERVAL);
             }
             ScheduleService.ExceptionImpact evaluated = schedule.previewExceptions(
-                replaceInitial ? null : candidate,
+                replaceInitial ? null : candidate, now,
                 date -> BusinessDayServiceImpl.calculated(date, proposedSettings));
             affected = evaluated.exceptions();
             exceptionBasis = evaluated.basis();
@@ -272,6 +272,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             setting = insertSetting(preview.effectiveFromDate(), request.zoneId(),
                 request.boundaryTime(), operation, now);
         }
+        schedule.reanchorPendingSchedule(now);
         audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", setting, operation, now);
         return read(false, now);
     }

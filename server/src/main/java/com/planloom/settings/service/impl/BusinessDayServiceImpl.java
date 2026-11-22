@@ -216,7 +216,8 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             relation,
             versions.exists(Wrappers.<ScheduleTemplateVersion>query()
                 .eq("superseded", false).lt("effective_at", day.end().toEpochMilli()))
-                || exceptions.hasEffectiveRevision(day.date().toString(), day.start().toEpochMilli(), day.end().toEpochMilli()),
+                || exceptions.hasEffectiveRevision(day.date().toString(), day.start().toEpochMilli(),
+                    day.end().toEpochMilli()),
             day.start().atZone(day.zone()).toOffsetDateTime(),
             day.zone().getId());
     }

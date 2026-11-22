@@ -165,7 +165,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
      * @since 2026-11-21
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Cleanup(UUID id, @JsonSetter(nulls = Nulls.SET) String directory,
-        @JsonSetter(nulls = Nulls.SET) String key) {
+    public record Cleanup(UUID id, String directory, @JsonSetter(nulls = Nulls.SET) String key,
+        boolean deleteOldDirectory, String targetKey, String targetDatabaseKey) {
     }
 }

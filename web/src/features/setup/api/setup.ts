@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
-import type { PlanningSpaceVO, RelocationVO, WelcomeProgressVO, WelcomeStep } from '../types/setup';
+import { welcomeSteps, type PlanningSpaceVO, type RelocationVO, type WelcomeProgressVO, type WelcomeStep } from '../types/setup';
 
 export const planningSpaceQueryKey = ['/api/settings/planning-space'] as const;
 export const welcomeQueryKey = ['/api/welcome'] as const;
@@ -39,8 +39,11 @@ export function useWelcomeProgress(enabled: boolean, pid?: number) {
   });
 }
 
+const welcomeStepSchema = z.strictObject({ step: z.enum(welcomeSteps), aiSkipped: z.boolean().optional() })
+  .refine(value => (value.step === 'AI') === (value.aiSkipped !== undefined));
+
 export function completeWelcomeStep(step: WelcomeStep, aiSkipped?: boolean) {
-  return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/step', { method: 'PUT', json: { step, aiSkipped } })
+  return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/step', { method: 'PUT', json: welcomeStepSchema.parse({ step, aiSkipped }) })
     .then(result => result.data.data);
 }
 

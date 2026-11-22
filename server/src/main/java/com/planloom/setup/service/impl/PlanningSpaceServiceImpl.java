@@ -68,12 +68,24 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
         try {
             Path configured = configuredPath().normalize();
             rememberLocation(configured);
-            rememberLocation(WorkspaceFiles.physicalPath(configured));
+            try {
+                rememberLocation(WorkspaceFiles.physicalPath(configured));
+            } catch (IOException failure) {
+                log.warn("无法解析当前规划空间完整路径", failure);
+            }
             try {
                 relocations.apply(now);
             } catch (IOException failure) {
                 relocationReceiptFailure = "无法保存搬迁结果，继续使用当前规划空间";
                 log.warn("无法保存规划空间搬迁结果", failure);
+            }
+            if (environment.settings().cleanup() != null) {
+                try {
+                    relocations.restoreIfTargetWasReplaced();
+                } catch (IOException failure) {
+                    reason = failure.getMessage();
+                    throw failure;
+                }
             }
             prepare(configuredPath(), now);
         } catch (SQLException | IOException | RuntimeException failure) {
@@ -90,6 +102,16 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
                 relocations.finishCleanup();
             } catch (IOException failure) {
                 log.warn("无法记录规划空间搬迁清理结果", failure);
+                if (!relocations.publishedTargetAvailable()) {
+                    database.disengage();
+                    try {
+                        relocations.restoreIfTargetWasReplaced();
+                        prepare(configuredPath(), now);
+                    } catch (SQLException | IOException | RuntimeException restoreFailure) {
+                        reason = "搬迁目标已丢失或更换，原规划空间不可用";
+                        log.warn("无法恢复原规划空间", restoreFailure);
+                    }
+                }
             }
         }
     }
@@ -115,6 +137,9 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
         Path file = workspace.resolve(WorkspaceDatabase.DATABASE_NAME);
         Staging staging = upgrades.pending(workspace);
         if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+            if (environment.settings().cleanup() != null) {
+                throw new IOException("搬迁目标尚待确认，暂不自动建库");
+            }
             try (Stream<Path> entries = Files.list(workspace)) {
                 if (entries.anyMatch(entry -> staging == null || !entry.equals(staging.directory()))) {
                     reason = "目录非空且不是规划空间";
@@ -176,7 +201,8 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
             if (request.mode() == RelocationMode.MOVE && !routing.available()) {
                 throw new IOException("当前规划空间不可用，请选择新建空规划空间");
             }
-            if (request.mode() == RelocationMode.NEW && deleteOld && !source.toString().equals(request.confirmation())) {
+            if (request.mode() == RelocationMode.NEW && deleteOld
+                && !source.toString().equals(request.confirmation())) {
                 throw new IOException("请完整输入将永久删除的当前规划空间路径");
             }
             if (deleteOld) {
