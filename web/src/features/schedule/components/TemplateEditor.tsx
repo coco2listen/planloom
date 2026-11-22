@@ -12,6 +12,7 @@ import { saveScheduleTemplate, schedulePageQueryKey, scheduleVersionsQueryKey } 
 import { saveScheduleTemplateSchema } from '../api/validation';
 import type { ActivityTagVO, SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateSlotDTO, ScheduleTemplateSlotVO } from '../types/schedule';
 import { weekdayOf, weekdays } from './schedulePresentation';
+import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 
 const examples = [
   ['23:00', '07:00', '睡眠'],
@@ -42,6 +43,7 @@ export function TemplateEditor({ page, suspended = false, onSaved }: {
   const [confirm, setConfirm] = useState<SaveScheduleTemplateDTO>();
   const [invalid, setInvalid] = useState('');
   const key = useIdempotencyKey();
+  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
   const recovery = useWriteReadBack(() => queryClient.refetchQueries({ queryKey: schedulePageQueryKey() }, { throwOnError: true }));
   const save = useMutation({
     mutationFn: (payload: SaveScheduleTemplateDTO) => saveScheduleTemplate(payload, key.headers(payload).headers),
@@ -57,6 +59,7 @@ export function TemplateEditor({ page, suspended = false, onSaved }: {
         queryClient.invalidateQueries({ queryKey: scheduleVersionsQueryKey() }),
         queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') }),
       ]);
+      markWelcomeDestinationSaved();
       await onSaved();
     },
   });

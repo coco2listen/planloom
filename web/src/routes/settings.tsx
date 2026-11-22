@@ -5,9 +5,11 @@ export type SettingsCategory = 'business-day' | 'local-service' | 'data-snapshot
 
 const categories: SettingsCategory[] = ['business-day', 'local-service', 'data-snapshot', 'ai'];
 
+export function validateSettingsSearch(search: Record<string, unknown>): { category?: SettingsCategory } {
+  return { category: categories.find(category => category === search.category) };
+}
+
 export const Route = createFileRoute('/settings')({
-  validateSearch: (search: Record<string, unknown>): { category?: SettingsCategory } => ({
-    category: categories.find((category) => category === search.category),
-  }),
+  validateSearch: validateSettingsSearch,
   component: SettingsPage,
 });

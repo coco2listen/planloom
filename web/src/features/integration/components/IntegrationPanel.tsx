@@ -6,6 +6,7 @@ import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import { useOnServiceRecovery } from '../../settings/api/health';
 import type { LocalPath } from '../../setup/types/setup';
+import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
 import { installIntegrations, integrationDirectoryQueryKey, integrationQueryKey, useGetIntegrationStatus } from '../api/integration';
 import type {
@@ -53,6 +54,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const [checkedInput, setCheckedInput] = useState<string>();
   const read = useGetIntegrationStatus(checkedInput);
   const query = useQueryClient();
+  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
   const [opened, setOpened] = useState<IntegrationClient[]>([]);
   const [results, setResults] = useState<IntegrationInstallItemVO[]>([]);
   const data = read.data?.data.data;
@@ -70,6 +72,9 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
       query.setQueryData(integrationQueryKey, next);
       query.setQueryData(integrationDirectoryQueryKey(checkedInput), next);
       setResults(installed.items);
+      if (installed.items.some(item => item.outcome === 'INSTALLED' || item.outcome === 'ALREADY_INSTALLED')) {
+        markWelcomeDestinationSaved();
+      }
       setOpened(current => [...new Set([
         ...current,
         ...installed.items.filter(item => ['CONFLICT', 'FAILED', 'UNCONFIRMED'].includes(item.outcome)).map(item => item.client),

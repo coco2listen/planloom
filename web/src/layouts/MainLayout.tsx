@@ -10,10 +10,14 @@ import { healthQueryKey, serviceUnavailable } from '../lib/http';
 import { Brand } from '../components/common/Brand';
 import { useWelcomeProgress } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
+import { WelcomeDestinationLayout } from '../features/setup/components/WelcomeDestinationLayout';
+import { validateSettingsSearch } from '../routes/settings';
 
 export function MainLayout() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const router = useRouter();
+  // 导航时先更新 location，再更新路由匹配；从同一份 location 判断路径与分类。
+  const settingsCategory = pathname === '/settings' ? validateSettingsSearch(search).category : undefined;
   const health = useGetHealth(3000);
   const unavailable = serviceUnavailable(health.error);
   const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
@@ -23,6 +27,10 @@ export function MainLayout() {
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
   const admitted = Boolean(welcome.data?.completedAt);
+  const welcomeDestination = pathname === '/schedule' ? '作息'
+    : settingsCategory === 'business-day' ? '业务日期'
+    : settingsCategory === 'ai' ? 'AI 集成'
+    : undefined;
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
@@ -69,14 +77,14 @@ export function MainLayout() {
 
   // 重定向只随目标和当前路径触发一次；跳转期间的重新渲染不能再次发起导航，否则会互相取消形成死循环。
   const redirectTo = !service || (ready && !welcome.data) ? undefined
-    : ready && !admitted && !inWelcome ? '/welcome'
+    : ready && !admitted && !inWelcome && !welcomeDestination ? '/welcome'
     : inWelcome ? (ready ? undefined : '/settings')
     : service.status === 'DEGRADED' && pathname !== '/settings' ? '/settings'
     : undefined;
   useEffect(() => {
     if (redirectTo === '/welcome') void router.navigate({ to: '/welcome', search: {}, replace: true });
     if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data-snapshot' }, replace: true });
-  }, [redirectTo, pathname, router]);
+  }, [redirectTo, pathname, settingsCategory, router]);
 
   if (!service) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
@@ -86,6 +94,9 @@ export function MainLayout() {
   </main>;
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
   if (inWelcome) return <Outlet />;
+  if (ready && !admitted && welcomeDestination) {
+    return <WelcomeDestinationLayout title={welcomeDestination}><Outlet /></WelcomeDestinationLayout>;
+  }
 
   const connection = unavailable ? '服务不可用' : abnormal ? '服务异常' : '已连接';
   function refresh() {

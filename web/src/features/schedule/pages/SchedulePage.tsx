@@ -31,7 +31,7 @@ type Panel = 'repetition' | 'tags' | 'history' | 'preferences' | 'exception-date
 export function SchedulePage() {
   const { date, editException } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const schedule = useGetSchedulePage(date ? { date } : undefined, 15000);
+  const schedule = useGetSchedulePage(date ? { date } : undefined, { refetchInterval: 15000 });
   const clock = useGetBusinessDaySettings({ refetchInterval: 5000 });
   const health = useGetHealth();
   const [panel, setPanel] = useState<Panel>();

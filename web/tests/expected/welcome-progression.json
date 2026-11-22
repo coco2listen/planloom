@@ -9,14 +9,39 @@
     "已完成",
     "异常，可选"
   ],
+  "schedule": {
+    "path": "/schedule",
+    "bar": "- banner:\n  - text: 首次引导 · 作息\n  - link \"返回引导\":\n    - /url: /welcome",
+    "nav": 0,
+    "overflow": 0,
+    "returnBackground": "rgba(0, 0, 0, 0)"
+  },
+  "afterSave": "rgb(70, 127, 124)",
+  "readsOnReturn": {
+    "/api/schedule": 200,
+    "/api/settings/business-day": 200,
+    "/api/integrations": 200
+  },
   "ready": {
     "aria": "- main:\n  - img \"Planloom\"\n  - heading \"欢迎使用 Planloom\" [level=1]\n  - region \"开始规划\":\n    - button \"开始规划\"\n  - list \"引导任务\":\n    - listitem:\n      - group \"业务日期\":\n        - heading \"业务日期\" [level=2]\n        - paragraph: Asia/Shanghai · 00:00 换日\n        - link \"修改\":\n          - /url: /settings?category=business-day\n    - listitem:\n      - group \"作息\":\n        - heading \"作息\" [level=2]\n        - paragraph: 1 个时段\n        - link \"修改\":\n          - /url: /schedule\n    - listitem:\n      - group \"AI 集成\":\n        - heading \"AI 集成\" [level=2]\n        - paragraph: Codex 的 MCP 状态无法确认\n        - link \"去处理\":\n          - /url: /settings?category=ai",
     "overflow": 0
   },
+  "duration": "0.2s",
+  "reducedDuration": "0s",
   "destination": "/goals",
   "completed": {
     "aiSkipped": true,
     "completedAt": "2026-11-19T04:00:00Z"
   },
-  "reopened": "/goals"
+  "reopened": "/goals",
+  "normalSchedule": {
+    "path": "/schedule",
+    "bar": 0,
+    "nav": 1
+  },
+  "normalSettings": {
+    "path": "/settings?category=ai",
+    "bar": 0,
+    "nav": 1
+  }
 }

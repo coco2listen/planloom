@@ -30,6 +30,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { Route, type SettingsCategory } from '../../../routes/settings';
+import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 import './SettingsPage.css';
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -159,6 +160,7 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
   const [mustPreview, setMustPreview] = useState(false);
   const recovery = useWriteReadBack(readLatest);
   const key = useIdempotencyKey();
+  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
   const preview = useMutation({ mutationFn: (payload: PreviewBusinessDayChangeDTO) => previewBusinessDayChange(payload) });
   const confirm = useMutation({
     mutationFn: (payload: UpdateBusinessDaySettingsDTO) =>
@@ -166,6 +168,7 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
     onSuccess: async (response) => {
       queryClient.setQueryData(businessDaySettingsQueryKey, response);
       await queryClient.invalidateQueries({ queryKey: businessDaySettingsQueryKey });
+      markWelcomeDestinationSaved();
       saved();
     },
     onError: (error) => {

@@ -218,3 +218,24 @@
   background: var(--color-welcome-disabled);
   opacity: 1;
 }
+
+.welcome-focus,
+.welcome-start,
+.welcome-task-mark,
+.welcome-task-copy p {
+  animation: welcome-state-in 200ms ease-out;
+}
+
+@keyframes welcome-state-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-focus,
+  .welcome-start,
+  .welcome-task-mark,
+  .welcome-task-copy p {
+    animation: none;
+  }
+}

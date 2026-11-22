@@ -5,7 +5,7 @@ import type { WelcomeTask } from '../types/setup';
 const times = ['00:00', '06:00', '12:00', '18:00', '24:00'];
 
 export function FocusSlot({ task, pending, start }: { task?: WelcomeTask; pending: boolean; start: () => void }) {
-  if (!task) return <section aria-label="开始规划">
+  if (!task) return <section className="welcome-start" aria-label="开始规划">
     <Button className="welcome-primary-action welcome-start-action" type="button" disabled={pending} onClick={start}>开始规划</Button>
   </section>;
 

@@ -61,8 +61,8 @@ export function WelcomePage() {
 }
 
 function WelcomeTasks({ pid }: { pid?: number }) {
-  const businessRead = useGetBusinessDaySettings();
-  const scheduleRead = useGetSchedulePage();
+  const businessRead = useGetBusinessDaySettings({ refetchOnMount: 'always' });
+  const scheduleRead = useGetSchedulePage(undefined, { refetchOnMount: 'always' });
   const integrationRead = useGetIntegrationStatus();
   const business = businessRead.data?.data.data.current;
   const template = scheduleRead.data?.data.data.template;
@@ -84,7 +84,7 @@ function WelcomeTasks({ pid }: { pid?: number }) {
   });
 
   const reads = [businessRead, scheduleRead, integrationRead];
-  if (reads.some(read => read.isPending)) return <Feedback>正在读取首次引导…</Feedback>;
+  if (reads.some(read => read.isPending || (read.isFetching && !read.isFetchedAfterMount))) return <Feedback>正在读取首次引导…</Feedback>;
 
   const tasks: WelcomeTask[] = [
     {
@@ -112,7 +112,7 @@ function WelcomeTasks({ pid }: { pid?: number }) {
   const focus = tasks.find(task => task.id !== 'ai' && task.state === 'todo');
   const failed = reads.find(read => read.isError);
   return <>
-    <FocusSlot task={focus} pending={complete.isPending} start={() => complete.mutate(!installed)} />
+    <FocusSlot key={focus?.id ?? 'start'} task={focus} pending={complete.isPending} start={() => complete.mutate(!installed)} />
     <ul className="welcome-task-list" role="list" aria-label="引导任务">
       {tasks.filter(task => task !== focus).map(task => <TaskRow key={task.id} task={task} />)}
     </ul>

@@ -50,12 +50,14 @@ export function listActivityTags(params?: ActivityTagsParams, signal?: AbortSign
   return request<ActivityTagListVO>(withQuery(activityTagsPath, params), { signal });
 }
 
-export function useGetSchedulePage(params?: SchedulePageParams, refetchInterval?: number, enabled = true) {
+export function useGetSchedulePage(
+  params?: SchedulePageParams,
+  options?: Pick<UseQueryOptions<ApiResponse<SchedulePageVO>>, 'refetchInterval' | 'refetchOnMount'>,
+) {
   return useQuery({
     queryKey: schedulePageQueryKey(params),
     queryFn: ({ signal }) => getSchedulePage(params, signal),
-    refetchInterval,
-    enabled,
+    ...options,
   });
 }
 
