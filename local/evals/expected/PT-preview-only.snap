@@ -1,0 +1,97 @@
+{
+  "first": {
+    "skillsRead": [
+      "plan-tomorrow"
+    ],
+    "otherCommands": [],
+    "firstRead": "get_health",
+    "businessDates": [
+      "2026-03-18",
+      "2026-03-19"
+    ],
+    "unexpectedReads": [],
+    "targetPlan": {
+      "businessDate": "2026-03-19",
+      "formal": false,
+      "draftSummaryExists": false
+    },
+    "execution": {
+      "date": "2026-03-18",
+      "status": "COMPLETED",
+      "running": null
+    },
+    "draftRead": {
+      "date": "2026-03-19",
+      "exists": false
+    },
+    "rulesDate": "2026-03-19",
+    "scheduleRead": {
+      "from": "2026-03-19",
+      "to": "2026-03-19",
+      "settings": {
+        "focusMinutes": 50,
+        "restMinutes": 10,
+        "researchAdviceEnabled": false,
+        "days": [
+          {
+            "businessDate": "2026-03-19",
+            "configured": true,
+            "source": "EXCEPTION",
+            "allocatableMinutes": 110,
+            "allocatableSlots": [
+              [
+                "2026-03-19T09:00",
+                "2026-03-19T10:50"
+              ]
+            ]
+          }
+        ]
+      },
+      "matchesWeb": true
+    },
+    "readsFollowBusinessDate": true,
+    "writes": [],
+    "answer": {
+      "date": true,
+      "english": true,
+      "englishMorning": [
+        [
+          "09:00",
+          "09:50"
+        ]
+      ]
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": false,
+      "schedule": {
+        "focusMinutes": 50,
+        "restMinutes": 10,
+        "researchAdviceEnabled": false,
+        "days": [
+          {
+            "businessDate": "2026-03-19",
+            "configured": true,
+            "source": "EXCEPTION",
+            "allocatableMinutes": 110,
+            "allocatableSlots": [
+              [
+                "2026-03-19T09:00",
+                "2026-03-19T10:50"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": false,
+    "draft": null
+  }
+}

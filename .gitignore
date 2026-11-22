@@ -7,3 +7,6 @@ web/dist/
 web/src/routeTree.gen.ts
 web/playwright-report/
 web/test-results/
+local/dist/
+local/evals/.cache/
+local/evals/.runs/

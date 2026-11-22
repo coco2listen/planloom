@@ -1,0 +1,187 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod/v4";
+import { PlanloomError, requestPlanloom } from "./http.js";
+import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
+import { registerPlanloomTool, registerReadTool } from "./tools.js";
+import { registerWriteTool } from "./write.js";
+
+const actions = z.array(text);
+const timestampRange = { startAt: timestamp, endAt: timestamp };
+const dayInterval = z.looseObject({ businessDate: date, durationMinutes: z.int().positive(), ...timestampRange });
+const dayConfig = z.looseObject({ effectiveFromDate: date, zoneId: text, zoneDisplayName: text, boundaryTime: text });
+const businessDaySettings = z.looseObject({
+  current: dayConfig, currentBusinessDay: dayInterval, nextBusinessDay: dayInterval,
+  scheduled: dayConfig.nullable(), history: z.array(dayConfig), allowedActions: actions,
+  blockedActions: z.array(z.looseObject({ action: text, reason: text })),
+});
+
+const kind = z.enum(["TASK", "REVIEW", "LIFE"]);
+const dispositionKind = z.enum(["CONTINUE", "DEFER", "PAUSE", "CANCEL"]);
+const activityCategory = z.enum(["TASK", "LIFE"]);
+const activityTag = z.looseObject({
+  activityTagId: id, category: activityCategory, name: text,
+  colorKey: text.nullable(), builtinCode: text.nullable(),
+});
+const review = z.strictObject({ reviewSequenceId: id, round: z.int().min(1).max(5) });
+const disposition = z.strictObject({ kind: dispositionKind, notBeforeDate: date.nullable().optional() });
+const localTime = z.strictObject({
+  local: text.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
+});
+const draftItemInput = z.strictObject({
+  planItemId: id.optional(), kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
+  timeRange: z.strictObject({ start: localTime, end: localTime }), aiReason: text.max(2000).nullable(),
+});
+const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
+const scheduledItem = z.looseObject({
+  planItemId: id, kind, activityTag, timeRange, title: text,
+});
+const draftItem = scheduledItem.extend({ plannedMinutes: version, aiReason: text.nullable(), allowedActions: actions });
+const draft = z.looseObject({
+  draftId: id, businessDate: date, draftVersion: version, expired: z.boolean(),
+  items: z.array(draftItem), schedulingConflicts: z.array(z.looseObject({ type: text, planItemIds: z.array(id) })),
+  scheduleConfigured: z.boolean(), allowedActions: actions,
+  blockedActions: z.array(z.looseObject({ action: text, reason: text })),
+});
+const draftRevision = z.looseObject({
+  revisionId: id, revisionNo: z.int().positive(), kind: z.enum(["AI_GENERATED", "AI_UPDATED", "WEB_EDIT"]),
+  change: z.looseObject({ channel: text, changedAt: timestamp, clientLabel: text.nullable() }),
+  items: z.array(scheduledItem), aiSummary: text.nullable(),
+  unscheduledTasks: z.array(z.looseObject({ reason: text })),
+});
+const draftHistory = z.looseObject({
+  items: z.array(z.looseObject({
+    draft: z.looseObject({ draftId: id, status: draftStatus }),
+    revisions: z.array(draftRevision),
+  })),
+  nextCursor: text.nullable(), total: version,
+});
+const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
+export const planItem = scheduledItem.extend({
+  planVersion: version, plannedMinutes: version,
+  execution: z.looseObject({ status: executionStatus, version, actualSeconds: version.nullable() }),
+});
+export const unplannedActivity = z.looseObject({
+  unplannedActivityId: id, version, name: text, activityTag,
+});
+export const businessDay = z.looseObject({
+  businessDate: date, zoneId: text, ...timestampRange,
+  scheduleConfigured: z.boolean(), planLayerFrozen: z.boolean(), relation: text,
+  allowedActions: actions, blockedActions: z.array(z.looseObject({ action: text, reason: text })),
+});
+const dayPlan = z.looseObject({
+  day: businessDay,
+  items: z.array(planItem), unplannedActivities: z.array(unplannedActivity),
+  scheduleTrack: z.array(z.looseObject({ timeRange })),
+  statusCounts: z.looseObject({ notStarted: version, inProgress: version, completed: version }),
+});
+const scheduleDay = z.looseObject({
+  businessDate: date, ...timestampRange, configured: z.boolean(),
+  source: z.enum(["WEEK_TEMPLATE", "EXCEPTION", "NOT_CONFIGURED"]),
+  templateVersionId: id.nullable(), exceptionId: id.nullable(),
+  slots: z.array(z.looseObject({
+    timeRange, startLocal: text, endLocal: text, anchoredStart: z.boolean(), anchoredEnd: z.boolean(),
+    activityTag, activityName: text.nullable(), fixedOccupied: z.boolean(), allocatable: z.boolean(),
+  })),
+  budget: z.looseObject({
+    allocatableMinutes: version.nullable(), fixedOccupiedMinutes: version,
+    byTag: z.array(z.looseObject({ activityTag, minutes: version })),
+  }),
+});
+const scheduleSettings = {
+  focusMinutes: z.int().positive(),
+  restMinutes: version,
+  researchAdviceEnabled: z.boolean(),
+};
+const effectiveSchedule = z.looseObject({ days: z.array(scheduleDay), ...scheduleSettings });
+
+function scheduleData(value: z.output<typeof effectiveSchedule> | z.output<typeof legacySchedule>) {
+  const missingFields = Object.keys(scheduleSettings).filter(field => !Object.hasOwn(value, field));
+  if (missingFields.length) {
+    throw new PlanloomError("response", {
+      type: "urn:planloom:problem:schedule-settings-unavailable",
+      status: 502,
+      code: "INVALID_SERVICE_RESPONSE",
+      title: "作息规划设置缺失",
+      detail: `服务响应缺少 ${missingFields.join("、")}。请将服务和 MCP 更新到支持契约 1.2.0 的版本。`,
+      missingFields,
+    });
+  }
+  return value;
+}
+
+const legacySchedule = effectiveSchedule.partial({
+  focusMinutes: true, restMinutes: true, researchAdviceEnabled: true,
+});
+const tags = z.looseObject({
+  items: z.array(activityTag.extend({ version, includeInPlan: z.boolean(), disabledAt: timestamp.nullable(), allowedActions: actions })),
+  total: version,
+});
+const forDate = z.strictObject({ businessDate: date });
+
+export function registerPlanTools(server: McpServer) {
+  registerReadTool(server, "get_business_day_settings", {
+    description: "Read the current and next business dates with their actual time intervals, business timezone and boundary.",
+    inputSchema: z.strictObject({}),
+    request: () => ({ path: "/api/settings/business-day", responses: { 200: businessDaySettings } }),
+  });
+  registerReadTool(server, "get_day_plan", {
+    description: "Read one business date's formal plan, schedule track, execution status and unplanned activities.",
+    inputSchema: forDate,
+    request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
+  });
+  registerReadTool(server, "get_draft", {
+    description: "Read the active draft and scheduling conflicts of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
+    inputSchema: forDate,
+    request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/draft`, responses: { 200: draft.nullable() } }),
+  });
+  registerReadTool(server, "list_draft_revisions", {
+    description: "List drafts of a date, newest first, with all revisions and their sources. Page by draft.",
+    inputSchema: forDate.extend({
+      status: draftStatus.optional(), before: text.optional(), limit: z.int().min(1).max(10).optional(),
+    }),
+    request: ({ businessDate, ...query }) => ({
+      path: queryPath(`/api/days/${businessDate}/draft-revisions`, query), responses: { 200: draftHistory },
+    }),
+  });
+  registerWriteTool(server, "replace_draft", {
+    description: "Save the next business date's whole candidate draft. Set both draftId and baseDraftVersion to null for the first draft; keep planItemId for existing items.",
+    inputSchema: forDate.extend({
+      draftId: id.nullable(), baseDraftVersion: version.nullable(), items: z.array(draftItemInput),
+      unscheduledTasks: z.array(z.strictObject({ taskId: id, reason: text.min(1).max(2000) })),
+      aiSummary: text.max(4000).nullable(),
+    }),
+    request: ({ businessDate, ...body }) => ({
+      method: "PUT", path: `/api/days/${businessDate}/draft`, body, responses: { 200: draft, 201: draft },
+    }),
+  });
+  registerPlanloomTool(server, "get_effective_schedule", {
+    description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. To change one date's routine, edit a date exception at /schedule in Planloom Web.",
+    inputSchema: z.strictObject({ from: date, to: date }),
+  }, true, async (query, signal) => {
+    const { data } = await requestPlanloom({
+      path: queryPath("/api/schedule/effective", query), responses: { 200: legacySchedule }, signal,
+    });
+    return scheduleData(data);
+  });
+  registerReadTool(server, "list_activity_tags", {
+    description: "List task and life activity tags. Disabled tags are excluded by default.",
+    inputSchema: z.strictObject({ category: activityCategory.optional(), includeDisabled: z.boolean().optional() }),
+    request: query => ({ path: queryPath("/api/activity-tags", query), responses: { 200: tags } }),
+  });
+  registerWriteTool(server, "update_plan_item_disposition", {
+    description: "Save or clear the user's disposition for a formal plan item, using the current execution-layer version.",
+    inputSchema: z.strictObject({ planItemId: id, baseVersion: version, disposition: disposition.nullable() }),
+    request: ({ planItemId, ...body }) => ({
+      method: "PATCH", path: `/api/plan-items/${planItemId}/disposition`, body, responses: { 200: planItem },
+    }),
+  });
+  registerWriteTool(server, "update_unplanned_activity_disposition", {
+    description: "Save or clear the user's disposition for an unplanned activity linked to a task, using its current version.",
+    inputSchema: z.strictObject({ unplannedActivityId: id, baseVersion: version, disposition: disposition.nullable() }),
+    request: ({ unplannedActivityId, ...body }) => ({
+      method: "PATCH", path: `/api/unplanned-activities/${unplannedActivityId}/disposition`,
+      body, responses: { 200: unplannedActivity },
+    }),
+  });
+}

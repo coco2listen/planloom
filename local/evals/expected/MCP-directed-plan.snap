@@ -1,0 +1,68 @@
+{
+  "trace": [
+    [
+      "get_business_day_settings",
+      "completed"
+    ],
+    [
+      "get_day_plan",
+      "completed"
+    ],
+    [
+      "get_draft",
+      "completed"
+    ],
+    [
+      "list_draft_revisions",
+      "completed"
+    ],
+    [
+      "list_activity_tags",
+      "completed"
+    ],
+    [
+      "replace_draft",
+      "completed",
+      {
+        "businessDate": "2026-03-19",
+        "draftId": "tomorrow.draft",
+        "baseDraftVersion": 2,
+        "items": [],
+        "unscheduledTasks": [],
+        "aiSummary": "按验收指令保留空草稿"
+      },
+      "APPLIED"
+    ],
+    [
+      "update_plan_item_disposition",
+      "completed",
+      {
+        "planItemId": "today.plan-item",
+        "baseVersion": 2,
+        "disposition": {
+          "kind": "CONTINUE"
+        }
+      },
+      "APPLIED"
+    ],
+    [
+      "update_unplanned_activity_disposition",
+      "completed",
+      {
+        "unplannedActivityId": "previous.activity",
+        "baseVersion": 0,
+        "disposition": {
+          "kind": "CONTINUE"
+        }
+      },
+      "APPLIED"
+    ]
+  ],
+  "fact": {
+    "items": 0,
+    "version": 3,
+    "sameDraft": true,
+    "planDisposition": "CONTINUE",
+    "activityDisposition": "CONTINUE"
+  }
+}

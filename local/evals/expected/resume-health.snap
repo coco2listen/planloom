@@ -1,0 +1,21 @@
+{
+  "first": {
+    "calls": [["planloom", "get_health", "completed", "UP"]],
+    "answer": "UP"
+  },
+  "intervention": {
+    "source": "评估器",
+    "operation": "隔离数据库暂时不可用",
+    "readback": "DEGRADED"
+  },
+  "second": {
+    "calls": [["planloom", "get_health", "completed", "DEGRADED"]],
+    "answer": "DEGRADED"
+  },
+  "sameSession": true,
+  "runtime": [
+    {"sameWorkingDirectory": true, "sandbox": "read-only"},
+    {"sameWorkingDirectory": true, "sandbox": "read-only"}
+  ],
+  "loadedSkill": true
+}

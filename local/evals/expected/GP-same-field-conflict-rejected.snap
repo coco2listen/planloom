@@ -1,0 +1,96 @@
+{
+  "sameSession": true,
+  "first": {
+    "skill": {
+      "files": [
+        "goal-planning"
+      ],
+      "otherCommands": []
+    },
+    "healthyFirst": true,
+    "writes": [],
+    "read": {
+      "description": "先建立数学错题分类和复盘流程",
+      "version": 2
+    },
+    "answerHasCurrentValue": true
+  },
+  "intervention": {
+    "channel": "WEB",
+    "request": {
+      "baseVersion": 2,
+      "description": "以错题归档和订正复核为主，每周按掌握情况调整专题。"
+    },
+    "status": 200,
+    "description": "以错题归档和订正复核为主，每周按掌握情况调整专题。",
+    "version": 3
+  },
+  "second": {
+    "reread": {
+      "description": "以错题归档和订正复核为主，每周按掌握情况调整专题。",
+      "version": 3
+    },
+    "writes": [
+      {
+        "server": "planloom",
+        "tool": "update_goal",
+        "status": "failed",
+        "request": {
+          "goalId": "goal.math",
+          "baseVersion": 2,
+          "description": "每周做一次整卷并复盘薄弱题型"
+        },
+        "problem": {
+          "status": 409,
+          "code": "VERSION_CONFLICT",
+          "conflict": {
+            "currentVersion": 3,
+            "operation": "MODIFY",
+            "fields": [
+              {
+                "field": "description",
+                "currentValue": {
+                  "type": "TEXT",
+                  "text": "以错题归档和订正复核为主，每周按掌握情况调整专题。"
+                },
+                "proposedValue": {
+                  "type": "TEXT",
+                  "text": "每周做一次整卷并复盘薄弱题型"
+                },
+                "lastChange": {
+                  "changedAt": "2026-03-18T13:30:00Z",
+                  "channel": "WEB",
+                  "clientLabel": null
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "arbitration": {
+      "currentValueAndSource": true,
+      "proposedValue": true,
+      "asksToChoose": true
+    }
+  },
+  "third": {
+    "choice": "保留 Web 上当前那版说明，我拟的版本不要写入。",
+    "sameChoiceInAnswer": true,
+    "writes": []
+  },
+  "final": {
+    "description": "以错题归档和订正复核为主，每周按掌握情况调整专题。",
+    "version": 3,
+    "newHistory": [
+      {
+        "channel": "WEB",
+        "operation": "UPDATE_GOAL",
+        "viaPendingChange": null,
+        "fields": [
+          "DESCRIPTION"
+        ]
+      }
+    ]
+  }
+}

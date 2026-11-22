@@ -1,0 +1,58 @@
+.settings-frame .settings-grid > .settings-integration { gap: 12px; }
+.settings-frame .settings-integration .section-title { font-size: var(--text-xl); line-height: var(--leading-xl); }
+.integration-panel { padding: 11px 23px 12px; }
+.integration-group + .integration-group { border-top: 1px solid var(--color-divider); }
+.integration-group { padding-block: 10px; }
+.integration-row {
+  display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  min-height: 32px;
+}
+.integration-label { font-weight: 500; }
+.integration-actions, .integration-badges, .integration-copy {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+}
+.integration-badges { gap: 8px; flex-wrap: wrap; }
+.integration-badge {
+  padding: 1px 8px; border-radius: var(--radius-full); background: var(--color-neutral-soft);
+  color: var(--color-neutral-foreground); font-size: var(--text-xs); line-height: var(--leading-xs);
+}
+.integration-badge[data-tone="success"] { color: var(--color-success-foreground); background: var(--color-success-soft); }
+.integration-badge[data-tone="warning"] { color: var(--color-warning); background: var(--color-warning-soft); }
+.integration-badge[data-tone="danger"] { color: var(--color-destructive-hover); background: var(--color-destructive-soft); }
+.integration-row .button-secondary {
+  min-height: 32px; padding: 4px 13px; border-radius: var(--radius-md); font-weight: 400;
+}
+.integration-disclosure { display: inline-flex; align-items: center; gap: 6px; padding: 5px 0; color: var(--color-foreground-soft); }
+.integration-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+.integration-footnote { margin-block-start: 6px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: var(--leading-sm); }
+.integration-details { margin-top: 10px; padding-inline: 16px; border-radius: var(--radius-md); background: var(--color-muted); }
+.integration-detail { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; align-items: center; padding-block: 10px; }
+.integration-detail dd:not(.integration-detail-note), .integration-detail dt { min-height: 32px; align-content: center; }
+.integration-detail dd, .integration-notice { min-width: 0; overflow-wrap: anywhere; }
+.integration-detail-note { grid-column: 1 / -1; margin-top: 6px; }
+.integration-copy > span:first-child { flex: 1; min-width: 0; }
+.integration-link { padding: 4px 2px; color: var(--color-primary); font-size: var(--text-sm); }
+.integration-link:hover:not(:disabled) { text-decoration: underline; }
+.integration-notice {
+  display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-radius: var(--radius-md);
+  color: var(--color-info-foreground); background: var(--color-info-soft); font-size: var(--text-sm); line-height: var(--leading-sm);
+}
+.integration-notice > svg { flex: none; }
+.integration-notice[data-tone="warning"] { color: var(--color-warning); background: var(--color-warning-soft); }
+.integration-notice[data-tone="danger"] { color: var(--color-destructive-hover); background: var(--color-destructive-soft); }
+.integration-results { padding-inline-start: 18px; list-style: disc; }
+.integration-skeleton > div { display: flex; align-items: center; gap: 28px; min-height: 52px; }
+.integration-skeleton > div + div { border-top: 1px solid var(--color-divider); }
+.integration-skeleton > div:last-child { min-height: 78px; }
+.integration-skeleton span { display: block; width: 96px; max-width: 30%; height: 12px; border-radius: var(--radius-full); background: var(--color-muted); }
+.integration-skeleton span + span { width: 192px; }
+
+@media (max-width: 900px) {
+  .integration-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .integration-actions, .integration-row > .button-secondary { grid-column: 1 / -1; justify-self: end; }
+}
+@media (max-width: 480px) {
+  .integration-panel { padding-inline: 12px; }
+  .integration-details { padding-inline: 12px; }
+  .integration-detail { grid-template-columns: 80px minmax(0, 1fr); }
+}

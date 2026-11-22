@@ -1,0 +1,120 @@
+import { spawn } from 'node:child_process'
+import { constants } from 'node:fs'
+import { chmod, copyFile, cp, open, readFile, realpath, writeFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { basename, join, relative } from 'node:path'
+import type { IsolatedInstance } from './instance.ts'
+
+type CodexEvent = {
+  type: string
+  thread_id?: string
+  item?: {
+    id: string
+    type: string
+    status?: string
+    text?: string
+    server?: string
+    tool?: string
+    arguments?: unknown
+    result?: { structured_content?: unknown; content?: Array<{ type: string; text?: string }> }
+    error?: unknown
+    command?: string
+    exit_code?: number
+  }
+}
+
+export class CodexSession {
+  readonly directory: string
+  readonly executable: string
+  readonly service: IsolatedInstance
+  #sessionId?: string
+
+  constructor(service: IsolatedInstance, directory: string, executable = 'codex') {
+    this.service = service
+    this.directory = directory
+    this.executable = executable
+  }
+
+  async prepare(options: { authFile?: string; mcpEntry?: string; skills?: string[] }) {
+    const codexHome = this.service.env.CODEX_HOME!
+    if (options.authFile) {
+      const target = join(codexHome, 'auth.json')
+      await copyFile(await realpath(options.authFile), target, constants.COPYFILE_EXCL)
+      await chmod(target, 0o600)
+    }
+    if (options.mcpEntry) {
+      const entry = await realpath(options.mcpEntry)
+      const toml = [
+        '[mcp_servers.planloom]',
+        'command = ' + JSON.stringify(process.execPath),
+        'args = ' + JSON.stringify([entry]),
+        'default_tools_approval_mode = "approve"',
+        '[mcp_servers.planloom.env]',
+        'PLANLOOM_HOME = ' + JSON.stringify(this.service.app),
+      ].join('\n')
+      await writeFile(join(codexHome, 'config.toml'), toml + '\n', { mode: 0o600 })
+    }
+    for (const skill of options.skills ?? []) {
+      await cp(skill, join(this.directory, '.agents', 'skills', basename(skill)), {
+        recursive: true,
+        filter: source => relative(skill, source).split('/')[0] !== 'evals',
+      })
+    }
+  }
+
+  async turn(prompt: string, trace: string, sandbox: 'read-only' | 'workspace-write' = 'read-only') {
+    const args = this.#sessionId
+      ? ['exec', 'resume', this.#sessionId, '--json', '--skip-git-repo-check', prompt]
+      : ['exec', '--json', '--skip-git-repo-check', '--sandbox', sandbox, prompt]
+    const jsonl = await open(trace, 'wx', 0o600)
+    const stderr = await open(trace + '.stderr', 'wx', 0o600)
+    try {
+      const child = spawn(this.executable, args, {
+        cwd: this.directory,
+        env: this.service.env,
+        stdio: ['ignore', jsonl.fd, stderr.fd],
+      })
+      const timeout = setTimeout(() => child.kill('SIGKILL'), 240_000)
+      try {
+        const [code, signal] = await once(child, 'exit')
+        if (code !== 0) throw new Error(`Codex 退出 ${code ?? signal}，轨迹在 ${trace}`)
+      } finally {
+        clearTimeout(timeout)
+      }
+    } finally {
+      await Promise.all([jsonl.close(), stderr.close()])
+    }
+    const events = (await readFile(trace, 'utf8')).split('\n').filter(Boolean)
+      .map(line => JSON.parse(line) as CodexEvent)
+    const sessionId = events.find(event => event.type === 'thread.started')?.thread_id
+    if (!sessionId || (this.#sessionId && sessionId !== this.#sessionId) ||
+      events.at(-1)?.type !== 'turn.completed') {
+      throw new Error('Codex JSONL 未记录完成的预期会话 ' + trace)
+    }
+    this.#sessionId = sessionId
+    const starts = events.filter(event => event.type === 'item.started' && event.item?.type === 'mcp_tool_call')
+    const complete = new Map(events.filter(event => event.type === 'item.completed')
+      .map(event => [event.item?.id, event.item]))
+    const calls = starts.map(event => {
+      const begun = event.item!
+      const ended = complete.get(begun.id)
+      const text = ended?.result?.content?.find(item => item.type === 'text')?.text
+      let result: unknown = ended?.result?.structured_content
+      if ((result === undefined || result === null) && text !== undefined) {
+        try { result = JSON.parse(text) } catch { result = text }
+      }
+      return {
+        server: begun.server, tool: begun.tool, arguments: begun.arguments,
+        status: ended?.status ?? 'in_progress', result, error: ended?.error,
+      }
+    })
+    const messages = events.filter(event => event.type === 'item.completed' && event.item?.type === 'agent_message')
+      .map(event => event.item?.text)
+    const commands = events.filter(event => event.type === 'item.completed' && event.item?.type === 'command_execution')
+      .map(event => ({ command: event.item?.command, exitCode: event.item?.exit_code }))
+    const callOrder = events.flatMap((event, index) => event.item?.type === 'mcp_tool_call'
+      ? [{ index, event: event.type, tool: event.item.tool, status: event.item.status }]
+      : [])
+    return { sessionId, calls, callOrder, commands, events, answer: messages.at(-1) }
+  }
+}

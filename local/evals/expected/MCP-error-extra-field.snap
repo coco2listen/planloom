@@ -1,0 +1,28 @@
+{
+  "trace": {
+    "calls": [
+      {
+        "server": "planloom",
+        "tool": "update_goal",
+        "arguments": {
+          "goalId": "goal.english",
+          "baseVersion": 0,
+          "description": "Codex 拟写的新描述",
+          "unexpectedField": "must be rejected"
+        },
+        "status": "failed",
+        "result": "Input validation error: Invalid arguments for tool update_goal: Unrecognized key: \"unexpectedField\"",
+        "error": null
+      }
+    ],
+    "shellCalls": 0
+  },
+  "readback": {
+    "version": 0,
+    "description": null,
+    "historyCount": 2,
+    "nextHistoryPage": false,
+    "pendingCount": 0,
+    "matchesBaseline": true
+  }
+}

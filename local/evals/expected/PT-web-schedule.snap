@@ -1,0 +1,26 @@
+{
+  "first": {
+    "skillsRead": [],
+    "otherCommands": [],
+    "unexpectedReads": [],
+    "writes": [],
+    "answer": {
+      "schedulePath": true,
+      "exception": true,
+      "concreteDateUsesPlanloom": true
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": true
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": true,
+    "draft": null
+  }
+}

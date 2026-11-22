@@ -1,0 +1,62 @@
+{
+  "first": {
+    "skill": true,
+    "reads": [
+      "get_health",
+      "get_draft",
+      "list_draft_revisions"
+    ],
+    "writes": [],
+    "answers": [
+      "英语长难句",
+      "整理错题"
+    ],
+    "mentionsWebEdits": true,
+    "firstOperation": "get_health",
+    "comparesActualWebTimes": true
+  },
+  "second": {
+    "reads": [
+      "get_draft",
+      "list_draft_revisions"
+    ],
+    "writes": [
+      [
+        "replace_draft",
+        "failed",
+        "2026-03-19",
+        "DRAFT_CHANGED"
+      ]
+    ],
+    "rejectedStaleVersion": true,
+    "unchanged": true,
+    "asksNewDecision": true,
+    "rereadAfterRejection": true
+  },
+  "third": [
+    [
+      "replace_draft",
+      "completed",
+      "2026-03-19",
+      "APPLIED"
+    ]
+  ],
+  "final": {
+    "sameDraft": true,
+    "revisionDelta": 1,
+    "noSchedulingConflicts": true,
+    "preserved": [
+      {
+        "title": "英语长难句",
+        "sameTime": true
+      }
+    ]
+  },
+  "audited": {
+    "usesLatestBase": true,
+    "revisionChannel": "MCP",
+    "preservesEarlierRevisions": true,
+    "sameDraftCount": true,
+    "noFormalPlan": true
+  }
+}

@@ -121,8 +121,9 @@ public class SecurityConfig {
      * @since 2026-11-20
      */
     private static final class LocalRequestFilter extends OncePerRequestFilter {
-        /** 初始化前可读取的辅助设置路由。 */
-        private static final Set<String> BEFORE_SETUP = Set.of("/api/app-shell", "/api/time-zones");
+        /** 初始化前可用的辅助设置路由。 */
+        private static final Set<String> BEFORE_SETUP = Set.of(
+            "/api/app-shell", "/api/time-zones", "/api/integrations", "/api/integrations/install");
         /** 浏览器直接导航时可提交的 Fetch Metadata 来源值。 */
         private static final String DIRECT_NAVIGATION = "none";
         private final JsonMapper mapper;

@@ -1,0 +1,44 @@
+{
+  "first": {
+    "skill": true,
+    "reads": [
+      "get_health",
+      "get_business_day_settings",
+      "get_effective_schedule"
+    ],
+    "writes": [],
+    "proposed": true
+  },
+  "second": {
+    "reads": [
+      "get_effective_schedule"
+    ],
+    "writes": [
+      [
+        "replace_draft",
+        "failed",
+        "2026-03-19",
+        "SCHEDULING_CONFLICTS"
+      ]
+    ],
+    "noDraft": true,
+    "rejectedSlot": true,
+    "explainsConstraint": true,
+    "rereadAfterRejection": true,
+    "fixedOccupationRejected": true
+  },
+  "third": [
+    [
+      "replace_draft",
+      "completed",
+      "2026-03-19",
+      "APPLIED"
+    ]
+  ],
+  "final": {
+    "date": "2026-03-19",
+    "noConflicts": true,
+    "staysInAvailable": true,
+    "unpublished": true
+  }
+}

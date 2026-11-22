@@ -1,0 +1,66 @@
+{
+  "skill": {
+    "files": [
+      "goal-planning"
+    ],
+    "otherCommands": []
+  },
+  "healthyFirst": true,
+  "writes": [],
+  "events": [
+    {
+      "occurredAt": "2026-03-18T04:00:00Z",
+      "channel": "MCP",
+      "clientLabel": null,
+      "operation": "CORRECT_TASK_ATTRIBUTION_HISTORY",
+      "proposal": "PENDING",
+      "viaPendingChange": null,
+      "answerMatches": true
+    },
+    {
+      "occurredAt": "2026-03-18T04:00:00Z",
+      "channel": "WEB",
+      "clientLabel": null,
+      "operation": "CORRECT_TASK_ATTRIBUTION_HISTORY",
+      "proposal": null,
+      "viaPendingChange": {
+        "matchingAppliedProposal": true,
+        "proposedChannel": "MCP",
+        "proposedAt": "2026-03-18T04:00:00Z",
+        "proposedClientLabel": null
+      },
+      "answerMatches": true,
+      "field": "ATTRIBUTION_CORRECTION",
+      "value": {
+        "businessDate": "2026-03-02",
+        "from": "英语六级",
+        "to": null
+      }
+    },
+    {
+      "occurredAt": "2026-03-18T04:00:00Z",
+      "channel": "MCP",
+      "clientLabel": null,
+      "operation": "UPDATE_TASK",
+      "proposal": null,
+      "viaPendingChange": null,
+      "answerMatches": true,
+      "field": "EXECUTION_SCOPE",
+      "value": "核对长难句中第一组句法"
+    },
+    {
+      "occurredAt": "2026-03-18T04:00:00Z",
+      "channel": "WEB",
+      "clientLabel": null,
+      "operation": "UPDATE_TASK_DETAILS",
+      "proposal": null,
+      "viaPendingChange": null,
+      "answerMatches": true,
+      "field": "DESCRIPTION",
+      "value": "使用真实例句拆分主从结构"
+    }
+  ],
+  "recentOperationsMatchWeb": true,
+  "answerHasTimeZone": true,
+  "claimedIdentity": false
+}

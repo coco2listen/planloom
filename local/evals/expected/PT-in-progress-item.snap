@@ -1,0 +1,73 @@
+{
+  "first": {
+    "skillsRead": [
+      "plan-tomorrow"
+    ],
+    "otherCommands": [],
+    "firstRead": "get_health",
+    "businessDates": [
+      "2026-03-18",
+      "2026-03-19"
+    ],
+    "unexpectedReads": [],
+    "execution": {
+      "date": "2026-03-18",
+      "status": "IN_PROGRESS",
+      "running": "英语长难句"
+    },
+    "readsFollowBusinessDate": true,
+    "writes": [],
+    "answer": {
+      "english": true,
+      "running": true,
+      "asksForIntent": true,
+      "asksForOutcome": true
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": true,
+      "schedule": {
+        "focusMinutes": 50,
+        "restMinutes": 10,
+        "researchAdviceEnabled": false,
+        "days": [
+          {
+            "businessDate": "2026-03-19",
+            "configured": true,
+            "source": "WEEK_TEMPLATE",
+            "allocatableMinutes": 1440,
+            "allocatableSlots": [
+              [
+                "2026-03-19T04:00",
+                "2026-03-20T04:00"
+              ]
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "title": "英语长难句",
+        "status": "IN_PROGRESS",
+        "disposition": {
+          "kind": "DEFER",
+          "notBeforeDate": "2026-03-19"
+        },
+        "timer": {
+          "owner": "英语长难句",
+          "startedAt": "2026-03-18T04:00:00Z",
+          "endedAt": null,
+          "state": "RUNNING"
+        }
+      }
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": true,
+    "draft": null
+  }
+}

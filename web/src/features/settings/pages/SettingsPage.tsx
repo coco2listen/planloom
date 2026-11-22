@@ -8,6 +8,7 @@ import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
 } from '../api/settings';
 import { useGetHealth } from '../api/health';
+import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
 import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
 import type {
   BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
@@ -60,11 +61,12 @@ export function SettingsPage() {
           {title}{key === category && <ChevronRight size={14} aria-hidden="true" />}
         </Link>)}
       </nav>
-      <section ref={content} tabIndex={-1} aria-label={categories[category]} className="stack">
+      <section ref={content} tabIndex={-1} aria-label={categories[category]}
+        className={category === 'ai' ? 'stack settings-integration' : 'stack'}>
         {category === 'business-day' && <BusinessDayPanel canChange={canChange} degraded={degraded} />}
         {category === 'data-snapshot' && <PlanningSpacePanel />}
         {category === 'local-service' && <h2 className="section-title">本地服务</h2>}
-        {category === 'ai' && <h2 className="section-title">AI 集成</h2>}
+        {category === 'ai' && <IntegrationPanel />}
       </section>
     </div>
   </main>;

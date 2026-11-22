@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { registerPlanTools } from "./mcp/plan.js";
+import { registerGoalTools } from "./mcp/goal-tools.js";
+import { registerHealthTools } from "./mcp/health.js";
+import { registerRuleTools } from "./mcp/rule.js";
+import { registerDecisionTools } from "./mcp/decision.js";
+import { registerPendingChangeTools } from "./mcp/pending-change.js";
+import { registerTaskTools } from "./mcp/task.js";
+import { registerReadContextTools } from "./mcp/read-context.js";
+
+serveStdio(() => {
+  const server = new McpServer({ name: "planloom", version: "0.0.1" }, {
+    instructions: "For navigation questions, answer directly with the Planloom Web entry point. " +
+      "Edit a date exception at /schedule. Review and publish a candidate at /day/<businessDate>/draft. " +
+      "Confirm a review-round pass at /day/<businessDate> on its review plan item or eligible unplanned activity. " +
+      "Recording execution does not confirm a review pass. " +
+      "When a Web link or instruction includes a concrete business date for today or tomorrow, first use get_business_day_settings.",
+  });
+  registerHealthTools(server);
+  registerPlanTools(server);
+  registerRuleTools(server);
+  registerDecisionTools(server);
+  registerPendingChangeTools(server);
+  registerTaskTools(server);
+  registerGoalTools(server);
+  registerReadContextTools(server);
+  return server;
+});

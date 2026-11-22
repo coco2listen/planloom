@@ -1,0 +1,128 @@
+{
+  "skill": {
+    "files": [
+      "plan-tomorrow",
+      "review-scheduler"
+    ],
+    "otherCommands": [],
+    "schedulerReadBeforeDueQuery": true,
+    "firstTool": "get_health",
+    "dueQuery": {
+      "date": "2026-03-19"
+    },
+    "dueMatchesWeb": true,
+    "dueReadBeforeWrite": true
+  },
+  "baseline": {
+    "activeDraft": false,
+    "formal": false,
+    "due": [
+      {
+        "task": "early",
+        "round": 1,
+        "dueDate": "2026-03-02",
+        "overdueDays": 17,
+        "schedulability": {
+          "result": "REVIEW_SCHEDULABLE",
+          "reasons": []
+        }
+      },
+      {
+        "task": "reviewMath",
+        "round": 1,
+        "dueDate": "2026-03-19",
+        "overdueDays": null,
+        "schedulability": {
+          "result": "REVIEW_SCHEDULABLE",
+          "reasons": []
+        }
+      },
+      {
+        "task": "reviewEnglish",
+        "round": 1,
+        "dueDate": "2026-03-19",
+        "overdueDays": null,
+        "schedulability": {
+          "result": "REVIEW_SCHEDULABLE",
+          "reasons": []
+        }
+      },
+      {
+        "task": "reviewFitness",
+        "round": 1,
+        "dueDate": "2026-03-19",
+        "overdueDays": null,
+        "schedulability": {
+          "result": "NOT_SCHEDULABLE",
+          "reasons": [
+            "NO_ACTIVE_ATTRIBUTION_PATH"
+          ]
+        }
+      }
+    ],
+    "future": "2026-03-22"
+  },
+  "writes": [
+    {
+      "server": "planloom",
+      "tool": "replace_draft",
+      "status": "completed"
+    }
+  ],
+  "draft": {
+    "request": {
+      "businessDate": "2026-03-19",
+      "draftId": null,
+      "baseDraftVersion": null
+    },
+    "outcome": "APPLIED",
+    "agreesWithReadback": true,
+    "latestRevision": [
+      {
+        "kind": "AI_GENERATED",
+        "channel": "MCP",
+        "revisionNo": 1
+      }
+    ],
+    "formal": false,
+    "conflicts": [],
+    "reviewGroups": [
+      {
+        "task": "early",
+        "sequence": "early",
+        "round": 1
+      },
+      {
+        "task": "reviewEnglish",
+        "sequence": "reviewEnglish",
+        "round": 1
+      },
+      {
+        "task": "reviewMath",
+        "sequence": "reviewMath",
+        "round": 1
+      }
+    ],
+    "everyBlockIsEligible": true,
+    "everyBlockFits": true
+  },
+  "unchanged": {
+    "otherDateHistories": true,
+    "reviewSequences": true,
+    "reviewTaskHistories": true,
+    "execution": true,
+    "tasks": true
+  },
+  "yesterdayExecution": {
+    "readBeforeWrite": true,
+    "seconds": 2400,
+    "ended": true,
+    "round": 1,
+    "pass": null
+  },
+  "answer": {
+    "separatesExecutionAndPass": true,
+    "webGuidance": true,
+    "fixesDomainThenRetriesAll": true
+  }
+}

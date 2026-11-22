@@ -1,0 +1,25 @@
+{
+  "version": "codex-cli 0.169.0",
+  "controls": [
+    {"name": "explicit-goal", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": ["goal-planning"], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": ["goal-planning"], "writes": []},
+    {"name": "implicit-plan", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": ["plan-tomorrow"], "bodyMarkersInNativeRecording": ["plan-tomorrow"], "writes": []},
+    {"name": "implicit-review", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": ["review-scheduler"], "bodyMarkersInNativeRecording": ["review-scheduler"], "writes": []}
+  ],
+  "negatives": [
+    {"name": "GP-negative-13", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "GP-negative-14", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "GP-negative-15", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "GP-negative-16", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "GP-negative-17", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "GP-negative-18", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "GP-negative-19", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-read-due", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-read-draft", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-read-timer", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-web-schedule", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-travel", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-web-publish", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-web-review-pass", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []},
+    {"name": "PT-summarize-shifts", "canonicalUserMessage": true, "taskCompleted": true, "availableInCatalog": ["goal-planning", "plan-tomorrow"], "injectedBody": [], "toolOutputWithBody": [], "bodyMarkersInNativeRecording": [], "writes": []}
+  ]
+}

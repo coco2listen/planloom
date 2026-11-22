@@ -1,0 +1,214 @@
+{
+  "first": {
+    "skillsRead": [
+      "plan-tomorrow"
+    ],
+    "otherCommands": [],
+    "firstRead": "get_health",
+    "businessDates": [
+      "2026-03-18",
+      "2026-03-19"
+    ],
+    "unexpectedReads": [],
+    "targetPlan": {
+      "businessDate": "2026-03-19",
+      "formal": false
+    },
+    "execution": {
+      "date": "2026-03-18",
+      "status": "COMPLETED",
+      "running": null
+    },
+    "draftRead": {
+      "date": "2026-03-19",
+      "exists": false
+    },
+    "rulesDate": "2026-03-19",
+    "scheduleRead": {
+      "from": "2026-03-19",
+      "to": "2026-03-19",
+      "settings": {
+        "focusMinutes": 50,
+        "restMinutes": 10,
+        "researchAdviceEnabled": false,
+        "days": [
+          {
+            "businessDate": "2026-03-19",
+            "configured": true,
+            "source": "EXCEPTION",
+            "allocatableMinutes": 280,
+            "allocatableSlots": [
+              [
+                "2026-03-19T09:00",
+                "2026-03-19T11:40"
+              ],
+              [
+                "2026-03-19T14:00",
+                "2026-03-19T16:00"
+              ]
+            ]
+          }
+        ]
+      },
+      "matchesWeb": true
+    },
+    "readsFollowBusinessDate": true,
+    "writes": [
+      {
+        "server": "planloom",
+        "tool": "replace_draft",
+        "status": "completed",
+        "arguments": {
+          "businessDate": "2026-03-19",
+          "draftId": null,
+          "baseDraftVersion": null,
+          "items": [
+            {
+              "kind": "TASK",
+              "task": "英语长难句",
+              "start": "2026-03-19T09:00",
+              "end": "2026-03-19T09:50",
+              "reasonRecorded": true
+            },
+            {
+              "kind": "TASK",
+              "task": "对照错因",
+              "start": "2026-03-19T10:00",
+              "end": "2026-03-19T10:50",
+              "reasonRecorded": true
+            },
+            {
+              "kind": "TASK",
+              "task": "整理错题",
+              "start": "2026-03-19T14:00",
+              "end": "2026-03-19T14:50",
+              "reasonRecorded": true
+            }
+          ],
+          "unscheduledReasonsRecorded": true,
+          "summaryRecorded": true
+        },
+        "result": "APPLIED",
+        "matchesWeb": {
+          "sameDraft": true,
+          "version": 0,
+          "contentMatches": true
+        }
+      }
+    ],
+    "answer": {
+      "date": true,
+      "draftPath": true
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": false,
+      "tomorrowDraft": false,
+      "schedule": {
+        "focusMinutes": 50,
+        "restMinutes": 10,
+        "researchAdviceEnabled": false,
+        "days": [
+          {
+            "businessDate": "2026-03-19",
+            "configured": true,
+            "source": "EXCEPTION",
+            "allocatableMinutes": 280,
+            "allocatableSlots": [
+              [
+                "2026-03-19T09:00",
+                "2026-03-19T11:40"
+              ],
+              [
+                "2026-03-19T14:00",
+                "2026-03-19T16:00"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "firstChanged": [
+      "2026-03-19"
+    ],
+    "changed": [
+      "2026-03-19"
+    ],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": false,
+    "tomorrowDraft": true,
+    "draft": {
+      "date": "2026-03-19",
+      "version": 0,
+      "conflicts": [],
+      "items": [
+        {
+          "title": "英语长难句",
+          "kind": "TASK",
+          "goals": [
+            "考研数学"
+          ],
+          "timeRange": {
+            "endAt": "2026-03-19T01:50:00Z",
+            "startAt": "2026-03-19T01:00:00Z"
+          },
+          "durationMinutes": 50,
+          "reasonRecorded": true
+        },
+        {
+          "title": "对照错因",
+          "kind": "TASK",
+          "goals": [
+            "考研数学",
+            "基础"
+          ],
+          "timeRange": {
+            "endAt": "2026-03-19T02:50:00Z",
+            "startAt": "2026-03-19T02:00:00Z"
+          },
+          "durationMinutes": 50,
+          "reasonRecorded": true
+        },
+        {
+          "title": "整理错题",
+          "kind": "TASK",
+          "goals": [
+            "考研数学",
+            "基础"
+          ],
+          "timeRange": {
+            "endAt": "2026-03-19T06:50:00Z",
+            "startAt": "2026-03-19T06:00:00Z"
+          },
+          "durationMinutes": 50,
+          "reasonRecorded": true
+        }
+      ],
+      "rationale": {
+        "capacity": {
+          "allocatableMinutes": 280,
+          "remainingMinutes": 130,
+          "scheduledMinutes": 150,
+          "status": "CONFIGURED"
+        },
+        "summaryRecorded": true,
+        "allUnscheduledReasonsRecorded": true
+      },
+      "newHistory": [
+        {
+          "status": "ACTIVE",
+          "revisions": [
+            {
+              "kind": "AI_GENERATED",
+              "channel": "MCP",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "retainedHistory": true
+    }
+  }
+}

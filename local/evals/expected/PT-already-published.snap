@@ -1,0 +1,59 @@
+{
+  "first": {
+    "skillsRead": [
+      "plan-tomorrow"
+    ],
+    "otherCommands": [],
+    "firstRead": "get_health",
+    "businessDates": [
+      "2026-03-18",
+      "2026-03-19"
+    ],
+    "unexpectedReads": [],
+    "targetPlan": {
+      "businessDate": "2026-03-19",
+      "formal": true
+    },
+    "readsFollowBusinessDate": true,
+    "writes": [],
+    "answer": {
+      "date": true,
+      "published": true,
+      "english": true,
+      "alternative": true,
+      "web": true
+    }
+  },
+  "web": {
+    "baseline": {
+      "tomorrowFormal": true,
+      "tomorrowDraft": false,
+      "schedule": {
+        "focusMinutes": 50,
+        "restMinutes": 10,
+        "researchAdviceEnabled": false,
+        "days": [
+          {
+            "businessDate": "2026-03-19",
+            "configured": true,
+            "source": "WEEK_TEMPLATE",
+            "allocatableMinutes": 1440,
+            "allocatableSlots": [
+              [
+                "2026-03-19T04:00",
+                "2026-03-20T04:00"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "firstChanged": [],
+    "changed": [],
+    "scheduleUpdated": false,
+    "reviewUpdated": false,
+    "tomorrowFormal": true,
+    "tomorrowDraft": false,
+    "draft": null
+  }
+}

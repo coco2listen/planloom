@@ -1,0 +1,16 @@
+{
+  "skill": true,
+  "reads": [
+    "get_health",
+    "get_goal_detail"
+  ],
+  "writes": [],
+  "statusUnchanged": true,
+  "webDirections": {
+    "web": true,
+    "task": true,
+    "evidence": true,
+    "milestone": true,
+    "goal": true
+  }
+}

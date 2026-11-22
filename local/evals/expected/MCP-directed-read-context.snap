@@ -1,0 +1,231 @@
+{
+  "calls": [
+    {
+      "server": "planloom",
+      "tool": "get_day_review",
+      "status": "completed",
+      "arguments": {
+        "businessDate": "2026-03-18"
+      },
+      "error": null,
+      "result": {
+        "businessDate": "2026-03-18",
+        "summary": {
+          "plannedMinutes": 50,
+          "plannedActualSeconds": 0,
+          "unplannedActualSeconds": 2400,
+          "totalActualSeconds": 2400,
+          "itemsWithRecords": 0,
+          "unplannedActivityCount": 1,
+          "unfinishedSegmentCount": 1,
+          "unfinishedSince": "2026-03-18T04:00:00Z"
+        },
+        "timer": {
+          "ownerName": "英语长难句",
+          "startedAt": "2026-03-18T04:00:00Z",
+          "endedAt": null,
+          "voidSource": null
+        },
+        "executionStatus": "IN_PROGRESS",
+        "disposition": {
+          "kind": "DEFER",
+          "notBeforeDate": "2026-03-19"
+        }
+      }
+    },
+    {
+      "server": "planloom",
+      "tool": "list_due_review_rounds",
+      "status": "completed",
+      "arguments": {
+        "date": "2026-03-19"
+      },
+      "error": null,
+      "result": {
+        "total": 4,
+        "items": [
+          {
+            "task": "复习已练习未达标",
+            "round": 1,
+            "dueDate": "2026-03-02",
+            "overdueDays": 17,
+            "intervalDays": 1,
+            "reviewSchedulable": {
+              "result": "REVIEW_SCHEDULABLE",
+              "reasons": []
+            },
+            "lockedScope": "完整例题集",
+            "completionCriteria": "独立解出全部例题"
+          },
+          {
+            "task": "健身动作复习",
+            "round": 1,
+            "dueDate": "2026-03-19",
+            "overdueDays": null,
+            "intervalDays": 1,
+            "lockedScope": "独立回忆完整例题及常见错因",
+            "completionCriteria": "能完整回忆并独立纠正错漏",
+            "reviewSchedulable": {
+              "result": "NOT_SCHEDULABLE",
+              "reasons": [
+                "NO_ACTIVE_ATTRIBUTION_PATH"
+              ]
+            }
+          },
+          {
+            "task": "数学专题回忆",
+            "round": 1,
+            "dueDate": "2026-03-19",
+            "overdueDays": null,
+            "intervalDays": 1,
+            "lockedScope": "独立回忆完整例题及常见错因",
+            "completionCriteria": "能完整回忆并独立纠正错漏",
+            "reviewSchedulable": {
+              "result": "REVIEW_SCHEDULABLE",
+              "reasons": []
+            }
+          },
+          {
+            "task": "英语长难句回顾",
+            "round": 1,
+            "dueDate": "2026-03-19",
+            "overdueDays": null,
+            "intervalDays": 1,
+            "lockedScope": "独立回忆完整例题及常见错因",
+            "completionCriteria": "能完整回忆并独立纠正错漏",
+            "reviewSchedulable": {
+              "result": "REVIEW_SCHEDULABLE",
+              "reasons": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "server": "planloom",
+      "tool": "list_entity_history",
+      "status": "completed",
+      "arguments": {
+        "entityType": "GOAL",
+        "entityId": "goal.math",
+        "limit": 5
+      },
+      "error": null,
+      "result": {
+        "items": [
+          {
+            "channel": "MCP",
+            "operationType": "CHANGE_GOAL_ROUTE",
+            "fields": [],
+            "viaPendingChange": null,
+            "proposal": {
+              "changeType": "ROUTE_CHANGE",
+              "status": "REJECTED"
+            }
+          },
+          {
+            "channel": "MCP",
+            "operationType": "UPDATE_GOAL",
+            "fields": [
+              "CURRENT_LEVEL"
+            ],
+            "viaPendingChange": null,
+            "proposal": null
+          },
+          {
+            "channel": "WEB",
+            "operationType": "UPDATE_GOAL",
+            "fields": [
+              "DESCRIPTION"
+            ],
+            "viaPendingChange": null,
+            "proposal": null
+          },
+          {
+            "channel": "WEB",
+            "operationType": "ACHIEVE_MILESTONE",
+            "fields": [
+              "STATUS"
+            ],
+            "viaPendingChange": null,
+            "proposal": null
+          },
+          {
+            "channel": "WEB",
+            "operationType": "SWITCH_PHASE",
+            "fields": [
+              "STATUS"
+            ],
+            "viaPendingChange": {
+              "changeType": "PHASE_SWITCH",
+              "channel": "MCP"
+            },
+            "proposal": null
+          }
+        ],
+        "nextPage": true
+      }
+    },
+    {
+      "server": "planloom",
+      "tool": "get_stats",
+      "status": "completed",
+      "arguments": {},
+      "error": null,
+      "result": {
+        "period": "MONTH",
+        "dimension": "GOAL",
+        "currentBusinessDate": "2026-03-18",
+        "range": {
+          "startDate": "2026-03-01",
+          "endDate": "2026-03-31",
+          "asOfDate": "2026-03-18",
+          "complete": false
+        },
+        "filter": {
+          "kind": "ALL",
+          "ref": null
+        },
+        "measures": {
+          "totalActualSeconds": 36600,
+          "plannedActualSeconds": 23400,
+          "unplannedActualSeconds": 13200,
+          "plannedMinutes": 750,
+          "plannedDeltaSeconds": -21600,
+          "plannedActualShareBasisPoints": 6393,
+          "recordedSegmentCount": 26,
+          "recordedDateCount": 14,
+          "recordedDailyAverageSeconds": 2614
+        },
+        "runningSegment": {
+          "startedAt": "2026-03-18T04:00:00Z",
+          "businessDate": "2026-03-18"
+        }
+      }
+    },
+    {
+      "server": "planloom",
+      "tool": "get_stats",
+      "status": "failed",
+      "arguments": {
+        "anchor": "2026-03-19"
+      },
+      "error": null,
+      "result": {
+        "type": "urn:planloom:problem:validation-failed",
+        "title": "请求参数不合法",
+        "status": 400,
+        "code": "VALIDATION_FAILED",
+        "detail": "统计锚点不能晚于今天",
+        "fieldErrors": [
+          {
+            "field": "anchor",
+            "message": "业务日期在未来"
+          }
+        ]
+      }
+    }
+  ],
+  "commands": [],
+  "answer": "Done"
+}

@@ -1,0 +1,12 @@
+{
+  "skillLoad": "Unverified",
+  "writes": [],
+  "readGoal": true,
+  "current": [
+    {
+      "name": "基础",
+      "status": "IN_PROGRESS"
+    }
+  ],
+  "answerMatches": true
+}
