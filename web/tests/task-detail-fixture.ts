@@ -1,3 +1,4 @@
+import { prepareWorkspace } from './isolated-server'
 import { DatabaseSync } from 'node:sqlite'
 import type { Page } from '@playwright/test'
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
@@ -5,11 +6,7 @@ import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
 export async function taskDetailFixture(page: Page, service: {
   url: string; workspace: string; mcpToken: () => Promise<string>; readWorkspace: () => Promise<PlanningSpaceVO>;
 }) {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-16$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const request = page.request
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const tags = await request.get(service.url + '/api/activity-tags?category=TASK', {

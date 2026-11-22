@@ -3,12 +3,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
-import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
-import { test } from './isolated-server'
+import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
+import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
 import { taskDetailFixture } from './task-detail-fixture'
 import type { AppliedAttributionCorrection, AttributionCorrectionPreview, TaskAttributionProposal } from '../src/features/task/types/attribution-correction'
 import type { TaskDetail } from '../src/features/task/types/task'
+
+test.use({ initialClock: '2026-11-14T00:00:00Z' })
 
 const date = '2026-11-19'
 const range = (day: string, from: string, to: string) => ({
@@ -20,11 +22,7 @@ async function session(page: Page, service: {
 }, planDate = date) {
   const previous = new Date(Date.parse(planDate) - 86_400_000).toISOString().slice(0, 10)
   await service.setClock(previous + 'T13:30:00Z')
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL('**/day/' + previous)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (!csrf) throw new Error('浏览器未取得 CSRF Cookie')
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
@@ -52,8 +50,7 @@ async function session(page: Page, service: {
     }))
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
       effectiveFromDate: planDate, slots }
-    const preview = await read<WeekTemplatePreviewVO>('POST', '/schedule/week-template/preview', template)
-    await read('PUT', '/schedule/week-template', { ...template, previewBasis: preview.previewBasis })
+    await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
     const draft = await read<DraftVO>('PUT', '/days/' + planDate + '/draft', {
       draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
       items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(planDate, '09:00', '10:00') }],

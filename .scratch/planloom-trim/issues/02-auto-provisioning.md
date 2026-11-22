@@ -4,12 +4,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 新 Flyway 迁移删除 `planning_space.name`；`setup_completed_at` 保留为幂等标记
-- [ ] 删除 `/api/setup*` 五个 operation、`planloom-setup.json`、409 `NOT_INITIALIZED`、`HealthVO.initialized`；`RoutingDataSource` 只删初始化分支，读写分池保留且 `PersistenceRoutingTest` 通过
-- [ ] 启动前置状态测试（临时 `PLANLOOM_HOME`）快照：空目录自动建库、已有当前版本直接使用、中断后再次启动补齐；替代 `SetupContractTest`
-- [ ] Web 删除 `/setup` 页与未初始化整页、连接状态的「尚未初始化」分支，`/setup` 重定向 `/settings`；设置页不再显示名称
-- [ ] `plan-tomorrow`、`goal-planning` Skill 与本地 MCP 健康类型去掉 `initialized` / `/setup` 分支
-- [ ] `docs/contracts/openapi.yaml` 同步删改
-- [ ] 后端、Vitest、受影响的 Playwright 用例通过
+- [x] 新 Flyway 迁移删除 `planning_space.name`；`setup_completed_at` 保留为幂等标记
+- [x] 删除 `/api/setup*` 五个 operation、`planloom-setup.json`、409 `NOT_INITIALIZED`、`HealthVO.initialized`；`RoutingDataSource` 只删初始化分支，读写分池保留且 `PersistenceRoutingTest` 通过
+- [x] 启动前置状态测试（临时 `PLANLOOM_HOME`）快照：空目录自动建库、已有当前版本直接使用、中断后再次启动补齐；替代 `SetupContractTest`
+- [x] Web 删除 `/setup` 页与未初始化整页、连接状态的「尚未初始化」分支，`/setup` 重定向 `/settings`；设置页不再显示名称
+- [x] `plan-tomorrow`、`goal-planning` Skill 与本地 MCP 健康类型去掉 `initialized` / `/setup` 分支
+- [x] `docs/contracts/openapi.yaml` 同步删改
+- [x] 后端、Vitest、受影响的 Playwright 用例通过
+
+
+## Comments
+
+- 后端已通过临时规划空间的启动快照，覆盖空目录自动建库、应用配置写回、当前库重启复用及已完成 Flyway 但尚未写入初始配置的续建。健康响应字段为 `pid`、`service` 与 `status`。读写分池与写锁竞争恢复由 `PersistenceRoutingTest` 覆盖。
+- 旧版中断时若只留下旧初始化文件且没有可识别的 SQLite 结构，按非空外部目录降级，原文件保留，可在设置另选新位置。
+- Web 旧书签进入设置；健康检查的三字段快照与 MCP 适配器测试同步，两个 Skill 只在服务正常时进入业务操作。

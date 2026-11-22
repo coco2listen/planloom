@@ -1,12 +1,8 @@
 import { expect } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
 test('目标详情提示影响，保留冲突草稿并阻止重复保存', async ({ page, request, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
   const create = await request.post(service.url + '/api/goals', {
     headers: { ...bearer, 'Idempotency-Key': 'create' }, data: { name: '练习演讲',

@@ -3,17 +3,14 @@
     "before": [
       "planloom",
       "UP",
-      false,
       true
     ],
     "after": [
       "planloom",
       "UP",
-      true,
       true
     ],
     "space": [
-      "S2 联验规划空间",
       true,
       true,
       true

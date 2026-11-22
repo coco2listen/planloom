@@ -1,12 +1,12 @@
 {
-  "operations": 167,
+  "operations": 166,
   "checks": {
-    "invalidBearer": 167,
-    "wrongHost": 167,
-    "foreignOrigin": 166,
-    "crossSite": 166,
-    "csrf": 120,
-    "channel": 334
+    "invalidBearer": 166,
+    "wrongHost": 166,
+    "foreignOrigin": 165,
+    "crossSite": 165,
+    "csrf": 119,
+    "channel": 332
   },
   "mismatches": [],
   "formalRoutes": [
@@ -99,7 +99,6 @@
   "degraded": {
     "status": "DEGRADED",
     "fields": [
-      "initialized",
       "pid",
       "service",
       "status"

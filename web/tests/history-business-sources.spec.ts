@@ -6,6 +6,8 @@ import { variantEvidence } from './visual-evidence'
 import type { HistoryEntry, HistoryPage } from '../src/features/audit/types/history'
 
 const passOperations = ['CONFIRM_REVIEW_PASS', 'UNDO_REVIEW_PASS']
+test.use({ initialClock: '2026-11-15T06:00:00Z' })
+
 const snapshot = (value: unknown) => JSON.stringify(value, (key, value) =>
   (key === 'id' || key === 'operationId' || key === 'pendingChangeId') && typeof value === 'string' && /^\d+$/.test(value)
     ? '<id>' : value, 2) + '\n'
@@ -16,7 +18,6 @@ function passView(entry: HistoryEntry) {
 }
 
 test('任务、复习序列和历史归属目标从真实事实读取操作和渠道', async ({ page, service }) => {
-  await service.setClock('2026-11-15T06:00:00Z')
   const { data, createGoal, createTask, mcp } = await goalTestSession(page, service, '2026-11-15')
   const fromGoalId = (await createGoal({ name: '原归属' })).goal.goal.goalId
   const toGoalId = (await createGoal({ name: '更正归属' })).goal.goal.goalId
@@ -77,6 +78,7 @@ test('任务、复习序列和历史归属目标从真实事实读取操作和�
 })
 
 test('作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据', async ({ page, service }, info) => {
+  await service.setClock('2026-11-19T04:00:00Z')
   const { data, request, createGoal, createTask, mcp } = await goalTestSession(page, service)
   const target = (await createGoal({ name: 'Java 后端', phases: [
     { clientRef: 'prior', name: '应清理阶段', description: '阶段私有字段', exitConditions: [{ content: '退出条件私有字段' }] },
@@ -106,11 +108,9 @@ test('作息例外重建后可查各自历史，永久删除的阶段和里程�
     .filter(text => JSON.stringify([history, task]).includes(text))
   const study = (await data('GET', '/activity-tags')).items.find((row: { builtinCode: string }) => row.builtinCode === 'STUDY').activityTagId
   const day = '2026-11-20'
-  const slot = { start: '04:00', end: '04:00', fixedOccupied: false, activityName: null, activityTagId: study }
-  const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
-    effectiveFromDate: day, slots: Array.from({ length: 7 }, (_, index) => ({ ...slot, weekday: index + 1 })) }
-  const templatePreview = await data('POST', '/schedule/week-template/preview', template)
-  await data('PUT', '/schedule/week-template', { ...template, previewBasis: templatePreview.previewBasis })
+  const slot = { fixedOccupied: false, activityName: null, activityTagId: study }
+  await data('PUT', '/schedule/template', { baseSlots: [{ ...slot, startTime: '04:00', endTime: '04:00' }],
+    weekdayOverrides: [], todayRemaining: 'USE_NEW' })
   const makeException = () => data('POST', '/schedule/exceptions', { businessDate: day,
     slots: [{ ...slot, start: null, end: null }] })
   const prior = await makeException()

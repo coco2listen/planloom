@@ -3,14 +3,13 @@ import type { StatsVO } from '../src/features/stats/types/stats';
 import { readData, seedStatsBoard, seedStatsFacts, setupStats } from './stats-fixture';
 import { componentEvidence } from './visual-evidence';
 import { readFile } from 'node:fs/promises';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server';
+
+test.use({ initialClock: '2026-11-15T00:00:00Z' });
 
 test('统计参数默认值、未来日期和非法筛选的 HTTP 契约', async ({ page, service }) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByRole('button', { name: '确认创建', exact: true }).click();
-  await page.waitForURL(/\/day\/2026-11-19$/);
+  await service.setClock('2026-11-19T04:00:00Z');
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function stats(query = '', headers: Record<string, string> = { 'Sec-Fetch-Site': 'same-origin' }) {
     const response = await page.request.get(service.url + '/api/stats' + query, { headers });

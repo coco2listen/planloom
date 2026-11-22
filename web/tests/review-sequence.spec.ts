@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
 import { expect, type APIResponse, type Page } from '@playwright/test';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server';
 import { componentEvidence } from './visual-evidence';
 import type { TaskDetail } from '../src/features/task/types/task';
+
+test.use({ initialClock: '2026-11-12T04:00:00Z' });
 
 async function data(response: APIResponse) {
   if (!response.ok()) throw new Error(`HTTP ${response.status()} ${await response.text()}`);
@@ -18,11 +20,7 @@ async function projectError(response: APIResponse) {
 
 async function reviewFixture(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> },
   beforeComplete?: (taskId: string) => Promise<void>) {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\/\d{4}-\d{2}-\d{2}$/);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
   const url = service.url + '/api/';
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
@@ -47,6 +45,7 @@ async function reviewFixture(page: Page, service: { url: string; workspace: stri
 }
 
 test('复习序列修改按同一版本串行，Web 读回轮次且 MCP 只读', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z');
   const { path, sequence, detail, post, patch, web, mcp } = await reviewFixture(page, service);
   const project = async (headers?: Record<string, string>) => {
     const { review } = await detail(headers);
@@ -132,6 +131,7 @@ function seedPasses(database: string, taskId: string, sequenceId: string, dates:
 }
 
 test('已达标轮次拒绝改间隔且整笔回滚，已结束序列只读', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z');
   const { taskId, sequenceId, sequence, detail, post, patch } = await reviewFixture(page, service);
   const db = (await service.readWorkspace()).database.path;
   const dates = ['2026-11-21', '2026-11-25', '2026-12-04', '2026-12-18', '2027-01-17'];
@@ -164,7 +164,6 @@ test('任务详情显示复习间隔、按轮保留达标，并禁用在途操�
   const overflows = [];
   const widths = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
   const results: Record<string, unknown> = {};
-  await service.setClock('2026-11-12T04:00:00Z');
   const { taskId, sequenceId, detail } = await reviewFixture(page, service, async id => {
     await page.goto(service.url + '/tasks/' + id);
     await page.getByText('查看复习间隔', { exact: true }).click();

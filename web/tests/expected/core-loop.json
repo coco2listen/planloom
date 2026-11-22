@@ -1,8 +1,7 @@
 {
   "setup": {
-    "initiallyInitialized": false,
-    "initialized": true,
-    "xsrfFromCookie": true,
+    "startupStatus": "UP",
+    "finalStatus": "UP",
     "matchingWorkspace": true,
     "sameProcess": true
   },
@@ -58,7 +57,7 @@
     "copiedWorkspace": true
   },
   "viewportOverflow": {
-    "初始化": [
+    "首次引导": [
       0,
       0
     ],

@@ -1,14 +1,15 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { closeSync, openSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { test as base } from '@playwright/test'
+import { DatabaseSync } from 'node:sqlite'
+import { test as base, type Page } from '@playwright/test'
 import type { HealthVO } from '../src/features/settings/types/health'
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
 
@@ -29,7 +30,6 @@ type Service = {
   stopProcess: () => Promise<void>
   restartInitialized: () => Promise<void>
   restartUninitialized: (instant?: string) => Promise<void>
-  restartForSchemaUpgrade: () => Promise<void>
 }
 
 async function freePort() {
@@ -90,7 +90,7 @@ export const test = base.extend<{
       const port = await freePort()
       const debugPort = debugSetup ? await freePort() : undefined
       const url = 'http://127.0.0.1:' + port
-      await writeFile(resolve(home, 'config.json'), JSON.stringify({ port }))
+      await writeFile(resolve(home, 'config.json'), JSON.stringify({ port, workspace }))
 
       const setClock = async (instant: string) => {
         const path = resolve(home, 'test-clock.json')
@@ -113,7 +113,7 @@ export const test = base.extend<{
         await promisify(execFile)('/usr/bin/clang', ['-dynamiclib', source, '-o', nativeFault])
       }
 
-      async function launch(appHome: string, debug?: number, serviceJar = jarPath, initialized = false) {
+      async function launch(appHome: string, debug?: number) {
         const descriptor = openSync(log, 'a', 0o600)
         let child: ChildProcess
         try {
@@ -123,7 +123,7 @@ export const test = base.extend<{
             '-Duser.home=' + directory,
             '-Duser.timezone=Asia/Shanghai',
             ...(debug ? ['-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:' + debug] : []),
-            '-jar', serviceJar,
+            '-jar', jarPath,
             '--spring.profiles.active=test',
           ], {
             env: {
@@ -147,8 +147,8 @@ export const test = base.extend<{
           if (child.exitCode !== null || child.signalCode !== null) throw new Error('服务在通过健康检查前退出')
           const status = await health().catch(() => undefined)
           if (status) {
-            if (status.service !== 'planloom' || status.pid !== child.pid || status.initialized !== initialized) {
-              throw new Error('环回端口上的服务身份或初始化状态与本次隔离实例不符')
+            if (status.service !== 'planloom' || status.pid !== child.pid || status.status !== 'UP') {
+              throw new Error('环回端口上的服务身份或健康状态与本次隔离实例不符')
             }
             return child
           }
@@ -169,7 +169,7 @@ export const test = base.extend<{
           stopProcess: () => stop(child),
           restartInitialized: async () => {
             await stop(child)
-            child = await launch(home, debugPort, jarPath, true)
+            child = await launch(home, debugPort)
           },
           restartUninitialized: async (instant = initialClock) => {
             await stop(child)
@@ -179,22 +179,8 @@ export const test = base.extend<{
             await writeFile(resolve(empty, 'test-clock.json'), JSON.stringify({ mode: 'FIXED', instant }))
             child = await launch(empty)
           },
-          restartForSchemaUpgrade: async () => {
-            await stop(child)
-            const fixtureDirectory = resolve(directory, 'upgrade-fixture')
-            const archiveDirectory = 'BOOT-INF/classes/db/migration'
-            const migration = 'V2__upgrade_fixture.sql'
-            await mkdir(resolve(fixtureDirectory, archiveDirectory), { recursive: true })
-            await copyFile(new URL('../../server/src/test/runtime/migration/' + migration, import.meta.url),
-              resolve(fixtureDirectory, archiveDirectory, migration))
-            const upgradeJar = resolve(fixtureDirectory, 'upgrade.jar')
-            await copyFile(jarPath, upgradeJar)
-            await promisify(execFile)('zip', ['-q', upgradeJar, archiveDirectory + '/' + migration],
-              { cwd: fixtureDirectory })
-            child = await launch(home, debugPort, upgradeJar)
-          },
           withoutDatabase: async (action) => {
-            const { database } = await read<PlanningSpaceVO>('/api/planning-space')
+            const { database } = await read<PlanningSpaceVO>('/api/settings/planning-space')
             if (!database.path.startsWith(workspace + '/')) throw new Error('拒绝移动隔离规划空间以外的数据库')
             const parked = database.path + '.temporarily-unavailable'
             await rename(database.path, parked)
@@ -204,7 +190,7 @@ export const test = base.extend<{
               await rename(parked, database.path)
             }
           },
-          readWorkspace: () => read<PlanningSpaceVO>('/api/planning-space'),
+          readWorkspace: () => read<PlanningSpaceVO>('/api/settings/planning-space'),
           mcpToken: async () => {
             const path = resolve(home, 'mcp-token')
             if (((await stat(path)).mode & 0o777) !== 0o600) throw new Error('MCP 令牌权限必须为 0600')
@@ -218,3 +204,43 @@ export const test = base.extend<{
     }
   },
 })
+
+// 普通业务页面回归使用既有业务日配置；首次引导本身由独立浏览器用例验证。
+export async function prepareWorkspace(page: Page, url: string, zoneId = 'Asia/Shanghai', boundaryTime = '04:00') {
+  await page.goto(url + '/welcome')
+  const origin = { Origin: url, 'Sec-Fetch-Site': 'same-origin' }
+  const response = await page.request.get(url + '/api/settings/planning-space', { headers: origin })
+  if (!response.ok()) throw new Error(await response.text())
+  const { database, appDirectory } = (await response.json()).data as PlanningSpaceVO
+  const temporaryRoot = await realpath(tmpdir())
+  if (!database.path.startsWith(temporaryRoot + '/planloom-e2e-') || !appDirectory.path.startsWith(temporaryRoot + '/planloom-e2e-')) {
+    throw new Error('首次引导测试数据必须属于隔离规划空间')
+  }
+  const clock = JSON.parse(await readFile(resolve(appDirectory.path, 'test-clock.json'), 'utf8')) as { instant: string }
+  const local = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zoneId, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(clock.instant))
+  const part = (type: string) => local.find(value => value.type === type)?.value ?? ''
+  const date = [part('year'), part('month'), part('day')].join('-')
+  const beforeBoundary = part('hour') + ':' + part('minute') < boundaryTime
+  const effectiveFrom = beforeBoundary ? new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10) : date
+  const db = new DatabaseSync(database.path)
+  try {
+    db.exec('PRAGMA busy_timeout=2000')
+    db.prepare('UPDATE day_boundary_setting SET zone_id=?, boundary_time=?, effective_from_date=? WHERE id=(SELECT MIN(id) FROM day_boundary_setting)')
+      .run(zoneId, boundaryTime, effectiveFrom)
+    db.exec("UPDATE planning_space SET welcome_step='FINISH', welcome_ai_skipped=1, welcome_completed_at=setup_completed_at WHERE id=1")
+  } finally {
+    db.close()
+  }
+  await page.goto(url + '/day')
+  await page.waitForURL(/\/day\/\d{4}-\d{2}-\d{2}$/)
+}
+
+export function templateFromLegacy(slots: { weekday: number; start: string; end: string; activityTagId: string; fixedOccupied: boolean }[]) {
+  const byDay = Array.from({ length: 7 }, (_, index) => slots.filter(slot => slot.weekday === index + 1)
+    .map(({ weekday: _weekday, start, end, ...slot }) => ({ ...slot, startTime: start, endTime: end })))
+  const baseSlots = byDay[0]
+  return { baseSlots, weekdayOverrides: byDay.flatMap((day, index) =>
+    JSON.stringify(day) === JSON.stringify(baseSlots) ? [] : [{ weekday: index + 1, slots: day }]) }
+}

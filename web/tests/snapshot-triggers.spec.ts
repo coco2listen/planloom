@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
 import { goalTestSession } from './goal-detail-fixture'
-import { test } from './isolated-server'
+import { test, templateFromLegacy } from './isolated-server'
 
 async function snapshotFixture(page: Page, service: Parameters<typeof goalTestSession>[1]) {
   const session = await goalTestSession(page, service)
@@ -30,6 +30,8 @@ async function snapshotFixture(page: Page, service: Parameters<typeof goalTestSe
 
 test('只在实际业务日界更新快照窗口和生效配置', async ({ page, service }) => {
   const { data, read, next } = await snapshotFixture(page, service)
+  // 固化当前业务日，验证已经开始使用后的延后生效规则。
+  await data('POST', '/days/2026-11-19/review/confirmation')
   const initial = await read()
   const changes = { boundaryTime: '06:00', zoneId: 'Asia/Tokyo' }
   const preview = await data('POST', '/settings/business-day/preview', changes)
@@ -106,8 +108,7 @@ test('发布及三类正式计划项触发刷新，连续修改只替换一次�
       { start: '08:00', end: '04:00', activityTagId: study },
     ].map(slot => ({ ...slot, weekday: index + 1, activityName: null, fixedOccupied: false }))).flat(),
   }
-  const { previewBasis } = await data('POST', '/schedule/week-template/preview', template)
-  await data('PUT', '/schedule/week-template', { ...template, previewBasis })
+  await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
   const taskId = await createTask({ name: '核对正式计划', activityTagId: study })
   const reviewTaskId = await createTask({ name: '回顾索引原理', activityTagId: study, needsReview: true })
   const complete = '/tasks/' + reviewTaskId + '/complete'

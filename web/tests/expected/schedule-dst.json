@@ -15,7 +15,7 @@
     true
   ],
   "neighbor": [
-    "WEEK_TEMPLATE",
+    "BASE_TEMPLATE",
     1440
   ],
   "editOldDay": 0

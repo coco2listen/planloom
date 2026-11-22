@@ -1,0 +1,16 @@
+{
+  "settings": {
+    "status": "DEGRADED",
+    "keys": [
+      "pid",
+      "service",
+      "status"
+    ],
+    "http": 200,
+    "workspace": "UNAVAILABLE",
+    "pathMatches": true,
+    "reason": "- alert: 规划空间数据库不可用",
+    "overflow": 0
+  },
+  "resumed": true
+}

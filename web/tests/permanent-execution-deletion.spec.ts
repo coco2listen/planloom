@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
-import { test } from './isolated-server'
+import { test, templateFromLegacy } from './isolated-server'
 import { withPublicationBreakpoint } from './snapshot-publication-breakpoint'
 import { dialogEvidence } from './visual-evidence'
 
@@ -97,8 +97,7 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
     weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId }))
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: businessDate, slots }
-  const preview = await data('POST', '/schedule/week-template/preview', schedule)
-  await data('PUT', '/schedule/week-template', { ...schedule, previewBasis: preview.previewBasis })
+  await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots), todayRemaining: 'USE_NEW' })
   const draft = await data('PUT', '/days/' + businessDate + '/draft', {
     draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00', businessDate) }],
@@ -108,6 +107,8 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
   return { ...session, activityTagId, id: draft.items[0].planItemId as string }
 }
 
+test.describe('隔离业务时钟', () => {
+  test.use({ initialClock: '2026-11-17T00:00:00Z' })
 test('快捷反馈和两类备注版本校验、内容清理及重放均走真实 HTTP', async ({ page, service }) => {
   const { data, request, id, activityTagId, web } = await planForDeletion(page, service)
   const item = '/plan-items/' + id
@@ -196,6 +197,7 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
       ORDER BY d.entity_type
     `).all(),
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-feedback-notes.json')
+})
 })
 
 test.describe('真实删除事务与 HTML 文件替换的次序', () => {
@@ -286,7 +288,9 @@ async function confirmationContent(dialog: Locator) {
 }
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-  test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }, info) => {
+  test.describe('隔离业务时钟', () => {
+    test.use({ initialClock: '2026-11-15T00:00:00Z' })
+  test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }) => {
     const businessDate = '2026-11-16'
     const { data, web, id } = await planForDeletion(page, service, { businessDate, taskName: '刷 MySQL 面试题' })
     await service.setClock(businessDate + 'T04:10:00Z')
@@ -307,7 +311,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     await segmentMenu.click()
     await segmentDelete.click()
     const confirmation = page.getByRole('dialog', { name: '永久删除执行时段？' })
-    const visual = [await observeDialog(info, confirmation, 's5-delete-segment-confirm', viewport.width)]
     const segmentConfirmation = await confirmationContent(confirmation)
     await confirmation.getByRole('button', { name: '取消', exact: true }).click()
     const cancellation = await data('GET', '/days/' + businessDate)
@@ -324,7 +327,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       await confirmation.getByRole('button', { name: '永久删除', exact: true }).click()
       const residue = page.getByRole('dialog', { name: '已永久删除执行时段 11:58–12:06' })
       await residue.getByRole('button', { name: '复制快照文件' }).waitFor()
-      visual.push(await observeDialog(info, residue, 's5-delete-snapshot-residue', viewport.width))
       await residue.getByRole('button', { name: '知道了' }).click()
     } finally {
       execFileSync('/usr/bin/chflags', ['nouchg', file])
@@ -338,7 +340,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     await deleteNote.getByRole('button', { name: '永久删除', exact: true }).click()
     const pending = page.getByRole('dialog', { name: '已永久删除备注' })
     await pending.getByText('删除成功，快照清理结果尚未确认：暂时无法读取快照状态。', { exact: true }).waitFor()
-    visual.push(await observeDialog(info, pending, 's5-delete-snapshot-unconfirmed', viewport.width))
     if (viewport.width === 1440) {
       await page.unroute('**/api/snapshot')
       await pending.getByRole('link', { name: '前往设置' }).click()
@@ -351,12 +352,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         selected: await active.innerText(), section: await heading.innerText(),
       }, null, 2) + '\n').toMatchSnapshot('s5-delete-snapshot-settings-destination.json')
     }
-    if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-      expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('s5-delete-day-visual.json')
-    }
+  })
   })
 }
 
+test.describe('隔离业务时钟', () => {
+  test.use({ initialClock: '2026-11-17T00:00:00Z' })
 test('复盘从已作废的快捷反馈、计划外活动备注进入确认并回读成功', async ({ page, service }, info) => {
   const { data, id, activityTagId } = await planForDeletion(page, service)
   const feedback = await data('POST', '/plan-items/' + id + '/quick-feedback', {
@@ -394,4 +395,5 @@ test('复盘从已作废的快捷反馈、计划外活动备注进入确认并�
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('s5-delete-review-visual.json')
   }
+})
 })

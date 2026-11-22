@@ -4,21 +4,10 @@ import { test } from './isolated-server';
 
 test('复习默认间隔通过打包服务读回，并保留冲突来源和幂等结果', async ({ request, service }) => {
   const origin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' };
-  await request.get(service.url + '/api/setup', { headers: origin });
+  await request.get(service.url + '/api/settings/planning-space', { headers: origin });
   const token = (await request.storageState()).cookies.find((cookie) => cookie.name === 'XSRF-TOKEN');
   if (!token) throw new Error('缺少 Web CSRF Cookie');
   const web = { ...origin, 'X-XSRF-TOKEN': decodeURIComponent(token.value) };
-  const setup = await request.post(service.url + '/api/setup', {
-    headers: web,
-    data: { name: '复习间隔验收', location: service.workspace, zoneId: 'Asia/Shanghai', boundaryTime: '04:00' },
-  });
-  if (!setup.ok()) throw new Error(await setup.text());
-  const deadline = Date.now() + 10_000;
-  while (!(await service.health()).initialized) {
-    if (Date.now() >= deadline) throw new Error('隔离服务初始化超时');
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-
   const path = service.url + '/api/repetition/settings';
   const key = randomUUID();
   const intervals = { baseVersion: 0, round1Days: 2, round2Days: 4, round3Days: 8, round4Days: 15, round5Days: 31 };

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse } from '@playwright/test'
 import type { DraftHistoryPageVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
-import type { SetupStateVO } from '../src/features/setup/types/setup'
 import { test } from './isolated-server'
 
 async function readData<T>(response: APIResponse): Promise<T> {
@@ -13,21 +12,12 @@ async function readData<T>(response: APIResponse): Promise<T> {
 
 test('打包服务读回多次草稿保存的全部修订', async ({ request, service }, info) => {
   const headers = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
-  await readData<SetupStateVO>(await request.get(service.url + '/api/setup', { headers }))
+  await readData(await request.get(service.url + '/api/health', { headers }))
   const state = await request.storageState()
   const token = state.cookies.find(cookie => cookie.name === 'XSRF-TOKEN')?.value
   if (!token) throw new Error('缺少 Web CSRF Cookie')
   const web = () => ({ ...headers, 'X-XSRF-TOKEN': decodeURIComponent(token), 'Idempotency-Key': randomUUID() })
 
-  await readData<SetupStateVO>(await request.post(service.url + '/api/setup', {
-    headers: web(),
-    data: { name: '草稿历史联验', location: service.workspace, zoneId: 'UTC', boundaryTime: '04:00' },
-  }))
-  const deadline = Date.now() + 10_000
-  while (!(await service.health()).initialized) {
-    if (Date.now() >= deadline) throw new Error('隔离服务初始化超时')
-    await new Promise(resolve => setTimeout(resolve, 100))
-  }
 
   const tags = await readData<ActivityTagListVO>(await request.get(service.url + '/api/activity-tags', { headers }))
   const meal = tags.items.find(tag => tag.builtinCode === 'MEAL')

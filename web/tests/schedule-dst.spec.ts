@@ -1,16 +1,11 @@
 import { expect } from '@playwright/test'
 import type { ScheduleExceptionVO } from '../src/features/schedule/types/schedule'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-10-30T16:00:00Z' });
 
 test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第一次出现', async ({ page, service }) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByLabel('业务时区', { exact: true }).fill('America/New_York');
-  await page.getByLabel('日界', { exact: true }).selectOption('00:00');
-  await page.getByRole('button', { name: '确认创建', exact: true }).click();
-  await page.waitForURL(/\/day\/2026-10-30$/);
+  await prepareWorkspace(page, service.url, 'America/New_York', '00:00')
 
   const created = await page.evaluate(async () => {
     const setup = await fetch('/api/schedule').then(response => response.json());
@@ -28,18 +23,14 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
       if (!response.ok) throw new Error(path + ' ' + response.status + ' ' + await response.text());
       return response.json();
     }
-    const template = {
-      baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
-      effectiveFromDate: '2026-10-31',
-      slots: setup.data.exampleTemplate.slots.map(({ weekday, start, end, activityTag, activityName, fixedOccupied }: {
-        weekday: number; start: string; end: string; activityTag: { activityTagId: string }; activityName: string | null; fixedOccupied: boolean;
-      }) => ({ weekday, start, end, activityTagId: activityTag.activityTagId, activityName, fixedOccupied })),
-    };
-    const preview = await write('/api/schedule/week-template/preview', 'POST', template);
-    await write('/api/schedule/week-template', 'PUT', { ...template, previewBasis: preview.data.previewBasis });
     const choice = setup.data.activityTags.find(({ name }: { name: string }) => name === '自由');
     const repeated = { local: '2026-11-01T01:30', offsetMinutes: -300 };
     const context = { activityTagId: choice.activityTagId, fixedOccupied: false };
+    await write('/api/schedule/template', 'PUT', {
+      baseSlots: [{ startTime: '09:00', endTime: '17:00', ...context }],
+      weekdayOverrides: [],
+      todayRemaining: 'KEEP_OLD',
+    });
     const exception = await write('/api/schedule/exceptions', 'POST', {
       businessDate: '2026-11-01',
       slots: [
@@ -76,6 +67,7 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
 
   await service.setClock('2026-11-02T12:00:00Z');
   await page.goto(service.url + '/schedule?date=2026-11-01');
+  await page.getByText('过去的作息例外', { exact: true }).click();
   await page.getByRole('button', { name: '查看有效作息', exact: true }).waitFor();
   const current = await page.evaluate(async () => {
     const dates = ['2026-11-01', '2026-11-02'];

@@ -6,6 +6,8 @@ import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
 import { variantEvidence } from './visual-evidence'
 
+test.use({ initialClock: '2026-11-09T00:30:00Z' })
+
 function project(entries: HistoryEntry[]) {
   return entries.map(entry => [
     entry.operationType, entry.channel, entry.proposal?.status ?? null,
@@ -15,6 +17,7 @@ function project(entries: HistoryEntry[]) {
 }
 
 test('规则内容版本按完整操作历史计算，提议和无关状态写入不移动', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z')
   const { data, mcp, createGoal } = await goalTestSession(page, service)
   const goalId = (await createGoal({ name: '应用范围' })).goal.goal.goalId
   const confirm = (id: string) => data('POST', '/pending-changes/' + id + '/confirm')
@@ -59,6 +62,7 @@ test('规则内容版本按完整操作历史计算，提议和无关状态写�
 })
 
 test('清空范围后的规则恢复写入新生效版本，并保留目标提议的原始来源', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z')
   const { data, mcp, createGoal } = await goalTestSession(page, service)
   const oldGoal = (await createGoal({ name: '原目标' })).goal.goal.goalId
   const nextGoal = (await createGoal({ name: '新目标' })).goal.goal.goalId
@@ -109,7 +113,6 @@ test('清空范围后的规则恢复写入新生效版本，并保留目标提�
 })
 
 test('规则历史浮层标记当前范围并保留较新的已拒绝提议', async ({ page, service }, info) => {
-  await service.setClock('2026-11-09T00:30:00Z')
   const { data, mcp, createGoal } = await goalTestSession(page, service, '2026-11-09')
   const target = (await createGoal({ name: '数据库专项' })).goal.goal.goalId
   const create = await data('POST', '/rules', { body: '本月先集中复习', goalIds: [target],

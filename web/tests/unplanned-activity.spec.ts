@@ -2,7 +2,7 @@ import { expect, type Page, type Request } from '@playwright/test';
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
 import type { UnplannedActivityVO } from '../src/features/execution/types/execution';
 import type { Problem } from '../src/types/api';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server'
 
 const date = '2026-11-19';
 
@@ -147,16 +147,9 @@ async function sampleLayouts(page: Page, activityTagId: string) {
   return { short, long };
 }
 
-test('初始化后记录计划外活动，处理运行中冲突并恢复作废事实', async ({ page, service }) => {
+test('自动建库后记录计划外活动，处理运行中冲突并恢复作废事实', async ({ page, service }) => {
   const before = await service.health();
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('名称', { exact: true }).fill('计划外活动联验');
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByRole('combobox', { name: /^日界/ }).selectOption('04:00');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByLabel('位置', { exact: true }).blur();
-  await page.getByRole('button', { name: '确认创建', exact: true }).click();
-  await page.waitForURL(new RegExp('/day/' + date + '$'));
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
 
   const create = () => page.getByRole('button', { name: '记录计划外活动', exact: true }).click();
   const submitActivity = () => dialog(page, '记录计划外活动').getByRole('button', { name: '保存', exact: true }).click();

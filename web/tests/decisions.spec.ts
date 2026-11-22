@@ -1,15 +1,11 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 import { readFile } from 'node:fs/promises'
 import { componentEvidence } from './visual-evidence'
 
 async function decisionSession(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> }, initialDate = "2026-11-19") {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(service.url + '/day/' + initialDate)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }

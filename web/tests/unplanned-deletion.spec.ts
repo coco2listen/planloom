@@ -4,6 +4,8 @@ import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 
+test.describe('隔离业务时钟', () => {
+  test.use({ initialClock: '2026-11-18T00:00:00Z' })
 test('永久删除计划外活动会重核残留、保留幂等结果并刷新文件', async ({ page, service }) => {
   await service.setClock('2026-11-18T04:00:00Z');
   const { request, data, web, mcp, createGoal, createTask } = await goalTestSession(page, service, '2026-11-18');
@@ -93,6 +95,7 @@ test('永久删除计划外活动会重核残留、保留幂等结果并刷新�
       newHtml.includes('应删除的备注'), newHtml.includes('引用' + name + '和' + originalName)],
   }, null, 2) + '\n').toMatchSnapshot('unplanned-deletion.json');
 });
+})
 
 test('复盘中的活动删除确认展示残留，恢复作废后只展示阻断原因', async ({ page, service }, info) => {
   const { data } = await goalTestSession(page, service);

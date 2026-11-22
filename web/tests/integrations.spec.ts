@@ -4,9 +4,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import type { IntegrationInstallResultVO, IntegrationStatusVO } from '../src/features/integration/types/integration'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
-test('初始化前可实时读取未知的 AI 集成状态，且安装器不可用与渠道拒绝使用正式错误', async ({ request, service }) => {
+test('无需完成首次引导即可读取未知的 AI 集成状态，且安装器不可用与渠道拒绝使用正式错误', async ({ request, service }) => {
   const origin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
   const status = await request.get(service.url + '/api/integrations', { headers: origin })
   const token = (await request.storageState()).cookies.find(cookie => cookie.name === 'XSRF-TOKEN')
@@ -19,7 +19,7 @@ test('初始化前可实时读取未知的 AI 集成状态，且安装器不可�
   const mcpPost = await request.post(service.url + '/api/integrations/install', { data, headers: mcp })
   const body = await status.json() as { code: string; data?: IntegrationStatusVO }
   const sample = {
-    initialized: (await service.health()).initialized,
+    health: (await service.health()).status,
     directory: body.data?.directory,
     recordedDirectory: body.data?.recordedDirectory,
     read: [status.status(), body.code, body.data?.clients?.map(
@@ -205,9 +205,7 @@ test('浏览器安装分别显示真实冲突、成功、结果待核实和失�
 })
 
 async function openIntegration(page: Page, url: string) {
-  await page.goto(url + '/setup')
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL(/\/day\//)
+  await prepareWorkspace(page, url, 'Asia/Shanghai', '04:00')
   await page.goto(url + '/settings')
   await page.getByRole('link', { name: 'AI 集成', exact: true }).click()
   await page.getByRole('button', { name: '安装全部', exact: true }).waitFor()

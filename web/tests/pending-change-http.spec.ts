@@ -1,13 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
 test('打包服务按原子审核、幂等和渠道规则处理延期、路线编辑及阶段切换', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
@@ -201,11 +197,7 @@ test('打包服务按原子审核、幂等和渠道规则处理延期、路线�
 })
 
 test('生产 SQLite 约束通过公开 HTTP 返回具体 Problem 并回滚写入', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const headers = { Authorization: 'Bearer ' + await service.mcpToken() }
   async function send(method: string, path: string, key: string, data?: object) {
     const response = await page.request.fetch(service.url + '/api' + path, {

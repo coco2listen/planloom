@@ -14,17 +14,17 @@ async function rejection(response: APIResponse) {
 test('隔离服务按来源、凭据和渠道识别请求', async ({ request, service }) => {
   const health = service.url + '/api/health'
   const invalid = await request.get(health, { headers: { Authorization: 'Bearer invalid' } })
-  const noCsrf = await request.post(service.url + '/api/setup/location-check', {
+  const noCsrf = await request.post(service.url + '/api/settings/planning-space/relocation', {
     headers: { Origin: service.url }, data: { location: service.workspace },
   })
   const allowHealth = await request.get(health, {
     headers: { Origin: 'https://example.invalid', 'Sec-Fetch-Site': 'cross-site' },
   })
-  const crossedOrigin = await request.get(service.url + '/api/setup', {
+  const crossedOrigin = await request.get(service.url + '/api/settings/planning-space', {
     headers: { Origin: 'https://example.invalid', 'Sec-Fetch-Site': 'cross-site' },
   })
   const host = await request.get(health, { headers: { Host: 'example.invalid' } })
-  const mcp = await request.get(service.url + '/api/setup', {
+  const mcp = await request.get(service.url + '/api/settings/planning-space', {
     headers: { Authorization: 'Bearer ' + await service.mcpToken() },
   })
   expect(JSON.stringify({
@@ -43,7 +43,7 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ request, se
   }, null, 2) + '\n').toMatchSnapshot('request-protection.json')
 })
 
-test('全部契约 operation 在已初始化的打包服务上校验来源、凭据和渠道', async ({ page, service }) => {
+test('全部契约 operation 在已自动建库的打包服务上校验来源、凭据和渠道', async ({ page, service }) => {
   const { web, mcp } = await goalTestSession(page, service)
   const cases = new Map([...s1ChannelCases, ...s2ChannelCases, ...s3ChannelCases, ...s4AndS5ChannelCases]
     .map(row => [row[0], row]))

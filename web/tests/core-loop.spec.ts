@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
 import type { DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO } from '../src/features/dayplan/types/dayplan'
 import type { AppShellVO } from '../src/features/settings/types/settings'
-import type { EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
+import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
-import { designEvidence } from './visual-evidence'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
   const payload = await response.json()
@@ -25,56 +24,49 @@ async function overflow(page: Page) {
   })
 }
 
-test('在同一服务进程初始化、发布生活计划并读回十分钟计时', async ({ page, request, service }, info) => {
+test('在同一服务进程自动建库、发布生活计划并读回十分钟计时', async ({ page, request, service }, info) => {
   const before = await service.health()
   const web = { headers: { 'Sec-Fetch-Site': 'same-origin' } }
   const viewportOverflow: Record<string, number[]> = {}
-  const measure = async (view: string, board: string) => {
+  const measure = async (view: string) => {
     const samples = []
     for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(size)
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
       samples.push(await overflow(page))
-      const screenshot = await page.screenshot({ animations: 'disabled' })
-      await info.attach(view + '-' + size.width, { body: screenshot, contentType: 'image/png' })
-      await designEvidence(info, board, size.width, screenshot)
+
     }
     viewportOverflow[view] = samples
     await page.setViewportSize({ width: 1440, height: 900 })
   }
 
-  await page.goto(service.url + '/setup')
-  await page.getByRole('button', { name: '确认创建' }).waitFor({ state: 'visible' })
-  await measure('初始化', 'setup')
-  await page.getByLabel('名称', { exact: true }).fill('S1 联验规划空间')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('日界', { exact: true }).selectOption('04:00')
-  const checkedLocation = writes(page, 'POST', /\/api\/setup\/location-check$/,
-    response => response.request().postDataJSON().location === service.workspace)
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByLabel('位置', { exact: true }).blur()
-  const location = await checkedLocation
-  await data(location)
-  const locationHeaders = await location.request().allHeaders()
+  await page.goto(service.url + '/welcome')
+  await measure('首次引导')
   const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
-  const xsrfFromCookie = Boolean(xsrfCookie && locationHeaders['x-xsrf-token'] === decodeURIComponent(xsrfCookie.value))
-
-  const setup = writes(page, 'POST', /\/api\/setup$/)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await data(await setup)
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  if (!xsrfCookie) throw new Error('缺少隔离浏览器 CSRF Cookie')
+  async function write(method: 'PATCH' | 'PUT', path: string, input: object) {
+    const response = await page.request.fetch(service.url + path, {
+      method, data: input, headers: {
+        ...web.headers, Origin: service.url, 'Idempotency-Key': randomUUID(),
+        'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie!.value),
+      },
+    })
+    return data(response)
+  }
+  const tags = await data<ActivityTagListVO>(await page.request.get(service.url + '/api/activity-tags', web))
+  const meal = tags.items.find(tag => tag.builtinCode === 'MEAL')
+  if (!meal) throw new Error('缺少用餐活动标签')
+  await write('PATCH', '/api/activity-tags/' + meal.activityTagId, { baseVersion: meal.version, includeInPlan: true })
+  await write('PUT', '/api/schedule/template', { baseSlots: [
+    { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [], todayRemaining: 'USE_NEW' })
+  for (const step of ['OVERVIEW', 'BUSINESS_DAY', 'SCHEDULE', 'AI', 'FINISH']) {
+    await write('PUT', '/api/welcome/step', { step, ...(step === 'AI' ? { aiSkipped: true } : {}) })
+  }
   const space = await service.readWorkspace()
-
-  await page.getByRole('link', { name: '作息', exact: true }).click()
-  await page.getByRole('button', { name: '编辑周模板' }).click()
-  await page.getByRole('button', { name: '预览生效' }).click()
-  await page.getByRole('button', { name: '确认保存' }).click()
-  await page.getByRole('button', { name: '管理标签' }).click()
-  const enableTag = writes(page, 'PATCH', /\/api\/activity-tags\/\d+$/)
-  await page.getByRole('checkbox', { name: /用餐.*纳入计划与记录/ }).click()
-  await data(await enableTag)
-  await page.getByRole('button', { name: '关闭', exact: true }).click()
-  await measure('作息', 'schedule')
+  await page.goto(service.url + '/schedule')
+  await page.getByRole('heading', { name: '基础模板', exact: true }).waitFor()
+  await measure('作息')
 
   const shell = await data<AppShellVO>(await request.get(service.url + '/api/app-shell', web))
   const dateFromToday = (offset: number) => new Date(Date.parse(shell.currentBusinessDate! + 'T00:00:00Z')
@@ -89,8 +81,8 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
     contentType: 'application/json',
   })
   const schedule = effective.days[0]
-  const slot = schedule?.slots.find(candidate => candidate.activityTag.category === 'LIFE' && candidate.activityTag.name === '用餐')
-  if (!slot) throw new Error('下一业务日期的示例周模板缺少用餐时段')
+  const slot = schedule?.slots.find(candidate => candidate.activityTag?.name === '用餐')
+  if (!slot?.activityTag) throw new Error('下一业务日期的基础模板缺少用餐时段')
   const startLocal = slot.startLocal.slice(0, 16)
   const fiveMinutesLater = new Date(Date.parse(startLocal + ':00Z') + 300_000).toISOString().slice(0, 16)
   const endLocal = [fiveMinutesLater, slot.endLocal.slice(0, 16)].sort()[0]
@@ -141,7 +133,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   await page.goto(target)
   await page.getByRole('link', { name: '审阅草稿' }).click()
   await page.getByRole('button', { name: '发布草稿' }).waitFor({ state: 'visible' })
-  await measure('草稿', 'day-draft')
+  await measure('草稿')
   await page.getByRole('button', { name: '发布草稿' }).click()
   const publish = writes(page, 'POST', /\/api\/drafts\/\d+\/publish$/)
   await page.getByRole('button', { name: '确认发布' }).click()
@@ -171,7 +163,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
 
   await page.reload()
   await page.getByRole('button', { name: /开始计时|继续计时/ }).waitFor({ state: 'visible' })
-  await measure('日计划', 'day-plan')
+  await measure('日计划')
   const overtimeAfterStop = await overtimeHint.isVisible()
   const final = await data<DayPlanVO>(await request.get(planUrl, web))
   const versionsResponse = writes(page, 'GET', /\/api\/days\/[^/]+\/plan-versions$/)
@@ -179,7 +171,7 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   const versions = await data<PlanVersionPageVO>(await versionsResponse)
   const versionPane = page.getByRole('region', { name: '版本历史', exact: true })
   await versionPane.getByText('由草稿发布 · 共 1 项', { exact: true }).waitFor()
-  await measure('版本历史', 'day-versions')
+  await measure('版本历史')
   const closeVersionPane = page.getByRole('button', { name: '关闭版本历史', exact: true })
   const paneReceivedFocus = await closeVersionPane.evaluate(button => button === document.activeElement)
   await closeVersionPane.press('Escape')
@@ -187,12 +179,12 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
     .evaluate(button => button === document.activeElement)
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByRole('heading', { name: '业务日界与业务时区', exact: true }).waitFor()
-  await measure('业务日期设置', 'settings')
+  await measure('业务日期设置')
   const dataCategory = page.getByRole('link', { name: '数据与快照', exact: true })
   await dataCategory.focus()
   await dataCategory.press('Enter')
   const settingsRegion = page.getByRole('region', { name: '数据与快照', exact: true })
-  await settingsRegion.getByText('S1 联验规划空间', { exact: true }).waitFor()
+  await settingsRegion.getByRole('button', { name: '复制规划空间位置', exact: true }).waitFor()
   const settingsKeyboardFocus = await settingsRegion.evaluate(section => section === document.activeElement)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
   await settingsRegion.getByRole('button', { name: '复制规划空间位置', exact: true }).click()
@@ -200,9 +192,8 @@ test('在同一服务进程初始化、发布生活计划并读回十分钟计�
   const after = await service.health()
   const projection = {
     setup: {
-      initiallyInitialized: before.initialized,
-      initialized: after.initialized,
-      xsrfFromCookie,
+      startupStatus: before.status,
+      finalStatus: after.status,
       matchingWorkspace: space.location.path === service.workspace,
       sameProcess: before.pid === service.pid && after.pid === service.pid,
     },

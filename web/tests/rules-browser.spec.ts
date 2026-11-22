@@ -1,13 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
 test('规则页就地审核新规则，确认后显示规则与正文编辑', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const response = await page.request.post(service.url + '/api/rules', {
     headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': 'proposal' },
     data: { body: '每周完成一次模拟面试。', goalIds: [], dateFrom: null, dateTo: null },
@@ -40,11 +36,7 @@ test('规则页就地审核新规则，确认后显示规则与正文编辑', as
 })
 
 test('规则页核对适用范围并恢复目标范围已清空的规则', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const headers = { Authorization: 'Bearer ' + await service.mcpToken() }
   const send = async (path: string, key: string, data: object) => {
     const response = await page.request.post(service.url + '/api' + path, { headers: { ...headers, 'Idempotency-Key': key }, data })
@@ -103,11 +95,7 @@ test('规则页核对适用范围并恢复目标范围已清空的规则', async
 })
 
 test('确认已失效的规则提议时显示真实结果和导航计数', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const token = 'Bearer ' + await service.mcpToken()
   const write = async (method: string, path: string, key: string, data: object) => {
     const response = await page.request.fetch(service.url + '/api' + path, {
@@ -134,11 +122,7 @@ test('确认已失效的规则提议时显示真实结果和导航计数', async
 })
 
 test('业务日切换后在原规则页刷新生效状态并保留显示选项', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const seeded = await page.request.post(service.url + '/api/rules', {
     headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': 'clock-rule' },
     data: { body: '仅本业务日复习。', goalIds: [], dateFrom: '2026-11-19', dateTo: '2026-11-19' },

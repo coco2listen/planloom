@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
-import { test } from './isolated-server'
+import { test, templateFromLegacy } from './isolated-server'
 import { variantEvidence } from './visual-evidence'
 
 type Entry = import('../src/features/audit/types/history').HistoryEntry
@@ -20,9 +20,8 @@ async function configureTomorrow(data: Awaited<ReturnType<typeof goalTestSession
   const slot = { start: '04:00', end: '04:00', fixedOccupied: false, activityName: null, activityTagId }
   const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: '2026-11-20', slots: Array.from({ length: 7 }, (_, index) => ({ ...slot, weekday: index + 1 })) }
-  const result = await data('POST', '/schedule/week-template/preview', template)
-  return data('PUT', '/schedule/week-template', { ...template, previewBasis: result.previewBasis })
-}
+  return data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+  }
 
 test('对象历史按索引游标分页并按发生时的父任务关系归属', async ({ page, service }) => {
   const { request, data, createTask, mcp } = await goalTestSession(page, service)
@@ -197,7 +196,7 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
   }
 })
 
-test('计划配置、执行专用历史和同版本接入不生成对象历史条目', async ({ page, service }) => {
+test('计划配置、执行专用历史和重启不生成对象历史条目', async ({ page, service }) => {
   const { data, createTask } = await goalTestSession(page, service)
   const date = '2026-11-19'
   const taskId = await createTask({ name: '补录到原任务' })
@@ -224,21 +223,15 @@ test('计划配置、执行专用历史和同版本接入不生成对象历史�
   })
   const after = await history()
   const execution = (await data('GET', '/tasks/' + taskId)).recentExecutionDays
-  await service.restartUninitialized()
-  await page.goto(service.url + '/setup')
-  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
-  const adopted = await page.request.post(service.url + '/api/setup/existing', {
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
-    data: { location: service.workspace },
-  })
-  const adoption = await adopted.json()
-  const adoptionHistories = adopted.ok() ? await history() : null
+  await service.restartInitialized()
+  const reopened = await service.health()
+  const reopenedHistories = await history()
   const observed = {
     normalWrites: { template: Boolean(templateSaved), boundary: Boolean(preview.previewBasis),
       activity: [activity.version, voided.voided, restored.voided, execution[0]?.entries[0]?.title] },
     sameHistory: JSON.stringify(before) === JSON.stringify(after),
-    adopted: [adopted.status(), adoption.data?.status ?? adoption.code],
-    sameHistoryAfterAdopting: JSON.stringify(after) === JSON.stringify(adoptionHistories),
+    reopened: reopened.status,
+    sameHistoryAfterRestart: JSON.stringify(after) === JSON.stringify(reopenedHistories),
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('entity-history-exclusions.json')
 })

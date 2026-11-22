@@ -7,6 +7,8 @@ import { variantEvidence } from './visual-evidence'
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const formalPixelLimit = 7_000
 
+test.use({ initialClock: '2026-10-29T13:30:00Z' })
+
 test('目标详情预览暂停和取消，过期后重新核对，归档列表和导航读回', async ({ page, service }, info) => {
   const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service, true)
   const add = (name: string) => createTask({ name, attributions: [{ goalId }] })

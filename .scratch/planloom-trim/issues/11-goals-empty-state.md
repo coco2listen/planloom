@@ -4,6 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 两种状态的页面文字/可访问性快照与溢出 0 快照
+- [x] 两种状态的页面文字/可访问性快照与溢出 0 快照
+
+## Comments
+- Chromium 对比同一空目标列表的已安装与未安装 AI 集成状态，采集两个可访问性快照和溢出 0。空筛选结果会额外核对含归档对象的目标列表。

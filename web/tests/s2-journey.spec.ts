@@ -5,10 +5,10 @@ import type { ExecutionSegmentVO } from '../src/features/execution/types/executi
 import type { GoalDetail } from '../src/features/goal/types/goal'
 import type { PendingChange } from '../src/features/pendingchange/types/pending-change'
 import type { RuleList } from '../src/features/rule/types/rule'
-import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
+import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { TaskCompletionResult, TaskDetail } from '../src/features/task/types/task'
-import { test } from './isolated-server'
+import { prepareWorkspace, templateFromLegacy, test } from './isolated-server'
 
 async function read<T>(response: APIResponse | Response): Promise<{ status: number; code: string; data: T }> {
   const body = await response.json()
@@ -33,13 +33,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const phaseNote = '准备工作已明确，下一业务日开始接口阶段。'
   const before = await service.health()
 
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('名称', { exact: true }).fill('S2 联验规划空间')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('日界', { exact: true }).selectOption('04:00')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL('**/day/' + currentDay)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const space = await service.readWorkspace()
   const cookie = (await page.context().cookies()).find(value => value.name === 'XSRF-TOKEN')
   if (!cookie) throw new Error('浏览器未取得 CSRF Cookie')
@@ -61,13 +55,9 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
       start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId,
     })),
   }
-  const schedulePath = service.url + '/api/schedule/week-template'
-  const preview = await read<WeekTemplatePreviewVO>(
-    await page.request.post(schedulePath + '/preview', { headers: web, data: template }),
-  )
-  await read(await page.request.put(schedulePath, {
-    headers: { ...web, 'Idempotency-Key': 'week-template' },
-    data: { ...template, previewBasis: preview.data.previewBasis },
+  await read(await page.request.put(service.url + '/api/schedule/template', {
+    headers: { ...web, 'Idempotency-Key': 'base-template' },
+    data: templateFromLegacy(template.slots),
   }))
 
   const created = await mcpWrite<{ goal: GoalDetail; idMappings: { clientRef: string; id: string }[] }>(
@@ -190,9 +180,9 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
 
   expect(JSON.stringify({
     environment: {
-      before: [before.service, before.status, before.initialized, before.pid === service.pid],
-      after: [after.service, after.status, after.initialized, after.pid === service.pid],
-      space: [space.name, space.location.path === service.workspace, space.appDirectory.path === service.home,
+      before: [before.service, before.status, before.pid === service.pid],
+      after: [after.service, after.status, after.pid === service.pid],
+      space: [space.location.path === service.workspace, space.appDirectory.path === service.home,
         space.database.path.startsWith(service.workspace + '/')],
     },
     mcp: { goal: [created.status, created.code, created.data.goal.goal.name, Object.keys(ids).sort()],

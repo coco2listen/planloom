@@ -4,30 +4,10 @@
       "width": 1440,
       "height": 900
     },
-    "loading": [
-      968,
-      176,
-      440,
-      264
-    ],
-    "shown": [
-      968,
-      176,
-      440,
-      264
-    ],
     "focus": true,
     "focusReturned": true,
     "closedOutside": true,
     "opened": 7,
-    "loadingPixels": {
-      "withinBoardTolerance": true,
-      "deliberateShiftRejected": true
-    },
-    "shownPixels": {
-      "withinBoardTolerance": true,
-      "deliberateShiftRejected": true
-    },
     "source": {
       "aiGenerated": true,
       "webEditedBeforePublish": true
@@ -40,30 +20,10 @@
       "width": 1366,
       "height": 768
     },
-    "loading": [
-      894,
-      176,
-      440,
-      264
-    ],
-    "shown": [
-      894,
-      176,
-      440,
-      264
-    ],
     "focus": true,
     "focusReturned": true,
     "closedOutside": true,
     "opened": 7,
-    "loadingPixels": {
-      "withinBoardTolerance": true,
-      "deliberateShiftRejected": true
-    },
-    "shownPixels": {
-      "withinBoardTolerance": true,
-      "deliberateShiftRejected": true
-    },
     "source": {
       "aiGenerated": true,
       "webEditedBeforePublish": true

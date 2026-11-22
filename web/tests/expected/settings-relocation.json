@@ -1,0 +1,10 @@
+{
+  "settingsPath": "/settings",
+  "movePath": true,
+  "blockedBeforeConfirmation": true,
+  "dialogAria": "- dialog \"更换规划空间位置\":\n  - heading \"更换规划空间位置\" [level=2]\n  - paragraph: 更换位置在下次重启服务后生效。请选择空目录或尚不存在的目录。\n  - text: 新位置\n  - textbox \"新位置\": <新目录>\n  - group \"更换方式\":\n    - text: 更换方式\n    - radio \"搬迁当前数据\"\n    - text: 搬迁当前数据\n    - radio \"在新位置新建空规划空间\" [checked]\n    - text: 在新位置新建空规划空间\n  - checkbox \"同时删除旧目录\" [checked]\n  - text: 同时删除旧目录\n  - strong: 所有目标、任务、计划与历史将永久删除\n  - text: 切换成功后将删除整个旧目录及其中全部内容。\n  - code: <当前目录>\n  - text: 输入旧目录完整路径确认\n  - textbox \"输入旧目录完整路径确认\"\n  - button \"取消\"\n  - button \"安排更换，重启后生效\" [disabled]",
+  "dialogOverflow": 0,
+  "awaitingRestart": "- status:\n  - strong: 重启后生效 · 在新位置新建空规划空间\n  - text: <当前目录> → <新目录> 切换成功后删除整个旧目录。 在终端运行\n  - code: planloom stop\n  - text: ，再运行\n  - code: planloom start\n  - text: 。\n  - button \"取消更换\"",
+  "pendingAfterCancel": 0,
+  "overflow": 0
+}

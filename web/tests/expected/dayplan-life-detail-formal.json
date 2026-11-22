@@ -16,17 +16,11 @@
   "viewport": [
     {
       "width": 1440,
-      "overflow": 0,
-      "repeatedPixels": 0,
-      "deliberateShiftRejected": true,
-      "headerWithinBoardTolerance": true
+      "overflow": 0
     },
     {
       "width": 1366,
-      "overflow": 0,
-      "repeatedPixels": 0,
-      "deliberateShiftRejected": true,
-      "headerWithinBoardTolerance": true
+      "overflow": 0
     }
   ]
 }

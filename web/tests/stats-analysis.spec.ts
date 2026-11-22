@@ -7,6 +7,8 @@ import { test } from './isolated-server';
 import { readData, seedStatsAnalysisBoard, seedStatsFacts, seedStatsShared, setupStats } from './stats-fixture';
 import { componentEvidence } from './visual-evidence';
 
+test.use({ initialClock: '2026-11-01T00:00:00Z' });
+
 test('趋势窗口使用周一和完整有记录周期，当前月保留整日计划差值', async ({ page, service }) => {
   const { read } = await setupStats(page, service);
   seedStatsAnalysisBoard((await service.readWorkspace()).database.path, true);
@@ -39,12 +41,16 @@ test('统计日视图按实际日界分桶，跨日界时段完整归入开始�
   const { read, write } = await setupStats(page, service, {
     instant: '2026-11-01T04:00:00Z', date: '2026-10-31', zone: 'America/New_York',
   });
+  const tags = await readData<{ items: { builtinCode: string; activityTagId: string }[] }>(await read('activity-tags'));
+  const tag = tags.items.find(item => item.builtinCode === 'STUDY')!.activityTagId;
+  // 固化更早的业务日，让这次设置走过渡日规则，并保留待统计日期的日界变更。
+  await readData(await write('POST', 'days/2026-10-30/unplanned-activities', {
+    name: '已有计划外活动', activityTagId: tag,
+  }));
   const settings = { boundaryTime: '02:00', zoneId: 'America/New_York' };
   const preview = await readData<BusinessDayChangePreviewVO>(await write('POST', 'settings/business-day/preview', settings));
   await readData(await write('PUT', 'settings/business-day', { ...settings, previewBasis: preview.previewBasis }));
   await service.setClock('2026-11-03T14:00:00Z');
-  const tags = await readData<{ items: { builtinCode: string; activityTagId: string }[] }>(await read('activity-tags'));
-  const tag = tags.items.find(item => item.builtinCode === 'STUDY')!.activityTagId;
   await readData(await write('POST', 'days/2026-10-31/unplanned-activities', {
     name: '跨夏令时和日界时段', activityTagId: tag,
     timeRange: { start: { local: '2026-11-01T03:30' }, end: { local: '2026-11-01T09:00' } },

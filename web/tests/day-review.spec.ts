@@ -5,7 +5,10 @@ import type { DayReviewVO } from '../src/features/dayreview/types/dayreview';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import { recordedReviewConfirmation, seedConfirmableReviewActivity, seedReviewBoards } from './day-review-fixture';
 import { componentEvidence, designEvidence, variantEvidence } from './visual-evidence';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server';
+
+const confirmationNow = '2026-11-16T14:25:00Z';
+test.use({ initialClock: confirmationNow });
 
 async function data(response: APIResponse) {
   if (!response.ok()) throw new Error(`HTTP ${response.status()} ${await response.text()}`);
@@ -13,12 +16,7 @@ async function data(response: APIResponse) {
 }
 
 async function setupReview(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> }) {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByLabel('日界', { exact: true }).selectOption('04:00');
-  await page.getByRole('button', { name: '确认创建', exact: true }).click();
-  await page.waitForURL(/\/day\/\d{4}-\d{2}-\d{2}$/);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
@@ -30,6 +28,7 @@ async function setupReview(page: Page, service: { url: string; workspace: string
 }
 
 test('复盘读取保留有效事实，未来日期返回可供页面跳转的业务日', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z');
   const { mcp, request, post } = await setupReview(page, service);
   const date = '2026-11-19';
   const tags = await data(await request('activity-tags'));
@@ -313,7 +312,6 @@ test('复盘只确认一次，更新执行事实后保留首次时间', async ({
 });
 
 test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({ page, service }, info) => {
-  await service.setClock('2026-11-16T14:25:00Z');
   await page.clock.setFixedTime(new Date(exampleNow));
   const { request } = await setupReview(page, service);
   const database = (await service.readWorkspace()).database.path;

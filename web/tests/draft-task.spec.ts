@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, DraftVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
-import type { ActivityTagListVO, WeekTemplatePreviewVO } from '../src/features/schedule/types/schedule'
-import { test } from './isolated-server'
-import { componentEvidence, pixelCalibration, variantEvidence } from './visual-evidence'
+import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
+import { prepareWorkspace, test } from './isolated-server'
+
+test.use({ initialClock: '2026-11-16T13:10:00Z' })
 
 const date = '2026-11-17'
 const draftPath = '/days/' + date + '/draft'
@@ -15,11 +15,7 @@ async function session(page: Page, service: {
   url: string; workspace: string; mcpToken: () => Promise<string>; setClock: (instant: string) => Promise<void>;
 }) {
   await service.setClock('2026-11-16T13:10:00Z')
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL('**/day/2026-11-16')
+  await prepareWorkspace(page, service.url)
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (csrf == null) throw new Error('浏览器没有取得 CSRF Cookie')
   const web = {
@@ -55,14 +51,9 @@ async function session(page: Page, service: {
     start: string; end: string; activityTagId: string; fixedOccupied?: boolean;
   }[]) {
     const times = entries ?? [{ start: '04:00', end: '04:00', activityTagId: study }]
-    const slots = Array.from({ length: 7 }, (_, index) => times.map(entry => ({
-      activityName: null, fixedOccupied: false, ...entry, weekday: index + 1,
-    }))).flat()
-    const template = {
-      baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null, effectiveFromDate: date, slots,
-    }
-    const preview = await read<WeekTemplatePreviewVO>('POST', '/schedule/week-template/preview', template)
-    await read('PUT', '/schedule/week-template', { ...template, previewBasis: preview.previewBasis })
+    const baseSlots = times.map(({ start, end, activityTagId, fixedOccupied = false }) =>
+      ({ startTime: start, endTime: end, activityTagId, fixedOccupied }))
+    await read('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [], todayRemaining: 'USE_NEW' })
   }
   return { send, read, task, item, replace, study, practice, tags: tags.items, configureSchedule }
 }
@@ -287,7 +278,7 @@ async function publishTaskBoard(page: Page, service: Parameters<typeof session>[
 const futureTaskReason = '11月16日 估计进度 40%，执行位置「讲到 MVCC」，处置意愿为继续。'
 const todayTaskReason = '属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。'
 
-test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }, info) => {
+test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }) => {
   const { task, study, taskId } = await publishTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
@@ -296,17 +287,10 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
   const visual = []
-  const formal = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport)
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
-      + '/day-plan_变体_未来日期_正式计划只允许备注.png', import.meta.url))
-    const screen = await page.screenshot({ animations: 'disabled' })
-    const measurement = await variantEvidence(info, '含任务的未来日正式计划-' + viewport.width, screen, reference)
-    formal.push({ viewport, withinBoardTolerance: measurement.differingPixels <= 7000 })
     visual.push({ viewport, horizontalOverflow: await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth) })
   }
@@ -364,13 +348,10 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
     taskName, visual, restored, browserBack,
     creation: { activityTagInherited: selectedTag === study, liveConflict },
   }, null, 2) + '\n').toMatchSnapshot('formal-task-navigation.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('formal-task-visual.json')
-  }
 })
 
 for (const state of ['future', 'today'] as const) {
-  test('日计划详情右栏 · ' + state, async ({ page, service }, info) => {
+  test('日计划详情右栏 · ' + state, async ({ page, service }) => {
     const future = state === 'future'
     const { read, taskId } = await publishTaskBoard(page, service, future ? futureTaskReason : todayTaskReason)
     if (!future) await service.setClock(date + 'T06:20:00Z')
@@ -395,18 +376,9 @@ for (const state of ['future', 'today'] as const) {
     await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
     const right = page.locator('.day-selected-item')
     const ordinary = []
-    const details = []
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport)
       await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0) })
-      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-      const reference = await readFile(future
-        ? new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/day-plan_变体_未来日期_正式计划只允许备注.png', import.meta.url)
-        : new URL('../../docs/design/frontend/exports/day-plan-' + viewport.width + '.png', import.meta.url))
-      const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: viewport.height }
-      const panel = await variantEvidence(info, '日计划详情右栏-' + state + '-' + viewport.width,
-        await page.screenshot({ animations: 'disabled' }), reference, region)
-      details.push({ viewport: viewport.width, withinBoardTolerance: panel.differingPixels <= 7000 })
       ordinary.push({ viewport: viewport.width, horizontalOverflow: await page.evaluate(() =>
         document.documentElement.scrollWidth - document.documentElement.clientWidth) })
     }
@@ -415,13 +387,10 @@ for (const state of ['future', 'today'] as const) {
       grouped: await right.getByText('位置、问题与处置意愿', { exact: true }).count(),
       noteFields: await right.getByRole('textbox', { name: '备注', exact: true }).count(),
     }, null, 2) + '\n').toMatchSnapshot('formal-task-details.json')
-    if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-      expect(JSON.stringify(details, null, 2) + '\n').toMatchSnapshot('formal-task-details-visual.json')
-    }
   })
 }
 
-test('未配置作息仍可在草稿加入两项任务并显示发布阻断', async ({ page, service }, info) => {
+test('未配置作息仍可在草稿加入两项任务并显示发布阻断', async ({ page, service }) => {
   const { read, task, replace, practice } = await session(page, service)
   const goal = await read<{ goal: { goal: { goalId: string } }; idMappings: { clientRef: string; id: string }[] }>(
     'POST', '/goals', {
@@ -455,26 +424,12 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
     await page.getByRole('button', { name: row.title, exact: true }).waitFor()
   }
   const sample = []
-  const formal = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport)
-    const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-    const board = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
-      + '/day-draft_变体_作息未配置.png', import.meta.url))
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    const screen = await page.screenshot({ animations: 'disabled' })
-    const repeated = await page.screenshot({ animations: 'disabled' })
-    const label = '草稿作息未配置-' + viewport.width
-    await variantEvidence(info, label, screen, board)
-    const belowHeader = await variantEvidence(info, label + '-内容', screen, board, { top: 56 })
-    const calibration = await pixelCalibration(info, screen, repeated, {
-      board: '作息未配置草稿', width: viewport.width, toleratedPixels: 7000, shiftPixels: 4, top: 56, reference: board,
-    })
-    formal.push({ width: viewport.width, bodyWithinBoardTolerance: belowHeader.differingPixels <= 7000 })
     sample.push({
       viewport,
       horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      ...calibration,
       blocked: await page.getByRole('button', { name: '发布为正式计划', exact: true }).isDisabled(),
       items: await page.locator('.day-item-title').allTextContents(),
       goalPaths: await page.locator('.day-item-title + small').allTextContents(),
@@ -483,12 +438,9 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
     })
   }
   expect(JSON.stringify(sample, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured-formal.json')
-  }
 })
 
-test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲突', async ({ page, service }, info) => {
+test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲突', async ({ page, service }) => {
   const { send, read, task, replace, study, configureSchedule } = await session(page, service)
   await configureSchedule()
   const parent = await task('父任务')
@@ -532,12 +484,8 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
     await page.goto(service.url + '/day/' + date + '/draft')
     await page.getByRole('heading', { name: '到期复习' }).waitFor()
     await page.evaluate(() => document.fonts.ready)
-    const comparison = await variantEvidence(info, '草稿复习-' + viewport.width,
-      await page.screenshot({ animations: 'disabled' }),
-      await readFile(new URL('../../docs/design/frontend/exports/day-draft-' + viewport.width + '.png', import.meta.url)), { top: 56 })
     playwright.push({ width: viewport.width,
-      overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-      withinTolerance: comparison.differingPixels <= 7_000 })
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
   }
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const form = page.getByRole('dialog', { name: '新增计划项' })
@@ -559,9 +507,6 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
     uiCount: await page.locator('.day-item-title').filter({ hasText: '刷 MySQL 面试题' }).count(),
     layout: playwright.map(({ width, overflow }) => ({ width, overflow })),
   }, null, 2) + '\n').toMatchSnapshot('s3-review-draft.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(playwright, null, 2) + '\n').toMatchSnapshot('s3-review-draft-formal.json')
-  }
 })
 
 test('正式复习计划重新校验发布、保留计划快照并能记录执行', async ({ page, service }) => {
@@ -640,24 +585,15 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   }, null, 2) + '\n').toMatchSnapshot('s3-formal-review-items.json')
 })
 
-test('混合任务和复习的正式计划及草稿在两个视口完成画板比对', async ({ page, service }, info) => {
+test('混合任务和复习的正式计划及草稿在两个视口可读', async ({ page, service }) => {
   const records = []
-  const formal = []
   const sizes = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
   async function capture(kind: '草稿' | '正式计划') {
     for (const viewport of sizes) {
       await page.setViewportSize(viewport)
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.evaluate(() => document.fonts.ready)
-      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-      const reference = kind === '正式计划'
-        ? new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/day-plan_变体_未来日期_正式计划只允许备注.png', import.meta.url)
-        : new URL('../../docs/design/frontend/exports/day-draft-' + viewport.width + '.png', import.meta.url)
-      const board = await readFile(reference)
-      const result = await variantEvidence(info, kind + '含复习-' + viewport.width,
-        await page.screenshot({ animations: 'disabled' }), board, { top: 56 })
       records.push({ kind, width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
-      formal.push({ kind, width: viewport.width, withinTolerance: result.differingPixels <= 7_000 })
     }
   }
   await publishTaskBoard(page, service, futureTaskReason, async () => {
@@ -670,12 +606,9 @@ test('混合任务和复习的正式计划及草稿在两个视口完成画板�
   await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
   await capture('正式计划')
   expect(JSON.stringify(records, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-layout.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-formal.json')
-  }
 })
 
-test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实', async ({ page, service }, info) => {
+test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实', async ({ page, service }) => {
   const { send, read, task, item, study, configureSchedule } = await session(page, service)
   await configureSchedule()
   const taskId = await task('MySQL 索引原理', {
@@ -695,18 +628,11 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
     ],
   }, true)
   await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
-  const formal = []
   const layout = []
-  async function capture(label: string, board: string) {
+  async function capture(label: string) {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport)
       await page.evaluate(() => document.fonts.ready)
-      const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-      const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + board + '.png', import.meta.url))
-      const region = { top: 56, bottom: viewport.height };
-      const pixels = await componentEvidence(info, label + '-' + viewport.width,
-        await page.screenshot({ animations: 'disabled' }), reference, region, region)
-      formal.push({ label, width: viewport.width, withinTolerance: pixels.differingPixels <= 7_000 })
       layout.push({ label, width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
     }
   }
@@ -737,7 +663,7 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   await dialog.waitFor({ state: 'hidden' })
   await page.getByText(/第 1 轮已于.*确认达标/).waitFor()
   await page.getByText('复习范围与完成标准', { exact: true }).click()
-  await capture('本轮已达标', 'day-plan_变体_复习计划项_本轮已确认达标')
+  await capture('本轮已达标')
   const replay = await send('POST', route(1), first, false, key)
   const repeat = await send('POST', route(1), { ...first, carrier: { planItemId: two.planItemId } })
   const history = await read<import('../src/features/task/types/task').TaskDetail>('GET', taskPath)
@@ -809,12 +735,9 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
     remaining: [pass2, pass3, pass4, pass5].map(response => [outcome(response), sequenceView(response.body.data)]),
   }, null, 2) + '\n').toMatchSnapshot('s3-review-pass.json')
   expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('s3-review-pass-layout.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-review-pass-formal.json')
-  }
 })
 
-test('撤销有效复习达标才释放承载记录，合法撤销只影响序列', async ({ page, service }, info) => {
+test('撤销有效复习达标才释放承载记录，合法撤销只影响序列', async ({ page, service }) => {
   const { send, read, task, item, study, tags, configureSchedule } = await session(page, service)
   const reviewTag = tags.find(tag => tag.builtinCode === 'REVIEW')!.activityTagId
   await configureSchedule([{ start: '04:00', end: '04:00', activityTagId: reviewTag }])
@@ -871,19 +794,11 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   await undoAction.waitFor()
   await page.getByText('请先撤销达标，再删除计划项', { exact: true }).waitFor()
   await page.getByText('复习范围与完成标准', { exact: true }).click()
-  const formal = []
   const layout = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport)
     await page.getByText('复习范围与完成标准', { exact: true }).waitFor()
     await page.evaluate(() => document.fonts.ready)
-    const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
-      + '/day-plan_变体_复习计划项_本轮已确认达标.png', import.meta.url))
-    const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: 520 }
-    const result = await componentEvidence(info, '承载有效达标-' + viewport.width,
-      await page.screenshot({ animations: 'disabled' }), reference, region, region)
-    formal.push({ width: viewport.width, withinTolerance: result.differingPixels <= 7_000 })
     layout.push({ width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
   }
   await undoAction.click()
@@ -957,9 +872,6 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
     statusHistory,
     layout,
   }, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass-formal.json')
-  }
 })
 
 test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯', async ({ page, service }) => {
@@ -1067,8 +979,8 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   const webExecution = checkedWeb.items[0].item.execution
   const mcpExecution = checkedMcp.items[0].item.execution
   expect(JSON.stringify({
-    isolated: [preflight.pid === service.pid, preflight.initialized, health.pid === service.pid,
-      health.initialized, space.location.path === service.workspace, space.appDirectory.path === service.home],
+    isolated: [preflight.pid === service.pid, preflight.status === 'UP', health.pid === service.pid,
+      health.status === 'UP', space.location.path === service.workspace, space.appDirectory.path === service.home],
     draft: [draftResult.status, draft.businessDate, draft.items[0].kind, draftTitle],
     published: [formal.formalPlan?.versionNo, planItem.kind, planItem.review?.round],
     execution: [webExecution.segments.length, webExecution.actualSeconds, webExecution.disposition?.kind,

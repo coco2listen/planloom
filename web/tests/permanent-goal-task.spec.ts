@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import type { HistoryPage } from '../src/features/audit/types/history';
 import { expect, type Locator } from '@playwright/test';
-import { test } from './isolated-server';
+import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { goalTestSession } from './goal-detail-fixture';
 import { componentEvidence } from './visual-evidence';
 
@@ -11,10 +11,7 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const formalTolerance = 7_000;
 
 test('永久删除目标解除归属后可删除任务，重放与版本冲突通过 HTTP 返回', async ({ page, service }) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\//);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
@@ -155,8 +152,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
       weekday: index + 1, start: '04:00', end: '04:00', activityTagId, fixedOccupied: false,
     })),
   };
-  const config = await data('POST', '/schedule/week-template/preview', template);
-  await data('PUT', '/schedule/week-template', { ...template, previewBasis: config.previewBasis });
+  await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
   await data('PUT', '/days/' + tomorrow + '/draft', {
     draftId: null, baseDraftVersion: null, aiSummary: null, items: [],
     unscheduledTasks: [{ taskId, reason: '等待安排执行' }],
@@ -192,10 +188,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
 });
 
 test('目标与任务从详情页预览、确认，并在删除后报告快照结果', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\//);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function create(resource: string, payload: object) {
     const response = await page.request.post(service.url + '/api/' + resource, {

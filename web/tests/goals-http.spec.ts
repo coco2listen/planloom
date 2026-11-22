@@ -1,13 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type APIResponse } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
 test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', async ({ page, request, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
   const web = { 'Sec-Fetch-Site': 'same-origin' }
   const create = (key: string, data: object, headers: Record<string, string> = bearer) =>

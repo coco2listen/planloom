@@ -27,22 +27,22 @@
       "samples": [
         {
           "pageY": 0,
-          "navigationTop": 140,
-          "categoryTop": 140,
+          "navigationTop": 144,
+          "categoryTop": 144,
           "topbarTop": 0,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 100,
-          "navigationTop": 40,
-          "categoryTop": 40,
+          "navigationTop": 44,
+          "categoryTop": 44,
           "topbarTop": -100,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 200,
           "navigationTop": 16,
-          "categoryTop": -60,
+          "categoryTop": -56,
           "topbarTop": -200,
           "navigationInternalScroll": 0
         }
@@ -57,22 +57,22 @@
       "samples": [
         {
           "pageY": 0,
-          "navigationTop": 140,
-          "categoryTop": 140,
+          "navigationTop": 144,
+          "categoryTop": 144,
           "topbarTop": 0,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 100,
-          "navigationTop": 40,
-          "categoryTop": 40,
+          "navigationTop": 44,
+          "categoryTop": 44,
           "topbarTop": -100,
           "navigationInternalScroll": 0
         },
         {
           "pageY": 200,
           "navigationTop": 16,
-          "categoryTop": -60,
+          "categoryTop": -56,
           "topbarTop": -200,
           "navigationInternalScroll": 0
         }

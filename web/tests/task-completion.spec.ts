@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIResponse } from '@playwright/test';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server'
 
 async function data(response: APIResponse) {
   const body = await response.json();
@@ -9,10 +9,7 @@ async function data(response: APIResponse) {
 }
 
 test('任务完成保留子任务、快照五轮复习间隔并可撤销和归档', async ({ page, service }) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\//);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const cookie = (await page.context().cookies()).find(entry => entry.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
@@ -81,11 +78,7 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
 });
 
 test('任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态', async ({ page, service }) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL('**/day/2026-11-19');
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const cookie = (await page.context().cookies()).find(entry => entry.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };

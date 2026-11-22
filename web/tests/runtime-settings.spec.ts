@@ -2,10 +2,9 @@ import { createHash } from 'node:crypto'
 import { chmod, mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { expect } from '@playwright/test'
-import { test } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
+import { prepareWorkspace, test } from './isolated-server'
 
-test('初始化前从当前服务和 macOS 配置读取独立的运行状态与启动方式', async ({ request, service }) => {
+test('从当前服务和 macOS 配置读取独立的运行状态与启动方式', async ({ request, service }) => {
   const response = await request.get(service.url + '/api/settings/runtime', {
     headers: { 'Sec-Fetch-Site': 'same-origin' },
   })
@@ -20,10 +19,8 @@ test('初始化前从当前服务和 macOS 配置读取独立的运行状态与�
   }, null, 2) + '\n').toMatchSnapshot('runtime-settings-before-setup.json')
 })
 
-test('本地服务分别显示加载、读取失败和重试恢复', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+test('本地服务分别显示加载、读取失败和重试恢复', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   let rejectRead = () => {}
   const failure = new Promise<void>(resolve => { rejectRead = resolve })
   await page.route('**/api/settings/runtime', async route => {
@@ -54,28 +51,11 @@ test('本地服务分别显示加载、读取失败和重试恢复', async ({ pa
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport)
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      const suffix = viewport.width === 1440 ? '' : '_1366×768'
-      const reference = await readFile(new URL(
-        '../../.scratch/planloom-figma-ia/assets/review/candidate/settings_变体_' + board + suffix + '.png', import.meta.url))
-      const screenshot = await page.screenshot({ animations: 'disabled' })
-      const ready = board === '本地服务'
-      const left = viewport.width === 1440 ? 408 : 371
-      await info.attach(board + '-' + viewport.width + '-全页', { body: screenshot, contentType: 'image/png' })
-      const comparison = await variantEvidence(info, board + '-' + viewport.width, screenshot, reference,
-        { left, top: 56, ...(ready && { bottom: 192 }) })
-      // 隔离服务以 java -jar 启动。状态行对照非受管画板，其余版式对照折叠详情的画板。
-      const unmanagedBoard = ready && await readFile(new URL(
-        '../../.scratch/planloom-figma-ia/assets/review/candidate/settings_变体_运行中（非受管进程）' + suffix + '.png', import.meta.url))
-      const unmanaged = unmanagedBoard && await variantEvidence(info, '非受管进程-' + viewport.width,
-        screenshot, unmanagedBoard, { left, top: 192, bottom: 234 })
-      const collapsed = ready && await variantEvidence(info, '本地服务折叠-' + viewport.width,
-        screenshot, reference, { left, top: 234 })
       captures.push({
         board, width: viewport.width, changeActions: await change.count(),
+        aria: (await panel.ariaSnapshot()).replaceAll(String(service.pid), '<PID>'),
         overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-        withinBoardTolerance: comparison.differingPixels + (unmanaged ? unmanaged.differingPixels : 0)
-          + (collapsed ? collapsed.differingPixels : 0) <= 3_000,
-      })
+      });
     }
   }
 })
@@ -88,9 +68,7 @@ test('切换失败后等待真实状态读回，恢复损坏配置前需要确�
   if (!actualJar) throw new Error('缺少打包服务的路径')
   await symlink(resolve(actualJar), join(service.home, 'server.jar'))
   await mkdir(agents)
-  await page.goto(service.url + '/setup')
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   await page.goto(service.url + '/settings?category=local-service')
   const panel = page.getByRole('region', { name: '本地服务', exact: true })
   const change = panel.getByRole('button', { name: '更改启动方式', exact: true })

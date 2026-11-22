@@ -1,13 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server'
 
 test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循同一组有效性规则', async ({ page, service }) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\//);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };

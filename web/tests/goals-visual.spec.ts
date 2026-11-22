@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, type TestInfo } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 import { sidebarWheel } from './sidebar-wheel'
 import { pixelCalibration, variantEvidence } from './visual-evidence'
 
@@ -24,15 +24,12 @@ async function frame(page: Page) {
   return page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 }
 
-
 test('目标列表恢复筛选、选中目标和滚动位置，并记录双视口的页面与侧栏', async ({ page, request, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '目标' }).click()
-  await page.getByText('还没有目标', { exact: true }).waitFor()
+  await page.getByText('还没有任何目标', { exact: true }).waitFor()
+  const emptyGuide = page.getByRole('region', { name: '建立第一个目标' })
+  await emptyGuide.getByRole('link', { name: '去设置页安装' }).waitFor()
 
   const overflow: Record<string, Record<string, number>> = { list: {}, detail: {} }
   const pixels: Record<string, { differingPixels: number; totalPixels: number }> = {}
@@ -43,16 +40,7 @@ test('目标列表恢复筛选、选中目标和滚动位置，并记录双视�
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
     overflow.list[viewport.width] = await dimensions(page)
-    const board = 'goal-list-没有任何目标'
-    const reference = await referenceBoard('goal-list', '没有任何目标', viewport.width)
-    const first = await page.screenshot({ animations: 'disabled' })
-    const repeat = await page.screenshot({ animations: 'disabled' })
-    const { differingPixels, totalPixels } = await variantEvidence(info, board + '-' + viewport.width, first, reference, region)
-    pixels['goal-list-' + viewport.width] = { differingPixels, totalPixels }
-    const calibration = await pixelCalibration(info, first, repeat, {
-      board, width: viewport.width, toleratedPixels: boardPixelLimit, shiftPixels: 8, reference, region,
-    })
-    listVisual.push({ width: viewport.width, withinBoardTolerance: differingPixels <= boardPixelLimit, ...calibration })
+    listVisual.push({ width: viewport.width, aria: await emptyGuide.ariaSnapshot() })
   }
 
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }

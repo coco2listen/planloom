@@ -1,7 +1,5 @@
-import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import { test } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
+import { prepareWorkspace, test } from './isolated-server'
 
 const sections = [
   {
@@ -10,7 +8,8 @@ const sections = [
     loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改日界与时区',
   },
   {
-    category: '数据与快照', endpoint: '/api/planning-space',
+    category: '数据与快照', endpoint: '/api/settings/planning-space',
+    region: '规划空间',
     loading: '正在读取规划空间', failure: '无法读取规划空间。',
     loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
   },
@@ -23,10 +22,8 @@ const sections = [
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 
-test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败保留上次读取结果', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败保留上次读取结果', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const navigation = page.getByRole('navigation', { name: '设置分类' })
   const observations = []
   for (const section of sections) {
@@ -42,16 +39,17 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
     })
     if (section === sections[0]) await page.goto(service.url + '/settings')
     else await navigation.getByRole('link', { name: section.category, exact: true }).click()
-    const panel = page.getByRole('region', { name: section.category, exact: true })
+    const categoryPanel = page.getByRole('region', { name: section.category, exact: true })
+    const panel = 'region' in section ? categoryPanel.getByRole('region', { name: section.region, exact: true }) : categoryPanel
     const ready = panel.getByRole('button', { name: section.ready, exact: true })
     const retry = panel.getByRole('button', { name: '重试', exact: true })
     try {
       await panel.getByLabel(section.loading, { exact: true }).waitFor()
-      const loading = await capture(section.loadingBoard, section.category === 'AI 集成')
+      const loading = await capture(section.loadingBoard, panel)
       const controlsWhileLoading = await ready.count()
       rejectRead()
       await panel.getByRole('alert').filter({ hasText: section.failure }).waitFor()
-      const failed = await capture(section.failureBoard, section.category === 'AI 集成')
+      const failed = await capture(section.failureBoard, panel)
       const read = page.waitForResponse(response => new URL(response.url()).pathname === section.endpoint)
       await retry.click()
       await ready.waitFor()
@@ -75,28 +73,13 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
   expect(JSON.stringify({ observations, stale }, null, 2) + '\n').toMatchSnapshot('settings-sections.json')
 
-  async function capture(board: string, projectInstaller: boolean) {
-    const samples = []
+  async function capture(state: string, panel: import('@playwright/test').Locator) {
+    const samples = [];
     for (const viewport of viewports) {
-      await page.setViewportSize(viewport)
-      await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      if (projectInstaller) {
-        samples.push({ width: viewport.width, overflow: await horizontalOverflow(page) })
-        continue
-      }
-      const suffix = viewport.width === 1440 ? '' : '_1366×768'
-      const reference = await readFile(new URL(
-        '../../.scratch/planloom-figma-ia/assets/review/candidate/settings_变体_' + board.replaceAll(' ', '_') + suffix + '.png', import.meta.url))
-      // 快照卡从 y=330 开始，留给快照工单用真实快照数据验收。
-      const comparison = await variantEvidence(info, board + '-' + viewport.width,
-        await page.screenshot({ animations: 'disabled' }), reference, { top: 56, ...(board.startsWith('规划空间') && { bottom: 330 }) })
-      samples.push({
-        width: viewport.width,
-        overflow: await horizontalOverflow(page),
-        withinBoardTolerance: comparison.differingPixels <= 3_000,
-      })
+      await page.setViewportSize(viewport);
+      samples.push({ state, width: viewport.width, overflow: await horizontalOverflow(page) });
     }
-    return samples
+    return { samples, aria: await panel.ariaSnapshot() };
   }
 })
 
@@ -105,9 +88,7 @@ function horizontalOverflow(page: Page) {
 }
 
 test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中吸顶', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByRole('button', { name: '确认创建', exact: true }).click()
-  await page.waitForURL(/\/day\/2026-11-19$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   await page.goto(service.url + '/settings')
   const nav = page.getByRole('navigation', { name: '设置分类' })
   const categories = ['业务日期', '本地服务', '数据与快照', 'AI 集成']

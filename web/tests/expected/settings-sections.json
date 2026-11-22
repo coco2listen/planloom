@@ -2,87 +2,109 @@
   "observations": [
     {
       "category": "业务日期",
-      "loading": [
-        {
-          "width": 1440,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        },
-        {
-          "width": 1366,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        }
-      ],
+      "loading": {
+        "samples": [
+          {
+            "state": "加载中",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "加载中",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"业务日期\":\n  - heading \"业务日界与业务时区\" [level=2]: 业务日期\n  - status \"正在读取业务日期\""
+      },
       "controlsWhileLoading": 0,
-      "failed": [
-        {
-          "width": 1440,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        },
-        {
-          "width": 1366,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        }
-      ],
+      "failed": {
+        "samples": [
+          {
+            "state": "业务日期读取失败",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "业务日期读取失败",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"业务日期\":\n  - heading \"业务日界与业务时区\" [level=2]: 业务日期\n  - alert:\n    - text: 无法读取业务日期设置。\n    - button \"重试\""
+      },
       "recovered": 200,
       "retryAfterRecovery": 0
     },
     {
       "category": "数据与快照",
-      "loading": [
-        {
-          "width": 1440,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        },
-        {
-          "width": 1366,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        }
-      ],
+      "loading": {
+        "samples": [
+          {
+            "state": "规划空间加载中",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "规划空间加载中",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"规划空间\":\n  - heading \"规划空间\" [level=3]\n  - status \"正在读取规划空间\""
+      },
       "controlsWhileLoading": 0,
-      "failed": [
-        {
-          "width": 1440,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        },
-        {
-          "width": 1366,
-          "overflow": 0,
-          "withinBoardTolerance": true
-        }
-      ],
+      "failed": {
+        "samples": [
+          {
+            "state": "规划空间读取失败",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "规划空间读取失败",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"规划空间\":\n  - heading \"规划空间\" [level=3]\n  - alert:\n    - text: 无法读取规划空间。\n    - button \"重试\""
+      },
       "recovered": 200,
       "retryAfterRecovery": 0
     },
     {
       "category": "AI 集成",
-      "loading": [
-        {
-          "width": 1440,
-          "overflow": 0
-        },
-        {
-          "width": 1366,
-          "overflow": 0
-        }
-      ],
+      "loading": {
+        "samples": [
+          {
+            "state": "AI 集成加载中",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "AI 集成加载中",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - paragraph: MCP 与 Skill 安装到所选项目目录。更换目录后，旧项目中的文件会保留，请按需自行处理。\n  - status \"正在读取客户端安装状态\""
+      },
       "controlsWhileLoading": 0,
-      "failed": [
-        {
-          "width": 1440,
-          "overflow": 0
-        },
-        {
-          "width": 1366,
-          "overflow": 0
-        }
-      ],
+      "failed": {
+        "samples": [
+          {
+            "state": "AI 集成读取失败",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "AI 集成读取失败",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - paragraph: MCP 与 Skill 安装到所选项目目录。更换目录后，旧项目中的文件会保留，请按需自行处理。\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
+      },
       "recovered": 200,
       "retryAfterRecovery": 0
     }

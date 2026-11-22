@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 import { designEvidence } from './visual-evidence'
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
@@ -8,11 +8,7 @@ const contentPixelLimit = 7_000
 test.use({ initialClock: '2026-10-20T11:10:00Z' })
 
 test('规则区使用正式画板数据比较两个视口', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-10-20$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, type Locator } from '@playwright/test';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server';
 import { componentEvidence } from './visual-evidence';
 
 const formalPixelLimit = 7_000;
@@ -11,13 +11,10 @@ const captures = {
   milestone: { name: '里程碑永久删除预览', width: 520, height: 338 },
 };
 
+test.use({ initialClock: '2026-11-03T12:00:00Z' });
+
 test('目标详情读回删除阻断和文字残留，显式确认且关闭恢复焦点', async ({ page, service }, info) => {
-  await service.setClock('2026-11-03T12:00:00Z');
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\//);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };

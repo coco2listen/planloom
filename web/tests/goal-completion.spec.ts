@@ -5,11 +5,14 @@ import { test } from './isolated-server'
 import { goalTestSession, seedGoalDetailBoard } from './goal-detail-fixture'
 import { designEvidence, variantEvidence } from './visual-evidence'
 
+test.use({ initialClock: '2026-10-29T13:30:00Z' })
+
 function outcome({ status, body }: Awaited<ReturnType<Awaited<ReturnType<typeof goalTestSession>>['request']>>) {
   return [status, body.code, body.data?.status ?? null]
 }
 
 test('目标完成按实际影响复验范围，保留下级状态和待确认变更', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z')
   const { request, data, mcp, createGoal, createTask, preview, complete } = await goalTestSession(page, service)
   const created = await createGoal({
     name: 'Java 后端',
@@ -101,6 +104,7 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
 })
 
 test('完成、预览与撤销入口仅接收 Web 凭据', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z')
   const { request, mcp, web, createGoal, preview, complete } = await goalTestSession(page, service)
   const path = '/goals/' + (await createGoal({ name: '确认渠道' })).goal.goal.goalId
   const previewBasis = (await preview(path, 0)).previewBasis

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { APIResponse, Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
+import { prepareWorkspace } from './isolated-server';
 
 const now = '2026-11-16T06:20:00Z';
 
@@ -8,11 +9,7 @@ export async function setupStats(page: Page, service: {
   url: string; workspace: string; mcpToken: () => Promise<string>; setClock(instant: string): Promise<void>;
 }, options: { instant?: string; zone?: string; date?: string } = {}) {
   await service.setClock(options.instant ?? now);
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByLabel('业务时区', { exact: true }).fill(options.zone ?? 'Asia/Shanghai');
-  await page.getByLabel('日界', { exact: true }).selectOption('04:00');
-  await page.getByRole('button', { name: '确认创建', exact: true }).click();
+  await prepareWorkspace(page, service.url, options.zone ?? 'Asia/Shanghai', '04:00');
   await page.waitForURL(`**/day/${options.date ?? '2026-11-16'}`);
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };

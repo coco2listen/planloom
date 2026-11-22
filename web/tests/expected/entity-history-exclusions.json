@@ -10,9 +10,6 @@
     ]
   },
   "sameHistory": true,
-  "adopted": [
-    200,
-    "COMPLETED"
-  ],
-  "sameHistoryAfterAdopting": true
+  "reopened": "UP",
+  "sameHistoryAfterRestart": true
 }

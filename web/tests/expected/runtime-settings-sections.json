@@ -3,42 +3,42 @@
     "board": "本地服务加载中",
     "width": 1440,
     "changeActions": 0,
-    "overflow": 0,
-    "withinBoardTolerance": true
+    "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - status \"正在读取运行配置\"",
+    "overflow": 0
   },
   {
     "board": "本地服务加载中",
     "width": 1366,
     "changeActions": 0,
-    "overflow": 0,
-    "withinBoardTolerance": true
+    "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - status \"正在读取运行配置\"",
+    "overflow": 0
   },
   {
     "board": "本地服务读取失败",
     "width": 1440,
     "changeActions": 0,
-    "overflow": 0,
-    "withinBoardTolerance": true
+    "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - alert:\n    - text: 无法读取运行配置。\n    - button \"重试\"",
+    "overflow": 0
   },
   {
     "board": "本地服务读取失败",
     "width": 1366,
     "changeActions": 0,
-    "overflow": 0,
-    "withinBoardTolerance": true
+    "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - alert:\n    - text: 无法读取运行配置。\n    - button \"重试\"",
+    "overflow": 0
   },
   {
     "board": "本地服务",
     "width": 1440,
     "changeActions": 1,
-    "overflow": 0,
-    "withinBoardTolerance": true
+    "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - term: 运行状态\n  - definition:\n    - text: 运行中（非受管进程）\n    - button \"刷新状态\"\n  - group: 查看服务详情\n  - term: 启动方式\n  - definition:\n    - text: 手动启动\n    - button \"更改启动方式\"",
+    "overflow": 0
   },
   {
     "board": "本地服务",
     "width": 1366,
     "changeActions": 1,
-    "overflow": 0,
-    "withinBoardTolerance": true
+    "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - term: 运行状态\n  - definition:\n    - text: 运行中（非受管进程）\n    - button \"刷新状态\"\n  - group: 查看服务详情\n  - term: 启动方式\n  - definition:\n    - text: 手动启动\n    - button \"更改启动方式\"",
+    "overflow": 0
   }
 ]

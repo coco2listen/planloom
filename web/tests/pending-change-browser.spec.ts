@@ -1,16 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
 
 test.use({ initialClock: '2026-11-15T13:40:00Z' })
 
 test('目标详情就地审核并显示实际结果，导航在待确认清空后隐藏徽标', async ({ page, request, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-15$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
 
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const call = async (method: string, path: string, key: string, data: object) => {
@@ -151,11 +147,7 @@ test('目标详情就地审核并显示实际结果，导航在待确认清空�
 })
 
 test('阶段切换审核显示每条当前退出条件，补齐证明后可以确认', async ({ page, service }) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL(/\/day\/2026-11-15$/)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const web = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url,
     'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }

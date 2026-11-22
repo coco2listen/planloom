@@ -2,7 +2,6 @@
   "healthWithForeignOrigin": {
     "status": 200,
     "dataFields": [
-      "initialized",
       "pid",
       "service",
       "status"

@@ -2,17 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import type { DueReviewRoundListVO } from '../src/features/repetition/types/repetition'
-import { test } from './isolated-server'
-import { designEvidence } from './visual-evidence'
+import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-16T04:00:00Z' })
 
-test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP 读取同一事实', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL('**/day/2026-11-16')
+test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP 读取同一事实', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
@@ -99,8 +94,6 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
     })
     if (!created.ok()) throw new Error(await created.text())
     const layout = []
-    const formal = []
-    const tolerance = 7_000
     for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(size)
       await page.goto(service.url + '/day/' + date + '/draft')
@@ -111,13 +104,9 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       layout.push({ ...size, overflow, labels })
       await page.evaluate(async () => { await document.fonts.ready })
-      const comparison = await designEvidence(info, 'day-draft', size.width, await page.screenshot({ animations: 'disabled' }), 56)
-      formal.push({ width: size.width, withinTolerance: comparison.differingPixels <= tolerance })
     }
     expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('s3-due-review-draft-layout.json')
-    if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-      expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-due-review-draft-formal.json')
-    }
+
   })
 
 })

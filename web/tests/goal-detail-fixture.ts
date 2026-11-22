@@ -1,3 +1,4 @@
+import { prepareWorkspace } from './isolated-server'
 import type { Page } from '@playwright/test'
 
 type GoalTestService = {
@@ -15,12 +16,7 @@ type CompletionPreview = {
 }
 
 export async function goalTestSession(page: Page, service: GoalTestService, setupDate = '2026-11-19', boundary?: string) {
-  await page.goto(service.url + '/setup')
-  await page.getByLabel('业务时区', { exact: true }).fill('Asia/Shanghai')
-  if (boundary) await page.getByLabel('日界', { exact: true }).selectOption(boundary);
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace)
-  await page.getByRole('button', { name: '确认创建' }).click()
-  await page.waitForURL('**/day/' + setupDate)
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', boundary)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }

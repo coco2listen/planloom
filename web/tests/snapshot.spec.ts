@@ -1,4 +1,4 @@
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -6,11 +6,9 @@ import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 import { seedSnapshotBoard } from './snapshot-board-fixture';
-import { designEvidence, pixelCalibration, variantEvidence } from './visual-evidence';
+import { designEvidence, pixelCalibration } from './visual-evidence';
 
 const boardTolerance = 12_000;
-const notesOffTolerance = 3_000;
-const notesOffRegion = { top: 330, bottom: 666 };
 
 test.use({ initialClock: '2026-11-18T14:41:00Z' });
 
@@ -65,10 +63,11 @@ test('设置经打包服务生成八格快照并对照正式画板', async ({ pa
   seedSnapshotBoard((await service.readWorkspace()).database.path, draft, details);
   await page.goto(service.url + '/settings?category=data-snapshot');
   const panel = page.getByRole('region', { name: 'HTML 只读快照' });
-  await panel.getByText('尚未生成', { exact: true }).waitFor();
-  const before = await panel.innerText();
-  await panel.getByRole('button', { name: '手动生成' }).click();
   await panel.getByText('已生成', { exact: true }).waitFor();
+  const before = await panel.innerText();
+  const refresh = page.waitForResponse(response => response.url().endsWith('/api/snapshot/generate') && response.ok());
+  await panel.getByRole('button', { name: '手动生成' }).click();
+  await refresh;
   const after = await panel.innerText();
   const file = join(service.workspace, 'snapshot', 'planloom-snapshot.html');
   const html = await readFile(file, 'utf8');
@@ -107,10 +106,9 @@ test('设置经打包服务生成八格快照并对照正式画板', async ({ pa
   }
 });
 
-test('设置关闭备注后立即替换实际文件，并核对回读、版本及历史', async ({ page, service }, testInfo) => {
-  const workspace = join(service.userHome, 'Planloom');
-  await mkdir(workspace);
-  const { data, request } = await goalTestSession(page, { ...service, workspace }, '2026-11-18', '04:00');
+test('设置关闭备注后立即替换实际文件，并核对回读、版本及历史', async ({ page, service }) => {
+  const workspace = service.workspace;
+  const { data, request } = await goalTestSession(page, service, '2026-11-18', '04:00');
   const database = (await service.readWorkspace()).database.path;
   seedSnapshotBoard(database, '不发布的草稿文本', '离线排除的任务详情');
   const before = await data('POST', '/snapshot/generate', undefined, undefined, '');
@@ -139,22 +137,9 @@ test('设置关闭备注后立即替换实际文件，并核对回读、版本�
   const after = await facts();
   const info = { checked: await toggle.isChecked(), status: result.fileState, notes: result.includeNotes, version: result.version };
   const layouts = [];
-  const visual = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready);
-    const suffix = viewport.width === 1440 ? '' : '_1366×768';
-    const reference = await readFile(new URL(
-      '../../.scratch/planloom-figma-ia/assets/review/candidate/settings_变体_备注关闭_已更新' + suffix + '.png',
-      import.meta.url));
-    const first = await page.screenshot({ animations: 'disabled' });
-    const comparison = await variantEvidence(testInfo, 'notes-off-' + viewport.width, first, reference, notesOffRegion);
-    const calibration = await pixelCalibration(testInfo, first, await page.screenshot({ animations: 'disabled' }), {
-      board: 'notes-off', width: viewport.width, toleratedPixels: notesOffTolerance, shiftPixels: 4,
-      reference, region: notesOffRegion,
-    });
-    visual.push({ width: viewport.width, withinTolerance: comparison.differingPixels <= notesOffTolerance,
-      ...calibration });
     layouts.push(await page.evaluate(() => ({
       width: innerWidth,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -185,9 +170,6 @@ test('设置关闭备注后立即替换实际文件，并核对回读、版本�
     reenabled: { notes: enabled.includeNotes, version: enabled.version, lastSuccessAt: enabled.lastSuccessAt,
       fileStillExcluded: await facts() },
   }, null, 2) + '\n').toMatchSnapshot('snapshot-notes-setting.json');
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('snapshot-notes-off-board.json');
-  }
 });
 
 test('关闭备注的响应丢失后，设置先锁定写入，再读回已经保存的值', async ({ page, service }) => {

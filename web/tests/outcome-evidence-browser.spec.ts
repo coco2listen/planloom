@@ -1,17 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, type Locator } from '@playwright/test';
-import { test } from './isolated-server';
+import { prepareWorkspace, test } from './isolated-server'
 import { componentEvidence } from './visual-evidence';
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const formalPixelLimit = 7_000;
 
 test('目标详情逐条记录、显示失效原因并撤回成果证明，保留里程碑达成', async ({ page, service }, info) => {
-  await page.goto(service.url + '/setup');
-  await page.getByLabel('位置', { exact: true }).fill(service.workspace);
-  await page.getByRole('button', { name: '确认创建' }).click();
-  await page.waitForURL(/\/day\//);
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const cookie = (await page.context().cookies()).find(entry => entry.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
