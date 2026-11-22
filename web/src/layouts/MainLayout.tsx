@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
+import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
@@ -67,17 +67,25 @@ export function MainLayout() {
     }
   }, [unavailable, abnormal, ready]);
 
+  // 重定向只随目标和当前路径触发一次；跳转期间的重新渲染不能再次发起导航，否则会互相取消形成死循环。
+  const redirectTo = !service || (ready && !welcome.data) ? undefined
+    : ready && !admitted && !inWelcome ? '/welcome'
+    : inWelcome ? (ready ? undefined : '/settings')
+    : service.status === 'DEGRADED' && pathname !== '/settings' ? '/settings'
+    : undefined;
+  useEffect(() => {
+    if (redirectTo === '/welcome') void router.navigate({ to: '/welcome', search: {}, replace: true });
+    if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data-snapshot' }, replace: true });
+  }, [redirectTo, pathname, router]);
+
   if (!service) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
   if (ready && !welcome.data) return <main className="page-frame">
     {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
   </main>;
-  if (ready && !admitted && !inWelcome) return <Navigate to="/welcome" search={{}} replace />;
-  if (inWelcome) return ready ? <Outlet /> : <Navigate to="/settings" search={{ category: 'data-snapshot' }} replace />;
-  if (service.status === 'DEGRADED' && pathname !== '/settings') {
-    return <Navigate to="/settings" search={{ category: 'data-snapshot' }} replace />;
-  }
+  if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
+  if (inWelcome) return <Outlet />;
 
   const connection = unavailable ? '服务不可用' : abnormal ? '服务异常' : '已连接';
   function refresh() {
