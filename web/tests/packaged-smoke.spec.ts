@@ -34,6 +34,17 @@ test('打包 JAR 支持首次引导和业务页面的直达与刷新', { tag: '@
   expect(documents.join('\n') + '\n').toMatchSnapshot('packaged-navigation.txt')
 })
 
+test('打包 JAR 提供浏览器标签页图标', { tag: '@packaged-smoke' }, async ({ page, service }) => {
+  await page.goto(service.url + '/welcome')
+  const icons = await page.locator('link[rel="icon"]').evaluateAll(links => Promise.all(links.map(async element => {
+    const link = element as HTMLLinkElement
+    const response = await fetch(link.href)
+    const { width, height } = await createImageBitmap(await response.blob())
+    return `${link.sizes} | ${response.status} ${response.headers.get('content-type')} | ${width}×${height}`
+  })))
+  expect(icons.join('\n') + '\n').toMatchSnapshot('packaged-favicon.txt')
+})
+
 test('隔离夹具在写入前报告测试时钟回拨', { tag: '@packaged-smoke' }, async ({ request, service }) => {
   await service.setClock('2026-11-20T04:00:00Z')
   const rejected = await service.setClock('2026-11-19T04:00:00Z')

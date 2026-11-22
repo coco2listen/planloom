@@ -1,9 +1,13 @@
-export function Brand() {
-  return <span className="wordmark">
-    <svg viewBox="0 0 28 28" width="28" height="28" fill="none" strokeLinecap="round" aria-hidden="true">
-      <path d="M7 25V9a4 4 0 0 1 4-4h4.5a7 7 0 0 1 0 14H12" stroke="var(--color-brand)" strokeWidth="5" />
-      <path d="M12 12.5h3.4" stroke="var(--color-brand-soft)" strokeWidth="2.4" />
-    </svg>
-    Planloom
-  </span>;
+export function Brand({ markOnly = false }: { markOnly?: boolean }) {
+  const size = markOnly ? 64 : 28;
+  const mark = <img
+    src="/logo-mark-64.png"
+    srcSet="/logo-mark-64.png 64w, /logo-mark-128.png 128w, /logo-mark-256.png 256w, /logo-mark-512.png 512w"
+    sizes={`${size}px`}
+    width={size}
+    height={size}
+    alt={markOnly ? 'Planloom' : ''}
+  />;
+
+  return markOnly ? mark : <span className="wordmark">{mark}Planloom</span>;
 }
