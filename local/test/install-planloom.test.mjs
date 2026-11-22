@@ -21,14 +21,29 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
       mkdirSync(path, { recursive: true });
     }
     writeFileSync(join(release, 'server.jar'), '服务制品');
-    const config = JSON.stringify({ port, workspace: '/已有空间', name: '原名' });
+    const workspace = join(fixture, '已有空间');
+    const config = JSON.stringify({ port, workspace, name: '原名' });
     writeFileSync(join(app, 'config.json'), config);
     const entry = join(dirname(fileURLToPath(import.meta.url)), '../dist/install-planloom.js');
-    const javaHome = spawnSync('/usr/libexec/java_home', ['-v', '25'], { encoding: 'utf8' }).stdout.trim();
-    const run = (env = {}) => spawnSync(process.execPath, [entry, release, join(javaHome, 'bin/java'), '', ''], {
-      env: { HOME: home, CODEX_HOME: codexHome, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', ...env },
-      encoding: 'utf8',
-    });
+    const javaHome = process.env.PLANLOOM_VERIFY_JAVA_HOME
+      || spawnSync('/usr/libexec/java_home', ['-v', '25'], { encoding: 'utf8' }).stdout.trim();
+    // 正式安装入口拒绝 PLANLOOM_HOME，夹具使用临时 HOME 和独立的 launchctl 结果。
+    const launchctl = join(fixture, 'launchctl-fixture.cjs');
+    writeFileSync(launchctl, `
+      const childProcess = require('node:child_process');
+      const spawnSync = childProcess.spawnSync;
+      childProcess.spawnSync = (program, args, options) => {
+        if (program !== '/bin/launchctl') return spawnSync(program, args, options);
+        if (args[0] === 'print') return { status: 113, stdout: '', stderr: 'Could not find service' };
+        throw new Error('安装夹具收到未预期的 launchctl 操作：' + args[0]);
+      };
+      require('node:module').syncBuiltinESMExports();
+    `);
+    const run = (env = {}) => spawnSync(process.execPath,
+      ['--require', launchctl, entry, release, join(javaHome, 'bin/java'), '', ''], {
+        env: { HOME: home, CODEX_HOME: codexHome, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', ...env },
+        encoding: 'utf8',
+      });
     const installed = run();
     const configAfterInstall = readFileSync(join(app, 'config.json'), 'utf8');
     const programs = JSON.parse(readFileSync(join(app, 'integration-programs.json'), 'utf8'));
@@ -54,7 +69,7 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
 
     expect({
       install: [installed.status, installed.stdout.split('\n')[0].replaceAll(app, '<应用目录>')],
-      configAfterInstall: configAfterInstall.replace(String(port), '<端口>'),
+      configAfterInstall: configAfterInstall.replace(String(port), '<端口>').replace(workspace, '<规划空间>'),
       portInUse: [portInUse.status, portInUse.stderr.trim().replace(String(port), '<端口>')],
       nodeRecorded: programs.node === process.execPath,
       refreshLogin: [refreshed.status, refreshedAuto.RunAtLoad, refreshedAuto.ProgramArguments[0] !== previousJava],
@@ -71,7 +86,7 @@ test('正式安装保留原配置、独立登记客户端入口，同时拒绝�
           1,
           "TEST_CLOCK_FORBIDDEN：正式安装环境包含测试服务变量。",
         ],
-        "configAfterInstall": "{\"port\":<端口>,\"workspace\":\"/已有空间\",\"name\":\"原名\"}",
+        "configAfterInstall": "{\"port\":<端口>,\"workspace\":\"<规划空间>\",\"name\":\"原名\"}",
         "install": [
           0,
           "已安装 Planloom 到 <应用目录>。",

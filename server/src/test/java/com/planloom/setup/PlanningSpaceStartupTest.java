@@ -392,7 +392,7 @@ class PlanningSpaceStartupTest {
 
     private static Session start(Path home, int port) {
         ConfigurableApplicationContext context = new SpringApplicationBuilder(PlanloomApplication.class)
-            .properties("PLANLOOM_HOME=" + home).profiles("test").run();
+            .profiles("test").run("--PLANLOOM_HOME=" + home);
         MockMvc mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext)context)
             .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
         return new Session(context, mvc, context.getBean(JsonMapper.class), "127.0.0.1:" + port);

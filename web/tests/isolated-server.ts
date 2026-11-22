@@ -92,11 +92,22 @@ export const test = base.extend<{
       const url = 'http://127.0.0.1:' + port
       await writeFile(resolve(home, 'config.json'), JSON.stringify({ port, workspace }))
 
+      let clockHome = home
+      const lastInstants = new Map<string, string>()
+
       const setClock = async (instant: string) => {
-        const path = resolve(home, 'test-clock.json')
+        const appHome = clockHome
+        const lastInstant = lastInstants.get(appHome)
+        const proposed = Date.parse(instant)
+        if (!Number.isFinite(proposed)) throw new Error('无效的测试时钟：' + instant)
+        if (lastInstant !== undefined && proposed < Date.parse(lastInstant)) {
+          throw new Error(`测试时钟不能回拨：${lastInstant} → ${instant}。请在启动前用 initialClock 设置较早的时刻。`)
+        }
+        const path = resolve(appHome, 'test-clock.json')
         const pending = path + '.next'
         await writeFile(pending, JSON.stringify({ mode: 'FIXED', instant }))
         await rename(pending, path)
+        lastInstants.set(appHome, instant)
       }
       await setClock(initialClock)
 
@@ -169,6 +180,7 @@ export const test = base.extend<{
           stopProcess: () => stop(child),
           restartInitialized: async () => {
             await stop(child)
+            clockHome = home
             child = await launch(home, debugPort)
           },
           restartUninitialized: async (instant = initialClock) => {
@@ -176,7 +188,8 @@ export const test = base.extend<{
             const empty = await mkdir(resolve(directory, 'app-uninitialized'), { recursive: true })
             if (!empty) throw new Error('需要一个全新的隔离应用目录')
             await writeFile(resolve(empty, 'config.json'), JSON.stringify({ port }))
-            await writeFile(resolve(empty, 'test-clock.json'), JSON.stringify({ mode: 'FIXED', instant }))
+            clockHome = empty
+            await setClock(instant)
             child = await launch(empty)
           },
           withoutDatabase: async (action) => {
@@ -192,7 +205,7 @@ export const test = base.extend<{
           },
           readWorkspace: () => read<PlanningSpaceVO>('/api/settings/planning-space'),
           mcpToken: async () => {
-            const path = resolve(home, 'mcp-token')
+            const path = resolve(clockHome, 'mcp-token')
             if (((await stat(path)).mode & 0o777) !== 0o600) throw new Error('MCP 令牌权限必须为 0600')
             return (await readFile(path, 'utf8')).trim()
           },
