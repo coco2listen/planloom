@@ -11,14 +11,17 @@ func reportFonts(_ phase: String) -> Bool {
         let font = CTFontCreateWithName(face as CFString, 14, nil)
         let match = CTFontCopyPostScriptName(font) as String
         let version = CTFontCopyName(font, kCTFontVersionNameKey) as String? ?? "?"
+        let descriptor = CTFontCopyFontDescriptor(font)
+        let downloaded = CTFontDescriptorCopyAttribute(descriptor, kCTFontDownloadedAttribute) as? Bool ?? false
         let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL
-        print("\(phase) \(face): \(match), \(version), \(url?.path ?? "?")")
-        foundAll = foundAll && match == face
+        print("\(phase) \(face): \(match), \(version), downloaded=\(downloaded), \(url?.path ?? "?")")
+        foundAll = foundAll && match == face && downloaded
     }
     return foundAll
 }
 
 reportFonts("Before")
+print("Preferred languages: \(Locale.preferredLanguages)")
 let descriptors = faces.map { name in
     CTFontDescriptorCreateWithAttributes([
         kCTFontNameAttribute as String: name,
@@ -26,7 +29,8 @@ let descriptors = faces.map { name in
     ] as CFDictionary)
 }
 let finished = DispatchSemaphore(value: 0)
-let started = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descriptors as CFArray, nil) { state, progress in
+let mandatory = Set([kCTFontNameAttribute as String, kCTFontDownloadableAttribute as String]) as CFSet
+let started = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descriptors as CFArray, mandatory) { state, progress in
     if state == .didFailWithError {
         let details = progress as NSDictionary
         print("CoreText: \(String(describing: details[kCTFontDescriptorMatchingError as String]))")
