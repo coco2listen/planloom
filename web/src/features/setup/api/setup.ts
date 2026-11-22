@@ -46,7 +46,3 @@ export function completeWelcomeStep(step: WelcomeStep, aiSkipped?: boolean) {
   return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/step', { method: 'PUT', json: welcomeStepSchema.parse({ step, aiSkipped }) })
     .then(result => result.data.data);
 }
-
-export function replayWelcome() {
-  return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/replay', { method: 'POST' });
-}

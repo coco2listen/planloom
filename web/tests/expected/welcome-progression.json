@@ -18,6 +18,5 @@
     "aria": "- main:\n  - text: Planloom\n  - list \"首次引导进度\":\n    - listitem: 1 总览\n    - listitem: 2 业务日期\n    - listitem: 3 作息\n    - listitem: 4 AI 集成\n    - listitem: 5 完成\n  - heading \"完成\" [level=1]\n  - term: 业务日期\n  - definition: Asia/Shanghai · 日界 00:00\n  - term: 作息\n  - definition: 基础模板已保存\n  - term: AI 集成\n  - definition: 已跳过，可在设置页安装\n  - paragraph: 专注与休息时长、复习间隔和活动标签可以在作息页修改，启动方式可以在设置页修改。\n  - button \"去建立第一个目标\"",
     "overflow": 0
   },
-  "replay": "?replay=true",
-  "end": "/settings"
+  "end": "/goals"
 }

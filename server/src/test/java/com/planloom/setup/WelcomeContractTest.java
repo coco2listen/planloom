@@ -23,7 +23,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
@@ -60,7 +59,7 @@ class WelcomeContractTest {
     }
 
     @Test
-    void progressesAndReplaysWithoutResettingTheCompletionMarker() throws Exception {
+    void progressesAndKeepsTheCompletionMarkerWhenRetried() throws Exception {
         List<String> observations = new ArrayList<>();
         observations.add(observe(send(get(WELCOME))));
         observations.add(observe(step("BUSINESS_DAY")));
@@ -80,7 +79,6 @@ class WelcomeContractTest {
         observations.add(observe(send(put(WELCOME + "/step").contentType(MediaType.APPLICATION_JSON)
             .content("{\"step\":\"AI\",\"aiSkipped\":true}"))));
         observations.add(observe(step("FINISH")));
-        observations.add(observe(send(post(WELCOME + "/replay"))));
         observations.add(observe(step("FINISH")));
         observations.add(observe(send(get(WELCOME))));
 
@@ -93,7 +91,6 @@ class WelcomeContractTest {
             200 BUSINESS_DAY null null
             200 SCHEDULE null null
             200 AI true null
-            200 FINISH true 2026-11-21T10:00:00Z
             200 FINISH true 2026-11-21T10:00:00Z
             200 FINISH true 2026-11-21T10:00:00Z
             200 FINISH true 2026-11-21T10:00:00Z""");

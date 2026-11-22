@@ -35,14 +35,10 @@ test('首次引导保存每一步，重新打开恢复进度，完成后进入�
   await page.waitForURL('**/goals');
   await page.goto(service.url);
   await page.waitForURL('**/day/2026-11-19');
-  await page.goto(service.url + '/settings');
-  await page.getByRole('button', { name: '重新查看首次引导' }).click();
-  await page.getByRole('heading', { name: '欢迎使用 Planloom' }).waitFor();
-  const replay = new URL(page.url()).search;
-  await page.getByRole('link', { name: '返回设置' }).click();
-  await page.waitForURL('**/settings');
+  await page.goto(service.url + '/welcome');
+  await page.waitForURL('**/goals');
   const end = new URL(page.url()).pathname;
-  expect(JSON.stringify({ overview, navDuringWelcome, defaults, resumed, schedule, emptyRejected, finish, replay, end }, null, 2) + '\n')
+  expect(JSON.stringify({ overview, navDuringWelcome, defaults, resumed, schedule, emptyRejected, finish, end }, null, 2) + '\n')
     .toMatchSnapshot('welcome-progression.json');
 });
 

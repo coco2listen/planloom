@@ -8,14 +8,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 提供 Web 首次引导进度、推进与重新查看。
+ * 提供 Web 首次引导的进度读取与推进。
  *
  * @author silas
  * @since 2026-11-21
@@ -49,17 +48,5 @@ public class WelcomeController {
     public Result<WelcomeProgressVO> completeWelcomeStep(@Valid @RequestBody CompleteWelcomeStepDTO body) {
 
         return Result.success(welcome.complete(body));
-    }
-
-    /**
-     * 重新打开已完成的首次引导。
-     *
-     * @return 已保存的进度及完成标记
-     */
-    @Operation(summary = "重新查看首次引导")
-    @PostMapping("/welcome/replay")
-    public Result<WelcomeProgressVO> replayWelcome() {
-
-        return Result.success(welcome.read());
     }
 }

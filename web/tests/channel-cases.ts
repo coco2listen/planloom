@@ -20,7 +20,6 @@ export const s1ChannelCases = [
   ['getHealth', 'GET', '/api/health', 'shared'],
   ['getWelcomeProgress', 'GET', '/api/welcome', 'web'],
   ['completeWelcomeStep', 'PUT', '/api/welcome/step', 'web'],
-  ['replayWelcome', 'POST', '/api/welcome/replay', 'web'],
   ['schedulePlanningSpaceRelocation', 'POST', '/api/settings/planning-space/relocation', 'web'],
   ['cancelPlanningSpaceRelocation', 'DELETE', '/api/settings/planning-space/relocation', 'web'],
   ['getPlanningSpace', 'GET', '/api/settings/planning-space', 'web'],
