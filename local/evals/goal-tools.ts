@@ -37,7 +37,7 @@ await isolatedRoot(async root => {
   await service.prepare(setupTime)
   try {
     await service.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
-    await service.initialize()
+    await service.configureBusinessDay()
     await service.setClock(anchorTime)
     const codex = new CodexSession(service, directory, process.env.PLANLOOM_EVAL_CODEX)
     await codex.prepare({

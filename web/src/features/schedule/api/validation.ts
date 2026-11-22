@@ -11,23 +11,16 @@ const slotFields = {
   activityName: z.string().max(200).nullish(),
   fixedOccupied: z.boolean(),
 };
-const weekTemplateSlotSchema = z.object({
-  weekday: z.int().min(1).max(7),
-  start: clockTimeSchema,
-  end: clockTimeSchema,
+const templateSlotSchema = z.object({
+  startTime: clockTimeSchema,
+  endTime: clockTimeSchema,
   ...slotFields,
 });
 
-export const weekTemplateDraftSchema = z.object({
-  baseCurrentVersionId: snowflakeIdSchema.nullable(),
-  basePendingVersionId: snowflakeIdSchema.nullable(),
-  basePendingVersion: baseVersionSchema.nullable(),
-  effectiveFromDate: z.iso.date(),
-  slots: z.array(weekTemplateSlotSchema).min(1),
-});
-
-export const saveWeekTemplateSchema = weekTemplateDraftSchema.extend({
-  previewBasis: z.string().regex(/^pv1:[0-9a-f]{64}$/),
+export const saveScheduleTemplateSchema = z.object({
+  baseSlots: z.array(templateSlotSchema),
+  weekdayOverrides: z.array(z.object({ weekday: z.int().min(1).max(7), slots: z.array(templateSlotSchema) })).max(7),
+  todayRemaining: z.enum(['USE_NEW', 'KEEP_OLD']).optional(),
 });
 
 const exceptionSlotSchema = z.object({
@@ -38,12 +31,12 @@ const exceptionSlotSchema = z.object({
 
 export const createScheduleExceptionSchema = z.object({
   businessDate: z.iso.date(),
-  slots: z.array(exceptionSlotSchema).min(1),
+  slots: z.array(exceptionSlotSchema),
 });
 
 export const updateScheduleExceptionSchema = z.object({
   baseVersion: baseVersionSchema,
-  slots: z.array(exceptionSlotSchema).min(1),
+  slots: z.array(exceptionSlotSchema),
 });
 
 export const deleteScheduleExceptionParamsSchema = z.object({

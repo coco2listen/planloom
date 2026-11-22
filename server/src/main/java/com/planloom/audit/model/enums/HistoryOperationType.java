@@ -138,5 +138,7 @@ public enum HistoryOperationType {
     /** START_SETUP 操作。 */
     START_SETUP,
     /** RESUME_SETUP 操作。 */
-    RESUME_SETUP
+    RESUME_SETUP,
+    /** PROVISION_PLANNING_SPACE 操作。 */
+    PROVISION_PLANNING_SPACE
 }

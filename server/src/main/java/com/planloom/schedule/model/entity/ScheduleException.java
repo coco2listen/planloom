@@ -21,4 +21,5 @@ public class ScheduleException {
     private Long version;
     private Long createdAt;
     private Long updatedAt;
+    private Boolean deleted;
 }

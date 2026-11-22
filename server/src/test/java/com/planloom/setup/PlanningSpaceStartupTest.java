@@ -1,0 +1,462 @@
+package com.planloom.setup;
+
+import com.planloom.PlanloomApplication;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.Cookie;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * 以真实 Spring、MockMvc 与临时 SQLite 验证启动前置状态及搬迁结果。
+ *
+ * @author silas
+ * @since 2026-11-21
+ */
+class PlanningSpaceStartupTest {
+    /** 规划空间设置的 Web 路径。 */
+    private static final String SPACE = "/api/settings/planning-space";
+    /** 更换位置的 Web 路径。 */
+    private static final String RELOCATION = SPACE + "/relocation";
+    /** 无需业务数据库的匿名健康读取。 */
+    private static final String HEALTH = "/api/health";
+    /** 需要访问业务数据库的标签读取。 */
+    private static final String TAGS = "/api/activity-tags";
+    /** 只观察 HTTP 响应与数据库发布后的文件。 */
+    private static final String DATABASE = "planloom.db";
+    /** 默认 Flyway 迁移的位置。 */
+    private static final String MIGRATIONS = "classpath:db/migration";
+
+    @TempDir
+    Path root;
+
+    @Test
+    void readyBeforeHealthAndUsesConfiguredWorkspaceOnRestart() throws Exception {
+        Path home = home();
+        int port = config(home, null);
+        Path workspace = home.resolve("Planloom");
+        Files.createDirectory(workspace);
+        List<String> seen = new ArrayList<>();
+        try (Session first = start(home, port)) {
+            JsonNode health = first.data(first.request(get(HEALTH)));
+            seen.add("第一次 HTTP: " + first.status() + " 字段: " + fieldNames(health));
+            JsonNode space = first.data(first.request(get(SPACE)));
+            seen.add("规划空间: " + space.path("status").asString() + " "
+                + Path.of(space.path("directory").asString()).getFileName());
+            seen.add("默认标签: " + first.data(first.request(get(TAGS))).path("items").size());
+            seen.add("日界: " + first.data(first.request(get("/api/settings/business-day")))
+                .path("current").path("boundaryTime").asString());
+        }
+        seen.add("配置写回: " + Path.of(JsonMapper.shared().readTree(Files.readAllBytes(home.resolve("config.json")))
+            .path("workspace").asString()).getFileName());
+        Path database = workspace.resolve(DATABASE);
+        execute(database, "UPDATE schedule_setting SET focus_minutes = 37 WHERE id=1");
+        try (Session restarted = start(home, port)) {
+            seen.add("重启 HTTP: " + restarted.status());
+            seen.add("分钟: " + query(database, "SELECT focus_minutes||'/'||rest_minutes FROM schedule_setting"));
+            seen.add("初始写入: " + query(database, "SELECT count(*) FROM operation_record"
+                + " WHERE operation_type='PROVISION_PLANNING_SPACE'"));
+        }
+        assertThat(String.join("\n", seen)).isEqualTo("""
+            第一次 HTTP: 200 UP 字段: [pid, service, status]
+            规划空间: AVAILABLE Planloom
+            默认标签: 10
+            日界: 00:00
+            配置写回: Planloom
+            重启 HTTP: 200 UP
+            分钟: 37/10
+            初始写入: 1
+            """.strip());
+    }
+
+    @Test
+    void completesAnExistingSchemaWithoutInitialSettings() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("prepared"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, null);
+        try (Session running = start(home, port)) {
+            assertThat(running.status() + "\n" + running.data(running.request(get(TAGS))).path("items").size()
+                + "\n" + query(database, "SELECT channel||':'||operation_type FROM operation_record")).isEqualTo("""
+                    200 UP
+                    10
+                    SYSTEM:PROVISION_PLANNING_SPACE
+                    """.strip());
+        }
+    }
+
+    @Test
+    void upgradesBeforeHealthAndKeepsExistingData() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("legacy"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "1");
+        execute(database, "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '旧目标', 1, 1)");
+        String status;
+        try (Session running = start(home, port)) {
+            status = running.status();
+        }
+        assertThat(status + "\n" + query(database, "SELECT name FROM goal WHERE id=11") + "\n"
+            + query(database, "SELECT count(*) FROM pragma_table_info('planning_space') WHERE name='name'")
+            + "\n" + workspaceListing(workspace)).isEqualTo("""
+                200 UP
+                旧目标
+                0
+                [planloom.db, snapshot]
+                """.strip());
+    }
+
+    @Test
+    void retainsCompatibleBackupAndOriginalWhenUpgradeFails() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("broken-upgrade"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "1");
+        execute(database, "ALTER TABLE planning_space DROP COLUMN name");
+        String observation;
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            String backup = query(Path.of(state.path("backupPath").asString()), "PRAGMA integrity_check");
+            observation = running.status() + " " + state.path("reason").asString() + "\n"
+                + "旧库: " + migrationVersions(database) + " 备份: " + backup
+                + "\n业务: " + running.problem(running.request(get(TAGS)));
+        }
+        assertThat(observation).isEqualTo("""
+            200 DEGRADED 规划空间数据库升级失败
+            旧库: 1 备份: ok
+            业务: 503 SERVICE_UNAVAILABLE
+            """.strip());
+    }
+
+    @Test
+    void keepsServingIfPublishedUpgradeBackupCannotBeRemoved() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("residue"));
+        int port = config(home, workspace);
+        migrate(workspace.resolve(DATABASE), null);
+        UUID id = UUID.randomUUID();
+        Files.writeString(home.resolve("workspace-staging.json"),
+            JsonMapper.shared().writeValueAsString(new StagingFixture(workspace.toString(),
+                Files.readAttributes(workspace, BasicFileAttributes.class).fileKey().toString(), id)));
+        Path stage = Files.createDirectory(workspace.resolve(".planloom-workspace-" + id));
+        Path backup = Files.writeString(stage.resolve("backup.db"), "恢复文件");
+        Files.setPosixFilePermissions(stage, PosixFilePermissions.fromString("r-x------"));
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            assertThat(running.status() + " " + state.path("status").asString()
+                + "\n" + Path.of(state.path("residualPath").asString()).getFileName()
+                + " " + Files.readString(backup)).isEqualTo("""
+                    200 UP AVAILABLE
+                    backup.db 恢复文件
+                    """.strip());
+        } finally {
+            Files.setPosixFilePermissions(stage, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test
+    void refusesFutureSchemaUnreadableDatabaseAndForeignDirectory() throws Exception {
+        Path future = Files.createDirectory(root.toRealPath().resolve("future"));
+        migrate(future.resolve(DATABASE), "1");
+        execute(future.resolve(DATABASE), "UPDATE flyway_schema_history SET version='500' WHERE version='1'");
+        Path unreadable = Files.createDirectory(root.toRealPath().resolve("unreadable"));
+        Files.writeString(unreadable.resolve(DATABASE), "不是数据库");
+        Path nonempty = Files.createDirectory(root.toRealPath().resolve("nonempty"));
+        Files.writeString(nonempty.resolve("keep.txt"), "用户数据");
+        Path unavailable = Files.writeString(root.toRealPath().resolve("not-a-directory"), "文件");
+        List<String> observed = new ArrayList<>();
+        for (Path path : List.of(future, unreadable, nonempty, unavailable)) {
+            Path home = home();
+            int port = config(home, path);
+            try (Session running = start(home, port)) {
+                JsonNode state = running.data(running.request(get(SPACE)));
+                observed.add(running.status() + " " + state.path("reason").asString());
+            }
+        }
+        observed.add("原目录: " + workspaceListing(nonempty) + " " + Files.readString(nonempty.resolve("keep.txt")));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED 规划空间数据库版本高于当前应用支持的版本
+            200 DEGRADED 无法读取规划空间数据库或验证其结构
+            200 DEGRADED 目录非空且不是规划空间
+            200 DEGRADED 无法读取或写入规划空间；请检查目录及数据库权限
+            原目录: [keep.txt] 用户数据
+            """.strip());
+    }
+
+    @Test
+    void moveCopiesDatabaseAndSnapshotsAndDeletesOldDirectory() throws Exception {
+        Path home = home();
+        Path old = root.toRealPath().resolve("move-source");
+        Path target = Files.createDirectory(root.toRealPath().resolve("move-destination"));
+        int port = config(home, old);
+        List<String> observed = new ArrayList<>();
+        try (Session running = start(home, port)) {
+            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42, welcome_step='FINISH'");
+            Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
+            Files.writeString(old.resolve("old-marker"), "应随整个目录清除");
+            observed.add(running.schedule("MOVE", target, false, null));
+            observed.add("重启前: " + Files.exists(old) + " " + workspaceListing(target));
+        }
+        try (Session restarted = start(home, port)) {
+            observed.add("重启后: " + restarted.status() + " " + Files.exists(old) + " "
+                + Files.readString(target.resolve("snapshot/custom.html")));
+            observed.add("引导状态: " + query(target.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
+            observed.add("新库: " + query(target.resolve(DATABASE), "PRAGMA integrity_check"));
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 MOVE move-destination true
+            重启前: true []
+            重启后: 200 UP false 以前的快照
+            引导状态: 42
+            新库: ok
+            """.strip());
+    }
+
+    @Test
+    void newSpaceRequiresExactDeleteConfirmationAndCanCancel() throws Exception {
+        Path home = home();
+        Path old = root.toRealPath().resolve("new-source");
+        Path target = root.toRealPath().resolve("new-destination");
+        int port = config(home, old);
+        List<String> observed = new ArrayList<>();
+        try (Session running = start(home, port)) {
+            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
+            observed.add(running.schedule("NEW", target, true, "错误路径"));
+            observed.add(running.schedule("NEW", target, false, null));
+            observed.add("取消: " + running.data(running.write(delete(RELOCATION), null))
+                .path("pendingRelocation").isMissingNode());
+            observed.add(running.schedule("NEW", target, false, null));
+        }
+        try (Session restarted = start(home, port)) {
+            observed.add(restarted.status() + " 旧空间保留: " + Files.exists(old));
+            observed.add("新空间引导: " + query(target.resolve(DATABASE),
+                "SELECT coalesce(welcome_completed_at, '未开始') FROM planning_space"));
+            Path second = root.toRealPath().resolve("second-new");
+            observed.add(restarted.schedule("NEW", second, true, target.toString()));
+        }
+        try (Session restarted = start(home, port)) {
+            observed.add(restarted.status() + " 确认的旧空间保留: " + Files.exists(target));
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            422 PLANNING_SPACE_LOCATION_INVALID
+            200 NEW new-destination false
+            取消: true
+            200 NEW new-destination false
+            200 UP 旧空间保留: true
+            新空间引导: 未开始
+            200 NEW second-new true
+            200 UP 确认的旧空间保留: false
+            """.strip());
+    }
+
+    @Test
+    void rejectsNonemptyDestinationAndRollsBackCopyFailure() throws Exception {
+        Path home = home();
+        Path old = root.toRealPath().resolve("rollback-source");
+        Path target = Files.createDirectory(root.toRealPath().resolve("rollback-destination"));
+        Path added = Files.writeString(target.resolve("must-keep"), "其他文件");
+        int port = config(home, old);
+        List<String> observed = new ArrayList<>();
+        try (Session running = start(home, port)) {
+            observed.add(running.schedule("MOVE", target, false, null) + " " + Files.readString(added));
+            Files.delete(added);
+            observed.add(running.schedule("MOVE", target, false, null));
+            Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
+        }
+        try (Session restarted = start(home, port)) {
+            JsonNode state = restarted.data(restarted.request(get(SPACE)));
+            observed.add(restarted.status() + " " + Path.of(state.path("directory").asString()).getFileName());
+            observed.add(state.path("relocationFailure").asString() + " " + workspaceListing(target));
+            observed.add("旧文件保留: " + Files.isSymbolicLink(old.resolve("snapshot/symlink")));
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            422 PLANNING_SPACE_LOCATION_INVALID 其他文件
+            200 MOVE rollback-destination true
+            200 UP rollback-source
+            快照目录含无法安全复制的文件 []
+            旧文件保留: true
+            """.strip());
+    }
+
+    @Test
+    void keepsNewSpaceAvailableAndReportsOldDirectoryWhenDeletionFails() throws Exception {
+        Path home = home();
+        Path old = root.toRealPath().resolve("delete-source");
+        Path target = root.toRealPath().resolve("delete-destination");
+        int port = config(home, old);
+        try (Session running = start(home, port)) {
+            running.schedule("MOVE", target, false, null);
+        }
+        Path protectedDirectory = Files.createDirectory(old.resolve("protected"));
+        Path protectedFile = Files.writeString(protectedDirectory.resolve("keep.txt"), "保留");
+        Files.setPosixFilePermissions(protectedDirectory, PosixFilePermissions.fromString("r-x------"));
+        try (Session restarted = start(home, port)) {
+            JsonNode state = restarted.data(restarted.request(get(SPACE)));
+            assertThat(restarted.status() + " " + Path.of(state.path("residualPath").asString()).getFileName()
+                + " " + Files.readString(protectedFile)).isEqualTo("200 UP delete-source 保留");
+        } finally {
+            Files.setPosixFilePermissions(protectedDirectory, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    private Path home() throws IOException {
+        return Files.createTempDirectory(root.toRealPath(), "app");
+    }
+
+    private static int config(Path home, Path workspace) throws IOException {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            port = socket.getLocalPort();
+        }
+        JsonMapper json = JsonMapper.shared();
+        Files.writeString(home.resolve("config.json"), json.writeValueAsString(new ConfigFixture(port, workspace == null ? null : workspace.toString())));
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"2026-11-19T04:00:00Z"}
+            """);
+        return port;
+    }
+
+    private static Session start(Path home, int port) {
+        ConfigurableApplicationContext context = new SpringApplicationBuilder(PlanloomApplication.class)
+            .properties("PLANLOOM_HOME=" + home).profiles("test").run();
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context)
+            .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        return new Session(context, mvc, context.getBean(JsonMapper.class), "127.0.0.1:" + port);
+    }
+
+    private static void migrate(Path database, String version) {
+        FluentConfiguration config = Flyway.configure().dataSource("jdbc:sqlite:" + database, null, null).locations(MIGRATIONS);
+        if (version != null) {
+            config.target(version);
+        }
+        config.load().migrate();
+    }
+
+    private static void execute(Path db, String sql) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + db);
+            Statement statement = connection.createStatement()) {
+            statement.executeUpdate(sql);
+        }
+    }
+
+    private static String query(Path db, String sql) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + db);
+            Statement statement = connection.createStatement(); ResultSet row = statement.executeQuery(sql)) {
+            return row.next() ? row.getString(1) : "";
+        }
+    }
+
+    private static String migrationVersions(Path db) throws SQLException {
+        return query(db, "SELECT group_concat(version) FROM flyway_schema_history");
+    }
+
+    private static String workspaceListing(Path workspace) throws IOException {
+        try (Stream<Path> files = Files.list(workspace)) {
+            return files.map(path -> path.getFileName().toString()).sorted().toList().toString();
+        }
+    }
+
+    private static List<String> fieldNames(JsonNode node) {
+        return node.propertyNames().stream().sorted().toList();
+    }
+
+    /**
+     * 捕获真实业务路由经过安全过滤器后的 HTTP 响应。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    private record Session(ConfigurableApplicationContext context, MockMvc mvc, JsonMapper json, String host)
+        implements AutoCloseable {
+        MvcResult request(MockHttpServletRequestBuilder request) throws Exception {
+            return mvc.perform(request.servletPath(request.buildRequest(null).getRequestURI())
+                .header("Host", host).header("Origin", "http://" + host)).andReturn();
+        }
+
+        MvcResult write(MockHttpServletRequestBuilder request, String body) throws Exception {
+            Cookie csrf = request(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
+            if (csrf == null) {
+                throw new IllegalStateException("健康检查没有发放 CSRF Cookie");
+            }
+            request.cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
+            if (body != null) {
+                request.contentType(MediaType.APPLICATION_JSON).content(body);
+            }
+            return request(request);
+        }
+
+        String schedule(String mode, Path target, boolean deleteOld, String confirmation) throws Exception {
+            String body = json.writeValueAsString(new RelocationFixture(mode, target.toString(), deleteOld, confirmation));
+            MvcResult result = write(post(RELOCATION), body);
+            if (result.getResponse().getStatus() != 200) {
+                return problem(result);
+            }
+            JsonNode pending = data(result).path("pendingRelocation");
+            return "200 " + pending.path("mode").asString() + " "
+                + Path.of(pending.path("directory").asString()).getFileName() + " "
+                + pending.path("deleteOldDirectory").asBoolean();
+        }
+
+        JsonNode data(MvcResult result) throws IOException {
+            return json.readTree(result.getResponse().getContentAsByteArray()).path("data");
+        }
+
+        String status() throws Exception {
+            MvcResult response = request(get(HEALTH));
+            return response.getResponse().getStatus() + " " + data(response).path("status").asString();
+        }
+
+        String problem(MvcResult response) throws IOException {
+            return response.getResponse().getStatus() + " "
+                + json.readTree(response.getResponse().getContentAsByteArray()).path("code").asString();
+        }
+
+        @Override
+        public void close() {
+            context.close();
+        }
+    }
+
+    private record ConfigFixture(int port, String workspace) {
+    }
+
+    private record StagingFixture(String workspace, String workspaceKey, UUID id) {
+    }
+
+    private record RelocationFixture(String mode, String directory, boolean deleteOldDirectory, String confirmation) {
+    }
+}

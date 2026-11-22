@@ -3,8 +3,10 @@ package com.planloom.settings.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.schedule.mapper.WeekTemplateVersionMapper;
-import com.planloom.schedule.model.entity.WeekTemplateVersion;
+import com.planloom.common.exception.ProblemCode;
+import com.planloom.schedule.mapper.ScheduleTemplateVersionMapper;
+import com.planloom.schedule.mapper.ScheduleExceptionMapper;
+import com.planloom.schedule.model.entity.ScheduleTemplateVersion;
 import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
 import com.planloom.settings.model.entity.BusinessDay;
@@ -30,10 +32,11 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.INVALID_LOCAL_TIME;
-import static com.planloom.common.exception.ProblemCode.NOT_INITIALIZED;
+
 import static com.planloom.common.exception.ProblemCode.PLAN_ALREADY_PUBLISHED;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -50,7 +53,8 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BusinessDayServiceImpl implements BusinessDayService {
-    private final WeekTemplateVersionMapper versions;
+    private final ScheduleTemplateVersionMapper versions;
+    private final ScheduleExceptionMapper exceptions;
     private final Clock clock;
     private final BusinessDayMapper days;
     private final DayBoundarySettingMapper settings;
@@ -210,8 +214,9 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             day.end().atZone(day.zone()).toOffsetDateTime(),
             relation == DayRelation.PAST,
             relation,
-            versions.exists(Wrappers.<WeekTemplateVersion>query()
-                .le("effective_from_date", day.date().toString())),
+            versions.exists(Wrappers.<ScheduleTemplateVersion>query()
+                .eq("superseded", false).lt("effective_at", day.end().toEpochMilli()))
+                || exceptions.hasEffectiveRevision(day.date().toString(), day.start().toEpochMilli(), day.end().toEpochMilli()),
             day.start().atZone(day.zone()).toOffsetDateTime(),
             day.zone().getId());
     }
@@ -238,7 +243,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
         List<DayBoundarySetting> configs = settings.selectList(Wrappers.<DayBoundarySetting>query()
             .orderByAsc("effective_from_date"));
         if (configs.isEmpty()) {
-            throw new BusinessException(CONFLICT, NOT_INITIALIZED, "规划空间尚未初始化");
+            throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, ProblemCode.SERVICE_UNAVAILABLE, "规划空间数据库不可用");
         }
         return configs;
     }

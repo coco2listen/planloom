@@ -29,7 +29,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.IntStream;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import javax.sql.DataSource;
@@ -82,9 +81,9 @@ class DayPlanContractTest {
      */
     private static final String HOST = "127.0.0.1:18095";
     /**
-     * 初始化测试规划空间的请求路径。
+     * 获取 CSRF Cookie 的健康检查路径。
      */
-    private static final String SETUP = "/api/setup";
+    private static final String HEALTH = "/api/health";
     /**
      * 选定固定业务日期的日计划请求路径。
      */
@@ -147,7 +146,9 @@ class DayPlanContractTest {
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         Path caseHome = Files.createTempDirectory(home, "dayplan-");
-        Files.writeString(caseHome.resolve("config.json"), "{\"port\":18095}");
+        Files.writeString(caseHome.resolve("config.json"),
+            new JsonMapper()
+                .writeValueAsString(Map.of("port", 18095, "workspace", caseHome.resolve("space").toString())));
         clock(caseHome, "2026-11-19T12:00:00Z");
         properties.add("PLANLOOM_HOME", caseHome::toString);
     }
@@ -755,7 +756,7 @@ class DayPlanContractTest {
             reject: 200/REJECTED
             new draft: 201/0
             stale publish: 409/DRAFT_CHANGED requested=true active=true
-            draft aggregate growth: items=1 queries=9 -> items=2 queries=9
+            draft aggregate growth: items=1 queries=10 -> items=2 queries=10
             draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
             published: 201/201 version=1 items=1
             fixed by: ["DRAFT","FORMAL_PLAN"]
@@ -1151,6 +1152,103 @@ class DayPlanContractTest {
                 restoredDay.path("formalPlan").path("versionNo").asInt()));
     }
 
+    @Test
+    void fixedOccupationRejectsWebAndMcpWritesAndBlocksPreviouslySavedDraft() throws Exception {
+        String tag = enableAndConfigure();
+        JsonNode draft = lifeDraft(tag);
+        String draftId = draft.path("draftId").asString();
+        Reply change = write(post("/api/schedule/exceptions"), "fixed-exception",
+            """
+                {"businessDate":"2026-11-20","slots":[
+                 {"start":{"local":"2026-11-20T10:00"},"end":{"local":"2026-11-20T11:00"},"activityTagId":"%s","activityName":"固定安排","fixedOccupied":true},
+                 {"start":{"local":"2026-11-20T11:00"},"end":{"local":"2026-11-20T13:00"},"activityTagId":"%s","activityName":"自由时间","fixedOccupied":false}]}
+                """
+                .formatted(tag, tagId("FREE")),
+            false);
+        String draftPath = "/api/drafts/" + draftId;
+        Reply web = write(post(draftPath + "/items"), "fixed-web", """
+            {"baseDraftVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+            """.formatted(tag, range("10:15", "10:45")), false);
+        Reply mcp = write(put(DRAFT), "fixed-mcp", """
+            {"draftId":"%s","baseDraftVersion":0,"aiSummary":null,"unscheduledTasks":[],
+             "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
+            """.formatted(draftId, tag, range("10:15", "10:45")), true);
+        Reply blocked = write(post(draftPath + "/publish"), "fixed-publish", "{\"baseDraftVersion\":0}", false);
+        Reply life = write(post(draftPath + "/items"), "life-web", """
+            {"baseDraftVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+            """.formatted(tag, range("11:30", "12:00")), false);
+        List<String> lifeWarnings = new ArrayList<>();
+        life.data().path("schedulingConflicts").forEach(conflict -> lifeWarnings.add(conflict.path("type").asString()));
+        assertThat(String.join("\n",
+            "exception " + change.status(),
+            "web " + fixedResponse(web),
+            "mcp " + fixedResponse(mcp),
+            "publish " + fixedResponse(blocked),
+            "life " + life.status() + "/" + lifeWarnings) + "\n").isEqualTo("""
+                exception 201
+                web 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/固定安排/10:00–11:00
+                mcp 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/固定安排/10:00–11:00
+                publish 409/SCHEDULING_CONFLICTS_UNRESOLVED/FIXED_OCCUPATION/固定安排/10:00–11:00
+                life 201/[FIXED_OCCUPATION, SLEEP_OR_FREE_TIME]
+                """);
+    }
+
+    @Test
+    void freeSlotsExcludeFixedAndOccupiedRangesForDayAndDraft() throws Exception {
+        String life = tagId("FREE");
+        JsonNode tag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
+            .filter(item -> life.equals(item.path("activityTagId").asString())).findFirst().orElseThrow();
+        write(patch("/api/activity-tags/" + life), "enable-life",
+            "{\"baseVersion\":" + tag.path("version").asInt() + ",\"includeInPlan\":true}", false);
+        String study = tagId("STUDY");
+        saveTemplate(List.of(slot("09:00", "12:00", study, "学习时段", false),
+            slot("12:00", "13:00", study, "固定安排", true),
+            slot("19:00", "04:00", life, "自由", false)));
+        String task = write(post("/api/tasks"), "slot-task", """
+            {"name":"复习练习","activityTagId":"%s"}
+            """.formatted(study), true).data().path("taskId").asString();
+        String draft = write(put(DRAFT), "create-free", """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],
+             "items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
+            """.formatted(task, study, range("10:00", "11:00")), true).data().path("draftId").asString();
+        Reply created = write(post("/api/drafts/" + draft + "/items"), "manual-gap", """
+            {"baseDraftVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+            """.formatted(life, range("14:00", "15:00")), false);
+        Reply mcp = read(get(DRAFT).header("Authorization", "Bearer " + bearer));
+        Reply published = write(post("/api/drafts/" + draft + "/publish"), "publish-gap",
+            "{\"baseDraftVersion\":1}", false);
+        JsonNode plan = read(get(DAY)).data();
+        assertThat(String.join("\n",
+            "draft Web " + created.status() + " " + freeSlotsView(created.data()),
+            "draft MCP " + mcp.status() + " " + freeSlotsView(mcp.data()),
+            "plan " + published.status() + " " + freeSlotsView(plan)) + "\n").isEqualTo("""
+                draft Web 201 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+                draft MCP 200 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+                plan 201 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+                """);
+    }
+
+    private static String fixedResponse(Reply reply) {
+        JsonNode conflict = reply.body().path("schedulingConflicts").path(0);
+        JsonNode occupation = conflict.path("occupation");
+        JsonNode range = occupation.path("timeRange");
+        return reply.status() + "/" + reply.body().path("code").asString() + "/" + conflict.path("type").asString()
+            + "/" + occupation.path("activityName").asString() + "/"
+            + clockTime(range.path("startAt")) + "–" + clockTime(range.path("endAt"));
+    }
+
+    private static List<String> freeSlotsView(JsonNode view) {
+        List<String> values = new ArrayList<>();
+        view.path("freeSlots").forEach(slot -> values.add(clockTime(slot.path("startAt")) + "–"
+            + clockTime(slot.path("endAt")) + " " + slot.path("activityTag").path("name").asString("未安排")));
+        return values;
+    }
+
+    private static String clockTime(JsonNode timestamp) {
+        String value = timestamp.asString();
+        return value.length() < 16 ? value : value.substring(11, 16);
+    }
+
     private static String patchError(Reply reply) {
         JsonNode error = reply.body().path("fieldErrors").path(0);
         return reply.status() + "/" + reply.body().path("code").asString() + "/"
@@ -1208,22 +1306,20 @@ class DayPlanContractTest {
     @BeforeEach
     void initialize() throws Exception {
         MvcResult result =
-            mvc.perform(get(SETUP).servletPath(SETUP).header("Host", HOST).header("Origin", "http://" + HOST))
+            mvc.perform(get(HEALTH).servletPath(HEALTH).header("Host", HOST).header("Origin", "http://" + HOST))
                 .andReturn();
         csrf = result.getResponse().getCookie("XSRF-TOKEN");
         bearer = Files.readString(caseHome().resolve("mcp-token")).strip();
-        Path workspace = Files.createDirectory(caseHome().resolve("space"));
-        String setup = json.writeValueAsString(Map.of("name", "日计划联验", "location", workspace.toString(),
-            "zoneId", "UTC", "boundaryTime", "04:00"));
-        write(post(SETUP), "setup", setup, false);
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (System.nanoTime() < deadline) {
-            if ("COMPLETED".equals(read(get(SETUP)).data().path("status").asString())) {
-                return;
-            }
-            Thread.sleep(25);
+        String path = "/api/settings/business-day";
+        String config = "{\"zoneId\":\"UTC\",\"boundaryTime\":\"04:00\"}";
+        Reply preview = write(post(path + "/preview"), "boundary-preview", config, false);
+        String basis = preview.data().path("previewBasis").asString();
+        Reply reply = write(put(path), "boundary", """
+            {"zoneId":"UTC","boundaryTime":"04:00","previewBasis":"%s"}
+            """.formatted(basis), false);
+        if (reply.status() != 200) {
+            throw new IllegalStateException("测试环境日界设置失败：" + reply.body());
         }
-        throw new IllegalStateException("规划空间初始化超时");
     }
 
     private String enableAndConfigure() throws Exception {
@@ -1239,18 +1335,22 @@ class DayPlanContractTest {
             throw new IllegalStateException("未找到生活活动标签");
         }
         write(patch("/api/activity-tags/" + tag), "enable", "{\"baseVersion\":0,\"includeInPlan\":true}", false);
-        String id = tag;
-        List<? extends Map<String, ?>> slots =
-            IntStream.rangeClosed(1, 7).mapToObj(weekday -> Map.of("weekday", weekday, "start", "04:00",
-                "end", "04:00", "activityTagId", id, "activityName", "生活时段", "fixedOccupied", false)).toList();
-        ObjectNode template = json.createObjectNode().putNull("baseCurrentVersionId").putNull("basePendingVersionId")
-            .putNull("basePendingVersion").put("effectiveFromDate", "2026-11-20");
-        template.set("slots", json.valueToTree(slots));
-        String templatePath = "/api/schedule/week-template";
-        Reply preview = write(post(templatePath + "/preview"), "preview", json.writeValueAsString(template), false);
-        template.put("previewBasis", preview.data().path("previewBasis").asString());
-        write(put(templatePath), "template", json.writeValueAsString(template), false);
+        saveTemplate(List.of(slot("04:00", "04:00", tag, "生活时段", false)));
         return tag;
+    }
+
+    private static Map<String, Object> slot(String start, String end, String tag, String name, boolean fixed) {
+        return Map.of("startTime", start, "endTime", end, "activityTagId", tag, "activityName", name,
+            "fixedOccupied", fixed);
+    }
+
+    private void saveTemplate(List<Map<String, Object>> slots) throws Exception {
+        String body = json.writeValueAsString(Map.of("baseSlots", slots, "weekdayOverrides", List.of(),
+            "todayRemaining", "USE_NEW"));
+        Reply reply = write(put("/api/schedule/template"), "template", body, false);
+        if (reply.status() != 200 && reply.status() != 201) {
+            throw new IllegalStateException("测试作息保存失败：" + reply.body());
+        }
     }
 
     private Reply read(MockHttpServletRequestBuilder request) throws Exception {

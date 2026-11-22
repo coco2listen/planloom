@@ -1,5 +1,4 @@
 import type { RepetitionSettingsVO } from '../../repetition/types/repetition';
-import type { CoverageIssueVO } from '../../../types/api';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 
 export type ActivityTagCategory = 'TASK' | 'LIFE';
@@ -47,18 +46,23 @@ interface EffectiveSlotVO {
   endLocal: string;
   anchoredStart: boolean;
   anchoredEnd: boolean;
-  activityTag: ActivityTagRefVO;
+  activityTag: ActivityTagRefVO | null;
+  source: EffectiveScheduleSource;
+  continuedFrom: string | null;
+  continuesUntil: string | null;
   activityName: string | null;
   fixedOccupied: boolean;
   allocatable: boolean;
 }
+
+export type EffectiveScheduleSource = 'BASE_TEMPLATE' | 'WEEKDAY_OVERRIDE' | 'EXCEPTION' | 'UNCONFIGURED' | 'UNSCHEDULED' | 'MIXED';
 
 export interface EffectiveScheduleDayVO {
   businessDate: string;
   startAt: string;
   endAt: string;
   configured: boolean;
-  source: 'WEEK_TEMPLATE' | 'EXCEPTION' | 'NOT_CONFIGURED';
+  source: EffectiveScheduleSource;
   templateVersionId: string | null;
   exceptionId: string | null;
   slots: EffectiveSlotVO[];
@@ -84,6 +88,7 @@ export interface ScheduleExceptionSummaryVO {
 
 export interface ScheduleExceptionVO extends ScheduleExceptionSummaryVO {
   version: number;
+  effectiveAt: string;
   slots: EffectiveSlotVO[];
   editable: boolean;
 }
@@ -110,80 +115,43 @@ export interface DeleteScheduleExceptionParams {
   baseVersion: number;
 }
 
-type WeekTemplateVersionState = 'CURRENT' | 'PENDING' | 'PAST';
-
-export interface WeekTemplateVersionVO {
-  versionId: string;
-  version: number;
-  effectiveFromDate: string;
-  state: WeekTemplateVersionState;
-  updatedAt: string;
-}
-
-export interface WeekTemplateVersionPageVO {
-  items: {
-    versionId: string;
-    effectiveFromDate: string;
-    state: WeekTemplateVersionState;
-    slotCountsByWeekday: number[];
-    sameAcrossWeek: boolean;
-    exceptionCount: number;
-  }[];
-  total: number;
-  nextCursor: string | null;
-}
-
-interface WeekTemplateSlotVO {
-  weekday: number;
-  start: string;
-  end: string;
-  crossesMidnight: boolean;
-  activityTag: ActivityTagRefVO;
-  activityName: string | null;
-  fixedOccupied: boolean;
-  allocatable: boolean;
-}
-
-interface CoverageVO {
-  complete: boolean;
-  issues: CoverageIssueVO[];
-}
-
-export interface WeekTemplateVO {
-  versionId: string | null;
-  slots: WeekTemplateSlotVO[];
-  coverage: CoverageVO;
-}
-
-export interface WeekTemplateSlotDTO {
-  weekday: number;
-  start: string;
-  end: string;
+export interface ScheduleTemplateSlotDTO {
+  startTime: string;
+  endTime: string;
   activityTagId: string;
   activityName?: string | null;
   fixedOccupied: boolean;
 }
 
-export interface WeekTemplateDraftDTO {
-  baseCurrentVersionId: string | null;
-  basePendingVersionId: string | null;
-  basePendingVersion: number | null;
-  effectiveFromDate: string;
-  slots: WeekTemplateSlotDTO[];
+export interface ScheduleTemplateVersionVO {
+  versionId: string;
+  effectiveAt: string;
+  savedAt: string;
+  superseded: boolean;
 }
 
-export interface SaveWeekTemplateDTO extends WeekTemplateDraftDTO {
-  previewBasis: string;
+export interface ScheduleTemplateSlotVO extends Omit<ScheduleTemplateSlotDTO, 'activityTagId'> {
+  crossesMidnight: boolean;
+  activityTag: ActivityTagRefVO;
+  allocatable: boolean;
 }
 
-export interface WeekTemplatePreviewVO {
-  previewBasis: string;
-  effectiveFromDate: string;
-  changes: { weekday: number; before: WeekTemplateSlotVO[]; after: WeekTemplateSlotVO[] }[];
-  firstEffectiveDates: { weekday: number; date: string }[];
-  budgetDeltas: { weekday: number; activityTag: ActivityTagRefVO; deltaMinutes: number }[];
-  totalDeltaMinutesByWeekday: number[];
-  coverage: CoverageVO;
+export interface ScheduleTemplateVO {
+  version: ScheduleTemplateVersionVO;
+  baseSlots: ScheduleTemplateSlotVO[];
+  weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotVO[] }[];
+}
+
+export interface SaveScheduleTemplateDTO {
+  baseSlots: ScheduleTemplateSlotDTO[];
+  weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotDTO[] }[];
+  todayRemaining?: 'USE_NEW' | 'KEEP_OLD';
+}
+
+export interface ScheduleTemplateVersionPageVO {
+  items: ScheduleTemplateVersionVO[];
+  total: number;
+  nextCursor: string | null;
 }
 
 export interface ScheduleSettingsVO {
@@ -200,16 +168,15 @@ export interface UpdateScheduleSettingsDTO {
   researchAdviceEnabled?: boolean;
 }
 
-type ScheduleAction = 'SAVE_WEEK_TEMPLATE' | 'CREATE_EXCEPTION';
+type ScheduleAction = 'SAVE_TEMPLATE' | 'CREATE_EXCEPTION';
 
 export interface SchedulePageVO {
   configured: boolean;
   dayBoundary: { localTime: string; timezone: string };
-  currentVersion: WeekTemplateVersionVO | null;
-  pendingVersion: WeekTemplateVersionVO | null;
-  template: WeekTemplateVO | null;
-  exampleTemplate: WeekTemplateVO | null;
-  exampleUnavailableReason: string | null;
+  template: ScheduleTemplateVO | null;
+  todayKeepsOld: boolean;
+  todayHasException: boolean;
+  nextSevenDays: EffectiveScheduleDayVO[];
   selectedDay: EffectiveScheduleDayVO;
   exceptions: { upcoming: ScheduleExceptionVO[]; expired: ScheduleExceptionSummaryVO[] };
   activityTags: ActivityTagVO[];

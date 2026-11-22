@@ -27,5 +27,6 @@ public record DraftVO(
     @Valid AiRevisionSummaryVO latestAiRevision,
     List<@Valid DraftItemVO> removedItems,
     @NotNull Boolean scheduleConfigured,
-    @NotNull List<@Valid SchedulingConflictVO> schedulingConflicts) {
+    @NotNull List<@Valid SchedulingConflictVO> schedulingConflicts,
+    @NotNull List<@Valid FreeSlotVO> freeSlots) {
 }

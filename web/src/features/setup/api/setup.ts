@@ -1,66 +1,49 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
 import { request } from '../../../lib/http';
-import type { PlanningSpaceVO, SetupLocationCheckVO, SetupLocationDTO, SetupStateVO, StartSetupDTO, UseExistingPlanningSpaceDTO } from '../types/setup';
+import type { PlanningSpaceVO, RelocationVO, WelcomeProgressVO, WelcomeStep } from '../types/setup';
 
-export const setupStateQueryKey = ['/api/setup'] as const;
-const planningSpaceQueryKey = ['/api/planning-space'] as const;
-const checkLocationPath = '/api/setup/location-check';
+export const planningSpaceQueryKey = ['/api/settings/planning-space'] as const;
+export const welcomeQueryKey = ['/api/welcome'] as const;
 
-export function getSetupState(signal?: AbortSignal) {
-  return request<SetupStateVO>(setupStateQueryKey[0], { signal });
-}
-
-export function getPlanningSpace(signal?: AbortSignal) {
-  return request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal });
-}
-
-export function checkSetupLocation(payload: SetupLocationDTO, signal?: AbortSignal) {
-  return request<SetupLocationCheckVO>(checkLocationPath, { method: 'POST', json: payload, signal });
-}
-
-export function startSetup(payload: StartSetupDTO) {
-  return request<SetupStateVO>(setupStateQueryKey[0], { method: 'POST', json: payload });
-}
-
-export function resumeSetup(payload: SetupLocationDTO) {
-  return request<SetupStateVO>('/api/setup/resume', { method: 'POST', json: payload });
-}
-
-export function adoptPlanningSpace(payload: UseExistingPlanningSpaceDTO) {
-  return request<SetupStateVO>('/api/setup/existing', { method: 'POST', json: payload });
-}
-
-export function useGetSetupState() {
-  return useQuery({
-    queryKey: setupStateQueryKey,
-    queryFn: ({ signal }) => getSetupState(signal),
-    refetchInterval: (query) => query.state.data?.data.data.status === 'IN_PROGRESS' ? 700 : false,
-  });
-}
+const relocationSchema = z.strictObject({
+  mode: z.enum(['MOVE', 'NEW']),
+  directory: z.string().trim().min(1).max(4096),
+  deleteOldDirectory: z.boolean(),
+  confirmation: z.string().max(4096).optional(),
+});
 
 export function useGetPlanningSpace() {
   return useQuery({
     queryKey: planningSpaceQueryKey,
-    queryFn: ({ signal }) => getPlanningSpace(signal),
+    queryFn: ({ signal }) => request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal }),
   });
 }
 
-export function useCheckSetupLocation(path: string, enabled: boolean) {
+export function scheduleRelocation(input: RelocationVO & { confirmation?: string }) {
+  return request<PlanningSpaceVO>(planningSpaceQueryKey[0] + '/relocation', {
+    method: 'POST', json: relocationSchema.parse(input),
+  });
+}
+
+export function cancelRelocation() {
+  return request<PlanningSpaceVO>(planningSpaceQueryKey[0] + '/relocation', { method: 'DELETE' });
+}
+
+export function useWelcomeProgress(enabled: boolean, pid?: number) {
   return useQuery({
-    queryKey: [checkLocationPath, path],
-    queryFn: ({ signal }) => checkSetupLocation({ location: path }, signal),
+    queryKey: [...welcomeQueryKey, pid],
+    queryFn: ({ signal }) => request<WelcomeProgressVO>(welcomeQueryKey[0], { signal }).then(result => result.data.data),
     enabled,
+    refetchInterval: 3000,
   });
 }
 
-export function useStartSetup() {
-  return useMutation({ mutationKey: ['startSetup'], mutationFn: startSetup });
+export function completeWelcomeStep(step: WelcomeStep, aiSkipped?: boolean) {
+  return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/step', { method: 'PUT', json: { step, aiSkipped } })
+    .then(result => result.data.data);
 }
 
-export function useResumeSetup() {
-  return useMutation({ mutationKey: ['resumeSetup'], mutationFn: resumeSetup });
-}
-
-export function useUseExistingPlanningSpace() {
-  return useMutation({ mutationKey: ['useExistingPlanningSpace'], mutationFn: adoptPlanningSpace });
+export function replayWelcome() {
+  return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/replay', { method: 'POST' });
 }

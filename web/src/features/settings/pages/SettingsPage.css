@@ -61,3 +61,6 @@ details[open] > summary .settings-summary-open { display: inline; }
 .settings-preview-note { justify-content: flex-start; align-items: flex-start; font-size: var(--text-sm); }
 .settings-preview-note svg { flex: none; margin-block-start: 2px; }
 .settings-preview-footnote { font-size: var(--text-xs); }
+
+.settings-heading { flex-wrap: wrap; gap: 12px; }
+.settings-full-path { overflow-wrap: anywhere; }

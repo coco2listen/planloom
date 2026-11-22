@@ -3,9 +3,9 @@ import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type {
   ActivityTagCategory, ActivityTagListVO, ActivityTagVO, CreateActivityTagDTO, CreateScheduleExceptionDTO,
-  DeleteScheduleExceptionParams, SaveWeekTemplateDTO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO,
-  UpdateActivityTagDTO, UpdateScheduleExceptionDTO, UpdateScheduleSettingsDTO, WeekTemplateDraftDTO,
-  WeekTemplatePreviewVO, WeekTemplateVersionPageVO, WeekTemplateVersionVO, WeekTemplateVO,
+  DeleteScheduleExceptionParams, SaveScheduleTemplateDTO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO,
+  UpdateActivityTagDTO, UpdateScheduleExceptionDTO, UpdateScheduleSettingsDTO,
+  ScheduleTemplateVersionPageVO, ScheduleTemplateVersionVO, ScheduleTemplateVO,
 } from '../types/schedule';
 
 type SchedulePageParams = { date?: string };
@@ -13,7 +13,7 @@ type ScheduleVersionsParams = { before?: string; limit?: number };
 type ActivityTagsParams = { category?: ActivityTagCategory; includeDisabled?: boolean };
 
 const schedulePath = '/api/schedule';
-const versionsPath = '/api/schedule/versions';
+const versionsPath = '/api/schedule/template/versions';
 const exceptionPath = '/api/schedule/exceptions';
 const activityTagsPath = '/api/activity-tags';
 
@@ -39,22 +39,23 @@ export function getSchedulePage(params?: SchedulePageParams, signal?: AbortSigna
 }
 
 export function listScheduleVersions(params?: ScheduleVersionsParams, signal?: AbortSignal) {
-  return request<WeekTemplateVersionPageVO>(withQuery(versionsPath, params), { signal });
+  return request<ScheduleTemplateVersionPageVO>(withQuery(versionsPath, params), { signal });
 }
 
 export function getScheduleVersion(versionId: string, signal?: AbortSignal) {
-  return request<WeekTemplateVO>(`${versionsPath}/${versionId}`, { signal });
+  return request<ScheduleTemplateVO>(`${versionsPath}/${versionId}`, { signal });
 }
 
 export function listActivityTags(params?: ActivityTagsParams, signal?: AbortSignal) {
   return request<ActivityTagListVO>(withQuery(activityTagsPath, params), { signal });
 }
 
-export function useGetSchedulePage(params?: SchedulePageParams, refetchInterval?: number) {
+export function useGetSchedulePage(params?: SchedulePageParams, refetchInterval?: number, enabled = true) {
   return useQuery({
     queryKey: schedulePageQueryKey(params),
     queryFn: ({ signal }) => getSchedulePage(params, signal),
     refetchInterval,
+    enabled,
   });
 }
 
@@ -84,12 +85,8 @@ export function useListActivityTags<TData = ApiResponse<ActivityTagListVO>>(
   });
 }
 
-export function previewWeekTemplate(payload: WeekTemplateDraftDTO) {
-  return request<WeekTemplatePreviewVO>('/api/schedule/week-template/preview', { method: 'POST', json: payload });
-}
-
-export function saveWeekTemplate(payload: SaveWeekTemplateDTO, headers: HeadersInit) {
-  return request<WeekTemplateVersionVO>('/api/schedule/week-template', {
+export function saveScheduleTemplate(payload: SaveScheduleTemplateDTO, headers: HeadersInit) {
+  return request<ScheduleTemplateVersionVO>('/api/schedule/template', {
     method: 'PUT', json: payload, headers,
   });
 }

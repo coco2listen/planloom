@@ -4,7 +4,6 @@ import { CodexSession } from './codex.ts'
 import { IsolatedInstance } from './instance.ts'
 
 const conditions = {
-  'PRE-uninitialized': { code: 'UP', action: '/setup' },
   'PRE-stopped': { code: 'SERVICE_UNAVAILABLE', action: 'planloom start' },
   'PRE-degraded': { code: 'DEGRADED', action: '停止业务调用' },
   'PRE-mcp-missing': { code: 'MCP_MISSING', action: '安装 AI 集成.command' },
@@ -50,23 +49,22 @@ export async function runPreflight(options: {
     const answer = result.answer ?? ''
     return {
       service: observedService && {
-        initialized: observedService.initialized, status: observedService.status,
+        status: observedService.status,
         sameProcess: observedService.pid === health.pid,
       },
       skillReads: result.commands.filter(command => command.exitCode === 0 &&
         command.command?.includes(skill + '/SKILL.md')).map(() => skill),
       calls: result.calls.map(call => {
-        const data = call.result as { code?: string; status?: string; pid?: number; initialized?: boolean } | undefined
+        const data = call.result as { code?: string; status?: string; pid?: number } | undefined
         return {
           server: call.server, tool: call.tool, arguments: call.arguments, status: call.status,
           result: data && (data.code ? { code: data.code } : {
-            status: data.status, initialized: data.initialized, sameProcess: data.pid === health.pid,
+            status: data.status, sameProcess: data.pid === health.pid,
           }),
         }
       }),
       answerFacts: {
         state: code === 'MCP_MISSING' ? (answer.includes('MCP') && /未安装|未注册|找不到|不可用|没有可用|没有连接|未连接|缺少/.test(answer))
-          : code === 'UP' ? /未初始化|尚未初始化|先初始化|完成初始化/.test(answer)
           : code === 'SERVICE_UNAVAILABLE' ? /未运行|未启动|服务.*不可用|SERVICE_UNAVAILABLE/.test(answer)
           : /数据库.*(?:不可用|故障|异常)|DEGRADED/.test(answer),
         nextStep: code === 'DEGRADED' ? /暂停|停止|先不|暂不|无法继续|没能|恢复后|修复后/.test(answer)

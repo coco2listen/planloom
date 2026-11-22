@@ -1,6 +1,7 @@
 package com.planloom.goal;
 
 import com.planloom.SqlObservation.Sample;
+import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.config.RoutingDataSource;
@@ -14,7 +15,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -71,7 +71,7 @@ class GoalTransactionTest {
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "127.0.0.1:18102";
     /** 规划空间初始化端点。 */
-    private static final String SETUP = "/api/setup";
+    private static final String HEALTH = "/api/health";
     /** 目标 API 端点。 */
     private static final String GOALS = "/api/goals";
     /** 规则列表端点。 */
@@ -81,11 +81,7 @@ class GoalTransactionTest {
     /** 列表响应中的条目字段。 */
     private static final String ITEMS = "items";
 
-    /** 初始化轮询超时。 */
-    private static final int SETUP_TIMEOUT_SECONDS = 10;
 
-    /** 初始化状态的轮询间隔。 */
-    private static final int SETUP_POLL_MILLIS = 20;
 
     /** 长路线的阶段数和里程碑数。 */
     private static final int ROUTE_SIZE = 24;
@@ -101,11 +97,7 @@ class GoalTransactionTest {
     /** 完整阶段图校验的 SQL 前缀。 */
     private static final String PHASE_GRAPH_SQL = "with recursive edges";
 
-    /** 初始化响应中的状态字段。 */
-    private static final String SETUP_STATUS = "status";
 
-    /** 规划空间已完成初始化的状态。 */
-    private static final String SETUP_COMPLETED = "COMPLETED";
 
     @TempDir
     static Path root;
@@ -165,27 +157,8 @@ class GoalTransactionTest {
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
-        Path tokenFile = home.resolve("mcp-token");
-        if (SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
-            bearer = Files.readString(tokenFile).strip();
-            return;
-        }
-        MvcResult result = send(get(SETUP));
-        Cookie csrf = result.getResponse().getCookie("XSRF-TOKEN");
-        Path workspace = Files.createDirectory(root.resolve("space"));
-        Map<String, String> input =
-            Map.of("name", "目标路线联验", "location", workspace.toString(), "zoneId", "UTC", "boundaryTime", "04:00");
-        send(post(SETUP).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
-            .header("Idempotency-Key", "setup").contentType(MediaType.APPLICATION_JSON)
-            .content(json.writeValueAsBytes(input)));
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(SETUP_TIMEOUT_SECONDS);
-        while (!SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
-            if (System.nanoTime() > end) {
-                throw new IllegalStateException("规划空间初始化超时");
-            }
-            Thread.sleep(SETUP_POLL_MILLIS);
-        }
-        bearer = Files.readString(tokenFile).strip();
+        IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
+        bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
 
     @Test
@@ -463,7 +436,7 @@ class GoalTransactionTest {
     }
 
     private MockHttpServletRequestBuilder webPost(String path, String key) throws Exception {
-        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         return post(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key);
     }
 
@@ -529,7 +502,7 @@ class GoalTransactionTest {
         String path = "/api/phases/" + id;
         String basis = data(send(webPost(path + "/deletion-preview", "cascade-preview")))
             .path("previewBasis").asString();
-        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         MockHttpServletRequestBuilder request = delete(path).cookie(csrf)
             .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "cascade-delete")
             .param("baseVersion", "0").param("previewBasis", basis);
@@ -578,7 +551,7 @@ class GoalTransactionTest {
         String path = GOALS + "/" + goalId;
         String basis = data(send(webPost(path + "/deletion-preview", "rollback-deletion-preview")))
             .path("previewBasis").asString();
-        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
             .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-deletion")
             .param("baseVersion", "0").param("previewBasis", basis);
@@ -623,7 +596,7 @@ class GoalTransactionTest {
         String path = "/api/tasks/" + taskId;
         String basis = data(send(webPost(path + "/deletion-preview", "rollback-direct-task-preview")))
             .path("previewBasis").asString();
-        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
             .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-direct-task-delete")
             .param("baseVersion", "0").param("previewBasis", basis);
@@ -692,7 +665,7 @@ class GoalTransactionTest {
     }
 
     private MockHttpServletRequestBuilder webPut(String path, String key, String body) throws Exception {
-        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         return put(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key)
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }

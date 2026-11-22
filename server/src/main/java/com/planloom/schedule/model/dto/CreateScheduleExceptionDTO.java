@@ -18,5 +18,5 @@ import lombok.extern.jackson.Jacksonized;
 @Jacksonized
 public record CreateScheduleExceptionDTO(
     @NotNull @Valid LocalDate businessDate,
-    @NotNull @Size(min = 1) List<@Valid ExceptionSlotDTO> slots) {
+    @NotNull @Size(max = 1440) List<@NotNull @Valid ExceptionSlotDTO> slots) {
 }

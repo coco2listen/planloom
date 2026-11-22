@@ -62,7 +62,7 @@ await isolatedRoot(async root => {
 
   try {
     await service.start(jar)
-    await service.initialize()
+    await service.configureBusinessDay()
     await service.setClock(anchorTime)
     const studyTag = await prepareSchedule(service)
     const { goal: original } = await service.data<{ goal: GoalDetail }>('/api/goals', {
@@ -150,15 +150,10 @@ async function prepareSchedule(service: IsolatedInstance) {
   const tags = await service.data<{ items: Array<{ builtinCode: string; activityTagId: string }> }>('/api/activity-tags')
   const activityTagId = tags.items.find(tag => tag.builtinCode === 'STUDY')?.activityTagId
   if (!activityTagId) throw new Error('初始化默认学习标签缺失')
-  const body = {
-    baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
-    effectiveFromDate: '2026-03-19',
-    slots: Array.from({ length: 7 }, (_, index) => ({
-      weekday: index + 1, start: '04:00', end: '04:00', fixedOccupied: false, activityTagId,
-    })),
-  }
-  const { previewBasis } = await service.data<{ previewBasis: string }>('/api/schedule/week-template/preview', { method: 'POST', body })
-  await service.data('/api/schedule/week-template', { method: 'PUT', body: { ...body, previewBasis } })
+  await service.data('/api/schedule/template', { method: 'PUT', body: {
+    baseSlots: [{ startTime: '04:00', endTime: '04:00', fixedOccupied: false, activityTagId }],
+    weekdayOverrides: [], todayRemaining: 'KEEP_OLD',
+  } })
   return activityTagId
 }
 

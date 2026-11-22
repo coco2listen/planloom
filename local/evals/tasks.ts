@@ -69,7 +69,7 @@ await isolatedRoot(async root => {
   await service.prepare(setupTime)
   try {
     await service.start(jar)
-    await service.initialize()
+    await service.configureBusinessDay()
     const { items: tags } = await service.data<{ items: { builtinCode: string; activityTagId: string }[] }>('/api/activity-tags')
     const tag = tags.find(row => row.builtinCode === 'STUDY')?.activityTagId
     if (!tag) throw new Error('隔离实例没有默认学习标签')

@@ -13,13 +13,14 @@ info:
     - 路径前缀 `/api/`，不带版本段；资源名复数 kebab-case。
     - 成功响应一律为 `Result<T>` 包装（ADR 0012）：每种 `data` 定义一个 `<Data>Result` schema，
       只描述 HTTP 响应，Java 侧映射为 `com.planloom.common.result.Result<T>`。无业务数据时用 `VoidResult`。
+    - 规划空间降级时，依赖数据库的业务 operation 返回 503 SERVICE_UNAVAILABLE；设置中的规划空间状态继续可读。
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
-      幂等键例外（ticket 52 Q4，封闭清单，不得扩大）：初始化（`startSetup`、`resumeSetup`、`useExistingPlanningSpace`）、
+      幂等键例外：安排或取消规划空间搬迁、自然幂等的首次引导步骤、
       启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）与手动生成快照（`generateSnapshot`）不与数据库
       事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全；外部操作失败或结果无法确认时
-      重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*`、`checkSetupLocation`）同样不带。
+      重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*` 与 `replayWelcome`）同样不带。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
     - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `baseDraftVersion`、`basePlanVersion`）。
     - 草稿写入同时绑定 `draftId` 与 `baseDraftVersion`；草稿 ID 与当前活动草稿不符时返回 409 `DRAFT_CHANGED`（ticket 48 补充约束）。
@@ -63,7 +64,7 @@ servers:
   - url: /
 tags:
   - name: setup
-    description: 初始化与规划空间
+    description: 规划空间与首次引导
   - name: dayplan
     description: 日计划、草稿、正式计划、计划版本
   - name: execution
@@ -75,7 +76,7 @@ tags:
   - name: task
     description: 任务、子任务、任务依赖、任务归属
   - name: schedule
-    description: 作息、周模板、作息例外、活动标签
+    description: 基础模板、星期覆盖、作息例外、活动标签
   - name: rule
     description: 规则
   - name: decision
@@ -100,7 +101,6 @@ paths:
       tags: [settings]
       operationId: getHealth
       summary: 健康检查
-      description: Minimal health check returning the Planloom service identity, its own pid, whether the planning space is initialized and whether the initialized database is reachable. Requires no token; an invalid MCP token still returns 401 and never falls back to anonymous access. Only the Host check applies (no Origin, Sec-Fetch-Site or CSRF check). It never triggers initialization, migration, snapshot generation or any other write, and never returns paths, tokens, configuration or stack traces. Not initialized is not DEGRADED (ticket 52 Q2).
       x-mcp-tool: get_health
       security:
         - {}
@@ -130,7 +130,6 @@ paths:
       tags: [settings]
       operationId: getAppShell
       summary: 读取顶栏状态
-      description: Shared shell state for every Web page header. Works before initialization without touching business tables.
       security:
         - {}
       responses:
@@ -175,8 +174,6 @@ paths:
                 $ref: '#/components/schemas/DayPlanVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -191,8 +188,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/days/{businessDate}/draft:
@@ -216,8 +211,6 @@ paths:
                 $ref: '#/components/schemas/DraftVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -232,8 +225,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     put:
@@ -289,10 +280,10 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - DRAFT_CHANGED
         - PLAN_ALREADY_PUBLISHED
         '422':
+        - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         - SCHEDULING_CONFLICTS
@@ -332,8 +323,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -344,8 +333,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/drafts/{draftId}/items:
@@ -399,7 +386,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
@@ -462,7 +448,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
@@ -520,7 +505,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
@@ -579,7 +563,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         - PLAN_ALREADY_PUBLISHED
@@ -640,7 +623,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
@@ -694,10 +676,10 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - NO_FORMAL_PLAN
         - PLAN_LAYER_FROZEN
         '422':
+        - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -756,11 +738,11 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - PLAN_LAYER_FROZEN
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
         - START_OUTSIDE_BUSINESS_DATE
@@ -811,7 +793,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - PLAN_ITEM_HAS_EXECUTION_FACTS
         - PLAN_LAYER_FROZEN
         - VERSION_CONFLICT
@@ -846,8 +827,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -859,8 +838,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/plan-items/{planItemId}/execution:
@@ -914,7 +891,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
@@ -976,7 +952,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
@@ -1036,7 +1011,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - TIMER_RUNNING
         - RUNNING_TIMER_CHANGED
         - EXECUTION_STATUS_INCONSISTENT
@@ -1098,7 +1072,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - TIMER_RUNNING
         - RUNNING_TIMER_CHANGED
         - VERSION_CONFLICT
@@ -1165,7 +1138,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - EXECUTION_NOT_RESUMED
@@ -1232,7 +1204,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - RECORD_VOIDED
@@ -1297,7 +1268,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - RUNNING_TIMER_CHANGED
         - VERSION_CONFLICT
         - SEGMENT_OVERLAP
@@ -1362,7 +1332,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
@@ -1428,7 +1397,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         - RECORD_VOIDED
         '410':
@@ -1493,7 +1461,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - SEGMENT_OVERLAP
         - TIMER_RUNNING
@@ -1552,7 +1519,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - TIMER_RUNNING
         - VERSION_CONFLICT
         '422':
@@ -1612,7 +1578,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - TIMER_RUNNING
         - VERSION_CONFLICT
         - RECORD_VOIDED
@@ -1675,7 +1640,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         - RECORD_VOIDED
         - RECORD_NOT_VOIDED
@@ -1735,7 +1699,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         '410':
         - RESOURCE_DELETED
@@ -1803,7 +1766,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         - ACTIVITY_HAS_REVIEW_PASS
@@ -1863,7 +1825,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - RECORD_NOT_VOIDED
         - ACTIVITY_HAS_REVIEW_PASS
         - VERSION_CONFLICT
@@ -1898,8 +1859,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -1913,8 +1872,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/unplanned-activities/{unplannedActivityId}/disposition:
@@ -1971,7 +1928,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         '410':
@@ -2034,7 +1990,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - ACTIVITY_HAS_REVIEW_PASS
         - TIMER_RUNNING
         - VERSION_CONFLICT
@@ -2098,7 +2053,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - SEGMENT_OVERLAP
         - VERSION_CONFLICT
         - RECORD_NOT_VOIDED
@@ -2161,7 +2115,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - QUICK_FEEDBACK_EXCLUSIVE
         - QUICK_FEEDBACK_EXISTS
         - VERSION_CONFLICT
@@ -2229,7 +2182,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         '410':
@@ -2284,7 +2236,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -2343,7 +2294,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         '410':
@@ -2405,7 +2355,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - QUICK_FEEDBACK_EXISTS
         - QUICK_FEEDBACK_EXCLUSIVE
         - RECORD_NOT_VOIDED
@@ -2467,7 +2416,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         '422':
@@ -2525,7 +2473,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_NOT_VOIDED
         '422':
@@ -2578,7 +2525,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -2637,7 +2583,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_VOIDED
         '410':
@@ -2699,7 +2644,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - RECORD_NOT_VOIDED
         '410':
@@ -2754,7 +2698,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -2786,8 +2729,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -2798,8 +2739,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/days/{businessDate}/review/confirmation:
@@ -2843,7 +2782,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - DAY_REVIEW_ALREADY_CONFIRMED
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -2871,8 +2809,6 @@ paths:
                 $ref: '#/components/schemas/GoalDetailVOResult'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2886,8 +2822,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     patch:
@@ -2943,7 +2877,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - FIELD_LOCKED
         '410':
@@ -3000,7 +2933,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - DELETION_BLOCKED
         - PREVIEW_OUTDATED
@@ -3097,8 +3029,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -3109,8 +3039,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     post:
@@ -3143,8 +3071,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -3158,8 +3084,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
@@ -3216,7 +3140,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         '500':
@@ -3281,7 +3204,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -3340,7 +3262,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         '500':
@@ -3405,7 +3326,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -3464,7 +3384,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         '500':
@@ -3529,7 +3448,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -3588,7 +3506,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         '500':
@@ -3646,7 +3563,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PREVIEW_OUTDATED
@@ -3709,7 +3625,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -3771,7 +3686,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -3833,7 +3747,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -3868,8 +3781,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -3883,8 +3794,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/goals/{goalId}/phases:
@@ -3941,7 +3850,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         '410':
@@ -4006,7 +3914,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - FIELD_LOCKED
         - GOAL_STATUS_CONFLICT
@@ -4066,7 +3973,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - DELETION_BLOCKED
         - PREVIEW_OUTDATED
@@ -4130,7 +4036,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         '410':
@@ -4193,7 +4098,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - PENDING_CHANGE_EXISTS
         - INVALID_STATUS_TRANSITION
@@ -4258,7 +4162,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - PENDING_CHANGE_EXISTS
         - GOAL_STATUS_CONFLICT
@@ -4296,8 +4199,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -4311,8 +4212,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/goals/{goalId}/milestones:
@@ -4369,7 +4268,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -4438,7 +4336,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - FIELD_LOCKED
         - PENDING_CHANGE_EXISTS
@@ -4499,7 +4396,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - DELETION_BLOCKED
         - PREVIEW_OUTDATED
@@ -4563,7 +4459,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         '410':
@@ -4620,7 +4515,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
@@ -4686,7 +4580,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -4746,7 +4639,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
@@ -4812,7 +4704,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -4872,7 +4763,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - INVALID_STATUS_TRANSITION
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
@@ -4938,7 +4828,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -5003,7 +4892,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - EVIDENCE_INCOMPLETE
@@ -5067,7 +4955,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - GOAL_STATUS_CONFLICT
@@ -5103,8 +4990,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -5118,8 +5003,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/outcome-conditions/{conditionId}/evidence:
@@ -5175,7 +5058,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         - FIELD_LOCKED
@@ -5239,7 +5121,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         - INVALID_STATUS_TRANSITION
@@ -5277,8 +5158,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -5291,8 +5170,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     patch:
@@ -5348,7 +5225,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - FIELD_LOCKED
         '410':
@@ -5409,7 +5285,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - DELETION_BLOCKED
         - PREVIEW_OUTDATED
@@ -5551,8 +5426,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -5563,8 +5436,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     post:
@@ -5613,7 +5484,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - GOAL_STATUS_CONFLICT
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -5659,8 +5529,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -5674,8 +5542,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/tasks/independent:
@@ -5708,8 +5574,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -5723,8 +5587,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
@@ -5783,7 +5645,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - FIELD_LOCKED
         '410':
@@ -5847,7 +5708,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         '410':
@@ -5911,7 +5771,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -5974,7 +5833,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -6037,7 +5895,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -6100,7 +5957,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -6157,7 +6013,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - TASK_NOT_COMPLETABLE
         '500':
@@ -6215,7 +6070,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - TASK_NOT_COMPLETABLE
         - PREVIEW_OUTDATED
@@ -6273,7 +6127,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '500':
@@ -6331,7 +6184,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PREVIEW_OUTDATED
@@ -6394,7 +6246,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -6456,7 +6307,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -6491,8 +6341,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -6506,8 +6354,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/tasks/{taskId}/attribution-corrections/preview:
@@ -6560,7 +6406,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '422':
         - ATTRIBUTION_INVALID
@@ -6627,7 +6472,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - PENDING_CHANGE_EXISTS
         - PREVIEW_OUTDATED
@@ -6705,8 +6549,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -6717,8 +6559,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/pending-changes/{pendingChangeId}:
@@ -6749,8 +6589,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -6763,8 +6601,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/pending-changes/{pendingChangeId}/confirm:
@@ -6814,7 +6650,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - PENDING_CHANGE_RESOLVED
         - GOAL_STATUS_CONFLICT
         - EVIDENCE_INCOMPLETE
@@ -6877,7 +6712,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - PENDING_CHANGE_RESOLVED
         '410':
         - RESOURCE_DELETED
@@ -6932,7 +6766,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - PENDING_CHANGE_RESOLVED
         '410':
         - RESOURCE_DELETED
@@ -6990,8 +6823,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -7002,8 +6833,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     post:
@@ -7036,8 +6865,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -7051,8 +6878,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
@@ -7113,7 +6938,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -7153,8 +6977,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -7166,8 +6988,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/schedule/effective:
@@ -7213,8 +7033,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -7225,17 +7043,15 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
-  /api/schedule/versions:
+  /api/schedule/template/versions:
     get:
       tags:
       - schedule
       operationId: listScheduleVersions
       summary: 读取作息配置历史
-      description: Week template versions, pending first, then newest effective first.
+      description: Template versions, newest effective time first.
       security:
       - {}
       parameters:
@@ -7254,15 +7070,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeekTemplateVersionPageVOResult'
+                $ref: '#/components/schemas/ScheduleTemplateVersionPageVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -7274,16 +7088,14 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
-  /api/schedule/versions/{versionId}:
+  /api/schedule/template/versions/{versionId}:
     get:
       tags:
       - schedule
       operationId: getScheduleVersion
-      summary: 读取一个周模板版本
+      summary: 读取一个作息模板版本
       description: Read-only snapshot of one version.
       security:
       - {}
@@ -7295,7 +7107,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeekTemplateVOResult'
+                $ref: '#/components/schemas/ScheduleTemplateVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7304,8 +7116,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -7319,70 +7129,13 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
-  /api/schedule/week-template/preview:
-    post:
-      tags:
-      - schedule
-      operationId: previewWeekTemplate
-      summary: 预览周模板修改
-      description: 'Web-only effect preview: changes per weekday, first effective dates and budget deltas; returns previewBasis.'
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WeekTemplateDraftDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WeekTemplatePreviewVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
-        - WEEK_TEMPLATE_CHANGED
-        '422':
-        - SCHEDULE_COVERAGE_INVALID
-        - DATE_NOT_OPEN
-        - ACTIVITY_TAG_UNAVAILABLE
-        - FIELD_NOT_APPLICABLE
-        '500':
-        - INTERNAL_ERROR
-  /api/schedule/week-template:
+  /api/schedule/template:
     put:
-      tags:
-      - schedule
-      operationId: saveWeekTemplate
-      summary: 保存周模板
-      description: Creates the pending version (201) or modifies the existing pending one (200); at most one pending version, effective versions are never modified. Checks the editing base, the pending count, the effective state and the coverage in the same write transaction (ticket 50 Q2, Q3).
+      tags: [schedule]
+      operationId: saveScheduleTemplate
+      summary: 保存基础模板和星期覆盖
       security:
       - csrfHeader: []
       parameters:
@@ -7392,57 +7145,38 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SaveWeekTemplateDTO'
+              $ref: '#/components/schemas/SaveScheduleTemplateDTO'
       responses:
-        '200':
+        '201':
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeekTemplateVersionVOResult'
-        '201':
-          description: A new pending version was created.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WeekTemplateVersionVOResult'
+                $ref: '#/components/schemas/ScheduleTemplateVersionVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       x-problem-codes:
         '400':
-        - MALFORMED_REQUEST
         - VALIDATION_FAILED
         '401':
         - MCP_TOKEN_INVALID
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
-        - WEEK_TEMPLATE_CHANGED
-        - PREVIEW_OUTDATED
-        '410':
-        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - SCHEDULE_COVERAGE_INVALID
-        - DATE_NOT_OPEN
-        - ACTIVITY_TAG_UNAVAILABLE
-        - FIELD_NOT_APPLICABLE
-        '500':
-        - INTERNAL_ERROR
+        - REFERENCE_INVALID
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/schedule/exceptions:
     post:
       tags:
@@ -7489,7 +7223,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - SCHEDULE_EXCEPTION_EXISTS
         - SCHEDULE_NOT_CONFIGURED
         '422':
@@ -7554,7 +7287,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -7614,7 +7346,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -7659,8 +7390,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -7671,8 +7400,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     post:
@@ -7720,7 +7447,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - ACTIVITY_TAG_NAME_TAKEN
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -7780,7 +7506,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - ACTIVITY_TAG_NAME_TAKEN
         - FIELD_LOCKED
@@ -7844,7 +7569,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - ACTIVITY_TAG_IN_USE
         - INVALID_STATUS_TRANSITION
@@ -7907,7 +7631,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - ACTIVITY_TAG_NAME_TAKEN
         - INVALID_STATUS_TRANSITION
@@ -7965,7 +7688,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -8025,8 +7747,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -8037,8 +7757,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     post:
@@ -8093,7 +7811,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - PENDING_CHANGE_RESOLVED
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -8155,7 +7872,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -8214,7 +7930,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '422':
@@ -8281,7 +7996,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -8341,7 +8055,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '500':
@@ -8406,7 +8119,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -8467,7 +8179,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '422':
@@ -8534,7 +8245,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
@@ -8578,8 +8288,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -8590,8 +8298,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/review-sequences/{sequenceId}/rounds/{round}/pass:
@@ -8648,7 +8354,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - REVIEW_SEQUENCE_NOT_ACTIVE
         - REVIEW_ROUND_NOT_CURRENT
@@ -8717,7 +8422,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - REVIEW_SEQUENCE_NOT_ACTIVE
         - LATER_ROUND_PASSED
@@ -8781,7 +8485,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -8843,7 +8546,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -8905,7 +8607,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         - FIELD_LOCKED
         - INVALID_STATUS_TRANSITION
@@ -8963,7 +8664,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -9023,8 +8723,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -9037,8 +8735,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '422':
         - REFERENCE_INVALID
         '500':
@@ -9084,8 +8780,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
         '500':
@@ -9100,8 +8794,6 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
-        '409':
-        - NOT_INITIALIZED
         '410':
         - RESOURCE_DELETED
         '500':
@@ -9158,8 +8850,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -9167,8 +8857,6 @@ paths:
         - MCP_TOKEN_INVALID
         '403':
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
     put:
@@ -9216,7 +8904,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - PREVIEW_OUTDATED
         - BUSINESS_DAY_CHANGE_SCHEDULED
         '422':
@@ -9252,8 +8939,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -9265,8 +8950,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/settings/runtime:
@@ -9345,231 +9028,11 @@ paths:
         '500':
         - INTERNAL_ERROR
         - LAUNCH_MODE_UPDATE_FAILED
-  /api/setup:
+  /api/settings/planning-space:
     get:
-      tags:
-      - setup
-      operationId: getSetupState
-      summary: 读取初始化状态
-      description: 'Web only. Initialization state for /setup, polled while IN_PROGRESS. Re-derived from the application configuration, planloom-setup.json in the planning space, the database, the Flyway history and planning_space.setup_completed_at, not only from progress markers; an attempt whose process exited is INTERRUPTED; a committed step 4 whose data source switch did not happen is recognized as COMPLETED on restart without repeating step 4 (ticket 52 Q15). COMPLETED after initialization. Available before initialization.'
-      security:
-      - {}
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SetupStateVOResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      x-problem-codes:
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '500':
-        - INTERNAL_ERROR
-    post:
-      tags:
-      - setup
-      operationId: startSetup
-      summary: 确认创建规划空间
-      description: 'Web only; no Idempotency-Key (ticket 52 Q4). Re-checks the location on the server; it must be EMPTY (otherwise 409 SETUP_LOCATION_CHANGED with the new check). Durably records the parameters and the attempt before returning 200 IN_PROGRESS, then runs CHECK_LOCATION, CREATE_SPACE, MIGRATE_SCHEMA and WRITE_INITIAL_CONFIG in the background independent of this request and the page. Step 4 commits planning_space with setup_completed_at, the operation record (START_SETUP or RESUME_SETUP with the real channel), the first day boundary setting, the ten built-in activity tags with creation revisions, schedule and repetition settings and snapshot_state in one write transaction and is guarded against repetition. Business APIs open only after the data source is switched and the database is usable. No snapshot is generated and no goal, task or AI planning is started. A second call with the same parameters while running returns the current state; different parameters or location return 409 SETUP_IN_PROGRESS.'
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StartSetupDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SetupStateVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - ALREADY_INITIALIZED
-        - SETUP_IN_PROGRESS
-        - SETUP_LOCATION_CHANGED
-        '500':
-        - INTERNAL_ERROR
-  /api/setup/location-check:
-    post:
-      tags:
-      - setup
-      operationId: checkSetupLocation
-      summary: 检查规划空间位置
-      description: 'Web only and side-effect free: creates no directory, database, configuration, migration history or any other file (an existing SQLite database is opened in a verified read-only mode that creates no WAL or SHM file and still reads committed WAL content). POST because the path is in the body; no Idempotency-Key. The location may start with ~ for the user home; it is normalized by the backend without a shell, environment variables or command substitution; a normalized path grants no file access by itself (ticket 52 Q18).'
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetupLocationDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SetupLocationCheckVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - ALREADY_INITIALIZED
-        '500':
-        - INTERNAL_ERROR
-  /api/setup/resume:
-    post:
-      tags:
-      - setup
-      operationId: resumeSetup
-      summary: 继续初始化或重试
-      description: 'Web only; no Idempotency-Key. Continues an INTERRUPTED or FAILED attempt at this location (or an interrupted attempt found there by checkSetupLocation) with the parameters recorded when it started. Completed steps are re-verified against the real directory, database, Flyway history and initial data and are never repeated. An interrupted schema upgrade resumes only with the confirmation bound to this planning space and the same source and target versions (ticket 52 Q16.14). For an upgrade that failed only at REMOVE_BACKUP it re-verifies the database version, integrity and the backup and continues only the cleanup; a backup the user already removed is verified and the adoption completes; nothing is backed up or migrated again.'
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetupLocationDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SetupStateVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - ALREADY_INITIALIZED
-        - SETUP_IN_PROGRESS
-        - SETUP_NOT_RESUMABLE
-        - SETUP_LOCATION_CHANGED
-        - PLANNING_SPACE_INCOMPATIBLE
-        '500':
-        - INTERNAL_ERROR
-  /api/setup/existing:
-    post:
-      tags:
-      - setup
-      operationId: useExistingPlanningSpace
-      summary: 继续使用已有规划空间
-      description: 'Web only; no Idempotency-Key. CURRENT: verified and adopted, returns COMPLETED. UPGRADE_REQUIRED: requires confirmedUpgrade matching the current and target schema versions (otherwise 409 PLANNING_SPACE_INCOMPATIBLE; a location or version that changed since the check returns 409 SETUP_LOCATION_CHANGED and must be confirmed again), then returns IN_PROGRESS and runs CHECK_LOCATION, BACKUP_DATABASE (VACUUM INTO a unique temporary file, integrity checked), MIGRATE_SCHEMA (Flyway validate and migrate; never clean or repair), VERIFY_DATABASE (integrity, foreign keys, structure) and REMOVE_BACKUP in the background with other writes blocked. The space becomes usable only after the backup is removed. A failed upgrade is FAILED with the recovery file path. When upgrade and verification succeeded but the backup cannot be removed, the completed steps are persisted and the state is FAILED at REMOVE_BACKUP with BACKUP_REMOVAL_FAILED and the backup path (the page says the database was upgraded and the temporary backup is not cleaned yet); business APIs stay closed while getHealth, getSetupState and resumeSetup work, and resumeSetup only finishes the cleanup. There is no way to skip the cleanup, and only the controlled backup recorded for this upgrade is ever removed. NEWER_THAN_APP and UNREADABLE are refused with 409 PLANNING_SPACE_INCOMPATIBLE.'
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UseExistingPlanningSpaceDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SetupStateVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - ALREADY_INITIALIZED
-        - SETUP_IN_PROGRESS
-        - SETUP_LOCATION_CHANGED
-        - PLANNING_SPACE_INCOMPATIBLE
-        '500':
-        - INTERNAL_ERROR
-  /api/planning-space:
-    get:
-      tags:
-      - setup
+      tags: [setup]
       operationId: getPlanningSpace
-      summary: 读取规划空间信息
-      description: 'Web only. Name and the planning space, database, application and log directory paths (each with path for copying and displayPath for display) and the cloud sync risk hint of the planning space. Read only; no relocation. Paths are returned only by Web-only operations.'
+      summary: 读取规划空间
       security:
       - {}
       responses:
@@ -9583,20 +9046,175 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
       x-problem-codes:
         '401':
         - MCP_TOKEN_INVALID
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+  /api/settings/planning-space/relocation:
+    post:
+      tags: [setup]
+      operationId: schedulePlanningSpaceRelocation
+      summary: 安排规划空间搬迁
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelocationDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningSpaceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+      x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - PLANNING_SPACE_LOCATION_INVALID
+    delete:
+      tags: [setup]
+      operationId: cancelPlanningSpaceRelocation
+      summary: 取消规划空间搬迁
+      security:
+      - csrfHeader: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningSpaceVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+  /api/welcome:
+    get:
+      tags: [setup]
+      operationId: getWelcomeProgress
+      summary: 读取首次引导
+      security:
+      - {}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeProgressVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/welcome/step:
+    put:
+      tags: [setup]
+      operationId: completeWelcomeStep
+      summary: 完成首次引导步骤
+      security:
+      - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteWelcomeStepDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeProgressVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
-        - NOT_INITIALIZED
-        '500':
-        - INTERNAL_ERROR
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - INVALID_STATUS_TRANSITION
+        '422':
+        - WELCOME_STEP_INVALID
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/welcome/replay:
+    post:
+      tags: [setup]
+      operationId: replayWelcome
+      summary: 重新查看首次引导
+      security:
+      - csrfHeader: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeProgressVOResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/snapshot:
     get:
       tags:
@@ -9617,8 +9235,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
@@ -9627,8 +9243,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '409':
-        - NOT_INITIALIZED
         '500':
         - INTERNAL_ERROR
   /api/snapshot/generate:
@@ -9662,7 +9276,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - SNAPSHOT_GENERATION_IN_PROGRESS
         '500':
         - INTERNAL_ERROR
@@ -9713,7 +9326,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - NOT_INITIALIZED
         - VERSION_CONFLICT
         '422':
         - IDEMPOTENCY_KEY_REUSED
@@ -10042,6 +9654,12 @@ components:
         minimum: 1
         maximum: 5
   responses:
+    Unavailable:
+      description: Service unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: An MCP bearer token was sent but is invalid (MCP_TOKEN_INVALID). Never falls back to the Web channel.
       headers:
@@ -10114,9 +9732,204 @@ components:
           description: Chinese display text. Not used for any logic.
         data:
           type: 'null'
+    RelocationDTO:
+      type: object
+      additionalProperties: false
+      required: [mode, directory, deleteOldDirectory]
+      properties:
+        mode:
+          type: string
+          enum: [MOVE, NEW]
+        directory:
+          type: string
+          maxLength: 4096
+        deleteOldDirectory:
+          type: boolean
+        confirmation:
+          type: [string, 'null']
+          maxLength: 4096
+          description: Full current planning space path for destructive NEW.
+    PendingRelocationVO:
+      type: object
+      required: [mode, directory, deleteOldDirectory]
+      properties:
+        mode:
+          type: string
+          enum: [MOVE, NEW]
+        directory:
+          type: string
+        deleteOldDirectory:
+          type: boolean
+    WelcomeStep:
+      type: string
+      enum: [OVERVIEW, BUSINESS_DAY, SCHEDULE, AI, FINISH]
+    CompleteWelcomeStepDTO:
+      type: object
+      additionalProperties: false
+      required: [step]
+      properties:
+        step:
+          $ref: '#/components/schemas/WelcomeStep'
+        aiSkipped:
+          type: [boolean, 'null']
+          description: Required for AI and otherwise omitted.
+    WelcomeProgressVO:
+      type: object
+      properties:
+        lastCompletedStep:
+          anyOf:
+          - $ref: '#/components/schemas/WelcomeStep'
+          - type: 'null'
+        aiSkipped:
+          type: [boolean, 'null']
+        completedAt:
+          type: [string, 'null']
+          format: date-time
+    WelcomeProgressVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WelcomeProgressVO'
+    SaveScheduleTemplateDTO:
+      type: object
+      additionalProperties: false
+      required: [baseSlots, weekdayOverrides]
+      properties:
+        baseSlots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTemplateSlotDTO'
+        weekdayOverrides:
+          type: array
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/WeekdayScheduleOverrideDTO'
+        todayRemaining:
+          type: string
+          enum: [USE_NEW, KEEP_OLD]
+          default: USE_NEW
+          description: Ignored if today has an active exception.
+    ScheduleTemplateSlotDTO:
+      type: object
+      additionalProperties: false
+      required: [startTime, endTime, activityTagId, fixedOccupied]
+      properties:
+        startTime: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$'}
+        endTime: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$'}
+        activityTagId: {type: string, pattern: '^[0-9]{1,19}$'}
+        activityName: {type: [string, 'null'], maxLength: 200}
+        fixedOccupied: {type: boolean}
+    WeekdayScheduleOverrideDTO:
+      type: object
+      additionalProperties: false
+      required: [weekday, slots]
+      properties:
+        weekday: {type: integer, minimum: 1, maximum: 7}
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTemplateSlotDTO'
+    ScheduleTemplateSlotVO:
+      type: object
+      required: [startTime, endTime, crossesMidnight, activityTag, activityName, fixedOccupied, allocatable]
+      properties:
+        startTime: {type: string}
+        endTime: {type: string}
+        crossesMidnight: {type: boolean}
+        activityTag:
+          $ref: '#/components/schemas/ActivityTagRefVO'
+        activityName: {type: [string, 'null']}
+        fixedOccupied: {type: boolean}
+        allocatable: {type: boolean}
+    WeekdayScheduleOverrideVO:
+      type: object
+      required: [weekday, slots]
+      properties:
+        weekday: {type: integer, minimum: 1, maximum: 7}
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTemplateSlotVO'
+    ScheduleTemplateVersionVO:
+      type: object
+      required: [versionId, effectiveAt, savedAt, superseded]
+      properties:
+        versionId: {type: string, pattern: '^[0-9]{1,19}$'}
+        effectiveAt: {type: string, format: date-time}
+        savedAt: {type: string, format: date-time}
+        superseded: {type: boolean}
+    ScheduleTemplateVersionPageVO:
+      type: object
+      required: [items, total, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTemplateVersionVO'
+        total: {type: integer, minimum: 0}
+        nextCursor: {type: [string, 'null']}
+    ScheduleTemplateVO:
+      type: object
+      required: [version, baseSlots, weekdayOverrides]
+      properties:
+        version:
+          $ref: '#/components/schemas/ScheduleTemplateVersionVO'
+        baseSlots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTemplateSlotVO'
+        weekdayOverrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekdayScheduleOverrideVO'
+    FreeSlotVO:
+      type: object
+      required: [startAt, endAt, activityTag]
+      properties:
+        startAt: {type: string, format: date-time}
+        endAt: {type: string, format: date-time}
+        activityTag:
+          anyOf:
+          - $ref: '#/components/schemas/ActivityTagRefVO'
+          - type: 'null'
+    ScheduleTemplateVersionVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ScheduleTemplateVersionVO'
+    ScheduleTemplateVersionPageVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ScheduleTemplateVersionPageVO'
+    ScheduleTemplateVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ScheduleTemplateVO'
     HealthVO:
       type: object
-      required: [service, pid, status, initialized]
+      required: [service, pid, status]
       properties:
         service:
           type: string
@@ -10128,13 +9941,10 @@ components:
           description: Process id of the responding service, compared with launchctl to detect unmanaged processes.
         status:
           $ref: '#/components/schemas/HealthStatus'
-        initialized:
-          type: boolean
-          description: Whether the planning space is initialized. False is a normal state shown as "not initialized", not as a service error; a Skill uses it to send the user to /setup.
     HealthStatus:
       type: string
       enum: [UP, DEGRADED]
-      description: DEGRADED only when the planning space is initialized but a lightweight database check with a timeout fails; the Web shows it as "服务异常". Never DEGRADED before initialization.
+      description: Startup or database access failure is reported as DEGRADED.
     HealthVOResult:
       type: object
       required: [code, message, data]
@@ -10147,27 +9957,24 @@ components:
           $ref: '#/components/schemas/HealthVO'
     AppShellVO:
       type: object
-      required: [initialized, pendingGoalChangeCount, pendingTaskChangeCount, pendingRuleChangeCount]
+      required: [currentBusinessDate, pendingGoalChangeCount, pendingTaskChangeCount, pendingRuleChangeCount]
       properties:
-        initialized:
-          type: boolean
-          description: Whether the planning space has been initialized.
         currentBusinessDate:
-          type: string
+          type: [string, "null"]
           format: date
-          description: Current business date. Absent before initialization.
+          description: Current business date. Null while degraded.
         pendingGoalChangeCount:
           type: integer
           minimum: 0
-          description: Pending changes whose main target type is GOAL or MILESTONE (phase switches and route changes target the goal); 0 before initialization. Each pending change is counted under exactly one main target type.
+          description: Pending changes whose main target type is GOAL or MILESTONE (phase switches and route changes target the goal); 0 while degraded. Each pending change is counted under exactly one main target type.
         pendingTaskChangeCount:
           type: integer
           minimum: 0
-          description: Pending changes whose main target type is TASK (historical attribution corrections), shown on the Tasks navigation item; 0 before initialization (ticket 49 Q9).
+          description: Pending changes whose main target type is TASK (historical attribution corrections), shown on the Tasks navigation item; 0 while degraded (ticket 49 Q9).
         pendingRuleChangeCount:
           type: integer
           minimum: 0
-          description: PENDING changes whose target type is RULE, including RULE_CREATE proposals whose target rule does not exist yet; the nav badge is hidden only when this is 0; 0 before initialization (ticket 20 Q8).
+          description: PENDING changes whose target type is RULE, including RULE_CREATE proposals whose target rule does not exist yet; the nav badge is hidden only when this is 0; 0 while degraded (ticket 20 Q8).
     AppShellVOResult:
       type: object
       required: [code, message, data]
@@ -10344,7 +10151,7 @@ components:
           type: string
     BusinessDayChangeDelayReason:
       type: string
-      enum: [CURRENT_DAY_STARTED, BUSINESS_DAY_FIXED]
+      enum: [CURRENT_DAY_STARTED, BUSINESS_DAY_FIXED, INITIAL_REPLACEMENT]
       description: 'CURRENT_DAY_STARTED: the earliest candidate is the next business date because the current one has started. BUSINESS_DAY_FIXED: dates up to lastFixedDate are fixed by drafts, formal plans, execution segments, unplanned activities or review passes (ADR 0001).'
     BusinessDayFixingKind:
       type: string
@@ -10525,210 +10332,27 @@ components:
           $ref: '#/components/schemas/LocalPath'
         actualMode:
           $ref: '#/components/schemas/LaunchMode'
-    SetupStatus:
-      type: string
-      enum: [NOT_STARTED, IN_PROGRESS, FAILED, INTERRUPTED, COMPLETED]
-      description: 'NOT_STARTED -> IN_PROGRESS (startSetup, or useExistingPlanningSpace with an upgrade); NOT_STARTED -> COMPLETED (useExistingPlanningSpace on a CURRENT space); IN_PROGRESS -> COMPLETED | FAILED; IN_PROGRESS -> INTERRUPTED when the process exited; FAILED | INTERRUPTED -> IN_PROGRESS (resumeSetup); FAILED | INTERRUPTED -> IN_PROGRESS at another location (startSetup after 更换位置; files at the old location are kept). Only one attempt runs at a time.'
-    SetupKind:
-      type: string
-      enum: [CREATE, UPGRADE_EXISTING]
-    SetupStep:
-      type: string
-      enum: [CHECK_LOCATION, CREATE_SPACE, MIGRATE_SCHEMA, WRITE_INITIAL_CONFIG, BACKUP_DATABASE, VERIFY_DATABASE, REMOVE_BACKUP]
-      description: 'CREATE uses CHECK_LOCATION, CREATE_SPACE, MIGRATE_SCHEMA, WRITE_INITIAL_CONFIG; UPGRADE_EXISTING uses CHECK_LOCATION, BACKUP_DATABASE, MIGRATE_SCHEMA, VERIFY_DATABASE, REMOVE_BACKUP.'
-    SetupStepState:
-      type: string
-      enum: [PENDING, RUNNING, DONE, FAILED, INTERRUPTED]
-    SetupStepVO:
-      type: object
-      required: [step, state]
-      properties:
-        step:
-          $ref: '#/components/schemas/SetupStep'
-        state:
-          $ref: '#/components/schemas/SetupStepState'
-    SetupFailureCode:
-      type: string
-      enum: [DISK_FULL, PERMISSION_DENIED, LOCATION_CHANGED, MIGRATION_FAILED, INTEGRITY_CHECK_FAILED, BACKUP_FAILED, BACKUP_REMOVAL_FAILED, IO_ERROR, TIMEOUT]
-      description: BACKUP_REMOVAL_FAILED means the upgrade and verification succeeded but the controlled temporary backup could not be removed; the space stays unusable until resumeSetup removes it or verifies it was removed by the user, so old content does not stay readable unnoticed (ticket 52 Q16.11, third round).
-    SetupFailureVO:
-      type: object
-      description: detail is sanitized system text without credentials, business content or stack traces. recoveryFile is the temporary backup kept after a failed upgrade or a failed backup removal.
-      required: [step, code]
-      properties:
-        step:
-          $ref: '#/components/schemas/SetupStep'
-        code:
-          $ref: '#/components/schemas/SetupFailureCode'
-        detail:
-          type: string
-        recoveryFile:
-          $ref: '#/components/schemas/LocalPath'
-    SetupDefaultsVO:
-      type: object
-      required: [location, localZoneId, boundaryTime]
-      properties:
-        location:
-          $ref: '#/components/schemas/LocalPath'
-        localZoneId:
-          type: string
-          description: Time zone of this machine.
-        boundaryTime:
-          type: string
-          enum: ['04:00']
-    SetupStateVO:
-      type: object
-      description: kind, name, location, startedAt and steps describe the current or last attempt and are absent for NOT_STARTED; failure is present for FAILED. Elapsed time is computed by the client from startedAt.
-      required: [status, steps, defaults]
-      properties:
-        status:
-          $ref: '#/components/schemas/SetupStatus'
-        kind:
-          $ref: '#/components/schemas/SetupKind'
-        name:
-          type: string
-        location:
-          $ref: '#/components/schemas/LocalPath'
-        startedAt:
-          type: string
-          format: date-time
-        lastAttemptAt:
-          type: string
-          format: date-time
-        steps:
-          type: array
-          items:
-            $ref: '#/components/schemas/SetupStepVO'
-        failure:
-          $ref: '#/components/schemas/SetupFailureVO'
-        defaults:
-          $ref: '#/components/schemas/SetupDefaultsVO'
-    SetupLocationDTO:
-      type: object
-      additionalProperties: false
-      required: [location]
-      properties:
-        location:
-          type: string
-          minLength: 1
-          maxLength: 1024
-          description: Absolute path or one starting with ~/ for the user home; nothing else is expanded.
-    StartSetupDTO:
-      type: object
-      additionalProperties: false
-      required: [name, location, zoneId, boundaryTime]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 60
-        location:
-          type: string
-          minLength: 1
-          maxLength: 1024
-        zoneId:
-          type: string
-          minLength: 1
-        boundaryTime:
-          type: string
-          pattern: '^([01][0-9]|2[0-3]):00$'
-    SchemaUpgradeConfirmationDTO:
-      type: object
-      additionalProperties: false
-      description: The versions the user saw and confirmed; bound to this location and these versions only (ticket 52 Q16).
-      required: [fromSchemaVersion, toSchemaVersion]
-      properties:
-        fromSchemaVersion:
-          type: string
-          minLength: 1
-        toSchemaVersion:
-          type: string
-          minLength: 1
-    UseExistingPlanningSpaceDTO:
-      type: object
-      additionalProperties: false
-      required: [location]
-      properties:
-        location:
-          type: string
-          minLength: 1
-          maxLength: 1024
-        confirmedUpgrade:
-          $ref: '#/components/schemas/SchemaUpgradeConfirmationDTO'
-    SetupLocationStatus:
-      type: string
-      enum: [EMPTY, EXISTING_SPACE, INTERRUPTED_SETUP, NOT_PLANNING_SPACE, INACCESSIBLE]
-      description: 'EMPTY: empty or missing (created by startSetup). EXISTING_SPACE: a completed planning space. INTERRUPTED_SETUP: planloom-setup.json present and setup not completed. NOT_PLANNING_SPACE: other files present, including leftovers that cannot be identified as resumable (refused, never overwritten). INACCESSIBLE: see inaccessibleReason.'
-    SetupLocationInaccessibleReason:
-      type: string
-      enum: [PERMISSION_DENIED, NOT_A_DIRECTORY, IO_ERROR]
-    SchemaCompatibility:
-      type: string
-      enum: [CURRENT, UPGRADE_REQUIRED, NEWER_THAN_APP, UNREADABLE]
-      description: 'From the Flyway history and checksums against the migrations of this program (ticket 52 Q16). UNREADABLE: checksum mismatch, damaged file or unknown history; never repaired automatically.'
-    ExistingPlanningSpaceVO:
-      type: object
-      description: Read through a verified read-only open. lastUsedAt is the latest operation record time, null when none.
-      required: [name, database, setupCompletedAt, lastUsedAt, schemaCompatibility, schemaVersion, appSchemaVersion]
-      properties:
-        name:
-          type: string
-        database:
-          $ref: '#/components/schemas/LocalPath'
-        setupCompletedAt:
-          type: string
-          format: date-time
-        lastUsedAt:
-          type: [string, 'null']
-          format: date-time
-        schemaCompatibility:
-          $ref: '#/components/schemas/SchemaCompatibility'
-        schemaVersion:
-          type: [string, 'null']
-          description: Latest applied migration version; null when UNREADABLE.
-        appSchemaVersion:
-          type: string
-          description: Latest migration version of this program.
-    InterruptedSetupVO:
-      type: object
-      required: [name, kind, steps, lastAttemptAt]
-      properties:
-        name:
-          type: string
-        kind:
-          $ref: '#/components/schemas/SetupKind'
-        steps:
-          type: array
-          items:
-            $ref: '#/components/schemas/SetupStepVO'
-        lastAttemptAt:
-          type: string
-          format: date-time
-    SetupLocationCheckVO:
-      type: object
-      description: existingSpace is present for EXISTING_SPACE, interruptedSetup for INTERRUPTED_SETUP, suggestedSubdirectory for NOT_PLANNING_SPACE (the location plus /Planloom), inaccessibleReason for INACCESSIBLE.
-      required: [location, status, cloudSync]
-      properties:
-        location:
-          $ref: '#/components/schemas/LocalPath'
-        status:
-          $ref: '#/components/schemas/SetupLocationStatus'
-        existingSpace:
-          $ref: '#/components/schemas/ExistingPlanningSpaceVO'
-        interruptedSetup:
-          $ref: '#/components/schemas/InterruptedSetupVO'
-        suggestedSubdirectory:
-          $ref: '#/components/schemas/LocalPath'
-        inaccessibleReason:
-          $ref: '#/components/schemas/SetupLocationInaccessibleReason'
-        cloudSync:
-          $ref: '#/components/schemas/CloudSyncVO'
     PlanningSpaceVO:
       type: object
-      required: [name, location, database, appDirectory, logDirectory, cloudSync]
+      required: [directory, status, location, database, appDirectory, logDirectory, cloudSync]
       properties:
-        name:
+        directory:
           type: string
+        status:
+          type: string
+          enum: [AVAILABLE, UNAVAILABLE]
+        reason:
+          type: [string, 'null']
+        backupPath:
+          type: [string, 'null']
+        residualPath:
+          type: [string, 'null']
+        relocationFailure:
+          type: [string, 'null']
+        pendingRelocation:
+          anyOf:
+          - $ref: '#/components/schemas/PendingRelocationVO'
+          - type: 'null'
         location:
           $ref: '#/components/schemas/LocalPath'
         database:
@@ -10918,15 +10542,13 @@ components:
       required: [clients, checkedAt, directory, recordedDirectory]
       properties:
         directory:
-          oneOf:
+          anyOf:
           - $ref: '#/components/schemas/LocalPath'
           - type: 'null'
-          description: Canonical directory checked by this request, when available.
         recordedDirectory:
-          oneOf:
+          anyOf:
           - $ref: '#/components/schemas/LocalPath'
           - type: 'null'
-          description: Single directory most recently selected by an installation request.
         clients:
           type: array
           items:
@@ -11055,32 +10677,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/RuntimeStatusVO'
-    SetupStateVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/SetupStateVO'
-    SetupLocationCheckVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/SetupLocationCheckVO'
     PlanningSpaceVOResult:
       type: object
       required:
@@ -12535,6 +12131,8 @@ components:
           - 'null'
         fixedOccupation:
           type: boolean
+        continuedFrom: {type: [string, 'null']}
+        continuesUntil: {type: [string, 'null']}
     ExecutionStatusCountsVO:
       type: object
       required:
@@ -12711,7 +12309,12 @@ components:
       - items
       - unplannedActivities
       - statusCounts
+      - freeSlots
       properties:
+        freeSlots:
+          type: array
+          items:
+            $ref: '#/components/schemas/FreeSlotVO'
         day:
           $ref: '#/components/schemas/BusinessDayVO'
         formalPlan:
@@ -12914,7 +12517,12 @@ components:
       - schedulingConflicts
       - allowedActions
       - blockedActions
+      - freeSlots
       properties:
+        freeSlots:
+          type: array
+          items:
+            $ref: '#/components/schemas/FreeSlotVO'
         draftId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -17762,22 +17370,14 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DecisionVO'
-    WeekTemplateVersionState:
-      type: string
-      enum:
-      - CURRENT
-      - PENDING
-      - PAST
     EffectiveScheduleSource:
       type: string
-      enum:
-      - WEEK_TEMPLATE
-      - EXCEPTION
-      - NOT_CONFIGURED
+      enum: [BASE_TEMPLATE, WEEKDAY_OVERRIDE, EXCEPTION, UNCONFIGURED, UNSCHEDULED, MIXED]
     CoverageIssueKind:
       type: string
       enum:
-      - GAP
+      - ZERO_LENGTH
+      - OUTSIDE_DAY
       - OVERLAP
     ColorKey:
       type: string
@@ -17802,7 +17402,7 @@ components:
     ScheduleAction:
       type: string
       enum:
-      - SAVE_WEEK_TEMPLATE
+      - SAVE_TEMPLATE
       - CREATE_EXCEPTION
     ScheduleBlockReason:
       type: string
@@ -17844,119 +17444,6 @@ components:
       type: string
       enum:
       - RULE_DISABLED
-    WeekTemplateSlotDTO:
-      type: object
-      required:
-      - weekday
-      - start
-      - end
-      - activityTagId
-      - fixedOccupied
-      additionalProperties: false
-      properties:
-        weekday:
-          type: integer
-          minimum: 1
-          maximum: 7
-          description: ISO weekday the slot starts on (1 = Monday).
-        start:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Local time HH:mm.
-        end:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: end <= start means the slot ends on the next local day.
-        activityTagId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        activityName:
-          type:
-          - string
-          - 'null'
-          maxLength: 200
-        fixedOccupied:
-          type: boolean
-    WeekTemplateDraftDTO:
-      type: object
-      description: The whole week template snapshot. Any change of the editing base returns 409 WEEK_TEMPLATE_CHANGED (ticket 50 Q3).
-      required:
-      - baseCurrentVersionId
-      - basePendingVersionId
-      - basePendingVersion
-      - effectiveFromDate
-      - slots
-      additionalProperties: false
-      properties:
-        baseCurrentVersionId:
-          type:
-          - string
-          - 'null'
-          pattern: ^[0-9]{1,19}$
-          description: Effective version the editor started from; null when the schedule is not configured.
-        basePendingVersionId:
-          type:
-          - string
-          - 'null'
-          pattern: ^[0-9]{1,19}$
-          description: Pending version the editor started from; null when there was none.
-        basePendingVersion:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          minimum: 0
-        effectiveFromDate:
-          type: string
-          format: date
-          description: Not earlier than the next business date.
-        slots:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekTemplateSlotDTO'
-          minItems: 1
-    SaveWeekTemplateDTO:
-      type: object
-      description: Same as WeekTemplateDraftDTO plus the previewBasis from previewWeekTemplate.
-      required:
-      - baseCurrentVersionId
-      - basePendingVersionId
-      - basePendingVersion
-      - effectiveFromDate
-      - slots
-      - previewBasis
-      additionalProperties: false
-      properties:
-        baseCurrentVersionId:
-          type:
-          - string
-          - 'null'
-          pattern: ^[0-9]{1,19}$
-          description: Effective version the editor started from; null when the schedule is not configured.
-        basePendingVersionId:
-          type:
-          - string
-          - 'null'
-          pattern: ^[0-9]{1,19}$
-          description: Pending version the editor started from; null when there was none.
-        basePendingVersion:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          minimum: 0
-        effectiveFromDate:
-          type: string
-          format: date
-          description: Not earlier than the next business date.
-        slots:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekTemplateSlotDTO'
-          minItems: 1
-        previewBasis:
-          $ref: '#/components/schemas/PreviewBasis'
     ExceptionSlotDTO:
       type: object
       description: start null anchors to the business day start (first slot only); end null anchors to its end (last slot only).
@@ -18125,150 +17612,6 @@ components:
           description: Local time HH:mm (week template) or local date-time (exception).
         end:
           type: string
-    CoverageVO:
-      type: object
-      required:
-      - complete
-      - issues
-      properties:
-        complete:
-          type: boolean
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/CoverageIssueVO'
-    WeekTemplateSlotVO:
-      type: object
-      required:
-      - weekday
-      - start
-      - end
-      - crossesMidnight
-      - activityTag
-      - activityName
-      - fixedOccupied
-      - allocatable
-      properties:
-        weekday:
-          type: integer
-          minimum: 1
-          maximum: 7
-        start:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Local time HH:mm.
-        end:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Local time HH:mm.
-        crossesMidnight:
-          type: boolean
-        activityTag:
-          $ref: '#/components/schemas/ActivityTagRefVO'
-        activityName:
-          type:
-          - string
-          - 'null'
-        fixedOccupied:
-          type: boolean
-        allocatable:
-          type: boolean
-          description: Task tag and not fixed occupied.
-    WeekTemplateVO:
-      type: object
-      description: versionId is null for the generated example template.
-      required:
-      - versionId
-      - slots
-      - coverage
-      properties:
-        versionId:
-          type:
-          - string
-          - 'null'
-          pattern: ^[0-9]{1,19}$
-        slots:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekTemplateSlotVO'
-        coverage:
-          $ref: '#/components/schemas/CoverageVO'
-    WeekTemplateVersionVO:
-      type: object
-      description: state is derived from the current business date.
-      required:
-      - versionId
-      - version
-      - effectiveFromDate
-      - state
-      - updatedAt
-      properties:
-        versionId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        version:
-          type: integer
-          format: int64
-          minimum: 0
-        effectiveFromDate:
-          type: string
-          format: date
-        state:
-          $ref: '#/components/schemas/WeekTemplateVersionState'
-        updatedAt:
-          type: string
-          format: date-time
-    WeekTemplateVersionSummaryVO:
-      type: object
-      required:
-      - versionId
-      - effectiveFromDate
-      - state
-      - slotCountsByWeekday
-      - sameAcrossWeek
-      - exceptionCount
-      properties:
-        versionId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        effectiveFromDate:
-          type: string
-          format: date
-        state:
-          $ref: '#/components/schemas/WeekTemplateVersionState'
-        slotCountsByWeekday:
-          type: array
-          items:
-            type: integer
-            minimum: 0
-          minItems: 7
-          maxItems: 7
-        sameAcrossWeek:
-          type: boolean
-        exceptionCount:
-          type: integer
-          minimum: 0
-          description: Exceptions dated within this version's effective period.
-    WeekTemplateVersionPageVO:
-      type: object
-      required:
-      - items
-      - total
-      - nextCursor
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekTemplateVersionSummaryVO'
-        total:
-          type: integer
-          minimum: 0
-        nextCursor:
-          type:
-          - string
-          - 'null'
     EffectiveSlotVO:
       type: object
       required:
@@ -18281,6 +17624,9 @@ components:
       - activityName
       - fixedOccupied
       - allocatable
+      - source
+      - continuedFrom
+      - continuesUntil
       properties:
         timeRange:
           $ref: '#/components/schemas/TimeRange'
@@ -18294,7 +17640,9 @@ components:
         anchoredEnd:
           type: boolean
         activityTag:
-          $ref: '#/components/schemas/ActivityTagRefVO'
+          anyOf:
+          - $ref: '#/components/schemas/ActivityTagRefVO'
+          - type: 'null'
         activityName:
           type:
           - string
@@ -18303,6 +17651,10 @@ components:
           type: boolean
         allocatable:
           type: boolean
+        source:
+          $ref: '#/components/schemas/EffectiveScheduleSource'
+        continuedFrom: {type: [string, 'null']}
+        continuesUntil: {type: [string, 'null']}
     TagMinutesVO:
       type: object
       required:
@@ -18409,6 +17761,7 @@ components:
       - slots
       - changedSlotSummary
       - editable
+      - effectiveAt
       properties:
         exceptionId:
           type: string
@@ -18433,6 +17786,7 @@ components:
         editable:
           type: boolean
           description: Only today and future dates.
+        effectiveAt: {type: string, format: date-time}
     ScheduleExceptionSummaryVO:
       type: object
       required:
@@ -18596,15 +17950,14 @@ components:
           $ref: '#/components/schemas/ScheduleBlockReason'
     SchedulePageVO:
       type: object
-      description: 'Schedule page aggregate. template is the editing base: the pending version when present, otherwise the current one. exampleTemplate is generated only while not configured, never stored.'
+      description: The latest saved template, today choice and preview for the next seven business dates.
       required:
       - configured
       - dayBoundary
-      - currentVersion
-      - pendingVersion
       - template
-      - exampleTemplate
-      - exampleUnavailableReason
+      - todayKeepsOld
+      - todayHasException
+      - nextSevenDays
       - selectedDay
       - exceptions
       - activityTags
@@ -18617,27 +17970,16 @@ components:
           type: boolean
         dayBoundary:
           $ref: '#/components/schemas/DayBoundaryVO'
-        currentVersion:
-          anyOf:
-          - $ref: '#/components/schemas/WeekTemplateVersionVO'
-          - type: 'null'
-        pendingVersion:
-          anyOf:
-          - $ref: '#/components/schemas/WeekTemplateVersionVO'
-          - type: 'null'
         template:
           anyOf:
-          - $ref: '#/components/schemas/WeekTemplateVO'
+          - $ref: '#/components/schemas/ScheduleTemplateVO'
           - type: 'null'
-        exampleTemplate:
-          anyOf:
-          - $ref: '#/components/schemas/WeekTemplateVO'
-          - type: 'null'
-        exampleUnavailableReason:
-          type:
-          - string
-          - 'null'
-          description: Why no legal example can be generated, e.g. a required built-in tag is disabled; the example never uses disabled tags (ticket 50 Q4).
+        todayKeepsOld: {type: boolean}
+        todayHasException: {type: boolean}
+        nextSevenDays:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveScheduleDayVO'
         selectedDay:
           $ref: '#/components/schemas/EffectiveScheduleDayVO'
         exceptions:
@@ -18658,90 +18000,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScheduleBlockedActionVO'
-    WeekdayDateVO:
-      type: object
-      required:
-      - weekday
-      - date
-      properties:
-        weekday:
-          type: integer
-          minimum: 1
-          maximum: 7
-        date:
-          type: string
-          format: date
-    WeekdayChangeVO:
-      type: object
-      required:
-      - weekday
-      - before
-      - after
-      properties:
-        weekday:
-          type: integer
-          minimum: 1
-          maximum: 7
-        before:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekTemplateSlotVO'
-        after:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekTemplateSlotVO'
-    BudgetDeltaVO:
-      type: object
-      required:
-      - weekday
-      - activityTag
-      - deltaMinutes
-      properties:
-        weekday:
-          type: integer
-          minimum: 1
-          maximum: 7
-        activityTag:
-          $ref: '#/components/schemas/ActivityTagRefVO'
-        deltaMinutes:
-          type: integer
-    WeekTemplatePreviewVO:
-      type: object
-      description: Drafts, formal plans and execution records are never rewritten; scheduling conflicts are re-judged after the version takes effect (06 Q17.4).
-      required:
-      - previewBasis
-      - effectiveFromDate
-      - changes
-      - firstEffectiveDates
-      - budgetDeltas
-      - totalDeltaMinutesByWeekday
-      - coverage
-      properties:
-        previewBasis:
-          $ref: '#/components/schemas/PreviewBasis'
-        effectiveFromDate:
-          type: string
-          format: date
-        changes:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekdayChangeVO'
-        firstEffectiveDates:
-          type: array
-          items:
-            $ref: '#/components/schemas/WeekdayDateVO'
-        budgetDeltas:
-          type: array
-          items:
-            $ref: '#/components/schemas/BudgetDeltaVO'
-        totalDeltaMinutesByWeekday:
-          type: array
-          items:
-            type: integer
-          minItems: 7
-          maxItems: 7
-        coverage:
-          $ref: '#/components/schemas/CoverageVO'
     RuleGoalVO:
       type: object
       required:
@@ -19274,58 +18532,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/EffectiveScheduleVO'
-    WeekTemplateVersionPageVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/WeekTemplateVersionPageVO'
-    WeekTemplateVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/WeekTemplateVO'
-    WeekTemplatePreviewVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/WeekTemplatePreviewVO'
-    WeekTemplateVersionVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/WeekTemplateVersionVO'
     ScheduleExceptionVOResult:
       type: object
       required:
@@ -19811,7 +19017,7 @@ components:
       enum: [GOAL, PHASE, MILESTONE, OUTCOME_CONDITION, OUTCOME_EVIDENCE, TASK, RULE, DECISION, ACTIVITY_TAG, REVIEW_SEQUENCE, SCHEDULE_EXCEPTION, SCHEDULE_SETTING, REPETITION_SETTING, PLAN_ITEM, UNPLANNED_ACTIVITY]
     HistoryOperationType:
       type: string
-      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Writes that produce no change-history entry (closed list, ticket 20 Q10 and ticket 52): saveWeekTemplate (business decision on the change-history scope, not implied by week template versions), updateBusinessDaySettings, updateSnapshotSettings, useExistingPlanningSpace; dayplan, execution and dayreview writes have their own history operations.'
+      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Writes that produce no change-history entry (closed list, ticket 20 Q10 and ticket 52): saveScheduleTemplate (configuration history only), updateBusinessDaySettings, updateSnapshotSettings; dayplan, execution and dayreview writes have their own history operations.'
       enum:
       - CREATE_GOAL
       - UPDATE_GOAL
@@ -20177,13 +19383,15 @@ components:
       type: string
       description: Stable business error code. Module contract tickets append codes here; x-status gives the only HTTP status each backend code is used with (ticket 48 Q12); SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced by the MCP process and have no backend status.
       enum:
+      - FIXED_OCCUPATION_OVERLAP
+      - PLANNING_SPACE_LOCATION_INVALID
+      - WELCOME_STEP_INVALID
       - MALFORMED_REQUEST
       - VALIDATION_FAILED
       - MCP_TOKEN_INVALID
       - CHANNEL_FORBIDDEN
       - REQUEST_REJECTED
       - NOT_FOUND
-      - NOT_INITIALIZED
       - VERSION_CONFLICT
       - PENDING_CHANGE_EXISTS
       - PLAN_ALREADY_PUBLISHED
@@ -20236,7 +19444,6 @@ components:
       - ATTRIBUTION_INVALID
       - EVIDENCE_TASK_NOT_COMPLETED
       - POSTPONE_NOT_COMBINABLE
-      - WEEK_TEMPLATE_CHANGED
       - SCHEDULE_EXCEPTION_EXISTS
       - ACTIVITY_TAG_IN_USE
       - ACTIVITY_TAG_NAME_TAKEN
@@ -20249,11 +19456,7 @@ components:
       - RULE_SCOPE_INVALID
       - REVIEW_NOT_DUE
       - REVIEW_ROUND_ORDER
-      - ALREADY_INITIALIZED
-      - SETUP_IN_PROGRESS
-      - SETUP_LOCATION_CHANGED
       - SETUP_NOT_RESUMABLE
-      - PLANNING_SPACE_INCOMPATIBLE
       - BUSINESS_DAY_CHANGE_SCHEDULED
       - BUSINESS_DAY_CHANGE_INVALID
       - LAUNCH_MODE_CHANGED
@@ -20267,13 +19470,16 @@ components:
       - INTEGRATION_INSTALL_IN_PROGRESS
       - INTEGRATION_INSTALLER_UNAVAILABLE
       x-status:
+        FIXED_OCCUPATION_OVERLAP: 422
+        PLANNING_SPACE_LOCATION_INVALID: 422
+        SERVICE_UNAVAILABLE: 503
+        WELCOME_STEP_INVALID: 422
         MALFORMED_REQUEST: 400
         VALIDATION_FAILED: 400
         MCP_TOKEN_INVALID: 401
         CHANNEL_FORBIDDEN: 403
         REQUEST_REJECTED: 403
         NOT_FOUND: 404
-        NOT_INITIALIZED: 409
         VERSION_CONFLICT: 409
         PENDING_CHANGE_EXISTS: 409
         PLAN_ALREADY_PUBLISHED: 409
@@ -20324,7 +19530,6 @@ components:
         ATTRIBUTION_INVALID: 422
         EVIDENCE_TASK_NOT_COMPLETED: 422
         POSTPONE_NOT_COMBINABLE: 422
-        WEEK_TEMPLATE_CHANGED: 409
         SCHEDULE_EXCEPTION_EXISTS: 409
         ACTIVITY_TAG_IN_USE: 409
         ACTIVITY_TAG_NAME_TAKEN: 409
@@ -20337,11 +19542,7 @@ components:
         RULE_SCOPE_INVALID: 422
         REVIEW_NOT_DUE: 422
         REVIEW_ROUND_ORDER: 422
-        ALREADY_INITIALIZED: 409
-        SETUP_IN_PROGRESS: 409
-        SETUP_LOCATION_CHANGED: 409
         SETUP_NOT_RESUMABLE: 409
-        PLANNING_SPACE_INCOMPATIBLE: 409
         BUSINESS_DAY_CHANGE_SCHEDULED: 409
         BUSINESS_DAY_CHANGE_INVALID: 422
         LAUNCH_MODE_CHANGED: 409
@@ -20445,30 +19646,6 @@ components:
           description: Present for PENDING_CHANGE_EXISTS (02 Q13.2).
         graphViolation:
           $ref: '#/components/schemas/GraphViolation'
-        weekTemplateChanged:
-          type: object
-          description: 'Present for WEEK_TEMPLATE_CHANGED: the editing base now.'
-          required:
-          - currentVersionId
-          - pendingVersionId
-          - pendingVersion
-          properties:
-            currentVersionId:
-              type:
-              - string
-              - 'null'
-              pattern: ^[0-9]{1,19}$
-            pendingVersionId:
-              type:
-              - string
-              - 'null'
-              pattern: ^[0-9]{1,19}$
-            pendingVersion:
-              type:
-              - integer
-              - 'null'
-              format: int64
-              minimum: 0
         coverageIssues:
           type: array
           items:
@@ -20501,9 +19678,6 @@ components:
           type: string
           format: date-time
           description: Present for REVIEW_ROUND_ALREADY_PASSED.
-        locationCheck:
-          $ref: '#/components/schemas/SetupLocationCheckVO'
-          description: Present for SETUP_LOCATION_CHANGED (the location re-checked now) and PLANNING_SPACE_INCOMPATIBLE.
         scheduledBusinessDayConfig:
           $ref: '#/components/schemas/BusinessDayConfigVO'
           description: Present for BUSINESS_DAY_CHANGE_SCHEDULED.

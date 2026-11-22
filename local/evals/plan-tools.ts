@@ -41,7 +41,7 @@ await isolatedRoot(async root => {
   try {
     await instance.start(jar)
     if (blank && !overrideTemplate) {
-      await instance.initialize()
+      await instance.configureBusinessDay()
       await instance.setClock(anchorTime)
     }
     const codex = new CodexSession(instance, working, process.env.PLANLOOM_EVAL_CODEX)

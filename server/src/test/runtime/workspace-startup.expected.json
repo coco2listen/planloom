@@ -1,0 +1,64 @@
+{
+  "move-copy": [
+    "UP",
+    "MOVE",
+    "UP",
+    "target-move-copy",
+    false,
+    "保留快照",
+    "ok",
+    0
+  ],
+  "move-copy 中断": [
+    false,
+    true,
+    false,
+    1
+  ],
+  "move-published": [
+    "UP",
+    "MOVE",
+    "UP",
+    "target-move-published",
+    false,
+    "保留快照",
+    "ok",
+    0
+  ],
+  "move-published 中断": [
+    false,
+    true,
+    true,
+    0
+  ],
+  "normal": [
+    "UP",
+    "MOVE",
+    "UP",
+    "target-normal",
+    false,
+    "保留快照",
+    "ok",
+    0
+  ],
+  "升级": [
+    "UP",
+    "1,2,3,4",
+    "旧目标"
+  ],
+  "升级中断": [
+    false,
+    "1",
+    "1"
+  ],
+  "升级恢复": [
+    "UP",
+    "1,2,3,4",
+    "旧目标",
+    false
+  ],
+  "建库": [
+    "UP",
+    10
+  ]
+}

@@ -131,7 +131,7 @@ body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--colo
 [data-task-draft-unconfigured] .day-track-label span:not(:first-child) { justify-self: center; }
 [data-task-draft-unconfigured] .day-timeline .day-track { margin-top: 14px; }
 [data-task-draft-unconfigured] .day-timeline .day-hour { line-height: var(--leading-xs); translate: 0 -9px; }
-[data-task-draft-unconfigured] .day-track-item { left: 93px; border-radius: var(--radius-xs); }
+[data-task-draft-unconfigured] :is(.day-track-item, .day-track-free) { left: 93px; border-radius: var(--radius-xs); }
 [data-task-draft-unconfigured] .day-main > .panel { padding: 15px 11px 11px; }
 [data-task-draft-unconfigured] .day-panel-title { min-height: 32px; padding-inline-start: 4px; }
 [data-task-draft-unconfigured] .day-panel-title h2,

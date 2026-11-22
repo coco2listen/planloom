@@ -1,0 +1,7 @@
+.welcome-frame { max-width: 68rem; width: 100%; margin: 0 auto; padding: clamp(20px, 5vw, 64px); gap: 24px; }
+.welcome-frame:not([data-step='SCHEDULE']) { max-width: 48rem; }
+.welcome-header { gap: 18px; }
+.welcome-steps { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 0; margin: 0; list-style: none; color: var(--color-muted-foreground); }
+.welcome-steps li[aria-current] { color: var(--color-foreground); font-weight: 600; }
+.welcome-steps li span { margin-right: 4px; }
+.welcome-frame input, .welcome-frame select { max-width: 100%; }

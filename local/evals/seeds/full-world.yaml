@@ -7,25 +7,13 @@ steps:
   - path: /api/activity-tags
     method: POST
     body: {name: 错题整理, category: TASK, colorKey: study}
-  - path: /api/schedule/week-template/preview
-    method: POST
-    save: weekPreview
-    body: &week
-      baseCurrentVersionId: null
-      basePendingVersionId: null
-      basePendingVersion: null
-      effectiveFromDate: '2026-03-02'
-      slots:
-        - &studyMonday {weekday: 1, start: '04:00', end: '04:00', fixedOccupied: false, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'}
-        - {<<: *studyMonday, weekday: 2}
-        - {<<: *studyMonday, weekday: 3}
-        - {<<: *studyMonday, weekday: 4}
-        - {<<: *studyMonday, weekday: 5}
-        - {<<: *studyMonday, weekday: 6}
-        - {<<: *studyMonday, weekday: 7}
-  - path: /api/schedule/week-template
+  - path: /api/schedule/template
     method: PUT
-    body: {<<: *week, previewBasis: '$:weekPreview/previewBasis'}
+    body:
+      baseSlots:
+        - {startTime: '04:00', endTime: '04:00', fixedOccupied: false, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'}
+      weekdayOverrides: []
+      todayRemaining: KEEP_OLD
   - path: /api/schedule/exceptions
     method: POST
     body:

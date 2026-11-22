@@ -1,17 +1,13 @@
 package com.planloom.schedule;
 
-import com.planloom.settings.service.BusinessDayService;
+import com.planloom.IsolatedWorkspace;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 通过 MockMvc 验证周模板生效与写入竞争、作息例外锚定、PATCH 语义和日界切换。
+ * 通过 MockMvc 验证作息按时刻生效、例外锚定、PATCH 语义和日界切换。
  *
  * @author silas
  * @since 2026-11-20
@@ -47,16 +43,10 @@ import tools.jackson.databind.node.ObjectNode;
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ScheduleContractTest {
-    @Autowired
-    BusinessDayService businessDays;
     /**
      * MockMvc 同源请求使用的 Host。
      */
     private static final String HOST = "127.0.0.1:18094";
-    /**
-     * 夏令时切换测试采用的模板生效业务日期。
-     */
-    private static final String DATE = "2026-03-08";
     /**
      * 业务日界配置请求路径。
      */
@@ -66,9 +56,9 @@ class ScheduleContractTest {
      */
     private static final String EFFECTIVE = "/api/schedule/effective";
     /**
-     * 周模板保存路径。
+     * 作息模板保存路径。
      */
-    private static final String TEMPLATE = "/api/schedule/week-template";
+    private static final String TEMPLATE = "/api/schedule/template";
     /**
      * 作息例外集合请求路径。
      */
@@ -100,138 +90,193 @@ class ScheduleContractTest {
     }
 
     @Test
-    void pendingTemplateAndAnchoredExceptionFollowTheBusinessDayTransition() throws Exception {
-        initialize();
-        ArrayList<String> observed = new ArrayList<>();
+    void latestTemplateUsesCurrentSaveChoiceAndResolvesSevenDayPreview() throws Exception {
+        initialize("UTC", "00:00");
+        String study = builtin("STUDY");
+        String work = builtin("WORK");
+        Observation empty = request(get("/api/schedule"));
+        clock("2026-03-08T08:00:00Z");
+        Observation first = saveTemplate("initial", study, "09:00", "12:00", "USE_NEW");
+        clock("2026-03-09T10:15:30Z");
+        Observation kept = saveTemplate("keep", work, "10:00", "13:00", "KEEP_OLD");
+        JsonNode keptPage = request(get("/api/schedule")).data();
+        clock("2026-03-09T11:00:00Z");
+        ObjectNode immediate = template(work, "10:00", "13:00", "USE_NEW");
+        immediate.withArray("weekdayOverrides").addObject().put("weekday", 2).putArray("slots")
+            .add(slot(study, "13:00", "16:00"));
+        Observation applied = request(write(put(TEMPLATE), "current", immediate.toString()));
+        Observation replay = request(write(put(TEMPLATE), "current", immediate.toString()));
+        JsonNode mixedPage = request(get("/api/schedule")).data();
+        JsonNode web = effective("2026-03-09", "2026-03-11");
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        Observation mcp = request(get(EFFECTIVE).param("from", "2026-03-09").param("to", "2026-03-11")
+            .header("Authorization", "Bearer " + bearer));
+        JsonNode versions = request(get(TEMPLATE + "/versions")).data().path("items");
+        ObjectNode invalid = template(work, "23:00", "07:00", "USE_NEW");
+        invalid.withArray("baseSlots").add(slot(study, "06:00", "09:00"));
+        Observation overlap = request(write(put(TEMPLATE), "overlap", invalid.toString()));
 
-        JsonNode next = request(get(SETTINGS)).data().path("nextBusinessDay");
-        observed.add("DST: " + next.path("businessDate").asString() + " " + next.path("durationMinutes").asInt());
-        JsonNode schedule = request(get("/api/schedule")).data();
-        observed.add("example: " + schedule.path("exampleTemplate").path("coverage").path("complete").asBoolean()
-            + " budget=" + schedule.path("selectedDay").path("budget").path("allocatableMinutes").isNull());
-
-        JsonNode tags = request(get(TAGS)).data().path("items");
-        String sleep = id(tags, "SLEEP");
-        String study = id(tags, "STUDY");
-        List<? extends Map<String, ?>> entries = IntStream.rangeClosed(1, 7)
-            .mapToObj(weekday -> Map.of("weekday", weekday, "start", "00:00", "end", "00:00",
-                "activityTagId", study, "fixedOccupied", false))
-            .toList();
-        ObjectNode proposal = json.createObjectNode();
-        proposal.putNull("baseCurrentVersionId");
-        proposal.putNull("basePendingVersionId");
-        proposal.putNull("basePendingVersion");
-        proposal.put("effectiveFromDate", DATE);
-        proposal.set("slots", json.valueToTree(entries));
-        Observation preview = request(write(post(TEMPLATE + "/preview"), null, proposal.toString()));
-        proposal.put("previewBasis", preview.data().path("previewBasis").asString());
-        Observation saved = request(write(put(TEMPLATE), "week", proposal.toString()));
-        Observation replay = request(write(put(TEMPLATE), "week", proposal.toString()));
-        Observation stale = request(write(put(TEMPLATE), "week-stale", proposal.toString()));
-        LocalDate effectiveFrom = LocalDate.parse(DATE);
-        assertThat(List.of(
-            businessDays.businessDay(effectiveFrom.minusDays(1)).scheduleConfigured(),
-            businessDays.businessDay(effectiveFrom).scheduleConfigured()).toString())
-            .isEqualTo("[false, true]");
-        observed.add("week: " + preview.status() + "/" + saved.status() + "/" + replay.status() + "/" + stale.code()
-            + " state=" + saved.data().path("state").asString());
-
-        Observation settings = request(write(patch("/api/schedule/settings"), "preferences",
-            "{\"baseVersion\":0,\"focusMinutes\":45,\"researchAdviceEnabled\":true}"));
-        Observation range = request(get(EFFECTIVE).param("from", "2026-03-07").param("to", "2026-04-06"));
-        JsonNode days = range.data().path("days");
-        observed.add("range: " + range.status() + " days=" + days.size() + " focus="
-            + settings.data().path("focusMinutes").asInt() + " advice="
-            + range.data().path("researchAdviceEnabled").asBoolean()
-            + " budget=" + days.path(1).path("budget").path("allocatableMinutes").asInt());
-
-        observeAnchoredExceptions(sleep, observed);
-
-        assertThat(String.join("\n", observed) + "\n").isEqualTo("""
-            DST: 2026-03-08 1380
-            example: true budget=true
-            week: 200/201/201/WEEK_TEMPLATE_CHANGED state=PENDING
-            range: 200 days=31 focus=45 advice=true budget=1380
-            exception: INVALID_LOCAL_TIME/201/ACTIVITY_TAG_IN_USE ref=2026-03-08
-            zone only: true 1440 true
-            change: 200/200 valid=true date=2026-03-08 duration=1320
-            recreate: 200/200/201 new id=true
-            """);
+        assertThat("""
+            blank: configured=%b slots=%s
+            first: %d effective=%s
+            hold: %d %s banner=%b editor=%s today=%s
+            switch: %d/%d same=%b banner=%b next=%d
+            today: %s minutes=%d
+            tuesday: %s
+            wednesday: %s
+            mcp: %d same=%b
+            history: %s
+            overlap: %d %s %s
+            """.formatted(
+            empty.data().path("configured").asBoolean(), namedSlots(empty.data().path("selectedDay")),
+            first.status(), first.data().path("effectiveAt").asString(),
+            kept.status(), kept.data().path("effectiveAt").asString(), keptPage.path("todayKeepsOld").asBoolean(),
+            keptPage.path("template").path("baseSlots").path(0).path("activityTag").path("name").asString(),
+            namedSlots(keptPage.path("selectedDay")),
+            applied.status(), replay.status(), applied.body().equals(replay.body()),
+            mixedPage.path("todayKeepsOld").asBoolean(), mixedPage.path("nextSevenDays").size(),
+            namedSlots(web.path(0)), web.path(0).path("budget").path("allocatableMinutes").asInt(),
+            namedSlots(web.path(1)), namedSlots(web.path(2)), mcp.status(), web.equals(mcp.data().path("days")),
+            versions.valueStream().map(row -> row.path("effectiveAt").asString()
+                + (row.path("superseded").asBoolean() ? " superseded" : "")).toList(),
+            overlap.status(), overlap.code(), overlap.body().path("coverageIssues").path(0).path("kind").asString()))
+            .isEqualTo("""
+                blank: configured=false slots=[00:00–00:00 UNSCHEDULED]
+                first: 201 effective=2026-03-08T08:00:00Z
+                hold: 201 2026-03-10T00:00:00Z banner=true editor=工作 today=[00:00–09:00 UNSCHEDULED, 09:00–12:00 BASE_TEMPLATE 学习, 12:00–00:00 UNSCHEDULED]
+                switch: 201/201 same=true banner=false next=7
+                today: [00:00–09:00 UNSCHEDULED, 09:00–11:00 BASE_TEMPLATE 学习, 11:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED] minutes=240
+                tuesday: [00:00–13:00 UNSCHEDULED, 13:00–16:00 WEEKDAY_OVERRIDE 学习, 16:00–00:00 UNSCHEDULED]
+                wednesday: [00:00–10:00 UNSCHEDULED, 10:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED]
+                mcp: 200 same=true
+                history: [2026-03-10T00:00:00Z superseded, 2026-03-09T11:00:00Z, 2026-03-08T08:00:00Z]
+                overlap: 422 SCHEDULE_COVERAGE_INVALID OVERLAP
+                """);
     }
 
     @Test
-    void templateRacesRespectVersionAndCurrentDay() throws Exception {
-        initialize();
-        JsonNode tags = request(get(TAGS)).data().path("items");
-        String study = id(tags, "STUDY");
-        String meal = id(tags, "MEAL");
-        Observation created = request(saveTemplate(template(DATE, study), "first"));
-        String pendingId = created.data().path("versionId").asString();
+    void exceptionChangesStartAtSaveTimeAndTemplateSaveDoesNotCutTheException() throws Exception {
+        initialize("UTC", "00:00");
+        String study = builtin("STUDY");
+        String sleep = builtin("SLEEP");
+        String work = builtin("WORK");
+        saveTemplate("base", study, "00:00", "00:00", "USE_NEW");
+        clock("2026-03-08T08:30:00Z");
+        String date = "2026-03-08";
+        Observation created = request(write(post(EXCEPTIONS), "sleep-from-save", """
+            {"businessDate":"%s","slots":[{"start":null,"end":{"local":"%sT10:00"},
+              "activityTagId":"%s","fixedOccupied":true}]}
+            """.formatted(date, date, sleep)));
+        String path = EXCEPTIONS + "/" + created.data().path("exceptionId").asString();
+        clock("2026-03-08T09:00:00Z");
+        Observation template = saveTemplate("ignore-hold", work, "00:00", "00:00", "KEEP_OLD");
+        JsonNode during = request(get("/api/schedule")).data();
+        clock("2026-03-08T10:30:00Z");
+        Observation invalid = request(write(put(path), "overlap", """
+            {"baseVersion":0,"slots":[{"start":null,"end":{"local":"%1$sT12:00"},"activityTagId":"%2$s","fixedOccupied":false},
+                 {"start":{"local":"%1$sT11:00"},"end":null,"activityTagId":"%2$s","fixedOccupied":false}]}
+            """.formatted(date, study)));
+        Observation changed = request(write(put(path), "empty-exception", """
+            {"baseVersion":0,"slots":[]}
+            """));
+        clock("2026-03-08T12:00:00Z");
+        Observation removed = request(write(delete(path).param("baseVersion", "1"), "stop-exception", null));
+        JsonNode day = effective(date, date).path(0);
+        Observation recreated = request(write(post(EXCEPTIONS), "recreate-exception",
+            "{\"businessDate\":\"" + date + "\",\"slots\":[]}"));
 
-        Observation blockedPending =
-            request(write(post(TAGS + "/" + study + "/disable"), "pending-ref", "{\"baseVersion\":0}"));
-        ObjectNode edit = template(DATE, meal).put("basePendingVersionId", pendingId).put("basePendingVersion", 0);
-        MockHttpServletRequestBuilder stale = saveTemplate(edit, "stale-edit");
-        Observation saved = request(saveTemplate(edit, "winner"));
-        Observation lost = request(stale);
-        ObjectNode nextEdit =
-            template("2026-03-09", study).put("basePendingVersionId", pendingId).put("basePendingVersion", 1);
-        MockHttpServletRequestBuilder afterMidnight = saveTemplate(nextEdit, "day-race");
-
-        clock("2026-03-08T07:00:00Z");
-        Observation dayRace = request(afterMidnight);
-        Observation blockedCurrent =
-            request(write(post(TAGS + "/" + meal + "/disable"), "current-ref", "{\"baseVersion\":0}"));
-        JsonNode schedule = request(get("/api/schedule")).data();
-        Observation enabled =
-            request(write(patch(TAGS + "/" + meal), "include-life", "{\"baseVersion\":0,\"includeInPlan\":true}"));
-        Observation fixedTag =
-            request(write(patch(TAGS + "/" + meal), "locked-tag", "{\"baseVersion\":1,\"name\":\"新名称\"}"));
-        Observation lostTagEdit =
-            request(write(patch(TAGS + "/" + meal), "tag-race", "{\"baseVersion\":0,\"includeInPlan\":false}"));
-        String historicalReference = observeHistoricalTagReference(study, meal, pendingId);
-        JsonNode staleDetails = lost.body().path("weekTemplateChanged");
-        JsonNode dayDetails = dayRace.body().path("weekTemplateChanged");
         assertThat("""
-            pending reference: %s current=%d pending=%d
-            winning edit: %d version=%d same-id=%b
-            stale edit: %s latest=%d
-            business day race: %s current-match=%b pending-cleared=%b
-            current reference: %s current=%d pending=%d
-            effective: %s saved-tag=%b
-            tag edits: %d version=%d locked=%s stale=%s
+            created: %d at=%s
+            save: %d at=%s hasException=%b banner=%b
+            during: %s
+            edits: %d/%s/%s %d/%s %d
+            after: %s
+            budget: %d allocatable/%d fixed
+            recreated: %d distinct=%b
             """.formatted(
-            blockedPending.code(),
-            blockedPending.body().path("activityTagReferences").path("weekTemplateSlotCount").asInt(),
-            blockedPending.body().path("activityTagReferences").path("pendingTemplateSlotCount").asInt(),
-            saved.status(), saved.data().path("version").asInt(),
-            pendingId.equals(saved.data().path("versionId").asString()),
-            lost.code(), staleDetails.path("pendingVersion").asInt(),
-            dayRace.code(), pendingId.equals(dayDetails.path("currentVersionId").asString()),
-            dayDetails.path("pendingVersionId").isNull(),
-            blockedCurrent.code(),
-            blockedCurrent.body().path("activityTagReferences").path("weekTemplateSlotCount").asInt(),
-            blockedCurrent.body().path("activityTagReferences").path("pendingTemplateSlotCount").asInt(),
-            schedule.path("currentVersion").path("state").asString(),
-            meal.equals(schedule.path("selectedDay").path("slots").path(0).path("activityTag").path("activityTagId")
-                .asString()),
-            enabled.status(), enabled.data().path("version").asInt(), fixedTag.code(), lostTagEdit.code())
-            + historicalReference)
+            created.status(), created.data().path("effectiveAt").asString(),
+            template.status(), template.data().path("effectiveAt").asString(),
+            during.path("todayHasException").asBoolean(), during.path("todayKeepsOld").asBoolean(),
+            namedSlots(during.path("selectedDay")),
+            invalid.status(), invalid.code(), invalid.body().path("coverageIssues").path(0).path("kind").asString(),
+            changed.status(), changed.data().path("effectiveAt").asString(), removed.status(), namedSlots(day),
+            day.path("budget").path("allocatableMinutes").asInt(), day.path("budget").path("fixedOccupiedMinutes").asInt(),
+            recreated.status(), !recreated.data().path("exceptionId").equals(created.data().path("exceptionId"))))
             .isEqualTo("""
-                pending reference: ACTIVITY_TAG_IN_USE current=0 pending=7
-                winning edit: 200 version=1 same-id=true
-                stale edit: WEEK_TEMPLATE_CHANGED latest=1
-                business day race: WEEK_TEMPLATE_CHANGED current-match=true pending-cleared=true
-                current reference: ACTIVITY_TAG_IN_USE current=7 pending=0
-                effective: CURRENT saved-tag=true
-                tag edits: 200 version=1 locked=FIELD_LOCKED stale=VERSION_CONFLICT
-                historical reference: publish=201 disable=200 version=2 same-id=true
+                created: 201 at=2026-03-08T08:30:00Z
+                save: 201 at=2026-03-08T09:00:00Z hasException=true banner=false
+                during: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–00:00 UNSCHEDULED]
+                edits: 422/SCHEDULE_COVERAGE_INVALID/OVERLAP 200/2026-03-08T10:30:00Z 200
+                after: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–10:30 UNSCHEDULED, 10:30–12:00 UNSCHEDULED, 12:00–00:00 BASE_TEMPLATE 工作]
+                budget: 1230 allocatable/90 fixed
+                recreated: 201 distinct=true
+                """);
+    }
+
+    @Test
+    void initialBoundaryReplacementMovesTodayAndPreservesFutureAnchors() throws Exception {
+        initialize("UTC", "00:00");
+        String sleep = builtin("SLEEP");
+        String future = "2026-03-08";
+        String exception = """
+            {"businessDate":"%s","slots":[{"start":null,"end":null,"activityTagId":"%s","fixedOccupied":true}]}
+            """.formatted(future, sleep);
+        clock("2026-03-07T23:00:00Z");
+        Observation created = request(write(post(EXCEPTIONS), "future-anchors", exception));
+        clock("2026-03-08T04:30:00Z");
+        ObjectNode change = json.createObjectNode().put("boundaryTime", "04:00").put("zoneId", "America/New_York");
+        Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
+        Observation confirmed = request(confirmBoundary(change, preview.data(), "initial-replacement"));
+        JsonNode affected = effective(future, future).path(0);
+
+        assertThat("""
+            before: %d at=%s
+            preview: %d %s %s affected=%b
+            write: %d today=%s history=%d scheduled=%s
+            anchors: %s–%s fixed=%d
+            """.formatted(
+            created.status(), created.data().path("effectiveAt").asString(),
+            preview.status(), preview.data().path("delay").path("reason").asString(),
+            preview.data().path("effectiveFromDate").asString(),
+            preview.data().path("affectedExceptions").path(0).path("valid").asBoolean(),
+            confirmed.status(), businessDate(confirmed.data()), confirmed.data().path("history").size(),
+            confirmed.data().path("scheduled"), affected.path("startAt").asString(), affected.path("endAt").asString(),
+            affected.path("budget").path("fixedOccupiedMinutes").asInt()))
+            .isEqualTo("""
+                before: 201 at=2026-03-08T00:00:00Z
+                preview: 200 INITIAL_REPLACEMENT 2026-03-07 affected=true
+                write: 200 today=2026-03-07 history=1 scheduled=null
+                anchors: 2026-03-08T04:00:00-04:00–2026-03-09T04:00:00-04:00 fixed=1440
+                """);
+    }
+
+    @Test
+    void crossBoundaryTemplateUsesBusinessDayAndKeepsContinuationTimes() throws Exception {
+        initialize("America/New_York", "00:00");
+        saveTemplate("overnight", builtin("SLEEP"), "23:00", "07:00", "USE_NEW");
+        JsonNode days = effective("2026-03-08", "2026-03-09");
+        JsonNode first = days.path(0);
+        JsonNode left = first.path("slots").path(2);
+        JsonNode right = days.path(1).path("slots").path(0);
+
+        assertThat("""
+            DST business day: %s–%s
+            last: %s–%s continues until %s
+            next: %s–%s continued from %s
+            """.formatted(
+            first.path("startAt").asString(), first.path("endAt").asString(),
+            left.path("startLocal").asString(), left.path("endLocal").asString(), left.path("continuesUntil").asString(),
+            right.path("startLocal").asString(), right.path("endLocal").asString(), right.path("continuedFrom").asString()))
+            .isEqualTo("""
+                DST business day: 2026-03-08T00:00:00-05:00–2026-03-09T00:00:00-04:00
+                last: 2026-03-08T23:00–2026-03-09T00:00 continues until 07:00
+                next: 2026-03-09T00:00–2026-03-09T07:00 continued from 23:00
                 """);
     }
 
     @Test
     void schedulePatchesRetainOmittedFieldsAndRejectExplicitNull() throws Exception {
-        initialize();
+        initialize("America/New_York", "02:00");
         Observation created = request(write(post(TAGS), "patch-baseline-tag", """
             {"name":"散步","category":"LIFE","colorKey":"exercise","includeInPlan":true}
             """));
@@ -273,7 +318,7 @@ class ScheduleContractTest {
     @Test
     void repeatedWallTimeAndFixedTomorrowControlBoundaryChanges() throws Exception {
         clock("2026-10-30T12:00:00Z");
-        initialize();
+        initialize("America/New_York", "02:00");
         // 通过已经运行 V1 的库准备早期版本曾允许写入的非整点配置。
         jdbc.update("""
             INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id, created_at)
@@ -282,7 +327,7 @@ class ScheduleContractTest {
         JsonNode tags = request(get(TAGS)).data().path("items");
         String study = id(tags, "STUDY");
         String sleep = id(tags, "SLEEP");
-        request(saveTemplate(template("2026-10-31", study), "overlap-template"));
+        saveTemplate("overlap-template", study, "00:00", "00:00", "USE_NEW");
 
         clock("2026-11-01T05:29:59Z");
         JsonNode before = request(get(SETTINGS)).data();
@@ -306,6 +351,10 @@ class ScheduleContractTest {
         Duration overlapRange = java.time.Duration.between(
             java.time.OffsetDateTime.parse(repeatedSlot.path("startAt").asString()),
             java.time.OffsetDateTime.parse(repeatedSlot.path("endAt").asString()));
+        createDraft("2026-11-01", "fix-today",
+            """
+                {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],"items":[]}
+                """);
         String boundaryChange = observeBoundaryChangeAfterTomorrowIsFixed(sleep);
         String pins = observeBusinessDayPins(sleep, at);
 
@@ -330,71 +379,6 @@ class ScheduleContractTest {
                     confirmed: 200 scheduled=2026-11-03 history=3 second=BUSINESS_DAY_CHANGE_SCHEDULED
                     pins: 201/201 2026-10-29..2026-11-07 count=10 gaps=0 legacy-interval=true current=01:00
                     """);
-    }
-
-    private void observeAnchoredExceptions(String sleep, List<String> observed) throws Exception {
-        String exceptionBody = """
-            {"businessDate":"%s","slots":[{"start":null,"end":null,
-             "activityTagId":"%s","fixedOccupied":true}]}
-            """.formatted(DATE, sleep);
-        Observation gap = request(write(post(EXCEPTIONS), "gap", """
-            {"businessDate":"%s","slots":[{"start":{"local":"2026-03-08T02:30"},"end":null,
-             "activityTagId":"%s","fixedOccupied":true}]}
-            """.formatted(DATE, sleep)));
-        Observation created = request(write(post(EXCEPTIONS), "exception", exceptionBody));
-        String exceptionId = created.data().path("exceptionId").asString();
-        Observation used = request(write(post(TAGS + "/" + sleep + "/disable"), "disable-used", "{\"baseVersion\":0}"));
-        observed.add("exception: " + gap.code() + "/" + created.status() + "/" + used.code() + " ref="
-            + used.body().path("activityTagReferences").path("exceptionDates").path(0).asString());
-
-        JsonNode zoneOnly = request(write(post(SETTINGS + "/preview"), null,
-            "{\"boundaryTime\":\"02:00\",\"zoneId\":\"America/Chicago\"}")).data();
-        observed.add("zone only: " + zoneOnly.path("applicable").asBoolean() + " "
-            + zoneOnly.path("transitionDay").path("durationMinutes").asInt() + " "
-            + zoneOnly.path("affectedExceptions").path(0).path("valid").asBoolean());
-
-        String proposed = "{\"boundaryTime\":\"01:00\",\"zoneId\":\"America/New_York\"}";
-        Observation changePreview = request(write(post(SETTINGS + "/preview"), null, proposed));
-        ObjectNode confirmation = (tools.jackson.databind.node.ObjectNode)json.readTree(proposed);
-        confirmation.put("previewBasis", changePreview.data().path("previewBasis").asString());
-        Observation confirmed = request(write(put(SETTINGS), "boundary", confirmation.toString()));
-        JsonNode changed = request(get(EFFECTIVE).param("from", DATE).param("to", DATE)).data().path("days").path(0);
-        observed.add("change: " + changePreview.status() + "/" + confirmed.status() + " valid="
-            + changePreview.data().path("affectedExceptions").path(0).path("valid").asBoolean()
-            + " date=" + confirmed.data().path("scheduled").path("effectiveFromDate").asString()
-            + " duration=" + changed.path("budget").path("fixedOccupiedMinutes").asInt());
-
-        Observation deleted =
-            request(write(delete(EXCEPTIONS + "/" + exceptionId).param("baseVersion", "0"), "delete", null));
-        Observation deletedReplay =
-            request(write(delete(EXCEPTIONS + "/" + exceptionId).param("baseVersion", "0"), "delete", null));
-        Observation recreated = request(write(post(EXCEPTIONS), "recreated", exceptionBody));
-        observed.add("recreate: " + deleted.status() + "/" + deletedReplay.status() + "/" + recreated.status()
-            + " new id=" + !exceptionId.equals(recreated.data().path("exceptionId").asString()));
-    }
-
-    private String observeHistoricalTagReference(String study, String meal, String pendingId) throws Exception {
-        String historicalDate = "2026-03-09";
-        String draftBody = """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":"历史计划","unscheduledTasks":[],
-             "items":[{"kind":"LIFE","activityTagId":"%1$s","timeRange":{
-                    "start":{"local":"%2$sT10:00"},"end":{"local":"%2$sT11:00"}},"aiReason":"保留用餐"}]}
-            """.formatted(meal, historicalDate);
-        Observation draft = createDraft(historicalDate, "history-draft", draftBody);
-        Observation publication =
-            request(write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
-                "history-publish", "{\"baseDraftVersion\":0}"));
-        ObjectNode newWeek = template("2026-03-10", study).put("baseCurrentVersionId", pendingId);
-        request(saveTemplate(newWeek, "remove-reference"));
-        clock("2026-03-10T06:00:00Z");
-        Observation disabled =
-            request(write(post(TAGS + "/" + meal + "/disable"), "only-history", "{\"baseVersion\":1}"));
-        JsonNode historical =
-            request(get("/api/days/" + historicalDate)).data().path("items").path(0).path("activityTag");
-        return """
-            historical reference: publish=%d disable=%d version=%d same-id=%b
-            """.formatted(publication.status(), disabled.status(), disabled.data().path("version").asInt(),
-            meal.equals(historical.path("activityTagId").asString()));
     }
 
     private String observeBoundaryChangeAfterTomorrowIsFixed(String sleep) throws Exception {
@@ -429,7 +413,9 @@ class ScheduleContractTest {
             confirmed: %d scheduled=%s history=%d second=%s
             """.formatted(
             blocked.path("blockingReasons").path(0).asString(),
-            blocked.path("affectedExceptions").path(0).path("issues").path(0).path("kind").asString(),
+            blocked.path("affectedExceptions").valueStream()
+                .filter(row -> row.path("businessDate").asString().equals("2026-11-02"))
+                .findFirst().orElseThrow().path("issues").path(0).path("kind").asString(),
             rejected.code(),
             preview.path("previewBasis").equals(afterRead.path("previewBasis")),
             draft.status(), stale.code(),
@@ -471,23 +457,33 @@ class ScheduleContractTest {
             .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private ObjectNode template(String date, String tag) {
-        ObjectNode result = json.createObjectNode().put("effectiveFromDate", date);
-        result.putNull("baseCurrentVersionId");
-        result.putNull("basePendingVersionId");
-        result.putNull("basePendingVersion");
-        result.set("slots",
-            json.valueToTree(IntStream.rangeClosed(1, 7)
-                .mapToObj(weekday -> Map.of("weekday", weekday, "start", "00:00", "end", "00:00",
-                    "activityTagId", tag, "fixedOccupied", false))
-                .toList()));
+    private static List<String> namedSlots(JsonNode day) {
+        return day.path("slots").valueStream().map(slot -> {
+            String label = slot.path("activityTag").path("name").asString("");
+            String text = slot.path("startLocal").asString().substring(11)
+                + "–" + slot.path("endLocal").asString().substring(11) + " " + slot.path("source").asString();
+            return label.isEmpty() ? text : text + " " + label;
+        }).toList();
+    }
+
+    private JsonNode effective(String from, String to) throws Exception {
+        return request(get(EFFECTIVE).param("from", from).param("to", to)).data().path("days");
+    }
+
+    private ObjectNode slot(String tag, String start, String end) {
+        return json.createObjectNode().put("startTime", start).put("endTime", end)
+            .put("activityTagId", tag).put("fixedOccupied", false);
+    }
+
+    private ObjectNode template(String tag, String start, String end, String choice) {
+        ObjectNode result = json.createObjectNode().put("todayRemaining", choice);
+        result.putArray("baseSlots").add(slot(tag, start, end));
+        result.putArray("weekdayOverrides");
         return result;
     }
 
-    private MockHttpServletRequestBuilder saveTemplate(ObjectNode draft, String key) throws Exception {
-        Observation preview = request(write(post(TEMPLATE + "/preview"), null, draft.toString()));
-        return write(put(TEMPLATE), key, draft.deepCopy()
-            .put("previewBasis", preview.data().path("previewBasis").asString()).toString());
+    private Observation saveTemplate(String key, String tag, String start, String end, String choice) throws Exception {
+        return request(write(put(TEMPLATE), key, template(tag, start, end, choice).toString()));
     }
 
     private MockHttpServletRequestBuilder confirmBoundary(ObjectNode change, JsonNode preview, String key) {
@@ -506,28 +502,17 @@ class ScheduleContractTest {
             StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private void initialize() throws Exception {
-        csrf = mvc.perform(get("/api/app-shell").header("Host", HOST).header("Sec-Fetch-Site", "same-origin")
-            .with(request -> {
-                request.setServletPath(request.getRequestURI());
-                return request;
-            })).andReturn().getResponse().getCookie("XSRF-TOKEN");
-        Path space = Files.createDirectory(home.resolve("workspace"));
-        Map<String, String> init = Map.of("name", "作息验收", "location", space.toString(),
-            "zoneId", "America/New_York", "boundaryTime", "02:00");
-        request(write(post("/api/setup"), null, json.writeValueAsString(init)));
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (System.nanoTime() < deadline) {
-            String state = request(get("/api/setup")).data().path("status").asString();
-            if (state.equals("COMPLETED")) {
-                return;
-            }
-            if (!state.equals("IN_PROGRESS")) {
-                throw new IllegalStateException(state);
-            }
-            Thread.sleep(Duration.ofMillis(40));
+    private void initialize(String zone, String boundary) throws Exception {
+        IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), zone, boundary);
+        csrf = mvc.perform(get("/api/health").servletPath("/api/health").header("Host", HOST))
+            .andReturn().getResponse().getCookie("XSRF-TOKEN");
+        if (csrf == null) {
+            throw new IllegalStateException("健康检查没有发放 CSRF Cookie");
         }
-        throw new IllegalStateException("初始化未完成");
+    }
+
+    private String builtin(String code) throws Exception {
+        return id(request(get(TAGS)).data().path("items"), code);
     }
 
     private String id(JsonNode tags, String code) {

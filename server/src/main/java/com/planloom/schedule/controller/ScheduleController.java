@@ -6,11 +6,10 @@ import com.planloom.config.McpTool;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.schedule.model.dto.CreateActivityTagDTO;
 import com.planloom.schedule.model.dto.CreateScheduleExceptionDTO;
-import com.planloom.schedule.model.dto.SaveWeekTemplateDTO;
+import com.planloom.schedule.model.dto.SaveScheduleTemplateDTO;
 import com.planloom.schedule.model.dto.UpdateActivityTagDTO;
 import com.planloom.schedule.model.dto.UpdateScheduleExceptionDTO;
 import com.planloom.schedule.model.dto.UpdateScheduleSettingsDTO;
-import com.planloom.schedule.model.dto.WeekTemplateDraftDTO;
 import com.planloom.schedule.model.enums.ActivityTagCategory;
 import com.planloom.schedule.model.vo.ActivityTagListVO;
 import com.planloom.schedule.model.vo.ActivityTagVO;
@@ -18,10 +17,9 @@ import com.planloom.schedule.model.vo.EffectiveScheduleVO;
 import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
-import com.planloom.schedule.model.vo.WeekTemplatePreviewVO;
-import com.planloom.schedule.model.vo.WeekTemplateVO;
-import com.planloom.schedule.model.vo.WeekTemplateVersionPageVO;
-import com.planloom.schedule.model.vo.WeekTemplateVersionVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateVersionPageVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
 import com.planloom.schedule.service.ScheduleService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
@@ -68,7 +66,7 @@ public class ScheduleController {
      * 读取作息页聚合数据，供选定业务日期的页面展示。
      *
      * @param date 选定业务日期，省略时使用当前业务日期
-     * @return 包含周模板、有效作息、例外、标签和设置的成功响应
+     * @return 包含作息模板、有效作息、例外、标签和设置的成功响应
      */
     @Operation(
         summary = "读取作息页聚合数据",
@@ -110,18 +108,18 @@ public class ScheduleController {
     }
 
     /**
-     * 按生效业务日期从新到旧分页读取周模板版本摘要。
+     * 按生效时刻从新到旧分页读取作息模板版本摘要。
      *
-     * @param before 上一页末尾的周模板版本标识，省略时读取第一页
+     * @param before 上一页末尾的作息模板版本标识，省略时读取第一页
      * @param limit 每页条数，默认 20，取值 1 至 50
      * @return 包含版本摘要、总数及下一页游标的成功响应
      * @throws com.planloom.common.exception.BusinessException 游标无效或版本不存在时
      */
     @Operation(
         summary = "读取作息配置历史",
-        description = "Week template versions, pending first, then newest effective first.")
-    @GetMapping("/schedule/versions")
-    public Result<WeekTemplateVersionPageVO> listScheduleVersions(
+        description = "Template versions, newest effective time first.")
+    @GetMapping("/schedule/template/versions")
+    public Result<ScheduleTemplateVersionPageVO> listScheduleVersions(
         @Valid @RequestParam(value = "before", required = false) @Nullable String before,
         @Min(value = 1) @Max(value = 50) @Valid @RequestParam(value = "limit", required = false,
             defaultValue = "20") Integer limit) {
@@ -130,15 +128,15 @@ public class ScheduleController {
     }
 
     /**
-     * 按标识查看一个周模板版本及其时段。
+     * 按标识查看一个作息模板版本及其时段。
      *
-     * @param id 周模板版本标识
-     * @return 包含周模板快照的成功响应
+     * @param id 作息模板版本标识
+     * @return 包含作息模板快照的成功响应
      * @throws com.planloom.common.exception.BusinessException 标识超出范围或版本不存在时
      */
-    @Operation(summary = "读取一个周模板版本", description = "Read-only snapshot of one version.")
-    @GetMapping("/schedule/versions/{versionId}")
-    public Result<WeekTemplateVO> getScheduleVersion(
+    @Operation(summary = "读取一个作息模板版本", description = "Read-only snapshot of one version.")
+    @GetMapping("/schedule/template/versions/{versionId}")
+    public Result<ScheduleTemplateVO> getScheduleVersion(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("versionId") String id) {
 
         return Result.success(schedule.version(id));
@@ -163,43 +161,20 @@ public class ScheduleController {
     }
 
     /**
-     * 计算周模板修改对各星期时段、生效日期及可分配预算的影响。
-     *
-     * @param request 候选模板、生效日期及编辑基准
-     * @return 包含周模板变更预览和预览基准的成功响应
-     * @throws com.planloom.common.exception.BusinessException 编辑基准无效、生效日期不可用、活动标签不可用或时段覆盖不完整时
-     */
-    @Operation(
-        summary = "预览周模板修改",
-        description = "Web-only effect preview: changes per weekday, first effective dates and budget deltas; "
-            + "returns previewBasis.")
-    @PostMapping("/schedule/week-template/preview")
-    public Result<WeekTemplatePreviewVO> previewWeekTemplate(
-        @Valid @RequestBody WeekTemplateDraftDTO request) {
-
-        return Result.success(schedule.preview(request));
-    }
-
-    /**
-     * 保存待生效周模板。新建返回 201，更新已有版本返回 200。
+     * 保存基础模板、可选的整日星期覆盖与当天剩余时间选择。
      *
      * @param key 请求头中的幂等键
-     * @param request 待保存的周模板及本次编辑和预览基准
-     * @return 包含待生效周模板版本的成功响应
-     * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、编辑基准或预览过期、生效日期或时段校验失败时
+     * @param request 本次保存的作息模板及当天剩余时间的处理方式
+     * @return 包含新作息模板版本的成功响应
+     * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、时段重叠或标签不可用时
      */
-    @Operation(
-        summary = "保存周模板",
-        description = "Creates the pending version (201) or modifies the existing pending one (200); at most "
-            + "one pending version, effective versions are never modified. Checks the editing base, the"
-            + " pending count, the effective state and the coverage in the same write transaction "
-            + "(ticket 50 Q2, Q3).")
-    @PutMapping("/schedule/week-template")
-    public Result<WeekTemplateVersionVO> saveWeekTemplate(
+    @Operation(summary = "保存基础模板和星期覆盖")
+    @PutMapping("/schedule/template")
+    public Result<ScheduleTemplateVersionVO> saveScheduleTemplate(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody SaveWeekTemplateDTO request) {
+        @Valid @RequestBody SaveScheduleTemplateDTO request) {
 
-        AuditService.Replay<WeekTemplateVersionVO> result = schedule.saveTemplate(key, request);
+        AuditService.Replay<ScheduleTemplateVersionVO> result = schedule.saveTemplate(key, request);
         response.setStatus(result.status());
         return Result.success(result.body());
     }
@@ -243,7 +218,7 @@ public class ScheduleController {
     }
 
     /**
-     * 停用活动标签，检查当前或待生效周模板及当前或未来作息例外中的引用。
+     * 停用活动标签，检查当前或待生效作息模板及当前或未来作息例外中的引用。
      *
      * @param id 活动标签标识
      * @param key 请求头中的幂等键
@@ -253,8 +228,8 @@ public class ScheduleController {
      */
     @Operation(
         summary = "停用活动标签",
-        description = "Checks references in the same write transaction: the current week template, the pending "
-            + "version and today-or-future exceptions block it (409 ACTIVITY_TAG_IN_USE with the typed "
+        description = "Checks references in the same write transaction: the current template, a template deferred to tomorrow "
+            + "and today-or-future exceptions block it (409 ACTIVITY_TAG_IN_USE with the typed "
             + "list). History, past configuration and plans never block.")
     @PostMapping("/activity-tags/{tagId}/disable")
     public Result<ActivityTagVO> disableActivityTag(
@@ -308,16 +283,16 @@ public class ScheduleController {
     }
 
     /**
-     * 为当前或未来业务日期创建立即生效的整日作息例外。
+     * 为当前或未来业务日期创建作息例外。
      *
      * @param key 请求头中的幂等键
      * @param request 目标业务日期及覆盖整日的时段
      * @return 包含新建作息例外详情的成功响应
-     * @throws com.planloom.common.exception.BusinessException 日期不可编辑、周模板未配置、已有例外、时段校验失败或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 日期不可编辑、已有例外、时段校验失败或幂等请求冲突时
      */
     @Operation(
         summary = "新建作息例外",
-        description = "Whole-day replacement for today or a future date, effective immediately; does not pin "
+        description = "Starts at save time today or the business day start on a future date; does not pin "
             + "the business day. Prefill from getEffectiveSchedule.")
     @PostMapping("/schedule/exceptions")
     @ResponseStatus(HttpStatus.CREATED)
@@ -348,7 +323,7 @@ public class ScheduleController {
     }
 
     /**
-     * 删除作息例外，使该业务日期恢复周模板作息。
+     * 删除作息例外，使该业务日期恢复作息模板作息。
      *
      * @param id 作息例外标识
      * @param baseVersion 删除操作的编辑版本
@@ -358,7 +333,7 @@ public class ScheduleController {
      */
     @Operation(
         summary = "删除作息例外",
-        description = "The date returns to the week template; today and future dates only. Not a permanent "
+        description = "The template resumes from now today or from the business day start on future dates. Not a permanent "
             + "deletion of business history (schema.md 4.8).")
     @DeleteMapping("/schedule/exceptions/{exceptionId}")
     public Result<Void> deleteScheduleException(

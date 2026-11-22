@@ -22,5 +22,6 @@ public record DayPlanVO(
     @Valid ExecutionSegmentVO runningTimer,
     @NotNull List<@Valid ScheduleTrackSegmentVO> scheduleTrack,
     @NotNull @Valid ExecutionStatusCountsVO statusCounts,
-    @NotNull List<@Valid UnplannedActivityVO> unplannedActivities) {
+    @NotNull List<@Valid UnplannedActivityVO> unplannedActivities,
+    @NotNull List<@Valid FreeSlotVO> freeSlots) {
 }

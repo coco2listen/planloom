@@ -2,9 +2,6 @@ package com.planloom.setup;
 
 import com.planloom.config.RoutingDataSource;
 import com.planloom.config.SqliteDataSources;
-import com.planloom.setup.model.dto.StartSetupDTO;
-import com.planloom.setup.model.enums.SetupStatus;
-import com.planloom.setup.service.SetupService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -13,7 +10,6 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -64,8 +60,6 @@ class PersistenceRoutingTest {
     @TempDir
     static Path directory;
     @Autowired
-    SetupService setup;
-    @Autowired
     RoutingDataSource dataSource;
     @Autowired
     PlatformTransactionManager transactionManager;
@@ -84,14 +78,8 @@ class PersistenceRoutingTest {
 
     @Test
     void readTransactionsStayReadOnlyAndWriteConnectionsRecoverAfterBusy() throws Exception {
-        Path workspace = directory.resolve("workspace");
-        setup.start(new StartSetupDTO("04:00", workspace.toString(), "持久化联验", "UTC"));
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (setup.state().status() == SetupStatus.IN_PROGRESS && System.nanoTime() < deadline) {
-            Thread.sleep(Duration.ofMillis(25));
-        }
+        Path workspace = directory.resolve("isolated/Planloom");
         LinkedHashMap<String, Object> observed = new LinkedHashMap<>();
-        observed.put("setup", setup.state().status());
         TransactionTemplate read = new TransactionTemplate(transactionManager);
         read.setReadOnly(true);
         TransactionTemplate write = new TransactionTemplate(transactionManager);

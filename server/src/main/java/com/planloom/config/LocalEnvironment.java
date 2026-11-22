@@ -1,8 +1,10 @@
 package com.planloom.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
+import com.planloom.setup.model.enums.RelocationMode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -11,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.UUID;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.boot.web.server.servlet.ConfigurableServletWebServerFactory;
 import org.springframework.core.env.Environment;
@@ -54,7 +57,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
                 settings = mapper.readValue(input, Settings.class);
             }
         } else {
-            settings = new Settings(18080, null, null);
+            settings = new Settings(18080, null, null, null, null, null);
         }
         if (!valid(settings)) {
             throw new IllegalStateException("Planloom 本地配置无效");
@@ -69,10 +72,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         if (settings == null || settings.port() < 1 || settings.port() > MAX_PORT) {
             return false;
         }
-        String workspace = settings.workspace();
-        boolean hasWorkspace = workspace != null;
-        boolean hasName = settings.name() != null;
-        return hasWorkspace == hasName && (workspace == null || Path.of(workspace).isAbsolute());
+        return settings.workspace() == null || Path.of(settings.workspace()).isAbsolute();
     }
 
     @Override
@@ -109,8 +109,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         return settings;
     }
 
-    public synchronized void remember(Path location, String name) throws IOException {
-        Settings next = new Settings(port(), location.toString(), name);
+    public synchronized void save(Settings next) throws IOException {
         writeAtomically(home.resolve("config.json"), mapper.writeValueAsBytes(next));
         settings = next;
     }
@@ -134,13 +133,39 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
     }
 
     /**
-     * 本地配置文件中的监听端口以及可选的规划空间路径和名称。
+     * 本地配置文件中的监听端口、规划空间及重启操作。
      *
      * @author silas
      * @since 2026-11-20
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties("name")
     public record Settings(int port, @JsonSetter(nulls = Nulls.SET) String workspace,
-        @JsonSetter(nulls = Nulls.SET) String name) {
+        @JsonSetter(nulls = Nulls.SET) Relocation pendingRelocation,
+        @JsonSetter(nulls = Nulls.SET) Cleanup cleanup,
+        @JsonSetter(nulls = Nulls.SET) String relocationFailure,
+        @JsonSetter(nulls = Nulls.SET) String residualPath) {
+    }
+
+    /**
+     * 由应用保存的搬迁请求与用于恢复的目录身份。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Relocation(UUID id, RelocationMode mode, String directory, boolean deleteOldDirectory,
+        @JsonSetter(nulls = Nulls.SET) String sourceKey) {
+    }
+
+    /**
+     * 已切换配置后尚待清理的旧目录。
+     *
+     * @author silas
+     * @since 2026-11-21
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Cleanup(UUID id, @JsonSetter(nulls = Nulls.SET) String directory,
+        @JsonSetter(nulls = Nulls.SET) String key) {
     }
 }

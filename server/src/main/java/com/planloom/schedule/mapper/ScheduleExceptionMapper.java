@@ -22,4 +22,14 @@ public interface ScheduleExceptionMapper extends BaseMapper<ScheduleException> {
      * @return 含引用的业务日期，去重后按日期升序排列
      */
     public List<String> referencedDates(@Param("id") long id, @Param("today") String today);
+    /**
+     * 检查业务日内是否曾有作息例外生效。
+     *
+     * @param date 业务日期，采用 ISO 格式
+     * @param dayStart 业务日起点的 epoch 毫秒
+     * @param dayEnd 业务日终点的 epoch 毫秒
+     * @return 曾有任何例外生效时为 true
+     */
+    public boolean hasEffectiveRevision(@Param("date") String date,
+        @Param("dayStart") long dayStart, @Param("dayEnd") long dayEnd);
 }

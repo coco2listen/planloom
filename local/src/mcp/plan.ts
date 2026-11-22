@@ -22,6 +22,7 @@ const activityTag = z.looseObject({
   activityTagId: id, category: activityCategory, name: text,
   colorKey: text.nullable(), builtinCode: text.nullable(),
 });
+const freeSlot = z.looseObject({ ...timestampRange, activityTag: activityTag.nullable() });
 const review = z.strictObject({ reviewSequenceId: id, round: z.int().min(1).max(5) });
 const disposition = z.strictObject({ kind: dispositionKind, notBeforeDate: date.nullable().optional() });
 const localTime = z.strictObject({
@@ -40,7 +41,7 @@ const draftItem = scheduledItem.extend({ plannedMinutes: version, aiReason: text
 const draft = z.looseObject({
   draftId: id, businessDate: date, draftVersion: version, expired: z.boolean(),
   items: z.array(draftItem), schedulingConflicts: z.array(z.looseObject({ type: text, planItemIds: z.array(id) })),
-  scheduleConfigured: z.boolean(), allowedActions: actions,
+  scheduleConfigured: z.boolean(), allowedActions: actions, freeSlots: z.array(freeSlot),
   blockedActions: z.array(z.looseObject({ action: text, reason: text })),
 });
 const draftRevision = z.looseObject({
@@ -72,16 +73,19 @@ export const businessDay = z.looseObject({
 const dayPlan = z.looseObject({
   day: businessDay,
   items: z.array(planItem), unplannedActivities: z.array(unplannedActivity),
-  scheduleTrack: z.array(z.looseObject({ timeRange })),
+  scheduleTrack: z.array(z.looseObject({ timeRange })), freeSlots: z.array(freeSlot),
   statusCounts: z.looseObject({ notStarted: version, inProgress: version, completed: version }),
 });
+const effectiveScheduleSource = z.enum(["BASE_TEMPLATE", "WEEKDAY_OVERRIDE", "EXCEPTION", "UNCONFIGURED", "UNSCHEDULED", "MIXED"]);
 const scheduleDay = z.looseObject({
   businessDate: date, ...timestampRange, configured: z.boolean(),
-  source: z.enum(["WEEK_TEMPLATE", "EXCEPTION", "NOT_CONFIGURED"]),
+  source: effectiveScheduleSource,
   templateVersionId: id.nullable(), exceptionId: id.nullable(),
   slots: z.array(z.looseObject({
     timeRange, startLocal: text, endLocal: text, anchoredStart: z.boolean(), anchoredEnd: z.boolean(),
-    activityTag, activityName: text.nullable(), fixedOccupied: z.boolean(), allocatable: z.boolean(),
+    activityTag: activityTag.nullable(), activityName: text.nullable(), fixedOccupied: z.boolean(), allocatable: z.boolean(),
+    source: effectiveScheduleSource,
+    continuedFrom: text.nullable(), continuesUntil: text.nullable(),
   })),
   budget: z.looseObject({
     allocatableMinutes: version.nullable(), fixedOccupiedMinutes: version,
@@ -126,12 +130,12 @@ export function registerPlanTools(server: McpServer) {
     request: () => ({ path: "/api/settings/business-day", responses: { 200: businessDaySettings } }),
   });
   registerReadTool(server, "get_day_plan", {
-    description: "Read one business date's formal plan, schedule track, execution status and unplanned activities.",
+    description: "Read one business date's formal plan, schedule track, free slots, execution status and unplanned activities.",
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
   });
   registerReadTool(server, "get_draft", {
-    description: "Read the active draft and scheduling conflicts of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
+    description: "Read the active draft, scheduling conflicts and free slots of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/draft`, responses: { 200: draft.nullable() } }),
   });
@@ -145,7 +149,7 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerWriteTool(server, "replace_draft", {
-    description: "Save the next business date's whole candidate draft. Set both draftId and baseDraftVersion to null for the first draft; keep planItemId for existing items.",
+    description: "Save the next business date's whole candidate draft. Set both draftId and baseDraftVersion to null for the first draft; keep planItemId for existing items. Avoid fixed occupations and do not auto-schedule in unscheduled spans.",
     inputSchema: forDate.extend({
       draftId: id.nullable(), baseDraftVersion: version.nullable(), items: z.array(draftItemInput),
       unscheduledTasks: z.array(z.strictObject({ taskId: id, reason: text.min(1).max(2000) })),

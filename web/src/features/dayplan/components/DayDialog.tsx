@@ -10,7 +10,7 @@ import type { TimeRangeDTO } from '../types/dayplan';
 import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
-import { displayBusinessTime, displayTime, formatLocal } from './DayFrame';
+import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
 
 export function idempotencyHeaders(key: string): HeadersInit {
   return { 'Idempotency-Key': key };
@@ -79,6 +79,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const [error, setError] = useState<unknown>(action.initialError ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
+  const fixedOverlaps = problem?.code === 'FIXED_OCCUPATION_OVERLAP'
+    ? problem.schedulingConflicts?.flatMap(conflict => conflict.occupation ? [conflict.occupation] : []) ?? [] : [];
   const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
   const temporalEditor = action.variant != null;
 
@@ -173,6 +175,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           : !segmentOverlap || !overlaps.some(segment => segment.state === 'RUNNING')
             ? <div>{uncertain ? '结果待核实。请先读取最新数据。' : segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div>
             : null}
+        {fixedOverlaps.length > 0 && <ul>{fixedOverlaps.map(({ activityName, activityTag, timeRange }) =>
+          <li key={timeRange.startAt}>「{activityName ?? activityTag.name}」 {displayRange(timeRange, zone)}</li>)}</ul>}
         {overlaps.length > 0 && <ul className="day-overlap-list">{overlaps.map((segment) => <li key={segment.segmentId}>
           <div className="day-overlap-text">
             <CircleX size={16} aria-hidden />

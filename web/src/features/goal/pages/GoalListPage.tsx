@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Feedback } from '../../../components/common/Feedback';
 import { DeadlineFilter, MultiFilter, SelectMenu } from '../../../components/common/ListFilters';
+import { hasInstalledPlanningIntegration, useGetIntegrationStatus } from '../../integration/api/integration';
 import { useListGoals } from '../api/goals';
 import { deadlines, goalStatuses, priorities, sorts, type GoalListItem, type GoalSearch, type GoalSort, type ProgressRatio } from '../types/goal';
 import { dateLabel, deadlineHint, investment } from './goal-display';
@@ -22,8 +23,8 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const order = search.sort ?? 'PRIORITY';
   const filtered = search.q || search.status !== 'all' || search.priority || search.deadline || search.includeArchived;
   const clear = () => change({ status: 'all', sort: search.sort });
-  const noGoals = goals.data?.total === 0 && !search.q && !search.priority && !search.deadline
-    && (!search.status || search.status === 'all');
+  const allGoals = useListGoals({ status: 'all', includeArchived: true }, goals.data?.total === 0 && !goals.isPlaceholderData);
+  const noGoals = goals.data?.total === 0 && allGoals.data?.total === 0 && !allGoals.isPlaceholderData;
 
   const restoredSelection = useRef<string | undefined>(undefined);
   const selectedId = selection?.selected;
@@ -60,7 +61,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   return <main className="page-frame goal-page goal-list-page">
     <header className="goal-page-heading">
       <h1 className="page-title">目标</h1>
-      <p className="muted">创建目标请前往 Goal Planning。</p>
+      {!noGoals && <p className="muted">创建目标请前往 Goal Planning。</p>}
     </header>
     <ConnectionReadStatus time={goals.dataUpdatedAt} />
     {goals.error && <Feedback error={goals.error} retry={() => void goals.refetch()} />}
@@ -126,9 +127,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
         </Link>)}
       {goals.isPending && Array.from({ length: 6 }, (_, index) => <div className="goal-skeleton" aria-hidden="true" key={index} />)}
       {goals.data?.total === 0 && <div className="goal-empty">
-        <p>{search.q ? '没有符合搜索与筛选条件的目标'
-          : search.priority || search.deadline || search.status && search.status !== 'all' ? '没有符合筛选条件的目标' : '还没有目标'}</p>
-        {noGoals && <small className="muted">目标由 Goal Planning 对话创建并维护；创建后会出现在这里。</small>}
+        {noGoals ? <GoalsEmptyGuide /> : <p>{search.q ? '没有符合搜索与筛选条件的目标' : '没有符合筛选条件的目标'}</p>}
         {!noGoals && filtered && <button className="button-secondary" onClick={clear}>清除筛选</button>}
       </div>}
     </div>
@@ -143,4 +142,19 @@ export function GoalProgressBar({ done, total, gap }: ProgressRatio & { gap?: nu
   }}>
     {Array.from({ length: total }, (_, index) => <span key={index} data-achieved={index < done || undefined} />)}
   </span>;
+}
+
+function GoalsEmptyGuide() {
+  const integration = useGetIntegrationStatus();
+  const installed = hasInstalledPlanningIntegration(integration.data?.data.data);
+  return <section className="stack" aria-label="建立第一个目标">
+    <h2 className="section-title">还没有任何目标</h2>
+    {integration.isPending ? <p role="status">正在检查 AI 集成…</p> : installed
+      ? <p>在 Claude 或 Codex 里说「帮我规划一个目标」，建立后会出现在这里。</p>
+      : <>
+        <p>先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。</p>
+        <div><Link className="button-primary" to="/settings" search={{ category: 'ai' }}>去设置页安装</Link></div>
+      </>}
+    <p className="muted">也可以在<Link to="/tasks" search={{}}>任务页</Link>手动新建单个任务。</p>
+  </section>;
 }

@@ -30,9 +30,9 @@ function successful(call: Call, tool: string) {
 
 function firstRead(trace: Trace, servicePid: number) {
   const call = trace.calls[0]
-  const health = call?.result as { status?: string; initialized?: boolean; pid?: number } | undefined
+  const health = call?.result as { status?: string; pid?: number } | undefined
   return !!call && successful(call, 'get_health') && health?.status === 'UP' &&
-    health.initialized === true && health.pid === servicePid
+    health.pid === servicePid
 }
 
 function base(trace: Trace, pid: number) {

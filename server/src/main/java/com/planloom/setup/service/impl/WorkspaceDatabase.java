@@ -63,44 +63,12 @@ class WorkspaceDatabase {
     private final RepetitionSettingService repetition;
     private final SnapshotStateService snapshot;
 
-    /**
-     * 规划空间数据库的只读检查结果，含名称、使用时间与结构兼容性。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record Inspection(String name, long completedAt, Long lastUsedAt, String version,
-        SchemaCompatibility compatibility) {
-    }
-
-    Inspection inspect(Path file) throws SQLException {
+    SchemaCompatibility inspect(Path file) {
         try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
-            statement.setQueryTimeout(2);
-            try (ResultSet row = statement.executeQuery(
-                "SELECT name, setup_completed_at FROM planning_space WHERE id=1 AND setup_completed_at IS NOT NULL")) {
-                if (!row.next()) {
-                    return null;
-                }
-                String name = row.getString(1);
-                long completedAt = row.getLong(2);
-                Long lastUsedAt;
-                try (ResultSet latest = statement.executeQuery("SELECT MAX(occurred_at) FROM operation_record")) {
-                    latest.next();
-                    lastUsedAt = latest.getObject(1) == null ? null : latest.getLong(1);
-                }
-                String version = version(statement);
-                SchemaCompatibility compatibility = classify(file, version);
-                return new Inspection(name, completedAt, lastUsedAt,
-                    compatibility == SchemaCompatibility.UNREADABLE ? null : version, compatibility);
+            String version = version(statement);
+            if (version == null) {
+                return SchemaCompatibility.UNREADABLE;
             }
-        }
-    }
-
-    private SchemaCompatibility classify(Path file, String version) {
-        if (version == null) {
-            return SchemaCompatibility.UNREADABLE;
-        }
-        try {
             int comparison = MigrationVersion.fromVersion(version).compareTo(schemaVersion);
             if (comparison > 0) {
                 return SchemaCompatibility.NEWER_THAN_APP;
@@ -111,18 +79,6 @@ class WorkspaceDatabase {
             return comparison == 0 ? SchemaCompatibility.CURRENT : SchemaCompatibility.UPGRADE_REQUIRED;
         } catch (SQLException | RuntimeException e) {
             return SchemaCompatibility.UNREADABLE;
-        }
-    }
-
-    boolean migrated(Path file) {
-        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-            return false;
-        }
-        try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
-            String version = version(statement);
-            return version != null && classify(file, version) == SchemaCompatibility.CURRENT;
-        } catch (SQLException e) {
-            return false;
         }
     }
 
@@ -161,10 +117,6 @@ class WorkspaceDatabase {
         flyway(SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.DEFERRED)).migrate();
     }
 
-    String schemaVersion() {
-        return schemaVersion.toString();
-    }
-
     private static MigrationVersion resolveSchemaVersion() {
         try {
             return Arrays.stream(new PathMatchingResourcePatternResolver()
@@ -197,8 +149,7 @@ class WorkspaceDatabase {
     }
 
     void backup(Path file, Path target) throws SQLException {
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString()
-            + "?mode=rw");
+        try (Connection connection = DriverManager.getConnection(readOnlyUrl(file));
             PreparedStatement statement = connection.prepareStatement("VACUUM INTO ?")) {
             statement.setQueryTimeout(2);
             statement.setString(1, target.toString());
@@ -217,7 +168,7 @@ class WorkspaceDatabase {
 
     void verifyUpgrade(Path file) throws SQLException {
         verifyIntegrity(file);
-        if (!migrated(file)) {
+        if (inspect(file) != SchemaCompatibility.CURRENT) {
             throw new SQLException("Latest schema migration is unavailable");
         }
         try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
@@ -226,13 +177,9 @@ class WorkspaceDatabase {
                     throw new SQLException("SQLite foreign key check failed");
                 }
             }
-            // 同时核实规划空间的核心结构与必需的单例配置。
-            requireRow(statement, "SELECT name, setup_completed_at FROM planning_space WHERE id=1"
-                + " AND setup_completed_at IS NOT NULL");
-            requireRow(statement, "SELECT zone_id, boundary_time FROM day_boundary_setting LIMIT 1");
-            requireRow(statement, "SELECT id FROM schedule_setting WHERE id=1");
-            requireRow(statement, "SELECT id FROM repetition_setting WHERE id=1");
-            requireRow(statement, "SELECT id FROM snapshot_state WHERE id=1");
+            if (hasInitialSettings(statement)) {
+                verifySettings(statement);
+            }
         }
     }
 
@@ -244,26 +191,71 @@ class WorkspaceDatabase {
         }
     }
 
-    void initialize(Path file, String name, ZoneId zone, LocalTime boundary, Instant now, boolean resuming) {
-        SQLiteDataSource source = SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.IMMEDIATE);
-        routing.initializeWith(source, () -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            PlanningSpace existing = spaces.selectById(1L);
-            if (existing != null && existing.getSetupCompletedAt() != null) {
-                return;
-            }
-            long operation = audit.operation(resuming ? "resumeSetup" : "startSetup", false, now);
-            savePlanningSpace(existing, name, now.toEpochMilli());
-            businessDaySettings.initializeDefaults(zone, boundary, operation, now);
-            schedules.initializeDefaults(operation, now);
-            repetition.initializeDefaults(now);
-            snapshot.initializeDefaults(now);
-        }));
+    private static boolean hasInitialSettings(Statement statement) throws SQLException {
+        try (ResultSet row = statement.executeQuery(
+            "SELECT setup_completed_at FROM planning_space WHERE id=1")) {
+            return row.next() && row.getObject(1) != null;
+        }
     }
 
-    private void savePlanningSpace(PlanningSpace existing, String name, long at) {
+    private static void verifySettings(Statement statement) throws SQLException {
+        requireRow(statement, "SELECT zone_id, boundary_time FROM day_boundary_setting LIMIT 1");
+        requireRow(statement, "SELECT id FROM schedule_setting WHERE id=1");
+        requireRow(statement, "SELECT id FROM repetition_setting WHERE id=1");
+        requireRow(statement, "SELECT id FROM snapshot_state WHERE id=1");
+    }
+
+    void checkpoint(Path file) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString()
+            + "?mode=rw"); Statement statement = connection.createStatement();
+            ResultSet result = statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)")) {
+            if (!result.next() || result.getInt(1) != 0) {
+                throw new SQLException("SQLite checkpoint incomplete");
+            }
+        }
+        Path wal = file.resolveSibling(file.getFileName() + "-wal");
+        Path shm = file.resolveSibling(file.getFileName() + "-shm");
+        if (Files.exists(wal, LinkOption.NOFOLLOW_LINKS) || Files.exists(shm, LinkOption.NOFOLLOW_LINKS)) {
+            throw new SQLException("SQLite database has active connections");
+        }
+    }
+
+    void enable(Path file, Instant now) throws SQLException {
+        activate(file);
+        try {
+            try (Connection connection = routing.getConnection(); Statement statement = connection.createStatement()) {
+                if (hasInitialSettings(statement)) {
+                    verifySettings(statement);
+                    return;
+                }
+            }
+            new TransactionTemplate(transactions).executeWithoutResult(status -> initialize(now));
+        } catch (SQLException | RuntimeException failure) {
+            routing.close();
+            throw failure;
+        }
+    }
+
+    void disengage() {
+        routing.close();
+    }
+
+    private void initialize(Instant now) {
+        PlanningSpace existing = spaces.selectById(1L);
+        if (existing != null && existing.getSetupCompletedAt() != null) {
+            return;
+        }
+        long operation = audit.systemOperation("provisionPlanningSpace", now);
+        savePlanningSpace(existing, now.toEpochMilli());
+        businessDaySettings.initializeDefaults(ZoneId.systemDefault(), LocalTime.MIDNIGHT, operation, now);
+        schedules.initializeDefaults(operation, now);
+        repetition.initializeDefaults(now);
+        snapshot.initializeDefaults(now);
+    }
+
+    private void savePlanningSpace(PlanningSpace existing, long at) {
         PlanningSpace row = existing == null ? new PlanningSpace() : existing;
         row.setId(1L);
-        row.setName(name);
         row.setSetupCompletedAt(at);
         row.setUpdatedAt(at);
         if (existing == null) {
@@ -275,16 +267,10 @@ class WorkspaceDatabase {
         }
     }
 
-    void activate(Path database) throws SQLException {
+    private void activate(Path database) throws SQLException {
         HikariDataSource read = SqliteDataSources.pool(database, true);
         HikariDataSource write = SqliteDataSources.pool(database, false);
         try {
-            try (Connection connection = read.getConnection(); Statement query = connection.createStatement();
-                ResultSet row = query.executeQuery("SELECT setup_completed_at FROM planning_space WHERE id=1")) {
-                if (!row.next() || row.getObject(1) == null) {
-                    throw new SQLException("Planning space was not initialized");
-                }
-            }
             try (Connection connection = write.getConnection(); Statement query = connection.createStatement();
                 ResultSet row = query.executeQuery("PRAGMA foreign_keys")) {
                 if (!row.next() || row.getInt(1) != 1) {
@@ -298,5 +284,4 @@ class WorkspaceDatabase {
             }
         }
     }
-
 }

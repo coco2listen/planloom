@@ -32,13 +32,13 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
     resolver: zodResolver(createScheduleExceptionSchema),
     defaultValues: {
       businessDate: day.businessDate,
-      slots: day.slots.map((slot, index) => ({
-        start: slot.anchoredStart || index === 0 ? null : localPointForInstant(slot.startLocal, slot.timeRange.startAt),
-        end: slot.anchoredEnd || index === day.slots.length - 1 ? null : localPointForInstant(slot.endLocal, slot.timeRange.endAt),
+      slots: (existing?.slots ?? day.slots).flatMap(slot => slot.activityTag ? [{
+        start: slot.anchoredStart ? null : localPointForInstant(slot.startLocal, slot.timeRange.startAt),
+        end: slot.anchoredEnd ? null : localPointForInstant(slot.endLocal, slot.timeRange.endAt),
         activityTagId: slot.activityTag.activityTagId,
         activityName: slot.activityName,
         fixedOccupied: slot.fixedOccupied,
-      })),
+      }] : []),
     },
   });
   const slots = fields.watch('slots');

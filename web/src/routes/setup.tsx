@@ -1,4 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { SetupPage } from '../features/setup/pages/SetupPage';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-export const Route = createFileRoute('/setup')({ component: SetupPage });
+export const Route = createFileRoute('/setup')({
+  beforeLoad: () => { throw redirect({ to: '/settings', search: { category: 'data-snapshot' } }); },
+});

@@ -33,7 +33,7 @@ class SnapshotLifecycle {
     @EventListener(ApplicationReadyEvent.class)
     synchronized void start() {
         ready = true;
-        boolean initialized = routing.isReady();
+        boolean initialized = routing.available();
         receipt("START", initialized ? outcome(snapshots.refreshOnStartup()) : "SKIPPED");
     }
 
@@ -41,7 +41,7 @@ class SnapshotLifecycle {
     synchronized void stop() {
         // Spring 先停止 Web 服务，再销毁 Bean。此时数据源仍由生成服务持有。
         if (ready) {
-            boolean initialized = routing.isReady();
+            boolean initialized = routing.available();
             receipt("STOP", initialized ? outcome(snapshots.refreshAfterCommit()) : "SKIPPED");
         }
     }

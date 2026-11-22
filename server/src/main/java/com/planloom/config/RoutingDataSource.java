@@ -11,13 +11,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
-import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * 初始化期间路由到线程私有数据库，其余请求在规划空间启用后按读写事务选池。
+ * 按事务是否只读选择规划空间连接池。
  *
  * @author silas
  * @since 2026-11-20
@@ -25,7 +24,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public final class RoutingDataSource extends AbstractRoutingDataSource implements AutoCloseable {
     /** 事务获取连接时使用的只读标记，事务管理器开始事务后清理。 */
     private static final ThreadLocal<Boolean> BEGIN_READ_ONLY = new ThreadLocal<>();
-    private final ThreadLocal<DataSource> initializationTarget = new ThreadLocal<>();
     private volatile HikariDataSource readPool;
     private HikariDataSource writePool;
     private Path databasePath;
@@ -50,40 +48,18 @@ public final class RoutingDataSource extends AbstractRoutingDataSource implement
         }
     }
 
-    public void initializeWith(DataSource target, Runnable transaction) {
-        if (isReady() || initializationTarget.get() != null
-            || TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("Initialization requires a private database and a new transaction");
-        }
-        initializationTarget.set(target);
-        try {
-            transaction.run();
-        } finally {
-            initializationTarget.remove();
-        }
-    }
-
-    @Override
-    protected DataSource determineTargetDataSource() {
-        DataSource target = initializationTarget.get();
-        // 初始化线程可与 Spring 事务共享待激活连接，其他线程仍按正常就绪状态访问。
-        return target == null ? super.determineTargetDataSource() : target;
-    }
-
     @Override
     protected Object determineCurrentLookupKey() {
-        if (!isReady()) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间");
-        }
-        if (!Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
-            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "规划空间数据库不可用");
+        if (databasePath == null || !Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, ProblemCode.SERVICE_UNAVAILABLE,
+                "规划空间数据库不可用");
         }
         Boolean hint = BEGIN_READ_ONLY.get();
         return hint == null ? TransactionSynchronizationManager.isCurrentTransactionReadOnly() : hint;
     }
 
     public synchronized void activate(Path database, HikariDataSource read, HikariDataSource write) {
-        if (isReady()) {
+        if (readPool != null) {
             throw new IllegalStateException("Data source already active");
         }
         setTargetDataSources(Map.of(true, read, false, write));
@@ -93,16 +69,15 @@ public final class RoutingDataSource extends AbstractRoutingDataSource implement
         readPool = read;
     }
 
-    public boolean isReady() {
-        return readPool != null;
+    public boolean available() {
+        Path path = databasePath;
+        return readPool != null && path != null && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
     }
 
     public boolean healthy() {
         HikariDataSource read = readPool;
-        if (read == null) {
-            return true;
-        }
-        if (!Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
+        Path path = databasePath;
+        if (read == null || path == null || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             return false;
         }
         try (Connection connection = read.getConnection(); Statement statement = connection.createStatement()) {
@@ -118,10 +93,12 @@ public final class RoutingDataSource extends AbstractRoutingDataSource implement
 
     @Override
     public synchronized void close() {
-        if (isReady()) {
+        if (readPool != null) {
             readPool.close();
             writePool.close();
             readPool = null;
+            writePool = null;
+            databasePath = null;
         }
     }
 }

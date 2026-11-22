@@ -47,7 +47,7 @@ test("运行中的 MCP 重读令牌，报告认证失败并保留成功响应中
     response.end(JSON.stringify({
       code: "SUCCESS",
       message: "操作成功",
-      data: { service: "planloom", pid: 123, status: "UP", initialized: true, futureNullableField: null },
+      data: { service: "planloom", pid: 123, status: "UP", futureNullableField: null },
     }));
   });
 
@@ -92,7 +92,6 @@ test("运行中的 MCP 重读令牌，报告认证失败并保留成功响应中
         },
         "result": {
           "futureNullableField": null,
-          "initialized": true,
           "pid": 123,
           "service": "planloom",
           "status": "UP",

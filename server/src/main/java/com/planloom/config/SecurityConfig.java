@@ -115,16 +115,17 @@ public class SecurityConfig {
     }
 
     /**
-     * 在 CSRF 检查前校验本机请求来源、MCP 凭据、调用渠道与初始化状态。
+     * 在 CSRF 检查前校验本机请求来源、MCP 凭据、调用渠道与数据库可用性。
      *
      * @author silas
      * @since 2026-11-20
      */
     private static final class LocalRequestFilter extends OncePerRequestFilter {
-        /** 初始化前可用的辅助设置路由。 */
-        private static final Set<String> BEFORE_SETUP = Set.of(
+        /** 数据库降级时仍可用的辅助设置路由。 */
+        private static final Set<String> DEGRADED_ROUTES = Set.of(
             "/api/app-shell", "/api/time-zones", "/api/integrations", "/api/integrations/install",
-            "/api/settings/runtime", "/api/settings/runtime/launch-mode");
+            "/api/settings/runtime", "/api/settings/runtime/launch-mode", "/api/settings/planning-space",
+            "/api/settings/planning-space/relocation");
         /** 浏览器直接导航时可提交的 Fetch Metadata 来源值。 */
         private static final String DIRECT_NAVIGATION = "none";
         private final JsonMapper mapper;
@@ -193,13 +194,11 @@ public class SecurityConfig {
                         Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
                     return;
                 }
-                boolean setupRoute = uri.equals("/api/setup") || uri.startsWith("/api/setup/");
-                boolean beforeSetup = BEFORE_SETUP.contains(uri) || setupRoute;
-                if (!healthRead && !beforeSetup && !routing.isReady()) {
+                if (operation.isPresent() && !healthRead && !DEGRADED_ROUTES.contains(uri) && !routing.available()) {
                     write(
                         mapper,
                         response,
-                        Problems.of(HttpStatus.CONFLICT, ProblemCode.NOT_INITIALIZED, "请先初始化规划空间"));
+                        Problems.of(HttpStatus.SERVICE_UNAVAILABLE, ProblemCode.SERVICE_UNAVAILABLE, "规划空间数据库不可用"));
                     return;
                 }
             }

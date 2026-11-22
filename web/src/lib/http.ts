@@ -2,7 +2,6 @@ import { queryClient } from '../app/providers';
 import type { ApiResponse, Problem, Result } from '../types/api';
 
 export const healthQueryKey = ['/api/health'] as const;
-export const initializationLost = new EventTarget();
 
 export class ProblemError<P extends Problem = Problem> extends Error {
   constructor(readonly status: number, readonly problem: P) {
@@ -42,7 +41,6 @@ export async function request<T>(url: string, { json, ...init }: RequestOptions 
   const contentType = response.headers.get('content-type') ?? '';
   if (contentType.startsWith('application/problem+json')) {
     const problem = await response.json().catch(cause => { throw new TransportError(writes, cause, true); }) as Problem;
-    if (problem.code === 'NOT_INITIALIZED') initializationLost.dispatchEvent(new Event('lost'));
     throw new ProblemError(response.status, problem);
   }
   if (!response.ok || !contentType.includes('json')) throw new TransportError(writes, undefined, true);

@@ -17,7 +17,7 @@ type LaunchJob = {
   signal?: string;
 };
 type Inspection =
-  | { kind: 'RUNNING' | 'UNMANAGED'; up: boolean; initialized: boolean; pid: number }
+  | { kind: 'RUNNING' | 'UNMANAGED'; up: boolean; pid: number }
   | { kind: 'STOPPED' | 'EXITED' | 'CONFLICT' | 'UNKNOWN' };
 
 const startTimeout = 35_000;
@@ -116,14 +116,13 @@ class Runtime {
     try {
       const response = await fetch(this.address + '/api/health', { signal: AbortSignal.timeout(1000) });
       if (response.ok) {
-        const { data } = await response.json() as { data?: { service?: string; pid?: number; status?: string; initialized?: boolean } };
+        const { data } = await response.json() as { data?: { service?: string; pid?: number; status?: string } };
         if (data?.service === 'planloom' && Number.isSafeInteger(data.pid) && data.pid! > 0 &&
           (data.status === 'UP' || data.status === 'DEGRADED')) {
           if (job === undefined) return { kind: 'UNKNOWN' };
           return {
             kind: job?.pid === data.pid ? 'RUNNING' : 'UNMANAGED',
             up: data.status === 'UP',
-            initialized: data.initialized === true,
             pid: data.pid!,
           };
         }
@@ -197,7 +196,7 @@ class Runtime {
     if (this.#launchctl(['kill', 'SIGTERM', this.target]).status !== 0) {
       throw new Error('停止结果未确认。日志：' + this.logs);
     }
-    return this.#waitFor('stop', current.pid, current.initialized);
+    return this.#waitFor('stop', current.pid, current.up);
   }
 
   #snapshotReceipt(pid: number, phase: 'START' | 'STOP') {
@@ -237,7 +236,7 @@ class Runtime {
     console.log('快照最近一次失败：' + (failure ? failure.at + ' ' + failure.code : observed ? '无' : '待核实'));
   }
 
-  async #waitFor(action: 'start' | 'stop', stoppingPid?: number, initialized = false) {
+  async #waitFor(action: 'start' | 'stop', stoppingPid?: number, wasUp = false) {
     const deadline = performance.now() + (action === 'start' ? startTimeout : stopTimeout);
     do {
       const job = this.job();
@@ -245,13 +244,13 @@ class Runtime {
       if (action === 'start' && state.kind === 'RUNNING') {
         const snapshot = this.#snapshotReceipt(state.pid, 'START');
         if (snapshot === 'FAILED') console.log('启动后快照生成失败。日志：' + this.logs);
-        if (!state.initialized || snapshot) return this.report(state, job, 0, false);
+        if (!state.up || snapshot) return this.report(state, job, 0, false);
       }
       if (action === 'start' && (state.kind === 'EXITED' || state.kind === 'CONFLICT' || state.kind === 'UNMANAGED')) {
         return this.report(state, job, 1, false);
       }
       if (action === 'stop' && (state.kind === 'STOPPED' || state.kind === 'EXITED' || state.kind === 'CONFLICT')) {
-        if (initialized && stoppingPid !== undefined) {
+        if (wasUp && stoppingPid !== undefined) {
           const snapshot = this.#snapshotReceipt(stoppingPid, 'STOP');
           if (snapshot === 'FAILED') console.log('停止前快照生成失败。日志：' + this.logs);
           if (!snapshot) console.log('停止前快照生成结果未确认。日志：' + this.logs);

@@ -1,18 +1,17 @@
 package com.planloom.schedule.service.impl;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.schedule.model.enums.ActivityTagCategory;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.schedule.model.enums.CoverageIssueKind;
+import com.planloom.schedule.model.enums.EffectiveScheduleSource;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
-import com.planloom.schedule.model.vo.CoverageVO;
 import com.planloom.schedule.model.vo.EffectiveSlotVO;
 import com.planloom.common.model.enums.TimeRange;
-import com.planloom.schedule.model.vo.WeekTemplateSlotVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateSlotVO;
 import com.planloom.schedule.model.entity.ScheduleExceptionSlot;
-import com.planloom.schedule.model.entity.WeekTemplateSlot;
+import com.planloom.schedule.model.entity.ScheduleTemplateSlot;
 import com.planloom.settings.model.enums.BusinessDayExceptionIssueKind;
 import com.planloom.settings.model.vo.BusinessDayExceptionIssueVO;
 import com.planloom.settings.service.BusinessDayService.Day;
@@ -31,7 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 按业务日起止解析作息时段，并检查周模板和作息例外的覆盖范围。
+ * 按业务日起止解析作息时段，并检查作息模板和作息例外的覆盖范围。
  *
  * @author silas
  * @since 2026-11-20
@@ -44,13 +43,9 @@ class ScheduleSlots {
      */
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm");
     /**
-     * 周模板钟面的一天分钟数，供循环切分使用。
+     * 作息模板钟面的一天分钟数，供循环切分使用。
      */
     private static final int DAY = 1440;
-    /**
-     * 周模板钟面的每周循环长度，单位为分钟。
-     */
-    private static final int WEEK = 7 * DAY;
     private final BusinessDayService businessDays;
 
     /**
@@ -107,11 +102,9 @@ class ScheduleSlots {
             if (entry.start().isBefore(day.start()) || entry.end().isAfter(day.end())) {
                 issues.add(issue(BusinessDayExceptionIssueKind.NOT_COVERED,
                     local(entry.start(), day.zone()), local(entry.end(), day.zone())));
-            } else if (ObjectUtil.notEqual(entry.start(), cursor)) {
-                boolean overlap = entry.start().isBefore(cursor);
-                issues.add(issue(overlap ? BusinessDayExceptionIssueKind.OVERLAP : BusinessDayExceptionIssueKind.GAP,
-                    local(overlap ? entry.start() : cursor, day.zone()),
-                    local(overlap ? cursor : entry.start(), day.zone())));
+            } else if (entry.start().isBefore(cursor)) {
+                issues.add(issue(BusinessDayExceptionIssueKind.OVERLAP,
+                    local(entry.start(), day.zone()), local(cursor, day.zone())));
             }
             if (entry.end().isAfter(cursor)) {
                 cursor = entry.end();
@@ -125,36 +118,31 @@ class ScheduleSlots {
                 slot.getEndLocal() == null,
                 tags.apply(slot.getActivityTagId()),
                 slot.getActivityName(),
-                slot.getFixedOccupied()));
-        }
-        if (ObjectUtil.notEqual(cursor, day.end())) {
-            issues.add(issue(
-                BusinessDayExceptionIssueKind.NOT_COVERED,
-                local(cursor, day.zone()),
-                local(day.end(), day.zone())));
+                slot.getFixedOccupied(),
+                EffectiveScheduleSource.EXCEPTION,
+                null,
+                null));
         }
         return new Resolution(output, issues);
     }
 
-    List<EffectiveSlotVO> effectiveTemplate(List<WeekTemplateSlot> slots, Day day,
-        LongFunction<ActivityTagRefVO> tags) {
+    List<EffectiveSlotVO> effectiveTemplate(List<ScheduleTemplateSlot> slots, Day day,
+        EffectiveScheduleSource source, LongFunction<ActivityTagRefVO> tags) {
         ArrayList<EffectiveSlotVO> resolved = new ArrayList<>();
         ZoneId zone = day.zone();
         LocalDate first = day.start().atZone(zone).toLocalDate().minusDays(1);
         LocalDate last = day.end().atZone(zone).toLocalDate();
         for (LocalDate date = first; !date.isAfter(last); date = date.plusDays(1)) {
-            int weekday = date.getDayOfWeek().getValue();
-            for (WeekTemplateSlot slot : slots) {
-                if (slot.getWeekday() != weekday) {
-                    continue;
-                }
+            for (ScheduleTemplateSlot slot : slots) {
                 LocalTime startTime = LocalTime.parse(slot.getStartTime());
                 LocalTime endTime = LocalTime.parse(slot.getEndTime());
                 LocalDate endDate = endTime.isAfter(startTime) ? date : date.plusDays(1);
-                Instant start = templateEndpoint(date.atTime(startTime), zone);
-                Instant end = templateEndpoint(endDate.atTime(endTime), zone);
-                start = start.isBefore(day.start()) ? day.start() : start;
-                end = end.isAfter(day.end()) ? day.end() : end;
+                Instant originalStart = templateEndpoint(date.atTime(startTime), zone);
+                Instant originalEnd = templateEndpoint(endDate.atTime(endTime), zone);
+                boolean continued = originalStart.isBefore(day.start());
+                boolean continues = originalEnd.isAfter(day.end());
+                Instant start = continued ? day.start() : originalStart;
+                Instant end = continues ? day.end() : originalEnd;
                 if (end.isAfter(start)) {
                     resolved.add(slot(
                         start,
@@ -164,49 +152,80 @@ class ScheduleSlots {
                         false,
                         tags.apply(slot.getActivityTagId()),
                         slot.getActivityName(),
-                        slot.getFixedOccupied()));
+                        slot.getFixedOccupied(),
+                        source,
+                        continued ? slot.getStartTime() : null,
+                        continues ? slot.getEndTime() : null));
                 }
             }
         }
         return resolved.stream().sorted(Comparator.comparing(slot -> slot.timeRange().startAt().toInstant())).toList();
     }
 
-    CoverageVO coverage(List<WeekTemplateSlot> slots) {
-        int[] occupancy = new int[WEEK];
-        for (WeekTemplateSlot slot : slots) {
+    List<EffectiveSlotVO> segment(List<EffectiveSlotVO> resolved, Instant start, Instant end, Day day) {
+        ArrayList<EffectiveSlotVO> output = new ArrayList<>();
+        Instant cursor = start;
+        for (EffectiveSlotVO source : resolved) {
+            Instant originalStart = source.timeRange().startAt().toInstant();
+            Instant originalEnd = source.timeRange().endAt().toInstant();
+            Instant clippedStart = originalStart.isBefore(start) ? start : originalStart;
+            Instant clippedEnd = originalEnd.isAfter(end) ? end : originalEnd;
+            if (!clippedEnd.isAfter(clippedStart)) {
+                continue;
+            }
+            if (clippedStart.isAfter(cursor)) {
+                output.add(gap(cursor, clippedStart, day.zone()));
+            }
+            boolean left = clippedStart.equals(originalStart);
+            boolean right = clippedEnd.equals(originalEnd);
+            output.add(slot(clippedStart, clippedEnd, day.zone(), left && source.anchoredStart(),
+                right && source.anchoredEnd(), source.activityTag(), source.activityName(), source.fixedOccupied(),
+                source.source(), left ? source.continuedFrom() : null, right ? source.continuesUntil() : null));
+            cursor = clippedEnd;
+        }
+        if (end.isAfter(cursor)) {
+            output.add(gap(cursor, end, day.zone()));
+        }
+        return output;
+    }
+
+    private static EffectiveSlotVO gap(Instant start, Instant end, ZoneId zone) {
+        return slot(start, end, zone, false, false, null, null, false, EffectiveScheduleSource.UNSCHEDULED, null, null);
+    }
+
+    List<CoverageIssueVO> overlaps(List<ScheduleTemplateSlot> slots, Integer weekday) {
+        int[] occupancy = new int[DAY];
+        for (ScheduleTemplateSlot slot : slots) {
             int start = minute(slot.getStartTime());
             int duration = duration(slot);
-            int offset = (slot.getWeekday() - 1) * DAY + start;
             for (int minute = 0; minute < duration; minute++) {
-                occupancy[(offset + minute) % WEEK]++;
+                occupancy[(start + minute) % DAY]++;
             }
         }
         List<CoverageIssueVO> issues = new ArrayList<>();
-        for (int position = 0; position < WEEK;) {
-            int kind = Integer.compare(occupancy[position], 1);
-            int start = position++;
-            int nextDay = ((start / DAY) + 1) * DAY;
-            while (position < nextDay && Integer.compare(occupancy[position], 1) == kind) {
-                position++;
+        for (int minute = 0; minute < DAY;) {
+            int start = minute++;
+            if (occupancy[start] <= 1) {
+                continue;
             }
-            if (kind != 0) {
-                issues.add(new CoverageIssueVO(kind < 0 ? CoverageIssueKind.GAP : CoverageIssueKind.OVERLAP,
-                    clockTime(start), clockTime(position), start / DAY + 1, null));
+            while (minute < DAY && occupancy[minute] > 1) {
+                minute++;
             }
+            issues.add(new CoverageIssueVO(CoverageIssueKind.OVERLAP,
+                clockTime(start), clockTime(minute), weekday, null));
         }
-        return new CoverageVO(issues.isEmpty(), issues);
+        return issues;
     }
 
-    static int duration(WeekTemplateSlot slot) {
+    static int duration(ScheduleTemplateSlot slot) {
         int elapsed = Math.floorMod(minute(slot.getEndTime()) - minute(slot.getStartTime()), DAY);
         return elapsed == 0 ? DAY : elapsed;
     }
 
-    static WeekTemplateSlotVO templateSlot(WeekTemplateSlot slot, ActivityTagRefVO tag) {
+    static ScheduleTemplateSlotVO templateSlot(ScheduleTemplateSlot slot, ActivityTagRefVO tag) {
         // 相同起止时间覆盖完整一天，结束点落在次日。
         boolean crossesMidnight = slot.getEndTime().compareTo(slot.getStartTime()) <= 0;
-        return new WeekTemplateSlotVO(
-            slot.getWeekday(),
+        return new ScheduleTemplateSlotVO(
             slot.getStartTime(),
             slot.getEndTime(),
             crossesMidnight,
@@ -217,12 +236,12 @@ class ScheduleSlots {
     }
 
     static boolean allocatable(ActivityTagRefVO tag, boolean fixed) {
-        return tag.category() == ActivityTagCategory.TASK && !fixed;
+        return tag != null && tag.category() == ActivityTagCategory.TASK && !fixed;
     }
 
     private static Instant templateEndpoint(LocalDateTime time, ZoneId zone) {
         ZoneOffsetTransition transition = zone.getRules().getTransition(time);
-        // 周模板中的缺失本地分钟没有实际长度，整段缺口共享同一实际时刻。
+        // 作息模板中的缺失本地分钟没有实际长度，整段缺口共享同一实际时刻。
         return transition != null && transition.isGap() ? transition.getInstant() : time.atZone(zone).toInstant();
     }
 
@@ -238,7 +257,8 @@ class ScheduleSlots {
     }
 
     private static EffectiveSlotVO slot(Instant start, Instant end, ZoneId zone, boolean anchoredStart,
-        boolean anchoredEnd, ActivityTagRefVO tag, String name, boolean fixed) {
+        boolean anchoredEnd, ActivityTagRefVO tag, String name, boolean fixed, EffectiveScheduleSource source,
+        String continuedFrom, String continuesUntil) {
         TimeRange time = new TimeRange(start.atZone(zone).toOffsetDateTime(), end.atZone(zone).toOffsetDateTime());
         return new EffectiveSlotVO(
             time,
@@ -249,7 +269,10 @@ class ScheduleSlots {
             tag,
             name,
             fixed,
-            allocatable(tag, fixed));
+            allocatable(tag, fixed),
+            source,
+            continuedFrom,
+            continuesUntil);
     }
 
     private static String local(Instant instant, ZoneId zone) {

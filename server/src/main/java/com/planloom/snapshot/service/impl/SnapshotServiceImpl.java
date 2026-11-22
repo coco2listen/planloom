@@ -9,7 +9,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.config.LocalEnvironment;
 import com.planloom.setup.model.enums.LocalPath;
 import com.planloom.setup.model.vo.PlanningSpaceVO;
-import com.planloom.setup.service.SetupService;
+import com.planloom.setup.service.PlanningSpaceService;
 import com.planloom.snapshot.mapper.SnapshotStateMapper;
 import com.planloom.snapshot.model.entity.SnapshotState;
 import com.planloom.snapshot.model.enums.SnapshotFailureCode;
@@ -71,7 +71,7 @@ public class SnapshotServiceImpl implements SnapshotService {
 
     private final SnapshotStateMapper state;
     private final SnapshotContentService contents;
-    private final SetupService setup;
+    private final PlanningSpaceService spaces;
     private final PlatformTransactionManager transactions;
     private final Clock clock;
     private final LocalEnvironment local;
@@ -80,12 +80,12 @@ public class SnapshotServiceImpl implements SnapshotService {
 
     @Override
     public SnapshotStatusVO status() {
-        return status(setup.planningSpace());
+        return status(spaces.planningSpace());
     }
 
     @Override
     public SnapshotStatusVO generate() {
-        PlanningSpaceVO space = setup.planningSpace();
+        PlanningSpaceVO space = spaces.planningSpace();
         requireOutsideTransaction();
         try {
             if (!generation.tryLock(WAIT_SECONDS, TimeUnit.SECONDS)) {
@@ -118,7 +118,7 @@ public class SnapshotServiceImpl implements SnapshotService {
     private boolean refresh(boolean recover) {
         generation.lock();
         try {
-            PlanningSpaceVO space = setup.planningSpace();
+            PlanningSpaceVO space = spaces.planningSpace();
             if (recover) {
                 cleanPending(destination(space).getParent());
             }

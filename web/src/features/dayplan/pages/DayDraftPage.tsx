@@ -7,7 +7,7 @@ import { useState } from 'react';
 import * as api from '../api/dayplan';
 import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
 import { notSchedulableReasons } from '../../task/types/task';
-import type { DraftChangeKind, DraftItemField, DraftItemVO } from '../types/dayplan';
+import type { DraftChangeKind, DraftItemField, DraftItemVO, FreeSlotVO } from '../types/dayplan';
 import { DayDialog, DayTextarea, errorMessage, readRange, idempotencyHeaders, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { PlanItemFields } from '../components/PlanItemFields';
@@ -61,16 +61,16 @@ export function DayDraftPage({ date }: { date: string }) {
     document.getElementById(`draft-${id}`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  function edit(item?: DraftItemVO) {
+  function edit(item?: DraftItemVO, freeSlot?: FreeSlotVO) {
     if (!draft) return;
     let baseDraftVersion = draft.draftVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
     setForm({
       title: item && item.kind !== 'LIFE' ? '编辑计划项' : item ? '修改草稿计划项' : '新增计划项', submitLabel: item ? '保存' : '新增',
-      content: <PlanItemFields item={item} tags={planTags} zone={zone} dueRounds={schedulableRounds} />,
+      content: <PlanItemFields freeSlot={freeSlot} item={item} tags={planTags} zone={zone} dueRounds={schedulableRounds} />,
       submit: (data, key) => {
         const activityTagId = data.activityTagId;
-        const timeRange = readRange(data, item?.timeRange, zone);
+        const timeRange = readRange(data, item?.timeRange ?? freeSlot, zone);
         const kind = item?.kind ?? data.kind;
         const taskId = kind === 'TASK' ? data.taskId : undefined;
         if (!item) {
@@ -166,11 +166,13 @@ export function DayDraftPage({ date }: { date: string }) {
     {draftRead.isPending && <p role="status">正在读取草稿…</p>}
     {draft === null && <p className="muted">此业务日期没有待审核草稿。</p>}
     {missingSchedule && <div className="day-alert draft-schedule-alert">
-      <span><AlertTriangle size={16} aria-hidden />仍可保存草稿。配置周模板后才能计算可分配时间。</span>
+      <span><AlertTriangle size={16} aria-hidden />仍可保存草稿。配置作息后才能计算可分配时间。</span>
       <Link className="button-secondary" to="/schedule">前往作息配置</Link>
     </div>}
     {draft && <div className="day-grid">
-      <Timeline formalLayout={taskDraft} day={day} slots={plan.data?.scheduleTrack ?? []} items={draft.items} activeId={activeId} select={select} />
+      <Timeline formalLayout={taskDraft} day={day} slots={plan.data?.scheduleTrack ?? []} freeSlots={draft.freeSlots} items={draft.items}
+        createInSlot={draft.allowedActions.includes('CREATE_ITEM') && !draftRead.isError && !disconnected && planTags.length > 0
+          ? slot => edit(undefined, slot) : undefined} activeId={activeId} select={select} />
       <div className="day-main">
         <section className="panel">
           <div className="day-panel-title">

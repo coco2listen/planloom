@@ -50,17 +50,17 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     @Override
     public HealthVO health() {
         HealthStatus status = routing.healthy() ? HealthStatus.UP : HealthStatus.DEGRADED;
-        return new HealthVO(routing.isReady(), ProcessHandle.current().pid(), HealthServiceName.PLANLOOM, status);
+        return new HealthVO(ProcessHandle.current().pid(), HealthServiceName.PLANLOOM, status);
     }
 
     @Override
     public AppShellVO appShell() {
-        boolean ready = routing.isReady();
+        boolean ready = routing.available();
         if (!ready) {
-            return new AppShellVO(null, false, 0, 0, 0);
+            return new AppShellVO(null, 0, 0, 0);
         }
         Counts counts = pendingChanges.counts();
-        return new AppShellVO(days.today(), true, counts.goals(), counts.rules(), counts.tasks());
+        return new AppShellVO(days.today(), counts.goals(), counts.rules(), counts.tasks());
     }
 
     @Override

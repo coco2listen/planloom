@@ -2,9 +2,6 @@ package com.planloom.snapshot;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.planloom.setup.model.dto.StartSetupDTO;
-import com.planloom.setup.model.enums.SetupStatus;
-import com.planloom.setup.service.SetupService;
 import com.planloom.snapshot.mapper.SnapshotStateMapper;
 import com.planloom.snapshot.model.enums.SnapshotStaleCause;
 import com.planloom.snapshot.model.vo.SnapshotStatusVO;
@@ -15,7 +12,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,8 +38,6 @@ class SnapshotStateTransactionTest {
     @TempDir
     static Path directory;
     @Autowired
-    SetupService setup;
-    @Autowired
     SnapshotService snapshots;
     @Autowired
     SnapshotStateService state;
@@ -66,11 +60,6 @@ class SnapshotStateTransactionTest {
 
     @Test
     void invalidationJoinsWriteTransactionAndKeepsBothCauses() throws Exception {
-        setup.start(new StartSetupDTO("04:00", directory.resolve("workspace").toString(), "快照联验", "UTC"));
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (setup.state().status() == SetupStatus.IN_PROGRESS && System.nanoTime() < deadline) {
-            Thread.sleep(Duration.ofMillis(25));
-        }
         snapshots.generate();
         TransactionTemplate write = new TransactionTemplate(transactions);
         Instant deletionAt = Instant.parse("2026-11-19T04:02:00Z");

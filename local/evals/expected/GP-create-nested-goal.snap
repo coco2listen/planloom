@@ -3,7 +3,6 @@
   "preflight": {
     "first": "get_health",
     "status": "UP",
-    "initialized": true,
     "sameProcess": true
   },
   "beforeWrite": {

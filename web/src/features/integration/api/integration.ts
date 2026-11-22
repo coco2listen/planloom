@@ -13,12 +13,13 @@ const installIntegrationsSchema = z.strictObject({
 export const integrationDirectoryQueryKey = (directory?: string) =>
   directory === undefined ? integrationQueryKey : [...integrationQueryKey, directory] as const;
 
-export function useGetIntegrationStatus(directory?: string) {
+export function useGetIntegrationStatus(directory?: string, enabled = true) {
   const params = directory === undefined ? '' : '?' + new URLSearchParams({ directory });
   return useQuery({
     queryKey: integrationDirectoryQueryKey(directory),
     queryFn: ({ signal }) => request<IntegrationStatusVO>(integrationQueryKey[0] + params, { signal }),
     staleTime: 0,
+    enabled,
     retry: false,
   });
 }
@@ -28,4 +29,8 @@ export function installIntegrations(input: InstallIntegrationsDTO) {
     method: 'POST',
     json: installIntegrationsSchema.parse(input),
   });
+}
+
+export function hasInstalledPlanningIntegration(status?: IntegrationStatusVO) {
+  return status?.clients.some(client => client.mcp.state === 'INSTALLED' && client.skills.state === 'INSTALLED') ?? false;
 }

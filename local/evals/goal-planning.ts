@@ -116,8 +116,8 @@ function loadEvidence(trace: Turn) {
 
 function readPreflight(trace: Turn, pid: number) {
   const call = trace.calls[0]
-  const health = call?.result as { pid?: number; status?: string; initialized?: boolean } | undefined
-  return { first: call?.tool, status: health?.status, initialized: health?.initialized, sameProcess: health?.pid === pid }
+  const health = call?.result as { pid?: number; status?: string } | undefined
+  return { first: call?.tool, status: health?.status, sameProcess: health?.pid === pid }
 }
 
 async function creationProjection(service: IsolatedInstance, trace: Turn, before: number, prompt: string, pid: number) {

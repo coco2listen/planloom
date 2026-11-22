@@ -8,9 +8,9 @@ package com.planloom.schedule.model.enums;
  */
 public enum ScheduleAction {
     /**
-     * 保存待生效的周模板版本。
+     * 保存基础模板与星期覆盖。
      */
-    SAVE_WEEK_TEMPLATE,
+    SAVE_TEMPLATE,
     /**
      * 为选定业务日期创建作息例外。
      */

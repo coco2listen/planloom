@@ -68,7 +68,7 @@ public class SnapshotRefresh {
 
     @Scheduled(fixedDelay = POLL_MILLIS)
     void refreshIfDue() {
-        if (!routing.isReady()) {
+        if (!routing.available()) {
             observedDay = null;
             return;
         }

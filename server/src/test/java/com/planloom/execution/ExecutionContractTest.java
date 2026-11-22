@@ -1,7 +1,7 @@
 package com.planloom.execution;
 
 import com.planloom.SqlObservation;
-import com.planloom.setup.model.enums.SetupStatus;
+import com.planloom.IsolatedWorkspace;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,7 +10,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.SQLException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,8 +19,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -109,12 +106,14 @@ class ExecutionContractTest {
     static void configure(DynamicPropertyRegistry properties) throws Exception {
         home = Files.createTempDirectory(isolated, "app-");
         Files.writeString(home.resolve("config.json"), "{\"port\":18094}");
-        clock("12:00:00");
+        Files.writeString(home.resolve("test-clock.json"),
+            "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         properties.add("PLANLOOM_HOME", home::toString);
     }
 
     @Test
     void timerSwitchAndActivityRestore() throws Exception {
+        clock("12:00:00");
         initializeWorkspace("UTC");
         String tag = firstTag();
         String alphaBody = activityInput("甲", tag, "");
@@ -242,7 +241,7 @@ class ExecutionContractTest {
         long planVersion = plan.body().path("data").path("execution").path("version").asLong();
         String generate = "/api/snapshot/generate";
         send(post(generate), generate, "seed-snapshot", "");
-        Path snapshot = home.resolve("workspace/snapshot/planloom-snapshot.html");
+        Path snapshot = home.resolve("Planloom/snapshot/planloom-snapshot.html");
         String before = Files.readString(snapshot);
         List<Integer> initial = deletionFacts();
 
@@ -290,7 +289,7 @@ class ExecutionContractTest {
 
     private static List<Integer> deletionFacts() throws SQLException {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:"
-            + home.resolve("workspace/planloom.db"));
+            + home.resolve("Planloom/planloom.db"));
             Statement statement = connection.createStatement();
             ResultSet row = statement.executeQuery("""
                 SELECT (SELECT COUNT(*) FROM execution_segment),
@@ -357,7 +356,7 @@ class ExecutionContractTest {
     }
 
     private static List<Long> activityDeletionStorage() throws Exception {
-        Path database = home.resolve("workspace").resolve("planloom.db");
+        Path database = home.resolve("Planloom").resolve("planloom.db");
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
             Statement statement = connection.createStatement();
             ResultSet state = statement.executeQuery("""
@@ -394,20 +393,14 @@ class ExecutionContractTest {
             StreamSupport.stream(request(get(tags), tags).body().path("data").path("items").spliterator(), false)
                 .filter(row -> row.path("builtinCode").asString().equals("STUDY"))
                 .findFirst().orElseThrow().path("activityTagId").asString();
-        String setting = "/api/schedule/week-template";
-        String slots = IntStream.rangeClosed(1, 7)
-            .mapToObj(weekday -> "{\"start\":\"04:00\",\"end\":\"04:00\",\"weekday\":" + weekday
-                + ",\"fixedOccupied\":false,\"activityName\":null,\"activityTagId\":\"" + tag + "\"}")
-            .collect(Collectors.joining(","));
-        ObjectNode template = json.createObjectNode().putNull("baseCurrentVersionId").putNull("basePendingVersionId")
-            .putNull("basePendingVersion").put("effectiveFromDate", "2026-11-19");
-        template.set("slots", json.readTree("[" + slots + "]"));
-        Reply preview = send(post(setting + "/preview"), setting + "/preview", "schedule-preview",
-            json.writeValueAsString(template));
-        template.put("previewBasis", preview.body().path("data").path("previewBasis").asString());
-        Reply saved = send(put(setting), setting, "schedule", json.writeValueAsString(template));
+        String setting = "/api/schedule/template";
+        String template = """
+            {"baseSlots":[{"startTime":"04:00","endTime":"04:00","activityTagId":"%s","fixedOccupied":false}],
+             "weekdayOverrides":[]}
+            """.formatted(tag);
+        Reply saved = send(put(setting), setting, "schedule", template);
         if (saved.status() != HttpStatus.CREATED.value()) {
-            throw new IllegalStateException("作息保存失败：" + preview.body() + " / " + saved.body());
+            throw new IllegalStateException("作息保存失败：" + saved.body());
         }
 
         String draft = DAY + "/draft";
@@ -475,6 +468,7 @@ class ExecutionContractTest {
 
     @Test
     void localTimeResolutionDistinguishesBothSidesOfDstOverlap() throws Exception {
+        clock("12:00:00");
         initializeWorkspace("America/New_York");
         String tag = firstTag();
         String fallDay = "/api/days/2026-10-31/unplanned-activities";
@@ -716,7 +710,7 @@ class ExecutionContractTest {
     }
 
     private static void executeOnIsolatedDatabase(String sql) throws Exception {
-        Path database = home.resolve("workspace").resolve("planloom.db");
+        Path database = home.resolve("Planloom").resolve("planloom.db");
         if (!Files.isRegularFile(database)) {
             throw new IllegalStateException("测试规划空间数据库不存在");
         }
@@ -727,28 +721,12 @@ class ExecutionContractTest {
     }
 
     private void initializeWorkspace(String zone) throws Exception {
-        MvcResult begin = mvc.perform(get("/api/setup").servletPath("/api/setup").header("Host", HOST)
-            .header("Origin", "http://" + HOST)).andReturn();
+        MvcResult begin = mvc.perform(get("/api/health").servletPath("/api/health").header("Host", HOST)).andReturn();
         csrf = begin.getResponse().getCookie("XSRF-TOKEN");
         if (csrf == null) {
-            throw new IllegalStateException("初始化页面没有发放 CSRF Cookie");
+            throw new IllegalStateException("健康检查没有发放 CSRF Cookie");
         }
-        Path workspace = Files.createDirectory(home.resolve("workspace"));
-        String payload = json.writeValueAsString(Map.of("name", "执行测试", "location", workspace.toString(),
-            "zoneId", zone, "boundaryTime", "04:00"));
-        Reply started = send(post("/api/setup"), "/api/setup", "setup", payload);
-        if (started.status() != HttpStatus.OK.value()) {
-            throw new IllegalStateException("初始化请求失败 " + started.body());
-        }
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (System.nanoTime() < deadline) {
-            String state = request(get("/api/setup"), "/api/setup").body().path("data").path("status").asString();
-            if (SetupStatus.COMPLETED.name().equals(state)) {
-                return;
-            }
-            Thread.sleep(25);
-        }
-        throw new IllegalStateException("隔离规划空间初始化超时");
+        IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), zone, "04:00");
     }
 
     private String measureActivities() throws Exception {

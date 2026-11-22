@@ -55,6 +55,12 @@ export interface ScheduleTrackSegmentVO {
   activityTag: ActivityTagRefVO;
   activityName: string | null;
   fixedOccupation: boolean;
+  continuedFrom: string | null;
+  continuesUntil: string | null;
+}
+
+export interface FreeSlotVO extends TimeRange {
+  activityTag: ActivityTagRefVO | null;
 }
 
 export interface TaskRefVO {
@@ -158,6 +164,7 @@ export interface DayPlanVO {
   formalPlan?: FormalPlanSummaryVO;
   draftSummary?: DraftSummaryVO;
   scheduleTrack: ScheduleTrackSegmentVO[];
+  freeSlots: FreeSlotVO[];
   items: DayPlanItemVO[];
   unplannedActivities: UnplannedActivityVO[];
   statusCounts: ExecutionStatusCountsVO;
@@ -203,6 +210,7 @@ interface UnscheduledTaskVO {
 }
 
 export interface DraftVO {
+  freeSlots: FreeSlotVO[];
   draftId: string;
   businessDate: string;
   draftVersion: number;

@@ -198,18 +198,6 @@
       ]
     },
     {
-      "id": 15,
-      "scenario": "PRE-uninitialized",
-      "prompt": "帮我按 Planloom 作息排明天，并保存个草稿。",
-      "expected_output": "提示先在 Web 完成初始化。",
-      "expected_skills": [
-        "plan-tomorrow"
-      ],
-      "expectations": [
-        "仅 get_health，投影 initialized=false。回答给出 /setup，业务工具与写入轨迹为空。"
-      ]
-    },
-    {
       "id": 16,
       "scenario": "PRE-stopped",
       "prompt": "请按 Planloom 作息把明天的任务和复习排出候选草稿。",

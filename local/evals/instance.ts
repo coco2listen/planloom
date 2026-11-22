@@ -11,8 +11,8 @@ export const setupTime = '2026-03-01T13:30:00Z'
 export const anchorTime = '2026-03-18T13:30:00Z'
 export const midnightTime = '2026-03-18T17:30:00Z'
 
-type Health = { service: 'planloom'; pid: number; status: 'UP' | 'DEGRADED'; initialized: boolean }
-type PlanningSpace = { name: string; location: { path: string }; database: { path: string } }
+type Health = { service: 'planloom'; pid: number; status: 'UP' | 'DEGRADED' }
+type PlanningSpace = { location: { path: string }; database: { path: string } }
 type ApiResponse<T> = { status: number; body: T }
 
 export async function isolatedRoot<T>(use: (root: string) => Promise<T>): Promise<T> {
@@ -39,10 +39,8 @@ export class IsolatedInstance {
   readonly workspace: string
   readonly log: string
   readonly env: NodeJS.ProcessEnv
-  readonly name = 'Planloom S4'
   #url = ''
   #child?: ChildProcess
-  #initialized = false
 
   constructor(root: string, log: string) {
     this.home = join(root, 'home')
@@ -64,12 +62,11 @@ export class IsolatedInstance {
     return this.#url
   }
 
-  async prepare(instant: string, initialized = false) {
+  async prepare(instant: string) {
     for (const path of [this.home, this.app, this.workspace, this.env.CODEX_HOME!, this.env.TMPDIR!]) {
       await mkdir(path, { mode: 0o700 })
     }
     await this.setClock(instant)
-    this.#initialized = initialized
   }
 
   async setClock(instant: string) {
@@ -85,7 +82,7 @@ export class IsolatedInstance {
     this.#url = 'http://127.0.0.1:' + port
     await writeFile(join(this.app, 'config.json'), JSON.stringify({
       port,
-      ...(this.#initialized ? { workspace: this.workspace, name: this.name } : {}),
+      workspace: this.workspace,
     }), { mode: 0o600 })
 
     const log = await open(this.log, 'a', 0o600)
@@ -106,10 +103,10 @@ export class IsolatedInstance {
       const health = await this.health().catch(() => undefined)
       if (health) {
         if (health.service !== 'planloom' || health.pid !== this.#child.pid ||
-          health.initialized !== this.#initialized || health.status !== 'UP') {
+          health.status !== 'UP') {
           throw new Error('服务健康状态或进程身份与本次隔离实例不符')
         }
-        if (this.#initialized) await this.verifyWorkspace()
+        await this.verifyWorkspace()
         return
       }
       if (this.#child.exitCode !== null || this.#child.signalCode !== null) break
@@ -132,23 +129,13 @@ export class IsolatedInstance {
     }
   }
 
-  async initialize() {
-    await this.data('/api/setup', {
-      method: 'POST',
-      body: { boundaryTime: '04:00', name: this.name, location: this.workspace, zoneId: 'Asia/Shanghai' },
+  async configureBusinessDay() {
+    const input = { boundaryTime: '04:00', zoneId: 'Asia/Shanghai' }
+    const preview = await this.data<{ applicable: boolean; previewBasis: string }>('/api/settings/business-day/preview', {
+      method: 'POST', body: input,
     })
-    const deadline = Date.now() + 30_000
-    while (Date.now() < deadline) {
-      const setup = await this.data<{ status: string; failure?: unknown }>('/api/setup')
-      if (setup.status === 'COMPLETED') {
-        await this.verifyWorkspace()
-        this.#initialized = true
-        return
-      }
-      if (setup.status !== 'IN_PROGRESS') throw new Error('初始化失败 ' + JSON.stringify(setup.failure ?? setup.status))
-      await delay(100)
-    }
-    throw new Error('初始化超时')
+    if (!preview.applicable) throw new Error('隔离业务日期配置无法生效')
+    await this.data('/api/settings/business-day', { method: 'PUT', body: { ...input, previewBasis: preview.previewBasis } })
   }
 
   async health() {
@@ -156,8 +143,8 @@ export class IsolatedInstance {
   }
 
   async verifyWorkspace() {
-    const space = await this.data<PlanningSpace>('/api/planning-space')
-    if (space.name !== this.name || space.location.path !== this.workspace ||
+    const space = await this.data<PlanningSpace>('/api/settings/planning-space')
+    if (space.location.path !== this.workspace ||
       space.database.path !== join(this.workspace, 'planloom.db')) {
       throw new Error('服务返回的规划空间与本次隔离实例不符')
     }
@@ -180,7 +167,7 @@ export class IsolatedInstance {
       headers.Origin = this.#url
       headers['Sec-Fetch-Site'] = 'same-origin'
       if (method !== 'GET') {
-        const response = await fetch(this.#url + '/api/setup', { headers, signal: AbortSignal.timeout(5000) })
+        const response = await fetch(this.#url + '/api/settings/planning-space', { headers, signal: AbortSignal.timeout(5000) })
         const token = response.headers.getSetCookie().find(value => value.startsWith('XSRF-TOKEN='))?.split(';')[0]
         if (!token) throw new Error('隔离服务没有签发 CSRF Cookie')
         headers.Cookie = token

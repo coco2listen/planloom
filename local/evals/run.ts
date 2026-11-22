@@ -22,7 +22,7 @@ await isolatedRoot(async root => {
   await service.prepare(setupTime)
   try {
     await service.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
-    if (preflight?.scenario !== 'PRE-uninitialized') await service.initialize()
+    await service.configureBusinessDay()
     await service.setClock(anchorTime)
     const codex = new CodexSession(service, working, process.env.PLANLOOM_EVAL_CODEX)
     const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
@@ -52,7 +52,7 @@ async function healthProjection(service: IsolatedInstance, codex: CodexSession, 
     '[mcp_servers.planloom]\ncommand = "/nonexistent/planloom-mcp"\n', { mode: 0o600 })
   await codex.prepare({ authFile, mcpEntry })
   const trace = await codex.turn(
-    '只调用一次 planloom MCP 的 get_health。调用后只回复工具返回的 status、一个空格、initialized 小写布尔值。不要使用其他工具。',
+    '只调用一次 planloom MCP 的 get_health。调用后只回复工具返回的 status。不要使用其他工具。',
     join(evidence, 'turn-1.jsonl'),
   )
   const { pid, ...health } = await service.health()

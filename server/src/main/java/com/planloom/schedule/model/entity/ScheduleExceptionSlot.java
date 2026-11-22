@@ -16,6 +16,7 @@ import lombok.Setter;
 public class ScheduleExceptionSlot {
     private Long id;
     private Long scheduleExceptionId;
+    private Long exceptionVersion;
     private String startLocal;
     private String endLocal;
     private Integer startOffsetMinutes;

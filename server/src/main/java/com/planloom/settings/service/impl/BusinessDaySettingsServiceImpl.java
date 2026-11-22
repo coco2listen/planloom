@@ -105,7 +105,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         LocalDate today = businessDays.currentDate(now);
         List<DayBoundarySetting> configs = businessDays.configurations();
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
-        DayBoundarySetting scheduled = scheduled(today, configs);
+        DayBoundarySetting scheduled = businessDays.lastFixedDate() == null ? null : scheduled(today, configs);
         List<BusinessDaySettingsAction> allowed = !mcp && scheduled == null ? List.of(BusinessDaySettingsAction.CHANGE)
             : List.<BusinessDaySettingsAction>of();
         List<BusinessDaySettingsBlockedActionVO> blocked = !mcp && scheduled != null
@@ -140,7 +140,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         List<DayBoundarySetting> configs = businessDays.configurations();
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
         BusinessDayConfigVO currentVO = view(current, now);
-        DayBoundarySetting scheduled = scheduled(today, configs);
+        DayBoundarySetting scheduled = businessDays.lastFixedDate() == null ? null : scheduled(today, configs);
         ArrayList<BusinessDayChangeBlockReason> reasons = new ArrayList<>();
         if (scheduled != null) {
             reasons.add(BusinessDayChangeBlockReason.SCHEDULED_CHANGE_EXISTS);
@@ -149,11 +149,15 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             reasons.add(BusinessDayChangeBlockReason.NO_CHANGE);
         }
 
-        LocalDate effectiveDate = today.plusDays(1);
         LocalDate lastDate = businessDays.lastFixedDate();
+        boolean replaceInitial = lastDate == null;
+        LocalDate effectiveDate = today.plusDays(1);
         LocalDate delayedFrom = lastDate != null && !lastDate.isBefore(effectiveDate) ? lastDate : null;
-        LocalDate candidate = delayedFrom == null ? effectiveDate : delayedFrom.plusDays(1);
-        BusinessDayChangeDelayVO delay = delay(delayedFrom);
+        LocalDate candidate = replaceInitial ? proposedToday(now, zoneId, boundary)
+            : delayedFrom == null ? effectiveDate : delayedFrom.plusDays(1);
+        BusinessDayChangeDelayVO delay = replaceInitial
+            ? new BusinessDayChangeDelayVO(null, null, BusinessDayChangeDelayReason.INITIAL_REPLACEMENT)
+            : delay(delayedFrom);
 
         ProposedBusinessDayConfigVO proposed = new ProposedBusinessDayConfigVO(boundary, display(zoneId, now), zoneId);
         DayBoundarySetting row = new DayBoundarySetting();
@@ -161,18 +165,22 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         row.setBoundaryTime(boundary);
         row.setZoneId(zoneId);
         row.setEffectiveFromDate(candidate.toString());
-        ArrayList<DayBoundarySetting> proposedSettings = new ArrayList<>(configs.stream()
-            .filter(config -> config.getEffectiveFromDate().compareTo(candidate.toString()) < 0).toList());
+        ArrayList<DayBoundarySetting> proposedSettings = new ArrayList<>();
+        if (!replaceInitial) {
+            proposedSettings.addAll(configs.stream()
+                .filter(config -> config.getEffectiveFromDate().compareTo(candidate.toString()) < 0).toList());
+        }
         proposedSettings.add(row);
         BusinessDayIntervalVO transition = null;
         List<AffectedScheduleExceptionVO> affected = List.of();
         String exceptionBasis = "";
         try {
             transition = interval(BusinessDayServiceImpl.calculated(candidate, proposedSettings));
-            if (!transition.startAt().toInstant().isAfter(now)) {
+            if (!replaceInitial && !transition.startAt().toInstant().isAfter(now)) {
                 reasons.add(BusinessDayChangeBlockReason.INVALID_INTERVAL);
             }
-            ScheduleService.ExceptionImpact evaluated = schedule.previewExceptions(candidate,
+            ScheduleService.ExceptionImpact evaluated = schedule.previewExceptions(
+                replaceInitial ? null : candidate,
                 date -> BusinessDayServiceImpl.calculated(date, proposedSettings));
             affected = evaluated.exceptions();
             exceptionBasis = evaluated.basis();
@@ -249,10 +257,30 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
                 problem -> problem.setBusinessDayChangeBlockingReasons(preview.blockingReasons()));
         }
         long operation = audit.operation(UPDATE, false, now);
-        long setting = insertSetting(preview.effectiveFromDate(), request.zoneId(),
-            request.boundaryTime(), operation, now);
+        long setting;
+        if (preview.delay().reason() == BusinessDayChangeDelayReason.INITIAL_REPLACEMENT) {
+            DayBoundarySetting initial = businessDays.configurations().getFirst();
+            settings.delete(Wrappers.<DayBoundarySetting>query().ne("id", initial.getId()));
+            setting = initial.getId();
+            initial.setEffectiveFromDate(preview.effectiveFromDate().toString());
+            initial.setBoundaryTime(request.boundaryTime());
+            initial.setZoneId(request.zoneId());
+            initial.setOperationId(operation);
+            initial.setCreatedAt(now.toEpochMilli());
+            settings.updateById(initial);
+        } else {
+            setting = insertSetting(preview.effectiveFromDate(), request.zoneId(),
+                request.boundaryTime(), operation, now);
+        }
         audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", setting, operation, now);
         return read(false, now);
+    }
+
+    private static LocalDate proposedToday(Instant now, String zoneId, String boundary) {
+        ZoneId zone = ZoneId.of(zoneId);
+        LocalDate date = now.atZone(zone).toLocalDate();
+        Instant start = date.atTime(LocalTime.parse(boundary)).atZone(zone).toInstant();
+        return now.isBefore(start) ? date.minusDays(1) : date;
     }
 
     private long insertSetting(LocalDate date, String zoneId, String boundaryTime, long operationId, Instant now) {

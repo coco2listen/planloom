@@ -3,12 +3,13 @@ import type { DueReviewRoundVO } from '../../repetition/types/repetition';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { useListTasks } from '../../task/api/tasks';
 import { taskStatuses } from '../../task/types/task';
-import type { DraftItemVO } from '../types/dayplan';
+import type { DraftItemVO, FreeSlotVO } from '../types/dayplan';
 import { errorMessage, RangeFields, TagField, type DayFields } from './DayDialog';
 import { displayRange, formatLocal } from './DayFrame';
 
-export function PlanItemFields({ item, tags, zone, nextPlanVersion, dueRounds = [] }: {
+export function PlanItemFields({ item, freeSlot, tags, zone, nextPlanVersion, dueRounds = [] }: {
   item?: DraftItemVO;
+  freeSlot?: FreeSlotVO;
   tags: ActivityTagVO[];
   zone: string;
   nextPlanVersion?: number;
@@ -21,6 +22,7 @@ export function PlanItemFields({ item, tags, zone, nextPlanVersion, dueRounds = 
   const reviewMode = kind === 'REVIEW';
   const availableTags = tags.filter(tag => tag.category === (kind === 'LIFE' ? 'LIFE' : 'TASK'));
   const taskList = useListTasks({ status: 'all', includeArchived: true }, taskMode);
+  const initialRange = item?.timeRange ?? freeSlot;
   const selectedTask = item?.task;
   const tasks = taskList.data?.items ?? [];
   return <>
@@ -65,16 +67,16 @@ export function PlanItemFields({ item, tags, zone, nextPlanVersion, dueRounds = 
           </option>)}
         </select>
       </label>}
-      <TagField tags={availableTags} value={item?.activityTag.activityTagId} />
+      <TagField tags={availableTags} value={item?.activityTag.activityTagId ?? freeSlot?.activityTag?.activityTagId} />
     </div>
     {taskMode && taskList.isError && <p role="alert">{errorMessage(taskList.error)}
       <button type="button" className="day-link" onClick={() => void taskList.refetch()}>重新读取任务</button></p>}
     <div className="plan-item-fields">
-      <RangeFields start={item ? formatLocal(item.timeRange.startAt, zone) : undefined}
-        end={item ? formatLocal(item.timeRange.endAt, zone) : undefined} />
+      <RangeFields start={initialRange ? formatLocal(initialRange.startAt, zone) : undefined}
+        end={initialRange ? formatLocal(initialRange.endAt, zone) : undefined} />
     </div>
-    {nextPlanVersion ? <p className="muted">保存后生成正式计划第 {nextPlanVersion} 版。有排程冲突时仍可保存，冲突会显示在计划项上。</p>
-      : (taskMode || reviewMode) && <p className="muted">{item ? 'AI 理由只读。可以带冲突保存，解决排程冲突后才能发布。'
-        : '用户新增的计划项没有 AI 理由。有排程冲突时仍可保存，冲突显示在计划项上，未解决前不能发布。'}</p>}
+    {nextPlanVersion ? <p className="muted">保存后生成正式计划第 {nextPlanVersion} 版。固定占用时段无法保存，其他排程冲突会显示在计划项上。</p>
+      : (taskMode || reviewMode) && <p className="muted">{item ? 'AI 理由只读。固定占用时段无法保存，解决排程冲突后才能发布。'
+        : '用户新增的计划项没有 AI 理由。固定占用时段无法保存，其他排程冲突需在发布前解决。'}</p>}
   </>;
 }

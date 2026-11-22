@@ -1,3 +1,5 @@
+import type { SchedulingConflictVO } from '../features/dayplan/types/dayplan';
+
 export interface Result<T> {
   code: 'SUCCESS' | 'PENDING_CHANGE_CREATED';
   message: string;
@@ -27,6 +29,7 @@ export interface Problem {
       lastChange?: { clientLabel?: string | null; channel: 'WEB' | 'MCP' | 'SYSTEM'; changedAt: string };
     }[];
   };
+  schedulingConflicts?: SchedulingConflictVO[];
   segmentConflicts?: {
     segmentId: string;
     state: 'RUNNING' | 'ENDED';

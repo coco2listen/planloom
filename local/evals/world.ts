@@ -141,7 +141,7 @@ export async function buildWorld(options: {
     let stableIds: Array<[string, string]>
     try {
       await instance.start(options.jar)
-      await instance.initialize()
+      await instance.configureBusinessDay()
       const state = await applySteps(instance, world.steps)
       if (world.history) {
         await writeHistory(instance, world.history.days, String(resolveValue(state, world.history.taskId)),
@@ -181,7 +181,7 @@ export async function copyWorld(instance: IsolatedInstance, template: string, in
   const ids = z.array(z.tuple([z.string(), z.string()])).parse(
     JSON.parse(await readFile(join(dirname(template), 'ids.json'), 'utf8')),
   )
-  await instance.prepare(instant, true)
+  await instance.prepare(instant)
   await cp(template, join(instance.workspace, 'planloom.db'), { errorOnExist: true, force: false })
   return { ids: new Map(ids), results: new Map<string, unknown>() }
 }

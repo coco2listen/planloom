@@ -18,8 +18,9 @@ codes, status_of = set(pc['enum']), pc.get('x-status', {})
 errors = []
 pending = []
 PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}  # 以及所有 preview* operation（ticket 49）
-# ticket 52 Q4：不与数据库事务同时提交的写入与无副作用的 POST 查询，封闭清单，不得扩大
-NON_DB_WRITE_NO_IDEMPOTENCY = {'startSetup', 'resumeSetup', 'useExistingPlanningSpace', 'updateLaunchMode', 'installIntegrations', 'generateSnapshot', 'checkSetupLocation'}
+# 外部配置写入、可安全重试的引导推进，以及无副作用的 POST 查询。
+NON_DB_WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceRelocation', 'completeWelcomeStep', 'replayWelcome',
+                              'updateLaunchMode', 'installIntegrations', 'generateSnapshot'}
 
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None

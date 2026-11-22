@@ -1,8 +1,8 @@
-import { ArrowRight, ChevronDown, ChevronRight, Info, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Info, TriangleAlert, FolderInput } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
 import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
@@ -17,11 +17,14 @@ import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from 
 import type {
   BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
 } from '../types/settings';
-import { useGetPlanningSpace } from '../../setup/api/setup';
+import { cancelRelocation, planningSpaceQueryKey, replayWelcome, scheduleRelocation, useGetPlanningSpace } from '../../setup/api/setup';
 import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Dialog } from '../../../components/common/Dialog';
+import { Input } from '../../../components/ui/input';
+import { Button } from '../../../components/ui/button';
+import type { PlanningSpaceVO, RelocationVO } from '../../setup/types/setup';
 import { Feedback } from '../../../components/common/Feedback';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { ProblemError } from '../../../lib/http';
@@ -52,8 +55,13 @@ export function SettingsPage() {
   const connected = Boolean(health.data) && !health.isError;
   const canChange = connected && !degraded;
   const content = useRef<HTMLElement>(null);
+  const navigate = useNavigate();
+  const replay = useMutation({ mutationFn: replayWelcome, onSuccess: () => navigate({ to: '/welcome', search: { replay: true } }) });
   return <main className="page-frame settings-frame stack">
-    <h1 className="page-title">设置</h1>
+    <div className="row between settings-heading"><h1 className="page-title">设置</h1>
+      <Button variant="outline" disabled={!canChange || replay.isPending} onClick={() => replay.mutate()}>重新查看首次引导</Button>
+    </div>
+    <Feedback error={replay.error} />
     {degraded && <div className="settings-problem" role="status">
       <TriangleAlert size={16} aria-hidden="true" />数据库暂时不可用，依赖数据库的设置无法读取或修改。
     </div>}
@@ -247,18 +255,36 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
 function PlanningSpacePanel() {
   const read = useGetPlanningSpace();
   const data = read.data?.data.data;
+  const [changing, setChanging] = useState(false);
+  const cancel = useMutation({ mutationFn: cancelRelocation,
+    onSuccess: (response) => queryClient.setQueryData(planningSpaceQueryKey, response) });
   return <section className={`panel stack settings-panel settings-space-panel${data ? '' : ' settings-space-read-panel'}`}
     aria-labelledby="planning-space-title">
     <div className="row between"><h3 id="planning-space-title" className="section-title">规划空间</h3>
-      {data && data.name !== '我的规划空间' && <span className="muted">{data.name}</span>}
+      {data && <Button variant="outline" disabled={read.isError || !!data.pendingRelocation || cancel.isPending}
+        onClick={() => setChanging(true)}><FolderInput data-icon="inline-start" aria-hidden="true" />更换位置</Button>}
     </div>
     <SettingsReadState read={read} label="正在读取规划空间" rows={2}
       failure="无法读取规划空间。" stale="保留上次读取的规划空间。" />
     {data && <>
       <dl className="details-list">
         <SettingsPathRow label="规划空间位置" value={data.location} />
+        <div><dt>状态</dt><dd>{data.status === 'AVAILABLE' ? '正常使用' : '服务异常'}</dd></div>
       </dl>
-      {data.cloudSync.state !== 'NONE' && <div className="feedback" role="status">
+      {data.reason && <div className="settings-problem" role="alert">{data.reason}</div>}
+      {data.backupPath && <p>升级备份 <code className="settings-full-path">{data.backupPath}</code></p>}
+      {data.residualPath && <p role="status">残留路径 <code className="settings-full-path">{data.residualPath}</code></p>}
+      {data.relocationFailure && <div className="settings-problem" role="alert">{data.relocationFailure}</div>}
+      {data.pendingRelocation && <div className="feedback stack" role="status">
+        <strong>重启后生效 · {data.pendingRelocation.mode === 'MOVE' ? '搬迁当前数据' : '在新位置新建空规划空间'}</strong>
+        <span className="settings-full-path">{data.directory} → {data.pendingRelocation.directory}</span>
+        <span>{data.pendingRelocation.deleteOldDirectory ? '切换成功后删除整个旧目录。' : '旧目录保留。'}</span>
+        <span>在终端运行 <code>planloom stop</code>，再运行 <code>planloom start</code>。</span>
+        <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>取消更换</Button>
+      </div>}
+      <Feedback error={cancel.error} />
+      {changing && <RelocationDialog data={data} close={() => setChanging(false)} />}
+      {data.cloudSync?.state && data.cloudSync.state !== 'NONE' && <div className="feedback" role="status">
         <TriangleAlert size={16} aria-hidden="true" />
         <div><strong>{data.cloudSync.state === 'SYNCED' && data.cloudSync.provider === 'ICLOUD_DRIVE'
           ? '规划空间位于 iCloud Drive' : '规划空间位置可能参与云同步'}</strong>
@@ -282,6 +308,63 @@ function PlanningSpacePanel() {
       </details>
     </>}
   </section>;
+}
+
+function RelocationDialog({ data, close }: { data: PlanningSpaceVO; close: () => void }) {
+  const [directory, setDirectory] = useState('');
+  const [mode, setMode] = useState<RelocationVO['mode']>(
+    data.status === 'AVAILABLE' ? 'MOVE' : 'NEW',
+  );
+  const [remove, setRemove] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
+  const action = useMutation({
+    mutationFn: scheduleRelocation,
+    onSuccess: (response) => {
+      queryClient.setQueryData(planningSpaceQueryKey, response);
+      close();
+    },
+  });
+  const deleteOldDirectory = mode === 'MOVE' || remove;
+  const confirmRemoval = mode === 'NEW' && remove;
+
+  return <Dialog title="更换规划空间位置" close={close} busy={action.isPending}>
+    <form className="stack" onSubmit={(event) => {
+      event.preventDefault();
+      action.mutate({ directory: directory.trim(), mode, deleteOldDirectory,
+        confirmation: confirmRemoval ? confirmation : undefined });
+    }}>
+      <p className="muted">更换位置在下次重启服务后生效。请选择空目录或尚不存在的目录。</p>
+      <label className="field"><span>新位置</span>
+        <Input value={directory} required maxLength={4096} onChange={event => setDirectory(event.target.value)} />
+      </label>
+      <fieldset className="stack">
+        <legend>更换方式</legend>
+        <label className="row"><input type="radio" name="mode" checked={mode === 'MOVE'} disabled={data.status !== 'AVAILABLE'}
+          onChange={() => setMode('MOVE')} />搬迁当前数据</label>
+        <label className="row"><input type="radio" name="mode" checked={mode === 'NEW'}
+          onChange={() => setMode('NEW')} />在新位置新建空规划空间</label>
+      </fieldset>
+      {mode === 'NEW' && <label className="row"><input type="checkbox" checked={remove} onChange={event => {
+        setRemove(event.target.checked);
+        setConfirmation('');
+      }} />同时删除旧目录</label>}
+      {deleteOldDirectory && <div className="settings-problem stack">
+        {confirmRemoval && <strong>所有目标、任务、计划与历史将永久删除</strong>}
+        <span>切换成功后将删除整个旧目录及其中全部内容。</span>
+        <code className="settings-full-path">{data.directory}</code>
+        {confirmRemoval && <label className="field"><span>输入旧目录完整路径确认</span>
+          <Input value={confirmation} required onChange={event => setConfirmation(event.target.value)} />
+        </label>}
+      </div>}
+      <Feedback error={action.error} />
+      <div className="row justify-end">
+        <Button type="button" variant="outline" disabled={action.isPending} onClick={close}>取消</Button>
+        <Button type="submit" disabled={action.isPending || !directory.trim() || (confirmRemoval && confirmation !== data.directory)}>
+          安排更换，重启后生效
+        </Button>
+      </div>
+    </form>
+  </Dialog>;
 }
 
 function durationText(minutes: number) {

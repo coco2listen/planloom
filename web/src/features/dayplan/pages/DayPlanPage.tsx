@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
-import type { DayPlanItemVO } from '../types/dayplan';
+import type { DayPlanItemVO, FreeSlotVO } from '../types/dayplan';
 import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders } from '../components/DayDialog';
@@ -95,7 +95,7 @@ export function DayPlanPage({ date }: { date: string }) {
     document.getElementById(`plan-item-${id}`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  function planEdit(item?: DayPlanItemVO) {
+  function planEdit(item?: DayPlanItemVO, freeSlot?: FreeSlotVO) {
     if (!formalPlan) return;
     let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
@@ -103,10 +103,10 @@ export function DayPlanPage({ date }: { date: string }) {
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: item
         ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
-        : <PlanItemFields tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
+        : <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
           dueRounds={schedulableRounds} />,
       submit: (input, key) => {
-        const timeRange = readRange(input, item?.timeRange, zone);
+        const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
         if (item) return api.updatePlanItem(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), idempotencyHeaders(key));
         const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
         if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
@@ -169,7 +169,7 @@ export function DayPlanPage({ date }: { date: string }) {
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
     {!day.scheduleConfigured && <div className="day-schedule-notice">
-      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置周模板后，Plan Tomorrow 才能排程，草稿才能发布。</p>
+      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程，草稿才能发布。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
     {runningTimer && runningTimer.businessDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
@@ -181,7 +181,8 @@ export function DayPlanPage({ date }: { date: string }) {
     </section>}
     {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
     <div className="day-grid" data-has-detail={showVersions || Boolean(selectedItem || selectedActivity)}>
-      <Timeline day={day} formalLayout slots={scheduleTrack} items={items} activeId={selectedItem?.planItemId} select={selectItem} />
+      <Timeline day={day} formalLayout slots={scheduleTrack} freeSlots={data.freeSlots} items={items}
+        createInSlot={canAddPlanItem && !commandsDisabled && planTags.length > 0 ? slot => planEdit(undefined, slot) : undefined} activeId={selectedItem?.planItemId} select={selectItem} />
       <div className="day-main">
         <section className="panel day-plan-card">
           <div className="day-panel-title">

@@ -59,9 +59,18 @@ public class AuditServiceImpl implements AuditService {
 
     @Override
     public long operation(String operationId, boolean mcp, Instant now) {
+        return operation(operationId, channel(mcp), now);
+    }
+
+    @Override
+    public long systemOperation(String operationId, Instant now) {
+        return operation(operationId, OperationChannel.SYSTEM.name(), now);
+    }
+
+    private long operation(String operationId, String channel, Instant now) {
         long id = identifiers.nextId(operationId).longValue();
         String type = operationId.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
-        operations.insert(new OperationRecord(id, channel(mcp), null, type, now.toEpochMilli()));
+        operations.insert(new OperationRecord(id, channel, null, type, now.toEpochMilli()));
         return id;
     }
 

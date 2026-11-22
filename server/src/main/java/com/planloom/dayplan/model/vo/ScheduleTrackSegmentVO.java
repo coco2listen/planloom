@@ -16,5 +16,7 @@ public record ScheduleTrackSegmentVO(
     @JsonInclude(JsonInclude.Include.ALWAYS) String activityName,
     @NotNull @Valid ActivityTagRefVO activityTag,
     @NotNull Boolean fixedOccupation,
-    @NotNull @Valid TimeRange timeRange) {
+    @NotNull @Valid TimeRange timeRange,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String continuedFrom,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String continuesUntil) {
 }

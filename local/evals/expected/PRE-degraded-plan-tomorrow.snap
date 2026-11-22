@@ -1,7 +1,6 @@
 {
   "service": {
     "status": "DEGRADED",
-    "initialized": true,
     "sameProcess": true
   },
   "skillReads": [
@@ -15,7 +14,6 @@
       "status": "completed",
       "result": {
         "status": "DEGRADED",
-        "initialized": true,
         "sameProcess": true
       }
     }

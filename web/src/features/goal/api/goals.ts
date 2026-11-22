@@ -34,7 +34,7 @@ export function goalSearch(search: Record<string, unknown>): GoalSearch {
   };
 }
 
-export function useListGoals(search: GoalSearch) {
+export function useListGoals(search: GoalSearch, enabled = true) {
   const query = new URLSearchParams();
   const { status, priority, ...fields } = search;
   for (const [name, value] of Object.entries(fields)) {
@@ -45,6 +45,7 @@ export function useListGoals(search: GoalSearch) {
   }
   return useQuery<GoalList>({
     queryKey: ['goals', 'list', search],
+    enabled,
     queryFn: ({ signal }) => request<GoalList>('/api/goals?' + query, { signal }).then(response => response.data.data),
     placeholderData: (previous: GoalList | undefined) => previous,
   });

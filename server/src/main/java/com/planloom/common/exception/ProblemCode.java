@@ -19,8 +19,6 @@ public enum ProblemCode {
     REQUEST_REJECTED,
     /** 找不到指定的资源或操作。 */
     NOT_FOUND,
-    /** 规划空间尚未初始化，业务接口不可用。 */
-    NOT_INITIALIZED,
     /** 请求基于旧版本，与资源的当前字段值冲突。 */
     VERSION_CONFLICT,
     /** 已有待确认变更阻止本次操作。 */
@@ -35,7 +33,7 @@ public enum ProblemCode {
     SEGMENT_OVERLAP,
     /** 审核时的草稿身份、状态或版本已发生变化。 */
     DRAFT_CHANGED,
-    /** MCP 进程无法访问本地服务。 */
+    /** 本地服务或规划空间数据库不可用。 */
     SERVICE_UNAVAILABLE,
     /** MCP 进程无法核实写入是否已经生效。 */
     RESULT_UNVERIFIED,
@@ -83,6 +81,8 @@ public enum ProblemCode {
     DATE_NOT_OPEN,
     /** 本次变更会产生排程冲突。 */
     SCHEDULING_CONFLICTS,
+    /** 计划项与固定占用时段重叠。 */
+    FIXED_OCCUPATION_OVERLAP,
     /** 任务当前不符合可排程条件。 */
     TASK_NOT_SCHEDULABLE,
     /** 所选活动标签不可用。 */
@@ -107,6 +107,8 @@ public enum ProblemCode {
     ROUTE_CHANGE_REQUIRED,
     /** 当前状态不允许请求的状态转换。 */
     INVALID_STATUS_TRANSITION,
+    /** 首次引导步骤所需的设置尚未就绪。 */
+    WELCOME_STEP_INVALID,
     /** 当前操作无权修改受保护的字段。 */
     FIELD_LOCKED,
     /** 目标当前状态与所请求的变更冲突。 */
@@ -125,8 +127,6 @@ public enum ProblemCode {
     EVIDENCE_TASK_NOT_COMPLETED,
     /** 延期操作不能与请求中的其他变更一并提交。 */
     POSTPONE_NOT_COMBINABLE,
-    /** 编辑所依据的周模板版本已发生变化。 */
-    WEEK_TEMPLATE_CHANGED,
     /** 业务日期已有作息例外。 */
     SCHEDULE_EXCEPTION_EXISTS,
     /** 活动标签仍被周模板或作息例外引用，不能停用。 */
@@ -151,16 +151,8 @@ public enum ProblemCode {
     REVIEW_NOT_DUE,
     /** 请求不符合复习轮次先后顺序。 */
     REVIEW_ROUND_ORDER,
-    /** 规划空间已经初始化。 */
-    ALREADY_INITIALIZED,
-    /** 另一个初始化任务正在运行。 */
-    SETUP_IN_PROGRESS,
-    /** 选定位置或其内容与之前的检查结果不符。 */
-    SETUP_LOCATION_CHANGED,
-    /** 选定位置没有可接续的初始化任务。 */
-    SETUP_NOT_RESUMABLE,
-    /** 规划空间数据库未通过与当前应用的兼容性检查。 */
-    PLANNING_SPACE_INCOMPATIBLE,
+    /** 规划空间新位置或删除确认无效。 */
+    PLANNING_SPACE_LOCATION_INVALID,
     /** 已存在尚未生效的业务日期设置变更。 */
     BUSINESS_DAY_CHANGE_SCHEDULED,
     /** 新的日界或时区无法安全生效。 */

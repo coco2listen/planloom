@@ -1,6 +1,7 @@
 package com.planloom.task;
 
 import com.planloom.SqlObservation.Sample;
+import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.config.RoutingDataSource;
@@ -14,7 +15,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -70,17 +70,13 @@ class TaskTransactionTest {
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "127.0.0.1:18103";
     /** 规划空间初始化端点。 */
-    private static final String SETUP = "/api/setup";
+    private static final String HEALTH = "/api/health";
     /** 目标 API 端点。 */
     private static final String GOALS = "/api/goals";
     /** 任务 API 端点。 */
     private static final String TASKS = "/api/tasks";
 
-    /** 初始化轮询超时。 */
-    private static final int SETUP_TIMEOUT_SECONDS = 10;
 
-    /** 初始化状态的轮询间隔。 */
-    private static final int SETUP_POLL_MILLIS = 20;
 
     /** 批量任务数。 */
     private static final int BATCH_SIZE = 24;
@@ -91,11 +87,7 @@ class TaskTransactionTest {
     /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
 
-    /** 初始化响应中的状态字段。 */
-    private static final String SETUP_STATUS = "status";
 
-    /** 规划空间已完成初始化的状态。 */
-    private static final String SETUP_COMPLETED = "COMPLETED";
 
     /** 已执行的待确认变更按操作标识查询的 SQL 特征。 */
     private static final String HISTORY_APPLIED_SOURCE = "p.resolved_operation_id in";
@@ -129,27 +121,8 @@ class TaskTransactionTest {
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
-        Path tokenFile = home.resolve("mcp-token");
-        if (SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
-            bearer = Files.readString(tokenFile).strip();
-            return;
-        }
-        MvcResult result = send(get(SETUP));
-        Cookie csrf = result.getResponse().getCookie("XSRF-TOKEN");
-        Path workspace = Files.createDirectory(root.resolve("space"));
-        Map<String, String> input =
-            Map.of("name", "任务图联验", "location", workspace.toString(), "zoneId", "UTC", "boundaryTime", "04:00");
-        send(post(SETUP).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
-            .header("Idempotency-Key", "setup").contentType(MediaType.APPLICATION_JSON)
-            .content(json.writeValueAsBytes(input)));
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(SETUP_TIMEOUT_SECONDS);
-        while (!SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
-            if (System.nanoTime() > end) {
-                throw new IllegalStateException("规划空间初始化超时");
-            }
-            Thread.sleep(SETUP_POLL_MILLIS);
-        }
-        bearer = Files.readString(tokenFile).strip();
+        IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
+        bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
 
     @Test
@@ -433,7 +406,7 @@ class TaskTransactionTest {
     }
 
     private void backfillExecution(String task, String tag, int index) throws Exception {
-        Cookie csrf = send(get(SETUP)).getResponse().getCookie("XSRF-TOKEN");
+        Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         String data = """
             {"name":"投入 %d","taskId":"%s","activityTagId":"%s","timeRange":{
               "start":{"local":"2026-11-18T10:%02d"},"end":{"local":"2026-11-18T10:%02d"}}}

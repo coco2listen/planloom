@@ -31,7 +31,7 @@ def write_without_idempotency(s):
 
 
 def code_status_mismatch(s):
-    op(s, 'getDayPlan')['x-problem-codes']['409'].append('VALIDATION_FAILED')
+    op(s, 'replaceDraft')['x-problem-codes']['409'].append('VALIDATION_FAILED')
 
 
 def untyped_schema(s):

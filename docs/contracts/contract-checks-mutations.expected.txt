@@ -3,7 +3,7 @@ ERROR createGoal: request body must be a *DTO schema
 == write_without_idempotency (exit 1)
 ERROR updateGoal: write without Idempotency-Key
 == code_status_mismatch (exit 1)
-ERROR getDayPlan: VALIDATION_FAILED used with 409, ProblemCode.x-status says 400
+ERROR replaceDraft: VALIDATION_FAILED used with 409, ProblemCode.x-status says 400
 == untyped_schema (exit 1)
 ERROR schema BrokenVO: untyped
 == object_without_properties (exit 1)

@@ -1,6 +1,7 @@
 package com.planloom.decision;
 
 import com.planloom.SqlObservation.Sample;
+import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.config.RoutingDataSource;
 import jakarta.servlet.http.Cookie;
@@ -10,7 +11,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -60,18 +60,14 @@ class DecisionTransactionTest {
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "127.0.0.1:18117";
     /** 规划空间初始化端点。 */
-    private static final String SETUP = "/api/setup";
+    private static final String HEALTH = "/api/health";
     /** 决策 API 端点。 */
     private static final String DECISIONS = "/api/decisions";
 
     /** 等待另一笔请求争用连接写锁的 SQL。 */
     private static final String INSERT_DEPENDENCY = "insert into decision_dependency";
 
-    /** 初始化轮询超时。 */
-    private static final int SETUP_TIMEOUT_SECONDS = 10;
 
-    /** 初始化状态的轮询间隔。 */
-    private static final int SETUP_POLL_MILLIS = 20;
 
     /** 写连接池容量，用于为所有连接安装锁交错观察器。 */
     private static final int WRITE_POOL_SIZE = 4;
@@ -79,11 +75,7 @@ class DecisionTransactionTest {
     /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
 
-    /** 初始化响应中的状态字段。 */
-    private static final String SETUP_STATUS = "status";
 
-    /** 规划空间已完成初始化的状态。 */
-    private static final String SETUP_COMPLETED = "COMPLETED";
 
     @TempDir
     static Path root;
@@ -110,27 +102,8 @@ class DecisionTransactionTest {
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
-        Path tokenFile = home.resolve("mcp-token");
-        if (SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
-            bearer = Files.readString(tokenFile).strip();
-            return;
-        }
-        MvcResult result = send(get(SETUP));
-        Cookie csrf = result.getResponse().getCookie("XSRF-TOKEN");
-        Path workspace = Files.createDirectory(root.resolve("space"));
-        Map<String, String> input =
-            Map.of("name", "决策图联验", "location", workspace.toString(), "zoneId", "UTC", "boundaryTime", "04:00");
-        send(post(SETUP).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
-            .header("Idempotency-Key", "setup").contentType(MediaType.APPLICATION_JSON)
-            .content(json.writeValueAsBytes(input)));
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(SETUP_TIMEOUT_SECONDS);
-        while (!SETUP_COMPLETED.equals(data(send(get(SETUP))).path(SETUP_STATUS).asString())) {
-            if (System.nanoTime() > end) {
-                throw new IllegalStateException("规划空间初始化超时");
-            }
-            Thread.sleep(SETUP_POLL_MILLIS);
-        }
-        bearer = Files.readString(tokenFile).strip();
+        IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
+        bearer = Files.readString(home.resolve("mcp-token")).strip();
     }
 
     @Test

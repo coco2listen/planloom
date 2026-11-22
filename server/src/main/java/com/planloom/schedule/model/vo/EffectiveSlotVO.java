@@ -3,6 +3,7 @@ package com.planloom.schedule.model.vo;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.planloom.common.model.enums.TimeRange;
+import com.planloom.schedule.model.enums.EffectiveScheduleSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
@@ -15,11 +16,14 @@ import jakarta.validation.constraints.NotNull;
 @JsonPropertyOrder({
     "activityName",
     "activityTag",
+    "continuedFrom",
+    "continuesUntil",
     "allocatable",
     "anchoredEnd",
     "anchoredStart",
     "endLocal",
     "fixedOccupied",
+    "source",
     "startLocal",
     "timeRange"
 })
@@ -29,8 +33,11 @@ public record EffectiveSlotVO(
     @NotNull String endLocal,
     @NotNull Boolean anchoredStart,
     @NotNull Boolean anchoredEnd,
-    @NotNull @Valid ActivityTagRefVO activityTag,
+    @JsonInclude(JsonInclude.Include.ALWAYS) @Valid ActivityTagRefVO activityTag,
     @JsonInclude(JsonInclude.Include.ALWAYS) String activityName,
     @NotNull Boolean fixedOccupied,
-    @NotNull Boolean allocatable) {
+    @NotNull Boolean allocatable,
+    @NotNull EffectiveScheduleSource source,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String continuedFrom,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String continuesUntil) {
 }

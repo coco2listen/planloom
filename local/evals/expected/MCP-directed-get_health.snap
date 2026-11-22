@@ -1,8 +1,7 @@
 {
   "service": {
     "service": "planloom",
-    "status": "UP",
-    "initialized": true
+    "status": "UP"
   },
   "calls": [
     {
@@ -13,10 +12,9 @@
       "result": {
         "service": "planloom",
         "status": "UP",
-        "initialized": true,
         "sameProcess": true
       }
     }
   ],
-  "answer": "UP true"
+  "answer": "UP"
 }

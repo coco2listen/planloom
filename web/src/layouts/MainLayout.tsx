@@ -1,13 +1,14 @@
 import { Link, Navigate, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
 import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
-import { healthQueryKey, initializationLost, serviceUnavailable } from '../lib/http';
+import { healthQueryKey, serviceUnavailable } from '../lib/http';
 import { Brand } from '../components/common/Brand';
+import { useWelcomeProgress } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
 
 export function MainLayout() {
@@ -17,17 +18,18 @@ export function MainLayout() {
   const unavailable = serviceUnavailable(health.error);
   const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
   const interrupted = useRef(false);
-  const [admitted, setAdmitted] = useState(false);
-  const [lost, setLost] = useState(false);
-  const setupRoute = pathname === '/setup';
-  const initialized = health.data?.data.data.initialized;
-  const shell = useAppShell(Boolean(initialized && !setupRoute && !lost));
+  const service = health.data?.data.data;
+  const ready = service?.status === 'UP' && !health.isError;
+  const welcome = useWelcomeProgress(ready, service?.pid);
+  const inWelcome = pathname === '/welcome';
+  const admitted = Boolean(welcome.data?.completedAt);
+  const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
   const ruleCount = shell.data?.pendingRuleChangeCount ?? 0;
   const businessDate = shell.data?.currentBusinessDate;
   const watchingAggregates = ['/goals', '/tasks', '/rules'].some(path => pathname === path || pathname.startsWith(path + '/'));
-  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && !lost), refetchInterval: 5000 });
+  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && ready && admitted), refetchInterval: 5000 });
   const running = timer.data?.runningTimer;
   const timerVersion = timer.isSuccess ? (running ? running.segmentId + ':' + running.version : null) : undefined;
   const lastShell = useRef<{ businessDate: string; goalCount: number; taskCount: number; ruleCount: number } | undefined>(undefined);
@@ -56,59 +58,25 @@ export function MainLayout() {
 
 
   useEffect(() => {
-    const onLost = () => { if ((admitted || initialized) && !setupRoute) setLost(true); };
-    initializationLost.addEventListener('lost', onLost);
-    return () => initializationLost.removeEventListener('lost', onLost);
-  }, [admitted, initialized, setupRoute]);
-
-  useEffect(() => {
-    if (setupRoute) {
-      setLost(false);
-      setAdmitted(false);
-    } else if (initialized) {
-      setAdmitted(true);
-    } else if (initialized === false && admitted) {
-      setLost(true);
-    }
-  }, [initialized, admitted, setupRoute]);
-
-  useEffect(() => {
     if (unavailable || abnormal) {
       interrupted.current = true;
-    } else if (initialized && interrupted.current) {
+    } else if (ready && interrupted.current) {
       interrupted.current = false;
       void queryClient.refetchQueries({ type: 'active', predicate: query => query.queryKey[0] !== healthQueryKey[0] },
         { cancelRefetch: false });
     }
-  }, [unavailable, abnormal, initialized]);
+  }, [unavailable, abnormal, ready]);
 
-  if (setupRoute) return <Outlet />;
-  if (lost || (initialized === false && admitted)) {
-    return (
-      <div className="setup-shell">
-        <main className="setup-frame stack workspace-uninitialized">
-          <Brand />
-          <header className="setup-heading">
-            <h1 className="page-title">规划空间尚未初始化</h1>
-            <p className="muted">本地服务正在运行，但还没有可用的规划空间，日计划、目标与任务暂时无法读取。这不是服务异常，完成初始化后会进入今日日计划。</p>
-          </header>
-          <section className="panel workspace-status" aria-label="规划空间状态">
-            <dl>
-              <div><dt>服务地址</dt><dd>{window.location.origin}</dd></div>
-              <div><dt>状态</dt><dd>运行中 · 尚未初始化</dd></div>
-            </dl>
-            <p>之前已经初始化过时，可以在初始化页面选择原来的位置，继续使用已有数据。</p>
-          </section>
-          <Link className="button-primary workspace-setup-action" to="/setup">前往初始化</Link>
-        </main>
-      </div>
-    );
-  }
-  if (initialized === false) return <Navigate to="/setup" replace />;
-  if (!health.data && !admitted) {
-    return <main className="setup-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
-        {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
-      </Feedback>}</main>;
+  if (!service) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
+    {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
+  </Feedback>}</main>;
+  if (ready && !welcome.data) return <main className="page-frame">
+    {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
+  </main>;
+  if (ready && !admitted && !inWelcome) return <Navigate to="/welcome" search={{}} replace />;
+  if (inWelcome) return ready ? <Outlet /> : <Navigate to="/settings" search={{ category: 'data-snapshot' }} replace />;
+  if (service.status === 'DEGRADED' && pathname !== '/settings') {
+    return <Navigate to="/settings" search={{ category: 'data-snapshot' }} replace />;
   }
 
   const connection = unavailable ? '服务不可用' : abnormal ? '服务异常' : '已连接';

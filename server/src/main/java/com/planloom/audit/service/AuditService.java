@@ -50,6 +50,15 @@ public interface AuditService {
     public long operation(String operationId, boolean mcp, Instant now);
 
     /**
+     * 记录由服务自身触发的操作。
+     *
+     * @param operationId 操作标识
+     * @param now 操作发生时刻
+     * @return 新操作记录的标识
+     */
+    public long systemOperation(String operationId, Instant now);
+
+    /**
      * 校验幂等请求是否与原请求一致，并回读受影响资源生成响应。
      *
      * @param <T> 响应数据类型

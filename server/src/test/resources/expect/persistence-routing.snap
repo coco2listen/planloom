@@ -1,4 +1,3 @@
-setup=COMPLETED
 read.query_only=1
 read.foreign_keys=1
 write.query_only=0
