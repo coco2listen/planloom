@@ -226,6 +226,8 @@ HITL：修正与补画契约对账发现的设计缺口，使 `planloom.fig` 与
 
 ## Answer
 
+> 部分已被取代（2026-11-21）：与 `/setup`、初始化、初始化接续、接入已有规划空间或 `NOT_INITIALIZED` 有关的结论已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 1 取代。
+
 2026-11-19 结案：36 项设计缺口分 5 批补画或改画，每批评审图都经用户确认，最终 `planloom.fig` 由脚本完整重建（316 张画板，文字缺失 0）。各批的决定、示例数据与回查数字见 Comments 中的「批次 N 定稿」。
 
 1. 批次 1（G22–G26、G28–G33）：settings 与 setup。快照文件名统一为 `planloom-snapshot.html`；未初始化、服务异常、服务不可用三态区分；`exports/settings-1440.png` 已重新导出。

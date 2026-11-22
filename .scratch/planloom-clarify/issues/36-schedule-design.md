@@ -68,6 +68,8 @@ HITL：设计 `schedule`（`/schedule`），按 map Notes「页面设计 ticket�
 
 ## Answer
 
+> 部分已被取代（2026-11-21）：按星期分别配置的周模板、生效日期与待生效版本、保存生效预览、复制到其他星期、作息完整覆盖（不留缺口）与示例预填，已由 [ADR 0016](../../../docs/adr/0016-schedule-base-template.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 3+4 取代。
+
 用户于 2026-11-17 确认 `schedule` 的 3 张默认画板、15 张状态变体与「局部状态」汇总板，`schedule` 达到 map 的页面确认标准。用户同时决定自定义活动标签复用十种 `color/label-*` 并可在创建后更换，颜色持久化到 `activity_tag.color_key`。
 
 1. **版面**：两栏；页头（「作息」+ 说明「作息只在 Web 修改，MCP 只读」+「配置历史」）与生效条横跨全宽；主栏 912 放周模板、作息例外、活动标签；右栏 440 吸附放可分配预算、专注与休息、复习默认间隔、研究建议（[页面布局与滚动规范](../../docs/design/frontend/page-layout.md) 的 `schedule` 行）。页头与生效条下方为主栏与右栏顶端对齐的工作区。

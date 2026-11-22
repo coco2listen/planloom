@@ -208,6 +208,8 @@ Q13–Q20 全部采用推荐方案，并附补充约束；Q16 的备份限定为
 
 `SNAPSHOT_GENERATION_IN_PROGRESS` 是落实用户补充约束 1、2 新增的：手动生成等待其他生成有上限，超时返回它，不宣称正在运行的生成已经停止。原始异常信息经过安全处理，不暴露凭据、业务内容或堆栈；实际可能返回的状态码都在 operation 中声明。
 
+> 已被取代（2026-11-21）：Q15、Q16 以及第三轮第 5 条中的临时备份移除失败恢复规则，已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 1 取代（启动时自动建库、自动升级、失败降级，删除 `/setup*`、`useExistingPlanningSpace` 与 `planloom-setup.json`）。
+
 **Q15 初始化状态与持久化（方案 1）**：状态 `NOT_STARTED`、`IN_PROGRESS`、`FAILED`、`INTERRUPTED`、`COMPLETED`，转换写在 `SetupStatus` 描述中；新建的步骤为 `CHECK_LOCATION`、`CREATE_SPACE`、`MIGRATE_SCHEMA`、`WRITE_INITIAL_CONFIG`。应用目录的本地配置与规划空间内的 `planloom-setup.json` 共同保存恢复依据。
 
 1. 进度标记可靠写入；恢复时核实真实目录、数据库、Flyway 迁移历史与初始化数据。

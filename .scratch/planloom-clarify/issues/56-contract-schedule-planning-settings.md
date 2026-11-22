@@ -20,6 +20,8 @@ Blocked by: 55
 
 ## Answer
 
+> 部分已被取代（2026-11-21）：按星期分别配置的周模板、生效日期与待生效版本、保存生效预览、复制到其他星期、作息完整覆盖（不留缺口）与示例预填，已由 [ADR 0016](../../../docs/adr/0016-schedule-base-template.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 3+4 取代。
+
 2026-11-19，[`openapi.yaml`](../../../docs/contracts/openapi.yaml) 冻结为 `1.2.0`。本地 annotated tag `contract-v1.2.0` 指向契约提交 `5dd1e16`。
 
 - `get_effective_schedule` 每次成功返回的 `data` 根层含必填非空的 `focusMinutes`（整数分钟，最小 `1`）、`restMinutes`（整数分钟，最小 `0`）和 `researchAdviceEnabled`（布尔值）。每次查询用同一数据库读快照取得当前设置与按请求业务日期解析的 `days`。查询历史日期或作息未配置的日期也返回当前设置。初始化值为 `50`、`10`、`false`，通过 Web 修改后立即生效。

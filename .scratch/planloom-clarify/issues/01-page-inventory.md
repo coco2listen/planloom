@@ -16,6 +16,8 @@ Blocked by: None
 
 ## Answer
 
+> 部分已被取代（2026-11-21）：与 `/setup`、初始化、初始化接续、接入已有规划空间或 `NOT_INITIALIZED` 有关的结论已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 1 取代。
+
 页面清单、路由、画板、一句话职责、主导航、默认入口与核心页面见 [sitemap.md](../assets/sitemap.md)；术语（日计划、正式计划、草稿、计划项、执行记录、复盘）见 `GLOSSARY.md`。要点：
 
 - 日计划按日期切换：`/day/:date`（执行与过去日期查询共用，不另建历史页）、`/day/:date/review`、`/day/:date/draft`；正式计划页只显示草稿入口；版本历史与比较为日计划页的侧边抽屉 `day-versions`。

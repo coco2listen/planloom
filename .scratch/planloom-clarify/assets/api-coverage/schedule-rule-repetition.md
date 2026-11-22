@@ -1,5 +1,7 @@
 # schedule、rule、repetition 契约覆盖对照
 
+> 部分已被取代（2026-11-21）：作息相关行已由 [ADR 0016](../../../../docs/adr/0016-schedule-base-template.md) 取代，见 [加减法讨论](../../../planloom-trim/issues/01-trim-grilling.md)。
+
 [契约草案：schedule、rule 与 repetition](../../issues/50-contract-schedule-rule.md) 的产出（第二轮 2026-11-18 用户确认）。operation 与字段以 [docs/contracts/openapi.yaml](../../../../docs/contracts/openapi.yaml) 为准：本模块 31 个 operation、9 个 MCP 工具。
 
 ## 对账依据

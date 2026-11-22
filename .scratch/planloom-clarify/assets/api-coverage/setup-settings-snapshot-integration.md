@@ -1,5 +1,7 @@
 # setup、settings、snapshot、integration 契约覆盖对照
 
+> 部分已被取代（2026-11-21）：setup 相关行（初始化、接续、接入已有规划空间、需确认的升级、`initialized`）已由 [ADR 0015](../../../../docs/adr/0015-planning-space-auto-provisioning.md) 取代。
+
 [契约草案：setup、settings、snapshot 与 integration](../../issues/52-contract-setup-settings.md) 的产出（第二轮 2026-11-19 用户确认）。operation 与字段以 [docs/contracts/openapi.yaml](../../../../docs/contracts/openapi.yaml) 为准：本模块 19 个 operation（新增 17 个，`getHealth`、`getAppShell` 为骨架已有），MCP 工具 2 个（`get_health`、`get_business_day_settings`），其余均为 Web 专属。
 
 ## 对账依据

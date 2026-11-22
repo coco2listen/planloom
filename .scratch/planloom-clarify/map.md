@@ -2,6 +2,8 @@
 
 Labels: wayfinder:map
 
+> 2026-11-21 加减法：`/setup` 与运行期初始化由 [ADR 0015](../../docs/adr/0015-planning-space-auto-provisioning.md) 取代；周模板、生效日期与作息完整覆盖由 [ADR 0016](../../docs/adr/0016-schedule-base-template.md) 取代；默认日界改为 00:00。详见 [加减法讨论](../planloom-trim/issues/01-trim-grilling.md)。
+
 ## Destination
 
 七项产物全部定稿：全部页面设计已确认、数据库 schema 已确认、`openapi.yaml` 已冻结、技术选型 ADR 已确认、两个主 Skill 与 Review Scheduler 内部子流程的 HITL 部分（`SKILL.md` 草稿、`evals/evals.json` 用例与断言、触发描述正反用例）已确认、AFK 实现规则已确认、交付切片已划定。之后交给 `/to-spec` 按切片产出 spec 与 tickets。

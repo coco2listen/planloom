@@ -97,6 +97,8 @@ Blocked by: 20, 21, 53, 54, 55
 
 ## Answer
 
+> 部分已被取代（2026-11-21）：与 `/setup`、初始化、初始化接续、接入已有规划空间或 `NOT_INITIALIZED` 有关的结论已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 1 取代。
+
 2026-11-19 用户确认第一轮 Q1–Q5 和第二轮 Q6–Q8。
 
 ### 自主实现规则

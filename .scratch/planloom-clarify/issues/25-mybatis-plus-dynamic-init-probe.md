@@ -1,5 +1,7 @@
 # 25: MyBatis-Plus 动态初始化与 Java 25 组合探针
 
+> 已被取代（2026-11-21）：运行期动态初始化方案随 `/setup` 一并取消，见 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md)。探针中关于读写分池、`transactionMode=IMMEDIATE`、`SQLITE_BUSY` 与 Hikari 驱逐的结论仍有效。
+
 Type: task
 Status: resolved
 Blocked by: None

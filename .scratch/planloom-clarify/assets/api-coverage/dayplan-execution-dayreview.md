@@ -1,5 +1,7 @@
 # dayplan、execution、dayreview 契约覆盖对照
 
+> 部分已被取代（2026-11-21）：固定占用相关行已由 [ADR 0016](../../../../docs/adr/0016-schedule-base-template.md) 取代，见 [加减法讨论](../../../planloom-trim/issues/01-trim-grilling.md)。
+
 [契约草案：dayplan、execution 与 dayreview](../../issues/48-contract-dayplan-execution.md) 的产出。
 
 ## 对账依据

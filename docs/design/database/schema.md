@@ -456,6 +456,8 @@ erDiagram
 
 ### 4.2 作息例外与锚定时段
 
+> 部分已被取代（2026-11-21）：作息允许未安排时段，「恰好覆盖、不得缺口」的校验由 [ADR 0016](../../adr/0016-schedule-base-template.md) 取代；作息例外从保存时刻生效。
+
 - 作息例外不固化业务日；`schedule_exception.business_date` 只做格式校验。
 - 时段按本地日期时刻保存。第一段的 `start_local` 可为 NULL，表示业务日起点；最后一段的 `end_local` 可为 NULL，表示业务日终点；单个时段可首尾都为 NULL，覆盖整个业务日。部分唯一索引保证每份例外最多一个起点锚定、一个终点锚定。夏令时重叠需取较晚偏移时填写 `*_offset_minutes`，锚定端不能带偏移。
 - 解析：读取或校验时，用该业务日的区间（已固化取 `business_day`，未固化按配置历史计算）与时区解析；锚定端取业务日起止，内部时段保留原本地日期时刻。
@@ -586,6 +588,8 @@ SELECT EXISTS (SELECT 1 FROM reach WHERE src = dst);
 ```
 
 ### 4.10 排程冲突与状态转换
+
+> 部分已被取代（2026-11-21）：新写入的计划项与固定占用时段重叠时直接拒绝，「占用固定活动」只保留给作息变更前已存在的重叠（[ADR 0016](../../adr/0016-schedule-base-template.md)）。
 
 - 七类排程冲突（时间重叠、容量超出、依赖不满足、占用固定活动、睡眠或自由时间、缺少必要休息、不可排程）用 `java.time` 与 Service 代码校验，不引入求解器、规则引擎或区间库；Web 与 MCP 共用一个校验入口与报告结构；发布时以最新业务状态重新校验。数据库只保证时间区间与引用的基本合法性。
 - 状态值由 `CHECK` 约束；状态转换（目标、阶段、里程碑、任务、草稿、待确认变更、复习序列等）由 Service 显式方法校验，非法转换返回业务错误。
@@ -725,6 +729,8 @@ GROUP BY p.business_date;
 
 #### `planning_space`
 
+> 已被取代（2026-11-21）：本节的初始化、接续、接入已有规划空间、需确认的升级与「名称」列，已由 [ADR 0015](../../adr/0015-planning-space-auto-provisioning.md) 取代：服务启动时幂等自动建库与自动升级，删除 `planloom-setup.json` 与 `name`；`setup_completed_at` 保留为初始配置已写入的幂等标记。以下保留原设计供追溯。
+
 规划空间单行记录；`setup_completed_at` 为空表示初始化未完成、可接续。
 
 初始化与接入（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q15、Q16）：
@@ -829,6 +835,8 @@ GROUP BY p.business_date;
 | `updated_at` | INTEGER | 是 |  |  |  |
 
 #### `week_template_version`
+
+> 已被取代（2026-11-21）：按星期的周模板版本与 `effective_from_date`（次日起生效、生效前可改）由 [ADR 0016](../../adr/0016-schedule-base-template.md) 取代：基础模板 + 星期覆盖，保存即生效，按生效时刻切换；表结构交给 spec。
 
 周模板的一个生效版本；业务日 D 作息未配置 = 不存在 `effective_from_date <= D` 的版本。生效前可改。
 

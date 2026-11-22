@@ -75,6 +75,8 @@ Blocked by: None
 
 **Q8 初始化的数据安全。**
 
+> 部分已被取代（2026-11-21）：与 `/setup`、初始化、初始化接续、接入已有规划空间或 `NOT_INITIALIZED` 有关的结论已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 1 取代。
+
 - 位置为空或不存在：新建规划空间。
 - 已是合法的 Planloom 规划空间：继续使用或换位置；初始化中断过的，按已完成步骤安全接续。
 - 非空且不是 Planloom 规划空间：拒绝初始化，要求选空目录或新建子目录。

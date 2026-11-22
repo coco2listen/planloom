@@ -24,6 +24,8 @@ Blocked by: 02, 03, 04, 05, 06, 07, 13
 
 ## Answer
 
+> 部分已被取代（2026-11-21）：与 `/setup`、初始化、初始化接续、接入已有规划空间或 `NOT_INITIALIZED` 有关的结论已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 与 [加减法讨论](../../planloom-trim/issues/01-trim-grilling.md) 需求 1 取代。
+
 已结案：三轮（Q1–Q25）全部确认，正式结构说明为 [docs/design/database/schema.md](../../../docs/design/database/schema.md)（49 张表、73 个索引、33 个触发器、86 个外键，按模块的 ER 图、关键机制、数据库与 Service 分工、需求覆盖对照表与验证状态），完整 DDL 草案为 [schema-draft.sql](../assets/schema-draft.sql)，数据库级验证脚本在 [schema-checks/](../assets/schema-checks/)。Flyway `V1` 与 `server/` 代码属于后端第一个切片；Spring、MyBatis 与 Service 行为未验证，作为实现切片的验收项。`docs/design/database/schema.md` 在全部轮次确认后撰写；Flyway `V1` 与 `server/` 代码属于后端第一个切片，不在本 ticket 产出。
 
 ### 第一轮（Q1–Q7，已确认）

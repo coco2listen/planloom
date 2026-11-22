@@ -1,5 +1,7 @@
 # 初始化升级的运行时覆盖
 
+> 部分已被取代（2026-11-21）：setup 相关行（初始化、接续、接入已有规划空间、需确认的升级、`initialized`）已由 [ADR 0015](../../../../docs/adr/0015-planning-space-auto-provisioning.md) 取代。
+
 S5 03 沿用 [OpenAPI](../../../../docs/contracts/openapi.yaml) 的 setup operation 和 [初始化定稿](../../issues/40-setup-design.md)。业务规则以 [ticket 52 Q15、Q16 与第三轮第 5 条](../../issues/52-contract-setup-settings.md)、[schema.md 的规划空间规则](../../../../docs/design/database/schema.md#planning_space) 和 [ADR 0005](../../../../docs/adr/0005-backend-runtime-and-persistence.md) 为准。
 
 通过 OpenPencil CLI 读取 `planloom.fig` 的 `setup` 页面结构和 Components 的 Badge、Button、Alert、Progress/Segment。以下 ID 对应 `openpencil tree docs/design/frontend/planloom.fig --page setup` 的输出。

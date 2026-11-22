@@ -1,5 +1,7 @@
 # Planloom 页面清单与 sitemap
 
+> 部分已被取代（2026-11-21）：`/setup` 页与「`/` 按初始化状态进入 `/setup`」已由 [ADR 0015](../../../docs/adr/0015-planning-space-auto-provisioning.md) 取代；服务启动时自动建库，`/setup` 重定向到 `/settings`。
+
 > 来源：[页面清单与页面关系](../issues/01-page-inventory.md)。本文件只确定页面是否存在、路由归属、设计画板与一句话职责；底层机制以各「交由」列指向的 ticket 为准。当前视觉和操作层级见[全站设计定稿](../../planloom-figma-ia/assets/decisions.md)。画板 slug 用于 `docs/design/frontend/prompts/<slug>.md`、`docs/design/frontend/reference/<slug>-vN.png` 与 `docs/design/frontend/exports/<slug>-<宽度>.png`。
 
 ## Web 页面（需 Spring Boot 运行）
