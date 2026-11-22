@@ -1,0 +1,7 @@
+# Project-scoped MCP for Planloom. Only loaded by Codex while this project is trusted.
+# figcraft-cli is installed globally; this server is registered for this project only.
+[mcp_servers.figcraft]
+command = "/Users/silas/.local/bin/figcraft-cli"
+args = ["mcp", "--attach", "7979"]
+startup_timeout_sec = 60
+tool_timeout_sec = 120
