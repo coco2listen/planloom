@@ -1,5 +1,3 @@
-.settings-frame .settings-grid > .settings-integration { gap: 12px; }
-.settings-frame .settings-integration .section-title { font-size: var(--text-xl); line-height: var(--leading-xl); }
 .integration-panel { padding: 11px 23px 12px; }
 .integration-group + .integration-group { border-top: 1px solid var(--color-divider); }
 .integration-group { padding-block: 10px; }
@@ -37,16 +35,11 @@
   display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-radius: var(--radius-md);
   color: var(--color-info-foreground); background: var(--color-info-soft); font-size: var(--text-sm); line-height: var(--leading-sm);
 }
+.integration-notice + .integration-notice { margin-top: 8px; }
 .integration-notice > svg { flex: none; }
 .integration-notice[data-tone="warning"] { color: var(--color-warning); background: var(--color-warning-soft); }
 .integration-notice[data-tone="danger"] { color: var(--color-destructive-hover); background: var(--color-destructive-soft); }
 .integration-results { padding-inline-start: 18px; list-style: disc; }
-.integration-skeleton > div { display: flex; align-items: center; gap: 28px; min-height: 52px; }
-.integration-skeleton > div + div { border-top: 1px solid var(--color-divider); }
-.integration-skeleton > div:last-child { min-height: 78px; }
-.integration-skeleton span { display: block; width: 96px; max-width: 30%; height: 12px; border-radius: var(--radius-full); background: var(--color-muted); }
-.integration-skeleton span + span { width: 192px; }
-
 @media (max-width: 900px) {
   .integration-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .integration-actions, .integration-row > .button-secondary { grid-column: 1 / -1; justify-self: end; }
@@ -56,3 +49,12 @@
   .integration-details { padding-inline: 12px; }
   .integration-detail { grid-template-columns: 80px minmax(0, 1fr); }
 }
+
+.integration-project { overflow-wrap: anywhere; }
+.integration-project-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 6px;
+}
+.integration-project-input .button-secondary { white-space: nowrap; }

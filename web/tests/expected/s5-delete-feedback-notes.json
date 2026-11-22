@@ -1,0 +1,254 @@
+{
+  "mutations": [
+    {
+      "stale": [
+        409,
+        "VERSION_CONFLICT",
+        "DELETE",
+        [
+          [
+            "reasonableMinutes",
+            {
+              "type": "INTEGER",
+              "integer": 40
+            },
+            false,
+            {
+              "changedAt": "2026-11-19T04:00:00Z",
+              "channel": "WEB",
+              "clientLabel": null
+            }
+          ]
+        ]
+      ],
+      "deleted": [
+        200,
+        "SUCCESS",
+        null
+      ],
+      "replay": [
+        200,
+        "SUCCESS",
+        null
+      ],
+      "replayEvidence": [
+        1,
+        1,
+        "CURRENT",
+        "CURRENT",
+        false,
+        false
+      ],
+      "repeatedWithoutKey": [
+        404,
+        "NOT_FOUND",
+        null
+      ],
+      "reused": [
+        422,
+        "IDEMPOTENCY_KEY_REUSED",
+        null
+      ]
+    },
+    {
+      "stale": [
+        409,
+        "VERSION_CONFLICT",
+        "DELETE",
+        [
+          [
+            "noteVoided",
+            {
+              "type": "BOOLEAN",
+              "boolean": true
+            },
+            false,
+            {
+              "changedAt": "2026-11-19T04:00:00Z",
+              "channel": "WEB",
+              "clientLabel": null
+            }
+          ]
+        ]
+      ],
+      "deleted": [
+        200,
+        "SUCCESS",
+        null
+      ],
+      "replay": [
+        200,
+        "SUCCESS",
+        null
+      ],
+      "replayEvidence": [
+        2,
+        2,
+        "CURRENT",
+        "CURRENT",
+        false,
+        false
+      ],
+      "repeatedWithoutKey": [
+        404,
+        "NOT_FOUND",
+        null
+      ],
+      "reused": [
+        422,
+        "IDEMPOTENCY_KEY_REUSED",
+        null
+      ]
+    },
+    {
+      "stale": [
+        409,
+        "VERSION_CONFLICT",
+        "DELETE",
+        [
+          [
+            "noteVoided",
+            {
+              "type": "BOOLEAN",
+              "boolean": true
+            },
+            false,
+            {
+              "changedAt": "2026-11-19T04:00:00Z",
+              "channel": "WEB",
+              "clientLabel": null
+            }
+          ]
+        ]
+      ],
+      "deleted": [
+        200,
+        "SUCCESS",
+        null
+      ],
+      "replay": [
+        200,
+        "SUCCESS",
+        null
+      ],
+      "replayEvidence": [
+        3,
+        3,
+        "CURRENT",
+        "CURRENT",
+        false,
+        false
+      ],
+      "repeatedWithoutKey": [
+        404,
+        "NOT_FOUND",
+        null
+      ],
+      "reused": [
+        422,
+        "IDEMPOTENCY_KEY_REUSED",
+        null
+      ]
+    }
+  ],
+  "updateRemovedFeedback": [
+    410,
+    "RESOURCE_DELETED",
+    null
+  ],
+  "replayRemovedFeedback": [
+    410,
+    "RESOURCE_DELETED",
+    null
+  ],
+  "staleNotes": [
+    [
+      409,
+      "VERSION_CONFLICT",
+      [
+        [
+          "note",
+          "WEB"
+        ]
+      ],
+      null
+    ],
+    [
+      409,
+      "VERSION_CONFLICT",
+      [
+        [
+          "note",
+          "WEB"
+        ]
+      ],
+      null
+    ]
+  ],
+  "latest": [
+    null,
+    "保留问题",
+    0,
+    null,
+    "活动保留"
+  ],
+  "html": [
+    false,
+    false,
+    true
+  ],
+  "revisions": [
+    [],
+    [
+      "issue"
+    ],
+    [
+      "activityTagId",
+      "name"
+    ]
+  ],
+  "postDeletionMerge": [
+    [
+      [
+        200,
+        "SUCCESS"
+      ],
+      [
+        200,
+        "SUCCESS"
+      ]
+    ],
+    [
+      "删除后新增计划备注",
+      "其他标签页更新的问题",
+      "删除后新增活动备注",
+      "其他标签页更新的名称"
+    ]
+  ],
+  "deletion": [
+    {
+      "entity_type": "PLAN_ITEM_EXECUTION",
+      "field_name": "note",
+      "owner_entity_type": null,
+      "owner_entity_id": null,
+      "channel": "WEB",
+      "operation_type": "DELETE_PLAN_ITEM_NOTE"
+    },
+    {
+      "entity_type": "QUICK_FEEDBACK",
+      "field_name": null,
+      "owner_entity_type": null,
+      "owner_entity_id": null,
+      "channel": "WEB",
+      "operation_type": "DELETE_QUICK_FEEDBACK"
+    },
+    {
+      "entity_type": "UNPLANNED_ACTIVITY",
+      "field_name": "note",
+      "owner_entity_type": null,
+      "owner_entity_id": null,
+      "channel": "WEB",
+      "operation_type": "DELETE_UNPLANNED_ACTIVITY_NOTE"
+    }
+  ]
+}

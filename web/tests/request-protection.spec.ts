@@ -1,5 +1,6 @@
 import { expect, type APIResponse } from '@playwright/test'
-import { s1ChannelCases, s2ChannelCases, s3ChannelCases } from './channel-cases'
+import { s1ChannelCases, s2ChannelCases, s3ChannelCases, s4AndS5ChannelCases } from './channel-cases'
+import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
 async function rejection(response: APIResponse) {
@@ -42,51 +43,74 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ request, se
   }, null, 2) + '\n').toMatchSnapshot('request-protection.json')
 })
 
-test('所有已交付 operation 在初始化前按契约执行认证与渠道校验', async ({ request, service }) => {
-  const mcp = 'Bearer ' + await service.mcpToken()
-  const matrices = []
-  for (const [slice, cases] of [['S1', s1ChannelCases], ['S2', s2ChannelCases], ['S3', s3ChannelCases]] as const) {
-    const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, crossSite: 0, channel: 0 }
-    const mismatches: string[] = []
-    for (const [operation, method, route, channel] of cases) {
-      const url = service.url + route.replace(/\{businessDate\}/g, '2026-11-20').replace('{entityType}', 'TASK').replace(/\{[^}]+\}/g, '1')
-      const sameOrigin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
-      const send = (headers: Record<string, string>) => request.fetch(url, { method, headers })
+test('全部契约 operation 在已初始化的打包服务上校验来源、凭据和渠道', async ({ page, service }) => {
+  const { web, mcp } = await goalTestSession(page, service)
+  const cases = new Map([...s1ChannelCases, ...s2ChannelCases, ...s3ChannelCases, ...s4AndS5ChannelCases]
+    .map(row => [row[0], row]))
+  const checks = { invalidBearer: 0, wrongHost: 0, foreignOrigin: 0, crossSite: 0, csrf: 0, channel: 0 }
+  const mismatches: string[] = []
+  const sameOrigin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
+  const formalRoutes: { operation: string; channel: string; accepted: boolean }[] = []
 
-      const invalid = await send({ ...sameOrigin, Authorization: 'Bearer invalid' })
-      const badToken = await rejection(invalid)
-      if (badToken.status === 401 && badToken.code === 'MCP_TOKEN_INVALID' && badToken.problem
-        && invalid.headers()['www-authenticate']?.startsWith('Bearer')) checks.invalidBearer++
-      else mismatches.push(operation + ' invalid Bearer: ' + JSON.stringify(badToken))
+  for (const [operation, method, route, channel] of cases.values()) {
+    const url = service.url + route.replaceAll('{businessDate}', '2026-11-19')
+      .replace('{entityType}', 'TASK').replace(/\{[^}]+\}/g, '1')
+    const send = (headers: Record<string, string>, data?: object) => page.request.fetch(url, { method, headers, data })
 
-      const host = await rejection(await send({ ...sameOrigin, Host: 'example.invalid' }))
-      if (host.status === 403 && host.code === 'REQUEST_REJECTED' && host.problem) checks.wrongHost++
-      else mismatches.push(operation + ' wrong Host: ' + JSON.stringify(host))
+    const invalid = await send({ ...sameOrigin, Authorization: 'Bearer invalid' })
+    const badToken = await rejection(invalid)
+    if (badToken.status === 401 && badToken.code === 'MCP_TOKEN_INVALID' && badToken.problem
+      && invalid.headers()['www-authenticate'] === 'Bearer') checks.invalidBearer++
+    else mismatches.push(operation + ' invalid Bearer: ' + JSON.stringify(badToken))
 
-      if (operation !== 'getHealth') {
-        const origin = await rejection(await send({ ...sameOrigin, Origin: 'https://example.invalid' }))
-        if (origin.status === 403 && origin.code === 'REQUEST_REJECTED' && origin.problem) checks.foreignOrigin++
-        else mismatches.push(operation + ' foreign Origin: ' + JSON.stringify(origin))
-        const site = await rejection(await send({ ...sameOrigin, 'Sec-Fetch-Site': 'cross-site' }))
-        if (site.status === 403 && site.code === 'REQUEST_REJECTED' && site.problem) checks.crossSite++
-        else mismatches.push(operation + ' cross-site Fetch Metadata: ' + JSON.stringify(site))
-      }
+    const host = await rejection(await send({ ...sameOrigin, Host: 'example.invalid' }))
+    if (host.status === 403 && host.code === 'REQUEST_REJECTED' && host.problem) checks.wrongHost++
+    else mismatches.push(operation + ' wrong Host: ' + JSON.stringify(host))
 
-      // 从 S2 开始，在同一未初始化实例中逐一检查两个合法凭据渠道。
-      const candidates = slice !== 'S1' ? ['web', 'mcp'] : [channel === 'mcp' ? 'web' : 'mcp']
-      for (const candidate of candidates) {
-        const response = await send(candidate === 'mcp' ? { ...sameOrigin, Authorization: mcp } : sameOrigin)
-        const result = await rejection(response)
-        const accepted = operation === 'getHealth' ? result.status === 200
-          : result.status === 409 && result.code === 'NOT_INITIALIZED' && result.problem
-        const rejected = result.status === 403 && result.code === 'CHANNEL_FORBIDDEN' && result.problem
-        const allowed = channel === 'shared' || candidate === channel
-        if (allowed ? accepted : rejected) checks.channel++
-        else mismatches.push(operation + ' ' + candidate + ': ' + JSON.stringify(result))
+    if (operation !== 'getHealth') {
+      const origin = await rejection(await send({ ...sameOrigin, Origin: 'https://example.invalid' }))
+      if (origin.status === 403 && origin.code === 'REQUEST_REJECTED' && origin.problem) checks.foreignOrigin++
+      else mismatches.push(operation + ' foreign Origin: ' + JSON.stringify(origin))
+      const site = await rejection(await send({ ...sameOrigin, 'Sec-Fetch-Site': 'cross-site' }))
+      if (site.status === 403 && site.code === 'REQUEST_REJECTED' && site.problem) checks.crossSite++
+      else mismatches.push(operation + ' cross-site Fetch Metadata: ' + JSON.stringify(site))
+    }
+
+    if (method !== 'GET' && channel !== 'mcp') {
+      const unprotected = await rejection(await send(sameOrigin))
+      if (unprotected.status === 403 && unprotected.code === 'REQUEST_REJECTED' && unprotected.problem) checks.csrf++
+      else mismatches.push(operation + ' missing CSRF: ' + JSON.stringify(unprotected))
+    }
+
+    // 合法渠道使用诊断用的空请求。业务校验或实体不存在仍证明经过已绑定路由。
+    for (const candidate of ['web', 'mcp'] as const) {
+      const headers = candidate === 'mcp' ? mcp : web
+      const response = method === 'GET' ? await send(headers)
+        : await send({ ...headers, 'Idempotency-Key': operation + '-' + candidate }, {})
+      const body = await response.json()
+      const result = await rejection(response)
+      const dispatched = result.status >= 200 && result.status < 500 && result.status !== 405
+        && !['REQUEST_REJECTED', 'CHANNEL_FORBIDDEN', 'MCP_TOKEN_INVALID', 'NOT_INITIALIZED'].includes(result.code)
+        && body.detail !== '未找到该操作'
+      const accepted = dispatched && (result.status < 300
+        ? !result.problem && 'code' in body && 'message' in body && 'data' in body
+        : result.problem && body.status === result.status)
+      const rejected = result.status === 403 && result.code === 'CHANNEL_FORBIDDEN' && result.problem
+      const allowed = channel === 'shared' || candidate === channel
+      if (allowed ? accepted : rejected) checks.channel++
+      else mismatches.push(operation + ' ' + candidate + ': ' + JSON.stringify(result))
+      if (s4AndS5ChannelCases.some(([name]) => name === operation) && candidate === 'web') {
+        formalRoutes.push({ operation, channel, accepted })
       }
     }
-    matrices.push({ slice, operations: cases.length, checks, mismatches })
   }
 
-  expect(JSON.stringify(matrices, null, 2) + '\n').toMatchSnapshot('operation-channel-matrix.json')
+  const degraded = await service.withoutDatabase(async () => {
+    const health = await page.request.get(service.url + '/api/health')
+    const data = (await health.json()).data
+    const webOnly = await page.request.get(service.url + '/api/snapshot', { headers: mcp })
+    return { status: data.status, fields: Object.keys(data).sort(), remainsWebOnly: await rejection(webOnly) }
+  })
+  expect(JSON.stringify({ operations: cases.size, checks, mismatches, formalRoutes, degraded }, null, 2) + '\n')
+    .toMatchSnapshot('operation-channel-matrix.json')
 })

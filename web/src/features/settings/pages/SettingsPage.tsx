@@ -1,5 +1,5 @@
-import { ArrowRight, ChevronDown, ChevronRight, Copy, Info, TriangleAlert } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, ChevronDown, ChevronRight, Info, TriangleAlert } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
@@ -8,13 +8,16 @@ import {
   businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
 } from '../api/settings';
 import { useGetHealth } from '../api/health';
+import { RuntimePanel } from '../components/RuntimePanel';
+import { SettingsPathRow } from '../components/SettingsPathRow';
+import { SnapshotPanel } from '../../snapshot/components/SnapshotPanel';
+import { SettingsReadState } from '../components/SettingsReadState';
 import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
 import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
 import type {
   BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
 } from '../types/settings';
 import { useGetPlanningSpace } from '../../setup/api/setup';
-import type { LocalPath } from '../../setup/types/setup';
 import { queryClient } from '../../../app/providers';
 import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -46,7 +49,8 @@ export function SettingsPage() {
   const { category = 'business-day' } = Route.useSearch();
   const health = useGetHealth();
   const degraded = health.data?.data.data.status === 'DEGRADED';
-  const canChange = !health.isError && !degraded;
+  const connected = Boolean(health.data) && !health.isError;
+  const canChange = connected && !degraded;
   const content = useRef<HTMLElement>(null);
   return <main className="page-frame settings-frame stack">
     <h1 className="page-title">设置</h1>
@@ -61,12 +65,15 @@ export function SettingsPage() {
           {title}{key === category && <ChevronRight size={14} aria-hidden="true" />}
         </Link>)}
       </nav>
-      <section ref={content} tabIndex={-1} aria-label={categories[category]}
-        className={category === 'ai' ? 'stack settings-integration' : 'stack'}>
+      <section ref={content} tabIndex={-1} aria-label={categories[category]} className="stack">
         {category === 'business-day' && <BusinessDayPanel canChange={canChange} degraded={degraded} />}
-        {category === 'data-snapshot' && <PlanningSpacePanel />}
-        {category === 'local-service' && <h2 className="section-title">本地服务</h2>}
-        {category === 'ai' && <IntegrationPanel />}
+        {category === 'data-snapshot' && <>
+          <h2 className="section-title">数据与快照</h2>
+          <PlanningSpacePanel />
+          <SnapshotPanel canChange={canChange} />
+        </>}
+        <RuntimePanel active={category === 'local-service'} connected={connected} />
+        {category === 'ai' && <IntegrationPanel connected={connected} />}
       </section>
     </div>
   </main>;
@@ -79,64 +86,62 @@ function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; degrade
   const data = read.data?.data.data;
   return <>
     <h2 className="section-title" aria-label="业务日界与业务时区">业务日期</h2>
-    {read.isPending && <SettingsLoading label="正在读取业务日期" rows={4} />}
-    {read.isError && <SettingsReadFailure retry={() => void read.refetch()}>
-      {degraded ? '数据库暂时不可用，无法读取业务日期设置。' : '无法读取业务日期设置。'}
-      {data && <p>保留上次读取的业务日期配置。</p>}
-    </SettingsReadFailure>}
-    {data && <>
-      <section className="panel stack settings-panel">
-      <dl className="details-list">
-        <div><dt>日界</dt><dd className="row between">{data.current.boundaryTime}
-          {(data.allowedActions.includes('CHANGE') || data.blockedActions.some(({ action }) => action === 'CHANGE')) &&
-            <button className="button-secondary" onClick={() => { setChanging(true); setSaved(false); }}
-              disabled={!canChange || !data.allowedActions.includes('CHANGE')}>修改日界与时区</button>}
-        </dd></div>
-        <div><dt>业务时区</dt><dd>{data.current.zoneId}（{data.current.zoneDisplayName.split(' · ')[0]}）</dd></div>
-        <div><dt>当前业务日</dt><dd>{intervalText(data.currentBusinessDay, data.current.zoneId)}</dd></div>
-        {data.scheduled && <div className="settings-scheduled-row">
-          <dt className="sr-only">待生效修改</dt>
-          <dd className="settings-scheduled">
-            <Info size={16} aria-hidden="true" />
-            <div><strong>{effectiveLabel(data.scheduled.effectiveFromDate)}起改为 {data.scheduled.boundaryTime} · {data.scheduled.zoneId}</strong>
-              <p>生效后可再次修改。已安排的修改无法撤销。</p></div>
-          </dd>
-        </div>}
-        <div className="settings-history-row"><dt>生效日期</dt><dd>
-          <details className="settings-effective-row">
-            <summary>
-              <time dateTime={data.current.effectiveFromDate}>{dateFormatter.format(new Date(data.current.effectiveFromDate + 'T00:00:00Z'))}</time>
-              <span className="settings-history-label">
-                <span className="settings-summary-closed">查看配置历史</span>
-                <span className="settings-summary-open">收起配置历史</span>
-                <ChevronDown size={14} aria-hidden="true" />
-              </span>
-            </summary>
-            <div className="settings-history-list">
-              <ul>{data.history.toReversed().map(({ effectiveFromDate, zoneId, boundaryTime }, index) => {
-                const newer = data.history[data.history.length - index];
-                const end = newer && new Date(Date.parse(newer.effectiveFromDate + 'T00:00:00Z') - 86_400_000);
-                const scheduled = effectiveFromDate === data.scheduled?.effectiveFromDate;
-                return <li key={effectiveFromDate}>
-                  <span>{boundaryTime} · {zoneId}</span>
-                  <time dateTime={effectiveFromDate}>{effectiveLabel(effectiveFromDate)}{end ? ' – ' + dateFormatter.format(end) : ' 起'}</time>
-                  {scheduled && <span className="settings-config-badge">待生效</span>}
-                  {effectiveFromDate === data.current.effectiveFromDate && <span className="settings-config-badge">当前</span>}
-                </li>;
-              })}</ul>
-              <p>下一业务日　{intervalText(data.nextBusinessDay,
-                data.scheduled?.effectiveFromDate === data.nextBusinessDay.businessDate ? data.scheduled.zoneId : data.current.zoneId)}</p>
-            </div>
-          </details>
-        </dd></div>
-      </dl>
-      {saved && data.scheduled && <span role="status" className="sr-only">已安排修改。{data.scheduled.effectiveFromDate} 起使用 {data.scheduled.zoneId}，日界 {data.scheduled.boundaryTime}。</span>}
-      {changing && <BusinessDayDialog canChange={canChange} current={data.current} readLatest={() => read.refetch({ throwOnError: true, cancelRefetch: false })} close={() => setChanging(false)} saved={() => {
-        setChanging(false);
-        setSaved(true);
-      }} />}
-      </section>
-    </>}
+    <section className="panel stack settings-panel">
+      <SettingsReadState read={read} label="正在读取业务日期" rows={4}
+        failure={degraded ? '数据库暂时不可用，无法读取业务日期设置。' : '无法读取业务日期设置。'}
+        stale="保留上次读取的业务日期配置。" />
+      {data && <>
+        <dl className="details-list">
+          <div><dt>日界</dt><dd className="row between">{data.current.boundaryTime}
+            {(data.allowedActions.includes('CHANGE') || data.blockedActions.some(({ action }) => action === 'CHANGE')) &&
+              <button className="button-secondary" onClick={() => { setChanging(true); setSaved(false); }}
+                disabled={!canChange || read.isError || !data.allowedActions.includes('CHANGE')}>修改日界与时区</button>}
+          </dd></div>
+          <div><dt>业务时区</dt><dd>{data.current.zoneId}（{data.current.zoneDisplayName.split(' · ')[0]}）</dd></div>
+          <div><dt>当前业务日</dt><dd>{intervalText(data.currentBusinessDay, data.current.zoneId)}</dd></div>
+          {data.scheduled && <div className="settings-scheduled-row">
+            <dt className="sr-only">待生效修改</dt>
+            <dd className="settings-scheduled">
+              <Info size={16} aria-hidden="true" />
+              <div><strong>{effectiveLabel(data.scheduled.effectiveFromDate)}起改为 {data.scheduled.boundaryTime} · {data.scheduled.zoneId}</strong>
+                <p>生效后可再次修改。已安排的修改无法撤销。</p></div>
+            </dd>
+          </div>}
+          <div className="settings-history-row"><dt>生效日期</dt><dd>
+            <details className="settings-effective-row">
+              <summary>
+                <time dateTime={data.current.effectiveFromDate}>{dateFormatter.format(new Date(data.current.effectiveFromDate + 'T00:00:00Z'))}</time>
+                <span className="settings-history-label">
+                  <span className="settings-summary-closed">查看配置历史</span>
+                  <span className="settings-summary-open">收起配置历史</span>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </span>
+              </summary>
+              <div className="settings-history-list">
+                <ul>{data.history.toReversed().map(({ effectiveFromDate, zoneId, boundaryTime }, index) => {
+                  const newer = data.history[data.history.length - index];
+                  const end = newer && new Date(Date.parse(newer.effectiveFromDate + 'T00:00:00Z') - 86_400_000);
+                  const scheduled = effectiveFromDate === data.scheduled?.effectiveFromDate;
+                  return <li key={effectiveFromDate}>
+                    <span>{boundaryTime} · {zoneId}</span>
+                    <time dateTime={effectiveFromDate}>{effectiveLabel(effectiveFromDate)}{end ? ' – ' + dateFormatter.format(end) : ' 起'}</time>
+                    {scheduled && <span className="settings-config-badge">待生效</span>}
+                    {effectiveFromDate === data.current.effectiveFromDate && <span className="settings-config-badge">当前</span>}
+                  </li>;
+                })}</ul>
+                <p>下一业务日　{intervalText(data.nextBusinessDay,
+                  data.scheduled?.effectiveFromDate === data.nextBusinessDay.businessDate ? data.scheduled.zoneId : data.current.zoneId)}</p>
+              </div>
+            </details>
+          </dd></div>
+        </dl>
+        {saved && data.scheduled && <span role="status" className="sr-only">已安排修改。{data.scheduled.effectiveFromDate} 起使用 {data.scheduled.zoneId}，日界 {data.scheduled.boundaryTime}。</span>}
+        {changing && <BusinessDayDialog canChange={canChange && !read.isError} current={data.current} readLatest={() => read.refetch({ throwOnError: true, cancelRefetch: false })} close={() => setChanging(false)} saved={() => {
+          setChanging(false);
+          setSaved(true);
+        }} />}
+      </>}
+    </section>
   </>;
 }
 
@@ -238,35 +243,20 @@ function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
   </Dialog>;
 }
 
-function PathRow({ label, value }: { label: string; value: LocalPath }) {
-  const [status, setStatus] = useState('');
-  return <div><dt>{label === '规划空间位置' ? '位置' : label}</dt><dd className="settings-path">
-    <span>{value.displayPath}</span>
-    <button className="button-secondary" aria-label={`复制${label}`} onClick={async () => {
-      try { await navigator.clipboard.writeText(value.path); setStatus('已复制'); }
-      catch { setStatus('复制失败'); }
-    }}><Copy size={14} aria-hidden="true" />复制</button>
-    {status && <span role="status">{status}</span>}
-  </dd></div>;
-}
 
 function PlanningSpacePanel() {
   const read = useGetPlanningSpace();
   const data = read.data?.data.data;
-  return <>
-    <h2 className="section-title">数据与快照</h2>
-    {(read.isPending || read.isError) && !data && <section className="panel stack settings-panel settings-space-panel">
-      <h3 className="section-title">规划空间</h3>
-      {read.isPending && <SettingsLoading label="正在读取规划空间" rows={2} />}
-      {read.isError && <SettingsReadFailure retry={() => void read.refetch()}>无法读取规划空间。</SettingsReadFailure>}
-    </section>}
-    {read.isError && data && <SettingsReadFailure retry={() => void read.refetch()}>保留上次读取的规划空间。</SettingsReadFailure>}
-    {data && <section className="panel stack settings-panel settings-space-panel">
-      <div className="row between"><h3 className="section-title">规划空间</h3>
-        {data.name !== '我的规划空间' && <span className="muted">{data.name}</span>}
-      </div>
+  return <section className={`panel stack settings-panel settings-space-panel${data ? '' : ' settings-space-read-panel'}`}
+    aria-labelledby="planning-space-title">
+    <div className="row between"><h3 id="planning-space-title" className="section-title">规划空间</h3>
+      {data && data.name !== '我的规划空间' && <span className="muted">{data.name}</span>}
+    </div>
+    <SettingsReadState read={read} label="正在读取规划空间" rows={2}
+      failure="无法读取规划空间。" stale="保留上次读取的规划空间。" />
+    {data && <>
       <dl className="details-list">
-        <PathRow label="规划空间位置" value={data.location} />
+        <SettingsPathRow label="规划空间位置" value={data.location} />
       </dl>
       {data.cloudSync.state !== 'NONE' && <div className="feedback" role="status">
         <TriangleAlert size={16} aria-hidden="true" />
@@ -285,29 +275,13 @@ function PlanningSpacePanel() {
             data.cloudSync.state === 'NONE' ? '未检测到已知同步目录'
               : data.cloudSync.state === 'SYNCED' && data.cloudSync.provider === 'ICLOUD_DRIVE' ? '位于 iCloud Drive' : '位置可能参与云同步'
           }</dd></div>
-          <PathRow label="数据库文件" value={data.database} />
-          <PathRow label="应用目录" value={data.appDirectory} />
-          <PathRow label="日志目录" value={data.logDirectory} />
+          <SettingsPathRow label="数据库文件" value={data.database} />
+          <SettingsPathRow label="应用目录" value={data.appDirectory} />
+          <SettingsPathRow label="日志目录" value={data.logDirectory} />
         </dl>
       </details>
-    </section>}
-  </>;
-}
-
-function SettingsLoading({ label, rows }: { label: string; rows: number }) {
-  return <div className="settings-loading" role="status" aria-label={label}>
-    {Array.from({ length: rows }, (_, index) => <div key={index}><span /><span /></div>)}
-  </div>;
-}
-
-function SettingsReadFailure({ children, retry }: { children: ReactNode; retry: () => void }) {
-  return <div className="settings-problem" role="alert">
-    <TriangleAlert size={16} aria-hidden="true" />
-    <div className="settings-recovery">
-      <div>{children}</div>
-      <button type="button" className="button-secondary" onClick={retry}>重试</button>
-    </div>
-  </div>;
+    </>}
+  </section>;
 }
 
 function durationText(minutes: number) {

@@ -37,6 +37,12 @@ export interface Problem {
     startedAt: string;
     endedAt?: string;
   }[];
+  actualLaunchMode?: 'MANUAL' | 'LOGIN' | 'UNRECOGNIZED' | 'UNKNOWN';
+  launchModeFailure?: {
+    reason: 'PERMISSION_DENIED' | 'WRITE_FAILED' | 'LAUNCHCTL_FAILED' | 'TIMEOUT';
+    path?: { path: string; displayPath: string };
+    actualMode: NonNullable<Problem['actualLaunchMode']>;
+  };
   coverageIssues?: CoverageIssueVO[];
   activityTagReferences?: {
     weekTemplateSlotCount: number;

@@ -15,13 +15,19 @@ import java.util.function.Function;
  */
 public interface AuditService {
     /**
-     * 重复提交时恢复的原 HTTP 状态码与重新读取的响应数据。
+     * 业务写入结果，幂等重放保留原 HTTP 状态码并重新读取响应数据。
      *
      * @param <T> 业务响应的数据类型
+     * @param status HTTP 状态码
+     * @param body 响应数据
+     * @param applied 是否为本次应用的业务变更
      * @author silas
      * @since 2026-11-20
      */
-    public record Replay<T>(int status, T body) {
+    public record Replay<T>(int status, T body, boolean applied) {
+        public Replay(int status, T body) {
+            this(status, body, true);
+        }
     }
 
     /**
@@ -155,6 +161,42 @@ public interface AuditService {
      * @param now 当前时刻
      */
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
+
+    /**
+     * 清理任务修订并保留无内容删除记录，标明删除时的父任务。
+     *
+     * @param operation 删除操作标识
+     * @param id 子任务标识
+     * @param parentId 删除时所属父任务
+     * @param now 操作时刻
+     */
+    public void recordTaskDeletion(long operation, long id, Long parentId, Instant now);
+
+    /**
+     * 擦除字段修订，仅保留不含内容的删除元数据。
+     *
+     * @param operation 操作标识
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param field 已删除字段
+     * @param now 当前时刻
+     * @param relatedFields 连带清理的字段状态修订
+     */
+    public void recordFieldDeletion(long operation, String type, long id, String field, Instant now,
+        String... relatedFields);
+
+    /**
+     * 通过缺失的修订版本找到晚于客户端版本的字段永久删除操作。 仅用于每次版本递增都会写字段修订、永久删除除外的实体。
+     *
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param field 字段
+     * @param baseVersion 客户端基准版本
+     * @param currentVersion 当前实体版本
+     * @return 字段永久删除的真实来源
+     */
+    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion,
+        long currentVersion);
 
     /**
      * 判断记录是否已永久删除。

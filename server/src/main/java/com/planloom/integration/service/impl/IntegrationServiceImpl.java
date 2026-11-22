@@ -19,7 +19,6 @@ import com.planloom.integration.model.vo.IntegrationStatusVO;
 import com.planloom.integration.model.vo.McpIntegrationStatusVO;
 import com.planloom.integration.model.vo.SkillIntegrationStatusVO;
 import com.planloom.integration.service.IntegrationService;
-import com.planloom.setup.model.enums.LocalPath;
 import jakarta.validation.Validator;
 import java.io.File;
 import java.io.IOException;
@@ -40,6 +39,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -62,6 +62,14 @@ public class IntegrationServiceImpl implements IntegrationService {
     private static final int INSTALL_SECONDS = 50;
     /** 固定的系统 PATH 条目。 */
     private static final List<String> SYSTEM_PATH = List.of("/usr/bin", "/bin", "/usr/sbin", "/sbin");
+    /** 项目目录参数的最大长度。 */
+    private static final int MAX_DIRECTORY_LENGTH = 4_096;
+    /** 路径参数不允许包含的 ASCII 控制字符。 */
+    private static final Pattern DIRECTORY_CONTROL_CHARACTER = Pattern.compile("[\\x00-\\x1f\\x7f]");
+    /** 共用安装器错误输出的字段。 */
+    private static final String ERROR_FIELD = "error";
+    /** 安装器因串行锁返回的错误码。 */
+    private static final String INSTALLER_BUSY = "INSTALLER_BUSY";
     /** 四项结果与两个客户端状态的输出上限。 */
     private static final int MAX_OUTPUT_BYTES = 65_536;
     /** 无法启动安装器时仍可显示的两个主 Skill 的数量。 */
@@ -74,15 +82,19 @@ public class IntegrationServiceImpl implements IntegrationService {
     private final AtomicBoolean installing = new AtomicBoolean();
 
     @Override
-    public IntegrationStatusVO status() {
+    public IntegrationStatusVO status(String directory) {
+        if (directory != null) {
+            validateDirectoryArgument(directory);
+        }
         Instant checkedAt = clock.instant();
-        InstallerOutput<IntegrationStatusVO> read =
-            invoke(List.of("status"), STATUS_SECONDS, IntegrationStatusVO.class);
+        List<String> arguments = directory == null ? List.of("status") : List.of("status", directory);
+        InstallerOutput<IntegrationStatusVO> read = invoke(arguments, STATUS_SECONDS, IntegrationStatusVO.class);
         return read.reason() == null ? checkedStatus(read.data(), checkedAt) : unknownStatus(checkedAt, read.reason());
     }
 
     @Override
     public IntegrationInstallResultVO install(InstallIntegrationsDTO body) {
+        validateDirectoryArgument(body.directory());
         Set<IntegrationItemDTO> requested = new LinkedHashSet<>(body.items());
         if (requested.size() != body.items().size()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "安装项不能重复");
@@ -94,6 +106,7 @@ public class IntegrationServiceImpl implements IntegrationService {
             Instant checkedAt = clock.instant();
             List<String> arguments = new ArrayList<>();
             arguments.add("install");
+            arguments.add(body.directory());
             for (IntegrationItemDTO item : requested) {
                 arguments.add(item.client().name());
                 arguments.add(item.kind().name());
@@ -156,26 +169,23 @@ public class IntegrationServiceImpl implements IntegrationService {
             }
         }
         return clients.size() == IntegrationClient.values().length
-            ? new IntegrationStatusVO(status.clients(), checkedAt)
+            ? new IntegrationStatusVO(status.clients(), checkedAt, status.directory(), status.recordedDirectory())
             : unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT);
     }
 
     private IntegrationStatusVO unknownStatus(Instant checkedAt, IntegrationCheckFailureReason reason) {
         return new IntegrationStatusVO(List.of(
-            unknownClient(IntegrationClient.CODEX, IntegrationCompatibility.VERIFIED, ".agents", reason),
-            unknownClient(IntegrationClient.CLAUDE_CODE, IntegrationCompatibility.UNVERIFIED, ".claude", reason)),
-            checkedAt);
+            unknownClient(IntegrationClient.CODEX, IntegrationCompatibility.VERIFIED, reason),
+            unknownClient(IntegrationClient.CLAUDE_CODE, IntegrationCompatibility.UNVERIFIED, reason)),
+            checkedAt, null, null);
     }
 
     private IntegrationClientStatusVO unknownClient(IntegrationClient client, IntegrationCompatibility compatibility,
-        String settingsDirectory, IntegrationCheckFailureReason reason) {
-        String userHome = System.getenv().getOrDefault("HOME", System.getProperty("user.home"));
-        LocalPath directory = new LocalPath("~/" + settingsDirectory + "/skills/",
-            Path.of(userHome, settingsDirectory, "skills").toString());
+        IntegrationCheckFailureReason reason) {
         return new IntegrationClientStatusVO(client, ProgramState.UNKNOWN, null, compatibility,
             new McpIntegrationStatusVO(IntegrationState.UNKNOWN, null, reason),
             new SkillIntegrationStatusVO(
-                IntegrationState.UNKNOWN, null, EXPECTED_SKILLS, directory, List.of(), reason));
+                IntegrationState.UNKNOWN, null, EXPECTED_SKILLS, null, List.of(), reason));
     }
 
     private <T> InstallerOutput<T> invoke(List<String> arguments, int seconds, Class<T> type) {
@@ -207,9 +217,13 @@ public class IntegrationServiceImpl implements IntegrationService {
             if (payload == null || !payload.isObject()) {
                 return new InstallerOutput<>(null, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT);
             }
-            if (type == IntegrationInstallResultVO.class
-                && "INSTALLER_BUSY".equals(payload.path("error").asString(null))) {
-                throw inProgress();
+            if (payload.hasNonNull(ERROR_FIELD)) {
+                String error = payload.path(ERROR_FIELD).asString("");
+                if (type == IntegrationInstallResultVO.class && INSTALLER_BUSY.equals(error)) {
+                    throw inProgress();
+                }
+                rejectDirectory(error);
+                return new InstallerOutput<>(null, IntegrationCheckFailureReason.EXECUTION_FAILED);
             }
             T data = mapper.treeToValue(payload, type);
             return data == null ? new InstallerOutput<>(null, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT)
@@ -227,6 +241,26 @@ public class IntegrationServiceImpl implements IntegrationService {
             process.descendants().toList().reversed().forEach(ProcessHandle::destroyForcibly);
             process.destroyForcibly();
             reader.interrupt();
+        }
+    }
+
+    private void validateDirectoryArgument(String directory) {
+        boolean invalidLength = directory.isEmpty() || directory.length() > MAX_DIRECTORY_LENGTH;
+        if (invalidLength || DIRECTORY_CONTROL_CHARACTER.matcher(directory).find()) {
+            rejectDirectory(ProblemCode.INTEGRATION_DIRECTORY_INVALID.name());
+        }
+    }
+
+    private void rejectDirectory(String error) {
+        String detail = switch (error) {
+            case "INTEGRATION_DIRECTORY_INVALID" -> "请输入有效的目录绝对路径。";
+            case "INTEGRATION_DIRECTORY_NOT_FOUND" -> "指定位置不是已存在的目录。";
+            case "INTEGRATION_DIRECTORY_NOT_WRITABLE" -> "指定目录或项目配置目录不可写。";
+            case "INTEGRATION_DIRECTORY_FORBIDDEN" -> "该目录或项目配置位置受保护。请选择其他目录或检查项目内的符号链接。";
+            default -> null;
+        };
+        if (detail != null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.valueOf(error), detail);
         }
     }
 

@@ -240,6 +240,7 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-detail-field { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 8px; }
 .day-detail-field > span:first-child { color: var(--color-foreground-soft); font-size: var(--text-sm); }
 .day-detail-indented { margin-inline-start: 76px; justify-self: start; }
+.day-link.day-delete-action { color: var(--color-destructive); }
 .day-detail-action { align-self: start; justify-self: start; min-height: 24px; font-size: var(--text-sm); }
 .day-detail-action:disabled { color: var(--color-subtle-foreground); opacity: 1; }
 .day-item-status {
@@ -718,3 +719,19 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   .day-review-scope[data-passed=true] { margin-block-start: 2px; }
   .day-detail-section:has(> .day-review-scope[data-passed=true]) .day-activity-edit { inset-block-start: -2px; }
 }
+
+.app-dialog.day-permanent-delete { width: min(440px, calc(100vw - 32px)); }
+.day-permanent-delete .day-dialog-form fieldset > .muted { font-size: 13px; line-height: 20px; color: var(--color-foreground-soft); }
+.day-permanent-delete .draft-decision-close { inset: 23px 23px auto auto; }
+.day-permanent-delete .draft-decision-close svg { width: 14px; height: 14px; }
+.day-permanent-delete .day-dialog-form footer .button-secondary:not(:focus-visible) { outline: none; }
+.day-delete-fact {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.day-delete-fact span { color: var(--color-muted-foreground); font-size: 12px; line-height: 18px; }
+.day-delete-fact p { margin: 0; line-height: 22px; font-weight: 500; }

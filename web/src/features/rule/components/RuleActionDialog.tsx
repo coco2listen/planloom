@@ -1,3 +1,5 @@
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
@@ -48,6 +50,10 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   const processing = useRef(false);
   const api = useRuleWrite(rule.ruleId);
   const keys = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
+  const original = useRef<RuleDraft & { previewBasis: string }>(undefined);
+  const recovery = useWriteReadBack(api.readLatest);
+  const uncertain = isUncertainWrite(error);
   const goals = useListGoals({ includeArchived: true, status: 'all' });
   const options = goals.data?.items.filter(goal =>
     goal.status === 'ACTIVE' || goal.status === 'PAUSED' || selected.includes(goal.goalId));
@@ -83,23 +89,25 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   }
 
   async function submit(data: RuleActionForm, apply: boolean) {
-    if (processing.current) return;
+    if (disconnected || recovery.required || processing.current) return;
     processing.current = true;
-    setBusy(apply ? 'apply' : 'preview');
+    const input = original.current ?? (apply && impact ? { ...draft(data), previewBasis: impact.previewBasis } : undefined);
+    setBusy(input ? 'apply' : 'preview');
     setError(undefined);
     try {
-      const values = draft(data);
-      if (apply && impact) {
-        const input = { ...values, previewBasis: impact.previewBasis };
+      if (input) {
         await api.apply(action, input, keys.headers(input).headers);
         keys.clear();
         close();
       } else {
-        setPreview(await api.preview(action, values));
+        setPreview(await api.preview(action, draft(data)));
       }
     } catch (failure) {
+      original.current = isUncertainWrite(failure) ? input : undefined;
+      if (input) recovery.requireFor(failure);
       setError(failure);
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT'].includes(failure.problem.code)) {
+        keys.clear();
         if (failure.problem.versionConflict) setVersion(failure.problem.versionConflict.currentVersion);
         setPreview(undefined);
         setRecheck(true);
@@ -111,13 +119,20 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   }
 
   return <Dialog className={action === "scope" ? "rule-edit-dialog" : "rule-status-dialog"} title={labels[action].title} close={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy)}>
-    <form className="stack rule-form" onSubmit={form.handleSubmit(data => submit(data, Boolean(impact)))}>
+    <form className="stack rule-form" onSubmit={event => {
+      if (original.current) {
+        event.preventDefault();
+        void submit(form.getValues(), true);
+      } else {
+        void form.handleSubmit(data => submit(data, Boolean(impact)))(event);
+      }
+    }}>
       <p className="muted">{description}</p>
       {action !== 'scope' && <div className="rule-form-value"><strong>规则</strong><p>{rule.body}</p></div>}
       {reselect && rule.disabledAt && <p className="muted">
         停用日期 {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long' }).format(new Date(rule.disabledAt))}
       </p>}
-      {selects && <fieldset className="rule-goal-picker" disabled={Boolean(busy)}>
+      {selects && <fieldset className="rule-goal-picker" disabled={Boolean(busy) || uncertain}>
         <legend>{reselect ? '恢复后生效的目标' : '目标集合'}</legend>
         {goals.isPending && <p className="muted">正在读取目标…</p>}
         {goals.isError && <Feedback error={goals.error} retry={() => void goals.refetch()} />}
@@ -128,9 +143,9 @@ export function RuleActionDialog({ rule, action, staged, close }: {
         {reselect && selected.length === 0 && <p className="muted">请至少选择一个目标</p>}
       </fieldset>}
       {action === 'scope' && <div className="field-pair">
-        <label className="field">开始日期<input type="date" disabled={Boolean(busy)}
+        <label className="field">开始日期<input type="date" disabled={Boolean(busy) || uncertain}
           {...form.register('from', { deps: 'to', onChange: changed })} /></label>
-        <label className="field">结束日期<input type="date" disabled={Boolean(busy)}
+        <label className="field">结束日期<input type="date" disabled={Boolean(busy) || uncertain}
           {...form.register('to', { onChange: changed })} /></label>
       </div>}
       {form.formState.errors.to && <Feedback>{form.formState.errors.to.message}</Feedback>}
@@ -142,13 +157,16 @@ export function RuleActionDialog({ rule, action, staged, close }: {
           {impact.removedGoals.length > 0 && <p>移除目标：{impact.removedGoals.map(goal => goal.name).join('、')}</p>}
         </> : <p>{impact.toStatus === 'ACTIVE' ? '恢复后按此范围生效' : '停用此范围的规划规则'} · {scopeSummary(impact.scopeAfter)}</p>}
       </section>}
-      {error instanceof Error && <Feedback error={error} />}
+      {error instanceof Error && <Feedback error={error}
+        retry={recovery.required ? () => void recovery.read() : undefined} />}
+      <Feedback error={recovery.error} />
       {!selects && initial.isError && !impact && <Feedback error={initial.error} />}
       <footer className="rule-dialog-footer">
         <button type="button" className="button-secondary" disabled={Boolean(busy)} onClick={() => close()}>取消</button>
         <button type="submit" className={action === 'disable' && impact ? 'button-danger' : 'button-primary'}
-          disabled={Boolean(busy) || !form.formState.isValid || !selects && initial.isFetching || selects && (!options || goals.isError)}>
-          {busy === 'preview' ? '正在预览…' : busy === 'apply' ? '正在执行…' : impact ? labels[action].apply : '预览影响'}
+          disabled={disconnected || recovery.required || Boolean(busy) || (!original.current
+            && (!form.formState.isValid || (!selects && initial.isFetching) || (selects && (!options || goals.isError))))}>
+          {busy === 'preview' ? '正在预览…' : busy === 'apply' ? '正在执行…' : uncertain && original.current ? '按原请求重试' : impact ? labels[action].apply : '预览影响'}
         </button>
       </footer>
     </form>

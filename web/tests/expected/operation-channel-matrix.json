@@ -1,38 +1,113 @@
-[
-  {
-    "slice": "S1",
-    "operations": 58,
-    "checks": {
-      "invalidBearer": 58,
-      "wrongHost": 58,
-      "foreignOrigin": 57,
-      "crossSite": 57,
-      "channel": 58
-    },
-    "mismatches": []
+{
+  "operations": 167,
+  "checks": {
+    "invalidBearer": 167,
+    "wrongHost": 167,
+    "foreignOrigin": 166,
+    "crossSite": 166,
+    "csrf": 120,
+    "channel": 334
   },
-  {
-    "slice": "S2",
-    "operations": 79,
-    "checks": {
-      "invalidBearer": 79,
-      "wrongHost": 79,
-      "foreignOrigin": 79,
-      "crossSite": 79,
-      "channel": 158
+  "mismatches": [],
+  "formalRoutes": [
+    {
+      "operation": "deleteExecutionSegment",
+      "channel": "web",
+      "accepted": true
     },
-    "mismatches": []
-  },
-  {
-    "slice": "S3",
-    "operations": 51,
-    "checks": {
-      "invalidBearer": 51,
-      "wrongHost": 51,
-      "foreignOrigin": 51,
-      "crossSite": 51,
-      "channel": 102
+    {
+      "operation": "deleteGoal",
+      "channel": "web",
+      "accepted": true
     },
-    "mismatches": []
+    {
+      "operation": "deletePlanItemNote",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "deleteQuickFeedback",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "deleteTask",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "deleteUnplannedActivity",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "deleteUnplannedActivityNote",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "generateSnapshot",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "getIntegrationStatus",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "getRuntimeStatus",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "getSnapshotStatus",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "installIntegrations",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "previewGoalDeletion",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "previewTaskDeletion",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "previewUnplannedActivityDeletion",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "updateLaunchMode",
+      "channel": "web",
+      "accepted": true
+    },
+    {
+      "operation": "updateSnapshotSettings",
+      "channel": "web",
+      "accepted": true
+    }
+  ],
+  "degraded": {
+    "status": "DEGRADED",
+    "fields": [
+      "initialized",
+      "pid",
+      "service",
+      "status"
+    ],
+    "remainsWebOnly": {
+      "status": 403,
+      "code": "CHANNEL_FORBIDDEN",
+      "problem": true
+    }
   }
-]
+}

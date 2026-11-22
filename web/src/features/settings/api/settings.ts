@@ -1,13 +1,32 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { z } from 'zod';
 import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type {
   BusinessDayChangePreviewVO, BusinessDaySettingsVO, PreviewBusinessDayChangeDTO,
-  TimeZoneListVO, UpdateBusinessDaySettingsDTO,
+  RuntimeStatusVO, TimeZoneListVO, UpdateBusinessDaySettingsDTO, UpdateLaunchModeDTO,
 } from '../types/settings';
 
 export const businessDaySettingsQueryKey = ['/api/settings/business-day'] as const;
 const timeZonesQueryKey = ['/api/time-zones'] as const;
+export const runtimeQueryKey = ['/api/settings/runtime'] as const;
+const updateLaunchModeSchema = z.strictObject({
+  mode: z.enum(['MANUAL', 'LOGIN']),
+  expectedMode: z.enum(['MANUAL', 'LOGIN', 'UNRECOGNIZED']),
+});
+
+export function useGetRuntimeStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: runtimeQueryKey,
+    queryFn: ({ signal }) => request<RuntimeStatusVO>(runtimeQueryKey[0], { signal }),
+    enabled,
+  });
+}
+
+export async function updateLaunchMode(payload: UpdateLaunchModeDTO) {
+  const json = updateLaunchModeSchema.parse(payload);
+  return request<RuntimeStatusVO>(runtimeQueryKey[0] + '/launch-mode', { method: 'PUT', json });
+}
 
 export function getBusinessDaySettings(signal?: AbortSignal) {
   return request<BusinessDaySettingsVO>(businessDaySettingsQueryKey[0], { signal });

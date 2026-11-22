@@ -1,3 +1,4 @@
+import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { CircleCheck, CircleX, Clock3, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { ProblemError, TransportError } from '../../../lib/http';
@@ -25,11 +26,12 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   const heading = useId();
   const rejection = useId();
   const key = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
   const api = usePendingChangeReview<T>(change.pendingChangeId);
   const pending = change.status === 'PENDING';
   const invalid = change.status === 'INVALIDATED';
   const mayRetry = !(error instanceof TransportError && error.uncertain);
-  const disabled = readOnly || Boolean(busy) || checking || !mayRetry;
+  const disabled = disconnected || readOnly || Boolean(busy) || checking || !mayRetry;
   const confirmBlock = change.blockedActions.find(item => item.action === 'CONFIRM')?.reason;
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   }
 
   async function submit(action: PendingChangeAction) {
+    if (disabled) return;
     setBusy(action);
     setError(undefined);
     try {
@@ -70,6 +73,8 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       setChecking(false);
     }
   }
+
+  useOnServiceRecovery(() => { if (!mayRetry) void read(); });
 
   function actionLabel(action: PendingChangeAction, regular: string, working: string) {
     return busy === action ? <><LoaderCircle size={14} className="pending-change-spinner" aria-hidden="true" />{working}</> : regular;

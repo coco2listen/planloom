@@ -1,5 +1,8 @@
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
 import { Calendar, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
@@ -27,19 +30,40 @@ type RouteDeleted = (target: { kind: 'phase' | 'milestone'; name: string }) => v
 
 export function GoalDetailPage({ goalId }: { goalId: string }) {
   const detail = useGoalDetail(goalId);
+  const cache = useQueryClient();
+  const navigate = useNavigate();
+  const [goalDeleted, setGoalDeleted] = useState<string>();
+  const { report, resultDialog } = usePermanentDeletionResult(() => {
+    void navigate({ to: '/goals', search: returnSearch, replace: true });
+  });
+
+  async function onGoalDeleted(name: string) {
+    setGoalDeleted(goalId);
+    await report('已永久删除「' + name + '」');
+    for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
+      void cache.invalidateQueries({ queryKey: [key] });
+    }
+  }
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
   const [deletionNotice, setDeletionNotice] = useState<{ goalId: string; text: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
-  function onRouteDeleted({ kind, name }: { kind: 'phase' | 'milestone'; name: string }) {
+  function onRouteDeleted({ kind, name }: Parameters<RouteDeleted>[0]) {
     const label = kind === 'phase' ? '阶段' : '里程碑';
     setDeletionNotice({ goalId, text: '已永久删除' + label + '「' + name + '」' });
     window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
   }
   const previous = readGoalListView();
   const returnSearch = previous?.selected === goalId ? previous.search : {};
+  if (goalDeleted === goalId) {
+    return <main className="page-frame goal-page">
+      <Link to="/goals" search={returnSearch} replace>返回目标列表</Link>
+      {resultDialog}
+    </main>;
+  }
   if (!detail.data) {
     return <main className="page-frame goal-page">
       <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link>
+      <ConnectionReadStatus time={detail.dataUpdatedAt} />
       {detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <p role="status">正在读取目标…</p>}
     </main>;
   }
@@ -49,12 +73,19 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
   const primaryActions = goal.allowedActions.filter(action => action === 'RESUME' || action === 'UNARCHIVE');
   const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'UNARCHIVE');
+  const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions });
+  if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
+    menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
+      <RouteDeletionDialog goalId={goalId} target={goalTarget} menu={menu}
+        onDeleted={({ name }) => void onGoalDeleted(name)} /> });
+  }
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;
   return <main className={`page-frame goal-page goal-detail-page ${routeIsEmpty ? 'goal-detail-empty-route' : 'goal-detail-populated-route'}`}
     data-goal-status={goal.status}>
     <nav aria-label="当前位置" className="goal-breadcrumb">
       <Link to="/goals" search={returnSearch} resetScroll={false}>目标</Link><span aria-hidden="true">/</span><span>{goal.name}</span>
     </nav>
+    <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     <header className="goal-detail-heading">
       <div className="goal-lifecycle-heading">
@@ -66,7 +97,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} />
           <GoalCompletionAction key={goalId} goal={goal} />
-          <GoalActionsMenu key={goalId} label="目标更多操作" entries={goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions })} />
+          <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         </div>
       </div>
       <div className="goal-detail-meta">

@@ -7,6 +7,7 @@ import { Dialog } from '../../../components/common/Dialog';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import type { TimeRangeDTO } from '../types/dayplan';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { displayBusinessTime, displayTime, formatLocal } from './DayFrame';
@@ -62,12 +63,13 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   zone: string;
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
+  const disconnected = useServiceUnavailable();
   const form = useForm<DayFields>();
   const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
-  const retry = useRef<{ data: DayFields; key: string; signature: string } | null>(
+  const retry = useRef<{ data: DayFields; key: string } | null>(
     action.retryKey && action.initialError instanceof TransportError && action.initialError.uncertain
-      ? { data: {}, key: action.retryKey, signature: '{}' } : null,
+      ? { data: {}, key: action.retryKey } : null,
   );
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -87,9 +89,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function submit(input: DayFields) {
-    if (busy.current || (retry.current && !readBack)) return;
-    const signature = JSON.stringify(input);
-    const request = retry.current?.signature === signature ? retry.current : { data: input, key: crypto.randomUUID(), signature };
+    if (disconnected || busy.current || (retry.current && !readBack)) return;
+    const request = retry.current ?? { data: input, key: crypto.randomUUID() };
     busy.current = true;
     setSaving(true);
     setError(null);
@@ -154,6 +155,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   const uncertain = error instanceof TransportError && error.uncertain;
+  useOnServiceRecovery(() => { if (uncertain && !readBack) void readLatest(); });
   const draftChanged = problem?.code === 'DRAFT_CHANGED' || problem?.code === 'SCHEDULING_CONFLICTS_UNRESOLVED'
     || problem?.code === 'SCHEDULE_NOT_CONFIGURED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
@@ -163,7 +165,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
       data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
       onChange={() => { setDirty(true); setDiscard(false); }}>
-      {action.content}
+      <fieldset className="contents" disabled={uncertain}>{action.content}</fieldset>
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
       {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
         {rangeError
@@ -211,8 +213,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
-          disabled={saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
-          {saving ? '提交中…' : action.submitLabel}
+          disabled={disconnected || saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
+          {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
         </button>
       </footer>
       {(action.confirmationNote || temporalEditor) && <button type="button" className={temporalEditor ? 'day-temporal-close' : 'draft-decision-close'}

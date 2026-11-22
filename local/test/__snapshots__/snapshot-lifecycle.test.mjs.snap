@@ -1,0 +1,54 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`正式安装的启动和停止刷新快照，文件错误不阻止关停 1`] = `
+{
+  "failedStop": [
+    0,
+    "停止前快照生成失败。日志：<隔离 HOME>/Library/Logs/Planloom
+Planloom 已停止。",
+  ],
+  "failureReceipt": {
+    "phase": "STOP",
+    "result": "FAILED",
+  },
+  "fileIncludesLatest": true,
+  "finalStatus": [
+    1,
+    "Planloom 已停止。
+启动方式：手动启动
+服务地址：http://127.0.0.1:<端口>
+日志：<隔离 HOME>/Library/Logs/Planloom
+快照：<隔离 HOME>/workspace/snapshot/planloom-snapshot.html（生成于 <时刻>）
+快照最近一次失败：<时刻> IO_ERROR",
+  ],
+  "reinstall": [
+    0,
+    true,
+    true,
+  ],
+  "restart": [
+    0,
+    "Planloom 运行中（受管进程），PID <pid>。",
+  ],
+  "start": [
+    0,
+    "Planloom 运行中（受管进程），PID <pid>。",
+  ],
+  "startedReceipt": {
+    "phase": "START",
+    "result": "PUBLISHED",
+  },
+  "startupFileIncludesLatest": true,
+  "statusAfterStart": "CURRENT",
+  "statusBeforeStop": "NONE",
+  "stop": [
+    0,
+    "Planloom 已停止。",
+  ],
+  "stoppedReceipt": {
+    "phase": "STOP",
+    "result": "PUBLISHED",
+  },
+  "userFile": "保留",
+}
+`;

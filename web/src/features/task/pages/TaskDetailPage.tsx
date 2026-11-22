@@ -1,6 +1,9 @@
+import { useServiceUnavailable } from '../../settings/api/health';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, FlagTriangleRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
@@ -18,6 +21,8 @@ import { transitionTask, useTaskDetail, useTaskExecutionHistory } from '../api/t
 import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
+import { RouteDeletionDialog } from '../../goal/components/RouteDeletionDialog';
+import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
   notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
@@ -28,11 +33,6 @@ import './task-detail.css';
 
 const dispositionLabels = { CONTINUE: '继续', DEFER: '延期', PAUSE: '暂停', CANCEL: '取消' } as const;
 
-const reasons = {
-  HAS_BUSINESS_HISTORY: '存在应保留的业务历史或关联引用',
-  HAS_PENDING_CHANGE: '存在待确认变更',
-} as const;
-
 function isTransition(action: string): action is TaskTransition {
   return Object.hasOwn(taskTransitionLabels, action);
 }
@@ -42,21 +42,40 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   const list = readTaskListView();
   const detail = useTaskDetail(taskId);
   const cache = useQueryClient();
+  const navigate = useNavigate();
+  const [taskDeleted, setTaskDeleted] = useState<string>();
+  const { report, resultDialog } = usePermanentDeletionResult(() => {
+    void navigate({ to: '/tasks', search: list?.search ?? {}, replace: true });
+  });
+
+  async function onTaskDeleted(name: string) {
+    setTaskDeleted(taskId);
+    await report('已永久删除「' + name + '」');
+    void cache.invalidateQueries({ queryKey: ['decisions'] });
+    void refresh();
+  }
 
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [taskId]);
 
-  async function refresh() {
+  async function refresh(throwOnError = false) {
+    const options = { throwOnError, cancelRefetch: false };
     await Promise.all([
-      cache.invalidateQueries({ queryKey: ['tasks'] }),
-      cache.invalidateQueries({ queryKey: ['due-review-rounds'] }),
-      cache.invalidateQueries({ queryKey: ['goals'] }),
-      cache.invalidateQueries({ queryKey: ['app-shell'] }),
-      cache.invalidateQueries({ queryKey: ['pending-changes'] }),
+      cache.invalidateQueries({ queryKey: ['tasks'] }, options),
+      cache.invalidateQueries({ queryKey: ['due-review-rounds'] }, options),
+      cache.invalidateQueries({ queryKey: ['goals'] }, options),
+      cache.invalidateQueries({ queryKey: ['app-shell'] }, options),
+      cache.invalidateQueries({ queryKey: ['pending-changes'] }, options),
       cache.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
-        && query.queryKey[0].startsWith('/api/days/') }),
+        && query.queryKey[0].startsWith('/api/days/') }, options),
     ]);
   }
 
+  if (taskDeleted === taskId) {
+    return <main className="page-frame task-detail-page">
+      <Link to="/tasks" search={list?.search ?? {}} replace>返回任务列表</Link>
+      {resultDialog}
+    </main>;
+  }
   return <main className="page-frame task-detail-page">
     <nav className="task-breadcrumb" aria-label="当前位置">
       {fromDayPlan ? <Link to="/day/$date" params={{ date: fromDayPlan }} resetScroll={false}>
@@ -68,31 +87,50 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
       </>}
       {detail.data && <><span aria-hidden="true">/</span><span>{detail.data.task.name}</span></>}
     </nav>
+    <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
-    {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh} />
+    {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh}
+      onDeleted={name => void onTaskDeleted(name)}
+      readLatest={() => detail.refetch({ throwOnError: true, cancelRefetch: false })} />
       : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;
 }
 
-function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promise<unknown> }) {
+function TaskContent({ data, refresh, readLatest, onDeleted }: {
+  data: TaskDetail; refresh: (throwOnError?: boolean) => Promise<unknown>; readLatest: () => Promise<unknown>;
+  onDeleted: (name: string) => void;
+}) {
+  const disconnected = useServiceUnavailable();
   const { task, started } = data;
   const estimate = data.investment.latestEstimatedProgress;
   const [message, setMessage] = useState<unknown>();
   const [submitting, setSubmitting] = useState<TaskTransition | 'ARCHIVE' | 'UNARCHIVE'>();
   const [completion, setCompletion] = useState<TaskCompletionAction>();
   const active = useRef(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [deletionOpen, setDeletionOpen] = useState(false);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
   const actionKey = useIdempotencyKey();
+  const recovery = useWriteReadBack(readLatest);
+  const uncertain = isUncertainWrite(message);
+  const original = useRef<{ action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE'; baseVersion: number }>(undefined);
+  const showDeletion = task.allowedActions.includes('DELETE') || task.blockedActions.some(item => item.action === 'DELETE');
+  const transitionBlocked = disconnected || submitting !== undefined || uncertain;
 
   async function transition(action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE') {
-    if (active.current) return;
+    if (disconnected || recovery.required || active.current) return;
+    const payload = original.current ?? { action, baseVersion: task.version };
     active.current = true;
     setSubmitting(action);
     setMessage(undefined);
     try {
-      const payload = { action, baseVersion: task.version };
-      await transitionTask(task.taskId, action, task.version, actionKey.headers(payload).headers);
+      await transitionTask(task.taskId, payload.action, payload.baseVersion, actionKey.headers(payload).headers);
+      original.current = undefined;
       actionKey.clear();
     } catch (error) {
+      original.current = isUncertainWrite(error) ? payload : undefined;
+      recovery.requireFor(error);
+      if (!original.current) actionKey.clear();
       setMessage(error);
     } finally {
       await refresh();
@@ -107,6 +145,9 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
 
   return <>
     {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh} />}
+    <RouteDeletionDialog target={{ kind: 'task', id: task.taskId, name: task.name }}
+      menu={{ active: deletionOpen, close: () => setDeletionOpen(false), trigger: moreTrigger }}
+      onDeleted={({ name }) => onDeleted(name)} />
     <header className="task-detail-head">
       <div className="task-detail-title">
         <h1 className="page-title">{task.name}</h1>
@@ -115,29 +156,29 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
       </div>
       <div className="task-detail-actions" aria-label="任务操作">
         {task.allowedActions.filter(isTransition).map(action =>
-          <button type="button" className="button task-detail-action" key={action} disabled={submitting !== undefined}
+          <button type="button" className="button task-detail-action" key={action} disabled={transitionBlocked}
             data-danger={action === 'CANCEL' || undefined} onClick={() => void transition(action)}>
             {submitting === action ? '提交中…' : taskTransitionLabels[action]}
           </button>)}
         {task.allowedActions.includes('COMPLETE') && <button type="button" className="button-secondary task-detail-action"
-          disabled={submitting !== undefined} onClick={() => openCompletion(false)}>确认任务完成</button>}
+          disabled={transitionBlocked} onClick={() => openCompletion(false)}>确认任务完成</button>}
         {task.allowedActions.includes('UNDO_COMPLETION') && <button type="button" className="button task-detail-action"
-          disabled={submitting !== undefined} onClick={() => openCompletion(true)}>撤销完成</button>}
+          disabled={transitionBlocked} onClick={() => openCompletion(true)}>撤销完成</button>}
         {task.allowedActions.includes('UNARCHIVE') && <button type="button" className="button task-detail-action"
-          disabled={submitting !== undefined} onClick={() => void transition('UNARCHIVE')}>取消归档</button>}
-        {(task.blockedActions.length > 0 || task.allowedActions.includes('ARCHIVE')) && <Popover>
-          <PopoverTrigger asChild><button type="button" className="button-secondary task-detail-more" aria-label="更多操作">
+          disabled={transitionBlocked} onClick={() => void transition('UNARCHIVE')}>取消归档</button>}
+        {(showDeletion || task.allowedActions.includes('ARCHIVE')) && <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+          <PopoverTrigger asChild><button ref={moreTrigger} type="button" className="button-secondary task-detail-more" aria-label="更多操作">
             <Ellipsis size={16} aria-hidden="true" />
           </button></PopoverTrigger>
-          <PopoverContent className="task-action-blockers" align="end">
+          <PopoverContent className="task-action-blockers" align="end" onCloseAutoFocus={event => {
+            if (deletionOpen) event.preventDefault();
+          }}>
             {task.allowedActions.includes('ARCHIVE') && <button type="button" className="button"
-              disabled={submitting !== undefined} onClick={() => void transition('ARCHIVE')}>归档任务</button>}
-            {task.blockedActions.some(item => item.action === 'DELETE') &&
-              <div>
-                <button type="button" className="button" disabled aria-describedby="task-delete-reason">永久删除</button>
-                <ul id="task-delete-reason">{task.blockedActions.filter(item => item.action === 'DELETE')
-                  .map(item => <li key={item.reason}>{reasons[item.reason]}</li>)}</ul>
-              </div>}
+              disabled={transitionBlocked} onClick={() => void transition('ARCHIVE')}>归档任务</button>}
+            {showDeletion && <button type="button" className="button" disabled={transitionBlocked} onClick={() => {
+              setDeletionOpen(true);
+              setMoreOpen(false);
+            }}>永久删除</button>}
           </PopoverContent>
         </Popover>}
       </div>
@@ -150,7 +191,12 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
         <span className="muted">{task.completedBusinessDate ? `${shortDate(task.completedBusinessDate)} 确认完成` : started.started ? `已开始 · 首次执行 ${shortDate(started.firstExecutedDate)}` : '未开始'}</span>
       </div>
     </header>
-    {message != null && <Feedback error={message} />}
+    {message != null && <Feedback error={message}
+      retry={recovery.required ? () => void recovery.read() : undefined} />}
+    <Feedback error={recovery.error} />
+    {uncertain && original.current && <button type="button" className="button-secondary"
+      disabled={disconnected || recovery.required || submitting !== undefined}
+      onClick={() => { if (original.current) void transition(original.current.action); }}>按原请求重试</button>}
     <div className="task-detail-grid">
       <div className="task-detail-main">
         <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} />
@@ -162,7 +208,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
           <div className="task-section-heading">
             <h2>完成标准与执行详情</h2>
             <div><small className="muted">{task.lockedFields.includes('COMPLETION_CRITERIA') ? '已锁定' : '确认完成后锁定'}</small>
-              <TaskEditDialog task={task} section="execution" refresh={refresh} />
+              <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} />
             </div>
           </div>
           <dl className="task-detail-facts">
@@ -198,7 +244,7 @@ function TaskContent({ data, refresh }: { data: TaskDetail; refresh: () => Promi
         <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh} />
         <details className="panel task-detail-section task-detail-collapse task-attributes-panel">
           <summary>任务属性与编辑 <ChevronDown size={16} aria-hidden="true" /></summary>
-          <TaskEditDialog task={task} section="attributes" refresh={refresh} />
+          <TaskEditDialog task={task} section="attributes" refresh={refresh} readLatest={readLatest} />
           <dl className="task-detail-facts">
             <Fact label="名称" value={task.name} />
             <Fact label="类型" value={task.activityTag?.name} />

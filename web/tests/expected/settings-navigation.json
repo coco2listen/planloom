@@ -1,0 +1,82 @@
+{
+  "keyboard": [
+    {
+      "focusedLink": "业务日期",
+      "selected": "业务日期"
+    },
+    {
+      "focusedLink": "本地服务",
+      "selected": "本地服务"
+    },
+    {
+      "focusedLink": "数据与快照",
+      "selected": "数据与快照"
+    },
+    {
+      "focusedLink": "AI 集成",
+      "selected": "AI 集成"
+    }
+  ],
+  "scroll": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": 0,
+      "samples": [
+        {
+          "pageY": 0,
+          "navigationTop": 140,
+          "categoryTop": 140,
+          "topbarTop": 0,
+          "navigationInternalScroll": 0
+        },
+        {
+          "pageY": 100,
+          "navigationTop": 40,
+          "categoryTop": 40,
+          "topbarTop": -100,
+          "navigationInternalScroll": 0
+        },
+        {
+          "pageY": 200,
+          "navigationTop": 16,
+          "categoryTop": -60,
+          "topbarTop": -200,
+          "navigationInternalScroll": 0
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "horizontalOverflow": 0,
+      "samples": [
+        {
+          "pageY": 0,
+          "navigationTop": 140,
+          "categoryTop": 140,
+          "topbarTop": 0,
+          "navigationInternalScroll": 0
+        },
+        {
+          "pageY": 100,
+          "navigationTop": 40,
+          "categoryTop": 40,
+          "topbarTop": -100,
+          "navigationInternalScroll": 0
+        },
+        {
+          "pageY": 200,
+          "navigationTop": 16,
+          "categoryTop": -60,
+          "topbarTop": -200,
+          "navigationInternalScroll": 0
+        }
+      ]
+    }
+  ]
+}

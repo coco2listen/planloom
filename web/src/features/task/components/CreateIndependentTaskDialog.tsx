@@ -1,3 +1,5 @@
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { useRef, useState, type FormEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -14,12 +16,16 @@ import type { IndependentTaskInput } from '../types/task';
 type Created = { taskId: string; name: string };
 type Fields = Partial<Record<keyof IndependentTaskInput, string>>;
 
-export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
+export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLatest }: {
   disabled: boolean;
   tags: ActivityTagVO[];
+  readLatest: () => Promise<unknown>;
   onCreated: (task: Created) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const disconnected = useServiceUnavailable();
+  const recovery = useWriteReadBack(readLatest);
+  const original = useRef<IndependentTaskInput>(undefined);
   const [pending, setPending] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [fields, setFields] = useState<Fields>({});
@@ -34,22 +40,24 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
       setFields({});
       setError(undefined);
       idempotency.clear();
+      original.current = undefined;
+      recovery.clear();
     }
     setOpen(next);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (writing.current) return;
+    if (disconnected || recovery.required || writing.current || (disabled && !original.current)) return;
     const values = new FormData(event.currentTarget);
     const field = (name: string) => String(values.get(name) ?? '').trim() || undefined;
-    const name = field('name');
+    const name = original.current?.name ?? field('name');
     if (!name) {
       setFields({ name: '请输入任务名称。' });
       return;
     }
     const minutes = field('estimatedMinutes');
-    const payload: IndependentTaskInput = {
+    const payload: IndependentTaskInput = original.current ?? {
       name,
       activityTagId: field('activityTagId'),
       priority: field('priority') as Priority,
@@ -71,6 +79,8 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
       if (fieldErrors?.length) {
         setFields(Object.fromEntries(fieldErrors.map(field => [field.field, field.message])));
       } else {
+        original.current = isUncertainWrite(cause) ? payload : undefined;
+        recovery.requireFor(cause);
         setError(cause);
       }
     } finally {
@@ -80,12 +90,12 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
   }
 
   return <Dialog open={open} onOpenChange={close}>
-    <DialogTrigger asChild><Button className="task-create" disabled={disabled}>新建独立任务</Button></DialogTrigger>
+    <DialogTrigger asChild><Button className="task-create" disabled={disabled || disconnected}>新建独立任务</Button></DialogTrigger>
     <DialogContent className="task-create-dialog" showCloseButton={false}>
       <DialogTitle>新建独立任务</DialogTitle>
       <DialogDescription className="muted">独立任务不归属任何目标。归属目标、子任务与依赖由 Goal Planning 对话维护。</DialogDescription>
       <form onSubmit={event => void submit(event)} onChange={() => setDirty(true)}>
-        <fieldset disabled={pending}>
+        <fieldset disabled={pending || !!original.current}>
           <label className="task-form-wide">名称（必填）
             <Input name="name" required maxLength={200} placeholder="输入任务名称" aria-invalid={!!fields.name} />
             {fields.name && <small role="alert">{fields.name}</small>}
@@ -104,13 +114,14 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated }: {
           <label className="task-form-wide">完成标准<textarea name="completionCriteria" rows={3} maxLength={4000} /></label>
         </fieldset>
         <p className="muted">类型只列出任务类活动标签，可不选。优先级默认为「中」。</p>
-        {error != null && <Feedback error={error} />}
+        {error != null && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+        <Feedback error={recovery.error} />
         {Object.entries(fields).filter(([field]) => field !== 'name' && field !== 'estimatedMinutes')
           .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
         <footer>
           {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
           <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>取消</Button>
-          <Button type="submit" disabled={pending}>{pending ? '新建中…' : '新建'}</Button>
+          <Button type="submit" disabled={disconnected || recovery.required || pending}>{pending ? '新建中…' : original.current ? '按原请求重试' : '新建'}</Button>
         </footer>
       </form>
     </DialogContent>

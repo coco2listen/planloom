@@ -1,0 +1,473 @@
+{
+  "BACKUP": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "business": [
+      409,
+      "NOT_INITIALIZED"
+    ],
+    "history": [
+      [
+        "1",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "readOnlyCheckPreservedFiles": true,
+    "stopped": {
+      "failure": "BACKUP_FAILED",
+      "recoveryFileReported": true,
+      "status": "FAILED",
+      "steps": [
+        "DONE",
+        "FAILED",
+        "PENDING",
+        "PENDING",
+        "PENDING"
+      ]
+    }
+  },
+  "CLEANUP": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "atRestart": {
+      "failure": "BACKUP_REMOVAL_FAILED",
+      "recoveryFileReported": true,
+      "status": "FAILED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "FAILED"
+      ]
+    },
+    "backupBeforeResume": [
+      true,
+      true
+    ],
+    "cleanupRetryWhileBlocked": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "failure": {
+      "failure": "BACKUP_REMOVAL_FAILED",
+      "recoveryFileReported": true,
+      "status": "FAILED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "FAILED"
+      ]
+    },
+    "finished": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "COMPLETED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE"
+      ]
+    },
+    "flywayMigrateCallsOnResume": 0,
+    "healthAndBusiness": [
+      [
+        200,
+        "UP"
+      ],
+      [
+        409,
+        "NOT_INITIALIZED"
+      ]
+    ],
+    "historyAfterResume": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "historyBeforeRestart": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "readOnlyCheckPreservedFiles": true,
+    "recorded": "REMOVE_BACKUP",
+    "recoveryPathMatches": true,
+    "removedOnlyManagedBackup": [
+      true,
+      "手动备份"
+    ],
+    "replacedBackupRetry": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "replacementPreserved": "用户后来创建的文件",
+    "resumeResponse": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "stillBlocked": {
+      "failure": "BACKUP_REMOVAL_FAILED",
+      "recoveryFileReported": true,
+      "status": "FAILED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "FAILED"
+      ]
+    }
+  },
+  "COMMITTED_EXIT": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "atRestart": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "INTERRUPTED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "INTERRUPTED",
+        "PENDING"
+      ]
+    },
+    "backupAtCleanup": [
+      true,
+      true,
+      true
+    ],
+    "backupBeforeResume": [
+      true,
+      true
+    ],
+    "finished": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "COMPLETED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE"
+      ]
+    },
+    "flywayMigrateCallsOnResume": 0,
+    "historyAfterResume": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "historyBeforeRestart": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "readOnlyCheckPreservedFiles": true,
+    "removedOnlyManagedBackup": [
+      true,
+      "手动备份"
+    ],
+    "resumeResponse": [
+      200,
+      "IN_PROGRESS"
+    ]
+  },
+  "CONFIRMATION": {
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "invalidMainFile": [
+      [
+        409,
+        "PLANNING_SPACE_INCOMPATIBLE"
+      ],
+      true
+    ],
+    "newer": [
+      "NEWER_THAN_APP",
+      [
+        409,
+        "PLANNING_SPACE_INCOMPATIBLE"
+      ],
+      true
+    ],
+    "readOnlyCheckPreservedFiles": true,
+    "replacedFile": [
+      [
+        409,
+        "SETUP_LOCATION_CHANGED"
+      ],
+      true
+    ],
+    "staleVersionRejected": [
+      [
+        409,
+        "SETUP_LOCATION_CHANGED"
+      ],
+      true
+    ],
+    "unreadable": [
+      "UNREADABLE",
+      [
+        409,
+        "PLANNING_SPACE_INCOMPATIBLE"
+      ],
+      true
+    ],
+    "wal": [
+      "WAL 中的已提交名称",
+      true
+    ],
+    "wrongTarget": [
+      409,
+      "PLANNING_SPACE_INCOMPATIBLE"
+    ]
+  },
+  "MIGRATION_EXIT": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "atRestart": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "INTERRUPTED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "INTERRUPTED",
+        "PENDING",
+        "PENDING"
+      ]
+    },
+    "backupAtCleanup": [
+      true,
+      true,
+      true
+    ],
+    "backupBeforeResume": [
+      true,
+      true
+    ],
+    "changedLocation": [
+      {
+        "failure": "LOCATION_CHANGED",
+        "recoveryFileReported": true,
+        "status": "FAILED",
+        "steps": [
+          "FAILED",
+          "PENDING",
+          "PENDING",
+          "PENDING",
+          "PENDING"
+        ]
+      },
+      [
+        409,
+        "SETUP_LOCATION_CHANGED"
+      ],
+      [
+        [
+          "1",
+          1
+        ]
+      ]
+    ],
+    "changedTarget": [
+      {
+        "failure": "LOCATION_CHANGED",
+        "recoveryFileReported": true,
+        "status": "FAILED",
+        "steps": [
+          "FAILED",
+          "PENDING",
+          "PENDING",
+          "PENDING",
+          "PENDING"
+        ]
+      },
+      [
+        409,
+        "SETUP_LOCATION_CHANGED"
+      ],
+      [
+        [
+          "1",
+          1
+        ]
+      ]
+    ],
+    "finished": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "COMPLETED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE"
+      ]
+    },
+    "flywayMigrateCallsOnResume": 1,
+    "historyAfterResume": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "historyBeforeRestart": [
+      [
+        "1",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "readOnlyCheckPreservedFiles": true,
+    "removedOnlyManagedBackup": [
+      true,
+      "手动备份"
+    ],
+    "resumeResponse": [
+      200,
+      "IN_PROGRESS"
+    ]
+  },
+  "MIGRATION_FAILURE": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "backupHistory": [
+      [
+        "1",
+        1
+      ]
+    ],
+    "business": [
+      409,
+      "NOT_INITIALIZED"
+    ],
+    "history": [
+      [
+        "1",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "readOnlyCheckPreservedFiles": true,
+    "stopped": {
+      "failure": "MIGRATION_FAILED",
+      "recoveryFileReported": true,
+      "status": "FAILED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "FAILED",
+        "PENDING",
+        "PENDING"
+      ]
+    }
+  },
+  "RESERVATION_EXIT": {
+    "accepted": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "atExit": [
+      "BACKUP_DATABASE",
+      null,
+      0,
+      [
+        [
+          "1",
+          1
+        ]
+      ]
+    ],
+    "atRestart": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "INTERRUPTED",
+      "steps": [
+        "DONE",
+        "INTERRUPTED",
+        "PENDING",
+        "PENDING",
+        "PENDING"
+      ]
+    },
+    "finished": {
+      "failure": null,
+      "recoveryFileReported": false,
+      "status": "COMPLETED",
+      "steps": [
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE",
+        "DONE"
+      ]
+    },
+    "historyAfterResume": [
+      [
+        "1",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "initialCompatibility": "UPGRADE_REQUIRED",
+    "otherBackupFiles": 0,
+    "readOnlyCheckPreservedFiles": true,
+    "resumeResponse": [
+      200,
+      "IN_PROGRESS"
+    ],
+    "unverifiedFilePreserved": [
+      true,
+      "身份未核实的文件"
+    ]
+  }
+}

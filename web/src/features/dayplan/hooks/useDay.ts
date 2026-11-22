@@ -18,7 +18,7 @@ export function useDayActivityTags() {
 export function useRefreshDay(date: string) {
   const client = useQueryClient();
   async function refresh(throwOnError = false) {
-    const options = { throwOnError };
+    const options = { throwOnError, cancelRefetch: false };
     await Promise.all([
       client.invalidateQueries({ queryKey: ['tasks'] }, options),
       client.invalidateQueries({ queryKey: ['due-review-rounds'] }, options),

@@ -1,0 +1,44 @@
+{
+  "crashed": {
+    "response": "连接中断",
+    "db": {
+      "row": {
+        "seq": 1,
+        "deletion": 1,
+        "notes": 0,
+        "stale": 1,
+        "removed": 0,
+        "residue": 0,
+        "failure": null
+      },
+      "file": "HTML"
+    },
+    "html": {
+      "time": "2026-11-19 12:01",
+      "note": false,
+      "pending": [],
+      "copy": true
+    }
+  },
+  "recovered": {
+    "state": "CURRENT",
+    "db": {
+      "row": {
+        "seq": 1,
+        "deletion": 0,
+        "notes": 0,
+        "stale": 0,
+        "removed": 0,
+        "residue": 0,
+        "failure": null
+      },
+      "file": "HTML"
+    },
+    "html": {
+      "time": "2026-11-19 12:02",
+      "note": false,
+      "pending": [],
+      "copy": true
+    }
+  }
+}

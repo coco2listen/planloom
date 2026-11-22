@@ -22,6 +22,7 @@ import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import com.planloom.dayplan.service.DayPlanService;
+import com.planloom.snapshot.service.SnapshotRefresh;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -62,6 +63,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class DayPlanController {
     private final HttpServletResponse response;
     private final DayPlanService service;
+    private final SnapshotRefresh snapshots;
     private final HttpServletRequest request;
 
     /**
@@ -280,7 +282,11 @@ public class DayPlanController {
         @Valid @RequestBody PublishDraftDTO input) {
 
         require(false);
-        return reply(service.publish(id(draft), key, input));
+        Replay<FormalPlanSummaryVO> result = service.publish(id(draft), key, input);
+        if (result.applied()) {
+            snapshots.planPublished();
+        }
+        return reply(result);
     }
 
     /**
@@ -326,7 +332,7 @@ public class DayPlanController {
         @Valid @RequestBody CreatePlanItemDTO input) {
 
         require(false);
-        return reply(service.createPlanItem(date, key, input));
+        return replyPlanChange(service.createPlanItem(date, key, input));
     }
 
     /**
@@ -349,7 +355,7 @@ public class DayPlanController {
         @Valid @RequestBody UpdatePlanItemDTO input) {
 
         require(false);
-        return reply(service.updatePlanItem(id(item), key, input));
+        return replyPlanChange(service.updatePlanItem(id(item), key, input));
     }
 
     /**
@@ -372,7 +378,7 @@ public class DayPlanController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
 
         require(false);
-        return reply(service.deletePlanItem(id(item), base, key));
+        return replyPlanChange(service.deletePlanItem(id(item), base, key));
     }
 
     private boolean mcp() {
@@ -396,5 +402,12 @@ public class DayPlanController {
     private <T> Result<T> reply(Replay<T> result) {
         response.setStatus(result.status());
         return Result.success(result.body());
+    }
+
+    private <T> Result<T> replyPlanChange(Replay<T> result) {
+        if (result.applied()) {
+            snapshots.planChanged();
+        }
+        return reply(result);
     }
 }

@@ -17,6 +17,22 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
      * @since 2026-11-20
      */
     public enum Kind {
+        /** 目标有已归属的执行时段。 */
+        EXECUTION_INVESTMENT,
+        /** 任务由执行事实引用。 */
+        EXECUTION_RECORDS,
+        /** 任务由正式计划或草稿快照引用。 */
+        PLAN_OR_DRAFT_REFERENCES,
+        /** 任务有子任务。 */
+        SUBTASKS,
+        /** 任务由成果证明引用。 */
+        EVIDENCE_REFERENCES,
+        /** 任务已有复习序列。 */
+        REVIEW_SEQUENCE,
+        /** 对象由历史归属更正引用。 */
+        ATTRIBUTION_CORRECTIONS,
+        /** 目标有完成或撤销完成历史。 */
+        COMPLETION_HISTORY,
         /** 阶段所属结构仍由其他对象引用。 */
         DEPENDENCY_REFERENCES,
         /** 成果证明，包括撤回记录。 */

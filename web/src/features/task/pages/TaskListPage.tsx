@@ -1,3 +1,4 @@
+import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -111,9 +112,11 @@ export function TaskListPage({ search, change }: {
   return <main className="page-frame task-list-page">
     <header className="task-list-heading">
       <h1 className="page-title">任务</h1>
-      <CreateIndependentTaskDialog disabled={tasks.isError || tasks.isPending} tags={tagOptions}
+      <CreateIndependentTaskDialog readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
+        disabled={tasks.isError || tasks.isPending} tags={tagOptions}
         onCreated={task => void revealCreated(task)} />
     </header>
+    <ConnectionReadStatus time={tasks.dataUpdatedAt} />
     {tasks.error && <Feedback error={tasks.error} retry={() => void tasks.refetch()} />}
     <div className="list-filters" aria-label="筛选任务">
       <div className="list-filter-controls">

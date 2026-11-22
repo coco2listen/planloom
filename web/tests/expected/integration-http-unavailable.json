@@ -1,5 +1,7 @@
 {
   "initialized": false,
+  "directory": null,
+  "recordedDirectory": null,
   "read": [
     200,
     "SUCCESS",

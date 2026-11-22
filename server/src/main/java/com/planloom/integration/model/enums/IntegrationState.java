@@ -9,6 +9,8 @@ package com.planloom.integration.model.enums;
 public enum IntegrationState {
     /** 已安装。 */
     INSTALLED,
+    /** 已写入项目，Codex 尚未信任该目录。 */
+    WRITTEN_UNTRUSTED,
     /** 一部分 Skill 已安装。 */
     PARTIAL,
     /** 确认未安装。 */

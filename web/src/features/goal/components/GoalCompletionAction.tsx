@@ -1,3 +1,5 @@
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { ChevronDown, CircleCheck, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
@@ -18,6 +20,7 @@ export function GoalCompletionAction({ goal }: { goal: GoalHeader }) {
 function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
   const api = useGoalLifecycle(goal.goalId);
   const idempotency = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
   const cancel = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(goal);
@@ -26,6 +29,8 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<unknown>();
+  const recovery = useWriteReadBack(api.currentDetail);
+  const uncertain = isUncertainWrite(error);
   const busy = loading || saving;
 
   function reference(header: GoalHeader): LifecycleTarget {
@@ -54,7 +59,7 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
   }
 
   async function confirm() {
-    if (busy || (!undo && !preview)) return;
+    if (disconnected || recovery.required || busy || (!undo && !preview)) return;
     setSaving(true);
     setError(undefined);
     const action = undo ? 'UNDO_COMPLETION' : 'COMPLETE';
@@ -66,7 +71,9 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
       setOpen(false);
       idempotency.clear();
     } catch (failure) {
+      recovery.requireFor(failure);
       if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
+        idempotency.clear();
         setStale(true);
         setPreview(undefined);
       } else {
@@ -79,6 +86,7 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
 
   function toggle(next: boolean) {
     if (!next && busy) return;
+    recovery.clear();
     setOpen(next);
     if (next) {
       setTarget(goal);
@@ -105,15 +113,16 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
       {!undo && <p className="goal-completion-criteria">{target.completionCriteria || '未填写完成标准'}</p>}
       {loading && <p role="status">正在预览…</p>}
       {stale && <div className="goal-lifecycle-outdated" role="alert">预览已过期，请重新预览。</div>}
-      {error !== undefined && <Feedback error={error} />}
+      {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+      <Feedback error={recovery.error} />
       {preview && <CompletionImpact preview={preview} />}
       <footer className="goal-lifecycle-footer">
         {!undo && <small>确认后可以撤销</small>}
         <DialogClose asChild><Button ref={cancel} type="button" variant="outline" disabled={saving}>取消</Button></DialogClose>
         {!undo && !preview && (stale || error)
           ? <Button type="button" disabled={busy} onClick={() => void prepare(true)}>重新预览</Button>
-          : <Button type="button" disabled={busy || (!undo && !preview)} onClick={() => void confirm()}>
-            {saving ? '正在提交…' : undo ? '撤销完成' : '确认完成'}
+          : <Button type="button" disabled={disconnected || recovery.required || busy || (!undo && !preview)} onClick={() => void confirm()}>
+            {saving ? '正在提交…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : '确认完成'}
           </Button>}
       </footer>
     </DialogContent>

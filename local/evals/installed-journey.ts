@@ -37,12 +37,15 @@ await isolatedRoot(async root => {
       filter: source => source !== join(skill, 'evals') })
   }
   const configFile = join(service.env.CODEX_HOME!, 'config.toml')
-  await writeFile(configFile, 'approval_policy = "on-request"\n', { mode: 0o600 })
+  const userConfig = 'approval_policy = "on-request"\n\n[projects.' + JSON.stringify(working) +
+    ']\ntrust_level = "trusted"\n'
+  await writeFile(configFile, userConfig, { mode: 0o600 })
   const command = join(repo, '安装 AI 集成.command')
   const install = spawnSync('/bin/zsh', ['-f', command], {
     cwd: working,
     env: { ...service.env, PATH: [programs, '/usr/bin', '/bin'].join(':') },
     encoding: 'utf8',
+    input: working + '\n',
     timeout: 60_000,
   })
   if (install.status !== 0) throw new Error('安装入口退出 ' + (install.status ?? install.signal))
@@ -51,7 +54,7 @@ await isolatedRoot(async root => {
     items: Array<{ client: string; kind: string; outcome: string }>;
   }
   const before = await readFile(configFile, 'utf8')
-  if (/default_tools_approval_mode|approval_policy\s*=\s*"never"/.test(before)) throw new Error('安装后审批策略与预期不符')
+  if (before !== userConfig) throw new Error('安装后审批策略与预期不符')
   const codex = new CodexSession(service, working, join(programs, 'codex'))
   await codex.prepare({
     authFile: absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json')),

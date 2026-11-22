@@ -120,10 +120,12 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   await page.getByText('资料与执行步骤', { exact: true }).click()
   const savedValue = await page.getByText('带回的草稿', { exact: true }).textContent()
   await page.getByRole('button', { name: '更多操作' }).click()
-  const blocked = page.getByRole('button', { name: '永久删除' })
-  const blockedAction = await blocked.isDisabled()
-  const blockedReason = await page.getByText('存在应保留的业务历史或关联引用').textContent()
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '永久删除' }).click()
+  const deletion = page.getByRole('dialog', { name: /^不能永久删除任务/ })
+  await deletion.getByRole('button', { name: '知道了' }).waitFor()
+  const blockedAction = await deletion.getByRole('button', { name: '永久删除' }).count()
+  const blockedReason = await deletion.getByRole('heading').allTextContents()
+  await deletion.getByRole('button', { name: '知道了' }).click()
 
   const viewports = []
   const attributes = page.getByText('任务属性与编辑', { exact: true })

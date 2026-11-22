@@ -9,9 +9,9 @@ import com.fasterxml.jackson.annotation.JsonCreator;
  * @since 2026-11-21
  */
 public enum IntegrationKind {
-    /** 用户级 MCP 注册。 */
+    /** 项目级 MCP 注册。 */
     MCP,
-    /** 两个主 Skill 的用户级链接。 */
+    /** 两个主 Skill 的项目级链接。 */
     SKILL;
 
     @JsonCreator

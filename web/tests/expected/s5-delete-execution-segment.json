@@ -1,0 +1,97 @@
+{
+  "forbidden": [
+    403,
+    "CHANNEL_FORBIDDEN",
+    null
+  ],
+  "withoutCsrf": [
+    403,
+    "REQUEST_REJECTED",
+    null
+  ],
+  "stale": [
+    409,
+    "VERSION_CONFLICT",
+    "DELETE",
+    [
+      [
+        "timeRange",
+        {
+          "type": "TIME_RANGE",
+          "timeRange": {
+            "endAt": "2026-11-19T04:25:00Z",
+            "startAt": "2026-11-19T04:10:00Z"
+          }
+        },
+        false,
+        {
+          "changedAt": "2026-11-19T05:00:00Z",
+          "channel": "WEB",
+          "clientLabel": null
+        }
+      ]
+    ]
+  ],
+  "deletion": [
+    200,
+    "SUCCESS",
+    null
+  ],
+  "replay": [
+    200,
+    "SUCCESS",
+    null
+  ],
+  "runningDelete": [
+    409,
+    "TIMER_RUNNING",
+    null
+  ],
+  "ordinaryReplay": [
+    410,
+    "RESOURCE_DELETED"
+  ],
+  "ordinaryWrite": [
+    410,
+    "RESOURCE_DELETED"
+  ],
+  "remaining": [
+    [
+      null,
+      0
+    ]
+  ],
+  "snapshot": [
+    "CURRENT",
+    "CURRENT",
+    true,
+    false
+  ],
+  "replayEvidence": [
+    1,
+    1,
+    "CURRENT",
+    "CURRENT",
+    false,
+    false
+  ],
+  "matrix": {
+    "attributions": [
+      {
+        "count": 1
+      },
+      {
+        "count": 0
+      }
+    ],
+    "revisions": [],
+    "deletion": [
+      {
+        "entity_type": "EXECUTION_SEGMENT",
+        "field_name": null,
+        "owner_entity_type": null,
+        "owner_entity_id": null
+      }
+    ]
+  }
+}

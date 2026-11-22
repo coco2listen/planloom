@@ -144,8 +144,6 @@ class SetupContractTest {
         observations.add("mcp allowed: " + mcpAllowed.getResponse().getStatus() + " "
             + mcpAllowed.getResponse().getContentType() + " " + body(mcpAllowed).path("code").asString());
 
-        observeProblem("later slice route", perform(get("/api/settings/runtime")), observations);
-
         try (InputStream expectation = new ClassPathResource("expect/setup-contract.snap").getInputStream()) {
             assertThat(String.join("\n", observations) + "\n")
                 .isEqualTo(new String(expectation.readAllBytes(), StandardCharsets.UTF_8));

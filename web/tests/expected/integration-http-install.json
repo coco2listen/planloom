@@ -16,7 +16,7 @@
     {
       "client": "CODEX",
       "compatibility": "VERIFIED",
-      "mcp": "INSTALLED",
+      "mcp": "WRITTEN_UNTRUSTED",
       "skills": "INSTALLED",
       "installed": [
         2,
@@ -33,6 +33,14 @@
         2
       ]
     }
+  ],
+  "validation": [
+    400,
+    "INTEGRATION_DIRECTORY_INVALID"
+  ],
+  "missingDirectory": [
+    400,
+    "INTEGRATION_DIRECTORY_NOT_FOUND"
   ],
   "duplicate": [
     400,

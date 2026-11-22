@@ -2,7 +2,7 @@ import type { LocalPath } from '../../setup/types/setup';
 
 export type IntegrationClient = 'CODEX' | 'CLAUDE_CODE';
 export type IntegrationKind = 'MCP' | 'SKILL';
-export type IntegrationState = 'INSTALLED' | 'PARTIAL' | 'NOT_INSTALLED' | 'CONFLICT' | 'UNKNOWN';
+export type IntegrationState = 'INSTALLED' | 'WRITTEN_UNTRUSTED' | 'PARTIAL' | 'NOT_INSTALLED' | 'CONFLICT' | 'UNKNOWN';
 export type IntegrationCheckFailureReason =
   'INSTALLER_UNAVAILABLE' | 'PROGRAM_UNAVAILABLE' | 'TIMEOUT' | 'EXECUTION_FAILED' | 'UNPARSEABLE_OUTPUT';
 export type ProgramState = 'AVAILABLE' | 'NOT_INSTALLED' | 'PATH_INVALID' | 'UNKNOWN';
@@ -22,7 +22,7 @@ export type IntegrationClientStatusVO = {
     state: IntegrationState;
     installedCount: number | null;
     expectedCount: number;
-    directory: LocalPath;
+    directory?: LocalPath;
     conflicts: IntegrationConflictVO[];
     checkFailure?: IntegrationCheckFailureReason;
   };
@@ -31,10 +31,12 @@ export type IntegrationClientStatusVO = {
 export type IntegrationStatusVO = {
   clients: IntegrationClientStatusVO[];
   checkedAt: string;
+  directory: LocalPath | null;
+  recordedDirectory: LocalPath | null;
 };
 
 export type IntegrationItemDTO = { client: IntegrationClient; kind: IntegrationKind };
-export type InstallIntegrationsDTO = { items: IntegrationItemDTO[] };
+export type InstallIntegrationsDTO = { directory: string; items: IntegrationItemDTO[] };
 
 export type IntegrationInstallOutcome = 'INSTALLED' | 'ALREADY_INSTALLED' | 'CONFLICT' | 'FAILED' | 'UNCONFIRMED';
 export type IntegrationFailureCode =

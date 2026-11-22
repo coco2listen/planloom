@@ -1,5 +1,7 @@
+import { useServiceUnavailable } from '../../settings/api/health';
 import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { displayDuration } from '../../dayplan/components/DayFrame';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -9,12 +11,19 @@ import { useRouteDeletion, type DeletionBlocker, type DeletionPreview, type Dele
 
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
 
-type Props = { menu?: GoalMenuDialog; goalId: string; target: DeletionTarget; onDeleted: (target: Pick<DeletionTarget, 'kind' | 'name'>) => void };
+type Props<Kind extends DeletionTarget['kind']> = {
+  menu?: GoalMenuDialog;
+  goalId?: string;
+  target: DeletionTarget & { kind: Kind };
+  onDeleted: (target: { kind: Kind; name: string }) => void;
+};
 
 const blockerLabels: Record<DeletionBlocker['kind'], string> = {
   TASK_ATTRIBUTIONS: '任务归属', OUTCOME_EVIDENCE: '成果证明', PHASE_SWITCH_HISTORY: '阶段切换',
   ACHIEVEMENT_HISTORY: '验收历史', EXIT_CONDITION_REFERENCES: '退出条件引用', PENDING_CHANGES: '待确认变更',
-  DEPENDENCY_REFERENCES: '归入本阶段的里程碑',
+  DEPENDENCY_REFERENCES: '依赖引用', EXECUTION_INVESTMENT: '执行投入', EXECUTION_RECORDS: '执行记录',
+  PLAN_OR_DRAFT_REFERENCES: '计划与草稿引用', SUBTASKS: '子任务', EVIDENCE_REFERENCES: '成果证明引用',
+  REVIEW_SEQUENCE: '复习序列', ATTRIBUTION_CORRECTIONS: '历史归属更正', COMPLETION_HISTORY: '完成确认历史',
 };
 const residueEntities: Record<string, string> = {
   GOAL: '目标', PHASE: '阶段', MILESTONE: '里程碑', TASK: '任务', DECISION: '决策', DRAFT: '草稿',
@@ -30,7 +39,7 @@ const residueFields: Record<string, string> = {
   note: '备注', executionPosition: '执行位置', issue: '问题', content: '内容', linkUrl: '链接', localPath: '本地路径',
 };
 
-function residueLabel(match: ResidualTextMatch) {
+export function residueLabel(match: ResidualTextMatch) {
   if (match.field.startsWith('payload.')) return '待确认变更 · 路线编辑输入';
   const [field, revision] = match.field.split(' · 修订 ');
   const [key, side] = field.split('.');
@@ -38,9 +47,10 @@ function residueLabel(match: ResidualTextMatch) {
   return (residueEntities[match.entityType] ?? match.entityType) + ' · ' + (residueFields[key] ?? key) + suffix;
 }
 
-export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) {
+export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalId, target, onDeleted, menu }: Props<Kind>) {
   const api = useRouteDeletion(goalId);
   const idempotency = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -50,7 +60,8 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
   const [error, setError] = useState<unknown>();
   const [outdated, setOutdated] = useState(false);
   const [preview, setPreview] = useState<{ result: DeletionPreview; name: string; version: number }>();
-  const label = target.kind === 'phase' ? '阶段' : '里程碑';
+  const label = { phase: '阶段', milestone: '里程碑', goal: '目标', task: '任务' }[target.kind];
+  const routeTarget = target.kind === 'phase' || target.kind === 'milestone';
   const name = preview?.name ?? target.name;
   const blocked = preview?.result.deletable === false;
 
@@ -85,7 +96,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
   }
 
   async function confirm() {
-    if (!preview?.result.deletable || sending) return;
+    if (disconnected || !preview?.result.deletable || sending) return;
     const { version, result } = preview;
     const basis = result.previewBasis;
     setSending(true);
@@ -98,6 +109,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
       idempotency.clear();
     } catch (failure) {
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(failure.problem.code)) {
+        idempotency.clear();
         setOutdated(true);
         await prepare();
       } else {
@@ -124,7 +136,7 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
         if (deleted.current) {
           event.preventDefault();
           onDeleted({ kind: target.kind, name });
-          api.reload();
+          if (routeTarget) api.reload();
         } else if (menu) {
           event.preventDefault();
           menu.trigger.current?.focus({ preventScroll: true });
@@ -137,7 +149,9 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
         <DialogTitle>{blocked ? '不能永久删除' : '永久删除'}{label}「{name}」{blocked ? '' : '？'}</DialogTitle>
         <DialogDescription>
           {blocked ? '该' + label + '有以下需要保留的业务历史或引用。'
-            : preview ? '该' + label + '没有成果证明、任务归属、退出条件引用、待确认变更或验收历史，可以永久删除。'
+            : preview ? (routeTarget
+                ? '该' + label + '没有成果证明、任务归属、退出条件引用、待确认变更或验收历史，可以永久删除。'
+                : '请核对' + label + '及其关联数据的删除范围。')
               : '查看将删除的关联数据。'}
         </DialogDescription>
       </div>
@@ -147,12 +161,13 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
       {preview && <DeletionImpact preview={preview.result} label={label} targetId={target.id} name={name} />}
       <footer className="goal-lifecycle-footer goal-deletion-footer">
         {preview?.result.deletable && <small>永久删除不能撤销；只保留不含被删内容的操作记录。</small>}
+        {blocked && !routeTarget && <small>如果不再推进，可以先取消{label}，再归档。</small>}
         {blocked && target.kind === 'phase' && <small>阶段不设归档；不再推进时，可以在 Goal Planning 对话中提议取消该阶段。</small>}
         <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} disabled={sending}>
           {blocked ? '知道了' : '取消'}
         </Button></DialogClose>
         {!preview && error !== undefined && <Button type="button" onClick={() => void prepare()}>重新预览</Button>}
-        {preview?.result.deletable && <Button type="button" variant="destructive" disabled={sending}
+        {preview?.result.deletable && <Button type="button" variant="destructive" disabled={disconnected || sending}
           onClick={() => void confirm()}>{sending ? '正在删除…' : '永久删除'}</Button>}
       </footer>
     </DialogContent>
@@ -161,20 +176,33 @@ export function RouteDeletionDialog({ goalId, target, onDeleted, menu }: Props) 
 
 function DeletionImpact({ preview, label, targetId, name }: { preview: DeletionPreview; label: string; targetId: string; name: string }) {
   const edges = preview.removedPrecedences ?? [];
+  const conditions = preview.conditionCount ?? 0;
+  const phases = preview.phases ?? [];
+  const milestones = preview.milestones ?? [];
+  const consequences = [
+    { label: '将成为独立任务', refs: preview.tasksBecomingIndependent ?? [] },
+    { label: '仍保留其他目标归属的任务', refs: preview.tasksKeepingOtherGoals ?? [] },
+    { label: '将自动停用的规则', refs: preview.rulesToDisable ?? [] },
+    { label: '将解除的目标归属', refs: preview.attributionGoals ?? [] },
+  ];
   return <div className="goal-deletion-impact">
     {preview.deletable ? <div className="goal-deletion-group">
-      <h3>将删除 <span>{1 + preview.conditionCount + edges.length}</span></h3>
+      <h3>将删除 <span>{1 + conditions + phases.length + milestones.length + edges.length}</span></h3>
       <ul>
         <li>{label}「{name}」</li>
-        {preview.conditionCount > 0 && <li>{label === '阶段' ? '退出条件' : '成果条件'} {preview.conditionCount} 条</li>}
+        {phases.map(phase => <li key={phase.id}>阶段「{phase.name}」</li>)}
+        {milestones.map(milestone => <li key={milestone.id}>里程碑「{milestone.name}」</li>)}
+        {conditions > 0 && <li>{label === '阶段' ? '退出条件' : '成果条件'} {conditions} 条</li>}
         {edges.map(({ predecessor, successor }) => <li key={predecessor.id + '-' + successor.id}>
           先后关系：{predecessor.name} → {successor.name}
         </li>)}
         {edges.some(edge => edge.predecessor.id === targetId) && <li>后继阶段将少一项前置要求。</li>}
       </ul>
     </div> : preview.blockers.map(blocker => <div className="goal-deletion-group" key={blocker.kind}>
-      <h3>{blockerLabels[blocker.kind]} <span>{blocker.count}</span></h3>
+      <h3>{blocker.kind === 'DEPENDENCY_REFERENCES' && label === '阶段'
+        ? '归入本阶段的里程碑' : blockerLabels[blocker.kind]} <span>{blocker.count}</span></h3>
       <ul>
+        {blocker.seconds != null && <li>累计 {displayDuration(blocker.seconds)}</li>}
         {blocker.refs.map(ref => <li key={ref.id}>{blocker.kind === 'OUTCOME_EVIDENCE'
           ? (label === '阶段' ? '退出条件' : '成果条件') + '「' + ref.name + '」' : ref.name}</li>)}
         {blocker.dates.map(date => <li key={date}>{new Intl.DateTimeFormat('zh-CN', {
@@ -182,6 +210,11 @@ function DeletionImpact({ preview, label, targetId, name }: { preview: DeletionP
         }).format(new Date(date))}</li>)}
       </ul>
     </div>)}
+    {preview.deletable && consequences.filter(item => item.refs.length > 0).map(item =>
+      <div className="goal-deletion-group" key={item.label}>
+        <h3>{item.label} <span>{item.refs.length}</span></h3>
+        <ul>{item.refs.map(ref => <li key={ref.id}>{ref.name}</li>)}</ul>
+      </div>)}
     {(preview.deletable || preview.residue.matches.length > 0) && <section className="goal-delete-residue">
       <h3>{preview.residue.matches.length > 0 ? '以下文字提到了该名称，删除后不会自动修改' : '未发现匹配的残留文字'}</h3>
       {preview.residue.matches.map(match => <div className="goal-deletion-group" key={JSON.stringify(match)}>

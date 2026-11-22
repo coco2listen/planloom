@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
@@ -229,6 +229,86 @@ test.describe('初始化过程的真实故障恢复画板', () => {
         await variantEvidence(info, state + '-' + viewport.width, await page.screenshot({ animations: 'disabled' }), reference)
         rows.push({ width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
           stepStatus: await page.locator('main ol li').allTextContents() })
+      }
+      return { state, rows }
+    }
+  })
+})
+
+
+test.describe('已有规划空间升级画板', () => {
+  test.use({ debugSetup: true, initialClock: '2026-11-17T14:40:00Z' })
+
+  test('确认升级后展示实际迁移进度与清理失败恢复提示', async ({ page, service }, info) => {
+    await page.clock.setFixedTime(new Date('2026-11-17T14:40:26Z'))
+    await page.goto(service.url + '/setup')
+    await page.getByRole('button', { name: '确认创建', exact: true }).click()
+    await page.waitForURL(/\/day\/2026-11-17$/)
+    await service.restartForSchemaUpgrade()
+    await page.goto(service.url + '/setup')
+
+    const directory = resolve(service.userHome, 'Planloom')
+    const samples = []
+    let backup = ''
+    await page.getByRole('button', { name: '确认升级并使用', exact: true }).waitFor()
+    samples.push(await capture('已有规划空间需要升级'))
+
+    try {
+      await withBreakpoint('UPGRADE_PROGRESS', () => page.getByRole('button', { name: '确认升级并使用', exact: true }).click(),
+        async () => {
+          await page.getByRole('listitem').filter({ hasText: '迁移数据结构' })
+            .getByText('进行中', { exact: true }).waitFor()
+          samples.push(await capture('数据库升级中'))
+          // 备份已完成时设置 macOS 文件标志，稍后的实际删除将失败。
+          const name = (await readdir(directory)).find(name => /^\.planloom-upgrade-.+\.db$/.test(name))
+          if (!name) throw new Error('没有找到本次升级的备份')
+          backup = resolve(directory, name)
+          execFileSync('chflags', ['uchg', backup])
+        })
+      await page.getByRole('heading', { name: '临时备份尚未清理', exact: true }).waitFor()
+      samples.push(await capture('升级成功 临时备份未清理'))
+    } finally {
+      if (backup) execFileSync('chflags', ['nouchg', backup])
+    }
+    await rm(backup)
+    await page.getByRole('button', { name: '重试', exact: true }).click()
+    await page.waitForURL(/\/day\/2026-11-17$/)
+    expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('setup-upgrade-visual-observations.json')
+
+    async function withBreakpoint(mode: string, action: () => Promise<void>, observe: () => Promise<void>) {
+      const java = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/java') : 'java'
+      const listener = spawn(java, ['--add-modules', 'jdk.jdi',
+        fileURLToPath(new URL('../../server/src/test/runtime/SetupCrashBreakpoint.java', import.meta.url)),
+        String(service.debugPort), mode], { stdio: ['pipe', 'pipe', 'inherit'] })
+      const messages = createInterface({ input: listener.stdout })[Symbol.asyncIterator]()
+      try {
+        if ((await messages.next()).value !== 'ARMED') throw new Error('未能设置升级测试断点')
+        await action()
+        if ((await messages.next()).value !== 'PAUSED ' + mode) throw new Error('升级阶段没有暂停')
+        await observe()
+      } finally {
+        listener.stdin.end()
+      }
+    }
+
+    async function capture(state: string) {
+      const rows = []
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+        await page.setViewportSize(viewport)
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        const referenceFolder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
+        const design = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + referenceFolder
+          + '/setup_变体_' + state.replace('成功 临时', '成功_临时') + '.png', import.meta.url))
+        await variantEvidence(info, state + '-' + viewport.width, await page.screenshot({ animations: 'disabled' }), design)
+        rows.push({
+          width: viewport.width,
+          overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          heading: await page.locator('main h1').innerText(),
+          stepStatus: await page.locator('main ol li').allTextContents(),
+          actions: await page.locator('main button').allTextContents(),
+          descriptions: (await page.locator('main p').allTextContents())
+            .map(value => value.replace(/\.planloom-upgrade-[a-f0-9-]+\.db/g, '.planloom-upgrade-<id>.db')),
+        })
       }
       return { state, rows }
     }

@@ -46,6 +46,8 @@ import tools.jackson.databind.ObjectMapper;
 public class AuditServiceImpl implements AuditService {
     /** 以提议为资源的写入可能因永久删除其主目标而无法读回。 */
     private static final String PENDING_CHANGE = "PENDING_CHANGE";
+    /** 重放目标、任务或提议写入时，整行删除优先于普通回读。 */
+    private static final Set<String> DELETABLE_REPLAY_RESOURCES = Set.of("GOAL", "TASK", PENDING_CHANGE);
 
     private final AuditMapper mapper;
     private final OperationRecordMapper operations;
@@ -75,14 +77,20 @@ public class AuditServiceImpl implements AuditService {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.IDEMPOTENCY_KEY_REUSED,
                 "该幂等键已用于其他请求");
         }
-        if (PENDING_CHANGE.equals(saved.getResourceType()) && deleted(PENDING_CHANGE, saved.getResourceId())) {
-            throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");
+        String type = saved.getResourceType();
+        if (type != null && saved.getResourceId() != null && DELETABLE_REPLAY_RESOURCES.contains(type)) {
+            DeletionRecord deletion = deletions.selectOne(Wrappers.<DeletionRecord>query().eq("entity_type", type)
+                .eq("entity_id", saved.getResourceId()).isNull("field_name"));
+            if (deletion != null && !Objects.equals(deletion.operationId(), saved.getOperationId())) {
+                String message = PENDING_CHANGE.equals(type) ? "该提议已永久删除" : "该对象已永久删除";
+                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, message);
+            }
         }
         ReplayRecord resource = new ReplayRecord(
             saved.getResourceType(),
             saved.getResourceId(),
             saved.getOperationId());
-        return new Replay<>(saved.getHttpStatus(), readBack.apply(resource));
+        return new Replay<>(saved.getHttpStatus(), readBack.apply(resource), false);
     }
 
     @Override
@@ -150,9 +158,48 @@ public class AuditServiceImpl implements AuditService {
 
     @Override
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now) {
+        recordOwnedDeletion(operation, type, id, goalId == null ? null : "GOAL", goalId, now);
+    }
+
+    @Override
+    public void recordTaskDeletion(long operation, long id, Long parentId, Instant now) {
+        recordOwnedDeletion(operation, "TASK", id, parentId == null ? null : "TASK", parentId, now);
+    }
+
+    private void recordOwnedDeletion(long operation, String type, long id, String ownerType, Long ownerId,
+        Instant now) {
         revisions.delete(Wrappers.<FieldRevision>query().eq("entity_type", type).eq("entity_id", id));
-        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, operation,
-            now.toEpochMilli(), goalId == null ? null : "GOAL", goalId));
+        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, null, operation,
+            now.toEpochMilli(), ownerType, ownerId));
+    }
+
+    @Override
+    public void recordFieldDeletion(long operation, String type, long id, String field, Instant now,
+        String... relatedFields) {
+        Set<String> fields = Stream.concat(Stream.of(field), Arrays.stream(relatedFields))
+            .collect(Collectors.toSet());
+        revisions.delete(Wrappers.<FieldRevision>query().eq("entity_type", type).eq("entity_id", id)
+            .in("field_name", fields));
+        deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, field, operation,
+            now.toEpochMilli(), null, null));
+    }
+
+    @Override
+    public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion,
+        long currentVersion) {
+        if (baseVersion >= currentVersion) {
+            return Optional.empty();
+        }
+        DeletionRecord deletion = deletions.selectOne(Wrappers.<DeletionRecord>query()
+            .eq("entity_type", type).eq("entity_id", id).eq("field_name", field)
+            .orderByDesc("id").last("LIMIT 1"));
+        if (deletion == null) {
+            return Optional.empty();
+        }
+        // 普通写入的每个新版本都有修订，只有永久删除会留下无修订的版本。
+        boolean afterDeletion =
+            mapper.countRevisionVersions(type, id, baseVersion, currentVersion) == currentVersion - baseVersion;
+        return afterDeletion ? Optional.empty() : Optional.of(source(deletion.operationId()));
     }
 
     @Override

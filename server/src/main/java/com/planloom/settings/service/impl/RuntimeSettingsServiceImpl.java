@@ -5,7 +5,9 @@ import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.settings.model.enums.HealthServiceName;
 import com.planloom.settings.model.enums.HealthStatus;
+import com.planloom.settings.model.dto.UpdateLaunchModeDTO;
 import com.planloom.settings.model.vo.AppShellVO;
+import com.planloom.settings.model.vo.RuntimeStatusVO;
 import com.planloom.settings.model.vo.HealthVO;
 import com.planloom.settings.model.vo.TimeZoneListVO;
 import com.planloom.settings.model.vo.TimeZoneVO;
@@ -30,9 +32,20 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     private final RoutingDataSource routing;
+    private final LaunchConfiguration launch;
     private final Clock clock;
     private final BusinessDayService days;
     private final PendingChangeService pendingChanges;
+
+    @Override
+    public RuntimeStatusVO status() {
+        return launch.status();
+    }
+
+    @Override
+    public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body) {
+        return launch.update(body);
+    }
 
     @Override
     public HealthVO health() {

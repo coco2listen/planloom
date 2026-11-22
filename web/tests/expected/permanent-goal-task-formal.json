@@ -1,0 +1,56 @@
+[
+  {
+    "caseName": "goal-preview",
+    "viewport": 1440,
+    "size": [
+      520,
+      235
+    ],
+    "withinTolerance": true
+  },
+  {
+    "caseName": "goal-preview",
+    "viewport": 1366,
+    "size": [
+      520,
+      235
+    ],
+    "withinTolerance": true
+  },
+  {
+    "caseName": "task-preview",
+    "viewport": 1440,
+    "size": [
+      520,
+      284
+    ],
+    "withinTolerance": true
+  },
+  {
+    "caseName": "task-preview",
+    "viewport": 1366,
+    "size": [
+      520,
+      284
+    ],
+    "withinTolerance": true
+  },
+  {
+    "caseName": "task-unconfirmed",
+    "viewport": 1440,
+    "size": [
+      520,
+      232
+    ],
+    "withinTolerance": true
+  },
+  {
+    "caseName": "task-unconfirmed",
+    "viewport": 1366,
+    "size": [
+      520,
+      232
+    ],
+    "withinTolerance": true
+  }
+]
