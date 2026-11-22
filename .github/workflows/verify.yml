@@ -32,4 +32,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm exec -w web -- playwright install chromium
+      - run: swift .github/scripts/ci-visual-font.swift
       - run: PLANLOOM_VERIFY_JAVA_HOME="$JAVA_HOME" npm run verify
