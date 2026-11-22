@@ -18,9 +18,9 @@ codes, status_of = set(pc['enum']), pc.get('x-status', {})
 errors = []
 pending = []
 PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}  # 以及所有 preview* operation（ticket 49）
-# 外部配置写入、可安全重试的引导推进，以及无副作用的 POST 查询。
-NON_DB_WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceRelocation', 'completeWelcomeStep', 'replayWelcome',
-                              'updateLaunchMode', 'installIntegrations', 'generateSnapshot'}
+# 外部配置写入和自然幂等的首次引导完成。
+WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceRelocation', 'completeWelcome',
+                        'updateLaunchMode', 'installIntegrations', 'generateSnapshot'}
 
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None
@@ -55,7 +55,7 @@ for path, methods in spec['paths'].items():
                         errors.append(f'{oid}: unknown code {c}')
                     elif status_of.get(c) != int(st):
                         errors.append(f'{oid}: {c} used with {st}, ProblemCode.x-status says {status_of.get(c)}')
-        if method != 'get' and oid not in PREVIEW_NO_IDEMPOTENCY and oid not in NON_DB_WRITE_NO_IDEMPOTENCY and not oid.startswith('preview'):
+        if method != 'get' and oid not in PREVIEW_NO_IDEMPOTENCY and oid not in WRITE_NO_IDEMPOTENCY and not oid.startswith('preview'):
             if not any(ref_name(p) == 'IdempotencyKey' for p in op.get('parameters', [])):
                 errors.append(f'{oid}: write without Idempotency-Key')
         sec = op.get('security', [])
