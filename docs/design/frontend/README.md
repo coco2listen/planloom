@@ -10,9 +10,11 @@
 
 ## Schedule
 
-[作息设计](features/schedule.figcraft)包含主视图、日期面板、统一作息编辑态、合并的规划偏好弹窗、标签管理、配置历史、两种确认、本地组件和行为说明。路由为 `/schedule`，代码模块为 `schedule`。
+[作息设计](features/schedule.figcraft)对应 `/schedule` 和 `schedule` 模块。左栏展示并编辑基础模板与星期覆盖，右栏提供合并的规划偏好弹窗和活动标签管理。设计包括未配置、首次引导返回、共享连接与保存状态、本地组件和行为说明。
 
-`dayplan` 通过 `/schedule?date=…&editException=true` 直接打开今天或未来业务日的例外编辑态，通过 `/schedule?date=…` 查看过去的有效作息。`welcome` 的作息任务进入 `/schedule`，引导未完成时通过页面顶部的「返回引导」回到 `/welcome`。返回条沿用 [首次引导设计](features/welcome.figcraft)的组件样式，所需组件已收录在作息设计中。
+`welcome` 的作息任务进入 `/schedule`，引导未完成时通过页面顶部的「返回引导」回到 `/welcome`。返回条沿用[首次引导设计](features/welcome.figcraft)的组件样式，作息设计已收录所需组件。
+
+按 ADR 0017，活动标签中的例外日期将链接到 `/day/<业务日期>`，`dayplan` 模块将在当日页面提供「调整当日作息」入口。日计划尚无 `.figcraft` 设计文件，「调整当日作息」缺少设计稿。当前实现的日期面板布局记录在[页面布局与滚动规范](page-layout.md#侧栏吸附)。
 
 ## 旧版全站设计
 
