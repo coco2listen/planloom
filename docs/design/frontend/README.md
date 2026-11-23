@@ -2,15 +2,25 @@
 
 ## Welcome
 
-[首次引导设计](features/welcome.figcraft)包含 A3 定稿、本地组件（含 `Onboarding/TaskRow` 的 `Trailing` 摘要变体与 `Onboarding/ClientMark`）、`Welcome palette` 与行为说明。路由为 `/welcome`，代码模块为 `setup`。
+[首次引导设计](features/welcome.figcraft)包含 A3 定稿、本地组件（含 `Onboarding/TaskRow` 的 `Trailing` 摘要变体与 `Onboarding/ClientMark`，二者随任务合并停用，待确认是否删除）、`Welcome palette` 与行为说明。路由为 `/welcome`，代码模块为 `setup`。
 
-首次引导链接至作息 `/schedule`、业务日期 `/settings?category=business-day` 和 AI 集成 `/settings?category=ai`。引导未完成时，作息页通过标题旁的「首次引导 › 作息」面包屑胶囊返回 `/welcome`，业务日期和 AI 集成继续使用顶部的返回引导条。
+首次引导链接至作息 `/schedule` 和设置 `/settings`，「设置」任务由原来的「业务日期」「AI 集成」合并而成。引导未完成时，两页都通过标题旁的面包屑胶囊返回 `/welcome`，顶部返回引导条已删除。设置页的引导模式画板见下方 Settings。
 
 优化上述页面或功能时，必须复核引导页的状态推导、任务行内值、焦点卡内容和各页的返回入口。
 
 ## 公共组件
 
 [公共组件库](components.figcraft)放设计令牌（颜色、尺寸、文字与阴影样式）、基础组件、反馈与浮层组件、全站主导航 `Shell / 主导航`，以及全站公共状态：加载中、首次读取失败、服务断连、空状态与轻提示、离开或危险操作确认。业务页面直接引用这些状态，不各自重画。功能文件在「90 本地组件 · 库副本」页放所需组件的本地副本，并标注来源与同步方式。
+
+## Settings
+
+[设置设计](features/settings.figcraft)对应 `/settings` 和 `settings` 模块，AI 集成区块来自 `integration` 模块。设置页是单页长滚动，依次为「业务日期」「AI 集成」「本地服务」「数据」四个区块，左侧是锚点目录。入口还包括 `?category=business-day`、`ai`、`local-service`、`data`，定位规则见「07 行为说明」。
+
+「01 设置页」包含 P1 默认态、P2 引导模式、P1@1366 密度检查和 K1 引导完成标题行。「02 区块状态」按区块分组放裁切画板：业务日期 B1–B11、AI 集成 A1–A10、本地服务 L1–L7、数据 D1–D6。「03 弹窗」包含更换规划空间位置（R1、R2）和恢复启动配置确认（R3）。「07 行为说明与旧画板对照」记录交互规则，以及[全站设计板](planloom.fig) `settings` 页 111 张画板和截图包状态到新画板的映射。规则见 `.scratch/settings-redesign/spec.md`。
+
+设置页依赖[公共组件库](components.figcraft)的 `Field Row`、`Inline Notice`、`Detail List`、`Segmented`、`StatusPill`、`Button`、`Input`、`Checkbox`、`IconButton / 关闭`、`Tooltip`、`Breadcrumb / 胶囊`、`Dialog`、`AlertDialog`、`Overlay`、`Toast`、`Banner` 和 `Shell / 主导航`，本地副本在「90 本地组件 · 库副本」页。加载中、首次读取失败和服务断连直接引用公共组件库「全站公共状态」的 S1–S3。
+
+首次引导的「设置」任务进入引导模式（P2、K1），来自[首次引导设计](features/welcome.figcraft)。
 
 ## Schedule
 
@@ -20,7 +30,7 @@
 
 作息页与公共组件库采用暖白底、浅青与深青配色，与[首次引导设计](features/welcome.figcraft)一致；其他页面仍是旧风格，两者暂不一致。主导航采用页面底色。
 
-`welcome` 的作息任务进入 `/schedule`，引导未完成时在作息页标题旁显示面包屑胶囊「首次引导 › 作息」，点击回到 `/welcome`。首次引导设计里的返回引导条在作息页已被替换。
+`welcome` 的作息任务进入 `/schedule`，引导未完成时在作息页标题旁显示面包屑胶囊「首次引导 › 作息」，点击回到 `/welcome`。
 
 按 ADR 0017，活动标签弹窗中的作息例外引用可以打开对应日期的日计划。入口和依赖见下方 Dayplan。
 
