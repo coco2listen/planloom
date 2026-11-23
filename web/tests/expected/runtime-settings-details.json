@@ -1,0 +1,16 @@
+{
+  "collapsed": "- group: 查看服务详情",
+  "expanded": "- group:\n  - text: 收起服务详情\n  - term: 最近检查\n  - definition: <时间>\n  - term: 服务地址\n  - definition: <服务地址>\n  - term: 进程来源\n  - definition: 非受管进程\n  - term: 最近启动\n  - definition: <时间>\n  - term: 上次正常停止\n  - definition: —\n  - term: 日志目录\n  - definition:\n    - text: <日志目录>\n    - button \"复制日志目录\": 复制",
+  "copiedAbsolutePath": true,
+  "sizes": [
+    {
+      "width": 1440,
+      "overflow": 0
+    },
+    {
+      "width": 1366,
+      "overflow": 0
+    }
+  ],
+  "collapsedAgain": "- group: 查看服务详情"
+}

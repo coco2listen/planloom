@@ -1,0 +1,34 @@
+{
+  "warning": "- alertdialog \"启动方式切换结果待核实\":\n  - heading \"启动方式切换结果待核实\" [level=2]\n  - button \"关闭\"\n  - button \"重新检查\"",
+  "attempts": [
+    {
+      "httpStatus": 500,
+      "pending": true,
+      "manual": {
+        "selected": "false",
+        "disabled": true
+      },
+      "login": {
+        "selected": "false",
+        "disabled": true
+      }
+    },
+    {
+      "httpStatus": 200,
+      "pending": true,
+      "manual": {
+        "selected": "false",
+        "disabled": true
+      },
+      "login": {
+        "selected": "false",
+        "disabled": true
+      }
+    }
+  ],
+  "reads": 3,
+  "writes": 1,
+  "pendingAfterReadback": 0,
+  "loginEnabled": true,
+  "realMode": "LOGIN"
+}

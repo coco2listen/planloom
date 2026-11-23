@@ -11,6 +11,7 @@ type DesignAlertProps = { title: string } & (
     kind: 'error' | 'warning';
     objects?: ReactNode;
     onClose: () => void;
+    fallbackFocus?: () => void;
     action?: string;
     actionBusy?: boolean;
     confirm?: () => void;
@@ -52,7 +53,10 @@ export function DesignAlert(props: DesignAlertProps) {
       onCloseAutoFocus={event => {
         if (!kind) return;
         event.preventDefault();
-        if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
+        if (trigger.current?.isConnected && trigger.current !== document.body) {
+          trigger.current.focus({ preventScroll: true });
+        }
+        if (document.activeElement === document.body) props.fallbackFocus?.();
       }}>
       {Icon && <span className="ui-alert-icon"><Icon size={20} aria-hidden="true" /></span>}
       <AlertDialogTitle className="ui-alert-title">{title}</AlertDialogTitle>

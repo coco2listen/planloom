@@ -15,7 +15,7 @@ const sections = [
   {
     category: '本地服务', endpoint: '/api/settings/runtime',
     loading: '正在读取运行配置', failure: '无法读取运行配置。',
-    loadingBoard: '本地服务加载中', failureBoard: '本地服务读取失败', ready: '更改启动方式',
+    loadingBoard: '本地服务加载中', failureBoard: '本地服务读取失败', ready: '手动启动',
   },
   {
     category: '数据', endpoint: '/api/settings/planning-space',
