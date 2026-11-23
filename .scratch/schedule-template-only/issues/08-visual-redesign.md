@@ -1,0 +1,44 @@
+# 08: 作息页视觉重构
+
+**What to build:** 重构 `schedule.figcraft` 的全部页面：重建布局、排版、配色和组件体系，提炼可供全站复用的公共组件与公共状态。票 02 之后的代码实现以本票的定稿设计为准。
+
+**Blocked by:** 07
+
+**Status:** 阶段 2 完成，等待用户选定方向
+
+## 已确认的决策（2026-11-22 评审）
+
+- 范围：只重构 `schedule.figcraft` 内的全部页面；公共组件和全站公共状态放进新建的 `docs/design/frontend/components.figcraft`（发布为库，作息文件链接引用）。`welcome.figcraft`、`planloom.fig`、`exports/` 不动。
+- 基线：`a73d91cb`（`schedule-template-only` 分支）；重构在 `ui-redesign` 分支进行，每个阶段提交一次，不推送。
+- 过程文件放在 `docs/design/frontend/v2/`。用户确认最终设计后：用 v2 定稿覆盖 `features/schedule.figcraft`，`components.figcraft` 放到 `docs/design/frontend/`，删除 `v2/`（含 `directions.figcraft` 和预览图）。
+- 视觉：主色与背景沿用 `welcome`（暖白 `#FAF7F2`、深青 `#467F7C`），其余可全部推翻；三套方向在色彩的使用方式上要拉开差别。
+- 主导航 `Shell / 主导航` 不重画，原样迁入库，只加一个「引导胶囊」插槽。
+- 「返回引导」条要重画：A 放进主导航胶囊，B 用左下角悬浮胶囊，C 用标题上方的面包屑。
+- 设置入口：「活动标签」和「时长与偏好」是两个入口，各自打开弹窗；页面上不再放时长行和右栏，删掉说明文字与「怎么编辑」。
+- 公共状态全站共用、只画一次：加载失败用弹窗加重试；服务断连或异常用导航状态加顶部横幅；成功和保存失败用轻提示；离开和危险操作用确认弹窗；加载中用顶部进度条加骨架屏；无数据用共享空状态；不做无权限。作息页只保留业务专属状态：冲突、部分失败、未保存栏、建议虚影。
+- spec 中的行为规则全部保留；票 07 的两项推断继续标为待确认。
+
+## 阶段 2：方向探索
+
+文件：`docs/design/frontend/v2/directions.figcraft`，页面「方向探索」；预览图在 `docs/design/frontend/v2/previews/`。
+
+| 方向 | 结构 | 色彩使用 | 编辑方式 | 返回引导 |
+| --- | --- | --- | --- | --- |
+| A 单日纵向 | 整宽单日网格，每格一行，一屏放下 | 极浅底色，标签色只落在标签字上 | 浮层 | 主导航胶囊 |
+| B 周矩阵 | 基础加周一到周日共 8 列，按时间比例绘制 | 浅色块，基础列用浅青底带强调，深色悬浮保存栏 | 浮层 | 左下角悬浮胶囊 |
+| C 横向时间轴 | 24 小时横排，基础和单独设置的星期是高行，继承的星期是细条 | 白色面板上放中等明度的色块 | 底部固定编辑区 | 面包屑 |
+
+参考来源：
+- Structured：https://apps.apple.com/app/structured-daily-planner/id1499198946
+- Notion Calendar：https://www.notion.com/blog/introducing-notion-calendar ，第三方设计分析 https://blakecrosley.com/guides/design/notion-calendar
+- SAP Fiori 日历组件：https://www.sap.com/design-system/fiori-design-ios/v25-11/components/calendar/usage
+
+## 待确认
+
+- 时长挪进「时长与偏好」弹窗后，弹窗里的修改先计入页面的未保存改动，再随「保存作息」提交，沿用两组分别提交、分别反馈的规则。这条改动了 spec「时长设置」中「原地编辑」的说法。
+- B 和 C 按时间比例绘制，半小时格只显示颜色，名称在悬停或选中时显示。
+- 三套方向都去掉了 24 小时总览条（网格已能在一屏内看完），也去掉了标题旁的业务日胶囊（改由刻度轴表达日界点）。
+
+## 工具说明
+
+- 大批量绘制通过 `figcraft-cli mcp --attach 7979 --timeout 600` 脚本发起，与项目 MCP 同一个控制端口、同一个 app 实例，不存在第二条写入路径。生成脚本只放在会话临时目录，不入库。
