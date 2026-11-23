@@ -1,6 +1,6 @@
 # 设置页重构：规格
 
-Status: ready-for-agent
+Status: resolved
 
 来源：2026-11-23 的 grilling 会话。依据是截图包 `Planloom-settings-HRcc5t`（54 张，43 个状态）、当前代码，以及 `schedule.figcraft` 的组织方式。问题 Q1–Q9、R2、R3、R4 全部确认。对照页：
 
@@ -413,3 +413,10 @@ Status: ready-for-agent
   - 规划空间的云同步、残留、搬迁失败。
 - 首次引导的「设置」任务把本地服务和数据库检测作为完成条件，这是新增的阻止条件：服务或数据库异常时，用户无法完成引导。
 - 「快照」一词在删除后只剩数据层面的含义，即计划版本、草稿修订、容量快照。删除 GLOSSARY 词条时，要检查剩下的词条是否还需要消歧。
+
+## 结案验证
+
+- [工单 01–09](issues/) 均已结案，各工单记录验收清单和验证证据。评审定稿与三份 FigCraft 文件的 SHA-256 见 [工单 02](issues/02-user-review-and-confirm-design.md)。
+- 独立规范审查核对了业务时钟、重启映射、设置侧栏采样与 FigCraft P1 像素比对。独立规格审查核对了旧 PID 在线时的超时恢复、引导读取失败时的设置直达、AI 安装失败弹窗和旧 HTML 文件的保留方式。修复后的证据记在相应工单。
+- 评审修订后的隔离环境通过 72 项 Maven 测试、40 项严格 Chromium 快照、Web 与本地 Vitest、OpenAPI 校验、打包时钟、受管与非受管重启和搬迁中断恢复。1440×900 与 1366×768 的水平溢出均为 `0`。V7 删表及 V8 升级通过临时数据库验证。
+- [PR #14](https://github.com/coco2listen/planloom/pull/14) 记录最终提交的 `verify-macos` 验证与合并结果。
