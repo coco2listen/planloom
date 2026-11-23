@@ -9,6 +9,6 @@
 | `/day/<日期>` | 时间轴、时间轴跨日说明、占用冲突列表与提示 | `getDayPlan`、日计划和草稿写入操作 | `ScheduleTrackSegmentVO`、`OccupationConflictDetailVO` | 显示 `activityTag.name`。生活计划项新建时固化标签名，既有计划项与计划外活动保留已存名称。 |
 | MCP | `get_effective_schedule` 和 `get_day_plan` 读取 | `getEffectiveSchedule`、`getDayPlan` | `EffectiveSlotVO`、`ScheduleTrackSegmentVO` | 本地 MCP 的响应解码更新；操作、输入与渠道权限沿用现有契约。 |
 
-日计划的「调整当日作息」缺少独立 FigCraft 设计文件，现有界面与交互由 Chromium 快照验证。作息编辑弹层画板见 [前端设计索引](../../../../docs/design/frontend/README.md)。
+[日计划设计](../../../../docs/design/frontend/features/dayplan.figcraft)的 D1 画板对应时间轴和排程冲突，D2 画板对应「调整当日作息」弹窗。作息编辑弹层画板见 [前端设计索引](../../../../docs/design/frontend/README.md)。
 
 后端由 `ScheduleContractTest` 与 `DayPlanContractTest` 对比 HTTP 响应快照；临时 SQLite 规划空间在测试启动时通过 Flyway 执行 V6。Chromium 覆盖作息编辑弹层、日计划的作息例外编辑、时间轴和固定占用冲突，并检查水平溢出。
