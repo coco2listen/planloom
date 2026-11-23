@@ -4,7 +4,7 @@
 
 **Blocked by:** 无
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `components.figcraft` 新增 `Field Row`、`Inline Notice`、`Detail List`；缺 `Segmented` 就一起补上，规格按 spec 中的说明
 - [x] `settings.figcraft` 包含：01 设置页（P1 默认态、P2 引导模式、P1@1366）、02 区块状态（约 25 张裁切小画板，按区块分组）、03 弹窗（更换规划空间位置、启动配置恢复确认）、07 行为说明与旧画板对照、90 本地组件副本
@@ -56,3 +56,7 @@
 
 - `docs/design/frontend/page-layout.md` 中关于设置页分类和快照的描述已过时，本票未改。
 - 样例中的服务地址 `http://127.0.0.1:8080`、应用目录 `…/Planloom/app`、升级备份路径都是占位值，没有核对代码。
+
+## 结案核对
+
+初版设计已由 `40b0bedb` 提交。工单 02 第 6 轮完成最终评审并获得用户确认，设计覆盖、剩余实现验证和最终稿哈希见 [工单 02](02-user-review-and-confirm-design.md) 的 `## Answer`。工作区三份设计稿的 SHA-256 均与确认记录相符，定稿已由 `f4ec5fff` 保全。
