@@ -145,11 +145,13 @@ test('新建作息例外响应丢失后，恢复连接时保留草稿和原请�
   const readStarted = page.waitForRequest(effectiveRoute);
   await page.context().setOffline(false);
   await readStarted;
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const afterRender = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await afterRender();
   const pendingDraft = await name.count() ? await name.inputValue() : null;
   const effectiveFailed = page.waitForEvent('requestfailed', request => effectiveRoute.test(request.url()));
   failRead.resolve();
   await effectiveFailed;
+  await afterRender();
   const retry = editor.getByRole('button', { name: '按原请求重试', exact: true });
   await retry.waitFor({ timeout: 5000 });
   const failedReadDraft = await name.inputValue();

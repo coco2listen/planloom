@@ -1,13 +1,13 @@
 {
-  "status": 409,
-  "code": "VERSION_CONFLICT",
+  "status": 200,
+  "code": "SUCCESS",
   "usedOriginalVersion": true,
   "submitted": [
     "study",
     null
   ],
   "latest": [
-    "work",
+    "study",
     "研究档案"
   ]
 }

@@ -61,7 +61,7 @@ test('恢复已停用的内置标签时拒绝同名冲突并保留两条记录',
     .toMatchSnapshot('schedule-tag-restore-trim.json');
 });
 
-test('编辑活动标签期间读到并发改名，改颜色时仍使用打开表单时的版本', async ({ page, service }) => {
+test('活动标签编辑保留并发改名，提交打开表单时的版本和修改过的颜色', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service);
   const tag: ActivityTagVO = await data('POST', '/activity-tags', { name: '研究材料', category: 'TASK', colorKey: 'work' });
   await page.clock.install();
@@ -83,7 +83,7 @@ test('编辑活动标签期间读到并发改名，改颜色时仍使用打开�
   expect(JSON.stringify({ status: result.status(), code: (await result.json()).code,
     usedOriginalVersion: patch.baseVersion === tag.version, submitted: [patch.colorKey, patch.name ?? null],
     latest: [latest.colorKey, latest.name],
-  }, null, 2) + '\n').toMatchSnapshot('schedule-tag-version-conflict.json');
+  }, null, 2) + '\n').toMatchSnapshot('schedule-tag-concurrent-edit.json');
 });
 
 test('作息保存响应丢失后读回并按原幂等键重试', async ({ page, service }) => {
