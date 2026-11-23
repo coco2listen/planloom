@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
-import { CalendarClock, ChartSpline, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
+import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
@@ -13,6 +13,12 @@ import { Feedback } from '../components/common/Feedback';
 import { WelcomeDestinationLayout } from '../features/setup/components/WelcomeDestinationLayout';
 import { welcomeDestinations } from '../features/setup/types/setup';
 import { validateSettingsSearch } from '../routes/settings';
+
+const connectionStates = {
+  connected: { label: '已连接', Icon: CloudCheck },
+  degraded: { label: '服务异常', Icon: CloudAlert },
+  unavailable: { label: '服务不可用', Icon: CloudOff },
+};
 
 export function MainLayout() {
   const { pathname, search } = useLocation();
@@ -99,7 +105,8 @@ export function MainLayout() {
     return <WelcomeDestinationLayout title={welcomeDestination.title}><Outlet /></WelcomeDestinationLayout>;
   }
 
-  const connection = unavailable || (inSchedule && abnormal) ? '服务不可用' : abnormal ? '服务异常' : '已连接';
+  const connectionState = unavailable || (inSchedule && abnormal) ? 'unavailable' : abnormal ? 'degraded' : 'connected';
+  const { label, Icon } = connectionStates[connectionState];
   function refresh() {
     void queryClient.refetchQueries({ type: 'active' });
     void router.invalidate();
@@ -118,8 +125,8 @@ export function MainLayout() {
           <Link to="/stats" search={{}}><ChartSpline size={16} aria-hidden="true" />统计</Link>
         </nav>
         <div className="topbar-actions">
-          <button className="connection" onClick={refresh} aria-label={connection + '，刷新状态'}>
-            <span className={connection === '已连接' ? 'online' : ''} aria-hidden="true" />{connection}
+          <button className="connection" data-status={connectionState} onClick={refresh} aria-label={label + '，刷新状态'}>
+            <Icon size={16} aria-hidden="true" />{label}
           </button>
           <Link to="/settings" search={{}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>

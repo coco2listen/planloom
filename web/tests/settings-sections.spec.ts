@@ -60,8 +60,19 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
       await page.unroute('**' + section.endpoint)
     }
   }
+  const actions = page.locator('.topbar-actions')
+  const connection = actions.getByRole('button', { name: '已连接，刷新状态', exact: true })
+  await connection.waitFor()
+  const connectionStatus = {
+    aria: await connection.ariaSnapshot(),
+    sizes: await actions.evaluate(element => Array.from(element.children, action => ({
+      fontSize: getComputedStyle(action).fontSize,
+      height: action.getBoundingClientRect().height,
+    }))),
+  }
+  await expect.soft(actions).toHaveScreenshot('topbar-connection-connected.png', { maxDiffPixels: 8 })
   await page.route('**/api/integrations', route => route.abort(), { times: 1 })
-  await page.getByRole('button', { name: '已连接，刷新状态' }).click()
+  await connection.click()
   const ai = page.getByRole('region', { name: 'AI 集成', exact: true })
   await ai.getByRole('alert').filter({ hasText: '无法读取客户端安装状态。' }).waitFor()
   const stale = {
@@ -71,7 +82,7 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
     installEnabled: await ai.getByRole('button', { name: '安装全部', exact: true }).evaluateAll(
       buttons => buttons.some(button => !(button as HTMLButtonElement).disabled)),
   }
-  expect(JSON.stringify({ observations, stale }, null, 2) + '\n').toMatchSnapshot('settings-sections.json')
+  expect(JSON.stringify({ observations, connectionStatus, stale }, null, 2) + '\n').toMatchSnapshot('settings-sections.json')
 
   async function capture(state: string, panel: import('@playwright/test').Locator) {
     const samples = [];
