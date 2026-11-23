@@ -41,8 +41,8 @@ export function useWelcomeProgress(enabled: boolean, pid?: number) {
 
 const completeWelcomeSchema = z.strictObject({ aiSkipped: z.boolean() });
 
-export function completeWelcome(aiSkipped: boolean) {
+export function completeWelcome() {
   return request<WelcomeProgressVO>(welcomeQueryKey[0] + '/complete', {
-    method: 'POST', json: completeWelcomeSchema.parse({ aiSkipped }),
+    method: 'POST', json: completeWelcomeSchema.parse({ aiSkipped: false }),
   });
 }

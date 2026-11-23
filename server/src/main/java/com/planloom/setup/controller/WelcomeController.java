@@ -40,19 +40,20 @@ public class WelcomeController {
     /**
      * 完成首次引导。
      *
-     * @param body 是否跳过 AI 集成
+     * @param body 兼容旧客户端的请求
      * @return 已保存的进度
-     * @throws com.planloom.common.exception.BusinessException 首次完成时尚未保存作息基础模板
+     * @throws com.planloom.common.exception.BusinessException 首次完成条件未满足
      */
     @Operation(summary = "完成首次引导", description = """
-        首次完成时，在同一写事务内检查作息基础模板是否已保存，并记录请求中的 `aiSkipped` 与服务端完成时刻。
-        没有基础模板时返回 422 `WELCOME_STEP_INVALID`，进度保持原样。已完成时直接返回现有进度，即使请求中的
-        `aiSkipped` 不同或已经没有基础模板，也不改写已保存的两个字段。AI 集成状态不阻塞完成。
+        首次完成需要已保存的业务日期配置和作息基础模板、可用的规划空间数据库，以及已在记录的项目目录中安装 MCP
+        和 Skill 的同一个客户端。实时安装检查在写事务外完成，写事务复核数据库条件并保存服务端完成时刻。
+        尚未达到完成条件时拒绝写入。请求中的 `aiSkipped` 是兼容字段，新记录固定保存为 false。
+        已完成时直接返回原有进度，包括旧版保存的跳过标记和完成时刻。
         """)
     @PostMapping("/welcome/complete")
     public Result<WelcomeProgressVO> completeWelcome(
         @Valid @RequestBody CompleteWelcomeDTO body) {
 
-        return Result.success(welcome.complete(body.aiSkipped()));
+        return Result.success(welcome.complete());
     }
 }

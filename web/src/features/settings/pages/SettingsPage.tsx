@@ -1,8 +1,13 @@
-import { ChevronRight, TriangleAlert } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Check, ChevronRight, House, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Feedback } from '../../../components/common/Feedback';
+import { Button } from '../../../components/ui/button';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
 import { useRestartLocalService } from '../hooks/useRestartLocalService';
-import { useGetPlanningSpace } from '../../setup/api/setup';
+import { useGetPlanningSpace, useWelcomeProgress } from '../../setup/api/setup';
+import { useCompleteWelcome } from '../../setup/hooks/useCompleteWelcome';
+import { useWelcomeSettings } from '../../setup/hooks/useWelcomeSettings';
 import { useGetHealth } from '../api/health';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
@@ -36,7 +41,12 @@ export function SettingsPage() {
   const restart = useRestartLocalService(health.data?.data.data.pid);
   const planningSpace = useGetPlanningSpace();
   const degraded = health.data?.data.data.status === 'DEGRADED';
-  const connected = Boolean(health.data) && !health.isError;
+  const connected = health.isSuccess;
+  const pid = health.data?.data.data.pid;
+  const progress = useWelcomeProgress(connected && !degraded, pid);
+  const onboarding = !progress.data?.completedAt;
+  const settings = useWelcomeSettings(onboarding, health, planningSpace);
+  const finish = useCompleteWelcome(pid);
   const [active, setActive] = useState<SettingsCategory>(degraded ? 'data' : category ?? 'business-day');
   const content = useRef<HTMLDivElement>(null);
   const wasDegraded = useRef(false);
@@ -118,7 +128,19 @@ export function SettingsPage() {
         retry: () => void restart.checkConnection(), retrying: restart.checking }} />
     </div>}
     <main className="page-frame settings-frame stack">
-      <h1 className="page-title">设置</h1>
+      <header className="settings-title">
+        <h1 className="page-title">设置</h1>
+        {onboarding && (settings.passed === 4
+          ? <Button variant="pill-primary" disabled={!progress.data || progress.isError || restart.busy || finish.isPending}
+              onClick={() => finish.mutate(true, { onError: () => void settings.refresh() })}>
+              设置完成，返回引导
+            </Button>
+          : <nav className="settings-welcome-breadcrumb" aria-label={`首次引导 › 设置 ${settings.passed}/4`}>
+              <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}}>首次引导</Link>
+              <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">设置 {settings.passed}/4</span>
+            </nav>)}
+      </header>
+      {onboarding && <Feedback error={finish.error ?? progress.error} retry={!degraded && progress.isError ? () => void progress.refetch() : undefined} />}
       {degraded && <div className="settings-problem" role="status">
         <TriangleAlert size={16} aria-hidden="true" />数据库暂时不可用，依赖数据库的设置无法读取或修改。
       </div>}
@@ -130,7 +152,11 @@ export function SettingsPage() {
               event.preventDefault();
               jumpTo(key, true);
             }}>
-            {title}{key === active && <ChevronRight size={14} aria-hidden="true" />}
+            <span>{title}</span>
+            {onboarding && <span className="settings-check" data-passed={settings.issues[key] === null}>
+              {settings.issues[key] ?? <Check size={15} role="img" aria-label="通过" />}
+            </span>}
+            {key === active && <ChevronRight className="settings-active-chevron" size={14} aria-hidden="true" />}
           </a>)}
         </nav>
         <div className="settings-sections" ref={content}>
@@ -138,8 +164,8 @@ export function SettingsPage() {
             aria-label={title} className="stack">
             {key === 'business-day' && <BusinessDayPanel canChange={connected && !degraded && !restart.busy} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}
-            {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} />}
-            {key === 'data' && <PlanningSpacePanel read={planningSpace} connected={connected} degraded={degraded} restart={restart} />}
+            {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} onboarding={onboarding} />}
+            {key === 'data' && <PlanningSpacePanel read={planningSpace} connected={connected} degraded={degraded} onboarding={onboarding} restart={restart} />}
           </section>)}
         </div>
       </div>

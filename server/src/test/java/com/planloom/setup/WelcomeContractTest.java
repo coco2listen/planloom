@@ -60,7 +60,7 @@ class WelcomeContractTest {
     }
 
     @Test
-    void savedTemplateAllowsCompletionAndRetriesKeepTheOriginalChoice() throws Exception {
+    void newCompletionRequiresTemplateAndVerifiedAiEvenWithLegacySkipFlag() throws Exception {
         String initial = observe(send(get(WELCOME)));
         String rejected = observe(complete("{\"aiSkipped\":true}"));
         String after = observe(send(get(WELCOME)));
@@ -68,19 +68,16 @@ class WelcomeContractTest {
             .contentType(MediaType.APPLICATION_JSON).content("""
                 {"baseSlots":[],"weekdayOverrides":[]}
                 """)).getResponse().getStatus();
-        String completed = observe(complete("{\"aiSkipped\":false}"));
-        Files.writeString(home.resolve("test-clock.json"), "{\"mode\":\"FIXED\",\"instant\":\"2026-11-22T10:00:00Z\"}");
-        String retry = observe(complete("{\"aiSkipped\":true}"));
+        String aiRequired = observe(complete("{\"aiSkipped\":true}"));
         String readback = observe(send(get(WELCOME)));
 
-        assertThat(String.join("\n", initial, rejected, after, "模板 " + saved, completed, retry, readback)).isEqualTo("""
+        assertThat(String.join("\n", initial, rejected, after, "模板 " + saved, aiRequired, readback)).isEqualTo("""
             200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
             422 application/problem+json WELCOME_STEP_INVALID
             200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
             模板 201
-            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
-            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}
-            200 application/json SUCCESS {"aiSkipped":false,"completedAt":"2026-11-21T10:00:00Z"}""");
+            422 application/problem+json WELCOME_STEP_INVALID
+            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}""");
     }
 
     @Test
