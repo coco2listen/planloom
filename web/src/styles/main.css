@@ -80,7 +80,7 @@
 }
 .topbar-actions > :is(a, .connection) {
   display: inline-flex; align-items: center; gap: var(--spacing-control-gap);
-  min-height: var(--spacing-ui-control); padding-inline: 10px; border-radius: var(--radius-ui-pill);
+  min-height: var(--spacing-ui-control); padding-inline: var(--spacing-control-pad); border-radius: var(--radius-ui-pill);
   white-space: nowrap;
 }
 .topbar-actions a[data-status="active"] { box-shadow: inset 0 0 0 1px var(--color-primary); color: var(--color-accent-foreground); background: var(--color-accent); }
@@ -95,8 +95,11 @@
 .business-zone-input:focus-within .business-zone-offset { visibility: hidden; }
 .business-boundary-select > select { appearance: none; }
 .business-field-chevron { position: absolute; inset: 50% 10px auto auto; translate: 0 -50%; color: var(--color-muted-foreground); pointer-events: none; }
+@media (max-width: 800px) {
+  .topbar { padding-inline: var(--spacing-ui-3); gap: var(--spacing-ui-1); }
+}
 @media (max-width: 540px) {
-  .topbar { padding-inline: 10px; gap: 6px; }
+  .topbar { padding-inline: var(--spacing-control-pad); gap: 6px; }
   .topbar nav a, .topbar-actions > :is(a, .connection) { gap: var(--spacing-ui-1); padding-inline: 5px; }
 }
 

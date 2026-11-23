@@ -306,6 +306,8 @@ test('作息时间滚轮与分钟段光标的视觉基线', async ({ page, servi
   };
   const capture = { animations: 'disabled', caret: 'initial' } as const;
   await expect.soft(page).toHaveScreenshot('schedule-time-wheel-open.png', { ...capture, clip, maxDiffPixels: 24 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect.soft(String(overflow) + '\n').toMatchSnapshot('schedule-time-wheel-open-overflow.txt');
   await start.press('ArrowRight');
   await start.press('Enter');
   await expect(start).toHaveScreenshot('schedule-time-input-caret.png', capture);

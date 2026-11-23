@@ -1,4 +1,8 @@
 {
+  "unscheduled": {
+    "upDisabled": true,
+    "downDisabled": true
+  },
   "first": {
     "upDisabled": true,
     "downDisabled": false

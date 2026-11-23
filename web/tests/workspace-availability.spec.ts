@@ -6,6 +6,16 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
   await page.goto(service.url + '/settings?category=data-snapshot');
   await page.getByRole('button', { name: '复制规划空间位置' }).waitFor();
   const actions = page.locator('.topbar-actions');
+  async function measureOverflow() {
+    const viewport = page.viewportSize()!;
+    const overflow: Record<number, number> = {};
+    for (const width of [viewport.width, 760, 735]) {
+      await page.setViewportSize({ ...viewport, width });
+      overflow[width] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    }
+    await page.setViewportSize(viewport);
+    return overflow;
+  }
   const settings = await service.withoutDatabase(async () => {
     const refresh = page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings/planning-space', { timeout: 15_000 });
     await actions.getByRole('button', { name: /刷新状态/ }).click();
@@ -19,8 +29,7 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
     await expect.soft(actions).toHaveScreenshot('topbar-connection-degraded.png', { maxDiffPixels: 8 });
     return { status: health.status, keys: Object.keys(health).sort(), http: read.status(), workspace: data.status,
       pathMatches: data.directory === service.workspace, reason: await problem.ariaSnapshot(),
-      connection: await degraded.ariaSnapshot(),
-      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) };
+      connection: await degraded.ariaSnapshot(), overflow: await measureOverflow() };
   });
   await page.getByRole('button', { name: '已连接，刷新状态' }).waitFor();
   await page.getByRole('link', { name: '业务日期', exact: true }).click();
@@ -31,6 +40,7 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
   const disconnected = actions.getByRole('button', { name: '服务不可用，刷新状态', exact: true });
   await disconnected.waitFor();
   await expect.soft(actions).toHaveScreenshot('topbar-connection-unavailable.png', { maxDiffPixels: 8 });
-  expect(JSON.stringify({ settings, resumed, disconnected: await disconnected.ariaSnapshot() }, null, 2) + '\n')
+  const unavailable = { connection: await disconnected.ariaSnapshot(), overflow: await measureOverflow() };
+  expect(JSON.stringify({ settings, resumed, unavailable }, null, 2) + '\n')
     .toMatchSnapshot('workspace-availability-trim.json');
 });

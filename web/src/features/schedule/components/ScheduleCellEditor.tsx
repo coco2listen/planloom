@@ -109,9 +109,9 @@ export function ScheduleCellEditor({ selected, cells, boundary, tags, close, app
               setError('');
               setSplitTime(clockTime(Math.floor((first.start + first.end) / 2), boundary));
             }}>拆分</Button>
-            <Button type="button" variant="pill-neutral" disabled={first.start === 0}
+            <Button type="button" variant="pill-neutral" disabled={!first.activity || first.start === 0}
               onClick={() => apply(mergeAdjacentCell(cells, first, 'up'))}>向上合并</Button>
-            <Button type="button" variant="pill-neutral" disabled={first.end === day}
+            <Button type="button" variant="pill-neutral" disabled={!first.activity || first.end === day}
               onClick={() => apply(mergeAdjacentCell(cells, first, 'down'))}>向下合并</Button>
           </div>}
         </div>

@@ -6,7 +6,7 @@ import type { ActivityTagVO } from '../types/schedule';
 import { ScheduleCellEditor } from './ScheduleCellEditor';
 import { scheduleTagTone, weekdays } from './schedulePresentation';
 import {
-  applySuggestions, day, gridBoundaries, gridTime, hour, setGridColumn,
+  activityEqual, applySuggestions, day, gridBoundaries, gridTime, hour, setGridColumn,
   type GridCell, type GridSuggestion, type TemplateGrid,
 } from './templateGrid';
 
@@ -32,8 +32,7 @@ function blocks(cells: GridCell[]) {
   for (const cell of cells) {
     if (!cell.activity) continue;
     const previous = result.at(-1);
-    if (previous?.end === cell.start && previous.activity?.activityTagId === cell.activity.activityTagId
-      && previous.activity.fixedOccupied === cell.activity.fixedOccupied) {
+    if (previous?.end === cell.start && activityEqual(previous.activity, cell.activity)) {
       previous.end = cell.end;
     } else {
       result.push({ ...cell });

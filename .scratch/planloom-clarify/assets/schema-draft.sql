@@ -189,7 +189,6 @@ CREATE TABLE week_template_slot (
   end_time            TEXT    NOT NULL CHECK (end_time GLOB '[0-2][0-9]:[0-5][0-9]' AND end_time < '24:00'),
   -- end_time <= start_time 表示跨过本地午夜，结束于次日
   activity_tag_id     INTEGER NOT NULL REFERENCES activity_tag (id) ON DELETE RESTRICT,
-  activity_name       TEXT,
   fixed_occupied      INTEGER NOT NULL DEFAULT 0 CHECK (fixed_occupied IN (0, 1)),
   UNIQUE (template_version_id, weekday, start_time)
 );
@@ -214,7 +213,6 @@ CREATE TABLE schedule_exception_slot (
   start_offset_minutes  INTEGER,              -- 仅在夏令时重叠需取较晚偏移时填写；NULL 取较早偏移（ADR 0001）
   end_offset_minutes    INTEGER,
   activity_tag_id       INTEGER NOT NULL REFERENCES activity_tag (id) ON DELETE RESTRICT,
-  activity_name         TEXT,
   fixed_occupied        INTEGER NOT NULL DEFAULT 0 CHECK (fixed_occupied IN (0, 1)),
   CHECK (start_local IS NOT NULL OR start_offset_minutes IS NULL),
   CHECK (end_local IS NOT NULL OR end_offset_minutes IS NULL),

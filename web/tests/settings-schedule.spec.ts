@@ -287,19 +287,25 @@ test('拆分后向上合并，再向下合并活动与未安排时段，保存�
   }, null, 2) + '\n').toMatchSnapshot('schedule-grid-merge.json');
 });
 
-test('业务日两端禁用朝外合并，跨整点的整日格可以恢复整点网格', async ({ page, service }) => {
+test('未安排格及业务日边界禁用对应的合并，整日格可以恢复整点网格', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
   const tags: ActivityTagVO[] = (await data('GET', '/activity-tags')).items;
+  const work = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId;
   await data('PUT', '/schedule/template', { baseSlots: [
-    { startTime: '04:00', endTime: '17:00', activityTagId: tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId, fixedOccupied: false },
+    { startTime: '04:00', endTime: '17:00', activityTagId: work, fixedOccupied: false },
     { startTime: '17:00', endTime: '04:00', activityTagId: tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId, fixedOccupied: false },
-  ], weekdayOverrides: [] });
+  ], weekdayOverrides: [{ weekday: 3, slots: [
+    { startTime: '10:00', endTime: '11:00', activityTagId: work, fixedOccupied: false },
+  ] }] });
   await page.goto(service.url + '/schedule');
   const base = page.getByRole('group', { name: '基础模板', exact: true });
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   const up = editor.getByRole('button', { name: '向上合并', exact: true });
   const down = editor.getByRole('button', { name: '向下合并', exact: true });
   const availability = async () => ({ upDisabled: await up.isDisabled(), downDisabled: await down.isDisabled() });
+  await page.getByRole('button', { name: '星期三 11:00 – 12:00 未安排', exact: true }).click();
+  const unscheduled = await availability();
+  await editor.getByRole('button', { name: '关闭格子编辑' }).click();
   await base.getByRole('button', { name: '基础模板 04:00 – 17:00 工作', exact: true }).click();
   const first = await availability();
   await editor.getByRole('button', { name: '关闭格子编辑' }).click();
@@ -316,6 +322,6 @@ test('业务日两端禁用朝外合并，跨整点的整日格可以恢复整�
     first: buttons.at(0)?.getAttribute('aria-label'),
     last: buttons.at(-1)?.getAttribute('aria-label'),
   }));
-  expect(JSON.stringify({ first, last, merged, restored, restoreActions: await restore.count() }, null, 2) + '\n')
+  expect(JSON.stringify({ unscheduled, first, last, merged, restored, restoreActions: await restore.count() }, null, 2) + '\n')
     .toMatchSnapshot('schedule-grid-merge-bounds.json');
 });

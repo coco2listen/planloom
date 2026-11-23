@@ -131,7 +131,7 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     if (!payload) return;
     const parsed = saveScheduleTemplateSchema.safeParse(payload);
     if (!parsed.success) {
-      notify({ kind: 'error', message: '请检查作息格子的时间、活动标签和名称。' });
+      notify({ kind: 'error', message: '请检查作息格子的时间和活动标签。' });
       return;
     }
     locked.current = true;

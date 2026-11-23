@@ -101,7 +101,7 @@ export function templatePayload(grid: TemplateGrid, boundary: number): SaveSched
   };
 }
 
-function activityEqual(left: GridActivity | null, right: GridActivity | null) {
+export function activityEqual(left: GridActivity | null, right: GridActivity | null) {
   return left?.activityTagId === right?.activityTagId
     && left?.fixedOccupied === right?.fixedOccupied;
 }
@@ -177,12 +177,14 @@ export function restoreHours(grid: TemplateGrid): TemplateGrid {
 
 export function mergeAdjacentCell(cells: GridCell[], cell: GridCell, direction: 'up' | 'down') {
   const index = cells.findIndex(item => item.start === cell.start);
+  const activity = cells[index]?.activity;
   const neighborIndex = index + (direction === 'up' ? -1 : 1);
-  if (index < 0 || !cells[neighborIndex]) return cells;
+  // 未安排格不会保存为时段，合并后的边界无法读回。
+  if (!activity || !cells[neighborIndex]) return cells;
 
   const first = Math.min(index, neighborIndex);
   const last = first + 1;
-  const merged = { start: cells[first].start, end: cells[last].end, activity: cell.activity };
+  const merged = { start: cells[first].start, end: cells[last].end, activity };
   return [...cells.slice(0, first), merged, ...cells.slice(last + 1)];
 }
 
