@@ -9,7 +9,16 @@
     "http": 200,
     "workspace": "UNAVAILABLE",
     "pathMatches": true,
-    "reason": "- alert: 规划空间数据库不可用",
+    "reason": "- alertdialog \"数据库无法打开\":\n  - heading \"数据库无法打开\" [level=2]\n  - list:\n    - listitem: <隔离目录>/workspace/planloom.db\n  - button \"关闭\"",
+    "currentQuery": "?category=data",
+    "disabledBusinessWrite": true,
+    "recovery": {
+      "moveDisabled": true,
+      "newSelected": true,
+      "removeControls": 0
+    },
+    "restartAvailable": true,
+    "pendingAfterCancel": null,
     "connection": "- button \"服务异常，刷新状态\": 服务异常",
     "overflow": {
       "735": 0,

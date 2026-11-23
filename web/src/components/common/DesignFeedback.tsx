@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info, Unplug, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
@@ -6,31 +6,59 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
 } from '../ui/alert-dialog';
 
-export function DesignAlert({ title, children, action, confirm, cancel, onCancel, danger = false, showIcon = false }: {
-  title: string;
-  children: ReactNode;
-  action: string;
-  confirm: () => void;
-  cancel?: string;
-  onCancel?: () => void;
-  danger?: boolean;
-  showIcon?: boolean;
-}) {
+type DesignAlertProps = { title: string } & (
+  | {
+    kind: 'error' | 'warning';
+    objects?: ReactNode;
+    onClose: () => void;
+    action?: string;
+    confirm?: () => void;
+  }
+  | {
+    kind?: undefined;
+    children?: ReactNode;
+    action: string;
+    confirm: () => void;
+    cancel?: string;
+    onCancel?: () => void;
+    danger?: boolean;
+    showIcon?: boolean;
+  }
+);
+
+export function DesignAlert(props: DesignAlertProps) {
+  const { title, action, confirm, kind } = props;
   const actionRef = useRef<HTMLButtonElement>(null);
-  return <AlertDialog open onOpenChange={open => { if (!open) onCancel?.(); }}>
-    <AlertDialogContent className="ui-theme ui-alert" overlayClassName="ui-alert-scrim"
-      onEscapeKeyDown={event => { if (!onCancel) event.preventDefault(); }}
+  const trigger = useRef<HTMLElement | null>(null);
+  const close = props.kind ? props.onClose : props.onCancel;
+  const cancel = props.kind ? '关闭' : props.cancel;
+  const children = props.kind ? undefined : props.children;
+  const objects = props.kind ? props.objects : undefined;
+  const danger = !props.kind && props.danger;
+  const Icon = kind ? TriangleAlert : !props.kind && props.showIcon ? CircleAlert : undefined;
+
+  return <AlertDialog open onOpenChange={open => { if (!open) close?.(); }}>
+    <AlertDialogContent className="ui-theme ui-alert" overlayClassName="ui-alert-scrim" data-kind={kind}
+      {...(!objects && !children ? { 'aria-describedby': undefined } : {})}
+      onEscapeKeyDown={event => { if (!close) event.preventDefault(); }}
       onOpenAutoFocus={event => {
-        if (onCancel) return;
+        if (document.activeElement instanceof HTMLElement) trigger.current = document.activeElement;
+        if (close) return;
         event.preventDefault();
         actionRef.current?.focus();
+      }}
+      onCloseAutoFocus={event => {
+        if (!kind) return;
+        event.preventDefault();
+        if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
       }}>
-      {showIcon && <span className="ui-alert-icon"><CircleAlert size={20} aria-hidden="true" /></span>}
+      {Icon && <span className="ui-alert-icon"><Icon size={20} aria-hidden="true" /></span>}
       <AlertDialogTitle className="ui-alert-title">{title}</AlertDialogTitle>
-      <AlertDialogDescription className="ui-alert-description">{children}</AlertDialogDescription>
+      {children && <AlertDialogDescription className="ui-alert-description">{children}</AlertDialogDescription>}
+      {objects && <AlertDialogDescription asChild><ul className="ui-alert-objects">{objects}</ul></AlertDialogDescription>}
       <div className="ui-alert-actions">
         {cancel && <AlertDialogCancel>{cancel}</AlertDialogCancel>}
-        <Button ref={actionRef} type="button" variant={danger ? 'destructive' : 'default'} onClick={confirm}>{action}</Button>
+        {action && confirm && <Button ref={actionRef} type="button" variant={danger ? 'destructive' : 'default'} onClick={confirm}>{action}</Button>}
       </div>
     </AlertDialogContent>
   </AlertDialog>;
@@ -56,7 +84,7 @@ export function DesignLoading() {
   </>;
 }
 
-export type DesignBannerState = { kind: 'offline'; dataUpdatedAt: number; retry: () => void }
+export type DesignBannerState = { kind: 'offline'; dataUpdatedAt: number; retry: () => void; retrying?: boolean }
   | { kind: 'restored' };
 
 export function DesignConnectionBanner({ state }: { state?: DesignBannerState }) {
@@ -70,7 +98,7 @@ export function DesignConnectionBanner({ state }: { state?: DesignBannerState })
       {readAt && <span>上次读取 <time dateTime={readAt.toISOString()}>
         {readAt.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}
       </time></span>}
-      <button type="button" onClick={state.retry}>立即重试</button>
+      <button type="button" disabled={state.retrying} onClick={state.retry}>立即重试</button>
     </> : <span>连接已恢复，已重新读取。</span>}
   </aside>;
 }

@@ -126,7 +126,6 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           <button type="submit" className="button-secondary"
             disabled={!connected || !directoryInput || busy || uncertain}>检查目录</button>
         </div>
-        <p className="integration-footnote">MCP 与 Skill 安装到所选项目目录。更换目录后，旧项目中的文件会保留，请按需自行处理。</p>
         {directory && !read.isError && <p className="integration-footnote" role="status">目录可用 · {data?.directory?.displayPath}</p>}
       </form>
       {install.isError && <Notice tone="danger" alert>
@@ -160,7 +159,6 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
             <button type="button" className="button-secondary" disabled={!canInstall}
               onClick={() => submit(data.clients.flatMap(({ client }) => installItems(client)))}>安装全部</button>
           </div>
-          <p className="integration-footnote">也可运行安装包内的「安装 AI 集成.command」。</p>
         </div>
       </>}
     </div>

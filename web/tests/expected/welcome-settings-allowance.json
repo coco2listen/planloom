@@ -11,7 +11,10 @@
     "nav": 0,
     "overflow": 0
   },
-  "blockedInPage": "/welcome",
+  "inPage": {
+    "path": "/settings?category=ai",
+    "selected": "本地服务"
+  },
   "blockedDirect": [
     {
       "destination": "/settings",

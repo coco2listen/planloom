@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 
-export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, design = false }: {
+export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, design = false, showDesignClose = true }: {
   title: string;
   close: () => void;
   children: ReactNode;
@@ -13,6 +13,7 @@ export function Dialog({ title, close, children, busy = false, initialFocus, res
   restoreFocus?: () => boolean;
   className?: string;
   design?: boolean;
+  showDesignClose?: boolean;
 }) {
   const trigger = useRef<Element | null>(null);
 
@@ -37,9 +38,9 @@ export function Dialog({ title, close, children, busy = false, initialFocus, res
       <div className={design ? 'ui-dialog-stack' : 'stack'}>
         {design ? <header className="ui-dialog-header">
           <DialogTitle>{title}</DialogTitle>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭" disabled={busy} onClick={close}>
+          {showDesignClose && <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭" disabled={busy} onClick={close}>
             <X size={16} aria-hidden="true" />
-          </Button>
+          </Button>}
         </header> : <DialogTitle>{title}</DialogTitle>}
         {children}
       </div>

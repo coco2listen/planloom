@@ -8,15 +8,19 @@ const sections = [
     loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改日界与时区',
   },
   {
-    category: '数据与快照', endpoint: '/api/settings/planning-space',
-    region: '规划空间',
-    loading: '正在读取规划空间', failure: '无法读取规划空间。',
-    loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
-  },
-  {
     category: 'AI 集成', endpoint: '/api/integrations',
     loading: '正在读取客户端安装状态', failure: '无法读取客户端安装状态。',
     loadingBoard: 'AI 集成加载中', failureBoard: 'AI 集成读取失败', ready: '安装全部',
+  },
+  {
+    category: '本地服务', endpoint: '/api/settings/runtime',
+    loading: '正在读取运行配置', failure: '无法读取运行配置。',
+    loadingBoard: '本地服务加载中', failureBoard: '本地服务读取失败', ready: '更改启动方式',
+  },
+  {
+    category: '数据', endpoint: '/api/settings/planning-space',
+    loading: '正在读取规划空间', failure: '无法读取规划空间。',
+    loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
   },
 ] as const
 
@@ -24,44 +28,42 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 
 test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败保留上次读取结果', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
-  const navigation = page.getByRole('navigation', { name: '设置分类' })
   const observations = []
+  const release = new Map<string, () => void>()
   for (const section of sections) {
-    let rejectRead = () => {}
-    const failure = new Promise<void>(resolve => { rejectRead = resolve })
-    let captured = 0
+    const failure = new Promise<void>(resolve => { release.set(section.endpoint, resolve) })
     await page.route('**' + section.endpoint, async route => {
-      if (++captured > 1) return route.continue()
       await failure
-      await route.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({
-        code: 'INTERNAL_ERROR', detail: '测试读取失败',
-      }) })
+      try {
+        await route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
+          code: 'INTERNAL_ERROR', detail: '测试读取失败',
+        } })
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('Route is already handled')) throw error
+      }
     })
-    if (section === sections[0]) await page.goto(service.url + '/settings')
-    else await navigation.getByRole('link', { name: section.category, exact: true }).click()
-    const categoryPanel = page.getByRole('region', { name: section.category, exact: true })
-    const panel = 'region' in section ? categoryPanel.getByRole('region', { name: section.region, exact: true }) : categoryPanel
-    const ready = panel.getByRole('button', { name: section.ready, exact: true })
-    const retry = panel.getByRole('button', { name: '重试', exact: true })
-    try {
+  }
+  await page.goto(service.url + '/settings')
+  try {
+    for (const section of sections) {
+      const panel = page.getByRole('region', { name: section.category, exact: true })
+      const ready = panel.getByRole('button', { name: section.ready, exact: true })
+      const retry = panel.getByRole('button', { name: '重试', exact: true })
       await panel.getByLabel(section.loading, { exact: true }).waitFor()
       const loading = await capture(section.loadingBoard, panel)
       const controlsWhileLoading = await ready.count()
-      rejectRead()
+      release.get(section.endpoint)!()
       await panel.getByRole('alert').filter({ hasText: section.failure }).waitFor()
       const failed = await capture(section.failureBoard, panel)
+      await page.unroute('**' + section.endpoint)
       const read = page.waitForResponse(response => new URL(response.url()).pathname === section.endpoint)
       await retry.click()
       await ready.waitFor()
-      const panels = 'region' in section
-        ? await categoryPanel.getByRole('heading', { level: 3 }).allTextContents()
-        : undefined
       observations.push({ category: section.category, loading, controlsWhileLoading, failed, recovered: (await read).status(),
-        retryAfterRecovery: await retry.count(), panels })
-    } finally {
-      rejectRead()
-      await page.unroute('**' + section.endpoint)
+        retryAfterRecovery: await retry.count() })
     }
+  } finally {
+    for (const done of release.values()) done()
   }
   const actions = page.locator('.topbar-actions')
   const connection = actions.getByRole('button', { name: '已连接，刷新状态', exact: true })
@@ -106,8 +108,9 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   await page.goto(service.url + '/settings')
   const nav = page.getByRole('navigation', { name: '设置分类' })
   await nav.waitFor()
-  const aria = await page.getByRole('main').ariaSnapshot({ depth: 1 })
-  const categories = ['业务日期', '本地服务', '数据与快照', 'AI 集成']
+  const aria = await page.getByRole('main').getByRole('region').evaluateAll(items =>
+    items.filter(item => item.parentElement?.classList.contains('settings-sections')).map(item => item.getAttribute('aria-label')))
+  const categories = ['业务日期', 'AI 集成', '本地服务', '数据']
   const keyboard = []
   await nav.getByRole('link', { name: categories[0], exact: true }).focus()
   for (const [index, category] of categories.entries()) {
@@ -120,7 +123,7 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     const panel = page.getByRole('region', { name: category, exact: true })
     await panel.waitFor()
     await page.waitForFunction(name => document.activeElement?.getAttribute('aria-label') === name, category)
-    keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="page"]').textContent() })
+    keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="location"]').textContent() })
   }
 
   const integration = page.getByRole('region', { name: 'AI 集成', exact: true })
@@ -141,9 +144,27 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
       await page.waitForFunction(y => window.scrollY === y, distance)
       samples.push(await inspectLayout())
     }
-    scroll.push({ viewport, horizontalOverflow: await horizontalOverflow(page), samples })
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
+    const bottom = await nav.locator('[aria-current="location"]').textContent()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await nav.getByRole('link', { name: '业务日期', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
+    scroll.push({ viewport, horizontalOverflow: await horizontalOverflow(page), samples, bottom })
   }
-  expect(JSON.stringify({ aria, keyboard, scroll }, null, 2) + '\n').toMatchSnapshot('settings-navigation.json')
+  const entries = []
+  for (const [category, label] of [
+    ['business-day', '业务日期'], ['ai', 'AI 集成'], ['local-service', '本地服务'], ['data', '数据'], ['data-snapshot', '数据'],
+  ]) {
+    await page.goto(service.url + '/settings?category=' + category)
+    await page.getByRole('button', { name: '复制规划空间位置' }).waitFor()
+    const target = page.getByRole('region', { name: label, exact: true })
+    const position = await target.evaluate(element => {
+      const { top, bottom } = element.getBoundingClientRect()
+      return { scrolled: window.scrollY > 0, inViewport: top < window.innerHeight && bottom > 0 }
+    })
+    entries.push({ category, selected: await nav.locator('[aria-current="location"]').textContent(), position })
+  }
+  expect(JSON.stringify({ aria, keyboard, scroll, entries }, null, 2) + '\n').toMatchSnapshot('settings-navigation.json')
 
   async function inspectLayout() {
     return nav.evaluate(element => {
@@ -156,6 +177,9 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
         categoryTop: Math.round(panel.getBoundingClientRect().top),
         topbarTop: Math.round(topbar.getBoundingClientRect().top),
         navigationInternalScroll: element.scrollHeight - element.clientHeight,
+        navigationWidth: Math.round(element.getBoundingClientRect().width),
+        contentWidth: Math.round(panel.getBoundingClientRect().width),
+        columnGap: element.parentElement && getComputedStyle(element.parentElement).columnGap,
       }
     })
   }

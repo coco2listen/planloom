@@ -1,0 +1,26 @@
+{
+  "move": {
+    "mode": "MOVE",
+    "deleteOldDirectory": false
+  },
+  "failure": "- alertdialog \"重启失败\":\n  - heading \"重启失败\" [level=2]\n  - button \"关闭\"\n  - button \"重试\"",
+  "waiting": {
+    "offline": 1,
+    "writesDisabled": true
+  },
+  "sameProcess": {
+    "restartPosts": 2,
+    "retriedHealth": true,
+    "samePid": true,
+    "stillWaiting": true
+  },
+  "recovered": {
+    "newPid": true,
+    "status": "UP",
+    "target": true,
+    "userFile": "用户文件",
+    "restartPosts": 2,
+    "route": "/settings",
+    "writingDisabled": false
+  }
+}

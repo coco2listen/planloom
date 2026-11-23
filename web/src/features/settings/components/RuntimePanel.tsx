@@ -26,8 +26,8 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
 });
 const timeLabel = (date: string | null) => date ? timeFormat.format(new Date(date)) : '—';
 
-export function RuntimePanel({ active, connected }: { active: boolean; connected: boolean }) {
-  const read = useGetRuntimeStatus(active);
+export function RuntimePanel({ connected }: { connected: boolean }) {
+  const read = useGetRuntimeStatus(true);
   const [changing, setChanging] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [confirmation, setConfirmation] = useState<LaunchModeTarget>();
@@ -47,7 +47,7 @@ export function RuntimePanel({ active, connected }: { active: boolean; connected
       await refresh();
     },
   });
-  useOnServiceRecovery(() => { if (active || verifying) void refresh(); });
+  useOnServiceRecovery(() => void refresh());
   const problem = write.error instanceof ProblemError ? write.error.problem : undefined;
   const failure = problem?.launchModeFailure;
   const busy = write.isPending || read.isFetching;
@@ -64,7 +64,6 @@ export function RuntimePanel({ active, connected }: { active: boolean; connected
     write.mutate({ mode, expectedMode: expected ?? data.launchMode });
   }
 
-  if (!active) return null;
   return <>
     <h2 className="section-title">本地服务</h2>
     <section className="panel stack settings-panel runtime-panel">
