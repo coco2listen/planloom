@@ -34,7 +34,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
       slots: await timeline.locator('.day-slot').allTextContents(),
       free: await timeline.getByRole('button', { name: /^空时段/ })
         .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
-      fixedConflicts: await plan.getByText(/^占用固定活动 ·/).count(),
+      fixedConflicts: await plan.locator('.day-alert').filter({ hasText: /^占用固定活动 ·/ }).locator('p').allTextContents(),
     };
   }
 
@@ -45,21 +45,23 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const tagsResponse = await page.request.get(service.url + '/api/activity-tags', { headers: webHeaders });
   const { data: tags }: { data: ActivityTagListVO } = await tagsResponse.json();
   const tag = tags.items.find(candidate => candidate.builtinCode === 'STUDY');
-  if (!tag) throw new Error('缺少学习活动标签');
+  const meal = tags.items.find(candidate => candidate.builtinCode === 'MEAL');
+  if (!tag || !meal) throw new Error('缺少学习或用餐活动标签');
   await write('/api/schedule/template', 'PUT', {
     baseSlots: [],
     weekdayOverrides: [{
       weekday: 6,
       slots: [
-        { startTime: '04:00', endTime: '09:00', activityTagId: tag.activityTagId, activityName: '清晨学习', fixedOccupied: false },
-        { startTime: '09:00', endTime: '17:00', activityTagId: tag.activityTagId, activityName: '白天学习', fixedOccupied: false },
+        { startTime: '04:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
+        { startTime: '09:00', endTime: '17:00', activityTagId: tag.activityTagId, fixedOccupied: false },
       ],
     }],
   });
   await page.goto(service.url + '/day/2026-11-01');
   await adjust.click();
   await editor.getByRole('button', { name: '新增时段' }).waitFor();
-  const emptyPrefill = await editor.getByLabel(/^例外时段 \d+ 具体名称$/).count();
+  const tagPickers = editor.getByRole('combobox', { name: /^例外时段 \d+ 活动标签$/ });
+  const emptyPrefill = await tagPickers.count();
   await editor.getByRole('button', { name: '新增时段' }).click();
   const newSlotAnchors = await editor.getByText(/业务日(起点|终点)/).allTextContents();
   await editor.getByRole('button', { name: '取消', exact: true }).click();
@@ -75,23 +77,21 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   await write('/api/drafts/' + draft.draftId + '/publish', 'POST', { baseDraftVersion: draft.draftVersion });
   await service.setClock('2026-10-31T08:00:00Z');
   await page.goto(service.url + dayPath);
-  await timeline.getByText('白天学习', { exact: true }).waitFor();
+  await timeline.getByText('学习', { exact: true }).waitFor();
   const initial = await observeDay();
 
   await adjust.click();
-  const earlyName = editor.getByLabel('例外时段 1 具体名称', { exact: true });
-  const daytimeName = editor.getByLabel('例外时段 2 具体名称', { exact: true });
-  const copiedNames = [await earlyName.inputValue(), await daytimeName.inputValue()];
+  await tagPickers.nth(1).waitFor();
+  const copiedTags = await tagPickers.locator('option:checked').allTextContents();
+  const nameFields = await editor.getByRole('textbox', { name: /具体名称/ }).count();
   const overflow = await editor.evaluate(element => Math.max(
     element.scrollWidth - element.clientWidth,
     document.documentElement.scrollWidth - document.documentElement.clientWidth,
   ));
-  await earlyName.fill('调整后的清晨');
-  await daytimeName.fill('临时固定活动');
   await editor.getByRole('checkbox', { name: '固定占用' }).nth(1).check();
   await editor.getByRole('button', { name: '保存例外', exact: true }).click();
   await editor.waitFor({ state: 'hidden' });
-  await timeline.getByText('临时固定活动', { exact: true }).waitFor();
+  await plan.getByText('学习 · 09:00–17:00', { exact: true }).waitFor();
   const saved = await observeDay();
 
   await adjust.click();
@@ -100,10 +100,10 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   await editor.getByRole('button', { name: '删除作息例外', exact: true }).click();
   await confirmDelete.getByRole('button', { name: '确认删除', exact: true }).click();
   await confirmDelete.waitFor({ state: 'hidden' });
-  await timeline.getByText('白天学习', { exact: true }).waitFor();
+  await timeline.getByRole('button', { name: '空时段 09:00–10:00 · 学习' }).waitFor();
 
   expect(JSON.stringify({
-    unconfiguredEntry, emptyPrefill, newSlotAnchors, copiedNames, overflow,
+    unconfiguredEntry, emptyPrefill, newSlotAnchors, copiedTags, nameFields, overflow,
     initial, saved, restored: await observeDay(), path: new URL(page.url()).pathname,
   }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule.json');
 });
@@ -114,12 +114,13 @@ test('新建作息例外响应丢失后，恢复连接时保留草稿和原请�
   const tags: ActivityTagListVO = await data('GET', '/activity-tags');
   const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!;
   await data('PUT', '/schedule/template', { baseSlots: [{ startTime: '10:00', endTime: '11:00',
-    activityTagId: study.activityTagId, activityName: '原定安排', fixedOccupied: false }], weekdayOverrides: [] });
+    activityTagId: study.activityTagId, fixedOccupied: false }], weekdayOverrides: [] });
   await page.goto(service.url + '/day/' + date);
   await page.getByRole('button', { name: '调整当日作息', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '调整当日作息' });
-  const name = editor.getByLabel('例外时段 1 具体名称', { exact: true });
-  await name.fill('保留的例外草稿');
+  const tagPicker = editor.getByRole('combobox', { name: '例外时段 1 活动标签', exact: true });
+  const selectedTag = tagPicker.locator('option:checked');
+  await tagPicker.selectOption({ label: '用餐' });
 
   const attempts: { key: string; payload: string | null; status: number; exceptionId: string }[] = [];
   await page.route('**/api/schedule/exceptions', async route => {
@@ -147,17 +148,17 @@ test('新建作息例外响应丢失后，恢复连接时保留草稿和原请�
   await readStarted;
   const afterRender = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await afterRender();
-  const pendingDraft = await name.count() ? await name.inputValue() : null;
+  const pendingDraft = await selectedTag.textContent();
   const effectiveFailed = page.waitForEvent('requestfailed', request => effectiveRoute.test(request.url()));
   failRead.resolve();
   await effectiveFailed;
   await afterRender();
   const retry = editor.getByRole('button', { name: '按原请求重试', exact: true });
   await retry.waitFor({ timeout: 5000 });
-  const failedReadDraft = await name.inputValue();
+  const failedReadDraft = await selectedTag.textContent();
   await retry.click();
   await editor.waitFor({ state: 'hidden' });
-  const revised = page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('保留的例外草稿', { exact: true });
+  const revised = page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('用餐', { exact: true });
   await revised.waitFor();
   const [first, replay] = attempts;
   expect(JSON.stringify({ pendingDraft, failedReadDraft, attempts: attempts.map(attempt => attempt.status),

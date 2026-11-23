@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
+import type { ScheduleTemplateSlotVO } from '../src/features/schedule/types/schedule';
 
 test('周矩阵保存按分界拆分的基础模板，并支持星期覆盖的移除与撤销', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
@@ -11,7 +12,7 @@ test('周矩阵保存按分界拆分的基础模板，并支持星期覆盖的�
   const bar = page.getByRole('region', { name: '保存作息' });
   await cell('14:00').click();
   await popover.getByRole('button', { name: '学习', exact: true }).click();
-  await popover.getByRole('textbox', { name: '名称' }).fill('系统设计');
+  const nameFields = await popover.getByRole('textbox', { name: '名称', exact: true }).count();
   await popover.getByRole('button', { name: '完成' }).click();
   await cell('14:00').click();
   await popover.getByRole('button', { name: '拆分', exact: true }).click();
@@ -33,13 +34,12 @@ test('周矩阵保存按分界拆分的基础模板，并支持星期覆盖的�
   await bar.getByRole('button', { name: '保存作息', exact: true }).click();
   await page.getByText('已保存', { exact: true }).waitFor();
   const saved = await data('GET', '/schedule');
-  const fields = (slot: { startTime: string; endTime: string; activityName: string }) =>
-    [slot.startTime, slot.endTime, slot.activityName];
+  const fields = (slot: ScheduleTemplateSlotVO) => [slot.startTime, slot.endTime, slot.activityTag.name];
   await page.evaluate(() => window.scrollTo(0, 600));
   const stickyTop = await page.locator('.schedule-matrix-header').evaluate(header => header.getBoundingClientRect().top);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(JSON.stringify({
-    split, removed, override, base: saved.template.baseSlots.map(fields),
+    nameFields, split, removed, override, base: saved.template.baseSlots.map(fields),
     overrides: saved.template.weekdayOverrides.map(({ weekday, slots }: { weekday: number; slots: Parameters<typeof fields>[0][] }) =>
       [weekday, slots.map(fields)]),
     stickyTop, overflow,

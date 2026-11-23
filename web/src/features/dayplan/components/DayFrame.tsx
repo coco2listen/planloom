@@ -123,8 +123,8 @@ export function Timeline({ day, slots, freeSlots, items, activeId, select, forma
       })}
       {formalLayout && !day.scheduleConfigured && <span className="day-slot-unconfigured muted">未配置</span>}
       {slots.map((slot) => {
-        const { timeRange, activityTag, activityName, fixedOccupation, continuedFrom, continuesUntil } = slot;
-        const title = activityName ?? activityTag.name;
+        const { timeRange, activityTag, fixedOccupation, continuedFrom, continuesUntil } = slot;
+        const title = activityTag.name;
         const duration = (Date.parse(timeRange.endAt) - Date.parse(timeRange.startAt)) / 3_600_000;
         const box = position(timeRange);
         const tooltip = [
@@ -155,7 +155,7 @@ export function Timeline({ day, slots, freeSlots, items, activeId, select, forma
     </div>
     {slots.some(slot => slot.continuedFrom || slot.continuesUntil) && <ul className="day-track-continuations muted">
       {slots.filter(slot => slot.continuedFrom || slot.continuesUntil).map(slot => <li key={slot.timeRange.startAt}>
-        {slot.activityName ?? slot.activityTag.name}
+        {slot.activityTag.name}
         {slot.continuedFrom && <span>自前一天 {slot.continuedFrom}</span>}
         {slot.continuesUntil && <span>延续至次日 {slot.continuesUntil}</span>}
       </li>)}

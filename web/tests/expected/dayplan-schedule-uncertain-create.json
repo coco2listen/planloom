@@ -1,6 +1,6 @@
 {
-  "pendingDraft": "保留的例外草稿",
-  "failedReadDraft": "保留的例外草稿",
+  "pendingDraft": "用餐",
+  "failedReadDraft": "用餐",
   "attempts": [
     201,
     201
@@ -8,5 +8,5 @@
   "sameKey": true,
   "samePayload": true,
   "sameException": true,
-  "rendered": "保留的例外草稿"
+  "rendered": "用餐"
 }

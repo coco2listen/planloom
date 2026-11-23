@@ -117,7 +117,6 @@ class ScheduleSlots {
                 slot.getStartLocal() == null,
                 slot.getEndLocal() == null,
                 tags.apply(slot.getActivityTagId()),
-                slot.getActivityName(),
                 slot.getFixedOccupied(),
                 EffectiveScheduleSource.EXCEPTION,
                 null,
@@ -151,7 +150,6 @@ class ScheduleSlots {
                         false,
                         false,
                         tags.apply(slot.getActivityTagId()),
-                        slot.getActivityName(),
                         slot.getFixedOccupied(),
                         source,
                         continued ? slot.getStartTime() : null,
@@ -179,7 +177,7 @@ class ScheduleSlots {
             boolean left = clippedStart.equals(originalStart);
             boolean right = clippedEnd.equals(originalEnd);
             output.add(slot(clippedStart, clippedEnd, day.zone(), left && source.anchoredStart(),
-                right && source.anchoredEnd(), source.activityTag(), source.activityName(), source.fixedOccupied(),
+                right && source.anchoredEnd(), source.activityTag(), source.fixedOccupied(),
                 source.source(), left ? source.continuedFrom() : null, right ? source.continuesUntil() : null));
             cursor = clippedEnd;
         }
@@ -190,7 +188,7 @@ class ScheduleSlots {
     }
 
     private static EffectiveSlotVO gap(Instant start, Instant end, ZoneId zone) {
-        return slot(start, end, zone, false, false, null, null, false, EffectiveScheduleSource.UNSCHEDULED, null, null);
+        return slot(start, end, zone, false, false, null, false, EffectiveScheduleSource.UNSCHEDULED, null, null);
     }
 
     List<CoverageIssueVO> overlaps(List<ScheduleTemplateSlot> slots, Integer weekday) {
@@ -230,7 +228,6 @@ class ScheduleSlots {
             slot.getEndTime(),
             crossesMidnight,
             tag,
-            slot.getActivityName(),
             slot.getFixedOccupied(),
             allocatable(tag, slot.getFixedOccupied()));
     }
@@ -257,7 +254,7 @@ class ScheduleSlots {
     }
 
     private static EffectiveSlotVO slot(Instant start, Instant end, ZoneId zone, boolean anchoredStart,
-        boolean anchoredEnd, ActivityTagRefVO tag, String name, boolean fixed, EffectiveScheduleSource source,
+        boolean anchoredEnd, ActivityTagRefVO tag, boolean fixed, EffectiveScheduleSource source,
         String continuedFrom, String continuesUntil) {
         TimeRange time = new TimeRange(start.atZone(zone).toOffsetDateTime(), end.atZone(zone).toOffsetDateTime());
         return new EffectiveSlotVO(
@@ -267,7 +264,6 @@ class ScheduleSlots {
             anchoredStart,
             anchoredEnd,
             tag,
-            name,
             fixed,
             allocatable(tag, fixed),
             source,

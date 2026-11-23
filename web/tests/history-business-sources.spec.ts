@@ -108,7 +108,7 @@ test('作息例外重建后可查各自历史，永久删除的阶段和里程�
     .filter(text => JSON.stringify([history, task]).includes(text))
   const study = (await data('GET', '/activity-tags')).items.find((row: { builtinCode: string }) => row.builtinCode === 'STUDY').activityTagId
   const day = '2026-11-20'
-  const slot = { fixedOccupied: false, activityName: null, activityTagId: study }
+  const slot = { fixedOccupied: false, activityTagId: study }
   await data('PUT', '/schedule/template', { baseSlots: [{ ...slot, startTime: '04:00', endTime: '04:00' }],
     weekdayOverrides: [] })
   const makeException = () => data('POST', '/schedule/exceptions', { businessDate: day,

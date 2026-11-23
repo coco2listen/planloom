@@ -40,7 +40,7 @@ async function fixture(page: Page, service: {
   }))
   await read(await request.post(service.url + '/api/schedule/exceptions', {
     headers: headers(),
-    data: { businessDate: date, slots: [{ start: null, end: null, activityTagId, activityName: '用餐', fixedOccupied: false }] },
+    data: { businessDate: date, slots: [{ start: null, end: null, activityTagId, fixedOccupied: false }] },
   }))
   const t = (hour: number, min: number) => date + 'T' + String(hour).padStart(2, '0') + ':' + String(min).padStart(2, '0')
   const items = Array.from({ length: itemCount }, (_, index) => ({

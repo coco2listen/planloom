@@ -114,8 +114,7 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
       await page.getByText('已读回当前数据', { exact: true }).waitFor();
     }
     await data('PUT', '/schedule/template', { baseSlots: [
-      { startTime: '12:00', endTime: '14:00', activityTagId: meal.activityTagId,
-        activityName: '午餐与休息', fixedOccupied: false },
+      { startTime: '12:00', endTime: '14:00', activityTagId: meal.activityTagId, fixedOccupied: false },
     ], weekdayOverrides: [] });
     if (concurrentSave === 'before-readback') await readBack.click();
     else await retry.click();
@@ -128,7 +127,7 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
     await save.click();
     await page.getByText('已保存', { exact: true }).waitFor();
     const latest: ScheduleTemplateVO = (await data('GET', '/schedule')).template;
-    const slots = latest.baseSlots.map(slot => [slot.startTime, slot.endTime, slot.activityTag.builtinCode, slot.activityName]);
+    const slots = latest.baseSlots.map(slot => [slot.startTime, slot.endTime, slot.activityTag.builtinCode]);
     expect(JSON.stringify({ attemptsAtConflict, draftAtConflict, attempts: keys.length,
       freshKey: !!keys[1] && keys[0] !== keys[1], slots }, null, 2) + '\n')
       .toMatchSnapshot('schedule-uncertain-conflict.json');

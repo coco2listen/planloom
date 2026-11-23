@@ -25,7 +25,7 @@ export function SchedulingConflicts({ conflicts, zone, select, taskDraft }: {
       : <>{labels[conflict.type]} · {displayTime(conflict.anchorAt, zone)}</>}
     {taskDraft && conflict.capacity?.scheduleNotConfigured && conflict.capacity.scheduledMinutes > 0 &&
       <p>草稿已安排 {displayDuration(conflict.capacity.scheduledMinutes * 60).replace(/(小时 \d+) 分钟$/, '$1 分')}。配置作息后重新计算可分配时间与排程冲突。</p>}
-    {conflict.occupation && <p>{conflict.occupation.activityName ?? conflict.occupation.activityTag.name} · {displayRange(conflict.occupation.timeRange, zone)}</p>}
+    {conflict.occupation && <p>{conflict.occupation.activityTag.name} · {displayRange(conflict.occupation.timeRange, zone)}</p>}
     {conflict.dependency && <p>{conflict.dependency.taskName}{conflict.dependency.predecessorCancelled ? ' · 依赖已取消' : '尚未完成'}</p>}
     {conflict.missingBreak && <p>相邻任务间隔 {conflict.missingBreak.gapMinutes} 分钟，至少需要休息 {conflict.missingBreak.requiredMinutes} 分钟。</p>}
     {conflict.notSchedulable && <p>{notSchedulableReasons[conflict.notSchedulable.reason]}</p>}

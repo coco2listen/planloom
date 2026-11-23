@@ -46,7 +46,7 @@ function templateContent(template: { baseSlots: TemplateSlot[]; weekdayOverrides
   function slotsContent(slots: TemplateSlot[]) {
     return slots.toSorted((left, right) => left.startTime.localeCompare(right.startTime)).map(slot => [
       slot.startTime, slot.endTime, 'activityTagId' in slot ? slot.activityTagId : slot.activityTag.activityTagId,
-      slot.activityName ?? null, slot.fixedOccupied,
+      slot.fixedOccupied,
     ]);
   }
   return JSON.stringify([
