@@ -17,7 +17,7 @@ function read(entry: Entry) {
 }
 
 async function configureTomorrow(data: Awaited<ReturnType<typeof goalTestSession>>['data'], activityTagId: string) {
-  const slot = { start: '04:00', end: '04:00', fixedOccupied: false, activityName: null, activityTagId }
+  const slot = { start: '04:00', end: '04:00', fixedOccupied: false, activityTagId }
   const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: '2026-11-20', slots: Array.from({ length: 7 }, (_, index) => ({ ...slot, weekday: index + 1 })) }
   return data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
@@ -112,7 +112,7 @@ test('历史值反映真实字段类型及同操作的多字段变化', async ({
   await configureTomorrow(data, tagId)
   const exception = await data('POST', '/schedule/exceptions', {
     businessDate: '2026-11-20', slots: [{ start: null, end: null, activityTagId: tagId,
-      activityName: null, fixedOccupied: false }],
+      fixedOccupied: false }],
   })
   const all = await Promise.all([
     data('GET', '/history/GOAL/' + goalId), data('GET', '/history/TASK/' + task),

@@ -52,7 +52,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
     baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: nextDay,
     slots: Array.from({ length: 7 }, (_, index) => ({
-      start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId,
+      start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityTagId,
     })),
   }
   await read(await page.request.put(service.url + '/api/schedule/template', {

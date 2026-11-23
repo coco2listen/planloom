@@ -50,7 +50,6 @@ interface EffectiveSlotVO {
   source: EffectiveScheduleSource;
   continuedFrom: string | null;
   continuesUntil: string | null;
-  activityName: string | null;
   fixedOccupied: boolean;
   allocatable: boolean;
 }
@@ -94,7 +93,6 @@ export interface ExceptionSlotDTO {
   start: LocalDateTimeDTO | null;
   end: LocalDateTimeDTO | null;
   activityTagId: string;
-  activityName?: string | null;
   fixedOccupied: boolean;
 }
 
@@ -116,7 +114,6 @@ export interface ScheduleTemplateSlotDTO {
   startTime: string;
   endTime: string;
   activityTagId: string;
-  activityName?: string | null;
   fixedOccupied: boolean;
 }
 

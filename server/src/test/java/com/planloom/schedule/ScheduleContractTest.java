@@ -104,6 +104,80 @@ class ScheduleContractTest {
     }
 
     @Test
+    void scheduleSlotsExposeTagsAndRejectTheRemovedActivityName() throws Exception {
+        initialize("UTC", "00:00");
+        String sleep = builtin("SLEEP");
+        ObjectNode template = template(sleep, "00:00", "00:00");
+        ObjectNode obsoleteBase = json.createObjectNode();
+        obsoleteBase.putArray("baseSlots").add(slot(sleep, "00:00", "00:00").putNull("activityName"));
+        obsoleteBase.putArray("weekdayOverrides");
+        ObjectNode obsoleteOverride = template.deepCopy();
+        obsoleteOverride.withArray("weekdayOverrides").addObject().put("weekday", 1).putArray("slots")
+            .add(slot(sleep, "00:00", "00:00").put("activityName", "旧名称"));
+        Observation rejectedBase = request(write(put(TEMPLATE), "obsolete-base", obsoleteBase.toString()));
+        Observation rejectedOverride = request(write(put(TEMPLATE), "obsolete-override", obsoleteOverride.toString()));
+        Observation saved = request(write(put(TEMPLATE), "tag-only-template", template.toString()));
+        Observation page = request(get("/api/schedule"));
+        String date = "2026-03-08";
+        ObjectNode exceptionSlot = json.createObjectNode().putNull("start").putNull("end")
+            .put("activityTagId", sleep).put("fixedOccupied", false);
+        ObjectNode obsoleteSlot = exceptionSlot.deepCopy().put("activityName", "旧名称");
+        String create = "{\"businessDate\":\"%s\",\"slots\":[%s]}";
+        Observation rejectedCreate =
+            request(write(post(EXCEPTIONS), "obsolete-create", create.formatted("2026-03-09", obsoleteSlot)));
+        Observation created =
+            request(write(post(EXCEPTIONS), "tag-only-create", create.formatted(date, exceptionSlot)));
+        String path = EXCEPTIONS + "/" + created.data().path("exceptionId").asString();
+        String update = "{\"baseVersion\":0,\"slots\":[%s]}";
+        Observation updated = request(write(put(path), "tag-only-update", update.formatted(exceptionSlot)));
+        Observation rejectedUpdate = request(write(put(path), "obsolete-update", update.formatted(obsoleteSlot)));
+        JsonNode effectiveSlot = effective(date, date).path(0).path("slots").path(0);
+
+        assertThat("""
+            template save: %d %s
+            template read: %d %s
+            exception create: %d %s
+            exception update: %d %s
+            effective: %s
+            obsolete base: %s
+            obsolete override: %s
+            obsolete create: %s
+            obsolete update: %s
+            """.formatted(saved.status(), responseFields(saved.data()),
+            page.status(), slotFields(page.data().path("template").path("baseSlots").path(0)),
+            created.status(), slotFields(created.data().path("slots").path(0)),
+            updated.status(), slotFields(updated.data().path("slots").path(0)),
+            slotFields(effectiveSlot), invalidField(rejectedBase), invalidField(rejectedOverride),
+            invalidField(rejectedCreate),
+            invalidField(rejectedUpdate)))
+            .isEqualTo(
+                """
+                    template save: 201 [effectiveAt, savedAt, superseded, versionId]
+                    template read: 200 睡眠 [activityTag, allocatable, crossesMidnight, endTime, fixedOccupied, startTime]
+                    exception create: 201 睡眠 [activityTag, allocatable, anchoredEnd, anchoredStart, continuedFrom, continuesUntil, endLocal, fixedOccupied, source, startLocal, timeRange]
+                    exception update: 200 睡眠 [activityTag, allocatable, anchoredEnd, anchoredStart, continuedFrom, continuesUntil, endLocal, fixedOccupied, source, startLocal, timeRange]
+                    effective: 睡眠 [activityTag, allocatable, anchoredEnd, anchoredStart, continuedFrom, continuesUntil, endLocal, fixedOccupied, source, startLocal, timeRange]
+                    obsolete base: 400 application/problem+json VALIDATION_FAILED [{"field":"activityName","message":"不允许的字段"}]
+                    obsolete override: 400 application/problem+json VALIDATION_FAILED [{"field":"activityName","message":"不允许的字段"}]
+                    obsolete create: 400 application/problem+json VALIDATION_FAILED [{"field":"activityName","message":"不允许的字段"}]
+                    obsolete update: 400 application/problem+json VALIDATION_FAILED [{"field":"activityName","message":"不允许的字段"}]
+                    """);
+    }
+
+    private static String slotFields(JsonNode slot) {
+        return slot.path("activityTag").path("name").asString() + " " + responseFields(slot);
+    }
+
+    private static List<String> responseFields(JsonNode object) {
+        return object.propertyNames().stream().sorted().toList();
+    }
+
+    private static String invalidField(Observation response) {
+        return "%d %s %s %s".formatted(response.status(), response.contentType(), response.code(),
+            response.body().path("fieldErrors"));
+    }
+
+    @Test
     void schedulePageReturnsLongTermConfiguration() throws Exception {
         initialize("America/New_York", "04:00");
         Observation page = request(get("/api/schedule"));
@@ -670,7 +744,7 @@ class ScheduleContractTest {
                 req.setServletPath(req.getRequestURI());
                 return req;
             })).andReturn();
-        return new Observation(result.getResponse().getStatus(),
+        return new Observation(result.getResponse().getStatus(), result.getResponse().getContentType(),
             json.readTree(result.getResponse().getContentAsByteArray()));
     }
 
@@ -680,7 +754,7 @@ class ScheduleContractTest {
      * @author silas
      * @since 2026-11-20
      */
-    private record Observation(int status, JsonNode body) {
+    private record Observation(int status, String contentType, JsonNode body) {
         JsonNode data() {
             return body.path("data");
         }

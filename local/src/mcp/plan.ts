@@ -83,7 +83,7 @@ const scheduleDay = z.looseObject({
   templateVersionId: id.nullable(), exceptionId: id.nullable(),
   slots: z.array(z.looseObject({
     timeRange, startLocal: text, endLocal: text, anchoredStart: z.boolean(), anchoredEnd: z.boolean(),
-    activityTag: activityTag.nullable(), activityName: text.nullable(), fixedOccupied: z.boolean(), allocatable: z.boolean(),
+    activityTag: activityTag.nullable(), fixedOccupied: z.boolean(), allocatable: z.boolean(),
     source: effectiveScheduleSource,
     continuedFrom: text.nullable(), continuesUntil: text.nullable(),
   })),

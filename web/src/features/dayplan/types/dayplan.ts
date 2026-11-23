@@ -53,7 +53,6 @@ export interface BusinessDayVO {
 export interface ScheduleTrackSegmentVO {
   timeRange: TimeRange;
   activityTag: ActivityTagRefVO;
-  activityName: string | null;
   fixedOccupation: boolean;
   continuedFrom: string | null;
   continuesUntil: string | null;
@@ -92,7 +91,7 @@ export interface SchedulingConflictVO {
   anchorAt: string;
   capacity?: { scheduledMinutes: number; allocatableMinutes: number | null; scheduleNotConfigured: boolean };
   dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean };
-  occupation?: { activityTag: ActivityTagRefVO; activityName: string | null; timeRange: TimeRange };
+  occupation?: { activityTag: ActivityTagRefVO; timeRange: TimeRange };
   missingBreak?: { gapMinutes: number; requiredMinutes: number };
   notSchedulable?: {
     taskId: string;

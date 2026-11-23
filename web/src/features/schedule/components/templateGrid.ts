@@ -2,7 +2,6 @@ import type { ActivityTagVO, SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTe
 
 export type GridActivity = {
   activityTagId: string;
-  activityName: string | null;
   fixedOccupied: boolean;
 };
 
@@ -66,10 +65,10 @@ function buildCells(slots: GridCell[]): GridCell[] {
 }
 
 function readCells(slots: ScheduleTemplateSlotVO[], boundary: number) {
-  const ranges = slots.flatMap(({ startTime, endTime, activityTag, activityName, fixedOccupied }) => {
+  const ranges = slots.flatMap(({ startTime, endTime, activityTag, fixedOccupied }) => {
     const start = offsetFromBoundary(startTime, boundary);
     const end = offsetFromBoundary(endTime, boundary) || day;
-    const activity: GridActivity = { activityTagId: activityTag.activityTagId, activityName: activityName ?? null, fixedOccupied };
+    const activity: GridActivity = { activityTagId: activityTag.activityTagId, fixedOccupied };
     // 旧时段可能跨越今天的日界，拆到周矩阵的首尾。
     return end > start ? [{ start, end, activity }] : [
       { start, end: day, activity },
@@ -103,7 +102,7 @@ export function templatePayload(grid: TemplateGrid, boundary: number): SaveSched
 
 function activityEqual(left: GridActivity | null, right: GridActivity | null) {
   return left?.activityTagId === right?.activityTagId
-    && left?.activityName === right?.activityName && left?.fixedOccupied === right?.fixedOccupied;
+    && left?.fixedOccupied === right?.fixedOccupied;
 }
 
 function sameCell(left: GridCell | undefined, right: GridCell) {
@@ -212,6 +211,6 @@ export function applySuggestions(cells: GridCell[], suggestions: GridSuggestion[
   return suggestions.reduce((current, { start, end, tag }) => replaceCells(current, start, end, splitHours({
     start,
     end,
-    activity: { activityTagId: tag.activityTagId, activityName: null, fixedOccupied: false },
+    activity: { activityTagId: tag.activityTagId, fixedOccupied: false },
   })), cells);
 }

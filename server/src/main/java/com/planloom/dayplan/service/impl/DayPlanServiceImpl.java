@@ -313,7 +313,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             day.planLayerFrozen(), day.relation(), effective.configured(), day.startAt(), day.zoneId());
         List<ScheduleTrackSegmentVO> track = effective.slots().stream()
             .filter(slot -> slot.activityTag() != null)
-            .map(slot -> new ScheduleTrackSegmentVO(slot.activityName(), slot.activityTag(), slot.fixedOccupied(),
+            .map(slot -> new ScheduleTrackSegmentVO(slot.activityTag(), slot.fixedOccupied(),
                 slot.timeRange(), slot.continuedFrom(), slot.continuesUntil()))
             .toList();
         DraftSummaryVO draftSummary = null;
@@ -395,7 +395,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 now.toEpochMilli(),
                 now.toEpochMilli()));
         }
-        List<Item> items = replacementDraftItems(current, request.items(), day, effective, now);
+        List<Item> items = replacementDraftItems(current, request.items(), day, now);
         rejectFixedOverlaps(items, effective);
         List<SchedulingConflictVO> conflicts = conflicts(items, effective).stream()
             .filter(conflict -> conflict.type() != SchedulingConflictType.SLEEP_OR_FREE_TIME)
@@ -490,7 +490,6 @@ public class DayPlanServiceImpl implements DayPlanService {
         Draft current,
         List<ReplaceDraftItemDTO> inputItems,
         Day day,
-        EffectiveScheduleDayVO effective,
         Instant now) {
         Set<Long> known = current == null ? Set.of() : new HashSet<>(mapper.draftItemIdentities(current.getId()));
         Set<Long> submitted = new HashSet<>();
@@ -531,7 +530,6 @@ public class DayPlanServiceImpl implements DayPlanService {
                 input.timeRange(),
                 input.aiReason().orElse(null),
                 day,
-                effective,
                 input.kind(),
                 taskId,
                 review);
@@ -582,7 +580,6 @@ public class DayPlanServiceImpl implements DayPlanService {
             request.timeRange(),
             null,
             days.day(date),
-            effective,
             request.kind(),
             taskId,
             review);
@@ -648,13 +645,13 @@ public class DayPlanServiceImpl implements DayPlanService {
             request.taskId() != null,
             false);
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
-        Item verified = draftItemTag(proposed, reference, range, effective);
+        Item verified = draftItemTag(proposed, reference);
         rejectFixedOverlaps(List.of(verified), effective);
         List<Item> changed = currentItems.stream().map(item -> item.planItemId() == id ? verified : item).toList();
         return saveDraftEdit(active, changed, key, operation, request, scope, 200, clock.instant());
     }
 
-    private Item draftItemTag(Item proposed, Item reference, TimeRange range, EffectiveScheduleDayVO effective) {
+    private Item draftItemTag(Item proposed, Item reference) {
         if (proposed.activityTagId() == reference.activityTagId()) {
             return proposed;
         }
@@ -663,7 +660,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             return proposed;
         }
         return new Item(proposed.planItemId(), proposed.activityTagId(), proposed.startAt(), proposed.endAt(),
-            lifeTitle(tag, range, effective), proposed.aiReason());
+            tag.name(), proposed.aiReason());
     }
 
     @Override
@@ -825,7 +822,6 @@ public class DayPlanServiceImpl implements DayPlanService {
             request.timeRange(),
             null,
             days.day(date),
-            effective,
             request.kind(),
             taskId,
             review);
@@ -1813,7 +1809,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static SchedulingConflictVO occupationConflict(Item item, EffectiveSlotVO slot,
         SchedulingConflictType type) {
         OccupationConflictDetailVO occupation =
-            new OccupationConflictDetailVO(slot.activityName(), slot.activityTag(), slot.timeRange());
+            new OccupationConflictDetailVO(slot.activityTag(), slot.timeRange());
         return new SchedulingConflictVO(at(item.startAt()), null, occupation, List.of(text(item.planItemId())), type);
     }
 
@@ -1953,7 +1949,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private Item newItem(long id, ActivityTagVO tag, TimeRangeDTO input, String aiReason, Day day,
-        EffectiveScheduleDayVO effective, PlanItemKind kind, Long taskId, ReviewRoundKey review) {
+        PlanItemKind kind, Long taskId, ReviewRoundKey review) {
         TimeRange range = resolve(input, day);
         validateReviewRange(kind, range, day);
         return new Item(
@@ -1961,7 +1957,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             id(tag.activityTagId()),
             millis(range.startAt()),
             millis(range.endAt()),
-            kind == PlanItemKind.LIFE ? lifeTitle(tag, range, effective) : null,
+            kind == PlanItemKind.LIFE ? tag.name() : null,
             aiReason,
             kind,
             taskId,
@@ -1991,21 +1987,6 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private static String tagUnavailable(PlanItemKind kind) {
         return kind == PlanItemKind.LIFE ? "活动标签不可用于生活计划" : "活动标签不可用于任务计划";
-    }
-
-    private static String lifeTitle(ActivityTagVO tag, TimeRange range, EffectiveScheduleDayVO effective) {
-        EffectiveSlotVO slot = matchingSlot(effective, id(tag.activityTagId()), range);
-        return slot == null || slot.activityName() == null ? tag.name() : slot.activityName();
-    }
-
-    private static EffectiveSlotVO matchingSlot(EffectiveScheduleDayVO effective, long tag, TimeRange time) {
-        Instant start = time.startAt().toInstant();
-        Instant end = time.endAt().toInstant();
-        return effective.slots().stream()
-            .filter(slot -> slot.activityTag() != null && slot.activityTag().activityTagId().equals(text(tag)))
-            .filter(slot -> !slot.timeRange().startAt().toInstant().isAfter(start)
-                && !slot.timeRange().endAt().toInstant().isBefore(end))
-            .findFirst().orElse(null);
     }
 
     /**

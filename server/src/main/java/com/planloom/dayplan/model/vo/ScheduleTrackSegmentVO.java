@@ -13,7 +13,6 @@ import jakarta.validation.constraints.NotNull;
  * @since 2026-11-20
  */
 public record ScheduleTrackSegmentVO(
-    @JsonInclude(JsonInclude.Include.ALWAYS) String activityName,
     @NotNull @Valid ActivityTagRefVO activityTag,
     @NotNull Boolean fixedOccupation,
     @NotNull @Valid TimeRange timeRange,

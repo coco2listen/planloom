@@ -38,13 +38,12 @@ async function saveFormalSchedule(page: Page, crossesBoundary = false) {
   return page.evaluate(async ({ monday, tuesday, crossesBoundary }) => {
     const { data }: { data: SchedulePageVO } = await fetch('/api/schedule').then(response => response.json());
     const csrf = document.cookie.split('; ').find(entry => entry.startsWith('XSRF-TOKEN='))?.slice(11) ?? '';
-    const slots = (entries: typeof monday, names: boolean) => entries.map(([startTime, endTime, name, fixedOccupied]) => {
+    const slots = (entries: typeof monday) => entries.map(([startTime, endTime, name, fixedOccupied]) => {
       const tag = data.activityTags.find(tag => tag.name === name);
       if (!tag) throw new Error('缺少活动标签 ' + name);
-      return { startTime, endTime, activityTagId: tag.activityTagId, fixedOccupied: fixedOccupied ?? false,
-        ...(names && startTime === '12:00' ? { activityName: '午餐' } : {}) };
+      return { startTime, endTime, activityTagId: tag.activityTagId, fixedOccupied: fixedOccupied ?? false };
     });
-    const base = { baseSlots: slots(crossesBoundary ? monday.slice(1) : monday, true), weekdayOverrides: [{ weekday: 2, slots: slots(crossesBoundary ? tuesday.slice(1) : tuesday, false) }] };
+    const base = { baseSlots: slots(crossesBoundary ? monday.slice(1) : monday), weekdayOverrides: [{ weekday: 2, slots: slots(crossesBoundary ? tuesday.slice(1) : tuesday) }] };
     async function save(path: string, method: string, body: object) {
       const response = await fetch(path, {
         method,
@@ -106,6 +105,7 @@ for (const configured of [false, true]) {
       configured: plan.day.scheduleConfigured,
       formalItems: plan.items.length,
       activity: plan.unplannedActivities.map(item => [item.name, item.activityTag.name, item.actualSeconds, Boolean(item.task)]),
+      ...(configured && { lunchTitle: await page.locator('.day-slot[title^="12:00–12:30"]').getAttribute('title') }),
       viewport: await measure(page),
     };
     expect(JSON.stringify(snapshots, null, 2) + '\n').toMatchSnapshot(configured
@@ -218,7 +218,7 @@ test('日计划正式视觉 · 生活计划项详情头部', async ({ page, serv
   }, { draftId: draft.draftId, draftVersion: draft.draftVersion });
   await service.setClock('2026-11-16T06:20:00Z');
   await page.goto(service.url + '/day/' + date);
-  await page.getByRole('heading', { name: '午餐', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '用餐', exact: true }).waitFor();
   await page.getByText(reason, { exact: true }).waitFor();
   const plan: DayPlanVO = await page.evaluate(async () => (await fetch('/api/days/' + location.pathname.split('/').pop()).then(res => res.json())).data);
   const sample = {

@@ -46,7 +46,7 @@ async function session(page: Page, service: {
     read<{ taskId: string }>('POST', '/tasks', { name, activityTagId, ...input }, true).then(row => row.taskId)
   async function publish(taskId: string) {
     const slots = Array.from({ length: 7 }, (_, index) => ({
-      start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId,
+      start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityTagId,
     }))
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
       effectiveFromDate: planDate, slots }

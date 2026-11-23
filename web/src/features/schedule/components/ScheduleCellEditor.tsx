@@ -19,10 +19,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
   const last = selected.at(-1)!;
   const multiple = selected.length > 1;
   const sameTag = selected.every(cell => cell.activity?.activityTagId === first.activity?.activityTagId);
-  const sameName = selected.every(cell => cell.activity?.activityName === first.activity?.activityName);
   const [tagId, setTagId] = useState(sameTag ? first.activity?.activityTagId ?? '' : '');
-  const [name, setName] = useState(sameName ? first.activity?.activityName ?? '' : '');
-  const [nameChanged, setNameChanged] = useState(false);
   const [fixed, setFixed] = useState(first.activity?.fixedOccupied ?? false);
   const [startInput, setStart] = useState(clockTime(first.start, boundary));
   const [endInput, setEnd] = useState(clockTime(last.end, boundary));
@@ -46,7 +43,6 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
         if (!id) return cell;
         return { ...cell, activity: {
           activityTagId: id,
-          activityName: nameChanged ? name.trim() || null : cell.activity?.activityName ?? null,
           fixedOccupied: (!tag || tag.category === 'TASK') && (cell.activity?.fixedOccupied ?? false),
         } };
       }));
@@ -63,7 +59,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
       return;
     }
     const activity: GridActivity | null = tag ? {
-      activityTagId: tag.activityTagId, activityName: name.trim() || null, fixedOccupied: tag.category === 'TASK' && fixed,
+      activityTagId: tag.activityTagId, fixedOccupied: tag.category === 'TASK' && fixed,
     } : null;
     apply(resizeCell(cells, first, start, end, activity));
   }
@@ -97,10 +93,6 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
         ))}
       </div>
     </fieldset>
-    <label className="schedule-field">名称
-      <Input value={name} maxLength={200} placeholder={sameName ? '填写具体名称' : '各格名称不同，留空则保留'}
-        onChange={event => { setName(event.target.value); setNameChanged(true); }} />
-    </label>
     {!multiple && <>
       <div className="schedule-field">
         <label className="row"><input type="checkbox" checked={tag?.category === 'TASK' && fixed} disabled={tag?.category !== 'TASK'}

@@ -1,6 +1,5 @@
 package com.planloom.schedule.model.vo;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
@@ -15,7 +14,6 @@ public record ScheduleTemplateSlotVO(
     @NotNull String endTime,
     @NotNull Boolean crossesMidnight,
     @NotNull @Valid ActivityTagRefVO activityTag,
-    @JsonInclude(JsonInclude.Include.ALWAYS) String activityName,
     @NotNull Boolean fixedOccupied,
     @NotNull Boolean allocatable) {
 }
