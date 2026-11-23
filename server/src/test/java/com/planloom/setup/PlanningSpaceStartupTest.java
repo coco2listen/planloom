@@ -262,7 +262,7 @@ class PlanningSpaceStartupTest {
             Files.createDirectory(old.resolve("snapshot"));
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
             Files.writeString(old.resolve("old-marker"), "用户文件");
-            observed.add(running.schedule("MOVE", target, false, null));
+            observed.add(running.schedule("MOVE", target, true, null));
             observed.add("重启前: " + Files.exists(old) + " " + workspaceListing(target));
         }
         try (Session restarted = start(home, port)) {
