@@ -81,6 +81,21 @@
     "UP",
     10
   ],
+  "非受管参数文件启动": {
+    "missingArgfile": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "restoredArgfile": [
+      200,
+      "application/json",
+      "SUCCESS",
+      0,
+      true
+    ]
+  },
   "非受管进程重启": {
     "after": [
       "UP",
@@ -91,6 +106,18 @@
       "DEGRADED",
       "planloom",
       "UNMANAGED"
+    ],
+    "corruptJar": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "jarDirectory": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
     ],
     "normalStop": [
       0,

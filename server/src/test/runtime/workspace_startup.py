@@ -1,11 +1,12 @@
 """对临时 launchd 作业测量首次启动并复核启动中断后的恢复。"""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import signal
 import socket
 import sqlite3
@@ -234,12 +235,12 @@ def observe_managed_restart(job):
     job.load(label)
     old_pid = job.kick()
     before = health_for(job, lambda pid: pid == old_pid)
-    before_kind = job.call("/api/settings/runtime")[0]["processKind"]
+    before_kind = job.call("/api/settings/runtime", timeout=5)[0]["processKind"]
     status, payload, headers = job.response("/api/settings/runtime/restart", method="POST", timeout=5, **job.csrf())
     if status != 200:
         return {"restart": [status, headers.get_content_type(), payload["code"]]}
     after = health_for(job, lambda pid: pid != old_pid)
-    after_kind = job.call("/api/settings/runtime")[0]["processKind"]
+    after_kind = job.call("/api/settings/runtime", timeout=5)[0]["processKind"]
     return {
         "restart": [status, headers.get_content_type(), payload],
         "before": [before["status"], before["service"], before_kind],
@@ -253,51 +254,105 @@ def observe_unmanaged_restart(job):
     kept = job.workspace / "keep.txt"
     kept.write_text("用户文件")
     destination = job.home.parent / "restart-new-workspace"
-    with job.log.open("w") as log:
-        child = subprocess.Popen(
-            [str(job.java), "--enable-native-access=ALL-UNNAMED", f"-Duser.home={job.home}",
-             "-jar", str(job.jar), f"--PLANLOOM_HOME={job.home}"],
-            stdout=log, stderr=subprocess.STDOUT, cwd=job.home, start_new_session=True,
-        )
+    launch_jar = job.home / "app.jar"
+    shutil.copyfile(job.jar, launch_jar)
+    arguments = ["--enable-native-access=ALL-UNNAMED", f"-Duser.home={job.home}",
+                 "-jar", launch_jar.name, f"--PLANLOOM_HOME={job.home}", "@application-literal"]
+    with unmanaged_child(job, arguments) as child:
+        before = health_for(job, lambda pid: pid == child.pid)
+        initial_runtime = job.call("/api/settings/runtime", timeout=5)[0]
+        response = job.response("/api/settings/planning-space/relocation",
+                                {"mode": "NEW", "directory": str(destination),
+                                 "deleteOldDirectory": False}, **job.csrf())
+        if response[0] != 200:
+            raise RuntimeError(f"无法安排测试规划空间：{response[:2]}")
+        pending = [response[0], response[1]["data"]["pendingRelocation"]["mode"], destination.exists()]
+        log_path = job.home / "logs"
+        log_path.touch()
         try:
-            before = health_for(job, lambda pid: pid == child.pid)
-            initial_runtime = job.call("/api/settings/runtime")[0]
-            response = job.response("/api/settings/planning-space/relocation",
-                                    {"mode": "NEW", "directory": str(destination),
-                                     "deleteOldDirectory": False}, **job.csrf())
-            if response[0] != 200:
-                raise RuntimeError(f"无法安排测试规划空间：{response[:2]}")
-            pending = [response[0], response[1]["data"]["pendingRelocation"]["mode"], destination.exists()]
-            log_path = job.home / "logs"
-            log_path.touch()
+            restart_path = "/api/settings/runtime/restart"
+            token = (job.home / "mcp-token").read_text().strip()
+            csrf_rejection = problem(job.response(restart_path, method="POST"))
+            mcp_rejection = problem(job.response(restart_path, method="POST", Authorization=f"Bearer {token}"))
+            refused = problem(job.response(restart_path, method="POST", timeout=5, **job.csrf()))
+            after_refusal = job.call("/api/health")[0]
+        finally:
+            log_path.unlink()
+        saved_jar = launch_jar.rename(launch_jar.with_suffix(".saved.jar"))
+        try:
+            launch_jar.mkdir()
             try:
-                restart_path = "/api/settings/runtime/restart"
-                token = (job.home / "mcp-token").read_text().strip()
-                csrf_rejection = problem(job.response(restart_path, method="POST"))
-                mcp_rejection = problem(job.response(restart_path, method="POST", Authorization=f"Bearer {token}"))
-                refused = problem(job.response(restart_path, method="POST", timeout=5, **job.csrf()))
-                after_refusal = job.call("/api/health")[0]
+                rejected_directory = observe_restart_rejection(job, child.pid)
             finally:
-                log_path.unlink()
-            status, payload, headers = job.response(restart_path, method="POST", timeout=5, **job.csrf())
-            if status != 200:
-                return {"restart": [status, headers.get_content_type(), payload["code"]]}
-            exit_code = child.wait(timeout=45)
-            after = health_for(job, lambda pid: pid != child.pid)
-            runtime = job.call("/api/settings/runtime")[0]
-            workspace = job.call("/api/settings/planning-space")[0]
-            return {
-                "restart": [status, headers.get_content_type(), payload],
-                "before": [before["status"], before["service"], initial_runtime["processKind"]],
-                "after": [after["status"], after["service"], runtime["processKind"]],
-                "replaced": after["pid"] != child.pid,
-                "rejected": [csrf_rejection, mcp_rejection, refused, after_refusal["status"],
-                             after_refusal["pid"] == child.pid],
-                "normalStop": [exit_code, initial_runtime["lastNormalStopAt"] is None,
-                               runtime["lastNormalStopAt"] is not None],
-                "planningSpace": [pending, Path(workspace["location"]["path"]).name,
-                                  workspace.get("pendingRelocation"), kept.read_text()],
-            }
+                launch_jar.rmdir()
+            if rejected_directory[0] == 200:
+                return {"jarDirectory": rejected_directory}
+            launch_jar.write_text("invalid jar")
+            try:
+                rejected_corrupt_jar = observe_restart_rejection(job, child.pid)
+            finally:
+                launch_jar.unlink()
+            if rejected_corrupt_jar[0] == 200:
+                return {"jarDirectory": rejected_directory, "corruptJar": rejected_corrupt_jar}
+        finally:
+            saved_jar.rename(launch_jar)
+        status, payload, headers = job.response(restart_path, method="POST", timeout=5, **job.csrf())
+        if status != 200:
+            return {"restart": [status, headers.get_content_type(), payload["code"]]}
+        exit_code = child.wait(timeout=45)
+        after = health_for(job, lambda pid: pid != child.pid)
+        runtime = job.call("/api/settings/runtime", timeout=5)[0]
+        workspace = job.call("/api/settings/planning-space")[0]
+        return {
+            "restart": [status, headers.get_content_type(), payload],
+            "before": [before["status"], before["service"], initial_runtime["processKind"]],
+            "after": [after["status"], after["service"], runtime["processKind"]],
+            "replaced": after["pid"] != child.pid,
+            "rejected": [csrf_rejection, mcp_rejection, refused, after_refusal["status"],
+                         after_refusal["pid"] == child.pid],
+            "jarDirectory": rejected_directory,
+            "corruptJar": rejected_corrupt_jar,
+            "normalStop": [exit_code, initial_runtime["lastNormalStopAt"] is None,
+                           runtime["lastNormalStopAt"] is not None],
+            "planningSpace": [pending, Path(workspace["location"]["path"]).name,
+                              workspace.get("pendingRelocation"), kept.read_text()],
+        }
+
+def observe_argfile_restart(job):
+    launcher = job.home / "launcher.args"
+    launch_jar = job.home / "@app.jar"
+    shutil.copyfile(job.jar, launch_jar)
+    # 参数文件关闭展开后，启动器应把 @app.jar 当作服务程序路径。
+    launcher.write_text(f'''--enable-native-access=ALL-UNNAMED
+"-Duser.home={job.home}"
+--disable-@files
+''')
+    arguments = ["@" + launcher.name, "-jar", launch_jar.name, f"--PLANLOOM_HOME={job.home}"]
+    with unmanaged_child(job, arguments) as child:
+        health_for(job, lambda pid: pid == child.pid)
+        saved = launcher.rename(launcher.with_suffix(".saved"))
+        try:
+            rejection = observe_restart_rejection(job, child.pid)
+        finally:
+            saved.rename(launcher)
+        if rejection[0] == 200:
+            return {"missingArgfile": rejection}
+        response = job.response("/api/settings/runtime/restart", method="POST", timeout=5, **job.csrf())
+        restart = problem(response)
+        if response[0] != 200:
+            return {"missingArgfile": rejection, "restoredArgfile": restart}
+        exit_code = child.wait(timeout=45)
+        after = health_for(job, lambda pid: pid != child.pid)
+        return {"missingArgfile": rejection, "restoredArgfile": [*restart, exit_code, after["pid"] != child.pid]}
+
+
+@contextmanager
+def unmanaged_child(job, arguments):
+    with job.log.open("w") as log:
+        child = subprocess.Popen([str(job.java), *arguments], stdout=log, stderr=subprocess.STDOUT,
+                                 cwd=job.home, start_new_session=True)
+        try:
+            yield child
         finally:
             # 重启前后进程均属于本次测试单独创建的进程组。
             try:
@@ -310,6 +365,14 @@ def observe_unmanaged_restart(job):
                 if time.monotonic() >= deadline:
                     raise RuntimeError("临时非受管进程没有释放端口")
                 time.sleep(0.05)
+
+
+def observe_restart_rejection(job, pid):
+    response = job.response("/api/settings/runtime/restart", method="POST", timeout=5, **job.csrf())
+    if response[0] == 200:
+        return problem(response)
+    after = job.call("/api/health")[0]
+    return [*problem(response), after["pid"] == pid]
 
 
 def problem(response):
@@ -380,6 +443,7 @@ def observe(java, jar, root):
         for mode in ["normal", "move-copy"]:
             observe_move(job(mode), root, mode, results, timing)
         results["非受管进程重启"] = observe_unmanaged_restart(job("unmanaged restart"))
+        results["非受管参数文件启动"] = observe_argfile_restart(job("argfile restart"))
         results["受管进程重启"] = observe_managed_restart(job("managed-restart"))
         return results, timing
     except BaseException:
