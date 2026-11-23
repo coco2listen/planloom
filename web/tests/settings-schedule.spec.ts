@@ -81,3 +81,94 @@ test('拖选与 Shift 选中的格子可批量编辑，恢复整点采用小时�
   expect(JSON.stringify({ dragSelection, shiftSelection, selectedHours, restored }, null, 2) + '\n')
     .toMatchSnapshot('schedule-grid-multiselect.json');
 });
+
+test('时间输入用键盘修改当前段，与滚轮同步并保存格子分布', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] });
+  await page.goto(service.url + '/schedule');
+  const base = page.getByRole('group', { name: '基础模板', exact: true });
+  await base.getByRole('button', { name: '基础模板 11:00 – 12:00 未安排' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  await editor.getByRole('button', { name: '工作', exact: true }).click();
+  const start = editor.getByRole('textbox', { name: '开始时间' });
+  await start.fill('29:00');
+  await editor.getByRole('button', { name: '完成' }).click();
+  const validation = await editor.getByRole('alert').textContent();
+  const wheel = page.getByRole('dialog', { name: '开始时间滚轮' });
+  await start.click({ position: { x: 13, y: 15 } });
+  await start.pressSequentially('10');
+  await start.press('ArrowRight');
+  await start.pressSequentially('45');
+  await start.press('ArrowUp');
+  const selected = async (name: string) => wheel.getByRole('listbox', { name, exact: true })
+    .getByRole('option', { selected: true }).textContent();
+  const afterArrow = [await start.inputValue(), await selected('小时'), await selected('分钟')];
+  await start.press('ArrowLeft');
+  await start.press('ArrowUp');
+  const afterChangingSegment = await start.inputValue();
+  await start.press('ArrowDown');
+  await start.press('Enter');
+  const afterEnter = { wheelVisible: await wheel.isVisible(), editorVisible: await editor.isVisible() };
+  await start.click();
+  await wheel.waitFor();
+  await start.press('Escape');
+  const afterEscape = { wheelVisible: await wheel.isVisible(), editorVisible: await editor.isVisible() };
+  const end = await editor.getByRole('textbox', { name: '结束时间' }).inputValue();
+  await editor.getByRole('button', { name: '完成' }).click();
+  const cells = await base.getByRole('button', { name: /基础模板 (10:00|10:46|12:00) –/ })
+    .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  await page.getByRole('button', { name: '保存作息', exact: true }).click();
+  await page.getByText('已保存', { exact: true }).waitFor();
+  const { template } = await data('GET', '/schedule');
+  const slots = template.baseSlots.map((slot: { startTime: string; endTime: string }) => [slot.startTime, slot.endTime]);
+  expect(JSON.stringify({ afterArrow, afterChangingSegment, afterEnter, afterEscape, validation, end, cells, slots }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-time-wheel-keyboard.json');
+});
+
+test('拆分时间可滚动、点击和拖动到分钟档，收起滚轮后保存两格', async ({ page, service }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  const work = (await data('GET', '/activity-tags')).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'WORK');
+  await data('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '11:00', endTime: '12:00', activityTagId: work.activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [] });
+  await page.goto(service.url + '/schedule');
+  const base = page.getByRole('group', { name: '基础模板', exact: true });
+  await base.getByRole('button', { name: '基础模板 11:00 – 12:00 工作' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  await editor.getByRole('button', { name: '拆分', exact: true }).click();
+  const split = editor.getByRole('textbox', { name: '拆分时间' });
+  await split.click();
+  const wheel = page.getByRole('dialog', { name: '拆分时间滚轮' });
+  const minutes = wheel.getByRole('listbox', { name: '分钟', exact: true });
+  const waitForInputChange = (previous: string) => page.waitForFunction(value => {
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="拆分时间"]');
+    return input && input.value !== value;
+  }, previous, { timeout: 4000 });
+  const initial = await split.inputValue();
+  await minutes.hover();
+  await page.mouse.wheel(0, 56);
+  await waitForInputChange(initial);
+  const afterScroll = await split.inputValue();
+  await minutes.getByRole('option', { name: '33', exact: true }).click();
+  const afterClick = await split.inputValue();
+  const box = (await minutes.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 56, { steps: 8 });
+  await page.mouse.up();
+  await waitForInputChange(afterClick);
+  const afterDrag = await split.inputValue();
+  const selected = await minutes.getByRole('option', { selected: true }).textContent();
+  await editor.getByText('活动标签', { exact: true }).click();
+  const afterOutsideClick = { wheelVisible: await wheel.isVisible(), editorVisible: await editor.isVisible() };
+  await editor.getByRole('button', { name: '拆分', exact: true }).click();
+  const cells = await base.getByRole('button', { name: /^基础模板 11:/ })
+    .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  await page.getByRole('button', { name: '保存作息', exact: true }).click();
+  await page.getByText('已保存', { exact: true }).waitFor();
+  const { template } = await data('GET', '/schedule');
+  const slots = template.baseSlots.map((slot: { startTime: string; endTime: string }) => [slot.startTime, slot.endTime]);
+  expect(JSON.stringify({ initial, afterScroll, afterClick, afterDrag, selected, afterOutsideClick, cells, slots }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-time-wheel-split.json');
+});
