@@ -95,12 +95,18 @@ export function SettingsPage() {
         (document.getElementById(sectionId(category))?.getBoundingClientRect().top ?? Infinity) <= 32);
       setActive(atBottom ? 'data' : current?.category ?? 'business-day');
     }
+    function releaseAnchor() {
+      anchor.current = undefined;
+    }
+    const interactionEvents = ['pointerdown', 'wheel', 'keydown'];
     const resize = new ResizeObserver(update);
     for (const section of main.children) resize.observe(section);
+    for (const event of interactionEvents) window.addEventListener(event, releaseAnchor, { passive: true, capture: true });
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
     return () => {
       resize.disconnect();
+      for (const event of interactionEvents) window.removeEventListener(event, releaseAnchor, true);
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
