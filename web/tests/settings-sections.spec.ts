@@ -5,18 +5,22 @@ const sections = [
   {
     category: '业务日期', endpoint: '/api/settings/business-day',
     loading: '正在读取业务日期', failure: '无法读取业务日期设置。',
-    loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改日界与时区',
-  },
-  {
-    category: '数据与快照', endpoint: '/api/settings/planning-space',
-    region: '规划空间',
-    loading: '正在读取规划空间', failure: '无法读取规划空间。',
-    loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
+    loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改',
   },
   {
     category: 'AI 集成', endpoint: '/api/integrations',
     loading: '正在读取客户端安装状态', failure: '无法读取客户端安装状态。',
-    loadingBoard: 'AI 集成加载中', failureBoard: 'AI 集成读取失败', ready: '安装全部',
+    loadingBoard: 'AI 集成加载中', failureBoard: 'AI 集成读取失败', ready: '全部安装',
+  },
+  {
+    category: '本地服务', endpoint: '/api/settings/runtime',
+    loading: '正在读取运行配置', failure: '无法读取运行配置。',
+    loadingBoard: '本地服务加载中', failureBoard: '本地服务读取失败', ready: '手动启动',
+  },
+  {
+    category: '数据', endpoint: '/api/settings/planning-space',
+    loading: '正在读取规划空间', failure: '无法读取规划空间。',
+    loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
   },
 ] as const
 
@@ -24,41 +28,42 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 
 test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败保留上次读取结果', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
-  const navigation = page.getByRole('navigation', { name: '设置分类' })
   const observations = []
+  const release = new Map<string, () => void>()
   for (const section of sections) {
-    let rejectRead = () => {}
-    const failure = new Promise<void>(resolve => { rejectRead = resolve })
-    let captured = 0
+    const failure = new Promise<void>(resolve => { release.set(section.endpoint, resolve) })
     await page.route('**' + section.endpoint, async route => {
-      if (++captured > 1) return route.continue()
       await failure
-      await route.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({
-        code: 'INTERNAL_ERROR', detail: '测试读取失败',
-      }) })
+      try {
+        await route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
+          code: 'INTERNAL_ERROR', detail: '测试读取失败',
+        } })
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('Route is already handled')) throw error
+      }
     })
-    if (section === sections[0]) await page.goto(service.url + '/settings')
-    else await navigation.getByRole('link', { name: section.category, exact: true }).click()
-    const categoryPanel = page.getByRole('region', { name: section.category, exact: true })
-    const panel = 'region' in section ? categoryPanel.getByRole('region', { name: section.region, exact: true }) : categoryPanel
-    const ready = panel.getByRole('button', { name: section.ready, exact: true })
-    const retry = panel.getByRole('button', { name: '重试', exact: true })
-    try {
+  }
+  await page.goto(service.url + '/settings')
+  try {
+    for (const section of sections) {
+      const panel = page.getByRole('region', { name: section.category, exact: true })
+      const ready = panel.getByRole('button', { name: section.ready, exact: true })
+      const retry = panel.getByRole('button', { name: '重试', exact: true })
       await panel.getByLabel(section.loading, { exact: true }).waitFor()
       const loading = await capture(section.loadingBoard, panel)
       const controlsWhileLoading = await ready.count()
-      rejectRead()
+      release.get(section.endpoint)!()
       await panel.getByRole('alert').filter({ hasText: section.failure }).waitFor()
       const failed = await capture(section.failureBoard, panel)
+      await page.unroute('**' + section.endpoint)
       const read = page.waitForResponse(response => new URL(response.url()).pathname === section.endpoint)
       await retry.click()
       await ready.waitFor()
       observations.push({ category: section.category, loading, controlsWhileLoading, failed, recovered: (await read).status(),
         retryAfterRecovery: await retry.count() })
-    } finally {
-      rejectRead()
-      await page.unroute('**' + section.endpoint)
     }
+  } finally {
+    for (const done of release.values()) done()
   }
   const actions = page.locator('.topbar-actions')
   const connection = actions.getByRole('button', { name: '已连接，刷新状态', exact: true })
@@ -78,8 +83,8 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   const stale = {
     clients: await ai.getByRole('heading', { level: 3 }).allTextContents(),
     previouslyRead: await ai.getByText('保留上次读取的客户端安装状态。', { exact: true }).count(),
-    availableActions: await ai.getByRole('button', { name: '安装全部', exact: true }).count(),
-    installEnabled: await ai.getByRole('button', { name: '安装全部', exact: true }).evaluateAll(
+    availableActions: await ai.getByRole('button', { name: '全部安装', exact: true }).count(),
+    installEnabled: await ai.getByRole('button', { name: '全部安装', exact: true }).evaluateAll(
       buttons => buttons.some(button => !(button as HTMLButtonElement).disabled)),
   }
   expect(JSON.stringify({ observations, connectionStatus, stale }, null, 2) + '\n').toMatchSnapshot('settings-sections.json')
@@ -94,6 +99,38 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
 })
 
+test('直接打开设置时引导进度读取失败，四块内容仍能读取并可单独重试引导状态', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  await page.route('**/api/welcome', route => route.fulfill({
+    status: 500, contentType: 'application/problem+json', json: { code: 'INTERNAL_ERROR', detail: '无法读取首次引导状态。' },
+  }))
+  await page.goto(service.url + '/settings')
+  const main = page.getByRole('main')
+  await main.getByRole('heading', { name: '设置', exact: true }).waitFor({ timeout: 5000 })
+  const warning = main.getByRole('alert').filter({ hasText: '无法读取首次引导状态。' })
+  await warning.waitFor()
+  const visible = await Promise.all([
+    ['业务日期', '04:00'], ['AI 集成', 'Codex'], ['本地服务', '运行状态'], ['数据', '正常使用'],
+  ].map(async ([section, text]) => {
+    const panel = main.getByRole('region', { name: section, exact: true })
+    await panel.getByText(text, { exact: true }).first().waitFor()
+    return section
+  }))
+  const actions = {
+    mainNavigation: await page.getByRole('navigation', { name: '主导航' }).count(),
+    launchMode: await main.getByRole('button', { name: '手动启动', exact: true }).count(),
+    relocate: await main.getByRole('button', { name: '更换位置', exact: true }).count(),
+  }
+  const failure = await warning.ariaSnapshot()
+  await page.unroute('**/api/welcome')
+  await warning.getByRole('button', { name: '重新读取' }).click()
+  await page.getByRole('navigation', { name: '主导航' }).waitFor()
+  await main.getByRole('button', { name: '更换位置', exact: true }).waitFor()
+  expect(JSON.stringify({ visible, actions, failure,
+    recovered: { warning: await warning.count(), route: new URL(page.url()).pathname },
+  }, null, 2) + '\n').toMatchSnapshot('settings-welcome-read-failure.json')
+})
+
 function horizontalOverflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 }
@@ -102,9 +139,12 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   await page.goto(service.url + '/settings')
   const nav = page.getByRole('navigation', { name: '设置分类' })
-  await nav.waitFor()
-  const aria = await page.getByRole('main').ariaSnapshot({ depth: 1 })
-  const categories = ['业务日期', '本地服务', '数据与快照', 'AI 集成']
+  await page.getByRole('navigation', { name: '主导航' }).waitFor()
+  await Promise.all(sections.map(section => page.getByRole('region', { name: section.category, exact: true })
+    .getByRole('button', { name: section.ready, exact: true }).waitFor()))
+  const aria = await page.getByRole('main').getByRole('region').evaluateAll(items =>
+    items.filter(item => item.parentElement?.classList.contains('settings-sections')).map(item => item.getAttribute('aria-label')))
+  const categories = ['业务日期', 'AI 集成', '本地服务', '数据']
   const keyboard = []
   await nav.getByRole('link', { name: categories[0], exact: true }).focus()
   for (const [index, category] of categories.entries()) {
@@ -117,12 +157,7 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     const panel = page.getByRole('region', { name: category, exact: true })
     await panel.waitFor()
     await page.waitForFunction(name => document.activeElement?.getAttribute('aria-label') === name, category)
-    keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="page"]').textContent() })
-  }
-
-  const integration = page.getByRole('region', { name: 'AI 集成', exact: true })
-  for (const client of ['Codex', 'Claude Code']) {
-    await integration.getByRole('region', { name: client, exact: true }).getByRole('button', { name: '查看详情' }).click()
+    keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="location"]').textContent() })
   }
 
   const scroll = []
@@ -132,27 +167,54 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
     const samples = [await inspectLayout()]
     const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
-    const lastStep = Math.min(maxScroll, 200)
-    for (let distance = 100; distance <= lastStep; distance += 100) {
-      await page.mouse.wheel(0, 100)
-      await page.waitForFunction(y => window.scrollY === y, distance)
+    for (let position = 0; position < maxScroll;) {
+      const step = Math.min(100, maxScroll - position)
+      position += step
+      await page.mouse.wheel(0, step)
+      await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 1, position)
       samples.push(await inspectLayout())
     }
-    scroll.push({ viewport, horizontalOverflow: await horizontalOverflow(page), samples })
+    await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
+    const bottom = await nav.locator('[aria-current="location"]').textContent()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await nav.getByRole('link', { name: '业务日期', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
+    scroll.push({ viewport, maxScroll, horizontalOverflow: await horizontalOverflow(page), samples, bottom })
   }
-  expect(JSON.stringify({ aria, keyboard, scroll }, null, 2) + '\n').toMatchSnapshot('settings-navigation.json')
+  const entries = []
+  for (const [category, label] of [
+    ['business-day', '业务日期'], ['ai', 'AI 集成'], ['local-service', '本地服务'], ['data', '数据'], ['data-snapshot', '数据'],
+  ]) {
+    await page.goto(service.url + '/settings?category=' + category)
+    await Promise.all(sections.map(section => page.getByRole('region', { name: section.category, exact: true })
+      .getByRole('button', { name: section.ready, exact: true }).waitFor()))
+    const target = page.getByRole('region', { name: label, exact: true })
+    const position = await target.evaluate(element => {
+      const { top, bottom } = element.getBoundingClientRect()
+      return { scrolled: window.scrollY > 0, inViewport: top < window.innerHeight && bottom > 0 }
+    })
+    entries.push({ category, selected: await nav.locator('[aria-current="location"]').textContent(), position })
+  }
+  expect(JSON.stringify({ aria, keyboard, scroll, entries }, null, 2) + '\n').toMatchSnapshot('settings-navigation.json')
 
   async function inspectLayout() {
     return nav.evaluate(element => {
       const panel = element.nextElementSibling
       const topbar = document.querySelector('.topbar')
       if (!panel || !topbar) throw new Error('设置页面缺少分类内容或顶栏')
+      const navigation = element.getBoundingClientRect()
+      const content = panel.getBoundingClientRect()
       return {
         pageY: window.scrollY,
-        navigationTop: Math.round(element.getBoundingClientRect().top),
-        categoryTop: Math.round(panel.getBoundingClientRect().top),
+        navigationTop: Math.round(navigation.top),
+        categoryTop: Math.round(content.top),
+        navigationWithinWorkspace: navigation.top >= content.top - 1 && navigation.bottom <= content.bottom + 1,
         topbarTop: Math.round(topbar.getBoundingClientRect().top),
         navigationInternalScroll: element.scrollHeight - element.clientHeight,
+        navigationLeft: Math.round(navigation.left),
+        navigationWidth: Math.round(navigation.width),
+        contentLeft: Math.round(content.left),
+        contentWidth: Math.round(content.width),
+        columnGap: Math.round(content.left - navigation.right),
       }
     })
   }

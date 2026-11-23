@@ -109,8 +109,8 @@ def verify_clock():
     security = csrf(port)
     settings_path = "/api/settings/business-day"
     settings = {"zoneId": "UTC", "boundaryTime": "04:00"}
-    preview = call(port, settings_path + "/preview", settings, **security)
-    updated = call(port, settings_path, {**settings, "previewBasis": preview[1]["data"]["previewBasis"]},
+    base_version = call(port, settings_path)[1]["data"]["version"]
+    updated = call(port, settings_path, {**settings, "baseVersion": base_version},
                    method="PUT", **security, **{"Idempotency-Key": "initial-boundary"})
 
     def business_dates(response):

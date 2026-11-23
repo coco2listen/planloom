@@ -165,7 +165,7 @@
 
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
-| 业务日界与时区（IANA 与显示名、当前业务日起止、生效历史）、修改预览（过渡日、生效日期延后、受影响的计划与作息例外、无法衔接及原因） | 读取、预览、保存 | `getBusinessDaySettings`、`previewBusinessDayChange`、`updateBusinessDaySettings` | — | 已规划（ticket 52） |
+| 业务日界与时区（IANA 与显示名、当前业务日起止、生效历史）、修改预览（过渡日、生效日期延后、受影响的计划与作息例外、无法衔接及原因） | 读取、预览、保存 | `getBusinessDaySettings`、`previewBusinessDayChange`、`updateBusinessDaySettings` | — | 已规划（ticket 52）；现行接口见[设置改版 #05 覆盖](settings-business-day-save.md) |
 | 运行配置：状态（受管、非受管、无法确认）、服务地址、启动与停止时间、最近退出原因、启动配置解析状态、刷新、启动方式切换、无法识别时恢复、切换失败 | 读取与动作 | `getServiceStatus`、`updateLaunchMode`、`restoreLaunchConfig` | — | 已规划（ticket 52） |
 | 「查看日志」 | 查看日志的方式 | — | — | **待定**（ticket 52）：显示路径、读取日志尾部，还是在访达中打开 |
 | HTML 快照：路径、最近成功与失败、手动生成、包含备注开关、云同步与残留警告、重试清理 | 读取与动作 | `getSnapshotStatus`、`generateSnapshot`、`updateSnapshotSettings`、`retrySnapshotCleanup` | — | 已规划（ticket 52） |

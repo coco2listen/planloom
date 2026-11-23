@@ -56,11 +56,6 @@
     410,
     "RESOURCE_DELETED"
   ],
-  "snapshotRevision": [
-    0,
-    1,
-    1
-  ],
   "matrixBefore": {
     "activity": 1,
     "segments": 1,
@@ -105,12 +100,5 @@
   "activities": [
     "后续活动",
     "旧名引用"
-  ],
-  "snapshot": [
-    "CURRENT",
-    [],
-    true,
-    false,
-    true
   ]
 }

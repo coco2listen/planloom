@@ -14,7 +14,7 @@
 | 页面 | UI 元素或交互 | 所需数据或操作 | `operationId` | DTO/VO | 覆盖状态 |
 | --- | --- | --- | --- | --- | --- |
 | 应用布局、`/welcome` | 路由守卫、放行页面返回条 | `completedAt` 为 `null` 表示仍在引导。空白规划空间返回两个 `null`，保留旧版已写入的 `aiSkipped`。 | `getWelcomeProgress` | `WelcomeProgressVO` | 设计已覆盖。路由行为由 [工单 05](../../../welcome-hub/issues/05-route-allowance-and-return-bar.md) 实现。 |
-| `/welcome` | 业务日期 Done 行与「修改」 | 已预填的 `current.zoneId`、`current.boundaryTime` 组成行内值。设置页沿用已有预览与确认。画板的 `Asia/Shanghai · 04:00` 为示例值。 | `getBusinessDaySettings`、`previewBusinessDayChange`、`updateBusinessDaySettings` | `BusinessDaySettingsVO`、`PreviewBusinessDayChangeDTO`、`UpdateBusinessDaySettingsDTO` | 复用现有契约。 |
+| `/welcome` | 业务日期 Done 行与「修改」 | 已预填的 `current.zoneId`、`current.boundaryTime` 组成行内值。设置页的编辑和保存见 [设置改版 #05 覆盖](settings-business-day-save.md)。画板的 `Asia/Shanghai · 04:00` 为示例值。 | `getBusinessDaySettings`、`updateBusinessDaySettings` | `BusinessDaySettingsVO`、`UpdateBusinessDaySettingsDTO` | 复用现有契约。 |
 | `/welcome` | 作息 FocusSlot 与作息 Done 行 | `template` 为空时显示空时间轴和「去设置」。有已保存模板时取 `template.baseSlots.length` 显示时段数。星期覆盖及当日例外不计入。 | `getSchedulePage`、`saveScheduleTemplate` | `SchedulePageVO`、`ScheduleTemplateVO`、`SaveScheduleTemplateDTO` | 复用现有契约。页面与完成操作以同一个已保存模板的存在性判定。 |
 | `/welcome` | AI 集成 Done、Optional、Error 行 | 任一客户端的 MCP 与 Skill 均为 `INSTALLED` 即完成，沿用现有 `hasInstalledPlanningIntegration`。异常来自 `clients[].mcp`、`skills` 的 `CONFLICT`、`PARTIAL`、`WRITTEN_UNTRUSTED`、`UNKNOWN` 或客户端程序的 `PATH_INVALID`、`UNKNOWN`，可用冲突及核验字段显示原因。安装、处理入口均转到设置页。 | `getIntegrationStatus` | `IntegrationStatusVO` | 复用现有契约。单次安装结果留在设置页。 |
 | `/welcome` | 「开始规划」并进入 `/goals` | 必做项完成后提交唯一字段 `aiSkipped = !AI 已完成`。首次请求成功时记录两个持久字段，后续合法请求返回原进度。 | `completeWelcome` | `CompleteWelcomeDTO`、`WelcomeProgressVO` | 设计已覆盖，后续实现验证。 |

@@ -48,4 +48,12 @@ public interface RuntimeSettingsService {
      * @return 重读后的本地服务运行配置
      */
     public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body);
+
+    /**
+     * 准备重启当前进程。
+     *
+     * @return 可在发送成功响应后执行的重启动作
+     * @throws com.planloom.common.exception.BusinessException 无法确认进程归属或准备重启
+     */
+    public Runnable prepareRestart();
 }

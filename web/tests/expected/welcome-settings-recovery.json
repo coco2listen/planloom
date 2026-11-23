@@ -1,0 +1,30 @@
+{
+  "degraded": {
+    "path": "/settings?category=data",
+    "categories": "- navigation \"设置分类\":\n  - link \"业务日期 无法确认\":\n    - /url: \"#settings-business-day\"\n  - link \"AI 集成 无法确认\":\n    - /url: \"#settings-ai\"\n  - link \"本地服务 通过\":\n    - /url: \"#settings-local-service\"\n    - text: 本地服务\n    - img \"通过\"\n  - link \"数据 数据库不可用\":\n    - /url: \"#settings-data\"",
+    "nav": 0,
+    "launchMode": 0,
+    "completeDenied": [
+      503,
+      "SERVICE_UNAVAILABLE"
+    ],
+    "options": {
+      "moveDisabled": true,
+      "newSelected": true,
+      "deleteOld": 0
+    },
+    "write": [
+      200,
+      "NEW",
+      false
+    ]
+  },
+  "recovered": {
+    "path": "/settings?category=data",
+    "updatedPid": true,
+    "nav": 0,
+    "sameSettingsPage": true,
+    "relocation": 0,
+    "retained": "用户文件"
+  }
+}

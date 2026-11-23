@@ -66,8 +66,6 @@ import com.planloom.schedule.model.entity.ScheduleTemplateVersion;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.model.enums.BusinessDayExceptionIssueKind;
-import com.planloom.settings.model.vo.AffectedScheduleExceptionVO;
-import com.planloom.settings.model.vo.BusinessDayExceptionIssueVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -404,11 +402,10 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
-    public ExceptionImpact previewExceptions(LocalDate from, Instant now, Function<LocalDate, Day> resolver) {
+    public List<LocalDate> invalidExceptionDates(LocalDate from, Instant now, Function<LocalDate, Day> resolver) {
         List<ScheduleException> affected = exceptions.selectList(Wrappers.<ScheduleException>query()
             .ge(from != null, "business_date", from == null ? null : from.toString()).orderByAsc("business_date"));
-        ArrayList<AffectedScheduleExceptionVO> output = new ArrayList<>();
-        ArrayList<ExceptionPreviewFacts> facts = new ArrayList<>();
+        List<LocalDate> invalid = new ArrayList<>();
         Map<Long, List<ScheduleExceptionSlot>> byException = slotsByException(affected);
         Map<Long, List<ScheduleExceptionRevision>> revisions = exceptionRevisions(affected);
         LongFunction<ActivityTagRefVO> refs = slotReferences(Stream.empty(), byException.values().stream()
@@ -426,32 +423,17 @@ public class ScheduleServiceImpl implements ScheduleService {
             List<ScheduleExceptionRevision> active = boundaries.stream()
                 .map(start -> activeException(changes, start.toEpochMilli())).filter(Objects::nonNull)
                 .distinct().toList();
-            if (active.isEmpty()) {
-                continue;
-            }
-            List<BusinessDayExceptionIssueVO> issues = new ArrayList<>();
             for (ScheduleExceptionRevision revision : active) {
                 long id = revision.getScheduleExceptionId();
                 List<ScheduleExceptionSlot> entries = entriesForRevision(byException.getOrDefault(id, List.of()),
                     revision);
-                ScheduleSlots.Resolution checked = slots.resolveException(entries, proposed, refs);
-                facts.add(new ExceptionPreviewFacts(id, proposed, revision.getEffectiveAt(),
-                    revisionSlots(entries)));
-                issues.addAll(checked.issues());
+                if (!slots.resolveException(entries, proposed, refs).issues().isEmpty()) {
+                    invalid.add(date);
+                    break;
+                }
             }
-            output.add(new AffectedScheduleExceptionVO(date, issues.stream().distinct().toList(),
-                active.getLast().getScheduleExceptionId().toString(), issues.isEmpty()));
         }
-        return new ExceptionImpact(output, audit.previewBasis("businessDayExceptionImpact", facts));
-    }
-
-    /**
-     * 计算作息例外影响预览基准所用的标识、拟议业务日与原始时段。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    private record ExceptionPreviewFacts(long id, Day day, long effectiveAt, List<ExceptionSlotRevision> slots) {
+        return invalid;
     }
 
     @Override

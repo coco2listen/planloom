@@ -3,7 +3,7 @@ import { prepareWorkspace, test } from './isolated-server';
 
 test('数据库不可用时设置仍能显示原因，连接恢复后读回业务设置，服务停止后显示断连', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
-  await page.goto(service.url + '/settings?category=data-snapshot');
+  await page.goto(service.url + '/settings?category=business-day');
   await page.getByRole('button', { name: '复制规划空间位置' }).waitFor();
   const actions = page.locator('.topbar-actions');
   async function measureOverflow() {
@@ -24,16 +24,40 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
     await degraded.waitFor();
     const { data } = await read.json();
     const health = await service.health();
-    const problem = page.getByRole('alert').filter({ hasText: '规划空间数据库不可用' });
-    await problem.waitFor();
+    await page.waitForURL('**/settings?category=data');
+    const badge = page.getByRole('button', { name: '数据库不可用', exact: true });
+    await badge.click();
+    const problem = page.getByRole('alertdialog', { name: '数据库无法打开' });
+    const reason = (await problem.ariaSnapshot()).replaceAll(service.userHome, '<隔离目录>');
+    await problem.getByRole('button', { name: '关闭' }).click();
+    const businessDay = page.getByRole('region', { name: '业务日期', exact: true }).getByRole('button', { name: '修改', exact: true });
+    const change = page.getByRole('button', { name: '更换位置' });
+    await change.click();
+    const form = page.getByRole('dialog', { name: '更换规划空间位置' });
+    const move = form.getByRole('radio', { name: '搬迁当前数据' });
+    const create = form.getByRole('radio', { name: '在新位置新建空规划空间' });
+    const recovery = { moveDisabled: await move.isDisabled(), newSelected: await create.isChecked(),
+      removeControls: await form.getByRole('checkbox').count() };
+    await form.getByRole('textbox', { name: '新位置' }).fill(service.userHome + '/new-space');
+    await form.getByRole('button', { name: '确认更换' }).click();
+    const prompt = page.getByRole('dialog', { name: '现在重启 Planloom？' });
+    const restartAvailable = await prompt.getByRole('button', { name: '现在重启' }).isEnabled();
+    await prompt.getByRole('button', { name: '稍后' }).click();
+    await change.click();
+    const pending = page.getByRole('dialog', { name: '已安排更换' });
+    await pending.getByRole('button', { name: '取消更换' }).click();
+    await form.getByRole('button', { name: '取消', exact: true }).click();
+    const currentQuery = new URL(page.url()).search;
+    const disabledBusinessWrite = await businessDay.isDisabled();
     await expect.soft(actions).toHaveScreenshot('topbar-connection-degraded.png', { maxDiffPixels: 8 });
     return { status: health.status, keys: Object.keys(health).sort(), http: read.status(), workspace: data.status,
-      pathMatches: data.directory === service.workspace, reason: await problem.ariaSnapshot(),
+      pathMatches: data.directory === service.workspace, reason,
+      currentQuery, disabledBusinessWrite, recovery, restartAvailable, pendingAfterCancel: (await service.readWorkspace()).pendingRelocation ?? null,
       connection: await degraded.ariaSnapshot(), overflow: await measureOverflow() };
   });
   await page.getByRole('button', { name: '已连接，刷新状态' }).waitFor();
   await page.getByRole('link', { name: '业务日期', exact: true }).click();
-  const readAgain = page.getByRole('button', { name: '修改日界与时区' });
+  const readAgain = page.getByRole('region', { name: '业务日期', exact: true }).getByRole('button', { name: '修改', exact: true });
   await readAgain.waitFor();
   const resumed = await readAgain.isEnabled();
   await service.stopProcess();

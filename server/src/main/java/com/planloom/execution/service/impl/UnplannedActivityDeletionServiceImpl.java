@@ -20,8 +20,6 @@ import com.planloom.goal.model.vo.ResidualNoticeVO.ResidualTextMatchVO;
 import com.planloom.goal.service.RouteDeletionResidue;
 import com.planloom.repetition.service.ReviewPassDeletionService;
 import com.planloom.repetition.service.ReviewPassDeletionService.Pass;
-import com.planloom.snapshot.model.enums.SnapshotStaleCause;
-import com.planloom.snapshot.service.SnapshotStateService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -52,7 +50,6 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
     private final RouteDeletionResidue residue;
     private final AuditService audit;
     private final ExecutionService execution;
-    private final SnapshotStateService snapshots;
     private final Clock clock;
 
     @Override
@@ -63,10 +60,10 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public boolean delete(long id, long baseVersion, String previewBasis, String key) {
+    public void delete(long id, long baseVersion, String previewBasis, String key) {
         List<Object> request = List.of(baseVersion, previewBasis);
         if (audit.replay(key, OPERATION, false, request, id, saved -> null) != null) {
-            return false;
+            return;
         }
         UnplannedActivity activity = load(id);
         if (activity.getVersion() != baseVersion) {
@@ -99,9 +96,7 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         }
         activities.deleteById(id);
         audit.recordDeletion(operation, RESOURCE, id, null, now);
-        snapshots.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
         audit.record(key, OPERATION, false, request, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
-        return true;
     }
 
     private Impact inspect(UnplannedActivity activity) {

@@ -18,9 +18,10 @@ type SettingsReadStateProps = {
   lastRowHeight?: number;
   failure: ReactNode;
   stale?: string;
+  onRetry?: () => void;
 };
 
-export function SettingsReadState({ read, label, rows, lastRowHeight, failure, stale }: SettingsReadStateProps) {
+export function SettingsReadState({ read, label, rows, lastRowHeight, failure, stale, onRetry }: SettingsReadStateProps) {
   const disconnected = useServiceUnavailable();
   if (disconnected) return <ConnectionReadStatus time={read.dataUpdatedAt} />;
   if (read.isPending) {
@@ -37,7 +38,7 @@ export function SettingsReadState({ read, label, rows, lastRowHeight, failure, s
     <div className="settings-recovery">
       <div>{failure}{read.data !== undefined && stale && <p>{stale}</p>}</div>
       <button type="button" className="settings-retry" disabled={read.isFetching}
-        onClick={() => void read.refetch()}>重试</button>
+        onClick={onRetry ?? (() => void read.refetch())}>重试</button>
     </div>
   </div>;
 }

@@ -1,12 +1,7 @@
-import { execFileSync } from 'node:child_process'
-import { readFile, readdir } from 'node:fs/promises'
-import { setTimeout as delay } from 'node:timers/promises'
-import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test, templateFromLegacy } from './isolated-server'
-import { withPublicationBreakpoint } from './snapshot-publication-breakpoint'
 import { dialogEvidence } from './visual-evidence'
 
 const date = '2026-11-19'
@@ -45,23 +40,12 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
   const forbidden = result(await request('DELETE', deletionPath, undefined, mcp))
   const withoutCsrf = result(await request('DELETE', deletionPath, undefined, { Origin: service.url }))
   const stale = conflict(await request('DELETE', path + '?baseVersion=' + segment.version))
-  await data('POST', '/snapshot/generate', undefined, web, '')
   using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
   const attributions = () => db.prepare('SELECT COUNT(*) AS count FROM execution_segment_goal WHERE execution_segment_id = ?').get(segment.segmentId)
-  const before = await data('GET', '/snapshot')
   const priorAttributions = attributions()
-  const file = join(service.workspace, 'snapshot/planloom-snapshot.html')
-  const priorHtml = await readFile(file, 'utf8')
   const deletion = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
-  const snapshot = await data('GET', '/snapshot')
-  const invalidation = () => db.prepare('SELECT invalidation_seq AS seq FROM snapshot_state').get()!.seq
-  const seq = invalidation()
-  const removed = (await readFile(file, 'utf8')).includes('15 分钟')
   await service.setClock('2026-11-19T05:01:00Z')
   const replay = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
-  const after = await data('GET', '/snapshot')
-  const replayEvidence = [seq, invalidation(), snapshot.fileState, after.fileState, removed,
-    (await readFile(file, 'utf8')).includes('15 分钟')]
   const ordinaryReplay = await request('POST', setupPath, createBody, web, 'segment-create')
   const ordinaryWrite = await request('POST', path + '/void', { baseVersion: updated.version })
   const day = await data('GET', '/days/' + date)
@@ -78,9 +62,7 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
     ordinaryReplay: [ordinaryReplay.status, ordinaryReplay.body.code],
     ordinaryWrite: [ordinaryWrite.status, ordinaryWrite.body.code],
     remaining: day.unplannedActivities.map((row: { actualSeconds: number | null; segments: unknown[] }) => [row.actualSeconds ?? null, row.segments.length]),
-    snapshot: [before.fileState, snapshot.fileState, priorHtml.includes('15 分钟'),
-      (await readFile(file, 'utf8')).includes('15 分钟')],
-    replayEvidence, matrix,
+    matrix,
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-execution-segment.json')
 })
 
@@ -129,29 +111,19 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
     [activityPath + '/note', activity.version, activityVoided.version],
   ] as const
   using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
-  const seq = () => db.prepare('SELECT invalidation_seq AS seq FROM snapshot_state').get()!.seq
   const mutations = []
-  const file = join(service.workspace, 'snapshot/planloom-snapshot.html')
-  const deletedSamples = ['40 分钟', '计划原备注', '活动原备注']
   for (const [index, [path, staleVersion, version]] of baseVersions.entries()) {
     const exact = path + '?baseVersion=' + version
     const key = 'delete-' + index
     const stale = await request('DELETE', path + '?baseVersion=' + staleVersion)
     const deleted = await request('DELETE', exact, undefined, web, key)
-    const snapshot = await data('GET', '/snapshot')
-    const appliedSeq = seq()
-    const text = deletedSamples[index]
-    const removed = (await readFile(file, 'utf8')).includes(text)
     await service.setClock(date + 'T04:0' + (index + 1) + ':00Z')
     const replay = await request('DELETE', exact, undefined, web, key)
-    const after = await data('GET', '/snapshot')
-    const replayEvidence = [appliedSeq, seq(), snapshot.fileState, after.fileState, removed,
-      (await readFile(file, 'utf8')).includes(text)]
     const repeatedWithoutKey = await request('DELETE', exact)
     const reused = await request('DELETE', path + '?baseVersion=' + staleVersion, undefined, web, key)
     mutations.push({
       stale: conflict(stale),
-      deleted: result(deleted), replay: result(replay), replayEvidence,
+      deleted: result(deleted), replay: result(replay),
       repeatedWithoutKey: result(repeatedWithoutKey), reused: result(reused),
     })
   }
@@ -169,7 +141,6 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
   const latest = await data('GET', '/days/' + date)
   const execution = latest.items[0].execution
   const surviving = latest.unplannedActivities[0]
-  const html = await readFile(join(service.workspace, 'snapshot/planloom-snapshot.html'), 'utf8')
   const revisions = (type: string, entityId: string) => db.prepare(
     'SELECT field_name FROM field_revision WHERE entity_type = ? AND entity_id = ? ORDER BY field_name',
   ).all(type, entityId).map(row => row.field_name)
@@ -187,7 +158,6 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
   expect(JSON.stringify({
     mutations, updateRemovedFeedback, replayRemovedFeedback, staleNotes,
     latest: [execution.note ?? null, execution.issue, execution.quickFeedback.length, surviving.note ?? null, surviving.name],
-    html: [html.includes('计划原备注'), html.includes('活动原备注'), html.includes('活动保留')],
     revisions: remainingRevisions,
     postDeletionMerge: [freshNotes, [fresh.items[0].execution.note?.text, fresh.items[0].execution.issue,
       fresh.unplannedActivities[0].note?.text, fresh.unplannedActivities[0].name]],
@@ -198,78 +168,6 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
     `).all(),
   }, null, 2) + '\n').toMatchSnapshot('s5-delete-feedback-notes.json')
 })
-})
-
-test.describe('真实删除事务与 HTML 文件替换的次序', () => {
-  test.use({ debugSetup: true })
-
-  for (const mode of ['BEFORE_TRANSACTION', 'AFTER_REPLACE'] as const) {
-    test(mode === 'BEFORE_TRANSACTION' ? '替换前两种失效原因并存，旧 HTML 未发布' : '替换后提交删除，最终 HTML 反映删除',
-      async ({ page, service }) => {
-        const { request, data, web } = await goalTestSession(page, service, date)
-        const tags = (await data('GET', '/activity-tags')).items
-        const activityTagId = tags.find((row: { builtinCode: string }) => row.builtinCode === 'STUDY').activityTagId
-        const start = await data('GET', '/snapshot')
-        if (!start.includeNotes) {
-          await data('PATCH', '/snapshot/settings', { baseVersion: start.version, includeNotes: true })
-        }
-        const secret = '并发清除的备注'
-        const activity = await data('POST', '/days/' + date + '/unplanned-activities', {
-          name: '并发活动保留', activityTagId, note: secret,
-        })
-        const generate = () => request('POST', '/snapshot/generate', undefined, web, '')
-        const remove = () => request('DELETE', '/unplanned-activities/' + activity.unplannedActivityId
-          + '/note?baseVersion=' + activity.version)
-        await generate()
-        const snapshot = await data('GET', '/snapshot')
-        using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
-        const row = () => db.prepare(`
-          SELECT invalidation_seq AS seq, stale_by_deletion AS deletion, stale_by_notes_excluded AS notes,
-            stale_since_at AS since FROM snapshot_state`).get()!
-        const file = join(service.workspace, 'snapshot/planloom-snapshot.html')
-        const observe = async () => {
-          const state = row()
-          const html = await readFile(file, 'utf8')
-          const note = db.prepare('SELECT note FROM unplanned_activity WHERE id = ?').get(activity.unplannedActivityId)
-          const directory = join(service.workspace, 'snapshot')
-          const temporary = (await readdir(directory)).filter(name => /^\.planloom-snapshot-\d+\.html\.tmp$/.test(name))
-          return { ...state, note: note?.note === secret, html: html.includes(secret), owner: html.includes('并发活动保留'),
-            temporary: await Promise.all(temporary.map(async name => (await readFile(join(directory, name), 'utf8')).includes(secret))) }
-        }
-        async function waitForCause(cause: 'deletion' | 'notes') {
-          const deadline = Date.now() + 5000
-          while (!row()[cause] && Date.now() < deadline) await delay(20)
-          if (!row()[cause]) throw new Error('未观察到已提交的失效原因 ' + cause)
-        }
-        const initial = await observe()
-        await service.setClock('2026-11-19T04:01:00Z')
-        const samples = await withPublicationBreakpoint(service.debugPort, mode, async ({ pause, proceed, release }) => {
-          const writing = generate()
-          await pause()
-          if (mode === 'AFTER_REPLACE') {
-            const deleting = remove()
-            const replacement = await observe()
-            await release()
-            return [replacement, [await writing, await deleting].map(value => [value.status, value.body.code])]
-          }
-          const closing = request('PATCH', '/snapshot/settings', { baseVersion: snapshot.version, includeNotes: false })
-          await waitForCause('notes')
-          const closed = await observe()
-          await service.setClock('2026-11-19T04:02:00Z')
-          const deleting = remove()
-          await waitForCause('deletion')
-          const combined = await observe()
-          proceed()
-          await pause()
-          const newTemporaryFile = await observe()
-          await release()
-          return [closed, combined, newTemporaryFile,
-            [await writing, await closing, await deleting].map(value => [value.status, value.body.code])]
-        })
-        expect(JSON.stringify({ initial, samples, final: await observe() }, null, 2) + '\n')
-          .toMatchSnapshot(`s5-delete-snapshot-${mode.toLowerCase()}.json`)
-      })
-  }
 })
 
 async function observeDialog(info: TestInfo, dialog: Locator, board: string, width: number) {
@@ -290,9 +188,9 @@ async function confirmationContent(dialog: Locator) {
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
   test.describe('隔离业务时钟', () => {
     test.use({ initialClock: '2026-11-15T00:00:00Z' })
-  test(`删除确认、实际快照残留和状态未确认 · ${viewport.width}×${viewport.height}`, async ({ page, service }) => {
+  test(`执行时段取消确认与永久删除 · ${viewport.width}×${viewport.height}`, async ({ page, service }) => {
     const businessDate = '2026-11-16'
-    const { data, web, id } = await planForDeletion(page, service, { businessDate, taskName: '刷 MySQL 面试题' })
+    const { data, id } = await planForDeletion(page, service, { businessDate, taskName: '刷 MySQL 面试题' })
     await service.setClock(businessDate + 'T04:10:00Z')
     const item = '/plan-items/' + id
     await data('PATCH', item + '/execution', { baseVersion: 0, note: '随计划删除的备注' })
@@ -300,10 +198,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       baseVersion: 1, timeRange: timeRange('11:58', '12:06', businessDate),
     })
     await data('POST', '/execution-segments/' + segment.segmentId + '/void', { baseVersion: segment.version })
-    const snapshot = await data('GET', '/snapshot')
-    if (!snapshot.includeNotes) await data('PATCH', '/snapshot/settings', { baseVersion: snapshot.version, includeNotes: true })
-    await data('POST', '/snapshot/generate', undefined, web, '')
-    const file = join(service.workspace, 'snapshot/planloom-snapshot.html')
     await page.setViewportSize(viewport)
     await page.goto(service.url + '/day/' + businessDate)
     const segmentMenu = page.locator('summary[aria-label="执行时段操作"]')
@@ -314,44 +208,22 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     const segmentConfirmation = await confirmationContent(confirmation)
     await confirmation.getByRole('button', { name: '取消', exact: true }).click()
     const cancellation = await data('GET', '/days/' + businessDate)
-    expect(JSON.stringify({
+    const layout = {
       segmentsAfterCancel: cancellation.items[0].execution.segments.length,
       confirmation: segmentConfirmation,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    }, null, 2) + '\n').toMatchSnapshot('s5-delete-layout-' + viewport.width + '.json')
-
-    if (!await segmentDelete.isVisible()) await segmentMenu.click()
-    await segmentDelete.click()
-    execFileSync('/usr/bin/chflags', ['uchg', file])
-    try {
-      await confirmation.getByRole('button', { name: '永久删除', exact: true }).click()
-      const residue = page.getByRole('dialog', { name: '已永久删除执行时段 11:58–12:06' })
-      await residue.getByRole('button', { name: '复制快照文件' }).waitFor()
-      await residue.getByRole('button', { name: '知道了' }).click()
-    } finally {
-      execFileSync('/usr/bin/chflags', ['nouchg', file])
     }
-
-    await page.route('**/api/snapshot', route => route.abort('failed'))
-    await page.locator('summary[aria-label="备注操作"]').click()
-    await page.getByRole('region', { name: '备注', exact: true })
-      .getByRole('button', { name: '永久删除', exact: true }).click()
-    const deleteNote = page.getByRole('dialog', { name: '永久删除备注？' })
-    await deleteNote.getByRole('button', { name: '永久删除', exact: true }).click()
-    const pending = page.getByRole('dialog', { name: '已永久删除备注' })
-    await pending.getByText('删除成功，快照清理结果尚未确认：暂时无法读取快照状态。', { exact: true }).waitFor()
+    let deleted: { notice: string | null; remainingSegments: number } | undefined
     if (viewport.width === 1440) {
-      await page.unroute('**/api/snapshot')
-      await pending.getByRole('link', { name: '前往设置' }).click()
-      const heading = page.getByRole('heading', { name: 'HTML 只读快照', exact: true })
-      await heading.waitFor()
-      const url = new URL(page.url())
-      const active = page.getByRole('navigation', { name: '设置分类' }).locator('a[aria-current=page]')
-      expect(JSON.stringify({
-        path: url.pathname, category: url.searchParams.get('category'),
-        selected: await active.innerText(), section: await heading.innerText(),
-      }, null, 2) + '\n').toMatchSnapshot('s5-delete-snapshot-settings-destination.json')
+      if (!await segmentDelete.isVisible()) await segmentMenu.click()
+      await segmentDelete.click()
+      await confirmation.getByRole('button', { name: '永久删除', exact: true }).click()
+      const notice = page.getByRole('status').filter({ hasText: '已永久删除执行时段 11:58–12:06' })
+      await notice.waitFor()
+      const after = await data('GET', '/days/' + businessDate)
+      deleted = { notice: await notice.textContent(), remainingSegments: after.items[0].execution.segments.length }
     }
+    expect(JSON.stringify({ ...layout, deleted }, null, 2) + '\n').toMatchSnapshot('s5-delete-layout-' + viewport.width + '.json')
   })
   })
 }

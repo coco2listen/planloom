@@ -2,7 +2,6 @@ package com.planloom.task.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.DeletionBlockerVO;
 import com.planloom.common.exception.DeletionBlockerVO.Kind;
@@ -17,8 +16,6 @@ import com.planloom.goal.service.GoalAttributionService;
 import com.planloom.goal.service.RouteDeletionResidue;
 import com.planloom.goal.service.RouteDeletionResidue.Matches;
 import com.planloom.pendingchange.service.PendingChangeDeletionService;
-import com.planloom.snapshot.model.enums.SnapshotStaleCause;
-import com.planloom.snapshot.service.SnapshotStateService;
 import com.planloom.task.mapper.TaskDeletionMapper;
 import com.planloom.task.mapper.TaskDeletionMapper.DatedReference;
 import com.planloom.task.mapper.TaskDeletionMapper.Execution;
@@ -66,7 +63,6 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
     private final PendingChangeDeletionService pending;
     private final RouteDeletionResidue residue;
     private final AuditService audit;
-    private final SnapshotStateService snapshots;
     private final Clock clock;
 
     @Override
@@ -77,10 +73,9 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public Replay<Void> delete(long id, PreviewedActionDTO input, String key) {
-        Replay<Void> replay = audit.replay(key, OPERATION, false, input, id, ignored -> null);
-        if (replay != null) {
-            return replay;
+    public void delete(long id, PreviewedActionDTO input, String key) {
+        if (audit.replay(key, OPERATION, false, input, id, ignored -> null) != null) {
+            return;
         }
         Task task = require(id, true);
         if (task.version() != input.baseVersion()) {
@@ -107,8 +102,6 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         tasks.deleteById(id);
         audit.recordTaskDeletion(operation, id, task.parentId(), now);
         audit.record(key, OPERATION, false, input, id, 200, TYPE, id, operation, now);
-        snapshots.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
-        return new Replay<>(200, null, true);
     }
 
     private Impact inspect(Task task) {

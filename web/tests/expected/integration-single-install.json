@@ -1,0 +1,27 @@
+{
+  "request": {
+    "directory": "~/项目 & 对话",
+    "items": [
+      {
+        "client": "CODEX",
+        "kind": "MCP"
+      },
+      {
+        "client": "CODEX",
+        "kind": "SKILL"
+      }
+    ]
+  },
+  "pending": {
+    "codex": "- region \"Codex\":\n  - term:\n    - heading \"Codex\" [level=3]\n  - definition:\n    - text: 未安装\n    - button \"安装中…\" [disabled]\n  - group: 详情",
+    "claudeCanInstall": false,
+    "details": true,
+    "allDisabled": true,
+    "inputDisabled": true
+  },
+  "result": "- region \"Codex\":\n  - term:\n    - heading \"Codex\" [level=3]\n  - definition:\n    - text: 已安装\n    - button \"重新安装 Codex 集成\": 重新安装\n  - group: 详情",
+  "toast": [
+    "已安装 Codex 的 MCP 与 Skill"
+  ],
+  "recorded": "~/项目 & 对话"
+}

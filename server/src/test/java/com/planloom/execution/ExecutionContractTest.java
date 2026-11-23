@@ -220,7 +220,7 @@ class ExecutionContractTest {
     }
 
     @Test
-    void permanentDeletionRollsBackBeforeCommitAndKeepsSuccessWhenSnapshotRefreshFails() throws Exception {
+    void permanentDeletionRollsBackOnIdempotencyWriteFailureAndCanRetry() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
@@ -239,10 +239,6 @@ class ExecutionContractTest {
         String activitySegment = SEGMENT + activityData.path(SEGMENTS).path(0).path("segmentId").asString();
         String feedbackPath = "/api/quick-feedback/" + feedback.body().path("data").path("quickFeedbackId").asString();
         long planVersion = plan.body().path("data").path("execution").path("version").asLong();
-        String generate = "/api/snapshot/generate";
-        send(post(generate), generate, "seed-snapshot", "");
-        Path snapshot = home.resolve("Planloom/snapshot/planloom-snapshot.html");
-        String before = Files.readString(snapshot);
         List<Integer> initial = deletionFacts();
 
         executeOnIsolatedDatabase("""
@@ -256,28 +252,17 @@ class ExecutionContractTest {
             deleteResult(execution + "/note", planVersion, "delete-plan-note"),
             deleteResult(activityNote, 0, "delete-activity-note"));
         List<Integer> rolledBack = deletionFacts();
-        boolean originalFile = before.equals(Files.readString(snapshot));
         executeOnIsolatedDatabase("DROP TRIGGER test_reject_deletion_before_commit");
 
-        executeOnIsolatedDatabase("ALTER TABLE day_boundary_setting RENAME TO unavailable_day_boundary_setting");
-        List<Object> applied;
-        try {
-            applied = deleteResult(activityNote, 0, "delete-activity-note");
-        } finally {
-            executeOnIsolatedDatabase("ALTER TABLE unavailable_day_boundary_setting RENAME TO day_boundary_setting");
-        }
+        List<Object> applied = deleteResult(activityNote, 0, "delete-activity-note");
         List<Object> replay = deleteResult(activityNote, 0, "delete-activity-note");
-        String status = "/api/snapshot";
-        JsonNode snapshotStatus = request(get(status), status).body().path("data");
 
-        Object observation = List.of(failures, initial, rolledBack, originalFile, applied, replay, deletionFacts(),
-            snapshotStatus.path("fileState").asString(), snapshotStatus.path("lastFailure").path("code").asString(),
-            Files.exists(snapshot));
+        Object observation = List.of(failures, initial, rolledBack, applied, replay, deletionFacts());
         assertThat(json.readTree(json.writeValueAsString(observation))).isEqualTo(json.readTree("""
             [
               [[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"]],
-              [1,1,1,1,0,0,0], [1,1,1,1,0,0,0], true,
-              [200,"SUCCESS"], [200,"SUCCESS"], [1,1,1,0,1,1,1], "REMOVED", "DATA_READ_FAILED", false
+              [1,1,1,1,0,0], [1,1,1,1,0,0],
+              [200,"SUCCESS"], [200,"SUCCESS"], [1,1,1,0,1,1]
             ]
             """));
     }
@@ -297,14 +282,13 @@ class ExecutionContractTest {
                        (SELECT COUNT(*) FROM plan_item_execution WHERE note IS NOT NULL),
                        (SELECT COUNT(*) FROM unplanned_activity WHERE note IS NOT NULL),
                        (SELECT COUNT(*) FROM deletion_record),
-                       (SELECT COUNT(*) FROM idempotency_record WHERE idempotency_key LIKE 'delete-%'),
-                       (SELECT invalidation_seq FROM snapshot_state)
+                       (SELECT COUNT(*) FROM idempotency_record WHERE idempotency_key LIKE 'delete-%')
                 """)) {
             if (!row.next()) {
                 throw new IllegalStateException("删除事务没有可观察的数据库状态");
             }
             return List.of(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5),
-                row.getInt(6), row.getInt(7));
+                row.getInt(6));
         }
     }
 
@@ -351,7 +335,7 @@ class ExecutionContractTest {
             after.path("previewBasis").equals(preview.path("previewBasis")));
         assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree(
             """
-                [500,"INTERNAL_ERROR","应保留",[1,1,1,0,0,0],[1,1,1,0,0,0],1,true]
+                [500,"INTERNAL_ERROR","应保留",[1,1,1,0,0],[1,1,1,0,0],1,true]
                 """));
     }
 
@@ -364,14 +348,12 @@ class ExecutionContractTest {
                        (SELECT COUNT(*) FROM execution_segment),
                        (SELECT COUNT(*) FROM review_pass),
                        (SELECT COUNT(*) FROM deletion_record),
-                       (SELECT COUNT(*) FROM operation_record WHERE operation_type = 'DELETE_UNPLANNED_ACTIVITY'),
-                       COALESCE((SELECT invalidation_seq FROM snapshot_state), 0)
+                       (SELECT COUNT(*) FROM operation_record WHERE operation_type = 'DELETE_UNPLANNED_ACTIVITY')
                 """)) {
             if (!state.next()) {
                 throw new IllegalStateException("缺少隔离删除事务观测");
             }
-            return List.of(state.getLong(1), state.getLong(2), state.getLong(3), state.getLong(4), state.getLong(5),
-                state.getLong(6));
+            return List.of(state.getLong(1), state.getLong(2), state.getLong(3), state.getLong(4), state.getLong(5));
         }
     }
 

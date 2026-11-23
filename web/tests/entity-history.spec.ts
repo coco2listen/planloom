@@ -208,9 +208,8 @@ test('计划配置、执行专用历史和重启不生成对象历史条目', as
   }
   const before = await history()
   const templateSaved = await configureTomorrow(data, tagId)
-  const boundaryBasis = { boundaryTime: '05:00', zoneId: 'Asia/Shanghai' }
-  const preview = await data('POST', '/settings/business-day/preview', boundaryBasis)
-  await data('PUT', '/settings/business-day', { ...boundaryBasis, previewBasis: preview.previewBasis })
+  const { version } = await data('GET', '/settings/business-day')
+  const businessDaySaved = await data('PUT', '/settings/business-day', { boundaryTime: '05:00', zoneId: 'Asia/Shanghai', baseVersion: version })
   const name = '补录任务用时'
   const activity = await data('POST', '/days/' + date + '/unplanned-activities', {
     name, activityTagId: tagId, taskId, timeRange: { start: { local: date + 'T10:00' }, end: { local: date + 'T10:10' } },
@@ -227,7 +226,7 @@ test('计划配置、执行专用历史和重启不生成对象历史条目', as
   const reopened = await service.health()
   const reopenedHistories = await history()
   const observed = {
-    normalWrites: { template: Boolean(templateSaved), boundary: Boolean(preview.previewBasis),
+    normalWrites: { template: Boolean(templateSaved), boundary: Boolean(businessDaySaved.outcome),
       activity: [activity.version, voided.voided, restored.voided, execution[0]?.entries[0]?.title] },
     sameHistory: JSON.stringify(before) === JSON.stringify(after),
     reopened: reopened.status,

@@ -1,11 +1,16 @@
 {
   "move-copy": [
     "UP",
-    "MOVE",
+    [
+      "MOVE",
+      false
+    ],
     "UP",
     "target-move-copy",
+    true,
     false,
     "保留快照",
+    null,
     "ok",
     0
   ],
@@ -17,18 +22,27 @@
   ],
   "normal": [
     "UP",
-    "MOVE",
+    [
+      "MOVE",
+      false
+    ],
     "UP",
     "target-normal",
     false,
-    "保留快照",
+    false,
+    null,
+    null,
     "ok",
     0
   ],
   "升级": [
     "UP",
     "1,2,3,4,5,6",
-    "旧目标"
+    "1,2,3,4,5,6,7,8",
+    "旧目标",
+    0,
+    "升级前的 HTML 快照",
+    false
   ],
   "升级中断": [
     false,
@@ -37,12 +51,117 @@
   ],
   "升级恢复": [
     "UP",
-    "1,2,3,4,5,6",
+    "1,2,3,4,5,6,7,8",
     "旧目标",
     0
   ],
+  "受管进程重启": {
+    "after": [
+      "UP",
+      "planloom",
+      "MANAGED"
+    ],
+    "before": [
+      "UP",
+      "planloom",
+      "MANAGED"
+    ],
+    "replaced": true,
+    "restart": [
+      200,
+      "application/json",
+      {
+        "code": "SUCCESS",
+        "data": null,
+        "message": "操作成功"
+      }
+    ]
+  },
   "建库": [
     "UP",
     10
-  ]
+  ],
+  "非受管参数文件启动": {
+    "missingArgfile": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "restoredArgfile": [
+      200,
+      "application/json",
+      "SUCCESS",
+      0,
+      true
+    ]
+  },
+  "非受管进程重启": {
+    "after": [
+      "UP",
+      "planloom",
+      "UNMANAGED"
+    ],
+    "before": [
+      "DEGRADED",
+      "planloom",
+      "UNMANAGED"
+    ],
+    "corruptJar": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "jarDirectory": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "normalStop": [
+      0,
+      true,
+      true
+    ],
+    "planningSpace": [
+      [
+        200,
+        "NEW",
+        false
+      ],
+      "restart-new-workspace",
+      null,
+      "用户文件"
+    ],
+    "rejected": [
+      [
+        403,
+        "application/problem+json",
+        "REQUEST_REJECTED"
+      ],
+      [
+        403,
+        "application/problem+json",
+        "CHANNEL_FORBIDDEN"
+      ],
+      [
+        500,
+        "application/problem+json",
+        "SERVICE_RESTART_FAILED"
+      ],
+      "DEGRADED",
+      true
+    ],
+    "replaced": true,
+    "restart": [
+      200,
+      "application/json",
+      {
+        "code": "SUCCESS",
+        "data": null,
+        "message": "操作成功"
+      }
+    ]
+  }
 }

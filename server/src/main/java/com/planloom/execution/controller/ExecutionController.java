@@ -29,7 +29,6 @@ import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.UnplannedActivityDeletionService;
 import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
-import com.planloom.snapshot.service.SnapshotService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -66,7 +65,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExecutionController {
     private final ExecutionService execution;
     private final UnplannedActivityDeletionService activityDeletion;
-    private final SnapshotService snapshots;
     private final PlanItemExecutionWriteService planItemExecution;
 
     /**
@@ -604,7 +602,7 @@ public class ExecutionController {
     }
 
     /**
-     * 复核预览后永久删除计划外活动，提交后刷新快照。
+     * 复核预览后永久删除计划外活动。
      *
      * @param activityId 活动标识
      * @param baseVersion 用户确认时读取的活动版本
@@ -613,21 +611,22 @@ public class ExecutionController {
      * @return 删除或重放成功的响应
      */
     @Operation(summary = "永久删除计划外活动",
-        description = "Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+        description = "Only a voided activity without a valid review pass. Deletes its segments (with attribution), "
+            + "dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes "
+            + "the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). "
+            + "A replay with the same Idempotency-Key returns the original 200.")
     @DeleteMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<Void> deleteUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 512) @RequestParam("previewBasis") String basis,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
-        if (activityDeletion.delete(id(activityId), baseVersion, basis, key)) {
-            snapshots.refreshAfterCommit();
-        }
+        activityDeletion.delete(id(activityId), baseVersion, basis, key);
         return Result.success(null);
     }
 
     /**
-     * 永久删除已结束的执行时段，首次提交成功后刷新 HTML 快照。
+     * 永久删除已结束的执行时段。
      *
      * @param segmentId 执行时段标识
      * @param baseVersion 删除所依据的版本
@@ -637,25 +636,19 @@ public class ExecutionController {
      */
     @Operation(summary = "永久删除执行时段",
         description = "Deletes the segment, its goal attribution rows and field revisions, and writes a content-free "
-            + "deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31). "
-            + "Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before "
-            + "responding, the snapshot is refreshed outside the transaction (old file removed when generation "
-            + "fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to "
-            + "show residue (ticket 52 Q6).")
+            + "deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31).")
     @DeleteMapping("/execution-segments/{segmentId}")
     public Result<Void> deleteExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        if (execution.deleteSegment(id(segmentId), key, baseVersion)) {
-            snapshots.refreshAfterCommit();
-        }
+        execution.deleteSegment(id(segmentId), key, baseVersion);
         return Result.success(null);
     }
 
     /**
-     * 永久删除快捷反馈，首次提交成功后刷新 HTML 快照。
+     * 永久删除快捷反馈。
      *
      * @param quickFeedbackId 目标标识
      * @param baseVersion 删除所依据的版本
@@ -664,24 +657,19 @@ public class ExecutionController {
      * @throws BusinessException 数据不存在、版本冲突或幂等键已用
      */
     @Operation(summary = "永久删除快捷反馈",
-        description = "Content-free deletion record; replay returns the original 200. Marks the HTML snapshot stale "
-            + "(PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is "
-            + "refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never "
-            + "changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+        description = "Content-free deletion record; replay returns the original 200.")
     @DeleteMapping("/quick-feedback/{quickFeedbackId}")
     public Result<Void> deleteQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String quickFeedbackId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        if (execution.deleteQuickFeedback(id(quickFeedbackId), key, baseVersion)) {
-            snapshots.refreshAfterCommit();
-        }
+        execution.deleteQuickFeedback(id(quickFeedbackId), key, baseVersion);
         return Result.success(null);
     }
 
     /**
-     * 永久删除执行备注，首次提交成功后刷新 HTML 快照。
+     * 永久删除执行备注。
      *
      * @param planItemId 目标标识
      * @param baseVersion 删除所依据的版本
@@ -691,24 +679,19 @@ public class ExecutionController {
      */
     @Operation(summary = "永久删除执行备注",
         description = "Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = "
-            + "note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale "
-            + "(PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is "
-            + "refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never "
-            + "changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+            + "note). 404 when there is no note. Replay returns the original 200.")
     @DeleteMapping("/plan-items/{planItemId}/execution/note")
     public Result<Void> deletePlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        if (execution.deletePlanItemNote(id(planItemId), key, baseVersion)) {
-            snapshots.refreshAfterCommit();
-        }
+        execution.deletePlanItemNote(id(planItemId), key, baseVersion);
         return Result.success(null);
     }
 
     /**
-     * 永久删除执行备注，首次提交成功后刷新 HTML 快照。
+     * 永久删除执行备注。
      *
      * @param unplannedActivityId 目标标识
      * @param baseVersion 删除所依据的版本
@@ -718,19 +701,14 @@ public class ExecutionController {
      */
     @Operation(summary = "永久删除执行备注",
         description = "Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = "
-            + "note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale "
-            + "(PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is "
-            + "refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never "
-            + "changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+            + "note). 404 when there is no note. Replay returns the original 200.")
     @DeleteMapping("/unplanned-activities/{unplannedActivityId}/note")
     public Result<Void> deleteUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String unplannedActivityId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        if (execution.deleteActivityNote(id(unplannedActivityId), key, baseVersion)) {
-            snapshots.refreshAfterCommit();
-        }
+        execution.deleteActivityNote(id(unplannedActivityId), key, baseVersion);
         return Result.success(null);
     }
 

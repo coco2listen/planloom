@@ -131,11 +131,11 @@ export class IsolatedInstance {
 
   async configureBusinessDay() {
     const input = { boundaryTime: '04:00', zoneId: 'Asia/Shanghai' }
-    const preview = await this.data<{ applicable: boolean; previewBasis: string }>('/api/settings/business-day/preview', {
-      method: 'POST', body: input,
-    })
-    if (!preview.applicable) throw new Error('隔离业务日期配置无法生效')
-    await this.data('/api/settings/business-day', { method: 'PUT', body: { ...input, previewBasis: preview.previewBasis } })
+    const path = '/api/settings/business-day'
+    const { current, version } = await this.data<{ current: typeof input; version: number }>(path)
+    if (current.boundaryTime !== input.boundaryTime || current.zoneId !== input.zoneId) {
+      await this.data(path, { method: 'PUT', body: { ...input, baseVersion: version } })
+    }
   }
 
   async health() {

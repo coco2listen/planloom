@@ -30,7 +30,6 @@ AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必�
 | `pendingchange` | 待确认变更 |
 | `audit` | 操作记录、字段修订、删除记录、幂等记录及修订历史读取 |
 | `stats` | 统计 |
-| `snapshot` | HTML 快照 |
 | `settings` | 日界、业务时区、启动方式 |
 | `integration` | AI 集成（MCP 与 Skill 安装） |
 
@@ -129,8 +128,7 @@ server/
    4. 实际 Spring Bean 依赖图必须无环，不能只看接口声明或包依赖；禁止用 `@Lazy`、`allow-circular-references`、从 `ApplicationContext` 动态取 Bean 等方式掩盖循环依赖。
    5. 不新增业务编排模块、通用工作流框架或事件总线；只在确有职责划分与依赖问题时拆分，不为每个 Service 机械增加接口层或执行器。
    6. 实现切片必须用真实 Spring 容器启动测试与跨模块事务回滚测试验证，重点覆盖目标永久删除、待确认变更确认、任务完成自动开启复习序列、撤销任务完成与 execution 的组合完成。
-   7. HTML 快照（[契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第一轮 Q6、第二轮 Q20）：snapshot 模块把「标记失效」与「生成」拆成两个 Bean。标记失效的 Bean 只写 `snapshot_state`，不依赖其他业务模块，由永久删除、关闭备注等写入在同一业务事务中调用；生成的 Bean 经各模块的读取 Service 取内容。提交后、返回响应前的刷新由调用方的 Controller 在 Service 返回后调用生成入口，业务 Service 不反向依赖生成 Bean，Bean 依赖图保持无环；不用异步事件或事件总线。服务启动时由生成入口处理遗留的失效状态与受控临时文件。Controller 只在业务事务提交后调用统一的刷新入口，不实现快照业务逻辑；自动、手动与启动恢复都经同一个生成流程与并发控制，刷新失败不改变已提交的业务结果。触发清单只维护在 `schema.md` `snapshot_state` 一处。
-   8. 初始化、启动方式与 AI 集成的外部操作（文件、launchctl、安装器子进程）不在数据库事务中执行，都设超时；复用 JDK 进程与文件 API、Spring 与 Flyway 的现有能力，不新增任务调度、工作流或备份框架。唯一例外：快照发布在一个短的 SQLite 写事务内做同目录原子重命名，事务内不生成 HTML、不调用外部进程（ticket 52 第三轮）。
+   7. 初始化、启动方式与 AI 集成的外部操作（文件、launchctl、安装器子进程）不在数据库事务中执行，都设超时；复用 JDK 进程与文件 API、Spring 与 Flyway 的现有能力，不新增任务调度、工作流或备份框架。
 14. **业务当前时刻**（[ADR 0013](../adr/0013-test-business-clock.md)）：业务代码只经注入的 `java.time.Clock` bean 取当前时刻，每次请求取一次并复用；`MetaObjectHandler` 填充与依赖当前时间的后台任务同样从它采样，不直接调用 `Instant.now()`、`LocalDateTime.now()` 或依赖数据库时间默认值。测试时钟（`PLANLOOM_HOME` 下的 `test-clock.json`）只在测试 profile 中生效，不新增 HTTP 端点或通用时间框架。
 
 ## 4. 前端（`web/`）

@@ -10,8 +10,6 @@ import { healthQueryKey, serviceUnavailable } from '../lib/http';
 import { Brand } from '../components/common/Brand';
 import { useWelcomeProgress } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
-import { WelcomeDestinationLayout } from '../features/setup/components/WelcomeDestinationLayout';
-import { welcomeDestinations } from '../features/setup/types/setup';
 import { validateSettingsSearch } from '../routes/settings';
 
 const connectionStates = {
@@ -24,20 +22,19 @@ export function MainLayout() {
   const { pathname, search } = useLocation();
   const router = useRouter();
   // 导航时先更新 location，再更新路由匹配；从同一份 location 判断路径与分类。
-  const settingsCategory = pathname === '/settings' ? validateSettingsSearch(search).category : undefined;
+  const inSettings = pathname === '/settings';
+  const settingsCategory = inSettings ? validateSettingsSearch(search).category : undefined;
   const health = useGetHealth(3000);
   const unavailable = serviceUnavailable(health.error);
   const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
   const interrupted = useRef(false);
+  const previousPid = useRef<number | undefined>(undefined);
   const service = health.data?.data.data;
   const ready = service?.status === 'UP' && !health.isError;
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
   const inSchedule = pathname === '/schedule';
   const admitted = Boolean(welcome.data?.completedAt);
-  const welcomeDestination = Object.values(welcomeDestinations).find(({ destination }) =>
-    destination.to === pathname && (destination.to !== '/settings' || destination.search.category === settingsCategory),
-  );
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
@@ -73,38 +70,36 @@ export function MainLayout() {
 
 
   useEffect(() => {
+    const changedProcess = previousPid.current !== undefined && previousPid.current !== service?.pid;
+    if (service) previousPid.current = service.pid;
     if (unavailable || abnormal) {
       interrupted.current = true;
-    } else if (ready && interrupted.current) {
+    } else if (ready && (interrupted.current || changedProcess)) {
       interrupted.current = false;
       void queryClient.refetchQueries({ type: 'active', predicate: query => query.queryKey[0] !== healthQueryKey[0] },
         { cancelRefetch: false });
     }
-  }, [unavailable, abnormal, ready]);
+  }, [unavailable, abnormal, ready, service]);
 
   // 重定向只随目标和当前路径触发一次；跳转期间的重新渲染不能再次发起导航，否则会互相取消形成死循环。
   const redirectTo = !service || (ready && !welcome.data) ? undefined
-    : ready && !admitted && !inWelcome && !welcomeDestination ? '/welcome'
+    : ready && !admitted && !inWelcome && !inSettings && !inSchedule ? '/welcome'
     : inWelcome ? (ready ? undefined : '/settings')
-    : service.status === 'DEGRADED' && pathname !== '/settings' && !inSchedule ? '/settings'
+    : service.status === 'DEGRADED' && !inSettings && !inSchedule ? '/settings'
     : undefined;
   useEffect(() => {
     if (redirectTo === '/welcome') void router.navigate({ to: '/welcome', search: {}, replace: true });
-    if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data-snapshot' }, replace: true });
+    if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data' }, replace: true });
   }, [redirectTo, pathname, settingsCategory, router]);
 
   if (!service && (!inSchedule || health.isPending)) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
-  if (ready && !welcome.data && !inSchedule) return <main className="page-frame">
+  if (ready && !welcome.data && !inSchedule && !inSettings) return <main className="page-frame">
     {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
   </main>;
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
   if (inWelcome) return <Outlet />;
-  if (ready && !admitted && welcomeDestination && !inSchedule) {
-    return <WelcomeDestinationLayout title={welcomeDestination.title}><Outlet /></WelcomeDestinationLayout>;
-  }
-
   const connectionState = unavailable || (inSchedule && abnormal) ? 'unavailable' : abnormal ? 'degraded' : 'connected';
   const { label, Icon } = connectionStates[connectionState];
   function refresh() {
@@ -114,7 +109,7 @@ export function MainLayout() {
 
   return (
     <>
-      <header className="topbar" data-schedule={inSchedule || undefined}>
+      {admitted && <header className="topbar" data-schedule={inSchedule || undefined}>
         <Link className="brand-link" to="/day" aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
           <Link to="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</Link>
@@ -130,7 +125,7 @@ export function MainLayout() {
           </button>
           <Link to="/settings" search={{}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
-      </header>
+      </header>}
       <Outlet />
     </>
   );

@@ -1,6 +1,5 @@
 package com.planloom.task.controller;
 
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
@@ -8,7 +7,6 @@ import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.task.model.vo.TaskDeletionPreviewVO;
 import com.planloom.task.service.TaskDeletionService;
-import com.planloom.snapshot.service.SnapshotService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -35,7 +33,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TaskDeletionController {
     private final TaskDeletionService service;
-    private final SnapshotService snapshots;
 
     /**
      * @param id 任务标识
@@ -57,7 +54,8 @@ public class TaskDeletionController {
      * @return 删除结果
      */
     @Operation(summary = "永久删除任务及其关联数据",
-        description = "Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).")
+        description = "Web only. Deletes attributions, attribution periods, decision links and terminal pending "
+            + "changes targeting the task. A replay returns the original 200.")
     @DeleteMapping("/tasks/{id}")
     public Result<Void> deleteTask(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,
@@ -65,11 +63,7 @@ public class TaskDeletionController {
         @RequestParam("previewBasis") @Pattern(regexp = "pv1:[a-f0-9]{64}") String previewBasis,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key) {
 
-        Replay<Void> outcome = service.delete(parseId(id),
-            new PreviewedActionDTO(baseVersion, previewBasis), key);
-        if (outcome.applied()) {
-            snapshots.refreshAfterCommit();
-        }
+        service.delete(parseId(id), new PreviewedActionDTO(baseVersion, previewBasis), key);
         return Result.success(null);
     }
 

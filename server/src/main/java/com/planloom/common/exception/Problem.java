@@ -4,11 +4,9 @@ import com.planloom.dayplan.model.vo.SchedulingConflictVO;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
-import com.planloom.settings.model.enums.BusinessDayChangeBlockReason;
 import com.planloom.settings.model.enums.LaunchMode;
-import com.planloom.settings.model.vo.BusinessDayConfigVO;
-import com.planloom.snapshot.model.vo.SnapshotGenerationFailureVO;
 import java.net.URI;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.Getter;
@@ -49,9 +47,8 @@ public final class Problem {
     private List<CoverageIssueVO> coverageIssues;
     private String existingScheduleExceptionId;
     private ProblemActivityTagReferences activityTagReferences;
-    private SnapshotGenerationFailureVO snapshotFailure;
-    private BusinessDayConfigVO scheduledBusinessDayConfig;
-    private List<BusinessDayChangeBlockReason> businessDayChangeBlockingReasons;
+    private Long currentVersion;
+    private List<LocalDate> affectedDates;
     private LaunchMode actualLaunchMode;
     private LaunchModeFailure launchModeFailure;
 }

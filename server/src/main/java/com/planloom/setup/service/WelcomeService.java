@@ -19,9 +19,8 @@ public interface WelcomeService {
     /**
      * 保存首次引导的完成记录，已完成时返回原记录。
      *
-     * @param aiSkipped 是否跳过 AI 集成
      * @return 已保存的 AI 集成跳过标记及完成时间
-     * @throws com.planloom.common.exception.BusinessException 首次完成时尚未保存作息基础模板
+     * @throws com.planloom.common.exception.BusinessException 首次完成条件未满足
      */
-    public WelcomeProgressVO complete(boolean aiSkipped);
+    public WelcomeProgressVO complete();
 }

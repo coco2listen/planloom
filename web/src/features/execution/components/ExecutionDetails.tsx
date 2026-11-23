@@ -1,7 +1,7 @@
 import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
 import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
-import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
+import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
 import { useRef, useState, type ReactNode } from 'react';
@@ -223,7 +223,7 @@ type DetailsProps = Owner & {
   future?: boolean;
   saved?: boolean;
   taskTitle?: ReactNode;
-  reportActivityDeletion?: (title: string) => Promise<void>;
+  reportActivityDeletion?: (title: string) => void;
   planActions?: { editTime: () => void; remove: () => void };
 };
 
@@ -240,7 +240,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
   const [completion, setCompletion] = useState<TaskCompletionAction>();
-  const { report: reportDeletion, resultDialog } = usePermanentDeletionResult();
+  const { toast, showToast, dismissToast } = useDesignToast();
   const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
   const canAddSegment = actions.includes('ADD_SEGMENT');
@@ -256,6 +256,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结' : deleteBlock?.reason;
   const task = item?.task ?? activity?.task;
   const activityTag = item?.activityTag ?? activity!.activityTag;
+
+  function reportDeletion(message: string) {
+    showToast({ kind: 'success', message });
+  }
 
   function editNote(text: string) {
     let baseVersion = version;
@@ -423,7 +427,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <p className="muted">删除该时段及其修改记录与目标归属，只保留不含被删内容的操作记录。
           {segment.voided ? '该时段已作废，实际耗时不变。' : '实际耗时与统计将重新计算。'}</p></>,
       submit: (_, key) => api.deleteExecutionSegment(segment.segmentId, segment.version, idempotencyHeaders(key)),
-      afterSave: () => { void reportDeletion('已永久删除执行时段 ' + range); },
+      afterSave: () => { reportDeletion('已永久删除执行时段 ' + range); },
     });
   }
 
@@ -437,7 +441,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       submit: (_, key) => item
         ? api.deletePlanItemNote(id, version, idempotencyHeaders(key))
         : api.deleteUnplannedActivityNote(id, version, idempotencyHeaders(key)),
-      afterSave: () => { void reportDeletion('已永久删除备注'); },
+      afterSave: () => { reportDeletion('已永久删除备注'); },
     });
   }
 
@@ -664,7 +668,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>}
       {canDelete && reportActivityDeletion && <UnplannedActivityDeletion activity={activity} disabled={commandsDisabled} refresh={refresh}
         onDeleted={name => {
-          void reportActivityDeletion('已永久删除计划外活动「' + name + '」');
+          reportActivityDeletion('已永久删除计划外活动「' + name + '」');
           void refresh();
         }} />}
       {activityPassBlocksVoid && <div>
@@ -672,7 +676,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         <p className="day-panel-note">请先撤销达标，再作废活动</p>
       </div>}
     </section>}
-    {resultDialog}
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </section>;
 }
 
@@ -725,7 +729,7 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
-  reportDeletion: (title: string) => Promise<void>;
+  reportDeletion: (title: string) => void;
 }) {
   const feedback = item.execution.quickFeedback;
   const available = item.allowedActions.includes('ADD_QUICK_FEEDBACK');
@@ -752,7 +756,7 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
         <p className="muted">删除这条已作废的反馈及其附加信息，只保留不含被删内容的操作记录。</p>
       </>,
       submit: (_, key) => api.deleteQuickFeedback(row.quickFeedbackId, row.version, idempotencyHeaders(key)),
-      afterSave: () => { void reportDeletion(`已永久删除快捷反馈「${label}」`); },
+      afterSave: () => { reportDeletion(`已永久删除快捷反馈「${label}」`); },
     });
   }
 

@@ -7,7 +7,7 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * 完成首次引导时记录是否跳过 AI 集成。
+ * 兼容旧客户端完成首次引导时提交的 AI 集成跳过字段。
  *
  * @author silas
  * @since 2026-11-22

@@ -104,13 +104,6 @@
         <directory>${project.basedir}/../web/dist</directory>
         <targetPath>static</targetPath>
       </resource>
-      <resource>
-        <directory>${project.basedir}/../docs/design/frontend/tokens</directory>
-        <targetPath>snapshot</targetPath>
-        <includes>
-          <include>theme.css</include>
-        </includes>
-      </resource>
     </resources>
     <plugins>
       <plugin>

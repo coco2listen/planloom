@@ -11,7 +11,7 @@ const dayInterval = z.looseObject({ businessDate: date, durationMinutes: z.int()
 const dayConfig = z.looseObject({ effectiveFromDate: date, zoneId: text, zoneDisplayName: text, boundaryTime: text });
 const businessDaySettings = z.looseObject({
   current: dayConfig, currentBusinessDay: dayInterval, nextBusinessDay: dayInterval,
-  scheduled: dayConfig.nullable(), history: z.array(dayConfig), allowedActions: actions,
+  lastSaved: dayConfig, version, allowedActions: actions,
   blockedActions: z.array(z.looseObject({ action: text, reason: text })),
 });
 

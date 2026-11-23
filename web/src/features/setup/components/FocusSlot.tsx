@@ -16,6 +16,7 @@ export function FocusSlot({ task, pending, start }: { task?: WelcomeTask; pendin
         <Link {...task.destination} className="welcome-primary-action">去设置</Link>
       </Button>
     </div>
+    {task.id === 'settings' && task.value && <p className="welcome-focus-description">{task.value}</p>}
     {task.id === 'schedule' && <div role="img" aria-label="空白的 24 小时时间轴">
       <div className="welcome-day-band" aria-hidden="true" />
       <div className="welcome-day-ticks" aria-hidden="true">

@@ -48,7 +48,6 @@ class Runtime {
   readonly label: string;
   readonly target: string;
   readonly port: number;
-  readonly workspace?: string;
   readonly address: string;
   readonly logs: string;
   readonly manual: string;
@@ -69,7 +68,6 @@ class Runtime {
       throw new Error('Planloom 本地配置的端口无效。');
     }
     this.port = config.port;
-    this.workspace = typeof config.workspace === 'string' && isAbsolute(config.workspace) ? config.workspace : undefined;
     this.address = 'http://127.0.0.1:' + this.port;
     this.logs = this.isolated ? join(this.app, 'logs') : join(this.home, 'Library/Logs/Planloom');
     this.manual = join(this.app, this.label + '.plist');
@@ -196,65 +194,21 @@ class Runtime {
     if (this.#launchctl(['kill', 'SIGTERM', this.target]).status !== 0) {
       throw new Error('停止结果未确认。日志：' + this.logs);
     }
-    return this.#waitFor('stop', current.pid, current.up);
+    return this.#waitFor('stop');
   }
 
-  #snapshotReceipt(pid: number, phase: 'START' | 'STOP') {
-    try {
-      const receipt = JSON.parse(readFileSync(join(this.app, 'runtime-snapshot.json'), 'utf8'));
-      if (receipt?.pid === pid && receipt.phase === phase &&
-        (receipt.result === 'PUBLISHED' || receipt.result === 'FAILED' || receipt.result === 'SKIPPED')) {
-        return receipt.result as 'PUBLISHED' | 'FAILED' | 'SKIPPED';
-      }
-    } catch {
-      // 读回报告时，缺失或无效结果保持未确认。
-    }
-    return undefined;
-  }
-
-  #reportSnapshot() {
-    if (!this.workspace) return;
-    const file = join(this.workspace, 'snapshot/planloom-snapshot.html');
-    let observed: { path?: string; lastSuccessAt?: string; lastFailure?: { at: string; code: string } } | undefined;
-    try {
-      const saved = JSON.parse(readFileSync(join(this.app, 'runtime-snapshot-status.json'), 'utf8'));
-      if (saved?.path === file) observed = saved;
-    } catch {
-      // 旧安装与读取失败只能回退到文件自身的时间。
-    }
-    let generated = observed?.lastSuccessAt;
-    if (!observed) {
-      try {
-        const snapshot = statSync(file, { throwIfNoEntry: false });
-        if (snapshot?.isFile()) generated = snapshot.mtime.toISOString();
-      } catch {
-        // 规划空间不可访问时，独立报告进程状态与未核实的快照时间。
-      }
-    }
-    console.log('快照：' + file + (generated ? '（生成于 ' + generated + '）' : '（生成时间待核实）'));
-    const failure = observed?.lastFailure;
-    console.log('快照最近一次失败：' + (failure ? failure.at + ' ' + failure.code : observed ? '无' : '待核实'));
-  }
-
-  async #waitFor(action: 'start' | 'stop', stoppingPid?: number, wasUp = false) {
+  async #waitFor(action: 'start' | 'stop') {
     const deadline = performance.now() + (action === 'start' ? startTimeout : stopTimeout);
     do {
       const job = this.job();
       const state = await this.inspect(job);
       if (action === 'start' && state.kind === 'RUNNING') {
-        const snapshot = this.#snapshotReceipt(state.pid, 'START');
-        if (snapshot === 'FAILED') console.log('启动后快照生成失败。日志：' + this.logs);
-        if (!state.up || snapshot) return this.report(state, job, 0, false);
+        return this.report(state, job, 0, false);
       }
       if (action === 'start' && (state.kind === 'EXITED' || state.kind === 'CONFLICT' || state.kind === 'UNMANAGED')) {
         return this.report(state, job, 1, false);
       }
       if (action === 'stop' && (state.kind === 'STOPPED' || state.kind === 'EXITED' || state.kind === 'CONFLICT')) {
-        if (wasUp && stoppingPid !== undefined) {
-          const snapshot = this.#snapshotReceipt(stoppingPid, 'STOP');
-          if (snapshot === 'FAILED') console.log('停止前快照生成失败。日志：' + this.logs);
-          if (!snapshot) console.log('停止前快照生成结果未确认。日志：' + this.logs);
-        }
         console.log('Planloom 已停止。');
         return 0;
       }
@@ -295,7 +249,6 @@ class Runtime {
       console.log('启动方式：' + mode);
       console.log('服务地址：' + this.address);
       console.log('日志：' + this.logs);
-      this.#reportSnapshot();
     }
     return code;
   }

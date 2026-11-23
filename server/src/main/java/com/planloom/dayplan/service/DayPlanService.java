@@ -18,7 +18,6 @@ import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 
 /**
  * 提供日计划读取、草稿审核和正式计划版本管理能力。
@@ -37,14 +36,6 @@ public interface DayPlanService {
     public DayPlanVO dayPlan(LocalDate date, boolean mcp);
 
     /**
-     * 按日期升序读取指定日期之后已发布正式计划的所有业务日期。
-     *
-     * @param date 排除该日及之前的日期
-     * @return 已发布的业务日期
-     */
-    public List<LocalDate> publishedDatesAfter(LocalDate date);
-
-    /**
      * 使用复盘的事务时刻读取同一个正式计划版本与执行记录。
      *
      * @param date 所选业务日期
@@ -53,15 +44,6 @@ public interface DayPlanService {
      * @return 用于复盘聚合的正式计划、执行记录和业务日
      */
     public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now);
-
-    /**
-     * 为离线文件读取正式计划与执行事实，包含已发布未来计划。
-     *
-     * @param date 业务日期
-     * @param now 本次快照采样的时刻
-     * @return 正式计划与执行事实
-     */
-    public DayPlanVO readForSnapshot(LocalDate date, Instant now);
 
     /**
      * 读取正式计划当前版本中的计划项及其执行信息。

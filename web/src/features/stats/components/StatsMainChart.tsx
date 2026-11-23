@@ -13,13 +13,13 @@ function bucketLabel(bucket: StatsBucket, zone: string) {
   return `${start.slice(0, 2)}–${end === '00:00' ? '24' : end.slice(0, 2)}`;
 }
 
-export function StatsMainChart({ data, zone }: { data: StatsVO; zone: string }) {
+export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string }) {
   const day = data.period === 'DAY';
   const { measures, peakBucket } = data;
   const empty = !measures.recordedSegmentCount && measures.plannedMinutes == null;
   const buckets = data.buckets.map(bucket => ({
     ...bucket,
-    label: day ? bucketLabel(bucket, zone) : shortStatsDate(bucket.businessDate),
+    label: day && zone ? bucketLabel(bucket, zone) : shortStatsDate(bucket.businessDate),
     expected: bucket.plannedMinutes == null ? null : bucket.plannedMinutes * 60,
     weekend: !day && [0, 6].includes(new Date(bucket.businessDate + 'T12:00:00Z').getUTCDay()),
   }));

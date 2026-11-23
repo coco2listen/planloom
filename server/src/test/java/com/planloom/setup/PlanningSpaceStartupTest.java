@@ -1,6 +1,7 @@
 package com.planloom.setup;
 
 import com.planloom.PlanloomApplication;
+import com.planloom.setup.model.enums.RelocationMode;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
@@ -8,7 +9,9 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -34,6 +37,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -138,7 +142,7 @@ class PlanningSpaceStartupTest {
                 200 UP
                 旧目标
                 0
-                [planloom.db, snapshot]
+                [planloom.db]
                 """.strip());
     }
 
@@ -248,7 +252,7 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
-    void moveCopiesDatabaseAndSnapshotsAndDeletesOldDirectory() throws Exception {
+    void moveCleansMigratedDatabaseAndPreservesUserFiles() throws Exception {
         Path home = home();
         Path old = root.toRealPath().resolve("move-source");
         Path target = Files.createDirectory(root.toRealPath().resolve("move-destination"));
@@ -256,21 +260,30 @@ class PlanningSpaceStartupTest {
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
             execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
+            Files.createDirectory(old.resolve("snapshot"));
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
-            Files.writeString(old.resolve("old-marker"), "应随整个目录清除");
-            observed.add(running.schedule("MOVE", target, false, null));
+            Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
+            Files.writeString(old.resolve("old-marker"), "用户文件");
+            observed.add(running.schedule("MOVE", target, true, null));
             observed.add("重启前: " + Files.exists(old) + " " + workspaceListing(target));
         }
         try (Session restarted = start(home, port)) {
-            observed.add("重启后: " + restarted.status() + " " + Files.exists(old) + " "
-                + Files.readString(target.resolve("snapshot/custom.html")));
+            observed.add("重启后: " + restarted.status() + " " + workspaceListing(old));
+            observed.add("旧文件: " + Files.readString(old.resolve("old-marker")) + " "
+                + Files.readString(old.resolve("snapshot/custom.html")));
+            observed.add("旧链接保留: "
+                + Files.readSymbolicLink(old.resolve("snapshot/symlink")).equals(home.resolve("config.json")));
+            observed.add("新空间包含历史文件目录: " + Files.exists(target.resolve("snapshot")));
             observed.add("引导状态: " + query(target.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
             observed.add("新库: " + query(target.resolve(DATABASE), "PRAGMA integrity_check"));
         }
         assertThat(String.join("\n", observed)).isEqualTo("""
-            200 MOVE move-destination true
+            200 MOVE move-destination false
             重启前: true []
-            重启后: 200 UP false 以前的快照
+            重启后: 200 UP [old-marker, snapshot]
+            旧文件: 用户文件 以前的快照
+            旧链接保留: true
+            新空间包含历史文件目录: false
             引导状态: 42
             新库: ok
             """.strip());
@@ -287,6 +300,7 @@ class PlanningSpaceStartupTest {
             execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
             observed.add(running.schedule("NEW", target, true, "错误路径"));
             observed.add(running.schedule("NEW", target, false, null));
+            observed.add("重复安排: " + running.schedule("NEW", root.toRealPath().resolve("other"), false, null));
             observed.add("取消: " + running.data(running.write(delete(RELOCATION), null))
                 .path("pendingRelocation").isMissingNode());
             observed.add(running.schedule("NEW", target, false, null));
@@ -304,6 +318,7 @@ class PlanningSpaceStartupTest {
         assertThat(String.join("\n", observed)).isEqualTo("""
             422 PLANNING_SPACE_LOCATION_INVALID
             200 NEW new-destination false
+            重复安排: 422 PLANNING_SPACE_LOCATION_INVALID
             取消: true
             200 NEW new-destination false
             200 UP 旧空间保留: true
@@ -314,7 +329,7 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
-    void rejectsNonemptyDestinationAndRollsBackCopyFailure() throws Exception {
+    void rejectsNonemptyDestinationAndRetainsWorkspaceWhenSourceDatabaseIsReplaced() throws Exception {
         Path home = home();
         Path old = root.toRealPath().resolve("rollback-source");
         Path target = Files.createDirectory(root.toRealPath().resolve("rollback-destination"));
@@ -325,20 +340,25 @@ class PlanningSpaceStartupTest {
             observed.add(running.schedule("MOVE", target, false, null) + " " + Files.readString(added));
             Files.delete(added);
             observed.add(running.schedule("MOVE", target, false, null));
-            Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
+            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
         }
+        Path replacement = Files.copy(old.resolve(DATABASE), old.resolve("replacement.db"));
+        Files.move(replacement, old.resolve(DATABASE), StandardCopyOption.REPLACE_EXISTING);
         try (Session restarted = start(home, port)) {
             JsonNode state = restarted.data(restarted.request(get(SPACE)));
             observed.add(restarted.status() + " " + Path.of(state.path("directory").asString()).getFileName());
             observed.add(state.path("relocationFailure").asString() + " " + workspaceListing(target));
-            observed.add("旧文件保留: " + Files.isSymbolicLink(old.resolve("snapshot/symlink")));
+            observed.add("失败目标: " + Path.of(state.path("relocationFailureTargetPath").asString()).getFileName()
+                + " 待处理: " + state.path("pendingRelocation").getNodeType());
+            observed.add("旧库引导状态: " + query(old.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
         }
         assertThat(String.join("\n", observed)).isEqualTo("""
             422 PLANNING_SPACE_LOCATION_INVALID 其他文件
-            200 MOVE rollback-destination true
+            200 MOVE rollback-destination false
             200 UP rollback-source
-            快照目录含无法安全复制的文件 []
-            旧文件保留: true
+            当前规划空间数据库已更换 []
+            失败目标: rollback-destination 待处理: MISSING
+            旧库引导状态: 42
             """.strip());
     }
 
@@ -366,14 +386,96 @@ class PlanningSpaceStartupTest {
             assertThat(before + " → " + restarted.status() + " "
                 + Path.of(state.path("directory").asString()).getFileName()
                 + "\n" + state.path("relocationFailure").asString()
+                + "\n失败目标: " + Path.of(state.path("relocationFailureTargetPath").asString()).getFileName()
                 + "\n" + Files.exists(target)
                 + "\n" + query(old.resolve(DATABASE), "SELECT name FROM goal WHERE id=11")).isEqualTo("""
                     200 UP → 200 UP recover-source
                     搬迁目标已丢失或更换，继续使用原规划空间
+                    失败目标: recover-target
                     false
                     保留原目标
                     """.strip());
         }
+    }
+
+    @Test
+    void preservesReplacedDatabaseOrLegacySourceAfterTargetPublication() throws Exception {
+        List<String> observed = new ArrayList<>();
+        for (boolean legacy : List.of(false, true)) {
+            Path home = home();
+            Path old = Files.createDirectory(home.resolve("source"));
+            Path target = Files.createDirectory(home.resolve("target"));
+            int port = config(home, old);
+            Path oldDatabase = old.resolve(DATABASE);
+            migrate(oldDatabase, null);
+            Path published = Files.copy(oldDatabase, target.resolve(DATABASE));
+            JsonMapper json = JsonMapper.shared();
+            CleanupFixture cleanup = new CleanupFixture(UUID.randomUUID(), old.toString(), fileKey(old), true,
+                fileKey(target), fileKey(published));
+            ObjectNode config = json.valueToTree(new PublishedFixture(port, target.toString(), cleanup));
+            if (!legacy) {
+                ObjectNode pending = (ObjectNode)config.get("cleanup");
+                pending.put("mode", RelocationMode.MOVE.name());
+                pending.put("sourceDatabaseVersion", versionWithoutWal(oldDatabase));
+                Files.move(oldDatabase, home.resolve("previous-database"));
+                Files.writeString(oldDatabase, "用户的新文件");
+            }
+            Files.writeString(old.resolve("keep.txt"), "保留");
+            Files.writeString(home.resolve("config.json"), json.writeValueAsString(config));
+            try (Session restarted = start(home, port)) {
+                JsonNode state = restarted.data(restarted.request(get(SPACE)));
+                observed.add((legacy ? "legacy" : RelocationMode.MOVE.name()) + ": " + restarted.status()
+                    + " " + workspaceListing(old)
+                    + " 残留: " + state.path("residualPath").asString("无").replace(old.toString(), "<原目录>"));
+                if (!legacy) {
+                    observed.add("同名文件: " + Files.readString(oldDatabase));
+                }
+            }
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            MOVE: 200 UP [keep.txt, planloom.db] 残留: <原目录>
+            同名文件: 用户的新文件
+            legacy: 200 UP [keep.txt, planloom.db] 残留: 无
+            """.strip());
+    }
+
+    @Test
+    void preservesDatabaseModifiedAfterTargetPublication() throws Exception {
+        Path home = home();
+        Path old = Files.createDirectory(home.resolve("old"));
+        Path target = Files.createDirectory(home.resolve("published"));
+        int port = config(home, old);
+        Path oldDatabase = old.resolve(DATABASE);
+        migrate(oldDatabase, null);
+        Path published = Files.copy(oldDatabase, target.resolve(DATABASE));
+
+        JsonMapper json = JsonMapper.shared();
+        CleanupFixture cleanup = new CleanupFixture(UUID.randomUUID(), old.toString(), fileKey(old), false,
+            fileKey(target), fileKey(published));
+        ObjectNode config = json.valueToTree(new PublishedFixture(port, target.toString(), cleanup));
+        ObjectNode task = (ObjectNode)config.get("cleanup");
+        task.put("mode", RelocationMode.MOVE.name());
+        Files.setLastModifiedTime(oldDatabase, FileTime.fromMillis(1000));
+        task.put("sourceDatabaseVersion", versionWithoutWal(oldDatabase));
+        Files.writeString(home.resolve("config.json"), json.writeValueAsString(config));
+        execute(oldDatabase, "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '复制后更新', 1, 1)");
+
+        try (Session restarted = start(home, port)) {
+            JsonNode state = restarted.data(restarted.request(get(SPACE)));
+            assertThat(restarted.status() + " " + workspaceListing(old)
+                + "\n残留: " + state.path("residualPath").asString("无").replace(old.toString(), "<原目录>")
+                + "\n旧库: " + query(oldDatabase, "SELECT name FROM goal WHERE id=11")).isEqualTo("""
+                    200 UP [planloom.db]
+                    残留: <原目录>
+                    旧库: 复制后更新
+                    """.strip());
+        }
+    }
+
+    private static String versionWithoutWal(Path path) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class);
+        return attributes.fileKey() + "|" + attributes.creationTime() + "|" + attributes.lastModifiedTime()
+            + "|" + attributes.size() + "\n";
     }
 
     private static String fileKey(Path path) throws IOException {
@@ -387,7 +489,7 @@ class PlanningSpaceStartupTest {
         Path target = root.toRealPath().resolve("delete-destination");
         int port = config(home, old);
         try (Session running = start(home, port)) {
-            running.schedule("MOVE", target, false, null);
+            running.schedule("NEW", target, true, old.toString());
         }
         Path protectedDirectory = Files.createDirectory(old.resolve("protected"));
         Path protectedFile = Files.writeString(protectedDirectory.resolve("keep.txt"), "保留");

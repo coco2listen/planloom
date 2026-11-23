@@ -334,44 +334,40 @@ public interface ExecutionService {
     public ExecutionSegmentVO setSegmentVoided(long id, String key, VersionedActionDTO request, boolean voided);
 
     /**
-     * 永久删除已结束的执行时段，清理归属与修订，并标记快照失效。
+     * 永久删除已结束的执行时段，清理归属与修订。
      *
      * @param id 时段标识
      * @param key 客户端提交的幂等键
      * @param baseVersion 删除所依据的版本
-     * @return 本次请求是否执行了删除
      */
-    public boolean deleteSegment(long id, String key, long baseVersion);
+    public void deleteSegment(long id, String key, long baseVersion);
 
     /**
-     * 永久删除快捷反馈及其修订，并标记快照失效。
+     * 永久删除快捷反馈及其修订。
      *
      * @param id 反馈标识
      * @param key 客户端提交的幂等键
      * @param baseVersion 删除所依据的版本
-     * @return 本次请求是否执行了删除
      */
-    public boolean deleteQuickFeedback(long id, String key, long baseVersion);
+    public void deleteQuickFeedback(long id, String key, long baseVersion);
 
     /**
-     * 永久删除计划项执行备注及其修订，并标记快照失效。
+     * 永久删除计划项执行备注及其修订。
      *
      * @param id 计划项标识
      * @param key 客户端提交的幂等键
      * @param baseVersion 删除所依据的执行层版本
-     * @return 本次请求是否执行了删除
      */
-    public boolean deletePlanItemNote(long id, String key, long baseVersion);
+    public void deletePlanItemNote(long id, String key, long baseVersion);
 
     /**
-     * 永久删除计划外活动执行备注及其修订，并标记快照失效。
+     * 永久删除计划外活动执行备注及其修订。
      *
      * @param id 活动标识
      * @param key 客户端提交的幂等键
      * @param baseVersion 删除所依据的活动版本
-     * @return 本次请求是否执行了删除
      */
-    public boolean deleteActivityNote(long id, String key, long baseVersion);
+    public void deleteActivityNote(long id, String key, long baseVersion);
 
     /**
      * 在外层永久删除事务内，清除指定时段及其归属、修订与历史内容。

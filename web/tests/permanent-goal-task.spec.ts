@@ -187,7 +187,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
     .toMatchSnapshot('permanent-goal-task-blockers.json');
 });
 
-test('目标与任务从详情页预览、确认，并在删除后报告快照结果', async ({ page, service }, info) => {
+test('目标与任务从详情页预览、确认，并在永久删除后报告成功', async ({ page, service }, info) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function create(resource: string, payload: object) {
@@ -233,13 +233,10 @@ test('目标与任务从详情页预览、确认，并在删除后报告快照�
   await taskDialog.getByRole('button', { name: '永久删除' }).waitFor();
   const taskPreview = await taskDialog.ariaSnapshot();
   await capture(taskDialog, 'task-preview');
-  await page.route('**/api/snapshot', route => route.abort());
   await taskDialog.getByRole('button', { name: '永久删除' }).click();
-  const taskResult = page.getByRole('dialog', { name: '已永久删除「待删除任务」' });
+  const taskResult = page.getByRole('status').filter({ hasText: '已永久删除「待删除任务」' });
   await taskResult.waitFor();
-  const taskResultText = await taskResult.ariaSnapshot();
-  await capture(taskResult, 'task-unconfirmed');
-  await taskResult.getByRole('button', { name: '知道了' }).click();
+  const taskResultText = await taskResult.textContent();
   await page.waitForURL('**/tasks');
   expect(JSON.stringify({ goalPreview, goalResultText, taskPreview, taskResultText, taskReturn: new URL(page.url()).pathname, layout },
     null, 2) + '\n').toMatchSnapshot('permanent-goal-task-browser.json');
@@ -290,11 +287,6 @@ test.describe('正式画板', () => {
     await taskDialog.getByRole('button', { name: '永久删除' }).waitFor();
     await compare(taskDialog, 'task-preview', 'task-detail_变体_永久删除预览', 284);
 
-    await page.route('**/api/snapshot', route => route.abort());
-    await taskDialog.getByRole('button', { name: '永久删除' }).click();
-    const outcome = page.getByRole('dialog', { name: '已永久删除「整理电脑文件」' });
-    await outcome.waitFor();
-    await compare(outcome, 'task-unconfirmed', 'task-detail_变体_永久删除结果_快照状态未确认', 232);
     expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('permanent-goal-task-formal.json');
   });
 });

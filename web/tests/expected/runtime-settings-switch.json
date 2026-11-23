@@ -1,16 +1,21 @@
 {
-  "whileVerifying": {
-    "pending": 1,
-    "changeDisabled": true
+  "failure": {
+    "title": "没有写入权限",
+    "correctPath": true,
+    "manualSelected": "true",
+    "loginDisabled": true,
+    "retryDisabled": true
   },
-  "afterReadback": {
-    "modeLabel": 1,
-    "rejected": 1,
-    "changeDisabled": false
-  },
-  "afterCancel": "invalid plist",
-  "recovered": {
-    "modeLabel": 1,
-    "processStillRunning": true
-  }
+  "writes": [
+    {
+      "mode": "LOGIN",
+      "expectedMode": "MANUAL"
+    },
+    {
+      "mode": "LOGIN",
+      "expectedMode": "MANUAL"
+    }
+  ],
+  "realMode": "LOGIN",
+  "processStillRunning": true
 }

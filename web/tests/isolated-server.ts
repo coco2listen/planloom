@@ -1,4 +1,4 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { closeSync, openSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -6,8 +6,6 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { DatabaseSync } from 'node:sqlite'
 import { test as base, type Page } from '@playwright/test'
 import type { HealthVO } from '../src/features/settings/types/health'
@@ -16,8 +14,6 @@ import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
 type Service = {
   url: string
   pid: number
-  debugPort?: number
-  crashProcess: () => Promise<void>
   home: string
   userHome: string
   codexHome: string
@@ -55,13 +51,9 @@ async function stop(child: ChildProcess) {
 export const test = base.extend<{
   service: Service;
   initialClock: string;
-  debugSetup: boolean;
-  faultAtomicSnapshot: boolean;
 }>({
-  faultAtomicSnapshot: [false, { option: true }],
-  debugSetup: [false, { option: true }],
   initialClock: ['2026-11-19T04:00:00Z', { option: true }],
-  service: async ({ request, initialClock, debugSetup, faultAtomicSnapshot }, use, info) => {
+  service: async ({ request, initialClock }, use, info) => {
     const jar = process.env.PLANLOOM_TEST_JAR
     if (!jar || !(await stat(resolve(jar))).isFile()) {
       throw new Error('请将 PLANLOOM_TEST_JAR 指向打包后的服务 JAR')
@@ -88,7 +80,6 @@ export const test = base.extend<{
       await mkdir(claudeHome)
       const log = resolve(output, 'server.log')
       const port = await freePort()
-      const debugPort = debugSetup ? await freePort() : undefined
       const url = 'http://127.0.0.1:' + port
       await writeFile(resolve(home, 'config.json'), JSON.stringify({ port, workspace }))
 
@@ -118,13 +109,8 @@ export const test = base.extend<{
       }
       const health = () => read<HealthVO>('/api/health')
       const children: ChildProcess[] = []
-      const nativeFault = faultAtomicSnapshot ? resolve(directory, 'snapshot-atomic-fault.dylib') : undefined
-      if (nativeFault) {
-        const source = fileURLToPath(new URL('../../server/src/test/runtime/snapshot-atomic-fault.c', import.meta.url))
-        await promisify(execFile)('/usr/bin/clang', ['-dynamiclib', source, '-o', nativeFault])
-      }
 
-      async function launch(appHome: string, debug?: number) {
+      async function launch(appHome: string) {
         const descriptor = openSync(log, 'a', 0o600)
         let child: ChildProcess
         try {
@@ -133,17 +119,12 @@ export const test = base.extend<{
             '--enable-native-access=ALL-UNNAMED',
             '-Duser.home=' + directory,
             '-Duser.timezone=Asia/Shanghai',
-            ...(debug ? ['-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:' + debug] : []),
             '-jar', jarPath,
             '--spring.profiles.active=test',
           ], {
             env: {
               ...process.env,
               HOME: directory, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: claudeHome, PLANLOOM_HOME: appHome,
-              ...(nativeFault ? {
-                DYLD_INSERT_LIBRARIES: nativeFault,
-                PLANLOOM_TEST_ATOMIC_FAILURE_FILE: resolve(home, 'refuse-snapshot-rename'),
-              } : {}),
             },
             stdio: ['ignore', descriptor, descriptor],
           })
@@ -169,19 +150,14 @@ export const test = base.extend<{
       }
 
       try {
-        let child = await launch(home, debugPort)
+        let child = await launch(home)
         await use({
-          url, pid: child.pid!, home, userHome: directory, codexHome, workspace, health, debugPort,
-          crashProcess: async () => {
-            const exited = once(child, 'exit')
-            child.kill('SIGKILL')
-            await exited
-          }, setClock,
+          url, pid: child.pid!, home, userHome: directory, codexHome, workspace, health, setClock,
           stopProcess: () => stop(child),
           restartInitialized: async () => {
             await stop(child)
             clockHome = home
-            child = await launch(home, debugPort)
+            child = await launch(home)
           },
           restartUninitialized: async (instant = initialClock) => {
             await stop(child)

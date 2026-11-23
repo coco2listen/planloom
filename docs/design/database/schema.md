@@ -1,8 +1,8 @@
 # Planloom 数据库结构
 
-本文是 Planloom 业务数据库（`<规划空间>/planloom.db`，SQLite）的正式结构说明，供 API 草案、后端实现切片与 Flyway 迁移使用。决策过程见 [数据库设计](../../../.scratch/planloom-clarify/issues/14-database-design.md) 第一至三轮；完整 DDL 草案见 [schema-draft.sql](../../../.scratch/planloom-clarify/assets/schema-draft.sql)，数据库级验证脚本见 [schema-checks](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh)。本文是权威结构说明；第 6 节的字段、约束、索引与触发器由已验证的 DDL 草案生成，以后任何结构变更须同时修改本文与 DDL，保持一致。
+本文描述 Planloom 业务数据库（`<规划空间>/planloom.db`，SQLite）的结构，供 API 设计、后端实现与 Flyway 迁移使用。结构变更通过 [Flyway 迁移](../../../server/src/main/resources/db/migration/) 落地，并同步本文受影响的表和约束。初始决策见 [数据库设计](../../../.scratch/planloom-clarify/issues/14-database-design.md) 第一至三轮。[DDL 草案](../../../.scratch/planloom-clarify/assets/schema-draft.sql) 和[约束验证脚本](../../../.scratch/planloom-clarify/assets/schema-checks/constraints.sh)保留初始设计和验证记录。
 
-规模：49 张表、78 个索引、33 个触发器、87 个外键约束。DDL 是评审草案，不是迁移文件；Flyway `V1` 由后端第一个切片按本文编写。
+原始 DDL 规模：49 张表、78 个索引、33 个触发器、87 个外键约束。DDL 是评审草案，不是迁移文件；Flyway `V1` 由后端第一个切片按原始设计编写，`V7` 删除 HTML 只读快照的 `snapshot_state` 表。
 
 相关决策：[ADR 0001](../../adr/0001-business-day-boundary.md)（业务日期）、[ADR 0002](../../adr/0002-task-goal-attribution.md)（任务归属与历史投入）、[ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)（运行时与持久化）、[ADR 0011](../../adr/0011-operation-record-and-field-revision.md)（修订历史）。本文只描述结构与正确性约束，不重复这些 ADR 的取舍理由。
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | `audit` | 审计：操作记录、字段修订、删除记录、幂等记录 | `operation_record`、`field_revision`、`deletion_record`、`idempotency_record` |
 | `setup` | 初始化与规划空间 | `planning_space` |
-| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day` |
+| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、周模板、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`week_template_version`、`week_template_slot`、`schedule_exception`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
 | `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
@@ -35,7 +35,6 @@
 | `rule` | 规则与适用范围 | `rule`、`rule_goal` |
 | `decision` | 决策、关联与依赖 | `decision`、`decision_link`、`decision_dependency` |
 | `pendingchange` | 待确认变更 | `pending_change` |
-| `snapshot` | HTML 快照设置与最近结果 | `snapshot_state` |
 
 `stats`、`integration` 两个模块没有自己的表：统计由 Mapper XML 实时聚合（第 4.11 节）；AI 集成的安装状态以客户端实际配置为准，不入库。启动方式同样不入库（以 macOS 实际配置为准）。
 
@@ -435,23 +434,15 @@ erDiagram
     pending_change |o--o{ pending_change : "supersedes_id"
 ```
 
-#### `snapshot`
-
-```mermaid
-erDiagram
-    snapshot_state {
-        INTEGER id PK
-    }
-```
-
 ## 4. 关键机制
 
 ### 4.1 业务日固化与日界、时区变更
 
-- `day_boundary_setting` 保存日界与业务时区的生效历史，不可改写。
+- `day_boundary_setting` 保存日界与业务时区的生效历史。无已固化业务日时可直接替换初始配置。后续变更按日期增加新行，可以删除或替换尚未生效且未被固化业务日引用的配置。
 - `business_day` 只在日期首次被草稿、正式计划、执行时段、计划外活动或复习达标引用时固化，之后区间不可改、不可删。固化行从最早日期起连续：固化日期 D 时先固化 D 与已有区间之间的所有日期；可以向未来、也可以向初始化之前的过去扩展（补录），向过去补建时使用最早已确定的配置，不宣称它等于用户过去实际所在的时区。触发器 `trg_business_day_contiguous` 要求新行与相邻行首尾相接。
 - 区间计算：`start_at(D) = end_at(D−1)`；`end_at(D)` 用 D 适用的配置，以 `ZonedDateTime.of(LocalDateTime, ZoneId)` 解析 D+1 的本地日界时刻（Gap 向后调整，Overlap 取较早偏移）。过渡日与夏令时日可以不是 24 小时。
-- 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。不满足时延后或拒绝，预览展示旧配置、新配置、生效日期、过渡日起止与时长和受影响的作息例外。
+- 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。在写事务中计算和校验。保存被拒时返回阻止原因，作息例外失效时返回涉及日期。
+- `day_boundary_write` 记录成功请求的配置修订号和原结果。可编辑版本由修订号和待生效配置是否已生效共同决定，旧库未写入新版保存记录时修订号从 0 开始。
 - 冻结：正式计划的计划层在 `now >= business_day.end_at` 时冻结，由此派生，不另存状态。
 
 ### 4.2 作息例外与锚定时段
@@ -461,7 +452,7 @@ erDiagram
 - 作息例外不固化业务日；`schedule_exception.business_date` 只做格式校验。
 - 时段按本地日期时刻保存。第一段的 `start_local` 可为 NULL，表示业务日起点；最后一段的 `end_local` 可为 NULL，表示业务日终点；单个时段可首尾都为 NULL，覆盖整个业务日。部分唯一索引保证每份例外最多一个起点锚定、一个终点锚定。夏令时重叠需取较晚偏移时填写 `*_offset_minutes`，锚定端不能带偏移。
 - 解析：读取或校验时，用该业务日的区间（已固化取 `business_day`，未固化按配置历史计算）与时区解析；锚定端取业务日起止，内部时段保留原本地日期时刻。
-- Service 校验（保存时与日界、时区变更预览时）：锚定只出现在首段与末段；全部时段连续、无重叠、无缺口、时长大于零，恰好覆盖业务日区间；显式偏移对该时区有效。任一例外不满足时，预览列出具体例外与原因，拒绝保存，不静默裁剪或丢弃时段。
+- Service 校验在保存作息例外或保存日界、时区设置时执行。锚定只可出现在首段与末段，时段须在业务日区间内、无重叠且时长大于零，显式偏移须对该时区有效。日界或时区保存使例外失效时，返回受影响日期并拒绝保存，保留现有时段。
 - 示例：时段「睡眠［起点, 07:00）、学习［07:00, 23:00）、休闲［23:00, 次日 01:00）、夜间［次日 01:00, 终点）」。日界由 04:00 提前到 02:00 或推后到 06:00、或只改时区，都仍合法；推后到 08:00 时首段时长不大于零，提前到 01:00 时末段时长不大于零，均被拒绝。
 
 ### 4.3 历史目标归属（ADR 0002）
@@ -544,7 +535,6 @@ erDiagram
   - 预览列出匹配到的记录、字段与必要的文本片段，并明确说明：名称子串匹配可能遗漏简称、旧称、代称或间接引用，未发现匹配不代表不存在残留；部分历史记录只读（草稿快照、决策在 Web 只读），删除后其中的文字仍可能显示。
   - 提示只用于告知，不阻断删除；用户确认后照常删除。预览片段只用于展示，不写入数据库。
   - 界面与契约中，该操作称为「删除对象及其关联数据」，避免让用户以为所有提及该对象的文字都会被清除；领域术语仍为「永久删除」。
-- 受管理 HTML 快照按既定规则刷新并处理残留：永久删除在同一事务中把 `snapshot_state` 标记为失效，提交后、请求返回前在事务外重新生成，失败时尝试移除旧快照（`snapshot_state` 状态规则）；快照结果不影响删除的成功响应。快照中包含的备注等自由文本同样可能保留提及。
 - 应用层永久删除不代表 SQLite 文件空闲页、WAL 或外部副本中的历史字节已被物理擦除。
 
 ### 4.9 图结构校验：递归 CTE 与事务约束
@@ -633,7 +623,7 @@ GROUP BY p.business_date;
 | 时间 | 业务日连续且不可改；执行时段与快照开始时刻落在业务日内；时段不重叠；归属区间不重叠 | 业务日期计算、日界与时区变更生效日期；作息时段覆盖完整业务日；作息例外解析；七类排程冲突 |
 | 历史 | 操作记录、删除记录、字段修订、快照、复盘确认、归属更正、日界配置不可改写；发布标记只写一次 | 每次写入同步写 `operation_record` 与 `field_revision`；同字段冲突检测；幂等重放 |
 | 图结构 | 自环 `CHECK` | 递归 CTE 无环与祖先、后代校验（Mapper XML），与写入同一 `IMMEDIATE` 事务 |
-| 删除 | `RESTRICT` 阻断被引用的删除；业务日、快照、历史表不可删 | 永久删除矩阵的阻断检查与关联清理；`field_revision` 清理；自由文本残留的有限匹配与提示；快照刷新 |
+| 删除 | `RESTRICT` 阻断被引用的删除；业务日、快照、历史表不可删 | 永久删除矩阵的阻断检查与关联清理；`field_revision` 清理；自由文本残留的有限匹配与提示 |
 | 派生 | — | 草稿过期、计划冻结、任务是否已开始、可排程、复习可排程、当前轮次与到期日、证明有效性、「达成后有修改」、规则过期 |
 
 ## 6. 表结构
@@ -738,7 +728,7 @@ GROUP BY p.business_date;
 初始化与接入（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q15、Q16）：
 
 - 恢复依据：应用目录的本地配置记录本次初始化的位置；规划空间内的 `planloom-setup.json` 记录名称、业务时区、日界、开始时间与已确认的升级版本（不含令牌或其他秘密）。进度标记可靠写入；恢复时以真实目录、数据库、Flyway 迁移历史与初始化数据为准，不只依赖标记。
-- 「写入初始配置」在一个写事务中提交：本行（含 `setup_completed_at`）、一条 `operation_record`（`START_SETUP` 或 `RESUME_SETUP`，记实际渠道）、首条 `day_boundary_setting`（自当前业务日期起生效）、默认十类 `activity_tag` 及其创建修订、`schedule_setting`（50/10）、`repetition_setting`（1/3/7/14/30）、`snapshot_state`。已存在 `setup_completed_at` 时不重复执行；事务已提交而数据源尚未切换时进程退出，重启后识别为已完成。只有数据源切换且数据库可用后才开放业务 API；初始化不生成快照。
+- 「写入初始配置」在一个写事务中提交：本行（含 `setup_completed_at`）、一条 `operation_record`（`START_SETUP` 或 `RESUME_SETUP`，记实际渠道）、首条 `day_boundary_setting`（自当前业务日期起生效）、默认十类 `activity_tag` 及其创建修订、`schedule_setting`（50/10）、`repetition_setting`（1/3/7/14/30）。已存在 `setup_completed_at` 时不重复执行；事务已提交而数据源尚未切换时进程退出，重启后识别为已完成。只有数据源切换且数据库可用后才开放业务 API。
 - 位置检查不创建任何文件；读取已有数据库时使用经实测不产生 WAL、SHM 文件且能读到已提交 WAL 内容的只读方式。
 - 接入需要升级的已有规划空间：用户确认绑定位置、当前与目标迁移版本；升级前重新检查，期间阻止其他写入；用 `VACUUM INTO` 在规划空间内生成唯一命名的临时备份并做完整性检查，成功后才运行 Flyway（只 `validate` 与 `migrate`，不 `clean`、`repair` 或改写历史）；迁移后做 `integrity_check`、`foreign_key_check` 与结构检查；成功后移除临时备份，移除失败时不把空间标记为可用并报告路径；升级失败时保留恢复文件并报告位置，不覆盖原数据库。这只是迁移保护，不是备份功能。
 - 临时备份移除失败（ticket 52 第三轮）：持久化已完成的升级与校验步骤，状态为 `FAILED`（`REMOVE_BACKUP`、`BACKUP_REMOVAL_FAILED`），不开放业务 API，健康检查、`getSetupState` 与 `resumeSetup` 仍可用；页面提示「数据库已升级成功，临时备份尚未清理」，显示备份路径、失败原因与手动处理方法。重试复用 `resumeSetup`：核实数据库版本、完整性与临时备份状态，只继续未完成的清理；用户已手动移除备份时核实后完成接入；异常退出后可恢复该状态，不重复备份或迁移。不提供忽略残留强制进入的入口；只清理本次升级生成、记录在 `planloom-setup.json` 且文件名可可靠识别的临时备份，不删除用户自建的备份文件。
@@ -757,7 +747,7 @@ GROUP BY p.business_date;
 
 #### `day_boundary_setting`
 
-日界与业务时区的生效历史；不可改写。
+日界与业务时区的生效历史及至多一项待生效配置。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -770,7 +760,18 @@ GROUP BY p.business_date;
 
 表级约束、索引与触发器：
 
-- 触发器 `trg_day_boundary_setting_immutable`：日界配置历史不可改写
+- 首次固化业务日之后，`trg_day_boundary_setting_immutable` 拦截 UPDATE。固化业务日的外键禁止删除其引用的配置。服务在同一写事务中检查配置是否仍待生效，并通过删除和插入替换可改的待生效配置。
+
+#### `day_boundary_write`
+
+业务日期设置的成功结果，按幂等操作记录关联，配置删除后仍能重放。重复提交相同的待生效配置时保留现有版本。
+
+| 列 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `operation_id` | INTEGER | PK；FK → `operation_record(id)` | 本次保存操作 |
+| `revision` | INTEGER | NOT NULL；非负；索引 | 配置写入后递增的修订号 |
+| `outcome` | TEXT | NOT NULL；`IMMEDIATE`、`SCHEDULED`、`CANCELLED` | 原结果 |
+| `effective_from_date` | TEXT | NOT NULL；合法日期 | 保存的生效日期，取消时为被移除配置的生效日期 |
 
 #### `business_day`
 
@@ -1759,64 +1760,6 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 - 索引 `UNIQUE INDEX uq_pending_change_pending ON pending_change (target_type, target_id) WHERE status = 'PENDING'`
 
 
-### `snapshot`：HTML 快照设置与最近结果
-
-#### `snapshot_state`
-
-HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，以及快照失效与残留状态单行（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第一轮 Q5–Q7）。快照文件固定为 `<规划空间>/snapshot/planloom-snapshot.html`。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `id` | INTEGER | 是 |  | PK；`CHECK id = 1` |  |
-| `include_notes` | INTEGER | 是 | `1` | `CHECK include_notes IN (0, 1)` | 快照是否包含备注与反馈 |
-| `last_success_at` | INTEGER |  |  |  | 最近一次新快照成功替换的时刻 |
-| `last_failure_at` | INTEGER |  |  |  | 最近一次生成失败的时刻 |
-| `last_failure_code` | TEXT |  |  | `CHECK last_failure_code IN ('DISK_FULL', 'PERMISSION_DENIED', 'ATOMIC_REPLACE_UNSUPPORTED', 'TIMEOUT', 'IO_ERROR', 'DATA_READ_FAILED')` | 失败原因枚举（取值第二轮确认） |
-| `last_failure_detail` | TEXT |  |  |  | 经过安全处理的系统错误文本，不含业务内容、凭据与堆栈 |
-| `stale_since_at` | INTEGER |  |  |  | 最早一项尚未解除的失效原因出现的时刻；NULL 表示未失效 |
-| `stale_by_deletion` | INTEGER | 是 | `0` | `CHECK stale_by_deletion IN (0, 1)` | 失效原因：永久删除了可能出现在快照中的数据 |
-| `stale_by_notes_excluded` | INTEGER | 是 | `0` | `CHECK stale_by_notes_excluded IN (0, 1)` | 失效原因：关闭了「包含备注与反馈」 |
-| `invalidation_seq` | INTEGER | 是 | `0` | `CHECK invalidation_seq >= 0` | 每次标记失效加 1；生成开始时读取，只有完成时仍等于该值才能解除失效 |
-| `old_file_removed_at` | INTEGER |  |  |  | 失效后生成失败、旧快照已成功移除的时刻（当前没有快照文件） |
-| `residue_at` | INTEGER |  |  |  | 失效后生成与移除都失败的时刻（快照残留） |
-| `version` | INTEGER | 是 | `0` |  |  |
-| `updated_at` | INTEGER | 是 |  |  |  |
-
-表级约束、索引与触发器：
-
-- `CHECK ((last_failure_at IS NULL) = (last_failure_code IS NULL))`
-- `CHECK (last_failure_detail IS NULL OR last_failure_code IS NOT NULL)`
-- `CHECK ((stale_since_at IS NULL) = (stale_by_deletion = 0 AND stale_by_notes_excluded = 0))`
-- `CHECK (old_file_removed_at IS NULL OR stale_since_at IS NOT NULL)`
-- `CHECK (residue_at IS NULL OR stale_since_at IS NOT NULL)`
-- `CHECK (old_file_removed_at IS NULL OR residue_at IS NULL)`
-
-状态规则（Service 保证）：
-
-1. 标记失效与业务写入同一事务：永久删除可能出现在快照中的数据时置 `stale_by_deletion`，关闭「包含备注与反馈」时置 `stale_by_notes_excluded`；已有失效原因时只追加，不覆盖，`stale_since_at` 保留最早时刻；每次标记 `invalidation_seq` 加 1。
-2. 生成在业务事务提交后执行；全部自动与手动入口共用一个串行化的生成流程（第二轮 Q20）：在一致的数据库读快照中取得内容与 `invalidation_seq`，在任何写事务之外生成临时文件。发布在一个短的 `IMMEDIATE` 写事务中完成，以 SQLite 写锁作为与「标记失效」业务事务的互斥，不另设与业务事务交叉持有的锁：读取 `invalidation_seq`，已变化（期间有永久删除、关闭备注等）则放弃并丢弃临时文件、重新读取并生成，不发布旧内容；未变化则在事务内把临时文件原子替换为正式文件（毫秒级重命名，不在写事务中生成 HTML），再以 `WHERE invalidation_seq = :seq` 条件清除失效并写 `last_success_at`，然后提交。替换后、提交前进程退出时失效状态保留，启动时重新处理。串行化生成流程的 JVM 锁只能在进入任何 SQLite 写事务之前获取，避免与业务事务互相等待。手动生成等待正在进行的生成有上限，超时只报告仍在进行，不宣称已停止。
-3. 新快照发布成功：同一事务内写 `last_success_at`，清除全部失效原因、`old_file_removed_at` 与 `residue_at`（条件为 `invalidation_seq` 等于生成时读取的值；不满足时不清除，按第 2 条重新生成）。
-4. 生成失败：写 `last_failure_*`；存在失效原因时尝试移除旧快照，移除成功写 `old_file_removed_at` 并清空 `residue_at`，移除失败写 `residue_at`；不存在失效原因时保留旧快照。
-5. 只依据真实文件操作结果改变状态；进程在生成或移除中途退出时失效原因保留，服务启动时重新处理遗留的失效状态并清理受控的临时文件（临时文件同样可能含敏感内容），不宣称内容安全。文件替换成功而发布事务提交失败时保守保留失效状态，之后重新检查或生成；数据库事务与文件操作不具备跨资源原子性，各中断位置的恢复行为须实测（ticket 52 第三轮）。
-6. 发布事务内的原子文件替换是「外部操作不在数据库事务中执行」（`code-structure.md` 第 13 条第 8 项）的唯一明确例外：事务内只做失效序号复核、同目录重命名与状态更新，不生成 HTML，不调用外部进程。
-
-快照刷新触发清单（07 Q11 到 operation 的唯一对照，各模块不重复定义判断规则；ticket 52 第三轮）：
-
-| 07 Q11 | 触发方式 | 标记失效 |
-|---|---|---|
-| 1 正式计划发布 | `publishDraft` 提交后 | 否 |
-| 2 复盘确认（含补做） | `confirmDayReview` 提交后，业务日期在快照窗口内 | 否 |
-| 3 永久删除可能出现在快照中的数据 | `deleteExecutionSegment`（累计实际耗时）、`deleteUnplannedActivity`、`deleteQuickFeedback`、`deletePlanItemNote`、`deleteUnplannedActivityNote`、`deleteGoal`（计划项的所属目标）、`deleteTask` 提交后；不受窗口限制 | 是，`stale_by_deletion` |
-| 4 用户手动生成 | `generateSnapshot` | 否 |
-| 5 已发布正式计划的计划层修改 | `createPlanItem`、`updatePlanItem`、`deletePlanItem` 提交后，可合并 | 否 |
-| 6 运行中到达业务日界 | 服务内定时 | 否 |
-| 7 服务正常停止前 | 停机钩子 | 否 |
-| 8 服务启动成功后 | 启动后，同时处理遗留失效与临时文件 | 否 |
-| 9 关闭「包含备注与反馈」 | `updateSnapshotSettings` 提交后 | 是，`stale_by_notes_excluded` |
-| 10 日界或业务时区变更实际生效 | 生效日期开始时由服务内定时触发 | 否 |
-
-核对依据：快照内容（07 Q2）只含日期分区、发布与复盘状态、计划项（时段、任务、所属目标、预计时长、执行状态、累计实际耗时、进度自估、备注与反馈）与计划外记录。`deletePhase`、`deleteMilestone` 不改变这些内容或其派生数据（阶段、里程碑不出现在快照中，有任务归属时删除被阻断），不触发；删除作息例外是普通配置删除，作息不在快照中。新增永久删除 operation 时须更新本表。
-
 ## 7. 需求覆盖对照表
 
 核对方法：逐条抽取数据库设计 ticket Comments 引用的上游 Q 编号与本 ticket Question 的必须覆盖项，确认每项都有对应行（Comments 中「与本 ticket Q6.2、Q7.2 一致」指本 ticket 第一轮条目，由「13 Q32」「13 Q34」两行覆盖）。「DB Verified」指 DDL 经 Flyway 加载与 `sqlite3` 场景脚本验证；「Service Unverified」指须由 Service 或 Mapper 实现、尚未实现。出处编号指 [数据库设计](../../../.scratch/planloom-clarify/issues/14-database-design.md) 的 Question 与 Comments 所引 ticket 的条目。
@@ -1871,7 +1814,7 @@ HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，
 | 06 Q1、Q14、Q15：周模板、作息例外、未配置、专注与休息、生效历史 | `week_template_version`、`week_template_slot`、`schedule_exception`、`schedule_setting` | 生效日期唯一；时段格式 | 未配置按日期判定；生效前可改 | DB Verified；Service Unverified |
 | 06 Q17：周模板默认从下一个业务日生效，可选更晚；作息例外只能编辑今天及未来；保留生效历史 | `week_template_version`、`schedule_exception` | `effective_from_date` 唯一 | 生效日期校验；生效后版本不可改；过去例外只读；生效后重判冲突 | DB Verified；Service Unverified |
 | 06 Q3、Q18：时段按本地时刻定义，按业务日切分后连续无重叠无缺口 | 同上 | 本地时刻格式 | 切分与覆盖校验 | Service Unverified |
-| 第三轮 Q24：作息例外锚定与日界、时区变更 | `schedule_exception_slot` | 锚定部分唯一索引；锚定端无偏移；非锚定开始唯一 | 解析、覆盖校验与变更预览 | DB Verified；解析算法示意 Verified；Service Unverified |
+| 第三轮 Q24：作息例外锚定与日界、时区变更 | `schedule_exception_slot` | 锚定部分唯一索引；锚定端无偏移；非锚定开始唯一 | 解析、区间校验与保存时重验 | DB Verified；解析算法示意 Verified；Service Unverified |
 | 06 Q26：活动标签稳定标识、分类不变、已使用只能停用 | `activity_tag` | 改名、删除、分类触发器；外键阻断 | 新增安排不得用停用标签 | DB Verified；Service Unverified |
 | ticket 29 用户决定 4 / ticket 48 Q5：AI 容量快照 | `draft_revision` | `capacity_*` 三态互斥 CHECK；分钟非负；修订不可改 | AI 修订写入事务内计算，不接受 AI 自报；Web 修订沿用来源 AI 修订；剩余派生可为负 | DB Verified；Service Unverified |
 | ticket 48 Q4：处置意愿的版本域 | `disposition`、`plan_item_execution`、`unplanned_activity`、`field_revision` | 无新增约束 | 写入、清除、重设时承载对象版本加 1 并写 `field_revision(field_name = 'disposition')` | Service Unverified |
@@ -1890,7 +1833,6 @@ HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，
 | 06 Q23、Q24、Q27：达标引用承载记录且不悬空；计划外活动复习标记 | `review_pass`、`unplanned_activity` | 承载二选一；复合外键；复习标记与序列、轮次一致 | 撤销达标后才能作废或删除承载记录 | DB Verified；Service Unverified |
 | 06 Q9、Q28：复习完成日期取承载记录的业务日期 | `review_pass` | `completion_business_date` 复合外键 | 补确认不早于到期日、不颠倒顺序 | DB Verified；Service Unverified |
 | 07 Q5：启动方式不入库 | — | 无表 | 以 macOS 实际配置为准 | 不适用 |
-| 07 Q2、Q3：「包含备注与反馈」开关，最近成功与失败 | `snapshot_state` | 单行；失败时间与原因同空 | 生成与残留处理 | DB Verified；Service Unverified |
 | 07 Q14：请求渠道由服务端判定 | `operation_record` | `channel` `CHECK` | 依据令牌或同源校验 | Service Unverified |
 | 13 Q3、Q15–Q17：MyBatis-Plus + SQLite + Flyway；主键、乐观锁、分页、审计填充对齐；不用逻辑删除 | 全部 | 第 1 节约定 | `BaseMapper`；复杂查询用 XML；分页 `DbType.SQLITE` + `mybatis-plus-jsqlparser` | 组合 Verified（探针）；业务 Mapper Unverified |
 | 13 Q23、Q24：entity、Mapper XML、迁移位置；表归属模块与 tag 一致 | 第 2 节 | — | `model/entity/`、`resources/mapper/<模块>/`、`resources/db/migration/` | 模块清单已同步 |
@@ -1920,7 +1862,7 @@ HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，
 
 **Unverified（由实现切片验证）**：
 
-- 全部 Service 与 Mapper 逻辑：业务日固化与生效日期校验、作息例外解析与变更预览、归属区间维护与物化、更正应用、同字段冲突、幂等重放、待确认变更重新校验、永久删除矩阵与 `field_revision` 清理、作废与恢复、统计查询、排程冲突、状态转换。
+- 全部 Service 与 Mapper 逻辑：业务日固化与生效日期校验、作息例外解析与保存时重验、归属区间维护与物化、更正应用、同字段冲突、幂等重放、待确认变更重新校验、永久删除矩阵与 `field_revision` 清理、作废与恢复、统计查询、排程冲突、状态转换。
 - 递归 CTE 经 MyBatis XML 在 Spring `IMMEDIATE` 写事务中执行：校验与写入在同一事务与同一连接、无重复 `BEGIN`、并发写入无法绕过、批量变更成环时整体回滚。
 - 触发器与部分唯一索引违例在业务代码中的错误映射（第一轮只验证了代表性异常形态）。
 - 永久删除前的自由文本残留匹配与预览。

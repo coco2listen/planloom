@@ -1,21 +1,26 @@
 {
-  "aria": "- main:\n  - heading \"设置\" [level=1]\n  - navigation \"设置分类\"\n  - region \"业务日期\"",
+  "aria": [
+    "业务日期",
+    "AI 集成",
+    "本地服务",
+    "数据"
+  ],
   "keyboard": [
     {
       "focusedLink": "业务日期",
       "selected": "业务日期"
     },
     {
+      "focusedLink": "AI 集成",
+      "selected": "AI 集成"
+    },
+    {
       "focusedLink": "本地服务",
       "selected": "本地服务"
     },
     {
-      "focusedLink": "数据与快照",
-      "selected": "数据与快照"
-    },
-    {
-      "focusedLink": "AI 集成",
-      "selected": "AI 集成"
+      "focusedLink": "数据",
+      "selected": "数据"
     }
   ],
   "scroll": [
@@ -24,60 +29,181 @@
         "width": 1440,
         "height": 900
       },
+      "maxScroll": 260,
       "horizontalOverflow": 0,
       "samples": [
         {
           "pageY": 0,
           "navigationTop": 140,
           "categoryTop": 140,
+          "navigationWithinWorkspace": true,
           "topbarTop": 0,
-          "navigationInternalScroll": 0
+          "navigationInternalScroll": 0,
+          "navigationLeft": 160,
+          "navigationWidth": 208,
+          "contentLeft": 408,
+          "contentWidth": 872,
+          "columnGap": 40
         },
         {
           "pageY": 100,
           "navigationTop": 40,
           "categoryTop": 40,
+          "navigationWithinWorkspace": true,
           "topbarTop": -100,
-          "navigationInternalScroll": 0
+          "navigationInternalScroll": 0,
+          "navigationLeft": 160,
+          "navigationWidth": 208,
+          "contentLeft": 408,
+          "contentWidth": 872,
+          "columnGap": 40
         },
         {
           "pageY": 200,
           "navigationTop": 16,
           "categoryTop": -60,
+          "navigationWithinWorkspace": true,
           "topbarTop": -200,
-          "navigationInternalScroll": 0
+          "navigationInternalScroll": 0,
+          "navigationLeft": 160,
+          "navigationWidth": 208,
+          "contentLeft": 408,
+          "contentWidth": 872,
+          "columnGap": 40
+        },
+        {
+          "pageY": 260,
+          "navigationTop": 16,
+          "categoryTop": -120,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -260,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 160,
+          "navigationWidth": 208,
+          "contentLeft": 408,
+          "contentWidth": 872,
+          "columnGap": 40
         }
-      ]
+      ],
+      "bottom": "数据"
     },
     {
       "viewport": {
         "width": 1366,
         "height": 768
       },
+      "maxScroll": 392,
       "horizontalOverflow": 0,
       "samples": [
         {
           "pageY": 0,
           "navigationTop": 140,
           "categoryTop": 140,
+          "navigationWithinWorkspace": true,
           "topbarTop": 0,
-          "navigationInternalScroll": 0
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
         },
         {
           "pageY": 100,
           "navigationTop": 40,
           "categoryTop": 40,
+          "navigationWithinWorkspace": true,
           "topbarTop": -100,
-          "navigationInternalScroll": 0
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
         },
         {
           "pageY": 200,
           "navigationTop": 16,
           "categoryTop": -60,
+          "navigationWithinWorkspace": true,
           "topbarTop": -200,
-          "navigationInternalScroll": 0
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
+        },
+        {
+          "pageY": 300,
+          "navigationTop": 16,
+          "categoryTop": -160,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -300,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
+        },
+        {
+          "pageY": 392,
+          "navigationTop": 16,
+          "categoryTop": -252,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -392,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
         }
-      ]
+      ],
+      "bottom": "数据"
+    }
+  ],
+  "entries": [
+    {
+      "category": "business-day",
+      "selected": "业务日期",
+      "position": {
+        "scrolled": true,
+        "inViewport": true
+      }
+    },
+    {
+      "category": "ai",
+      "selected": "AI 集成",
+      "position": {
+        "scrolled": true,
+        "inViewport": true
+      }
+    },
+    {
+      "category": "local-service",
+      "selected": "本地服务",
+      "position": {
+        "scrolled": true,
+        "inViewport": true
+      }
+    },
+    {
+      "category": "data",
+      "selected": "数据",
+      "position": {
+        "scrolled": true,
+        "inViewport": true
+      }
+    },
+    {
+      "category": "data-snapshot",
+      "selected": "数据",
+      "position": {
+        "scrolled": true,
+        "inViewport": true
+      }
     }
   ]
 }

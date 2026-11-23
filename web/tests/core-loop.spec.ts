@@ -4,6 +4,7 @@ import type { DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO } from '../
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
+import { codexInstall, stageCodex } from './integration-fixture'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
   const payload = await response.json()
@@ -60,7 +61,10 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await write('PUT', '/api/schedule/template', { baseSlots: [
     { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] })
-  await write('POST', '/api/welcome/complete', { aiSkipped: true })
+  const codex = await stageCodex(service)
+  await codex.trust()
+  await write('POST', '/api/integrations/install', codexInstall(codex.project))
+  await write('POST', '/api/welcome/complete', { aiSkipped: false })
   const space = await service.readWorkspace()
   await page.goto(service.url + '/schedule')
   await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()
@@ -178,10 +182,10 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByRole('heading', { name: '业务日界与业务时区', exact: true }).waitFor()
   await measure('业务日期设置')
-  const dataCategory = page.getByRole('link', { name: '数据与快照', exact: true })
+  const dataCategory = page.getByRole('link', { name: '数据', exact: true })
   await dataCategory.focus()
   await dataCategory.press('Enter')
-  const settingsRegion = page.getByRole('region', { name: '数据与快照', exact: true })
+  const settingsRegion = page.getByRole('region', { name: '数据', exact: true })
   await settingsRegion.getByRole('button', { name: '复制规划空间位置', exact: true }).waitFor()
   const settingsKeyboardFocus = await settingsRegion.evaluate(section => section === document.activeElement)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })

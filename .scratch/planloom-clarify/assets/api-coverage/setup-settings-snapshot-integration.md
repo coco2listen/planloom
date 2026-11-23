@@ -22,12 +22,7 @@
 
 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
 |---|---|---|---|---|
-| 日界 `04:00`「00:00–03:59 归前一个业务日」、业务时区 `Asia/Shanghai`「UTC+08:00 · 中国标准时间」、「当前业务日 11月16日 04:00 – 11月17日 04:00」「自 11月10日 起生效」 | 当前配置、显示名、当前业务日区间、生效日期 | `getBusinessDaySettings` | `BusinessDaySettingsVO.current`、`currentBusinessDay` | 已覆盖 |
-| 「修改」 | 是否可修改；已有待生效变更时禁用 | 同上 | `allowedActions`、`blockedActions`（`SCHEDULED_CHANGE_EXISTS`） | 已覆盖；设计缺口 G24，见 [设计缺口补画](../../issues/54-design-gap-fill.md) |
-| 修改弹窗：日界 Select、业务时区 Select | 整点候选（前端常量）、时区候选 | `listTimeZones` | `TimeZoneListVO` | 已覆盖 |
-| 生效预览：当前 / 修改后、生效日期、过渡日起止与时长、「生效日期延后：11月17日已有正式计划」、作息例外重新解析 | 预览 | `previewBusinessDayChange` | `BusinessDayChangePreviewVO`（`delay.fixedBy`、`transitionDay.durationMinutes`、`affectedExceptions`） | 已覆盖 |
-| 无法衔接：生效日期「无法确定」、过渡日「—」、例外缺口说明、确认修改 Disabled | `applicable: false`、`blockingReasons`、例外问题与时段 | 同上 | `BusinessDayExceptionIssueVO` | 已覆盖 |
-| 确认修改 | 写入，绑定预览依据 | `updateBusinessDaySettings` | `UpdateBusinessDaySettingsDTO`；409 `PREVIEW_OUTDATED`、`BUSINESS_DAY_CHANGE_SCHEDULED`，422 `BUSINESS_DAY_CHANGE_INVALID` | 已覆盖 |
+| 业务日期卡片、编辑与保存 | 当前与最近保存配置、时区候选、版本及保存结果 | `getBusinessDaySettings`、`listTimeZones`、`updateBusinessDaySettings` | 见 [设置改版 #05 覆盖](settings-business-day-save.md) | 设置改版 #05 取代原预览、待生效提示及历史展示 |
 | 运行配置：运行中、受管进程 / 非受管、服务地址、「启动于」「上次正常停止」、退出原因未知 | 运行状态 | `getRuntimeStatus` | `RuntimeStatusVO`（`processKind`、`lastNormalStopAt`、`lastExit`） | 已覆盖 |
 | 「刷新状态」 | 重新读取 | 同上 | — | 已覆盖 |
 | 启动方式两张 Choice 卡片 | 真实启动方式、切换 | `getRuntimeStatus`、`updateLaunchMode` | `UpdateLaunchModeDTO{mode, expectedMode}` | 已覆盖 |

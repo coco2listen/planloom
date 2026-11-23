@@ -1,0 +1,56 @@
+{
+  "prepared": {
+    "missingTemplate": [
+      422,
+      "WELCOME_STEP_INVALID"
+    ],
+    "saved": 201,
+    "partial": 200,
+    "partialRejected": [
+      422,
+      "WELCOME_STEP_INVALID"
+    ],
+    "installed": 200,
+    "untrustedRejected": [
+      422,
+      "WELCOME_STEP_INVALID"
+    ]
+  },
+  "runtime": {
+    "path": "/settings?category=local-service",
+    "nav": 0
+  },
+  "before": {
+    "path": "/settings?category=data",
+    "progress": [
+      200,
+      {
+        "aiSkipped": null,
+        "completedAt": null
+      }
+    ],
+    "nav": 0
+  },
+  "failed": {
+    "path": "/settings?category=data",
+    "progress": [
+      200,
+      {
+        "aiSkipped": null,
+        "completedAt": null
+      }
+    ],
+    "canRetry": true
+  },
+  "after": {
+    "path": "/goals",
+    "progress": [
+      200,
+      {
+        "aiSkipped": false,
+        "completedAt": "2026-11-19T04:00:00Z"
+      }
+    ],
+    "nav": 1
+  }
+}

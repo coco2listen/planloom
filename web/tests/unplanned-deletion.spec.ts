@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
@@ -6,7 +5,7 @@ import { test } from './isolated-server';
 
 test.describe('隔离业务时钟', () => {
   test.use({ initialClock: '2026-11-18T00:00:00Z' })
-test('永久删除计划外活动会重核残留、保留幂等结果并刷新文件', async ({ page, service }) => {
+test('永久删除计划外活动会重核残留、保留幂等结果', async ({ page, service }) => {
   await service.setClock('2026-11-18T04:00:00Z');
   const { request, data, web, mcp, createGoal, createTask } = await goalTestSession(page, service, '2026-11-18');
   const schedule = await data('GET', '/schedule');
@@ -47,9 +46,6 @@ test('永久删除计划外活动会重核残留、保留幂等结果并刷新�
     previewBasis: blocked.previewBasis, baseVersion: String(active.version),
   }), undefined, mcp));
   await data('POST', pass + '/undo', { baseVersion: 1 });
-  await data('POST', '/snapshot/generate', undefined, web, '');
-  const beforeStatus = await data('GET', '/snapshot');
-  const oldHtml = await readFile(beforeStatus.file.path, 'utf8');
   const voided = await data('POST', url + '/void', { baseVersion: active.version });
   const before = await preview();
   await data('POST', today, { name: '后续活动', activityTagId: tag.activityTagId, note: '引用' + name + '和' + originalName });
@@ -69,21 +65,16 @@ test('永久删除计划外活动会重核残留、保留幂等结果并刷新�
   const matrixBefore = matrix();
   const versionConflict = compact(await remove(after.previewBasis, voided.version - 1, 'outdated-version'));
   const scopeConflict = compact(await remove(before.previewBasis, voided.version, 'outdated-preview'));
-  const revision = () => db.prepare('SELECT invalidation_seq FROM snapshot_state').get()?.invalidation_seq;
-  const beforeDeletion = revision();
   const deletion = compact(await remove(after.previewBasis, voided.version, 'delete-unplanned'));
-  const afterDeletion = revision();
   const replay = compact(await remove(after.previewBasis, voided.version, 'delete-unplanned'));
   const update = compact(await request('PATCH', url, { baseVersion: voided.version, name: '不应复活' }));
   const day = await data('GET', '/days/2026-11-19');
-  const snapshot = await data('GET', '/snapshot');
-  const newHtml = await readFile(snapshot.file.path, 'utf8');
   expect(JSON.stringify({
     active: [blocked.deletable, blocked.blockedReasons, blockedDelete], mcpPreview, mcpDelete,
     voided: [before.deletable, before.segmentCount, before.dispositionCount, before.revokedReviewPassCount],
     textMatches: after.residualTextMatches.map(({ entityType, field, snippet }: { entityType: string; field: string; snippet: string }) =>
       [entityType, field, snippet]),
-    versionConflict, scopeConflict, deletion, replay, update, snapshotRevision: [beforeDeletion, afterDeletion, revision()],
+    versionConflict, scopeConflict, deletion, replay, update,
     matrixBefore, matrixAfter: matrix(),
     audit: db.prepare(`SELECT entity_type, field_name
       FROM deletion_record WHERE operation_id = (SELECT operation_id FROM deletion_record WHERE entity_id = ?)
@@ -91,8 +82,6 @@ test('永久删除计划外活动会重核残留、保留幂等结果并刷新�
     passHistory: (await data('GET', '/history/REVIEW_SEQUENCE/' + reviewSequenceId)).items.map(
       (entry: { operationType: string }) => entry.operationType),
     activities: day.unplannedActivities.map((activity: { name: string }) => activity.name),
-    snapshot: [snapshot.fileState, snapshot.staleCauses, oldHtml.includes('应删除的备注'),
-      newHtml.includes('应删除的备注'), newHtml.includes('引用' + name + '和' + originalName)],
   }, null, 2) + '\n').toMatchSnapshot('unplanned-deletion.json');
 });
 })
@@ -151,11 +140,10 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
   await confirm.click();
   await confirmation.getByText('新提及' + name, { exact: false }).waitFor();
   const stale = await confirmation.getByRole('alert').innerText();
-  await page.route('**/api/snapshot', route => route.abort());
   await confirm.click();
-  const result = page.getByRole('dialog', { name: '已永久删除计划外活动「' + name + '」' });
-  await result.getByText('删除成功，快照清理结果尚未确认').waitFor();
+  const result = page.getByRole('status').filter({ hasText: '已永久删除计划外活动「' + name + '」' });
+  await result.waitFor();
   await page.getByRole('button', { name, exact: true, includeHidden: true }).waitFor({ state: 'detached' });
-  observations.push({ state: 'outdated', message: stale }, { state: 'snapshot-unconfirmed', dialog: await result.ariaSnapshot() });
+  observations.push({ state: 'outdated', message: stale }, { state: 'deleted', notice: await result.textContent() });
   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('unplanned-deletion-dialogs.json');
 });

@@ -9,7 +9,6 @@ import com.planloom.settings.service.BusinessDaySettingsService;
 import com.planloom.setup.mapper.PlanningSpaceMapper;
 import com.planloom.setup.model.entity.PlanningSpace;
 import com.planloom.setup.model.enums.SchemaCompatibility;
-import com.planloom.snapshot.service.SnapshotStateService;
 import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -61,7 +60,6 @@ class WorkspaceDatabase {
     private final BusinessDaySettingsService businessDaySettings;
     private final ScheduleService schedules;
     private final RepetitionSettingService repetition;
-    private final SnapshotStateService snapshot;
 
     SchemaCompatibility inspect(Path file) {
         try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
@@ -202,7 +200,6 @@ class WorkspaceDatabase {
         requireRow(statement, "SELECT zone_id, boundary_time FROM day_boundary_setting LIMIT 1");
         requireRow(statement, "SELECT id FROM schedule_setting WHERE id=1");
         requireRow(statement, "SELECT id FROM repetition_setting WHERE id=1");
-        requireRow(statement, "SELECT id FROM snapshot_state WHERE id=1");
     }
 
     void checkpoint(Path file) throws SQLException {
@@ -250,7 +247,6 @@ class WorkspaceDatabase {
         businessDaySettings.initializeDefaults(ZoneId.systemDefault(), LocalTime.MIDNIGHT, operation, now);
         schedules.initializeDefaults(operation, now);
         repetition.initializeDefaults(now);
-        snapshot.initializeDefaults(now);
     }
 
     private void savePlanningSpace(PlanningSpace existing, long at) {

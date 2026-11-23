@@ -1,0 +1,84 @@
+{
+  "available": {
+    "invalid": "false",
+    "clients": [
+      "Codex",
+      "Claude Code"
+    ],
+    "installation": [
+      false,
+      false,
+      false
+    ],
+    "feedback": [
+      "可用"
+    ]
+  },
+  "editing": {
+    "invalid": "false",
+    "clients": [
+      "Codex",
+      "Claude Code"
+    ],
+    "installation": [
+      true,
+      true,
+      true
+    ],
+    "feedback": [
+      ""
+    ]
+  },
+  "invalid": {
+    "invalid": "true",
+    "clients": [
+      "Codex",
+      "Claude Code"
+    ],
+    "installation": [
+      true,
+      true,
+      true
+    ],
+    "feedback": [
+      "需绝对路径请输入有效的目录绝对路径。"
+    ]
+  },
+  "checking": {
+    "invalid": "false",
+    "clients": [
+      "Codex",
+      "Claude Code"
+    ],
+    "installation": [
+      true,
+      true,
+      true
+    ],
+    "feedback": [
+      "正在检查目录"
+    ]
+  },
+  "afterLateReply": {
+    "invalid": "false",
+    "clients": [
+      "Codex",
+      "Claude Code"
+    ],
+    "installation": [
+      false,
+      false,
+      false
+    ],
+    "feedback": [
+      "可用"
+    ]
+  },
+  "requests": [
+    "~/项目 & 对话",
+    "相对路径",
+    "过期的相对路径",
+    "~/项目 & 对话"
+  ],
+  "recordedDirectory": null
+}

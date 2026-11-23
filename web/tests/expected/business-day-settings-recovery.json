@@ -1,0 +1,23 @@
+{
+  "conflictObservation": {
+    "capturedVersionUsed": true,
+    "listHadRefreshed": true,
+    "status": 409,
+    "dialog": "- alertdialog \"设置已在别处修改\":\n  - heading \"设置已在别处修改\" [level=2]\n  - button \"关闭\"\n  - button \"读回当前配置\""
+  },
+  "versionRecovery": {
+    "boundary": "06:00",
+    "disabled": false
+  },
+  "uncertainDialog": "- alertdialog \"保存结果不确定\":\n  - heading \"保存结果不确定\" [level=2]\n  - button \"关闭\"\n  - button \"读回当前配置\"",
+  "failedWriteRecovery": {
+    "boundary": "06:00",
+    "disabled": false
+  },
+  "committedWriteRecovery": {
+    "accepted": 200,
+    "reusedKey": true,
+    "card": "- term: 日界\n- definition: 06:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 06:00 — 11月20日 06:00",
+    "successToasts": 0
+  }
+}

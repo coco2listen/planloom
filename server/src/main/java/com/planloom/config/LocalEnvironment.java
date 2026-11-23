@@ -57,7 +57,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
                 settings = mapper.readValue(input, Settings.class);
             }
         } else {
-            settings = new Settings(18080, null, null, null, null, null);
+            settings = new Settings(18080, null, null, null, null, null, null);
         }
         if (!valid(settings)) {
             throw new IllegalStateException("Planloom 本地配置无效");
@@ -144,6 +144,7 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
         @JsonSetter(nulls = Nulls.SET) Relocation pendingRelocation,
         @JsonSetter(nulls = Nulls.SET) Cleanup cleanup,
         @JsonSetter(nulls = Nulls.SET) String relocationFailure,
+        @JsonSetter(nulls = Nulls.SET) String relocationFailureTargetPath,
         @JsonSetter(nulls = Nulls.SET) String residualPath) {
     }
 
@@ -155,7 +156,9 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Relocation(UUID id, RelocationMode mode, String directory, boolean deleteOldDirectory,
-        @JsonSetter(nulls = Nulls.SET) String sourceKey) {
+        @JsonSetter(nulls = Nulls.SET) String sourceKey,
+        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseKey,
+        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseVersion) {
     }
 
     /**
@@ -166,6 +169,8 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Cleanup(UUID id, String directory, @JsonSetter(nulls = Nulls.SET) String key,
-        boolean deleteOldDirectory, String targetKey, String targetDatabaseKey) {
+        boolean deleteOldDirectory, String targetKey, String targetDatabaseKey,
+        @JsonSetter(nulls = Nulls.SET) RelocationMode mode,
+        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseVersion) {
     }
 }

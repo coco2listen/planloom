@@ -31,14 +31,6 @@
         "SUCCESS",
         null
       ],
-      "replayEvidence": [
-        1,
-        1,
-        "CURRENT",
-        "CURRENT",
-        false,
-        false
-      ],
       "repeatedWithoutKey": [
         404,
         "NOT_FOUND",
@@ -81,14 +73,6 @@
         "SUCCESS",
         null
       ],
-      "replayEvidence": [
-        2,
-        2,
-        "CURRENT",
-        "CURRENT",
-        false,
-        false
-      ],
       "repeatedWithoutKey": [
         404,
         "NOT_FOUND",
@@ -130,14 +114,6 @@
         200,
         "SUCCESS",
         null
-      ],
-      "replayEvidence": [
-        3,
-        3,
-        "CURRENT",
-        "CURRENT",
-        false,
-        false
       ],
       "repeatedWithoutKey": [
         404,
@@ -191,11 +167,6 @@
     0,
     null,
     "活动保留"
-  ],
-  "html": [
-    false,
-    false,
-    true
   ],
   "revisions": [
     [],

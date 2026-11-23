@@ -1,4 +1,4 @@
-import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
+import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, Navigate } from '@tanstack/react-router';
@@ -36,7 +36,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
   const refresh = useRefreshDay(date);
   const { data: tags } = useDayActivityTags();
-  const activityDeletion = usePermanentDeletionResult();
+  const activityDeletion = useDesignToast();
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
@@ -121,10 +121,10 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             params={{ taskId: planItem.task.taskId }} className="day-task-link">{planItem.title}</Link>} />}
         {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
           running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null}
-          reportActivityDeletion={activityDeletion.report} />}
+          reportActivityDeletion={message => activityDeletion.showToast({ kind: 'success', message })} />}
       </DaySidebar>
     </div>
-    {activityDeletion.resultDialog}
+    <DesignToast toast={activityDeletion.toast} dismiss={activityDeletion.dismissToast} />
     {commands.forms.map((form, index) => <DayDialog key={index} action={form} close={commands.closeForm}
       refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;

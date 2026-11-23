@@ -7,7 +7,6 @@ import com.planloom.config.SecurityConfig;
 import com.planloom.dayreview.model.vo.DayReviewConfirmationVO;
 import com.planloom.dayreview.model.vo.DayReviewVO;
 import com.planloom.dayreview.service.DayReviewService;
-import com.planloom.snapshot.service.SnapshotRefresh;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,7 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class DayReviewController {
     private final DayReviewService reviews;
-    private final SnapshotRefresh snapshots;
 
     /**
      * 读取指定业务日期的复盘聚合。
@@ -74,9 +72,6 @@ public class DayReviewController {
         HttpServletResponse response) {
 
         Replay<DayReviewConfirmationVO> confirmation = reviews.confirm(date, key);
-        if (confirmation.applied()) {
-            snapshots.reviewConfirmed(date, confirmation.body().confirmedAt().toInstant());
-        }
         response.setStatus(confirmation.status());
         return Result.success(confirmation.body());
     }

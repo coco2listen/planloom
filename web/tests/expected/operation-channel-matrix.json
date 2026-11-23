@@ -1,12 +1,12 @@
 {
-  "operations": 163,
+  "operations": 159,
   "checks": {
-    "invalidBearer": 163,
-    "wrongHost": 163,
-    "foreignOrigin": 162,
-    "crossSite": 162,
-    "csrf": 118,
-    "channel": 326
+    "invalidBearer": 159,
+    "wrongHost": 159,
+    "foreignOrigin": 158,
+    "crossSite": 158,
+    "csrf": 115,
+    "channel": 318
   },
   "mismatches": [],
   "formalRoutes": [
@@ -46,22 +46,12 @@
       "accepted": true
     },
     {
-      "operation": "generateSnapshot",
-      "channel": "web",
-      "accepted": true
-    },
-    {
       "operation": "getIntegrationStatus",
       "channel": "web",
       "accepted": true
     },
     {
       "operation": "getRuntimeStatus",
-      "channel": "web",
-      "accepted": true
-    },
-    {
-      "operation": "getSnapshotStatus",
       "channel": "web",
       "accepted": true
     },
@@ -87,11 +77,6 @@
     },
     {
       "operation": "updateLaunchMode",
-      "channel": "web",
-      "accepted": true
-    },
-    {
-      "operation": "updateSnapshotSettings",
       "channel": "web",
       "accepted": true
     }

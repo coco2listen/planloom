@@ -535,7 +535,7 @@ class GoalTransactionTest {
     }
 
     @Test
-    void permanentGoalDeletionRollsBackTaskAndRuleChangesWhenStaleMarkFails() throws Exception {
+    void permanentGoalDeletionRollsBackTaskAndRuleChangesWhenIdempotencyWriteFails() throws Exception {
         String goalId = data(send(create("rollback-delete-goal", "{\"name\":\"跨模块删除回滚\"}")))
             .path("goal").path("goal").path("goalId").asString();
         String taskId = data(send(write(post("/api/tasks"), "rollback-delete-task", """
@@ -552,14 +552,15 @@ class GoalTransactionTest {
             .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-deletion")
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
-            CREATE TRIGGER abort_goal_stale_mark BEFORE UPDATE OF invalidation_seq ON snapshot_state
+            CREATE TRIGGER abort_goal_idempotency BEFORE INSERT ON idempotency_record
+            WHEN NEW.idempotency_key = 'rollback-deletion'
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_GOAL_FAILURE'); END
             """);
         MvcResult failed;
         try {
             failed = send(removal);
         } finally {
-            sqlite("DROP TRIGGER abort_goal_stale_mark");
+            sqlite("DROP TRIGGER abort_goal_idempotency");
         }
         JsonNode rolledBack = data(send(get(path)));
         JsonNode taskBefore = data(send(get("/api/tasks/" + taskId)));
@@ -581,7 +582,7 @@ class GoalTransactionTest {
     }
 
     @Test
-    void permanentTaskDeletionRollsBackItsDecisionLinkWhenStaleMarkFails() throws Exception {
+    void permanentTaskDeletionRollsBackItsDecisionLinkWhenIdempotencyWriteFails() throws Exception {
         String taskId = data(send(write(post("/api/tasks"), "rollback-direct-task", """
             {"name":"删除回滚的任务"}
             """))).path("taskId").asString();
@@ -597,14 +598,15 @@ class GoalTransactionTest {
             .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-direct-task-delete")
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
-            CREATE TRIGGER abort_task_stale_mark BEFORE UPDATE OF invalidation_seq ON snapshot_state
+            CREATE TRIGGER abort_task_idempotency BEFORE INSERT ON idempotency_record
+            WHEN NEW.idempotency_key = 'rollback-direct-task-delete'
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_TASK_FAILURE'); END
             """);
         MvcResult failed;
         try {
             failed = send(removal);
         } finally {
-            sqlite("DROP TRIGGER abort_task_stale_mark");
+            sqlite("DROP TRIGGER abort_task_idempotency");
         }
         MvcResult before = send(get(path));
         int linksBefore = taskDecisions(taskId);

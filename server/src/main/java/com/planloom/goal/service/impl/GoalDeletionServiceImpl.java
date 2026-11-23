@@ -1,7 +1,6 @@
 package com.planloom.goal.service.impl;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.DeletionBlockerVO;
 import com.planloom.common.exception.DeletionBlockerVO.Kind;
@@ -31,8 +30,6 @@ import com.planloom.pendingchange.service.PendingChangeDeletionService;
 import com.planloom.rule.service.RuleCoreService;
 import com.planloom.rule.service.RuleCoreService.GoalScopeChange;
 import com.planloom.settings.service.BusinessDayService;
-import com.planloom.snapshot.model.enums.SnapshotStaleCause;
-import com.planloom.snapshot.service.SnapshotStateService;
 import com.planloom.task.service.GoalTaskAttributionService;
 import com.planloom.task.service.GoalTaskAttributionService.AffectedTask;
 import java.time.Clock;
@@ -68,7 +65,6 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     private final PendingChangeDeletionService pending;
     private final RouteDeletionResidue residue;
     private final AuditService audit;
-    private final SnapshotStateService snapshots;
     private final BusinessDayService days;
     private final Clock clock;
 
@@ -96,10 +92,9 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public Replay<Void> delete(long id, PreviewedActionDTO input, String key) {
-        Replay<Void> replay = audit.replay(key, OPERATION, false, input, id, ignored -> null);
-        if (replay != null) {
-            return replay;
+    public void delete(long id, PreviewedActionDTO input, String key) {
+        if (audit.replay(key, OPERATION, false, input, id, ignored -> null) != null) {
+            return;
         }
         Goal goal = require(id, true);
         if (goal.version() != input.baseVersion()) {
@@ -133,8 +128,6 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         goals.deleteById(id);
         audit.recordDeletion(operation, TYPE, id, null, now);
         audit.record(key, OPERATION, false, input, id, 200, TYPE, id, operation, now);
-        snapshots.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
-        return new Replay<>(200, null, true);
     }
 
     private void removeRouteTarget(LinkTargetType type, long target, long goal, long operation, Instant now) {
