@@ -1,0 +1,20 @@
+{
+  "pending": {
+    "keyboardTarget": "登录后自动启动",
+    "manualSelected": "true",
+    "loginSelected": "false",
+    "manualDisabled": true,
+    "loginDisabled": true,
+    "dialogs": 0
+  },
+  "requestBodies": [
+    {
+      "mode": "LOGIN",
+      "expectedMode": "MANUAL"
+    }
+  ],
+  "realMode": "LOGIN",
+  "loginFocused": true,
+  "runAtLoad": true,
+  "processStillRunning": true
+}
