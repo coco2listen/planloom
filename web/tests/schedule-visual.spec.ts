@@ -257,12 +257,18 @@ test('标签停用受阻时定位模板格，并可打开引用该标签的日�
 });
 
 test('作息时间滚轮与分钟段光标的视觉基线', async ({ page, service }) => {
-  await goalTestSession(page, service);
+  const { data } = await goalTestSession(page, service);
+  const tags: ActivityTagVO[] = (await data('GET', '/activity-tags')).items;
+  const study = tags.find(tag => tag.builtinCode === 'STUDY')!;
+  await data('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '09:00', endTime: '10:00', activityTagId: study.activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [] });
   await page.goto(service.url + '/schedule');
-  await page.getByRole('button', { name: '采用建议', exact: true }).click();
   await page.getByRole('button', { name: '基础模板 09:00 – 10:00 学习' }).click();
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   const start = editor.getByRole('textbox', { name: '开始时间' });
+  // 截图固定光标在可见的阶段。
+  await page.addStyleTag({ content: 'input { caret-animation: manual; }' });
   await start.fill('09:30');
   await start.click({ position: { x: 34, y: 15 } });
   const wheel = page.getByRole('dialog', { name: '开始时间滚轮' });
@@ -276,9 +282,9 @@ test('作息时间滚轮与分钟段光标的视觉基线', async ({ page, servi
     height: Math.max(editorBox.y + editorBox.height, wheelBox.y + wheelBox.height)
       - Math.min(editorBox.y, wheelBox.y) + 16,
   };
-  // 截图固定光标在可见的阶段。
-  const capture = { animations: 'disabled', caret: 'initial', style: 'input { caret-animation: manual; }' } as const;
+  const capture = { animations: 'disabled', caret: 'initial' } as const;
   await expect.soft(page).toHaveScreenshot('schedule-time-wheel-open.png', { ...capture, clip, maxDiffPixels: 24 });
+  await start.press('ArrowRight');
   await start.press('Enter');
   await expect(start).toHaveScreenshot('schedule-time-input-caret.png', capture);
 });
