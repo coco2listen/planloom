@@ -14,13 +14,21 @@
 
 ## Schedule
 
-[作息设计](features/schedule.figcraft)对应 `/schedule` 和 `schedule` 模块，依赖[公共组件库](components.figcraft)。作息页是单页周矩阵：基础加周一到周日共 8 列，按时间比例绘制，页面纵向滚动；块内只显示活动标签。标题行右侧是「恢复整点网格」和「活动标签」「时长与偏好」两个胶囊入口，各自打开弹窗。文件分为作息页、网格交互、星期单独设置、活动标签、时长与偏好、保存与冲突、行为说明，以及本地组件两页；「07 行为说明」含交互规则和旧画板对照。规则见 `.scratch/schedule-template-only/spec.md`「修订：单页网格改版」与 `.scratch/schedule-template-only/issues/08-visual-redesign.md`。
+[作息设计](features/schedule.figcraft)对应 `/schedule` 和 `schedule` 模块，依赖[公共组件库](components.figcraft)的 `Button`、`EntryPill`、`Popover` 与 `Shell / 主导航`。基础模板和星期列都显示实际时段、活动标签与固定占用图标。标题行右侧的「恢复整点网格」「活动标签」「时长与偏好」打开各自的弹窗。周矩阵布局见[页面布局与滚动规范](page-layout.md#侧栏吸附)。
+
+「02 网格交互」的「G8 合并」展示操作换行及业务日首尾边界，「G9 滚轮选择时间」展示时间滚轮和小时、分钟分段光标。「03 星期单独设置」的 W1 展示从继承列直接开始编辑，W2、W3 展示移除和撤销。「05 时长与偏好」和「06 保存与冲突」展示相应的弹窗与保存状态。「07 行为说明」记录交互规则和旧画板对照。规则见 `.scratch/schedule-editor-polish/spec.md` 与 `.scratch/schedule-template-only/spec.md`「修订：单页网格改版」。
 
 作息页与公共组件库采用暖白底、浅青与深青配色，与[首次引导设计](features/welcome.figcraft)一致；其他页面仍是旧风格，两者暂不一致。主导航采用页面底色。
 
 `welcome` 的作息任务进入 `/schedule`，引导未完成时在作息页标题旁显示面包屑胶囊「首次引导 › 作息」，点击回到 `/welcome`。首次引导设计里的返回引导条在作息页已被替换。
 
-按 ADR 0017，活动标签中的例外日期将链接到 `/day/<业务日期>`，`dayplan` 模块将在当日页面提供「调整当日作息」入口。日计划尚无 `.figcraft` 设计文件，「调整当日作息」缺少设计稿。周矩阵布局见[页面布局与滚动规范](page-layout.md#侧栏吸附)。
+按 ADR 0017，活动标签弹窗中的作息例外引用可以打开对应日期的日计划。入口和依赖见下方 Dayplan。
+
+## Dayplan
+
+[日计划设计](features/dayplan.figcraft)对应 `/day/<业务日期>` 和 `dayplan` 模块。D1 展示「调整当日作息」入口，以及时间轴和排程冲突中的生活类活动标签。D2 展示「调整当日作息」弹窗，编辑内容写入该业务日期的作息例外。弹窗读取 `schedule` 模块的活动标签与有效作息，导航使用[公共组件库](components.figcraft)的本地副本。
+
+执行详情、草稿、复盘和版本的其他画板见[全站设计板](planloom.fig)中的 `day-plan`、`day-draft`、`day-review` 和 `day-versions` 页。
 
 ## 旧版全站设计
 
