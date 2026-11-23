@@ -33,4 +33,4 @@
 - 项目目录在回车或失焦后检查。输入未确认、检查中或目录无效时保留上一次的客户端列表和详情，并停用安装。重复回车可以显式读回，回车后的失焦和过期响应不会重复请求或覆盖当前目录。见[目录检查快照](../../../web/tests/expected/integration-directory-check.json)。
 - 「全部安装」移到区块标题。安装按客户端串行提交，当前行保留按钮并显示进度，详情可展开。状态按回执更新，成功项用一条 Toast 汇总，Codex 待信任时以「已写入」描述 MCP。失败合并到公共弹窗，重试仅提交同一目录的明确失败子项。见[行安装](../../../web/tests/expected/integration-single-install.json)和[失败重试](../../../web/tests/expected/integration-install-retry.json)快照。
 - 「部分失败」「有冲突」「待信任目录」「无法确认」「结果待核实」可点击。冲突弹窗列出名称和目标，待信任弹窗列出项目目录。「未验证」悬停和聚焦时显示全称，详情用 `DetailList`。真实安装夹具确认既有 Codex 配置逐字节保留、敏感配置不会出现在响应和页面中，以及复制返回实际 Skill 路径。见[真实冲突](../../../web/tests/expected/integration-browser.json)和[信任读回](../../../web/tests/expected/integration-project-page.json)快照。
-- JDK 25 打包服务与本地安装器通过 17 项 Chromium 流程（`--workers=4 --update-snapshots=none`），覆盖 7 项集成契约与页面流程、设置区块、首次引导、目标空态和设置视觉回归。待信任弹窗在 1440×900 和 1366×768 下的横向溢出均为 0。Web 构建、Vitest、`21st review`、Redocly lint 和 OpenAPI 契约检查通过。
+- 合并 #06 后，JDK 25 打包服务与本地安装器通过 26 项 Chromium 流程（`--workers=4 --update-snapshots=none`），覆盖 7 项集成契约与页面流程、设置区块、本地服务、首次引导、目标空态和设置视觉回归。待信任弹窗在 1440×900 和 1366×768 下的横向溢出均为 0。Web 构建、Vitest、`21st review`、Redocly lint 和 OpenAPI 契约检查通过。
