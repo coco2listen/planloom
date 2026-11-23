@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { StatsVO } from '../src/features/stats/types/stats';
-import type { BusinessDayChangePreviewVO } from '../src/features/settings/types/settings';
+import type { BusinessDaySettingsOutcomeVO, BusinessDaySettingsVO } from '../src/features/settings/types/settings';
 import type { AttributionCorrectionPreview } from '../src/features/task/types/attribution-correction';
 import { test } from './isolated-server';
 import { readData, seedStatsAnalysisBoard, seedStatsFacts, seedStatsShared, setupStats } from './stats-fixture';
@@ -47,15 +47,16 @@ test('统计日视图按实际日界分桶，跨日界时段完整归入开始�
   await readData(await write('POST', 'days/2026-10-30/unplanned-activities', {
     name: '已有计划外活动', activityTagId: tag,
   }));
-  const settings = { boundaryTime: '02:00', zoneId: 'America/New_York' };
-  const preview = await readData<BusinessDayChangePreviewVO>(await write('POST', 'settings/business-day/preview', settings));
-  await readData(await write('PUT', 'settings/business-day', { ...settings, previewBasis: preview.previewBasis }));
+  const { version } = await readData<BusinessDaySettingsVO>(await read('settings/business-day'));
+  const { effectiveFromDate } = await readData<BusinessDaySettingsOutcomeVO>(await write('PUT', 'settings/business-day', {
+    boundaryTime: '02:00', zoneId: 'America/New_York', baseVersion: version,
+  }));
   await service.setClock('2026-11-03T14:00:00Z');
   await readData(await write('POST', 'days/2026-10-31/unplanned-activities', {
     name: '跨夏令时和日界时段', activityTagId: tag,
     timeRange: { start: { local: '2026-11-01T03:30' }, end: { local: '2026-11-01T09:00' } },
   }));
-  const dates = ['2026-10-31', preview.effectiveFromDate!, '2026-11-02'];
+  const dates = ['2026-10-31', effectiveFromDate, '2026-11-02'];
   const result = [];
   for (const date of dates) {
     const stats = await readData<StatsVO>(await read('stats?period=DAY&anchor=' + date));
@@ -64,7 +65,18 @@ test('统计日视图按实际日界分桶，跨日界时段完整归入开始�
       buckets: stats.buckets.map(bucket => [bucket.startAt, bucket.endAt, bucket.actualSeconds]),
     });
   }
-  expect(JSON.stringify({ effective: preview.effectiveFromDate, result }, null, 2) + '\n').toMatchSnapshot('stats-analysis-buckets.json');
+  const beforeZoneChange = await readData<BusinessDaySettingsVO>(await read('settings/business-day'));
+  await readData(await write('PUT', 'settings/business-day', {
+    boundaryTime: '02:00', zoneId: 'America/Los_Angeles', baseVersion: beforeZoneChange.version,
+  }));
+  await service.setClock('2026-11-04T08:00:00Z');
+  const activeZone = (await readData<BusinessDaySettingsVO>(await read('settings/business-day'))).current.zoneId;
+  await page.goto(service.url + '/stats?period=DAY&anchor=2026-10-31');
+  const historyChart = page.getByRole('region', { name: '投入与预计' });
+  await historyChart.getByText('04–08', { exact: true }).waitFor();
+  const historyLabel = await historyChart.getByText('04–08', { exact: true }).textContent();
+  expect(JSON.stringify({ effective: effectiveFromDate, result, historicalDisplay: { activeZone, historyLabel } }, null, 2) + '\n')
+    .toMatchSnapshot('stats-analysis-buckets.json');
 });
 
 test('目标历史更正只改变物化实际归属，归档目标和停用标签仍在统计中', async ({ page, service }) => {

@@ -30,7 +30,7 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
     const problem = page.getByRole('alertdialog', { name: '数据库无法打开' });
     const reason = (await problem.ariaSnapshot()).replaceAll(service.userHome, '<隔离目录>');
     await problem.getByRole('button', { name: '关闭' }).click();
-    const businessDay = page.getByRole('button', { name: '修改日界与时区' });
+    const businessDay = page.getByRole('region', { name: '业务日期', exact: true }).getByRole('button', { name: '修改', exact: true });
     const change = page.getByRole('button', { name: '更换位置' });
     await change.click();
     const form = page.getByRole('dialog', { name: '更换规划空间位置' });
@@ -57,7 +57,7 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
   });
   await page.getByRole('button', { name: '已连接，刷新状态' }).waitFor();
   await page.getByRole('link', { name: '业务日期', exact: true }).click();
-  const readAgain = page.getByRole('button', { name: '修改日界与时区' });
+  const readAgain = page.getByRole('region', { name: '业务日期', exact: true }).getByRole('button', { name: '修改', exact: true });
   await readAgain.waitFor();
   const resumed = await readAgain.isEnabled();
   await service.stopProcess();

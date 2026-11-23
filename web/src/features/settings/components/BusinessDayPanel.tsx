@@ -1,219 +1,203 @@
-import { ArrowRight, ChevronDown, Info, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { ChevronDown, LoaderCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  businessDaySettingsQueryKey, previewBusinessDayChange, updateBusinessDaySettings, useGetBusinessDaySettings,
-} from '../api/settings';
-import { SettingsReadState } from './SettingsReadState';
-import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
-import type {
-  BusinessDaySettingsVO, BusinessDayChangeBlockReason, PreviewBusinessDayChangeDTO, BusinessDayIntervalVO, UpdateBusinessDaySettingsDTO,
-} from '../types/settings';
-import { queryClient } from '../../../app/providers';
-import { BusinessDateFields } from '../../../components/common/BusinessDateFields';
-import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
-import { Dialog } from '../../../components/common/Dialog';
-import { Feedback } from '../../../components/common/Feedback';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { FieldRow } from '../../../components/common/FieldRow';
+import { Button } from '../../../components/ui/button';
 import { ProblemError } from '../../../lib/http';
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
+import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+import { updateBusinessDaySettings, useGetBusinessDaySettings, useListTimeZones } from '../api/settings';
+import type { BusinessDaySettingsVO, BusinessDaySettingsOutcomeVO, UpdateBusinessDaySettingsDTO } from '../types/settings';
+import { SettingsReadState } from './SettingsReadState';
+import './BusinessDayPanel.css';
 
+const wholeHours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0') + ':00');
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-
 const effectiveLabel = (date: string) => dateFormatter.format(new Date(date + 'T00:00:00Z'));
-const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', timeZone: 'UTC' });
 
-const blockLabels: Record<BusinessDayChangeBlockReason, string> = {
-  SCHEDULED_CHANGE_EXISTS: '已有待生效的修改。',
-  NO_CHANGE: '新设置与届时适用的配置相同。',
-  SCHEDULE_EXCEPTION_INVALID: '部分作息例外无法按新设置衔接。',
-  INVALID_INTERVAL: '新设置没有连续、有效的业务日区间。',
-};
+type Configuration = Pick<UpdateBusinessDaySettingsDTO, 'zoneId' | 'boundaryTime'>;
+type Edit = { base: BusinessDaySettingsVO; value: Configuration };
+type Notice = { title: string; dates?: string[]; requiresReadBack?: boolean };
+
+function sameConfig(first: Configuration, second: Configuration) {
+  return first.zoneId === second.zoneId && first.boundaryTime === second.boundaryTime;
+}
 
 export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; degraded: boolean }) {
-  const read = useGetBusinessDaySettings();
-  const [changing, setChanging] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const read = useGetBusinessDaySettings({ refetchInterval: 15_000 });
   const data = read.data?.data.data;
+  const [edit, setEdit] = useState<Edit>();
+  const [notice, setNotice] = useState<Notice>();
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [readingBack, setReadingBack] = useState(false);
+  const modify = useRef<HTMLButtonElement>(null);
+  const key = useIdempotencyKey();
+  const { toast, showToast, dismissToast } = useDesignToast();
+  const save = useMutation({
+    mutationFn: (payload: UpdateBusinessDaySettingsDTO) => updateBusinessDaySettings(payload, key.headers(payload).headers),
+    onSuccess: async (response) => {
+      await read.refetch();
+      closeEditor();
+      showToast({ kind: 'success', message: outcomeMessage(response.data.data) });
+    },
+    onError: (error) => {
+      setNotice(saveFailure(error));
+      setNoticeOpen(true);
+    },
+  });
+  const editable = canChange && !read.isError && data?.allowedActions.includes('CHANGE') === true;
+
+  function closeEditor() {
+    setEdit(undefined);
+    setNotice(undefined);
+    setNoticeOpen(false);
+    key.clear();
+    window.requestAnimationFrame(() => modify.current?.focus({ preventScroll: true }));
+  }
+
+  async function readBack() {
+    if (!edit || readingBack) return;
+    setReadingBack(true);
+    try {
+      const latest = (await read.refetch({ throwOnError: true })).data!.data.data;
+      if (sameConfig(edit.value, latest.lastSaved)) {
+        closeEditor();
+      } else {
+        setEdit({ base: latest, value: edit.value });
+        setNotice(undefined);
+        setNoticeOpen(false);
+      }
+    } catch {
+      // 保留读回入口，直到能够重新确认已保存的配置。
+    } finally {
+      setReadingBack(false);
+    }
+  }
+
   return <>
-    <h2 className="section-title" aria-label="业务日界与业务时区">业务日期</h2>
-    <section className="panel stack settings-panel">
-      <SettingsReadState read={read} label="正在读取业务日期" rows={4}
+    <div className="row between settings-business-title">
+      <h2 className="section-title" aria-label="业务日界与业务时区">业务日期</h2>
+      {!edit && data?.allowedActions.includes('CHANGE') && <Button type="button" variant="outline" ref={modify}
+        disabled={!editable} onClick={() => {
+          dismissToast();
+          setEdit({ base: data, value: { boundaryTime: data.lastSaved.boundaryTime, zoneId: data.lastSaved.zoneId } });
+        }}>修改</Button>}
+    </div>
+    <section className="panel stack settings-panel settings-business-panel">
+      <SettingsReadState read={read} label="正在读取业务日期" rows={3}
         failure={degraded ? '数据库暂时不可用，无法读取业务日期设置。' : '无法读取业务日期设置。'}
         stale="保留上次读取的业务日期配置。" />
       {data && <>
+        {edit && <BusinessDayEditor edit={edit} canChange={editable} busy={save.isPending || readingBack}
+          change={value => setEdit({ ...edit, value })} cancel={closeEditor}
+          submit={() => {
+            if (notice?.requiresReadBack) setNoticeOpen(true);
+            else save.mutate({ ...edit.value, baseVersion: edit.base.version });
+          }} />}
         <dl className="details-list">
-          <div><dt>日界</dt><dd className="row between">{data.current.boundaryTime}
-            {(data.allowedActions.includes('CHANGE') || data.blockedActions.some(({ action }) => action === 'CHANGE')) &&
-              <button className="button-secondary" onClick={() => { setChanging(true); setSaved(false); }}
-                disabled={!canChange || read.isError || !data.allowedActions.includes('CHANGE')}>修改日界与时区</button>}
-          </dd></div>
-          <div><dt>业务时区</dt><dd>{data.current.zoneId}（{data.current.zoneDisplayName.split(' · ')[0]}）</dd></div>
-          <div><dt>当前业务日</dt><dd>{intervalText(data.currentBusinessDay, data.current.zoneId)}</dd></div>
-          {data.scheduled && <div className="settings-scheduled-row">
-            <dt className="sr-only">待生效修改</dt>
-            <dd className="settings-scheduled">
-              <Info size={16} aria-hidden="true" />
-              <strong>{effectiveLabel(data.scheduled.effectiveFromDate)}起改为 {data.scheduled.boundaryTime} · {data.scheduled.zoneId}</strong>
-            </dd>
-          </div>}
-          <div className="settings-history-row"><dt>生效日期</dt><dd>
-            <details className="settings-effective-row">
-              <summary>
-                <time dateTime={data.current.effectiveFromDate}>{dateFormatter.format(new Date(data.current.effectiveFromDate + 'T00:00:00Z'))}</time>
-                <span className="settings-history-label">
-                  <span className="settings-summary-closed">查看配置历史</span>
-                  <span className="settings-summary-open">收起配置历史</span>
-                  <ChevronDown size={14} aria-hidden="true" />
-                </span>
-              </summary>
-              <div className="settings-history-list">
-                <ul>{data.history.toReversed().map(({ effectiveFromDate, zoneId, boundaryTime }, index) => {
-                  const newer = data.history[data.history.length - index];
-                  const end = newer && new Date(Date.parse(newer.effectiveFromDate + 'T00:00:00Z') - 86_400_000);
-                  const scheduled = effectiveFromDate === data.scheduled?.effectiveFromDate;
-                  return <li key={effectiveFromDate}>
-                    <span>{boundaryTime} · {zoneId}</span>
-                    <time dateTime={effectiveFromDate}>{effectiveLabel(effectiveFromDate)}{end ? ' – ' + dateFormatter.format(end) : ' 起'}</time>
-                    {scheduled && <span className="settings-config-badge">待生效</span>}
-                    {effectiveFromDate === data.current.effectiveFromDate && <span className="settings-config-badge">当前</span>}
-                  </li>;
-                })}</ul>
-                <p>下一业务日　{intervalText(data.nextBusinessDay,
-                  data.scheduled?.effectiveFromDate === data.nextBusinessDay.businessDate ? data.scheduled.zoneId : data.current.zoneId)}</p>
-              </div>
-            </details>
-          </dd></div>
+          {!edit && <>
+            <FieldRow label="日界">{data.current.boundaryTime}</FieldRow>
+            <FieldRow label="业务时区">{zoneLabel(data.current)}</FieldRow>
+          </>}
+          <FieldRow label="当前业务日">{intervalText(data)}</FieldRow>
         </dl>
-        {saved && data.scheduled && <span role="status" className="sr-only">已安排修改。{data.scheduled.effectiveFromDate} 起使用 {data.scheduled.zoneId}，日界 {data.scheduled.boundaryTime}。</span>}
-        {changing && <BusinessDayDialog canChange={canChange && !read.isError} current={data.current} readLatest={() => read.refetch({ throwOnError: true, cancelRefetch: false })} close={() => setChanging(false)} saved={() => {
-          setChanging(false);
-          setSaved(true);
-        }} />}
       </>}
     </section>
+    {notice && noticeOpen && <DesignAlert kind="error" title={notice.title}
+      objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{effectiveLabel(date)}</time></li>)}
+      onClose={() => setNoticeOpen(false)}
+      action={notice.requiresReadBack ? '读回当前配置' : undefined} actionBusy={readingBack} confirm={() => void readBack()} />}
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </>;
 }
 
-function BusinessDayDialog({ current, close, saved, readLatest, canChange }: {
-  canChange: boolean; current: BusinessDaySettingsVO['current']; close: () => void; saved: () => void; readLatest: () => Promise<unknown>;
+function BusinessDayEditor({ edit, canChange, busy, change, cancel, submit }: {
+  edit: Edit; canChange: boolean; busy: boolean;
+  change: (value: Configuration) => void; cancel: () => void; submit: () => void;
 }) {
-  const fields = useForm<PreviewBusinessDayChangeDTO>({
-    resolver: zodResolver(previewBusinessDayChangeSchema),
-    defaultValues: { boundaryTime: current.boundaryTime, zoneId: current.zoneId },
-  });
-  const { boundaryTime, zoneId } = fields.watch();
-  const [mustPreview, setMustPreview] = useState(false);
-  const recovery = useWriteReadBack(readLatest);
-  const key = useIdempotencyKey();
-  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
-  const preview = useMutation({ mutationFn: (payload: PreviewBusinessDayChangeDTO) => previewBusinessDayChange(payload) });
-  const confirm = useMutation({
-    mutationFn: (payload: UpdateBusinessDaySettingsDTO) =>
-      updateBusinessDaySettings(updateBusinessDaySettingsSchema.parse(payload), key.headers(payload).headers),
-    onSuccess: async (response) => {
-      queryClient.setQueryData(businessDaySettingsQueryKey, response);
-      await queryClient.invalidateQueries({ queryKey: businessDaySettingsQueryKey });
-      markWelcomeDestinationSaved();
-      saved();
-    },
-    onError: (error) => {
-      if (error instanceof ProblemError && error.problem.code === 'PREVIEW_OUTDATED') setMustPreview(true);
-      recovery.requireFor(error);
-    },
-  });
-  const result = preview.data?.data.data;
-  const replacesInitial = result?.delay?.reason === 'INITIAL_REPLACEMENT';
-  const retry = isUncertainWrite(confirm.error) ? confirm.variables : undefined;
-  const busy = preview.isPending || confirm.isPending || recovery.reading;
-  function changed(field: keyof PreviewBusinessDayChangeDTO, value: string) {
-    fields.setValue(field, value, { shouldDirty: true });
-    fields.clearErrors(field);
-    preview.reset();
-    confirm.reset();
-    setMustPreview(false);
+  const zones = useListTimeZones();
+  const items = zones.data?.data.data.items ?? [];
+  const hasZone = items.some(item => item.zoneId === edit.value.zoneId);
+  const { current, lastSaved } = edit.base;
+  const { boundaryTime, zoneId } = edit.value;
+  const fractionalCurrent = current.effectiveFromDate !== lastSaved.effectiveFromDate
+    && !wholeHours.includes(current.boundaryTime) && current.zoneId === zoneId ? current.boundaryTime : undefined;
+  const validBoundary = wholeHours.includes(boundaryTime) || boundaryTime === fractionalCurrent;
+  const canSave = canChange && !busy && !zones.isError && hasZone && validBoundary && !sameConfig(edit.value, lastSaved);
+
+  return <>
+    <form className="settings-business-editor" onSubmit={event => {
+      event.preventDefault();
+      if (canSave) submit();
+    }}>
+      <label className="field">
+        <span>业务时区</span>
+        <span className="settings-business-select">
+          <select value={zoneId} disabled={!canChange || busy || zones.isPending || zones.isError}
+            onChange={event => change({ boundaryTime, zoneId: event.target.value })}>
+            {!hasZone && <option value={zoneId} disabled>{zoneId}</option>}
+            {items.map(zone => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneId} · {zone.displayName}</option>)}
+          </select>
+          {zones.isPending ? <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />
+            : <ChevronDown size={14} aria-hidden="true" />}
+        </span>
+      </label>
+      <label className="field">
+        <span>日界（整点）</span>
+        <span className="settings-business-select">
+          <select autoFocus value={boundaryTime} disabled={!canChange || busy}
+            onChange={event => change({ boundaryTime: event.target.value, zoneId })}>
+            {!validBoundary && <option value={boundaryTime} disabled>{boundaryTime}</option>}
+            {fractionalCurrent && <option value={fractionalCurrent}>{fractionalCurrent}（当前值）</option>}
+            {wholeHours.map(hour => <option key={hour}>{hour}</option>)}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </span>
+      </label>
+      <div className="row justify-end settings-business-actions">
+        <Button type="button" variant="outline" disabled={busy} onClick={cancel}>取消</Button>
+        <Button type="submit" disabled={!canSave}>
+          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />}保存
+        </Button>
+      </div>
+    </form>
+    {zones.isError && <SettingsReadState read={zones} label="正在读取时区" rows={1} failure="无法读取时区列表。" />}
+  </>;
+}
+
+function saveFailure(error: unknown): Notice {
+  if (isUncertainWrite(error)) return { title: '保存结果不确定', requiresReadBack: true };
+  if (error instanceof ProblemError) {
+    switch (error.problem.code) {
+      case 'SCHEDULE_EXCEPTION_INVALID': {
+        const dates = error.problem.affectedDates ?? [];
+        return { title: dates.length ? `${dates.length} 条作息例外与新设置冲突` : '作息例外与新设置冲突', dates };
+      }
+      case 'INVALID_INTERVAL': return { title: '业务日区间不合法' };
+      case 'VERSION_CONFLICT': return { title: '设置已在别处修改', requiresReadBack: true };
+      case 'NO_CHANGE': return { title: '设置没有变化' };
+    }
   }
-  return <Dialog title="修改业务日界与业务时区" close={close} busy={busy}>
-    <BusinessDateFields zoneId={zoneId} boundaryTime={boundaryTime} disabled={busy || !!retry}
-      onZone={(value) => changed('zoneId', value)}
-      onBoundary={(value) => changed('boundaryTime', value)}
-      invalidZone={!!fields.formState.errors.zoneId}
-      invalidBoundary={!!fields.formState.errors.boundaryTime} />
-    {result && <div className="stack">
-      <h3 className="settings-preview-title">生效预览</h3>
-      <section className="settings-change-preview">
-        <div className="row">
-          <small>当前</small><span>{result.current.boundaryTime} · {result.current.zoneId}</span>
-          <ArrowRight size={14} aria-hidden="true" />
-          <small>修改后</small><strong>{result.proposed.boundaryTime} · {result.proposed.zoneId}</strong>
-        </div>
-        <dl className="details-list">
-          <div><dt>生效日期</dt><dd>{result.effectiveFromDate
-            ? effectiveLabel(result.effectiveFromDate) + '（' + weekdayFormatter.format(new Date(result.effectiveFromDate + 'T00:00:00Z')) + '）'
-            : '无法确定（需先修正衔接问题）'}</dd></div>
-          <div><dt>{replacesInitial ? '新业务日' : '过渡日'}</dt><dd>{result.transitionDay
-            ? intervalText(result.transitionDay, replacesInitial ? result.proposed.zoneId : result.current.zoneId, result.proposed.zoneId) + ' · ' + durationText(result.transitionDay.durationMinutes)
-            : '—'}</dd></div>
-        </dl>
-      </section>
-      {result.delay && !replacesInitial && result.applicable && result.effectiveFromDate && <div className="feedback settings-preview-note" role="status">
-        <TriangleAlert size={16} aria-hidden="true" />
-        <div><strong>生效日期延后</strong>
-          <p>{result.delay.reason === 'BUSINESS_DAY_FIXED' && result.delay.lastFixedDate
-            ? `${effectiveLabel(result.delay.lastFixedDate)}${result.delay.fixedBy?.includes('FORMAL_PLAN') ? '已有正式计划' : '的业务日已固化'}，因此从 ${effectiveLabel(result.effectiveFromDate)} 生效。已有计划与执行记录保持原业务日期。`
-            : '当前业务日已开始，修改将在后续业务日生效。'}</p>
-        </div>
-      </div>}
-      {result.blockingReasons.map((reason) => <Feedback key={reason}>{blockLabels[reason]}</Feedback>)}
-      {result.affectedExceptions.length > 0 && <div><strong>受影响的作息例外</strong><ul>
-        {result.affectedExceptions.map((entry) => <li key={entry.scheduleExceptionId}>
-          {entry.businessDate} · {entry.valid ? '可以衔接' : entry.issues.map((issue) => [issue.kind, issue.start, issue.end].filter(Boolean).join(' ')).join('、')}
-        </li>)}
-      </ul></div>}
-      <p className="muted settings-preview-footnote">{replacesInitial
-        ? '尚无业务日固化。确认后会替换初始设置，立即生效。'
-        : '确认后会写入配置并保留生效历史。修改影响生效日期及之后的业务日。'}</p>
-    </div>}
-    <ContractFormFeedback errors={fields.formState.errors} labels={{ zoneId: '业务时区', boundaryTime: '日界' }} />
-    <Feedback error={preview.error ?? confirm.error} />
-    <Feedback error={recovery.error} />
-    {recovery.required && <button className="button-secondary" disabled={recovery.reading}
-      onClick={() => void recovery.read()}>读回当前配置</button>}
-    <div className="row justify-end">
-      <button className="button-secondary" disabled={busy} onClick={close}>取消</button>
-      <button className="button-secondary" disabled={!canChange || busy || !!retry || !zoneId || !boundaryTime.endsWith(':00')}
-        onClick={() => void fields.handleSubmit((payload) => {
-          confirm.reset();
-          setMustPreview(false);
-          preview.mutate(payload);
-        })()}>
-        {result ? '重新预览' : '预览生效'}
-      </button>
-      <button className="button-primary" disabled={!canChange || busy || recovery.required || mustPreview || (!retry && !result?.applicable)}
-        onClick={() => {
-          if (retry) confirm.mutate(retry);
-          else if (result) confirm.mutate({ boundaryTime, zoneId, previewBasis: result.previewBasis });
-        }}>{retry ? '按原请求重试' : '确认安排修改'}</button>
-    </div>
-  </Dialog>;
+  return { title: '无法保存业务日期设置' };
 }
 
-function durationText(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  return (hours ? hours + ' 小时' : '') + (minutes % 60 || !hours ? ' ' + (minutes % 60) + ' 分钟' : '');
+function outcomeMessage(result: BusinessDaySettingsOutcomeVO) {
+  switch (result.outcome) {
+    case 'IMMEDIATE': return '已保存，立即生效';
+    case 'SCHEDULED': return `已保存，${effectiveLabel(result.effectiveFromDate)}起生效`;
+    case 'CANCELLED': return `已取消 ${effectiveLabel(result.effectiveFromDate)}起的修改`;
+  }
 }
 
-function intervalText(interval: BusinessDayIntervalVO, zoneId: string, endZone = zoneId) {
-  const format = (timeZone: string) => new Intl.DateTimeFormat('zh-CN', {
-    timeZone,
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
+function zoneLabel(config: BusinessDaySettingsVO['current']) {
+  const name = config.zoneDisplayName.split(' · ')[1];
+  return name ? `${config.zoneId} · ${name}` : config.zoneId;
+}
+
+function intervalText({ current, currentBusinessDay }: BusinessDaySettingsVO) {
+  const format = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: current.zoneId, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  return format(zoneId).format(new Date(interval.startAt)) + ' – ' + format(endZone).format(new Date(interval.endAt));
+  return format.format(new Date(currentBusinessDay.startAt)) + ' — ' + format.format(new Date(currentBusinessDay.endAt));
 }

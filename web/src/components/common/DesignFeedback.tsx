@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert, Unplug, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
@@ -12,6 +12,7 @@ type DesignAlertProps = { title: string } & (
     objects?: ReactNode;
     onClose: () => void;
     action?: string;
+    actionBusy?: boolean;
     confirm?: () => void;
   }
   | {
@@ -35,12 +36,13 @@ export function DesignAlert(props: DesignAlertProps) {
   const children = props.kind ? undefined : props.children;
   const objects = props.kind ? props.objects : undefined;
   const danger = !props.kind && props.danger;
+  const busy = Boolean(props.kind && props.actionBusy);
   const Icon = kind ? TriangleAlert : !props.kind && props.showIcon ? CircleAlert : undefined;
 
   return <AlertDialog open onOpenChange={open => { if (!open) close?.(); }}>
     <AlertDialogContent className="ui-theme ui-alert" overlayClassName="ui-alert-scrim" data-kind={kind}
       {...(!objects && !children ? { 'aria-describedby': undefined } : {})}
-      onEscapeKeyDown={event => { if (!close) event.preventDefault(); }}
+      onEscapeKeyDown={event => { if (!close || busy) event.preventDefault(); }}
       onOpenAutoFocus={event => {
         if (document.activeElement instanceof HTMLElement) trigger.current = document.activeElement;
         if (close) return;
@@ -57,8 +59,10 @@ export function DesignAlert(props: DesignAlertProps) {
       {children && <AlertDialogDescription className="ui-alert-description">{children}</AlertDialogDescription>}
       {objects && <AlertDialogDescription asChild><ul className="ui-alert-objects">{objects}</ul></AlertDialogDescription>}
       <div className="ui-alert-actions">
-        {cancel && <AlertDialogCancel>{cancel}</AlertDialogCancel>}
-        {action && confirm && <Button ref={actionRef} type="button" variant={danger ? 'destructive' : 'default'} onClick={confirm}>{action}</Button>}
+        {cancel && <AlertDialogCancel disabled={busy}>{cancel}</AlertDialogCancel>}
+        {action && confirm && <Button ref={actionRef} type="button" variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={confirm}>
+          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />}{action}
+        </Button>}
       </div>
     </AlertDialogContent>
   </AlertDialog>;

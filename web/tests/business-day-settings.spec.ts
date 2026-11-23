@@ -1,0 +1,213 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page } from '@playwright/test';
+import type { BusinessDaySettingsVO } from '../src/features/settings/types/settings';
+import { prepareWorkspace, test } from './isolated-server';
+
+const endpoint = '/api/settings/business-day';
+
+test('业务日期直接保存，待生效时以最近保存的值继续编辑或取消', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.goto(service.url + '/settings');
+
+  const panel = page.getByRole('region', { name: '业务日期', exact: true });
+  const modify = panel.getByRole('button', { name: '修改', exact: true });
+  const save = panel.getByRole('button', { name: '保存', exact: true });
+  const boundary = panel.getByRole('combobox', { name: '日界（整点）', exact: true });
+  const timeZone = panel.getByRole('combobox', { name: '业务时区', exact: true });
+  const observations = [];
+
+  await modify.click();
+  await timeZone.locator('option[value="UTC"]').waitFor({ state: 'attached' });
+  observations.push({ state: '打开编辑', boundary: await boundary.inputValue(), timeZone: await timeZone.inputValue(),
+    noChange: await save.isDisabled(), boundaryOptions: await boundary.locator('option').allTextContents(),
+    previewActions: await panel.getByRole('button', { name: /预览/ }).count() });
+  const overflow = [];
+  for (const width of [1440, 1366, 735]) {
+    await page.setViewportSize({ width, height: 900 });
+    overflow.push({ width, horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boundary.selectOption('05:00');
+  await panel.getByRole('button', { name: '取消', exact: true }).click();
+  await modify.click();
+  observations.push({ state: '退出编辑后重新打开', boundary: await boundary.inputValue(), noChange: await save.isDisabled() });
+
+  await boundary.selectOption('05:00');
+  await observeSave('立即生效', '已保存，立即生效');
+
+  const { fixToday } = await webActions(page, service.url);
+  await fixToday();
+
+  await modify.click();
+  await boundary.selectOption('06:00');
+  await observeSave('延后生效', '已保存，11月20日起生效');
+
+  await modify.click();
+  observations.push({ state: '回填待生效值', boundary: await boundary.inputValue(), noChange: await save.isDisabled() });
+  await boundary.selectOption('07:00');
+  await observeSave('替换待生效修改', '已保存，11月20日起生效');
+
+  await modify.click();
+  await boundary.selectOption('05:00');
+  await observeSave('取消待生效修改', '已取消 11月20日起的修改');
+  expect(JSON.stringify({ observations, overflow }, null, 2) + '\n').toMatchSnapshot('business-day-settings.json');
+
+  async function observeSave(state: string, message: string) {
+    const result = waitForSettings(page, 'PUT');
+    const toast = page.getByRole('status').filter({ hasText: message });
+    await save.click();
+    await modify.waitFor();
+    await toast.waitFor();
+    observations.push({ state, status: (await result).status(), toast: await toast.innerText(), card: await panel.locator('dl').ariaSnapshot() });
+  }
+});
+
+test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安全的重试键', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.goto(service.url + '/settings');
+  const panel = page.getByRole('region', { name: '业务日期', exact: true });
+  const modify = panel.getByRole('button', { name: '修改', exact: true });
+  const boundary = panel.getByRole('combobox', { name: '日界（整点）', exact: true });
+  const save = panel.getByRole('button', { name: '保存', exact: true });
+  const dialog = page.getByRole('alertdialog');
+  const readBack = dialog.getByRole('button', { name: '读回当前配置', exact: true });
+  const { read, write } = await webActions(page, service.url);
+  const original = await read<BusinessDaySettingsVO>(endpoint);
+
+  await modify.click();
+  await boundary.selectOption('06:00');
+  await write('PUT', endpoint, { zoneId: 'Asia/Shanghai', boundaryTime: '07:00', baseVersion: original.version });
+  const refreshed = waitForSettings(page, 'GET');
+  await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).click();
+  const refreshedVersion = (await (await refreshed).json()).data.version;
+  const conflict = waitForSettings(page, 'PUT');
+  await save.click();
+  await dialog.waitFor();
+  const response = await conflict;
+  const conflictObservation = {
+    capturedVersionUsed: response.request().postDataJSON().baseVersion === original.version,
+    listHadRefreshed: refreshedVersion !== original.version,
+    status: response.status(), dialog: await dialog.ariaSnapshot(),
+  };
+  await readBack.click();
+  await dialog.waitFor({ state: 'hidden' });
+  const versionRecovery = { boundary: await boundary.inputValue(), disabled: await save.isDisabled() };
+
+  let droppedKey: string | undefined;
+  let retriedKey: string | undefined;
+  let committedStatus: number | undefined;
+  let failReadBack = false;
+  await page.route('**' + endpoint, async route => {
+    const request = route.request();
+    if (request.method() !== 'PUT') {
+      if (!failReadBack) return route.fallback();
+      failReadBack = false;
+      return route.abort();
+    }
+    const key = request.headers()['idempotency-key'];
+    if (droppedKey) {
+      retriedKey = key;
+      committedStatus = (await route.fetch()).status();
+    } else {
+      droppedKey = key;
+    }
+    await route.abort();
+  });
+
+  await save.click();
+  await dialog.waitFor();
+  const uncertainDialog = await dialog.ariaSnapshot();
+  failReadBack = true;
+  const readFailed = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === endpoint);
+  await readBack.click();
+  await readFailed;
+  await readBack.click();
+  await dialog.waitFor({ state: 'hidden' });
+  const failedWriteRecovery = { boundary: await boundary.inputValue(), disabled: await save.isDisabled() };
+
+  await save.click();
+  await dialog.waitFor();
+  await readBack.click();
+  await modify.waitFor();
+  const committedWriteRecovery = {
+    accepted: committedStatus, reusedKey: Boolean(droppedKey) && retriedKey === droppedKey,
+    card: await panel.locator('dl').ariaSnapshot(), successToasts: await page.getByRole('status').filter({ hasText: '已保存' }).count(),
+  };
+  expect(JSON.stringify({ conflictObservation, versionRecovery, uncertainDialog, failedWriteRecovery, committedWriteRecovery }, null, 2) + '\n')
+    .toMatchSnapshot('business-day-settings-recovery.json');
+});
+
+test('作息例外冲突只列日期，历史非整点日界只在取消待生效修改时可选', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:30');
+  const { read, write, fixToday } = await webActions(page, service.url);
+  const activityTagId = await fixToday();
+  for (const [businessDate, nextDate] of [['2026-11-20', '2026-11-21'], ['2026-11-21', '2026-11-22']]) {
+    const split = { local: nextDate + 'T03:00' };
+    await write('POST', '/api/schedule/exceptions', { businessDate, slots: [
+      { start: null, end: split, activityTagId, fixedOccupied: true },
+      { start: split, end: null, activityTagId, fixedOccupied: true },
+    ] });
+  }
+  await page.goto(service.url + '/settings');
+  const panel = page.getByRole('region', { name: '业务日期', exact: true });
+  const modify = panel.getByRole('button', { name: '修改', exact: true });
+  const boundary = panel.getByRole('combobox', { name: '日界（整点）', exact: true });
+  const timeZone = panel.getByRole('combobox', { name: '业务时区', exact: true });
+  const save = panel.getByRole('button', { name: '保存', exact: true });
+  const fractional = boundary.locator('option[value="04:30"]');
+  const dialog = page.getByRole('alertdialog');
+  await modify.click();
+  const whenUnchanged = { value: await boundary.inputValue(), fractionalDisabled: await fractional.isDisabled(), saveDisabled: await save.isDisabled() };
+  await boundary.selectOption('02:00');
+  const rejected = waitForSettings(page, 'PUT');
+  await save.click();
+  await dialog.waitFor();
+  const conflict = { status: (await rejected).status(), dialog: await dialog.ariaSnapshot() };
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  const inputAfterConflict = await boundary.inputValue();
+
+  await boundary.selectOption('05:00');
+  await save.click();
+  await modify.waitFor();
+  await modify.click();
+  const canCancel = { option: await fractional.textContent(), fractionalDisabled: await fractional.isDisabled() };
+  await boundary.selectOption('04:30');
+  await timeZone.selectOption('UTC');
+  const differentZone = { fractionalDisabled: await fractional.isDisabled(), saveDisabled: await save.isDisabled() };
+  await timeZone.selectOption('Asia/Shanghai');
+  await save.click();
+  await modify.waitFor();
+  const { current, lastSaved } = await read<BusinessDaySettingsVO>(endpoint);
+  const afterCancel = { current: current.boundaryTime, lastSaved: lastSaved.boundaryTime };
+  expect(JSON.stringify({ whenUnchanged, conflict, inputAfterConflict, canCancel, differentZone, afterCancel }, null, 2) + '\n')
+    .toMatchSnapshot('business-day-settings-legacy.json');
+});
+
+function waitForSettings(page: Page, method: 'GET' | 'PUT') {
+  return page.waitForResponse(response => new URL(response.url()).pathname === endpoint && response.request().method() === method);
+}
+
+async function webActions(page: Page, url: string) {
+  const headers = { Origin: url, 'Sec-Fetch-Site': 'same-origin' };
+  const health = await page.request.get(url + '/api/health', { headers });
+  if (!health.ok()) throw new Error(await health.text());
+  const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN');
+  if (!cookie) throw new Error('缺少 Web CSRF Cookie');
+  const read = async <T>(path: string): Promise<T> => {
+    const response = await page.request.get(url + path, { headers });
+    if (!response.ok()) throw new Error(await response.text());
+    return (await response.json()).data;
+  };
+  const write = async (method: 'PUT' | 'POST', path: string, data: unknown) => {
+    const response = await page.request.fetch(url + path, { method, data,
+      headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(cookie.value), 'Idempotency-Key': randomUUID() },
+    });
+    if (!response.ok()) throw new Error(await response.text());
+  };
+  return { read, write, async fixToday() {
+    const { items } = await read<{ items: { category: string; activityTagId: string }[] }>('/api/activity-tags');
+    const activityTagId = items.find(tag => tag.category === 'LIFE')!.activityTagId;
+    await write('POST', '/api/days/2026-11-19/unplanned-activities', { name: '固化当前业务日', activityTagId });
+    return activityTagId;
+  } };
+}

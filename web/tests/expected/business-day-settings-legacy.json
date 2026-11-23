@@ -1,0 +1,24 @@
+{
+  "whenUnchanged": {
+    "value": "04:30",
+    "fractionalDisabled": true,
+    "saveDisabled": true
+  },
+  "conflict": {
+    "status": 409,
+    "dialog": "- alertdialog \"2 条作息例外与新设置冲突\":\n  - heading \"2 条作息例外与新设置冲突\" [level=2]\n  - list:\n    - listitem:\n      - time: 11月20日\n    - listitem:\n      - time: 11月21日\n  - button \"关闭\""
+  },
+  "inputAfterConflict": "02:00",
+  "canCancel": {
+    "option": "04:30（当前值）",
+    "fractionalDisabled": false
+  },
+  "differentZone": {
+    "fractionalDisabled": true,
+    "saveDisabled": true
+  },
+  "afterCancel": {
+    "current": "04:30",
+    "lastSaved": "04:30"
+  }
+}

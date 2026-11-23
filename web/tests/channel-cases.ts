@@ -28,7 +28,6 @@ export const s1ChannelCases = [
   ['listDraftRevisions', 'GET', '/api/days/{businessDate}/draft-revisions', 'shared'],
   ['listPlanVersions', 'GET', '/api/days/{businessDate}/plan-versions', 'web'],
   ['listTimeZones', 'GET', '/api/time-zones', 'web'],
-  ['previewBusinessDayChange', 'POST', '/api/settings/business-day/preview', 'web'],
   ['publishDraft', 'POST', '/api/drafts/{draftId}/publish', 'web'],
   ['rejectDraft', 'POST', '/api/drafts/{draftId}/reject', 'web'],
   ['replaceDraft', 'PUT', '/api/days/{businessDate}/draft', 'mcp'],

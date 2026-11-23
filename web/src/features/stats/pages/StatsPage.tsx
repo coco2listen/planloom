@@ -5,10 +5,10 @@ import { BusinessDatePicker } from '../../../components/common/BusinessDatePicke
 import { Feedback } from '../../../components/common/Feedback';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useState } from 'react';
+import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { displayTime } from '../../dayplan/components/DayFrame';
 import { useListGoals } from '../../goal/api/goals';
 import { useListActivityTags } from '../../schedule/api/schedule';
-import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { useStats } from '../api/stats';
 import { statsDuration, shortStatsDate } from '../components/StatsDuration';
 import { StatsBreakdown } from '../components/StatsBreakdown';
@@ -42,12 +42,9 @@ export function StatsPage() {
   const navigate = useNavigate({ from: '/stats' });
   const stats = useStats(search);
   const data = stats.data;
-  const business = useGetBusinessDaySettings().data?.data.data;
   const coordinateDate = data?.period === 'DAY' ? data.range.startDate : data?.runningSegment?.businessDate;
-  const configurations = business ? [business.current, ...business.history].sort((a, b) =>
-    b.effectiveFromDate.localeCompare(a.effectiveFromDate)) : [];
-  const historical = coordinateDate ? configurations.find(config => config.effectiveFromDate <= coordinateDate) : undefined;
-  const zone = historical?.zoneId ?? configurations.at(-1)?.zoneId ?? 'UTC';
+  const businessDay = useGetDayPlan(coordinateDate ?? '', { enabled: !!coordinateDate });
+  const zone = businessDay.data?.day.zoneId;
 
   function change(patch: StatsSearch) {
     void navigate({ search: previous => ({ ...previous, ...patch }), replace: true });
@@ -87,11 +84,13 @@ export function StatsPage() {
     </Feedback>}
     {data ? <>
       <StatsKpis data={data} />
-      {data.runningSegment && <p className="stats-timer"><TriangleAlert size={16} aria-hidden />
+      {data.runningSegment && zone && <p className="stats-timer"><TriangleAlert size={16} aria-hidden />
         有尚未计入的执行时段：{shortStatsDate(data.runningSegment.businessDate).replace('/', '月')}日 {displayTime(data.runningSegment.startedAt, zone)}
         {' '}开始的计时仍在进行中，结束后按开始业务日期计入统计。
       </p>}
-      <StatsMainChart data={data} zone={zone} />
+      {coordinateDate && !zone && businessDay.isError && <Feedback error={businessDay.error}
+        retry={() => void businessDay.refetch()}>无法读取该业务日的时区。</Feedback>}
+      {(data.period !== 'DAY' || zone) && <StatsMainChart data={data} zone={zone} />}
       <div className="stats-analysis"><StatsBreakdown data={data} /><StatsTrend data={data} /></div>
     </> : !stats.error && <div className="panel stats-loading" role="status">正在读取统计…</div>}
   </main>;

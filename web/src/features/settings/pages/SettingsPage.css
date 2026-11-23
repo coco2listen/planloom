@@ -3,14 +3,6 @@
 .settings-sections > section { align-content: start; gap: 12px; }
 .settings-sections > section > .section-title { font-size: var(--text-xl); line-height: var(--leading-xl); }
 .settings-panel:has(> .settings-loading:only-child, > .settings-read-failure:only-child) { padding-block: 11px; }
-.settings-effective-row > summary {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  cursor: pointer; list-style: none;
-}
-.settings-effective-row > summary::-webkit-details-marker { display: none; }
-.settings-history-label { display: inline-flex; align-items: center; gap: 7px; color: var(--color-foreground-soft); }
-.settings-history-list { padding-block: 8px 4px; color: var(--color-foreground-soft); }
-.settings-effective-row[open] .settings-history-label svg { transform: rotate(180deg); }
 .settings-panel button { min-height: 32px; padding-block: 4px; font-weight: 400; }
 .settings-panel .details-list { margin: 0; }
 .settings-panel .details-list > div { grid-template-columns: 124px minmax(0, 1fr); min-height: 52px; }
@@ -25,9 +17,6 @@
 .settings-nav a[aria-current="location"] { background: var(--color-accent); color: var(--color-accent-foreground); font-weight: 500; }
 @media (max-width: 700px) { .settings-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; } .settings-nav { position: static; display: flex; flex-wrap: wrap; } }
 
-.settings-summary-open, details[open] > summary .settings-summary-closed { display: none; }
-details[open] > summary .settings-summary-open { display: inline; }
-.settings-config-badge { border-radius: var(--radius-full); padding: 1px 8px; color: var(--color-accent-foreground); background: var(--color-accent); }
 .settings-space-panel { padding: 12px 23px 16px; gap: 8px; }
 .settings-space-panel .details-list > div { min-height: 44px; padding-block: 6px; }
 .settings-path { display: flex; align-items: center; gap: 12px; }
@@ -44,22 +33,6 @@ details[open] > summary .settings-summary-open { display: inline; }
 .settings-problem { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--text-sm); line-height: var(--leading-sm); }
 .settings-problem svg { flex: none; margin-block-start: 2px; }
 
-.settings-panel .settings-scheduled-row { display: block; padding-block: 0 8px; border-top: 0; }
-.settings-scheduled { display: flex; gap: 8px; align-items: flex-start; padding: 12px; border-radius: var(--radius-md); background: var(--color-info-soft); color: var(--color-info-foreground); font-size: var(--text-sm); }
-.settings-scheduled svg { flex: none; margin-block-start: 2px; }
-.settings-panel .settings-history-row:has(details[open]) { align-items: start; padding-block-start: 15px; }
-.settings-history-list { margin-inline-start: -136px; }
-.settings-history-list ul { margin-block: 5px 8px; }
-.settings-history-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 0; padding-block: 3px; font-size: var(--text-sm); line-height: var(--leading-sm); }
-.settings-history-list li > span:first-child { min-width: 180px; }
-.settings-history-list > p { font-size: var(--text-xs); }
-.settings-preview-title { font-size: var(--text-sm); font-weight: 600; }
-.settings-change-preview { display: grid; gap: 6px; padding: 12px; background: var(--color-muted); border-radius: var(--radius-md); font-size: var(--text-sm); }
-.settings-change-preview .details-list > div { border: 0; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; padding-block: 2px; }
-.settings-change-preview dt, .settings-change-preview small { color: var(--color-muted-foreground); font-size: var(--text-xs); }
-.settings-preview-note { justify-content: flex-start; align-items: flex-start; font-size: var(--text-sm); }
-.settings-preview-note svg { flex: none; margin-block-start: 2px; }
-.settings-preview-footnote { font-size: var(--text-xs); }
 
 .settings-restart-connection { position: sticky; top: 0; z-index: 2; }
 .settings-restart-connection + .settings-frame .settings-nav { top: 56px; }
