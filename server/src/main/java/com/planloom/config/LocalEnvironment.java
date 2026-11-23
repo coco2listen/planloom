@@ -157,7 +157,8 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Relocation(UUID id, RelocationMode mode, String directory, boolean deleteOldDirectory,
         @JsonSetter(nulls = Nulls.SET) String sourceKey,
-        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseKey) {
+        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseKey,
+        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseVersion) {
     }
 
     /**
@@ -170,6 +171,6 @@ public class LocalEnvironment implements WebServerFactoryCustomizer<Configurable
     public record Cleanup(UUID id, String directory, @JsonSetter(nulls = Nulls.SET) String key,
         boolean deleteOldDirectory, String targetKey, String targetDatabaseKey,
         @JsonSetter(nulls = Nulls.SET) RelocationMode mode,
-        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseKey) {
+        @JsonSetter(nulls = Nulls.SET) String sourceDatabaseVersion) {
     }
 }

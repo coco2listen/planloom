@@ -67,12 +67,28 @@ final class WorkspaceFiles {
     }
 
     static String databaseIdentity(Path file) throws IOException {
+        return databaseAttributes(file).fileKey().toString();
+    }
+
+    static String databaseVersion(Path file) throws IOException {
+        Path wal = file.resolveSibling(file.getFileName() + "-wal");
+        String walVersion = Files.notExists(wal, LinkOption.NOFOLLOW_LINKS) ? "" : fileVersion(wal);
+        return fileVersion(file) + "\n" + walVersion;
+    }
+
+    private static String fileVersion(Path file) throws IOException {
+        BasicFileAttributes attributes = databaseAttributes(file);
+        return attributes.fileKey() + "|" + attributes.creationTime() + "|" + attributes.lastModifiedTime()
+            + "|" + attributes.size();
+    }
+
+    private static BasicFileAttributes databaseAttributes(Path file) throws IOException {
         BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class,
             LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isRegularFile() || attributes.fileKey() == null) {
             throw new IOException("规划空间数据库的文件身份不可验证");
         }
-        return attributes.fileKey().toString();
+        return attributes;
     }
 
     static boolean overlaps(Path left, Path right) {

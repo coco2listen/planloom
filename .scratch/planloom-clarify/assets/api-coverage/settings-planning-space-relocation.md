@@ -11,4 +11,4 @@
 | R1、R2、R6 | `schedulePlanningSpaceRelocation`、`cancelPlanningSpaceRelocation` | 更换使用空位置，已有安排时须先取消。只有显式确认完整旧路径的 `NEW` 才能递归删除，`MOVE` 的回执中 `deleteOldDirectory` 为 false。搬迁后只清理已验证、已迁移的数据库，用户文件及历史 HTML 文件留在原位。旧版清理回执缺少模式时保留原目录。 |
 | R4、R5、R7 | `restartLocalService`、`getHealth`、`getPlanningSpace` | 详见[重启本地服务接口对账](settings-restart-local-service.md)。 |
 
-[Spring 启动与 HTTP 测试](../../../../server/src/test/java/com/planloom/setup/PlanningSpaceStartupTest.java)覆盖保留用户文件、精确确认、取消、失败目标路径及文件被更换时的保护。[安装包启动快照](../../../../server/src/test/runtime/workspace-startup.expected.json)覆盖旧版待处理请求、搬迁中断恢复与源目录为空时的移除。
+[Spring 启动与 HTTP 测试](../../../../server/src/test/java/com/planloom/setup/PlanningSpaceStartupTest.java)覆盖保留用户文件、精确确认、取消、失败目标路径及源数据库在发布后被替换或修改时的保护。[安装包启动快照](../../../../server/src/test/runtime/workspace-startup.expected.json)覆盖旧版待处理请求、搬迁中断恢复与源目录为空时的移除。

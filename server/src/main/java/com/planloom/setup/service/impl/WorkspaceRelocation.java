@@ -90,9 +90,8 @@ class WorkspaceRelocation {
                 if (!target.equals(WorkspaceFiles.physicalPath(target)) || !WorkspaceFiles.empty(target)) {
                     throw new IOException("新位置不再为空或已更换");
                 }
-                if (request.mode() == RelocationMode.MOVE && request.sourceDatabaseKey() == null) {
-                    // 旧请求可以在首次复制前补录数据库身份，已发布的旧请求则缺少此证明。
-                    request = recordLegacyMoveDatabase(settings, source, request);
+                if (request.mode() == RelocationMode.MOVE) {
+                    request = recordMoveSource(settings, source, request);
                 }
                 populate(source, staging, request, now);
                 Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -104,7 +103,7 @@ class WorkspaceRelocation {
             database.disengage();
             Cleanup cleanup = new Cleanup(request.id(), source.toString(), originalDirectoryKey(source, request),
                 request.mode() == RelocationMode.NEW && request.deleteOldDirectory(), WorkspaceFiles.identity(target),
-                WorkspaceFiles.databaseIdentity(candidate), request.mode(), request.sourceDatabaseKey());
+                WorkspaceFiles.databaseIdentity(candidate), request.mode(), request.sourceDatabaseVersion());
             environment.save(new Settings(settings.port(), target.toString(), null, cleanup, null,
                 null, settings.residualPath()));
         } catch (IOException | SQLException | RuntimeException failure) {
@@ -117,11 +116,15 @@ class WorkspaceRelocation {
         }
     }
 
-    private Relocation recordLegacyMoveDatabase(Settings settings, Path source, Relocation request) throws IOException {
-        String databaseKey = WorkspaceFiles.databaseIdentity(source.resolve(WorkspaceDatabase.DATABASE_NAME));
-        Relocation verified =
-            new Relocation(request.id(), request.mode(), request.directory(), false, request.sourceKey(),
-                databaseKey);
+    private Relocation recordMoveSource(Settings settings, Path source, Relocation request) throws IOException {
+        Path file = source.resolve(WorkspaceDatabase.DATABASE_NAME);
+        String databaseKey = WorkspaceFiles.databaseIdentity(file);
+        if (request.sourceDatabaseKey() != null && !request.sourceDatabaseKey().equals(databaseKey)) {
+            throw new IOException("当前规划空间数据库已更换");
+        }
+        // 复制前记录原库和 WAL 的状态，重启恢复时用它判断原库是否仍可清理。
+        Relocation verified = new Relocation(request.id(), request.mode(), request.directory(), false,
+            request.sourceKey(), databaseKey, WorkspaceFiles.databaseVersion(file));
         environment.save(new Settings(settings.port(), settings.workspace(), verified, settings.cleanup(),
             settings.relocationFailure(), settings.relocationFailureTargetPath(), settings.residualPath()));
         return verified;
@@ -190,11 +193,9 @@ class WorkspaceRelocation {
             if (!Objects.equals(WorkspaceFiles.identity(source), request.sourceKey())) {
                 throw new IOException("当前规划空间目录已更换");
             }
-            if (request.sourceDatabaseKey() != null
-                && !request.sourceDatabaseKey().equals(WorkspaceFiles.databaseIdentity(current))) {
-                throw new IOException("当前规划空间数据库已更换");
-            }
+            verifyMoveDatabase(current, request.sourceDatabaseVersion());
             database.backup(current, candidate);
+            verifyMoveDatabase(current, request.sourceDatabaseVersion());
             // 历史 HTML 文件保留在源目录，兼容既有搬迁操作在新位置提供的副本。
             WorkspaceFiles.copySnapshots(source.resolve("snapshot"), staging.resolve("snapshot"));
             if (database.inspect(candidate) == SchemaCompatibility.UPGRADE_REQUIRED) {
@@ -241,7 +242,7 @@ class WorkspaceRelocation {
             log.warn("无法移除规划空间搬迁标记", failure);
             residue = target.resolve(MARKER).toString();
         }
-        boolean move = cleanup.mode() == RelocationMode.MOVE && cleanup.sourceDatabaseKey() != null;
+        boolean move = cleanup.mode() == RelocationMode.MOVE && cleanup.sourceDatabaseVersion() != null;
         boolean deleteTree = cleanup.mode() == RelocationMode.NEW && cleanup.deleteOldDirectory();
         // 旧清理回执无法区分 MOVE 与明确确认删除的 NEW，保守保留原目录。
         if (move || deleteTree) {
@@ -256,7 +257,7 @@ class WorkspaceRelocation {
                         throw new IOException("目录已更换，未删除");
                     }
                     if (move) {
-                        cleanMigratedDatabase(old, cleanup.sourceDatabaseKey());
+                        cleanMigratedDatabase(old, cleanup.sourceDatabaseVersion());
                     } else {
                         WorkspaceFiles.deleteOwnedTree(old, cleanup.key());
                     }
@@ -269,12 +270,16 @@ class WorkspaceRelocation {
         environment.save(new Settings(settings.port(), settings.workspace(), null, null, null, null, residue));
     }
 
-    private static void cleanMigratedDatabase(Path directory, String key) throws IOException {
+    private static void verifyMoveDatabase(Path file, String version) throws IOException {
+        if (!Objects.equals(WorkspaceFiles.databaseVersion(file), version)) {
+            throw new IOException("当前规划空间数据库已更换或修改");
+        }
+    }
+
+    private static void cleanMigratedDatabase(Path directory, String version) throws IOException {
         Path oldDatabase = directory.resolve(WorkspaceDatabase.DATABASE_NAME);
         if (!Files.notExists(oldDatabase, LinkOption.NOFOLLOW_LINKS)) {
-            if (!Objects.equals(WorkspaceFiles.databaseIdentity(oldDatabase), key)) {
-                throw new IOException("数据库文件已更换，未删除");
-            }
+            verifyMoveDatabase(oldDatabase, version);
             Files.delete(oldDatabase);
         }
         try {

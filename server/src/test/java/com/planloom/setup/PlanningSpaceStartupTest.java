@@ -10,6 +10,7 @@ import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -409,7 +410,7 @@ class PlanningSpaceStartupTest {
             if (!legacy) {
                 ObjectNode pending = (ObjectNode)config.get("cleanup");
                 pending.put("mode", RelocationMode.MOVE.name());
-                pending.put("sourceDatabaseKey", fileKey(oldDatabase));
+                pending.put("sourceDatabaseVersion", versionWithoutWal(oldDatabase));
                 Files.move(oldDatabase, home.resolve("previous-database"));
                 Files.writeString(oldDatabase, "用户的新文件");
             }
@@ -430,6 +431,45 @@ class PlanningSpaceStartupTest {
             同名文件: 用户的新文件
             legacy: 200 UP [keep.txt, planloom.db] 残留: 无
             """.strip());
+    }
+
+    @Test
+    void preservesDatabaseModifiedAfterTargetPublication() throws Exception {
+        Path home = home();
+        Path old = Files.createDirectory(home.resolve("old"));
+        Path target = Files.createDirectory(home.resolve("published"));
+        int port = config(home, old);
+        Path oldDatabase = old.resolve(DATABASE);
+        migrate(oldDatabase, null);
+        Path published = Files.copy(oldDatabase, target.resolve(DATABASE));
+
+        JsonMapper json = JsonMapper.shared();
+        CleanupFixture cleanup = new CleanupFixture(UUID.randomUUID(), old.toString(), fileKey(old), false,
+            fileKey(target), fileKey(published));
+        ObjectNode config = json.valueToTree(new PublishedFixture(port, target.toString(), cleanup));
+        ObjectNode task = (ObjectNode)config.get("cleanup");
+        task.put("mode", RelocationMode.MOVE.name());
+        Files.setLastModifiedTime(oldDatabase, FileTime.fromMillis(1000));
+        task.put("sourceDatabaseVersion", versionWithoutWal(oldDatabase));
+        Files.writeString(home.resolve("config.json"), json.writeValueAsString(config));
+        execute(oldDatabase, "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '复制后更新', 1, 1)");
+
+        try (Session restarted = start(home, port)) {
+            JsonNode state = restarted.data(restarted.request(get(SPACE)));
+            assertThat(restarted.status() + " " + workspaceListing(old)
+                + "\n残留: " + state.path("residualPath").asString("无").replace(old.toString(), "<原目录>")
+                + "\n旧库: " + query(oldDatabase, "SELECT name FROM goal WHERE id=11")).isEqualTo("""
+                    200 UP [planloom.db]
+                    残留: <原目录>
+                    旧库: 复制后更新
+                    """.strip());
+        }
+    }
+
+    private static String versionWithoutWal(Path path) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class);
+        return attributes.fileKey() + "|" + attributes.creationTime() + "|" + attributes.lastModifiedTime()
+            + "|" + attributes.size() + "\n";
     }
 
     private static String fileKey(Path path) throws IOException {

@@ -238,7 +238,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
         }
 
         persistPending(settings, new Relocation(UUID.randomUUID(), request.mode(), destination.toString(),
-            deleteOld, key, databaseKey));
+            deleteOld, key, databaseKey, null));
         return planningSpace();
     }
 
