@@ -37,45 +37,6 @@
       "retryAfterRecovery": 0
     },
     {
-      "category": "数据与快照",
-      "loading": {
-        "samples": [
-          {
-            "state": "规划空间加载中",
-            "width": 1440,
-            "overflow": 0
-          },
-          {
-            "state": "规划空间加载中",
-            "width": 1366,
-            "overflow": 0
-          }
-        ],
-        "aria": "- region \"规划空间\":\n  - heading \"规划空间\" [level=3]\n  - status \"正在读取规划空间\""
-      },
-      "controlsWhileLoading": 0,
-      "failed": {
-        "samples": [
-          {
-            "state": "规划空间读取失败",
-            "width": 1440,
-            "overflow": 0
-          },
-          {
-            "state": "规划空间读取失败",
-            "width": 1366,
-            "overflow": 0
-          }
-        ],
-        "aria": "- region \"规划空间\":\n  - heading \"规划空间\" [level=3]\n  - alert:\n    - text: 无法读取规划空间。\n    - button \"重试\""
-      },
-      "recovered": 200,
-      "retryAfterRecovery": 0,
-      "panels": [
-        "规划空间"
-      ]
-    },
-    {
       "category": "AI 集成",
       "loading": {
         "samples": [
@@ -90,7 +51,7 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - paragraph: MCP 与 Skill 安装到所选项目目录。更换目录后，旧项目中的文件会保留，请按需自行处理。\n  - status \"正在读取客户端安装状态\""
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - status \"正在读取客户端安装状态\""
       },
       "controlsWhileLoading": 0,
       "failed": {
@@ -106,7 +67,79 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - paragraph: MCP 与 Skill 安装到所选项目目录。更换目录后，旧项目中的文件会保留，请按需自行处理。\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
+      },
+      "recovered": 200,
+      "retryAfterRecovery": 0
+    },
+    {
+      "category": "本地服务",
+      "loading": {
+        "samples": [
+          {
+            "state": "本地服务加载中",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "本地服务加载中",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - status \"正在读取运行配置\""
+      },
+      "controlsWhileLoading": 0,
+      "failed": {
+        "samples": [
+          {
+            "state": "本地服务读取失败",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "本地服务读取失败",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"本地服务\":\n  - heading \"本地服务\" [level=2]\n  - alert:\n    - text: 无法读取运行配置。\n    - button \"重试\""
+      },
+      "recovered": 200,
+      "retryAfterRecovery": 0
+    },
+    {
+      "category": "数据",
+      "loading": {
+        "samples": [
+          {
+            "state": "规划空间加载中",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "规划空间加载中",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"数据\":\n  - heading \"数据\" [level=2]\n  - status \"正在读取规划空间\""
+      },
+      "controlsWhileLoading": 0,
+      "failed": {
+        "samples": [
+          {
+            "state": "规划空间读取失败",
+            "width": 1440,
+            "overflow": 0
+          },
+          {
+            "state": "规划空间读取失败",
+            "width": 1366,
+            "overflow": 0
+          }
+        ],
+        "aria": "- region \"数据\":\n  - heading \"数据\" [level=2]\n  - alert:\n    - text: 无法读取规划空间。\n    - button \"重试\""
       },
       "recovered": 200,
       "retryAfterRecovery": 0

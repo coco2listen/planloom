@@ -1,0 +1,97 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { queryClient } from '../../../app/providers';
+import { ProblemError } from '../../../lib/http';
+import { planningSpaceQueryKey } from '../../setup/api/setup';
+import { getHealth, healthQueryKey } from '../api/health';
+import { restartLocalService } from '../api/settings';
+
+type RestartState = 'idle' | 'requesting' | 'waiting' | 'offline' | 'failed';
+
+type RestartAttempt = {
+  previousPid: number;
+  controller: AbortController;
+  deadline: number;
+  checking: boolean;
+};
+
+export function useRestartLocalService(pid: number | undefined) {
+  const attempt = useRef<RestartAttempt | undefined>(undefined);
+  const [state, setState] = useState<RestartState>('idle');
+  const [checking, setChecking] = useState(false);
+  const watching = state === 'waiting' || state === 'offline';
+
+  async function restart() {
+    if (!pid || attempt.current) return;
+    const controller = new AbortController();
+    const current = { previousPid: pid, controller, deadline: 0, checking: false };
+    attempt.current = current;
+    setState('requesting');
+    try {
+      await restartLocalService(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
+      if (attempt.current === current) setState('waiting');
+    } catch (error) {
+      if (attempt.current !== current) return;
+      if (error instanceof ProblemError) {
+        attempt.current = undefined;
+        setState('failed');
+        return;
+      }
+      setState('offline');
+    }
+    current.deadline = Date.now() + 10_000;
+  }
+
+  async function checkConnection() {
+    const current = attempt.current;
+    if (!current || current.checking) return;
+    current.checking = true;
+    setChecking(true);
+    try {
+      const health = await getHealth(AbortSignal.any([current.controller.signal, AbortSignal.timeout(2000)]));
+      if (attempt.current !== current) return;
+      const service = health.data.data;
+      if (service.service !== 'planloom' || !Number.isSafeInteger(service.pid) || service.pid <= 0 ||
+        (service.status !== 'UP' && service.status !== 'DEGRADED')) {
+        setState('offline');
+        return;
+      }
+      if (service.pid === current.previousPid) {
+        if (Date.now() >= current.deadline) setState('offline');
+        return;
+      }
+      // 替代进程的健康检查可能先于 UI 观察到断连。读回真实规划空间，确认更换结果。
+      await queryClient.cancelQueries({ queryKey: healthQueryKey, exact: true });
+      queryClient.setQueryData(healthQueryKey, health);
+      await queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true });
+      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, exact: true });
+      if (attempt.current === current) {
+        attempt.current = undefined;
+        setState('idle');
+      }
+    } catch {
+      if (attempt.current === current) setState('offline');
+    } finally {
+      current.checking = false;
+      if (!current.controller.signal.aborted) setChecking(false);
+    }
+  }
+
+  const check = useEffectEvent(checkConnection);
+  useEffect(() => {
+    if (!watching) return;
+    void check();
+    const timer = window.setInterval(() => void check(), 1500);
+    return () => window.clearInterval(timer);
+  }, [watching]);
+
+  useEffect(() => () => {
+    attempt.current?.controller.abort();
+    attempt.current = undefined;
+  }, []);
+
+  return {
+    state, restart, checkConnection, checking,
+    busy: watching || state === 'requesting',
+    dismissFailure: () => setState('idle'),
+  };
+}

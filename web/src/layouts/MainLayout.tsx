@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
@@ -24,7 +24,8 @@ export function MainLayout() {
   const { pathname, search } = useLocation();
   const router = useRouter();
   // 导航时先更新 location，再更新路由匹配；从同一份 location 判断路径与分类。
-  const settingsCategory = pathname === '/settings' ? validateSettingsSearch(search).category : undefined;
+  const inSettings = pathname === '/settings';
+  const settingsCategory = inSettings ? validateSettingsSearch(search).category : undefined;
   const health = useGetHealth(3000);
   const unavailable = serviceUnavailable(health.error);
   const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
@@ -34,10 +35,17 @@ export function MainLayout() {
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
   const inSchedule = pathname === '/schedule';
+  // PID 变化后会重新读取引导状态，期间保留已打开的设置页和重启读回过程。
+  const [settingsOpened, setSettingsOpened] = useState(false);
   const admitted = Boolean(welcome.data?.completedAt);
   const welcomeDestination = Object.values(welcomeDestinations).find(({ destination }) =>
     destination.to === pathname && (destination.to !== '/settings' || destination.search.category === settingsCategory),
   );
+  useEffect(() => {
+    if (!inSettings) setSettingsOpened(false);
+    else if (service && (!ready || (welcome.data && (admitted || welcomeDestination)))) setSettingsOpened(true);
+  }, [inSettings, service, ready, welcome.data, admitted, welcomeDestination]);
+  const settingsWelcomeTitle = inSettings && ready && !admitted ? welcomeDestination?.title : undefined;
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
@@ -86,22 +94,22 @@ export function MainLayout() {
   const redirectTo = !service || (ready && !welcome.data) ? undefined
     : ready && !admitted && !inWelcome && !welcomeDestination ? '/welcome'
     : inWelcome ? (ready ? undefined : '/settings')
-    : service.status === 'DEGRADED' && pathname !== '/settings' && !inSchedule ? '/settings'
+    : service.status === 'DEGRADED' && !inSettings && !inSchedule ? '/settings'
     : undefined;
   useEffect(() => {
     if (redirectTo === '/welcome') void router.navigate({ to: '/welcome', search: {}, replace: true });
-    if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data-snapshot' }, replace: true });
+    if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data' }, replace: true });
   }, [redirectTo, pathname, settingsCategory, router]);
 
   if (!service && (!inSchedule || health.isPending)) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
-  if (ready && !welcome.data && !inSchedule) return <main className="page-frame">
+  if (ready && !welcome.data && !inSchedule && !(inSettings && settingsOpened)) return <main className="page-frame">
     {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
   </main>;
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
   if (inWelcome) return <Outlet />;
-  if (ready && !admitted && welcomeDestination && !inSchedule) {
+  if (ready && !admitted && welcomeDestination && !inSchedule && !inSettings) {
     return <WelcomeDestinationLayout title={welcomeDestination.title}><Outlet /></WelcomeDestinationLayout>;
   }
 
@@ -114,7 +122,7 @@ export function MainLayout() {
 
   return (
     <>
-      <header className="topbar" data-schedule={inSchedule || undefined}>
+      {!settingsWelcomeTitle && <header className="topbar" data-schedule={inSchedule || undefined}>
         <Link className="brand-link" to="/day" aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
           <Link to="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</Link>
@@ -130,8 +138,8 @@ export function MainLayout() {
           </button>
           <Link to="/settings" search={{}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
-      </header>
-      <Outlet />
+      </header>}
+      {inSettings ? <WelcomeDestinationLayout title={settingsWelcomeTitle}><Outlet /></WelcomeDestinationLayout> : <Outlet />}
     </>
   );
 }

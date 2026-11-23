@@ -19,11 +19,12 @@ export interface RelocationVO {
 export interface PlanningSpaceVO {
   directory: string;
   status: 'AVAILABLE' | 'UNAVAILABLE';
-  reason: string | null;
-  backupPath: string | null;
-  residualPath: string | null;
-  relocationFailure: string | null;
-  pendingRelocation: RelocationVO | null;
+  reason?: string | null;
+  backupPath?: string | null;
+  residualPath?: string | null;
+  relocationFailure?: string | null;
+  relocationFailureTargetPath?: string | null;
+  pendingRelocation?: RelocationVO | null;
   location: LocalPath;
   database: LocalPath;
   appDirectory: LocalPath;

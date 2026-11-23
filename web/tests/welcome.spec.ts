@@ -189,19 +189,19 @@ test('AI 集成已就绪时以客户端标记替代修改入口，窄屏下换�
   expect(JSON.stringify({ welcome, destination: path(page) }, null, 2) + '\n').toMatchSnapshot('welcome-installed-ai.json');
 });
 
-test('引导期间设置只放行明确访问的业务日期与 AI 集成', async ({ page, service }) => {
+test('引导期间通过业务日期进入设置后可浏览所有区块，其他直达链接回到引导', async ({ page, service }) => {
   await page.goto(service.url + '/welcome');
   const businessLink = page.getByRole('group', { name: '业务日期' }).getByRole('link');
   await businessLink.click();
   await page.getByRole('heading', { name: '业务日界与业务时区' }).waitFor();
   const businessDay = await observeDestination(page);
-  const settingsNav = page.getByRole('navigation', { name: '设置分类' });
-  await settingsNav.getByRole('link', { name: 'AI 集成', exact: true }).click();
+  await page.goto(service.url + '/settings?category=ai');
   await page.getByRole('heading', { name: 'AI 集成', exact: true }).waitFor();
   const ai = await observeDestination(page);
+  const settingsNav = page.getByRole('navigation', { name: '设置分类' });
   await settingsNav.getByRole('link', { name: '本地服务', exact: true }).click();
-  await page.waitForURL('**/welcome');
-  const blockedInPage = path(page);
+  const selected = await settingsNav.locator('[aria-current="location"]').textContent();
+  const inPage = { path: path(page), selected };
 
   const blockedDirect = [];
   for (const destination of ['/settings', '/settings?category=data-snapshot', '/settings?category=invalid',
@@ -210,6 +210,6 @@ test('引导期间设置只放行明确访问的业务日期与 AI 集成', asyn
     await page.waitForURL('**/welcome');
     blockedDirect.push({ destination, redirected: path(page) });
   }
-  expect(JSON.stringify({ businessDay, ai, blockedInPage, blockedDirect }, null, 2) + '\n')
+  expect(JSON.stringify({ businessDay, ai, inPage, blockedDirect }, null, 2) + '\n')
     .toMatchSnapshot('welcome-settings-allowance.json');
 });

@@ -28,6 +28,10 @@ export async function updateLaunchMode(payload: UpdateLaunchModeDTO) {
   return request<RuntimeStatusVO>(runtimeQueryKey[0] + '/launch-mode', { method: 'PUT', json });
 }
 
+export function restartLocalService(signal: AbortSignal) {
+  return request<null>(runtimeQueryKey[0] + '/restart', { method: 'POST', signal });
+}
+
 export function getBusinessDaySettings(signal?: AbortSignal) {
   return request<BusinessDaySettingsVO>(businessDaySettingsQueryKey[0], { signal });
 }
