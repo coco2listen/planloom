@@ -8,6 +8,12 @@
 
 优化上述页面或功能时，必须复核引导页的状态推导、任务行内值、焦点卡内容和返回引导条。
 
+## Schedule
+
+[作息设计](features/schedule.figcraft)包含主视图、日期面板与本地组件。路由为 `/schedule`，代码模块为 `schedule`。
+
+`dayplan` 通过 `/schedule?date=…&editException=true` 直接打开对应业务日的例外编辑态。`welcome` 的作息任务进入 `/schedule`，引导未完成时通过页面顶部的「返回引导」回到 `/welcome`。返回条沿用 [首次引导设计](features/welcome.figcraft)的组件样式，所需组件已收录在作息设计中。
+
 ## 旧版全站设计
 
 尚未归档的功能可查阅[全站设计板](planloom.fig)，该文件作为只读参考。
