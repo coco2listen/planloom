@@ -27,6 +27,7 @@ export function MainLayout() {
   const ready = service?.status === 'UP' && !health.isError;
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
+  const inSchedule = pathname === '/schedule';
   const admitted = Boolean(welcome.data?.completedAt);
   const welcomeDestination = Object.values(welcomeDestinations).find(({ destination }) =>
     destination.to === pathname && (destination.to !== '/settings' || destination.search.category === settingsCategory),
@@ -79,26 +80,26 @@ export function MainLayout() {
   const redirectTo = !service || (ready && !welcome.data) ? undefined
     : ready && !admitted && !inWelcome && !welcomeDestination ? '/welcome'
     : inWelcome ? (ready ? undefined : '/settings')
-    : service.status === 'DEGRADED' && pathname !== '/settings' ? '/settings'
+    : service.status === 'DEGRADED' && pathname !== '/settings' && !inSchedule ? '/settings'
     : undefined;
   useEffect(() => {
     if (redirectTo === '/welcome') void router.navigate({ to: '/welcome', search: {}, replace: true });
     if (redirectTo === '/settings') void router.navigate({ to: '/settings', search: { category: 'data-snapshot' }, replace: true });
   }, [redirectTo, pathname, settingsCategory, router]);
 
-  if (!service) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
+  if (!service && (!inSchedule || health.isPending)) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
-  if (ready && !welcome.data) return <main className="page-frame">
+  if (ready && !welcome.data && !inSchedule) return <main className="page-frame">
     {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
   </main>;
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
   if (inWelcome) return <Outlet />;
-  if (ready && !admitted && welcomeDestination) {
+  if (ready && !admitted && welcomeDestination && !inSchedule) {
     return <WelcomeDestinationLayout title={welcomeDestination.title}><Outlet /></WelcomeDestinationLayout>;
   }
 
-  const connection = unavailable ? '服务不可用' : abnormal ? '服务异常' : '已连接';
+  const connection = unavailable || (inSchedule && abnormal) ? '服务不可用' : abnormal ? '服务异常' : '已连接';
   function refresh() {
     void queryClient.refetchQueries({ type: 'active' });
     void router.invalidate();
@@ -106,7 +107,7 @@ export function MainLayout() {
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar" data-schedule={inSchedule || undefined}>
         <Link className="brand-link" to="/day" aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
           <Link to="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</Link>
