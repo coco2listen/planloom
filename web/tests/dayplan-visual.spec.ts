@@ -44,8 +44,7 @@ async function saveFormalSchedule(page: Page, crossesBoundary = false) {
       return { startTime, endTime, activityTagId: tag.activityTagId, fixedOccupied: fixedOccupied ?? false,
         ...(names && startTime === '12:00' ? { activityName: '午餐' } : {}) };
     });
-    const base = { baseSlots: slots(crossesBoundary ? monday.slice(1) : monday, true), weekdayOverrides: [{ weekday: 2, slots: slots(crossesBoundary ? tuesday.slice(1) : tuesday, false) }],
-      todayRemaining: 'USE_NEW' };
+    const base = { baseSlots: slots(crossesBoundary ? monday.slice(1) : monday, true), weekdayOverrides: [{ weekday: 2, slots: slots(crossesBoundary ? tuesday.slice(1) : tuesday, false) }] };
     async function save(path: string, method: string, body: object) {
       const response = await fetch(path, {
         method,

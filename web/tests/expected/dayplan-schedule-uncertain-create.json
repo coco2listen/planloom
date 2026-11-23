@@ -1,0 +1,12 @@
+{
+  "pendingDraft": "保留的例外草稿",
+  "failedReadDraft": "保留的例外草稿",
+  "attempts": [
+    201,
+    201
+  ],
+  "sameKey": true,
+  "samePayload": true,
+  "sameException": true,
+  "rendered": "保留的例外草稿"
+}

@@ -53,7 +53,7 @@ async function session(page: Page, service: {
     const times = entries ?? [{ start: '04:00', end: '04:00', activityTagId: study }]
     const baseSlots = times.map(({ start, end, activityTagId, fixedOccupied = false }) =>
       ({ startTime: start, endTime: end, activityTagId, fixedOccupied }))
-    await read('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [], todayRemaining: 'USE_NEW' })
+    await read('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [] })
   }
   return { send, read, task, item, replace, study, practice, tags: tags.items, configureSchedule }
 }

@@ -80,13 +80,10 @@ export interface EffectiveScheduleVO {
   researchAdviceEnabled: boolean;
 }
 
-export interface ScheduleExceptionSummaryVO {
+export interface ScheduleExceptionVO {
   exceptionId: string;
   businessDate: string;
   changedSlotSummary: string[];
-}
-
-export interface ScheduleExceptionVO extends ScheduleExceptionSummaryVO {
   version: number;
   effectiveAt: string;
   slots: EffectiveSlotVO[];
@@ -145,13 +142,6 @@ export interface ScheduleTemplateVO {
 export interface SaveScheduleTemplateDTO {
   baseSlots: ScheduleTemplateSlotDTO[];
   weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotDTO[] }[];
-  todayRemaining?: 'USE_NEW' | 'KEEP_OLD';
-}
-
-export interface ScheduleTemplateVersionPageVO {
-  items: ScheduleTemplateVersionVO[];
-  total: number;
-  nextCursor: string | null;
 }
 
 export interface ScheduleSettingsVO {
@@ -168,20 +158,11 @@ export interface UpdateScheduleSettingsDTO {
   researchAdviceEnabled?: boolean;
 }
 
-type ScheduleAction = 'SAVE_TEMPLATE' | 'CREATE_EXCEPTION';
-
 export interface SchedulePageVO {
   configured: boolean;
   dayBoundary: { localTime: string; timezone: string };
   template: ScheduleTemplateVO | null;
-  todayKeepsOld: boolean;
-  todayHasException: boolean;
-  nextSevenDays: EffectiveScheduleDayVO[];
-  selectedDay: EffectiveScheduleDayVO;
-  exceptions: { upcoming: ScheduleExceptionVO[]; expired: ScheduleExceptionSummaryVO[] };
   activityTags: ActivityTagVO[];
   settings: ScheduleSettingsVO;
   repetitionSettings: RepetitionSettingsVO;
-  allowedActions: ScheduleAction[];
-  blockedActions: { action: ScheduleAction; reason: 'SCHEDULE_NOT_CONFIGURED' }[];
 }

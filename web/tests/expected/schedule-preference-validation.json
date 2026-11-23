@@ -1,0 +1,20 @@
+{
+  "validation": [
+    "请输入大于 0 的整数分钟。",
+    "第 1 轮请填写大于 0 的整数天数。"
+  ],
+  "rejected": 0,
+  "writes": [
+    [
+      "/api/schedule/settings",
+      {
+        "baseVersion": 0,
+        "focusMinutes": 55
+      }
+    ]
+  ],
+  "successToast": {
+    "beforeTimeout": true,
+    "afterTimeout": false
+  }
+}

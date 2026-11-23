@@ -1,0 +1,13 @@
+{
+  "conflict": {
+    "messages": [
+      "作息设置在其他位置有更新。读回最新设置后再保存。"
+    ],
+    "saveDisabled": true,
+    "saved": "已保存",
+    "savedRound": "6",
+    "savedRoundDisabled": true
+  },
+  "latest": "58",
+  "saveDisabled": true
+}

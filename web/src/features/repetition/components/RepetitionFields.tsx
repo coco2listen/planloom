@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import { Feedback } from '../../../components/common/Feedback';
-import { Input } from '../../../components/ui/input';
-import { Label } from '../../../components/ui/label';
+import { NumberUnitField } from '../../../components/common/NumberUnitField';
 import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
@@ -13,23 +12,22 @@ import type { RepetitionSettingsVO } from '../types/repetition';
 
 const rounds = ['round1Days', 'round2Days', 'round3Days', 'round4Days', 'round5Days'] as const;
 
-export function useRepetitionFields(readLatest: () => Promise<unknown>) {
-  const form = useForm({ resolver: zodResolver(repetitionSettingsSchema) });
+export function useRepetitionFields(readLatest: () => Promise<unknown>, settings?: RepetitionSettingsVO) {
+  const form = useForm({ resolver: zodResolver(repetitionSettingsSchema), defaultValues: settings && fieldValues(settings) });
   const key = useIdempotencyKey();
   const recovery = useWriteReadBack(readLatest);
   const { dirtyFields } = form.formState;
   const changed = rounds.filter((round) => dirtyFields[round]);
   const mutation = useMutation({
     mutationFn: (payload: UpdateRepetitionSettingsDTO) => updateRepetitionSettings(payload, key.headers(payload).headers),
-    onError: recovery.requireFor,
+    onError: (failure: Error) => recovery.requireFor(failure),
   });
   const problem: Problem | undefined = mutation.error instanceof ProblemError ? mutation.error.problem : undefined;
   const conflict = problem?.versionConflict;
   const retry = isUncertainWrite(mutation.error) ? mutation.variables : undefined;
 
   function reset(settings: RepetitionSettingsVO) {
-    const { version, ...intervals } = settings;
-    form.reset({ ...intervals, baseVersion: version });
+    form.reset(fieldValues(settings));
     mutation.reset();
     recovery.clear();
     key.clear();
@@ -51,31 +49,23 @@ export function useRepetitionFields(readLatest: () => Promise<unknown>) {
   return { form, changed, mutation, reset, rebase, payload, conflict, retry, recovery };
 }
 
+function fieldValues({ version, ...intervals }: RepetitionSettingsVO) {
+  return { ...intervals, baseVersion: version };
+}
+
 export type RepetitionEditor = ReturnType<typeof useRepetitionFields>;
 
-export function RepetitionFields({ editor, disabled, onChange }: {
-  editor: RepetitionEditor; disabled?: boolean; onChange?: () => void;
+export function RepetitionFields({ editor, disabled, status }: {
+  editor: RepetitionEditor; disabled?: boolean; status?: ReactNode;
 }) {
-  const { form, mutation, changed, conflict } = editor;
-  return <fieldset className="stack schedule-repetition-fields" disabled={disabled}>
-    <legend className="section-title">复习默认间隔</legend>
-    <p className="schedule-caption">第 1 轮从任务完成日算起，之后按相邻间隔推导。</p>
-    <div className="schedule-repetition-rounds">
-      {rounds.map((round, index) => <Label key={round}>
-        <span>第 {index + 1} 轮</span>
-        <Input type="number" min="1" step="1" required aria-label={`第 ${index + 1} 轮（天）`}
-          aria-invalid={!!form.formState.errors[round] || (mutation.isError && changed.includes(round))}
-          {...form.register(round, { valueAsNumber: true, onChange })} />
-      </Label>)}
+  const { form } = editor;
+  return <fieldset className="schedule-preference-group" disabled={disabled}>
+    <legend>复习默认间隔{status}</legend>
+    <div className="schedule-preference-rounds">
+      {rounds.map((round, index) => <NumberUnitField key={round} label={`第 ${index + 1} 轮`} unit="天" min={1}
+        {...form.register(round, { valueAsNumber: true })}
+        error={form.formState.errors[round] && `第 ${index + 1} 轮请填写大于 0 的整数天数。`} />)}
     </div>
-    {rounds.some((round) => form.formState.errors[round]) && <Feedback>请填写大于 0 的整数天数。</Feedback>}
-    {conflict?.fields.map((field) => {
-      const index = rounds.findIndex((round) => round === field.field);
-      return <p className="schedule-caption" key={field.field}>
-        第 {index + 1} 轮当前为 {(field.currentValue as { integer?: number } | null)?.integer} 天，本次修改为 {(field.proposedValue as { integer?: number } | null)?.integer} 天。
-        {field.lastChange && `最近更新于 ${field.lastChange.changedAt}（${field.lastChange.channel}）。`}
-      </p>;
-    })}
-    <p className="schedule-caption">修改只影响以后开启的复习序列。</p>
+    <p className="schedule-preference-hint">第 1 轮从任务完成日算起，之后按相邻间隔推导；修改只影响以后开启的复习序列。</p>
   </fieldset>;
 }

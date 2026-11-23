@@ -1,0 +1,26 @@
+{
+  "attemptsAtConflict": 1,
+  "draftAtConflict": "基础模板 16:00 – 17:00 工作",
+  "attempts": 2,
+  "freshKey": true,
+  "slots": [
+    [
+      "12:00",
+      "13:00",
+      "MEAL",
+      "午餐与休息"
+    ],
+    [
+      "13:00",
+      "14:00",
+      "MEAL",
+      "午餐与休息"
+    ],
+    [
+      "16:00",
+      "17:00",
+      "WORK",
+      null
+    ]
+  ]
+}

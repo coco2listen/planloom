@@ -59,11 +59,11 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await write('PATCH', '/api/activity-tags/' + meal.activityTagId, { baseVersion: meal.version, includeInPlan: true })
   await write('PUT', '/api/schedule/template', { baseSlots: [
     { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
-  ], weekdayOverrides: [], todayRemaining: 'USE_NEW' })
+  ], weekdayOverrides: [] })
   await write('POST', '/api/welcome/complete', { aiSkipped: true })
   const space = await service.readWorkspace()
   await page.goto(service.url + '/schedule')
-  await page.getByRole('heading', { name: '基础模板', exact: true }).waitFor()
+  await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()
   await measure('作息')
 
   const shell = await data<AppShellVO>(await request.get(service.url + '/api/app-shell', web))

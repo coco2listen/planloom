@@ -741,3 +741,11 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 }
 .day-delete-fact span { color: var(--color-muted-foreground); font-size: 12px; line-height: 18px; }
 .day-delete-fact p { margin: 0; line-height: 22px; font-weight: 500; }
+.day-schedule-slot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+  align-items: end;
+  border-bottom: 1px solid var(--color-divider);
+  padding-bottom: 12px;
+}

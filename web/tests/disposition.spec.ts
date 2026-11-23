@@ -56,7 +56,7 @@ async function setup(page: Page, service: { url: string; workspace: string; mcpT
     baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: date, slots,
   }
-  await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+  await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   const dayPath = '/days/' + date
   const range = (start: string, end: string) => ({ start: { local: date + 'T' + start }, end: { local: date + 'T' + end } })
   const draft = await read<DraftVO>('PUT', dayPath + '/draft', {

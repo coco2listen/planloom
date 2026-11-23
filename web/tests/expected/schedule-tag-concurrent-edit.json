@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "code": "SUCCESS",
+  "usedOriginalVersion": true,
+  "submitted": [
+    "study",
+    null
+  ],
+  "latest": [
+    "study",
+    "研究档案"
+  ]
+}

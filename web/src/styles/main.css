@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../../../docs/design/frontend/tokens/theme.css";
+@import "./design.css";
 
 @layer base {
   body { margin: 0; background: var(--color-background); color: var(--color-foreground); font: var(--text-base)/var(--leading-base) var(--font-sans); }
@@ -70,16 +71,11 @@
   transform: translate(-50%, -50%); overscroll-behavior: contain;
 }
 
-.schedule-grid { display: grid; grid-template-columns: minmax(0, 912fr) minmax(0, 440fr); gap: 24px; }
-.schedule-table { width: 100%; border-collapse: collapse; text-align: left; }
-.schedule-table th, .schedule-table td { padding: 8px 6px; border-bottom: 1px solid var(--color-divider); overflow-wrap: anywhere; }
 .tag-chip { display: inline-block; padding: 2px 8px; border-radius: var(--radius-full); }
-.schedule-slot-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; border-bottom: 1px solid var(--color-divider); padding-bottom: 12px; }
-@media (max-width: 780px) { .schedule-grid { grid-template-columns: minmax(0, 1fr); } .schedule-grid .sticky-sidebar { position: static; } }
 
 .wordmark { display: inline-flex; gap: 10px; align-items: center; font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: 600; }
 .brand-link { justify-self: start; display: inline-flex; }
-.topbar { min-height: 56px; padding: 6px 40px; background: var(--color-background); border-bottom: 0; }
+.topbar { min-height: var(--spacing-ui-nav); padding: 6px 40px; background: var(--color-ui-canvas); border-bottom: 0; }
 .topbar nav { gap: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-full); padding: 3px; background: var(--color-nav); }
 .topbar nav a, .topbar-actions a { display: inline-flex; align-items: center; gap: 8px; }
 .topbar-actions { justify-self: end; display: flex; align-items: center; }
@@ -99,16 +95,6 @@
   .topbar-actions .connection { padding-inline: 4px; }
 }
 
-.schedule-grid .panel { padding: 16px; }
-.schedule-grid .section-title { font-size: var(--text-lg); line-height: var(--leading-lg); }
-.schedule-banner { background: var(--color-muted); padding: 11px 14px; border-radius: var(--radius-lg); }
-.schedule-banner svg { color: var(--color-success-foreground); }
-.schedule-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.schedule-weekdays [aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-foreground); border-color: var(--color-primary); }
-@media (max-width: 780px) {
-  .schedule-grid { grid-template-columns: minmax(0, 1fr); }
-  .schedule-weekdays { display: flex; flex-wrap: wrap; }
-}
 
 .schedule-frame { padding-block-start: 12px; }
 .schedule-frame button.button-secondary, .schedule-frame button.button-primary {

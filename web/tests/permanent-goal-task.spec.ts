@@ -152,7 +152,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
       weekday: index + 1, start: '04:00', end: '04:00', activityTagId, fixedOccupied: false,
     })),
   };
-  await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+  await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   await data('PUT', '/days/' + tomorrow + '/draft', {
     draftId: null, baseDraftVersion: null, aiSummary: null, items: [],
     unscheduledTasks: [{ taskId, reason: '等待安排执行' }],

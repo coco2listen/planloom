@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
-import { createScheduleException, deleteScheduleException, updateScheduleException } from '../api/schedule';
-import { createScheduleExceptionSchema, deleteScheduleExceptionParamsSchema, updateScheduleExceptionSchema } from '../api/validation';
-import type { ActivityTagVO, CreateScheduleExceptionDTO, DeleteScheduleExceptionParams, EffectiveScheduleDayVO, ExceptionSlotDTO, ScheduleExceptionVO, UpdateScheduleExceptionDTO } from '../types/schedule';
+import { createScheduleException, deleteScheduleException, updateScheduleException, useGetEffectiveSchedule } from '../../schedule/api/schedule';
+import { createScheduleExceptionSchema, deleteScheduleExceptionParamsSchema, updateScheduleExceptionSchema } from '../../schedule/api/validation';
+import type { ActivityTagVO, CreateScheduleExceptionDTO, DeleteScheduleExceptionParams, EffectiveScheduleDayVO, ExceptionSlotDTO, ScheduleExceptionVO, UpdateScheduleExceptionDTO } from '../../schedule/types/schedule';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
@@ -13,28 +13,57 @@ import { Button } from '../../../components/ui/button';
 import { formatUtcOffset, localPointForInstant, possibleOffsets } from '../../../lib/business-time';
 import type { LocalDateTimeDTO } from '../../../types/business-time';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import type { BusinessDayVO } from '../types/dayplan';
+import { formatLocal } from './DayFrame';
 
 type ExceptionChange =
   | { kind: 'create'; payload: CreateScheduleExceptionDTO }
   | { kind: 'update'; id: string; payload: UpdateScheduleExceptionDTO }
   | { kind: 'delete'; id: string; payload: DeleteScheduleExceptionParams };
 
-export function ExceptionEditor({ day, zone, existing, tags, close, reload, readLatest, suspended }: {
+type ExceptionEditorProps = {
   suspended: boolean;
-  day: EffectiveScheduleDayVO; zone: string; existing?: ScheduleExceptionVO; tags: ActivityTagVO[];
+  day: BusinessDayVO; existing?: ScheduleExceptionVO; tags: ActivityTagVO[];
   close: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>;
-}) {
+};
+
+export function ExceptionEditor(props: ExceptionEditorProps) {
+  const { day, existing, close, suspended } = props;
+  const [original] = useState(existing);
+  const [prefill, setPrefill] = useState(original?.slots);
+  const effective = useGetEffectiveSchedule(day.businessDate, !original);
+  // 首次读回只用于预填。后台更新期间继续保留表单、草稿和原幂等键。
+  if (!prefill && effective.isSuccess && !effective.isFetching) {
+    setPrefill(effective.data?.slots ?? []);
+  }
+  if (prefill) {
+    return <ExceptionForm {...props} existing={original} prefill={prefill} />;
+  }
+  return <Dialog title="调整当日作息" close={close}>
+    {effective.isError ? <Feedback error={effective.error}
+      retry={suspended ? undefined : () => void effective.refetch()} />
+      : <p role="status">正在读取当日作息…</p>}
+    <div className="row justify-end"><Button variant="outline" onClick={close}>取消</Button></div>
+  </Dialog>;
+}
+
+function ExceptionForm({ day, existing: original, prefill, tags, close, reload, readLatest, suspended }:
+  ExceptionEditorProps & { prefill: EffectiveScheduleDayVO['slots'] }) {
+  const { businessDate, startAt, endAt, zoneId: zone } = day;
+  const dayStart = formatLocal(startAt, zone);
+  const dayEnd = formatLocal(endAt, zone);
   const availableTags = tags.filter((tag) => !tag.disabledAt);
   const [deleting, setDeleting] = useState(false);
-  const [original] = useState(existing);
   const recovery = useWriteReadBack(readLatest);
   const fields = useForm<CreateScheduleExceptionDTO>({
     resolver: zodResolver(createScheduleExceptionSchema),
     defaultValues: {
-      businessDate: day.businessDate,
-      slots: (existing?.slots ?? day.slots).flatMap(slot => slot.activityTag ? [{
-        start: slot.anchoredStart ? null : localPointForInstant(slot.startLocal, slot.timeRange.startAt),
-        end: slot.anchoredEnd ? null : localPointForInstant(slot.endLocal, slot.timeRange.endAt),
+      businessDate,
+      slots: prefill.flatMap(slot => slot.activityTag ? [{
+        start: slot.anchoredStart || (!original && Date.parse(slot.timeRange.startAt) === Date.parse(startAt))
+          ? null : localPointForInstant(slot.startLocal, slot.timeRange.startAt),
+        end: slot.anchoredEnd || (!original && Date.parse(slot.timeRange.endAt) === Date.parse(endAt))
+          ? null : localPointForInstant(slot.endLocal, slot.timeRange.endAt),
         activityTagId: slot.activityTag.activityTagId,
         activityName: slot.activityName,
         fixedOccupied: slot.fixedOccupied,
@@ -83,14 +112,38 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
     setSlots((current) => current.map((slot, offset) => offset === index ? { ...slot, ...update } : slot));
     save.reset();
   }
-  return <Dialog title={deleting ? `删除 ${day.businessDate} 作息例外？` : original ? '编辑作息例外' : '新建作息例外'}
+  function addSlot() {
+    const tag = availableTags[0];
+    if (!tag) return;
+    const previous = slots.at(-1);
+    let start = previous?.end ?? null;
+    if (previous && (!start || start.local === dayEnd)) {
+      // 拆分上一时段，为新增时段留下业务日终点之前的时间。
+      const previousStart = previous.start ? pointInTime(previous.start, zone) : Date.parse(startAt);
+      const split = Math.floor((previousStart + Date.parse(endAt)) / 120_000) * 60_000;
+      if (Number.isFinite(split) && split > previousStart) {
+        start = localPointForInstant(formatLocal(new Date(split).toISOString(), zone), new Date(split).toISOString());
+      } else {
+        start = { local: '' };
+      }
+    }
+    setSlots(current => [
+      ...current.map((slot, index) => index === current.length - 1 ? { ...slot, end: start } : slot),
+      { start, end: null, activityTagId: tag.activityTagId, fixedOccupied: false },
+    ]);
+    save.reset();
+  }
+
+  return <Dialog title={deleting ? `删除 ${businessDate} 作息例外？` : '调整当日作息'}
     close={close} busy={save.isPending || recovery.reading}>
-    <p>{day.businessDate} · {deleting ? '删除后，该业务日期恢复使用周模板。' : '从该日有效作息编辑整日例外。'}</p>
+    <p>{businessDate}{deleting && ' · 删除后恢复使用星期覆盖或基础模板。'}</p>
     {!deleting && <fieldset disabled={suspended || save.isPending || !!retry} className="stack">
-      {slots.map((slot, index) => <div className="schedule-slot-form" key={index}>
-        <ExceptionTimeField side="开始" index={index} point={slot.start} zone={zone} anchored={slot.start === null && index === 0 ? '业务日起点' : undefined}
+      {slots.map((slot, index) => <div className="day-schedule-slot" key={index}>
+        <ExceptionTimeField side="开始" index={index} point={slot.start} zone={zone} businessDate={businessDate}
+          anchorLocal={dayStart}
           change={start => edit(index, { start })} />
-        <ExceptionTimeField side="结束" index={index} point={slot.end} zone={zone} anchored={slot.end === null && index === slots.length - 1 ? '业务日终点' : undefined}
+        <ExceptionTimeField side="结束" index={index} point={slot.end} zone={zone} businessDate={businessDate}
+          anchorLocal={dayEnd}
           change={end => edit(index, { end })} />
         <label className="field"><span>活动标签</span><select aria-label={`例外时段 ${index + 1} 活动标签`} value={slot.activityTagId}
           onChange={(event) => edit(index, { activityTagId: event.target.value })}>
@@ -100,20 +153,14 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
           onChange={(event) => edit(index, { activityName: event.target.value || null })} /></label>
         <label className="row"><input type="checkbox" checked={slot.fixedOccupied}
           onChange={(event) => edit(index, { fixedOccupied: event.target.checked })} />固定占用</label>
-        <button className="button-secondary" aria-label={`删除例外时段 ${index + 1}`} disabled={slots.length === 1}
+        <button type="button" className="button-secondary" aria-label={`删除例外时段 ${index + 1}`} disabled={slots.length === 1}
           onClick={() => setSlots((current) => {
             const restored = current.filter((_, offset) => offset !== index);
             return restored.map((entry, offset) => ({ ...entry, start: offset === 0 ? null : entry.start,
               end: offset === restored.length - 1 ? null : entry.end }));
           })}>删除</button>
       </div>)}
-      <div><button className="button-secondary" disabled={!availableTags.length} onClick={() => {
-        const local = day.slots.at(-1)?.endLocal.slice(0, 16) ?? day.businessDate + 'T00:00';
-        const newStart = { local };
-        setSlots((current) => [...current.map((slot, offset) => offset === current.length - 1 ? { ...slot, end: newStart } : slot), {
-          start: current.length ? newStart : null, end: null, activityTagId: availableTags[0].activityTagId, fixedOccupied: false,
-        }]);
-      }}>新增时段</button></div>
+      <div><Button variant="outline" disabled={!availableTags.length} onClick={addSlot}>新增时段</Button></div>
     </fieldset>}
     <ContractFormFeedback errors={fields.formState.errors} labels={{ businessDate: '业务日期', slots: '作息时段' }} />
     <Feedback error={save.error} />
@@ -124,27 +171,36 @@ export function ExceptionEditor({ day, zone, existing, tags, close, reload, read
       {original && !deleting && <button className="button-danger mr-auto" disabled={suspended || save.isPending || !!retry}
         onClick={() => { setDeleting(true); save.reset(); }}>删除作息例外</button>}
       <button className="button-secondary" onClick={deleting && !retry ? () => { setDeleting(false); save.reset(); } : close} disabled={save.isPending}>取消</button>
-      <Button variant={deleting ? 'destructive' : 'default'} disabled={suspended || !slots.length || save.isPending || recovery.required}
+      <Button variant={deleting ? 'destructive' : 'default'} disabled={suspended || (!deleting && !slots.length) || save.isPending || recovery.required}
         onClick={submit}>{retry ? '按原请求重试' : deleting ? '确认删除' : '保存例外'}</Button>
     </div>
   </Dialog>;
 }
 
-function ExceptionTimeField({ side, index, point, zone, anchored, change }: {
-  side: '开始' | '结束'; index: number; point: LocalDateTimeDTO | null; zone: string; anchored?: string;
+function pointInTime(point: LocalDateTimeDTO, zone: string) {
+  const offset = point.offsetMinutes ?? possibleOffsets(point.local, zone)[0];
+  return Date.parse(point.local + ':00Z') - offset * 60_000;
+}
+
+function ExceptionTimeField({ side, index, point, zone, businessDate, anchorLocal, change }: {
+  side: '开始' | '结束'; index: number; point: LocalDateTimeDTO | null; zone: string;
+  businessDate: string; anchorLocal: string;
   change: (point: LocalDateTimeDTO) => void;
 }) {
   const label = `例外时段 ${index + 1} ${side}`;
   const offsets = point ? possibleOffsets(point.local, zone) : [];
+  const nextDay = (point?.local ?? anchorLocal).slice(0, 10) > businessDate;
   return <div className="field">
     <label className="field">
       <span>{side}</span>
-      {anchored ? <span>{anchored}</span> : <input aria-label={label} type="datetime-local"
+      {!point ? <span>{side === '开始' ? '业务日起点' : '业务日终点'} · {nextDay && '次日 '}{anchorLocal.slice(11)}</span>
+        : <input aria-label={label} type="datetime-local"
         value={point?.local ?? ''} onChange={event => {
           const local = event.target.value;
           change(point?.local === local ? point : { local });
         }} />}
     </label>
+    {point && nextDay && <span className="muted">次日</span>}
     {point && offsets.length > 1 && <label className="field">
       <span>重复时刻</span>
       <select aria-label={label + '偏移'} value={point.offsetMinutes ?? offsets[0]}

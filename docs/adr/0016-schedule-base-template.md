@@ -1,6 +1,6 @@
 # 作息改为基础模板，保存即生效并从保存时刻切换，允许未安排时段
 
-> 部分已被取代（2026-11-22）：「保存时询问今天剩余时间」改为一律从保存时刻生效，作息例外改在该日的日计划页调整，作息页只配置模板，见 [ADR 0017](0017-schedule-page-template-only.md)。以下保留原决策供追溯。
+> 部分已被取代（2026-11-22）：「保存时询问今天剩余时间」改为一律从保存时刻生效，作息例外改在该日的日计划页调整，作息页只配置模板，见 [ADR 0017](0017-schedule-page-template-only.md)。「作息未配置」的建议呈现以[周矩阵作息规格](../../.scratch/schedule-template-only/spec.md#时间网格)为准。以下保留原决策供追溯。
 
 2026-11-21。本决定取代 [作息、规则与复习](../../.scratch/planloom-clarify/issues/06-schedule-rules-review.md) Q1.1、Q3.4 中「不留缺口」、Q14.4、Q17.1 与生效日期规则、Q18.4 中「缺口」的部分，以及 [ADR 0001](0001-business-day-boundary.md) Consequences 中作息「不得产生缺口」「恰好覆盖」的表述。讨论记录见 [加减法讨论](../../.scratch/planloom-trim/issues/01-trim-grilling.md) 需求 3+4。
 

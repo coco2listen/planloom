@@ -3,17 +3,14 @@ import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type {
   ActivityTagCategory, ActivityTagListVO, ActivityTagVO, CreateActivityTagDTO, CreateScheduleExceptionDTO,
-  DeleteScheduleExceptionParams, SaveScheduleTemplateDTO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO,
+  DeleteScheduleExceptionParams, EffectiveScheduleVO, SaveScheduleTemplateDTO, ScheduleExceptionVO, SchedulePageVO, ScheduleSettingsVO,
   UpdateActivityTagDTO, UpdateScheduleExceptionDTO, UpdateScheduleSettingsDTO,
-  ScheduleTemplateVersionPageVO, ScheduleTemplateVersionVO, ScheduleTemplateVO,
+  ScheduleTemplateVersionVO,
 } from '../types/schedule';
 
-type SchedulePageParams = { date?: string };
-type ScheduleVersionsParams = { before?: string; limit?: number };
 type ActivityTagsParams = { category?: ActivityTagCategory; includeDisabled?: boolean };
 
 const schedulePath = '/api/schedule';
-const versionsPath = '/api/schedule/template/versions';
 const exceptionPath = '/api/schedule/exceptions';
 const activityTagsPath = '/api/activity-tags';
 
@@ -26,24 +23,16 @@ function withQuery(path: string, params?: Record<string, string | number | boole
   return search ? `${path}?${search}` : path;
 }
 
-export function schedulePageQueryKey(params?: SchedulePageParams) {
-  return params ? [schedulePath, params] as const : [schedulePath] as const;
+export function schedulePageQueryKey() {
+  return [schedulePath] as const;
 }
 
-export function scheduleVersionsQueryKey(params?: ScheduleVersionsParams) {
-  return params ? [versionsPath, params] as const : [versionsPath] as const;
+export function getSchedulePage(signal?: AbortSignal) {
+  return request<SchedulePageVO>(schedulePath, { signal });
 }
 
-export function getSchedulePage(params?: SchedulePageParams, signal?: AbortSignal) {
-  return request<SchedulePageVO>(withQuery(schedulePath, params), { signal });
-}
-
-export function listScheduleVersions(params?: ScheduleVersionsParams, signal?: AbortSignal) {
-  return request<ScheduleTemplateVersionPageVO>(withQuery(versionsPath, params), { signal });
-}
-
-export function getScheduleVersion(versionId: string, signal?: AbortSignal) {
-  return request<ScheduleTemplateVO>(`${versionsPath}/${versionId}`, { signal });
+export function getEffectiveSchedule(date: string, signal?: AbortSignal) {
+  return request<EffectiveScheduleVO>(withQuery(schedulePath + '/effective', { from: date, to: date }), { signal });
 }
 
 export function listActivityTags(params?: ActivityTagsParams, signal?: AbortSignal) {
@@ -51,28 +40,24 @@ export function listActivityTags(params?: ActivityTagsParams, signal?: AbortSign
 }
 
 export function useGetSchedulePage(
-  params?: SchedulePageParams,
   options?: Pick<UseQueryOptions<ApiResponse<SchedulePageVO>>, 'refetchInterval' | 'refetchOnMount'>,
 ) {
   return useQuery({
-    queryKey: schedulePageQueryKey(params),
-    queryFn: ({ signal }) => getSchedulePage(params, signal),
+    queryKey: schedulePageQueryKey(),
+    queryFn: ({ signal }) => getSchedulePage(signal),
     ...options,
   });
 }
 
-export function useListScheduleVersions(params?: ScheduleVersionsParams) {
+export function useGetEffectiveSchedule(date: string, enabled: boolean) {
   return useQuery({
-    queryKey: scheduleVersionsQueryKey(params),
-    queryFn: ({ signal }) => listScheduleVersions(params, signal),
-  });
-}
-
-export function useGetScheduleVersion(versionId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: [`${versionsPath}/${versionId}`] as const,
-    queryFn: ({ signal }) => getScheduleVersion(versionId, signal),
+    queryKey: [schedulePath + '/effective', date],
+    queryFn: ({ signal }) => getEffectiveSchedule(date, signal),
     enabled,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    select: response => response.data.data.days[0],
   });
 }
 

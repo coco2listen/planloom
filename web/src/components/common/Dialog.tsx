@@ -1,18 +1,24 @@
 import { useRef, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { cn } from 'cn';
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
+import { Button } from '../ui/button';
 
-export function Dialog({ title, close, children, busy = false, initialFocus, className }: {
+export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, design = false }: {
   title: string;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
   initialFocus?: () => HTMLElement | null;
+  restoreFocus?: () => boolean;
   className?: string;
+  design?: boolean;
 }) {
   const trigger = useRef<Element | null>(null);
 
   return <DialogRoot open onOpenChange={(open) => { if (!open && !busy) close(); }}>
-    <DialogContent className={className} showCloseButton={false} aria-describedby={undefined}
+    <DialogContent className={cn(design && 'ui-theme ui-dialog', className)} showCloseButton={false} aria-describedby={undefined}
+      overlayClassName={design ? 'ui-dialog-scrim' : undefined}
       onOpenAutoFocus={(event) => {
         trigger.current = document.activeElement;
         const target = initialFocus?.();
@@ -23,11 +29,18 @@ export function Dialog({ title, close, children, busy = false, initialFocus, cla
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        if (trigger.current instanceof HTMLElement && trigger.current.isConnected) trigger.current.focus();
+        if (restoreFocus?.() !== false && trigger.current instanceof HTMLElement && trigger.current.isConnected) {
+          trigger.current.focus();
+        }
       }}
       onInteractOutside={(event) => event.preventDefault()}>
-      <div className="stack">
-        <DialogTitle>{title}</DialogTitle>
+      <div className={design ? 'ui-dialog-stack' : 'stack'}>
+        {design ? <header className="ui-dialog-header">
+          <DialogTitle>{title}</DialogTitle>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭" disabled={busy} onClick={close}>
+            <X size={16} aria-hidden="true" />
+          </Button>
+        </header> : <DialogTitle>{title}</DialogTitle>}
         {children}
       </div>
     </DialogContent>

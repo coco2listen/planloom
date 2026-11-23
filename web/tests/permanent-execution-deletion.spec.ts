@@ -97,7 +97,7 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
     weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId }))
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: businessDate, slots }
-  await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots), todayRemaining: 'USE_NEW' })
+  await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots) })
   const draft = await data('PUT', '/days/' + businessDate + '/draft', {
     draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00', businessDate) }],

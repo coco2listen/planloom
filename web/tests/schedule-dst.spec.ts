@@ -29,7 +29,6 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
     await write('/api/schedule/template', 'PUT', {
       baseSlots: [{ startTime: '09:00', endTime: '17:00', ...context }],
       weekdayOverrides: [],
-      todayRemaining: 'KEEP_OLD',
     });
     const exception = await write('/api/schedule/exceptions', 'POST', {
       businessDate: '2026-11-01',
@@ -41,9 +40,10 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
     return exception.data as ScheduleExceptionVO;
   });
 
+  const editButton = page.getByRole('button', { name: '调整当日作息', exact: true });
   async function edit() {
-    await page.goto(service.url + '/schedule?date=2026-11-01&editException=true');
-    const form = page.getByRole('dialog', { name: '编辑作息例外' });
+    await editButton.click();
+    const form = page.getByRole('dialog', { name: '调整当日作息' });
     await form.waitFor();
     return form;
   }
@@ -53,11 +53,14 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
     await page.getByRole('button', { name: '保存例外', exact: true }).click();
     const response = await responsePending;
     if (!response.ok()) throw new Error('保存例外返回 ' + response.status() + ' ' + await response.text());
+    await page.getByRole('dialog', { name: '调整当日作息' }).waitFor({ state: 'hidden' });
     return (await response.json()).data as ScheduleExceptionVO;
   }
 
+  await page.goto(service.url + '/day/2026-11-01');
   let form = await edit();
   const laterOffsetWhenEditing = await form.getByLabel('例外时段 1 结束偏移', { exact: true }).inputValue();
+  const anchors = await form.getByText(/业务日(起点|终点)/).allTextContents();
   await form.getByLabel('例外时段 1 具体名称', { exact: true }).fill('只修改名称');
   const renamed = await save();
   form = await edit();
@@ -66,25 +69,24 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
   const earlier = await save();
 
   await service.setClock('2026-11-02T12:00:00Z');
-  await page.goto(service.url + '/schedule?date=2026-11-01');
-  await page.getByText('过去的作息例外', { exact: true }).click();
-  await page.getByRole('button', { name: '查看有效作息', exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('只修改名称', { exact: true }).waitFor();
   const current = await page.evaluate(async () => {
-    const dates = ['2026-11-01', '2026-11-02'];
-    const results = await Promise.all(dates.map(date => fetch('/api/schedule?date=' + date).then(response => response.json())));
-    return results.map(result => ({
-      source: result.data.selectedDay.source,
-      elapsedMinutes: (Date.parse(result.data.selectedDay.endAt) - Date.parse(result.data.selectedDay.startAt)) / 60_000,
-      expiredIds: result.data.exceptions.expired.map(({ exceptionId }: { exceptionId: string }) => exceptionId),
+    const { data } = await fetch('/api/schedule/effective?from=2026-11-01&to=2026-11-02').then(response => response.json());
+    return data.days.map((day: { source: string; endAt: string; startAt: string; exceptionId: string | null }) => ({
+      source: day.source,
+      elapsedMinutes: (Date.parse(day.endAt) - Date.parse(day.startAt)) / 60_000,
+      exceptionId: day.exceptionId,
     }));
   });
   const utc = (instant: string) => new Date(instant).toISOString();
   expect(JSON.stringify({
     laterOffsetWhenEditing,
+    anchors,
     renamed: [renamed.slots[0].activityName, utc(renamed.slots[0].timeRange.endAt), utc(renamed.slots[1].timeRange.startAt)],
     earlier: [utc(earlier.slots[0].timeRange.endAt), utc(earlier.slots[1].timeRange.startAt)],
-    afterBoundary: [current[0].source, current[0].elapsedMinutes, current[0].expiredIds.includes(created.exceptionId)],
+    afterBoundary: [current[0].source, current[0].elapsedMinutes, current[0].exceptionId === created.exceptionId],
     neighbor: [current[1].source, current[1].elapsedMinutes],
-    editOldDay: await page.getByRole('button', { name: '编辑作息例外', exact: true }).count(),
+    editOldDay: await editButton.count(),
   }, null, 2) + '\n').toMatchSnapshot('schedule-dst.json');
 });

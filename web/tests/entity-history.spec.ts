@@ -20,7 +20,7 @@ async function configureTomorrow(data: Awaited<ReturnType<typeof goalTestSession
   const slot = { start: '04:00', end: '04:00', fixedOccupied: false, activityName: null, activityTagId }
   const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: '2026-11-20', slots: Array.from({ length: 7 }, (_, index) => ({ ...slot, weekday: index + 1 })) }
-  return data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+  return data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   }
 
 test('对象历史按索引游标分页并按发生时的父任务关系归属', async ({ page, service }) => {
