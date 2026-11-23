@@ -19703,7 +19703,7 @@ components:
           description: Chinese explanation.
     VersionConflict:
       type: object
-      description: Present for VERSION_CONFLICT. Lists only the fields both changed since baseVersion and submitted in this request; each field carries its own last change because fields may come from different operations and channels (ticket 48 Q2).
+      description: Present for field-level VERSION_CONFLICT. Lists only the fields both changed since baseVersion and submitted in this request; each field carries its own last change because fields may come from different operations and channels (ticket 48 Q2).
       required: [currentVersion, operation, fields]
       properties:
         currentVersion:

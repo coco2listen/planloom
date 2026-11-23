@@ -12,3 +12,5 @@
 设计未覆盖待生效配置已被次日草稿引用的组合。此时保留已固化区间、时区与对应配置，替换和取消返回 `INVALID_INTERVAL`。历史非整点的当前日界仅在写回原日界和原时区以取消待生效配置时允许提交，数据库不新增非整点配置。现有待生效的整点配置用新键再次提交时保留原日期和版本，返回 `SCHEDULED`。
 
 [ScheduleContractTest](../../../../server/src/test/java/com/planloom/schedule/ScheduleContractTest.java) 的 HTTP 快照覆盖三种结果、替换、三个业务阻止原因、例外阻止后重试、旧非整点、固化、跨激活的版本冲突与稳定幂等重放。[DayPlanContractTest](../../../../server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java) 验证已有次日正式计划时的生效日期。
+
+打包验证使用隔离规划空间。由 V7 服务安排的待生效配置在 V8 升级后仍可读回，并可使用新版版本取消。实际 MCP stdio 读取验证了配置字段和相邻业务日。
