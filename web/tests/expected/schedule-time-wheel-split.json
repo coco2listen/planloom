@@ -1,0 +1,25 @@
+{
+  "initial": "11:30",
+  "afterScroll": "11:32",
+  "afterClick": "11:33",
+  "afterDrag": "11:35",
+  "selected": "35",
+  "afterOutsideClick": {
+    "wheelVisible": false,
+    "editorVisible": true
+  },
+  "cells": [
+    "基础模板 11:00 – 11:35 工作",
+    "基础模板 11:35 – 12:00 工作"
+  ],
+  "slots": [
+    [
+      "11:00",
+      "11:35"
+    ],
+    [
+      "11:35",
+      "12:00"
+    ]
+  ]
+}

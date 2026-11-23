@@ -1,9 +1,9 @@
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import type { ActivityTagVO } from '../types/schedule';
 import { scheduleTagTone } from './schedulePresentation';
+import { ScheduleTimeInput } from './ScheduleTimeInput';
 import { clockTime, day, gridTime, mergeAdjacentCell, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
 
 export function ScheduleCellEditor({ selected, cells, boundary, tags, close, apply }: {
@@ -100,9 +100,9 @@ export function ScheduleCellEditor({ selected, cells, boundary, tags, close, app
         <span>时间</span>
         <div className="schedule-editor-times">
           <div className="schedule-editor-time-inputs">
-            <Input aria-label="开始时间" type="time" value={startInput} onChange={event => setStart(event.target.value)} />
+            <ScheduleTimeInput label="开始时间" value={startInput} onChange={setStart} />
             <span aria-hidden="true">–</span>
-            <Input aria-label="结束时间" type="time" value={endInput} onChange={event => setEnd(event.target.value)} />
+            <ScheduleTimeInput label="结束时间" value={endInput} onChange={setEnd} />
           </div>
           {splitTime === undefined && <div className="schedule-editor-time-actions">
             <Button type="button" variant="pill-neutral" onClick={() => {
@@ -116,7 +116,7 @@ export function ScheduleCellEditor({ selected, cells, boundary, tags, close, app
           </div>}
         </div>
         {splitTime !== undefined && <label className="schedule-split">
-          在 <Input aria-label="拆分时间" type="time" value={splitTime} onChange={event => setSplitTime(event.target.value)} /> 拆成两格，沿用当前活动
+          在 <ScheduleTimeInput label="拆分时间" value={splitTime} onChange={setSplitTime} /> 拆成两格，沿用当前活动
         </label>}
       </div>
     </>}

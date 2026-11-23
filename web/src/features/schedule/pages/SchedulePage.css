@@ -152,12 +152,7 @@
   border: 1px dashed var(--color-ui-grid);
   background: transparent;
 }
-.schedule-cell[data-inherited] {
-  border-radius: 0;
-  border: 0;
-  opacity: .48;
-}
-button.schedule-cell:hover:not(:disabled) { background: var(--schedule-tag-100, var(--color-ui-accent-soft)); }
+.schedule-cell:hover:not(:disabled) { background: var(--schedule-tag-100, var(--color-ui-accent-soft)); }
 .schedule-cell[data-highlighted="true"], .schedule-cell[data-selected="true"] {
   z-index: 1;
   border-color: var(--color-ui-accent-default);
@@ -185,21 +180,6 @@ button.schedule-cell:hover:not(:disabled) { background: var(--schedule-tag-100, 
   background: color-mix(in srgb, var(--schedule-tag-50), transparent 55%);
 }
 .schedule-suggestion:hover { background: var(--schedule-tag-100); }
-
-.schedule-make-override[data-slot="button"] {
-  position: absolute;
-  top: clamp(24px, 39vh, 360px);
-  inset-inline: 8%;
-  width: 84%;
-  padding: 2px;
-  opacity: 0;
-  font-size: var(--text-ui-caption);
-}
-@media (hover: none) {
-  .schedule-make-override:not(:disabled) { opacity: 1; }
-}
-.schedule-week-column:hover .schedule-make-override:not(:disabled),
-.schedule-week-column:focus-within .schedule-make-override:not(:disabled) { opacity: 1; }
 
 .schedule-override-menu {
   display: grid;
@@ -235,7 +215,6 @@ button.schedule-cell:hover:not(:disabled) { background: var(--schedule-tag-100, 
   width: 90px;
   padding-inline: var(--spacing-ui-2);
 }
-.schedule-split input { width: 96px; }
 .schedule-split { padding: var(--spacing-ui-2); background: var(--color-ui-muted); border-radius: var(--radius-ui-sm); }
 .schedule-chips { display: flex; flex-wrap: wrap; gap: var(--spacing-ui-1); }
 .schedule-chips button {

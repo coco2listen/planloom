@@ -1,0 +1,255 @@
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
+  type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { Input } from '../../../components/ui/input';
+import { Popover, PopoverAnchor, PopoverContent } from '../../../components/ui/popover';
+import './ScheduleTimeInput.css';
+
+const hour = { name: '小时', start: 0, max: 23 };
+const minute = { name: '分钟', start: 3, max: 59 };
+const format = (value: number) => String(value).padStart(2, '0');
+const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max));
+
+const rowHeight = 28;
+
+function TimeWheelOption({ id, option, selected, position, reducedMotion, onSelect }: {
+  id: string;
+  option: number;
+  selected: boolean;
+  position: MotionValue<number>;
+  reducedMotion: boolean;
+  onSelect: (value: number) => void;
+}) {
+  const y = useTransform(position, current => (option - current) * rowHeight);
+  const opacity = useTransform(position, current => Math.max(0, 1 - Math.abs(option - current) * 0.24));
+  const rotation = useTransform(position, current => (4 - clamp(option - current + 4, 8)) * 18);
+
+  return <motion.div className="schedule-time-wheel-option" id={id} role="option" aria-selected={selected}
+    style={{ y, opacity, rotateX: reducedMotion ? 0 : rotation }} onClick={() => onSelect(option)}>
+    {format(option)}
+  </motion.div>;
+}
+
+function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
+  segment: typeof hour;
+  selected: number;
+  onSelect: (value: number) => void;
+  reducedMotion: boolean;
+}) {
+  const id = useId();
+  const center = clamp(selected, segment.max);
+  const position = useMotionValue(center);
+  const target = useRef(center);
+  const list = useRef<HTMLDivElement>(null);
+  const wheelOffset = useRef(0);
+  const drag = useRef<{ id: number; y: number; position: number; active: boolean }>(null);
+
+  const snap = useCallback((value: number) => {
+    if (reducedMotion) position.jump(value);
+    else animate(position, value, { type: 'spring', stiffness: 360, damping: 32 });
+  }, [position, reducedMotion]);
+
+  useLayoutEffect(() => {
+    target.current = center;
+    snap(center);
+    return () => position.stop();
+  }, [center, position, snap]);
+
+  function select(value: number) {
+    const next = clamp(value, segment.max);
+    target.current = next;
+    if (next === center) snap(next);
+    if (next !== selected) onSelect(next);
+  }
+
+  const handleWheel = useEffectEvent((event: WheelEvent) => {
+    if (event.ctrlKey || event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    const distance = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? event.deltaY * rowHeight * 5
+      : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * rowHeight : event.deltaY;
+    wheelOffset.current += distance;
+    const steps = Math.trunc(wheelOffset.current / rowHeight);
+    if (steps === 0) return;
+    wheelOffset.current %= rowHeight;
+    select(target.current + steps);
+  });
+
+  useEffect(() => {
+    const node = list.current;
+    const onWheel = (event: WheelEvent) => handleWheel(event);
+    node?.addEventListener('wheel', onWheel, { passive: false });
+    return () => node?.removeEventListener('wheel', onWheel);
+  }, []);
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+    wheelOffset.current = 0;
+    drag.current = { id: event.pointerId, y: event.clientY, position: position.get(), active: false };
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (start?.id !== event.pointerId) return;
+    const distance = start.y - event.clientY;
+    if (!start.active) {
+      if (Math.abs(distance) < 4) return;
+      start.active = true;
+      position.stop();
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    position.set(clamp(start.position + distance / rowHeight, segment.max));
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (start?.id !== event.pointerId) return;
+    drag.current = null;
+    if (!start.active) return;
+    if (event.type !== 'pointerup') {
+      snap(center);
+      return;
+    }
+    // 快速松手时按当前速度多滚几档，再吸附到整档。
+    const inertia = reducedMotion ? 0 : Math.max(-5, Math.min(5, position.getVelocity() * 0.12));
+    select(Math.round(position.get() + inertia));
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    const keys: Record<string, number> = { Home: 0, End: segment.max, ArrowUp: center - 1, ArrowDown: center + 1 };
+    const next = keys[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    select(next);
+  }
+
+  return <div className="schedule-time-wheel-column">
+    <span aria-hidden="true">{segment.name}</span>
+    <div className="schedule-time-wheel-list" role="listbox" aria-label={segment.name} tabIndex={0} ref={list}
+      style={{ '--wheel-row-height': `${rowHeight}px` } as CSSProperties}
+      aria-activedescendant={selected === center ? `${id}-${selected}` : undefined} onKeyDown={handleKeyDown}
+      onMouseDown={event => event.preventDefault()}
+      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onLostPointerCapture={endDrag}
+      onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) drag.current = null; }}>
+      <div className="schedule-time-wheel-selection" aria-hidden="true" />
+      {Array.from({ length: segment.max + 1 }, (_, option) => <TimeWheelOption key={option} id={`${id}-${option}`}
+        option={option} selected={option === selected} position={position} reducedMotion={reducedMotion} onSelect={select} />)}
+    </div>
+  </div>;
+}
+
+export function ScheduleTimeInput({ label, value, onChange }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const firstDigit = useRef<{ segment: typeof hour; value: string }>(null);
+  const restoreCaret = useRef<number>(null);
+  const [open, setOpen] = useState(false);
+  const reducedMotion = !!useReducedMotion();
+
+  useLayoutEffect(() => {
+    if (restoreCaret.current === null) return;
+    field.current?.setSelectionRange(restoreCaret.current, restoreCaret.current);
+    restoreCaret.current = null;
+  });
+
+  function updateSegment(segment: typeof hour, next: string) {
+    const updated = value.slice(0, segment.start) + next + value.slice(segment.start + 2);
+    const caret = segment.start + 2;
+    if (updated === value) field.current?.setSelectionRange(caret, caret);
+    else {
+      restoreCaret.current = caret;
+      onChange(updated);
+    }
+  }
+
+  function writeDigit(segment: typeof hour, digit: string) {
+    const first = firstDigit.current;
+    const secondDigit = first?.segment === segment;
+    updateSegment(segment, secondDigit ? first.value + digit : `0${digit}`);
+    firstDigit.current = secondDigit ? null : { segment, value: digit };
+  }
+
+  function changeText(event: ChangeEvent<HTMLInputElement>) {
+    const { value: text, selectionStart } = event.currentTarget;
+    const inserted = (event.nativeEvent as InputEvent).data;
+    if (inserted && /^\d$/.test(inserted)) {
+      writeDigit((selectionStart ?? 1) <= 3 ? hour : minute, inserted);
+    } else if (/^\d{2}:?\d{2}$/.test(text)) {
+      firstDigit.current = null;
+      const digits = text.replace(':', '');
+      onChange(`${digits.slice(0, 2)}:${digits.slice(2)}`);
+    }
+    setOpen(true);
+  }
+
+  function changeWheel(segment: typeof hour, next: number) {
+    firstDigit.current = null;
+    updateSegment(segment, format(next));
+  }
+
+  function closeWheel() {
+    firstDigit.current = null;
+    field.current?.focus();
+    setOpen(false);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const { currentTarget, key } = event;
+    const segment = (currentTarget.selectionStart ?? 0) <= hour.start + 2 ? hour : minute;
+    if (key === 'Enter' && open) {
+      event.preventDefault();
+      closeWheel();
+      return;
+    }
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      event.preventDefault();
+      firstDigit.current = null;
+      const next = key === 'ArrowLeft' ? hour : minute;
+      currentTarget.setSelectionRange(next.start + 2, next.start + 2);
+    } else if (key === 'ArrowUp' || key === 'ArrowDown') {
+      event.preventDefault();
+      const current = Number(value.slice(segment.start, segment.start + 2));
+      changeWheel(segment, clamp(current + (key === 'ArrowUp' ? 1 : -1), segment.max));
+    } else if (/^\d$/.test(key)) {
+      event.preventDefault();
+      writeDigit(segment, key);
+    } else if (key === 'Backspace' || key === 'Delete') {
+      event.preventDefault();
+      changeWheel(segment, 0);
+    } else return;
+    setOpen(true);
+  }
+
+  return <Popover open={open} onOpenChange={next => {
+    if (!next) firstDigit.current = null;
+    setOpen(next);
+  }}>
+    <PopoverAnchor asChild>
+      <Input ref={field} type="text" inputMode="numeric" autoComplete="off" className="schedule-time-input"
+        aria-label={label} aria-haspopup="dialog" aria-controls={open ? id : undefined}
+        value={value} onChange={changeText} onKeyDown={handleKeyDown} onFocus={() => setOpen(true)}
+        onClick={event => {
+          firstDigit.current = null;
+          const input = event.currentTarget;
+          input.setSelectionRange(input.selectionStart, input.selectionStart);
+          setOpen(true);
+        }} />
+    </PopoverAnchor>
+    <PopoverContent id={id} className="ui-theme schedule-time-wheel" aria-label={`${label}滚轮`}
+      side="bottom" align="start" sideOffset={6} collisionPadding={8}
+      onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
+      onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}
+      onEscapeKeyDown={event => { event.preventDefault(); closeWheel(); }}
+      onKeyDown={event => {
+        if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
+      }}>
+      {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
+        reducedMotion={reducedMotion} selected={Number(value.slice(segment.start, segment.start + 2))}
+        onSelect={next => changeWheel(segment, next)} />)}
+    </PopoverContent>
+  </Popover>;
+}
