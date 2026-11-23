@@ -161,6 +161,8 @@ public enum ProblemCode {
     LAUNCH_MODE_CHANGED,
     /** 未能更新本地服务启动方式。 */
     LAUNCH_MODE_UPDATE_FAILED,
+    /** 当前服务无法准备重启。 */
+    SERVICE_RESTART_FAILED,
     /** 集成安装目录格式无效。 */
     INTEGRATION_DIRECTORY_INVALID,
     /** 集成安装目录不存在或不是目录。 */

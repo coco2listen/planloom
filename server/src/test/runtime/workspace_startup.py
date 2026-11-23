@@ -1,6 +1,7 @@
 """对临时 launchd 作业测量首次启动并复核启动中断后的恢复。"""
 import argparse
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 from zipfile import ZipFile
@@ -57,10 +59,10 @@ class Job:
     def fixture_run(self, *args, **kwargs):
         return subprocess.run(self.fixture + [str(value) for value in args], check=True, timeout=15, **kwargs)
 
-    def load(self):
+    def load(self, label=None):
         argv = [str(self.java), "--enable-native-access=ALL-UNNAMED", f"-Duser.home={self.home}",
                 "-jar", str(self.jar)]
-        label = f"com.planloom.trim-probe.{uuid4().hex}"
+        label = label or f"com.planloom.trim-probe.{uuid4().hex}"
         plist = self.home / (label + ".plist")
         plist.write_bytes(plistlib.dumps({
             "Label": label,
@@ -88,15 +90,22 @@ class Job:
                 time.sleep(0.05)
             raise RuntimeError(f"无法移除临时 launchd 作业 {self.target}")
 
-    def call(self, path, data=None, **headers):
+    def response(self, path, data=None, method=None, timeout=1, **headers):
         host = f"127.0.0.1:{self.port}"
         kwargs = {"Sec-Fetch-Site": "same-origin", "Origin": "http://" + host, **headers}
         body = None
         if data is not None:
             kwargs["Content-Type"] = "application/json"
             body = json.dumps(data).encode()
-        with urlopen(Request(f"http://{host}{path}", body, kwargs), timeout=1) as result:
-            return json.loads(result.read())["data"], result.headers
+        try:
+            with urlopen(Request(f"http://{host}{path}", body, kwargs, method=method), timeout=timeout) as result:
+                return result.status, json.loads(result.read()), result.headers
+        except HTTPError as error:
+            return error.code, json.loads(error.read()), error.headers
+
+    def call(self, path, data=None, **headers):
+        _, result, headers = self.response(path, data, **headers)
+        return result["data"], headers
 
     def listening(self, port=None):
         try:
@@ -120,12 +129,15 @@ class Job:
             time.sleep(0.05)
         raise RuntimeError(f"launchd 作业未能在 {OBSERVATION_TIMEOUT} 秒内返回健康检查：{self.log}")
 
-    def schedule_move(self, destination):
+    def csrf(self):
         _, headers = self.call("/api/health")
         cookie = headers["Set-Cookie"].split(";")[0]
+        return {"Cookie": cookie, "X-XSRF-TOKEN": cookie.split("=", 1)[1]}
+
+    def schedule_move(self, destination):
         data, _ = self.call("/api/settings/planning-space/relocation",
                             {"mode": "MOVE", "directory": str(destination), "deleteOldDirectory": True},
-                            Cookie=cookie, **{"X-XSRF-TOKEN": cookie.split("=", 1)[1]})
+                            **self.csrf())
         return data["pendingRelocation"]["mode"]
 
     def pause_during_copy(self, directory, pattern):
@@ -206,6 +218,108 @@ def observe_move(job, root, mode, results, timing):
     job.unload()
 
 
+def observe_managed_restart(job):
+    label = "com.planloom.test." + hashlib.sha256(os.fsencode(job.home)).hexdigest()[:16]
+    job.load(label)
+    old_pid = job.kick()
+    before = health_for(job, lambda pid: pid == old_pid)
+    before_kind = job.call("/api/settings/runtime")[0]["processKind"]
+    status, payload, headers = job.response("/api/settings/runtime/restart", method="POST", timeout=5, **job.csrf())
+    if status != 200:
+        return {"restart": [status, headers.get_content_type(), payload["code"]]}
+    after = health_for(job, lambda pid: pid != old_pid)
+    after_kind = job.call("/api/settings/runtime")[0]["processKind"]
+    return {
+        "restart": [status, headers.get_content_type(), payload],
+        "before": [before["status"], before["service"], before_kind],
+        "after": [after["status"], after["service"], after_kind],
+        "replaced": after["pid"] != old_pid,
+    }
+
+
+def observe_unmanaged_restart(job):
+    job.workspace.mkdir()
+    kept = job.workspace / "keep.txt"
+    kept.write_text("用户文件")
+    destination = job.home.parent / "restart-new-workspace"
+    with job.log.open("w") as log:
+        child = subprocess.Popen(
+            [str(job.java), "--enable-native-access=ALL-UNNAMED", f"-Duser.home={job.home}",
+             "-jar", str(job.jar), f"--PLANLOOM_HOME={job.home}"],
+            stdout=log, stderr=subprocess.STDOUT, cwd=job.home, start_new_session=True,
+        )
+        try:
+            before = health_for(job, lambda pid: pid == child.pid)
+            initial_runtime = job.call("/api/settings/runtime")[0]
+            response = job.response("/api/settings/planning-space/relocation",
+                                    {"mode": "NEW", "directory": str(destination),
+                                     "deleteOldDirectory": False}, **job.csrf())
+            if response[0] != 200:
+                raise RuntimeError(f"无法安排测试规划空间：{response[:2]}")
+            pending = [response[0], response[1]["data"]["pendingRelocation"]["mode"], destination.exists()]
+            log_path = job.home / "logs"
+            log_path.touch()
+            try:
+                restart_path = "/api/settings/runtime/restart"
+                token = (job.home / "mcp-token").read_text().strip()
+                csrf_rejection = problem(job.response(restart_path, method="POST"))
+                mcp_rejection = problem(job.response(restart_path, method="POST", Authorization=f"Bearer {token}"))
+                refused = problem(job.response(restart_path, method="POST", timeout=5, **job.csrf()))
+                after_refusal = job.call("/api/health")[0]
+            finally:
+                log_path.unlink()
+            status, payload, headers = job.response(restart_path, method="POST", timeout=5, **job.csrf())
+            if status != 200:
+                return {"restart": [status, headers.get_content_type(), payload["code"]]}
+            exit_code = child.wait(timeout=45)
+            after = health_for(job, lambda pid: pid != child.pid)
+            runtime = job.call("/api/settings/runtime")[0]
+            workspace = job.call("/api/settings/planning-space")[0]
+            return {
+                "restart": [status, headers.get_content_type(), payload],
+                "before": [before["status"], before["service"], initial_runtime["processKind"]],
+                "after": [after["status"], after["service"], runtime["processKind"]],
+                "replaced": after["pid"] != child.pid,
+                "rejected": [csrf_rejection, mcp_rejection, refused, after_refusal["status"],
+                             after_refusal["pid"] == child.pid],
+                "normalStop": [exit_code, initial_runtime["lastNormalStopAt"] is None,
+                               runtime["lastNormalStopAt"] is not None],
+                "planningSpace": [pending, Path(workspace["location"]["path"]).name,
+                                  workspace.get("pendingRelocation"), kept.read_text()],
+            }
+        finally:
+            # 重启前后进程均属于本次测试单独创建的进程组。
+            try:
+                os.killpg(child.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            child.wait(timeout=15)
+            deadline = time.monotonic() + 15
+            while job.listening():
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("临时非受管进程没有释放端口")
+                time.sleep(0.05)
+
+
+def problem(response):
+    status, payload, headers = response
+    return [status, headers.get_content_type(), payload["code"]]
+
+
+def health_for(job, matches):
+    deadline = time.monotonic() + OBSERVATION_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            status, payload, _ = job.response("/api/health")
+            health = payload["data"]
+            if status == 200 and matches(health["pid"]):
+                return health
+        except OSError:
+            pass
+        time.sleep(0.05)
+    raise RuntimeError(f"服务未在原地址返回预期进程的健康状态：{job.log}")
+
+
 def observe(java, jar, root):
     fixture = install_fixture(root, java, jar)
     jobs, results, timing = [], {}, {}
@@ -254,11 +368,14 @@ def observe(java, jar, root):
 
         for mode in ["normal", "move-copy"]:
             observe_move(job(mode), root, mode, results, timing)
+        results["非受管进程重启"] = observe_unmanaged_restart(job("unmanaged restart"))
+        results["受管进程重启"] = observe_managed_restart(job("managed-restart"))
         return results, timing
     except BaseException:
         for instance in jobs:
-            if instance.log.exists():
-                print(instance.log.read_text()[-5000:])
+            for log in (instance.log, instance.home / "logs/restart.log"):
+                if log.exists():
+                    print(log.read_text()[-5000:])
         raise
     finally:
         for instance in reversed(jobs):

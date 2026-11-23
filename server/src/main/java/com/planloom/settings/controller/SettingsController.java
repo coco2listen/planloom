@@ -20,6 +20,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -79,6 +80,24 @@ public class SettingsController {
     public Result<RuntimeStatusVO> updateLaunchMode(@Valid @RequestBody UpdateLaunchModeDTO body) {
 
         return Result.success(runtime.updateLaunchMode(body));
+    }
+
+    /**
+     * 受理重启请求，响应发出后执行重启。
+     *
+     * @return 重启交接已准备
+     * @throws com.planloom.common.exception.BusinessException 无法准备重启
+     */
+    @Operation(summary = "重启本地服务",
+        description = "Web only. Accepts a restart of the current process at the same address. "
+            + "Available when the planning space is unavailable. Success confirms that the restart is prepared; "
+            + "use the health check to observe the new process. If the connection closes before a response is "
+            + "received, check health before retrying.")
+    @PostMapping(path = RestartResponse.PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    public Result<Void> restartLocalService() {
+
+        request.setAttribute(RestartResponse.ACTION, runtime.prepareRestart());
+        return Result.success(null);
     }
 
     /**

@@ -20,7 +20,8 @@ info:
       幂等键例外：完成首次引导（`completeWelcome`）按已持久化的完成状态保证自然幂等，不带 `Idempotency-Key`。
       安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）
       不与数据库事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全。外部操作失败或
-      结果无法确认时重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*`）同样不带。
+      结果无法确认时重新读取真实状态，不宣称成功。重启本地服务（`restartLocalService`）在同一进程合并重复请求，也不带幂等键。
+      无副作用的 POST 查询（各 `preview*`）同样不带。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
     - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `baseDraftVersion`、`basePlanVersion`）。
     - 草稿写入同时绑定 `draftId` 与 `baseDraftVersion`；草稿 ID 与当前活动草稿不符时返回 409 `DRAFT_CHANGED`（ticket 48 补充约束）。
@@ -9522,6 +9523,37 @@ paths:
         '500':
         - INTERNAL_ERROR
         - LAUNCH_MODE_UPDATE_FAILED
+  /api/settings/runtime/restart:
+    post:
+      tags:
+      - settings
+      operationId: restartLocalService
+      summary: 重启本地服务
+      description: 'Web only. Accepts a restart of the current process at the same address. Available when the planning space is unavailable. Success confirms that the restart is prepared; use the health check to observe the new process. If the connection closes before a response is received, check health before retrying.'
+      security:
+      - csrfHeader: []
+      responses:
+        '200':
+          description: Restart prepared.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+        - SERVICE_RESTART_FAILED
   /api/settings/planning-space:
     get:
       tags: [setup]
@@ -19573,6 +19605,7 @@ components:
       - BUSINESS_DAY_CHANGE_INVALID
       - LAUNCH_MODE_CHANGED
       - LAUNCH_MODE_UPDATE_FAILED
+      - SERVICE_RESTART_FAILED
       - INTEGRATION_DIRECTORY_INVALID
       - INTEGRATION_DIRECTORY_NOT_FOUND
       - INTEGRATION_DIRECTORY_NOT_WRITABLE
@@ -19657,6 +19690,7 @@ components:
         BUSINESS_DAY_CHANGE_INVALID: 422
         LAUNCH_MODE_CHANGED: 409
         LAUNCH_MODE_UPDATE_FAILED: 500
+        SERVICE_RESTART_FAILED: 500
         INTEGRATION_DIRECTORY_INVALID: 400
         INTEGRATION_DIRECTORY_NOT_FOUND: 400
         INTEGRATION_DIRECTORY_NOT_WRITABLE: 400

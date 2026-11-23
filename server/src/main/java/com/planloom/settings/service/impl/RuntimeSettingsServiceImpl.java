@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     private final RoutingDataSource routing;
     private final LaunchConfiguration launch;
+    private final RuntimeRestart restart;
     private final Clock clock;
     private final BusinessDayService days;
     private final PendingChangeService pendingChanges;
@@ -45,6 +46,11 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     @Override
     public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body) {
         return launch.update(body);
+    }
+
+    @Override
+    public Runnable prepareRestart() {
+        return restart.prepare();
     }
 
     @Override

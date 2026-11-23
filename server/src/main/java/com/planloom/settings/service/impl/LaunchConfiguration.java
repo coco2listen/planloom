@@ -176,15 +176,10 @@ class LaunchConfiguration {
         String failure = null;
         try {
             String domain = domain();
-            Command job = command("/bin/launchctl", "print", domain + "/" + label);
-            if (job.code() != 0 && !job.text().contains(MISSING_JOB)) {
-                throw new IOException("launchctl print");
-            }
+            Command job = printJob(domain + "/" + label);
             String loaded = job.code() == 0 ? field(job.text(), "path") : null;
-            boolean ownedJob = manual.toString().equals(loaded) || automatic.toString().equals(loaded);
-            if (job.code() != 0 || ownedJob) {
-                processKind = ownedJob && Long.toString(pid).equals(field(job.text(), "pid")) ? MANAGED : "UNMANAGED";
-            }
+            boolean ownedJob = ownsJob(loaded);
+            processKind = processKind(job, ownedJob);
             if (MANAGED.equals(processKind)) {
                 lastExit = lastExit(job.text());
             }
@@ -215,6 +210,43 @@ class LaunchConfiguration {
         String serviceUrl = "http://127.0.0.1:" + environment.port();
         return new Readback(new RuntimeStatusVO(processKind, pid, serviceUrl, startedAt, lastStop(), lastExit, mode,
             issue, Instant.now()), failure);
+    }
+
+    synchronized String restartTarget() throws IOException, InterruptedException, TimeoutException {
+        String target = domain() + "/" + label;
+        Command job = printJob(target);
+        String kind = processKind(job, ownsJob(field(job.text(), "path")));
+        return switch (kind) {
+            case MANAGED -> target;
+            case "UNMANAGED" -> null;
+            default -> throw new IOException("无法确认当前进程是否由 Planloom LaunchAgent 管理");
+        };
+    }
+
+    void kickstart(String target) throws IOException, InterruptedException, TimeoutException {
+        Command result = command("/bin/launchctl", "kickstart", "-k", target);
+        if (result.code() != 0) {
+            throw new IOException("launchctl kickstart: " + result.text().strip());
+        }
+    }
+
+    private static Command printJob(String target) throws IOException, InterruptedException, TimeoutException {
+        Command job = command("/bin/launchctl", "print", target);
+        if (job.code() != 0 && !job.text().contains(MISSING_JOB)) {
+            throw new IOException("launchctl print");
+        }
+        return job;
+    }
+
+    private boolean ownsJob(String loaded) {
+        return manual.toString().equals(loaded) || automatic.toString().equals(loaded);
+    }
+
+    private String processKind(Command job, boolean ownedJob) {
+        if (job.code() == 0 && !ownedJob) {
+            return "UNKNOWN";
+        }
+        return ownedJob && Long.toString(pid).equals(field(job.text(), "pid")) ? MANAGED : "UNMANAGED";
     }
 
     private void enableLogin() throws IOException, InterruptedException, TimeoutException {
