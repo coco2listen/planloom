@@ -142,3 +142,30 @@ test('时长与偏好部分成功后，读回并使用同一请求只重试待�
   }, null, 2) + '\n')
     .toMatchSnapshot('schedule-preference-partial.json');
 });
+
+test('时长与偏好写入成功但读回失败，重新打开仍显示确认值', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  let failReads = false;
+  let failedRead = false;
+  await page.route('**/api/schedule', async route => {
+    if (!failReads) return route.continue();
+    failedRead = true;
+    await route.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({
+      type: 'about:blank', title: '读取作息失败', status: 500, code: 'INTERNAL_ERROR',
+    }) });
+  });
+  const opened = page.getByRole('button', { name: '时长与偏好' });
+  await page.goto(service.url + '/schedule');
+  await opened.click();
+  const dialog = page.getByRole('dialog', { name: '时长与偏好' });
+  const focus = dialog.getByRole('spinbutton', { name: '每段专注' });
+  const round = dialog.getByRole('spinbutton', { name: '第 1 轮' });
+  await focus.fill('55');
+  await round.fill('2');
+  failReads = true;
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await opened.click();
+  expect(JSON.stringify({ failedRead, focus: await focus.inputValue(), round: await round.inputValue() }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preference-confirmed-without-readback.json');
+});

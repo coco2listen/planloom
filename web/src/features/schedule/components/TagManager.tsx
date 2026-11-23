@@ -121,7 +121,7 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
               </div>
             </div>
             {edit && edit !== 'create' && edit.activityTagId === tag.activityTagId &&
-              <TagForm key={tag.activityTagId} value={tag} tags={tags} cancel={() => updateForm(undefined)} submit={mutate} />}
+              <TagForm key={tag.activityTagId} value={edit} tags={tags} cancel={() => updateForm(undefined)} submit={mutate} />}
             {tagError && !blocked && <Feedback error={save.error} />}
             {action?.tag.activityTagId === tag.activityTagId && (!tagError || !blocked) &&
               <section className="schedule-tag-inline" aria-label="确认标签操作">

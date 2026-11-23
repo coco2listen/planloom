@@ -52,12 +52,13 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const settingsStatus = settingsSaved ? 'saved' : settingsConflict ? 'conflict' : settingsRetry ? 'uncertain' : undefined;
   const repetitionStatus = repetitionSaved ? 'saved' : repetition.conflict ? 'conflict' : repetition.retry ? 'uncertain' : undefined;
 
-  function cacheConfirmedPreferences(patch: Partial<Settings>) {
+  function cacheConfirmedPreferences<Group extends keyof Settings>(group: Group, confirmed: Settings[Group]) {
     const queryKey = schedulePageQueryKey();
     const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
-    queryClient.setQueryData<ApiResponse<SchedulePageVO>>(queryKey, cached => cached && ({
-      ...cached, data: { ...cached.data, data: { ...cached.data.data, ...patch } },
-    }), { updatedAt });
+    queryClient.setQueryData<ApiResponse<SchedulePageVO>>(queryKey, cached => {
+      if (!cached || cached.data.data[group].version >= confirmed.version) return undefined;
+      return { ...cached, data: { ...cached.data, data: { ...cached.data.data, [group]: confirmed } } };
+    }, { updatedAt });
   }
 
   async function submit() {
@@ -80,6 +81,7 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
         const response = await mutation.mutateAsync(patch).catch(() => undefined);
         if (response) {
           form.reset(preferenceValues(response.data.data));
+          cacheConfirmedPreferences('settings', response.data.data);
           setSettingsSaved(true);
           settingsConfirmed = true;
         }
@@ -88,12 +90,12 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
         const response = await repetition.mutation.mutateAsync(repetition.retry ?? repetition.payload()).catch(() => undefined);
         if (response) {
           repetition.reset(response.data.data);
+          cacheConfirmedPreferences('repetitionSettings', response.data.data);
           setRepetitionSaved(true);
           repetitionConfirmed = true;
         }
       }
       if ((attemptedSettings && settingsConfirmed) || (attemptedRepetition && repetitionConfirmed)) {
-        // 已确认的组立即同步给页面，重新打开弹窗时可使用该组的新版本。
         await readLatest().catch(() => {});
       }
       if (settingsConfirmed && repetitionConfirmed) saved();

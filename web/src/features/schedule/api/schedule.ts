@@ -49,6 +49,18 @@ export function useGetSchedulePage(
   });
 }
 
+export function useGetEffectiveSchedule(date: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [schedulePath + '/effective', date],
+    queryFn: ({ signal }) => getEffectiveSchedule(date, signal),
+    enabled,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    select: response => response.data.data.days[0],
+  });
+}
+
 export function useListActivityTags<TData = ApiResponse<ActivityTagListVO>>(
   params?: ActivityTagsParams,
   options?: Pick<UseQueryOptions<ApiResponse<ActivityTagListVO>, Error, TData>, 'select'>,

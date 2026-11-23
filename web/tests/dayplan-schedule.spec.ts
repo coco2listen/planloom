@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import type { DraftVO } from '../src/features/dayplan/types/dayplan';
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule';
 import { prepareWorkspace, test } from './isolated-server';
+import { goalTestSession } from './goal-detail-fixture';
 
 test.use({ initialClock: '2026-10-30T16:00:00Z' });
 
@@ -105,4 +106,60 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
     unconfiguredEntry, emptyPrefill, newSlotAnchors, copiedNames, overflow,
     initial, saved, restored: await observeDay(), path: new URL(page.url()).pathname,
   }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule.json');
+});
+
+test('新建作息例外响应丢失后，恢复连接时保留草稿和原请求', async ({ page, service }) => {
+  const date = '2026-10-31';
+  const { data } = await goalTestSession(page, service, date);
+  const tags: ActivityTagListVO = await data('GET', '/activity-tags');
+  const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!;
+  await data('PUT', '/schedule/template', { baseSlots: [{ startTime: '10:00', endTime: '11:00',
+    activityTagId: study.activityTagId, activityName: '原定安排', fixedOccupied: false }], weekdayOverrides: [] });
+  await page.goto(service.url + '/day/' + date);
+  await page.getByRole('button', { name: '调整当日作息', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: '调整当日作息' });
+  const name = editor.getByLabel('例外时段 1 具体名称', { exact: true });
+  await name.fill('保留的例外草稿');
+
+  const attempts: { key: string; payload: string | null; status: number; exceptionId: string }[] = [];
+  await page.route('**/api/schedule/exceptions', async route => {
+    const upstream = await route.fetch();
+    const body = await upstream.json();
+    attempts.push({ key: (await route.request().allHeaders())['idempotency-key'], payload: route.request().postData(),
+      status: upstream.status(), exceptionId: body.data?.exceptionId });
+    if (attempts.length === 1) await route.abort('failed');
+    else await route.fulfill({ response: upstream });
+  });
+  await editor.getByRole('button', { name: '保存例外', exact: true }).click();
+  const readBack = editor.getByRole('button', { name: '读回日期作息' });
+  await readBack.waitFor();
+  await page.context().setOffline(true);
+  await page.locator('.connection[aria-label="服务不可用，刷新状态"]').waitFor();
+
+  const failRead = Promise.withResolvers<void>();
+  const effectiveRoute = /\/api\/schedule\/effective\?/;
+  await page.route(effectiveRoute, async route => {
+    await failRead.promise;
+    await route.abort('failed');
+  });
+  const readStarted = page.waitForRequest(effectiveRoute);
+  await page.context().setOffline(false);
+  await readStarted;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const pendingDraft = await name.count() ? await name.inputValue() : null;
+  const effectiveFailed = page.waitForEvent('requestfailed', request => effectiveRoute.test(request.url()));
+  failRead.resolve();
+  await effectiveFailed;
+  const retry = editor.getByRole('button', { name: '按原请求重试', exact: true });
+  await retry.waitFor({ timeout: 5000 });
+  const failedReadDraft = await name.inputValue();
+  await retry.click();
+  await editor.waitFor({ state: 'hidden' });
+  const revised = page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('保留的例外草稿', { exact: true });
+  await revised.waitFor();
+  const [first, replay] = attempts;
+  expect(JSON.stringify({ pendingDraft, failedReadDraft, attempts: attempts.map(attempt => attempt.status),
+    sameKey: !!first?.key && first.key === replay?.key, samePayload: first?.payload === replay?.payload,
+    sameException: !!first?.exceptionId && first.exceptionId === replay?.exceptionId, rendered: await revised.textContent(),
+  }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule-uncertain-create.json');
 });

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { createScheduleException, deleteScheduleException, getEffectiveSchedule, updateScheduleException } from '../../schedule/api/schedule';
+import { useMutation } from '@tanstack/react-query';
+import { createScheduleException, deleteScheduleException, updateScheduleException, useGetEffectiveSchedule } from '../../schedule/api/schedule';
 import { createScheduleExceptionSchema, deleteScheduleExceptionParamsSchema, updateScheduleExceptionSchema } from '../../schedule/api/validation';
 import type { ActivityTagVO, CreateScheduleExceptionDTO, DeleteScheduleExceptionParams, EffectiveScheduleDayVO, ExceptionSlotDTO, ScheduleExceptionVO, UpdateScheduleExceptionDTO } from '../../schedule/types/schedule';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -30,18 +30,14 @@ type ExceptionEditorProps = {
 export function ExceptionEditor(props: ExceptionEditorProps) {
   const { day, existing, close, suspended } = props;
   const [original] = useState(existing);
-  const date = day.businessDate;
-  const effective = useQuery({
-    queryKey: ['/api/schedule/effective', date],
-    queryFn: ({ signal }) => getEffectiveSchedule(date, signal),
-    enabled: !original,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    select: response => response.data.data.days[0],
-  });
-  if (original || (effective.isSuccess && !effective.isFetching)) {
-    return <ExceptionForm {...props} existing={original} prefill={original?.slots ?? effective.data?.slots ?? []} />;
+  const [prefill, setPrefill] = useState(original?.slots);
+  const effective = useGetEffectiveSchedule(day.businessDate, !original);
+  // 首次读回只用于预填。后台更新期间继续保留表单、草稿和原幂等键。
+  if (!prefill && effective.isSuccess && !effective.isFetching) {
+    setPrefill(effective.data?.slots ?? []);
+  }
+  if (prefill) {
+    return <ExceptionForm {...props} existing={original} prefill={prefill} />;
   }
   return <Dialog title="调整当日作息" close={close}>
     {effective.isError ? <Feedback error={effective.error}

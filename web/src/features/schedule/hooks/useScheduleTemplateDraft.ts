@@ -9,11 +9,14 @@ import {
   clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
   type GridCell, type TemplateGrid,
 } from '../components/templateGrid';
-import type { SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateVersionVO } from '../types/schedule';
+import type {
+  SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateSlotDTO, ScheduleTemplateSlotVO, ScheduleTemplateVersionVO,
+} from '../types/schedule';
 
 type Draft = {
   baseVersion: string | undefined;
   boundary: number;
+  timezone: string;
   original: TemplateGrid;
   grid: TemplateGrid;
   removed: Partial<Record<number, GridCell[]>>;
@@ -24,7 +27,38 @@ type SavePhase = 'draft' | 'saving' | 'uncertain' | 'retry' | 'conflict';
 function initialDraft(page: SchedulePageVO): Draft {
   const boundary = clockMinute(page.dayBoundary.localTime);
   const grid = readTemplateGrid(page, boundary);
-  return { baseVersion: page.template?.version.versionId, boundary, original: grid, grid, removed: {} };
+  return { baseVersion: page.template?.version.versionId, boundary, timezone: page.dayBoundary.timezone,
+    original: grid, grid, removed: {} };
+}
+
+function sameBoundary(page: SchedulePageVO, draft: Draft) {
+  return clockMinute(page.dayBoundary.localTime) === draft.boundary && page.dayBoundary.timezone === draft.timezone;
+}
+
+function sameBaseline(page: SchedulePageVO, draft: Draft) {
+  return page.template?.version.versionId === draft.baseVersion && sameBoundary(page, draft);
+}
+
+type TemplateSlot = ScheduleTemplateSlotDTO | ScheduleTemplateSlotVO;
+
+function templateContent(template: { baseSlots: TemplateSlot[]; weekdayOverrides: { weekday: number; slots: TemplateSlot[] }[] }) {
+  // 读取原始起止时间，避免周矩阵拆格后把不同的模板判为相同。
+  function slotsContent(slots: TemplateSlot[]) {
+    return slots.toSorted((left, right) => left.startTime.localeCompare(right.startTime)).map(slot => [
+      slot.startTime, slot.endTime, 'activityTagId' in slot ? slot.activityTagId : slot.activityTag.activityTagId,
+      slot.activityName ?? null, slot.fixedOccupied,
+    ]);
+  }
+  return JSON.stringify([
+    slotsContent(template.baseSlots),
+    template.weekdayOverrides.toSorted((left, right) => left.weekday - right.weekday)
+      .map(({ weekday, slots }) => [weekday, slotsContent(slots)]),
+  ]);
+}
+
+function canRetry(page: SchedulePageVO, draft: Draft, payload: SaveScheduleTemplateDTO | undefined) {
+  return sameBaseline(page, draft) || !!(sameBoundary(page, draft) && page.template && payload
+    && templateContent(page.template) === templateContent(payload));
 }
 
 function cachedTemplate(page: SchedulePageVO, version: ScheduleTemplateVersionVO, payload: SaveScheduleTemplateDTO): SchedulePageVO {
@@ -51,8 +85,7 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
   const keys = useIdempotencyKey();
   const current = draft ?? (page && initialDraft(page));
   const changes = current ? templateChanges(current.original, current.grid) : 0;
-  const stale = !!(changes && draft && page && (page.template?.version.versionId !== draft.baseVersion
-    || clockMinute(page.dayBoundary.localTime) !== draft.boundary));
+  const stale = !!(changes && draft && page && !sameBaseline(page, draft));
   const visiblePhase = phase === 'draft' && stale ? 'conflict' : phase;
 
   function reset() {
@@ -97,14 +130,15 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     locked.current = true;
     setPhase('saving');
     try {
-      if (!retry) {
-        const latest = await readLatest();
-        if (latest.template?.version.versionId !== snapshot.baseVersion
-          || clockMinute(latest.dayBoundary.localTime) !== snapshot.boundary) {
-          if (!draft) setDraft(snapshot);
-          setPhase('conflict');
-          return;
-        }
+      const latest = await readLatest().catch(failure => {
+        setPhase(retry ? 'retry' : 'draft');
+        notify({ kind: 'error', message: errorMessage(failure) });
+      });
+      if (!latest) return;
+      if (!(retry ? canRetry(latest, snapshot, parsed.data) : sameBaseline(latest, snapshot))) {
+        setDraft(snapshot);
+        setPhase('conflict');
+        return;
       }
       submitted.current = parsed.data;
       const headers = keys.headers(parsed.data).headers;
@@ -148,7 +182,7 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     try {
       const latest = await readLatest();
       if (visiblePhase === 'uncertain') {
-        setPhase('retry');
+        setPhase(canRetry(latest, current, submitted.current) ? 'retry' : 'conflict');
         return;
       }
       const refreshed = initialDraft(latest);
@@ -163,13 +197,15 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         if (original === edited) continue;
         const comparison = setGridColumn(current.original, weekday, edited);
         if (!templateChanges(current.original, comparison)) continue;
-        const cells = edited && (original && latest
-          ? mergeGridColumn(latest, reanchor(original), reanchor(edited)) : reanchor(edited));
+        const cells = edited && (latest
+          ? mergeGridColumn(latest, reanchor(original ?? current.original.base), reanchor(edited)) : reanchor(edited));
         grid = setGridColumn(grid, weekday, cells);
         if (!cells && latest && current.removed[weekday]) removed[weekday] = latest;
       }
       setDraft(templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
       setPhase('draft');
+      submitted.current = undefined;
+      keys.clear();
     } catch (failure) {
       notify({ kind: 'error', message: errorMessage(failure), retry: () => void recover() });
     } finally {
