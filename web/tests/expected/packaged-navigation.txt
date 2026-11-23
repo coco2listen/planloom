@@ -4,8 +4,8 @@
 /day/2026-11-19 | 200 text/html | 19日 星期四
 /schedule | 200 text/html | 作息
 /schedule | 200 text/html | 作息
-/settings?category=data-snapshot | 200 text/html | 设置
-/settings?category=data-snapshot | 200 text/html | 设置
+/settings?category=data | 200 text/html | 设置
+/settings?category=data | 200 text/html | 设置
 /goals | 200 text/html | 目标
 /goals | 200 text/html | 目标
 /tasks | 200 text/html | 任务

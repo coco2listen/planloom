@@ -10131,7 +10131,6 @@ components:
           maxLength: 4096
         deleteOldDirectory:
           type: boolean
-          description: True only for NEW with confirmed removal of the old directory.
           description: Requests removal of the old directory only for NEW, with exact path confirmation.
         confirmation:
           type: [string, 'null']
@@ -10148,6 +10147,7 @@ components:
           type: string
         deleteOldDirectory:
           type: boolean
+          description: True only for NEW with confirmed removal of the old directory.
     CompleteWelcomeDTO:
       type: object
       additionalProperties: false
