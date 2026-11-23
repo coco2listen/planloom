@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Planloom API
-  version: 1.2.0
+  version: 1.3.0
   summary: Planloom 本机服务的 HTTP 接口设计契约
   description: |
     Planloom 本机服务的 HTTP 接口设计文档。Web、Spring Boot 与 MCP 在开发前评审确认后，分别参照实现（ADR 0014）。
@@ -7413,17 +7413,9 @@ paths:
       - schedule
       operationId: getSchedulePage
       summary: 读取作息页聚合数据
-      description: Schedule page aggregate for one selected business date (default today). Never writes or pins business days.
+      description: Schedule page aggregate for the long-term template (ADR 0017). Never writes or pins business days.
       security:
       - {}
-      parameters:
-      - name: date
-        in: query
-        required: false
-        description: Selected business date for the effective schedule and budget; default today.
-        schema:
-          type: string
-          format: date
       responses:
         '200':
           description: Success.
@@ -7513,106 +7505,12 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/schedule/template/versions:
-    get:
-      tags:
-      - schedule
-      operationId: listScheduleVersions
-      summary: 读取作息配置历史
-      description: Template versions, newest effective time first.
-      security:
-      - {}
-      parameters:
-      - $ref: '#/components/parameters/HistoryBefore'
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
-          default: 20
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleTemplateVersionPageVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/schedule/template/versions/{versionId}:
-    get:
-      tags:
-      - schedule
-      operationId: getScheduleVersion
-      summary: 读取一个作息模板版本
-      description: Read-only snapshot of one version.
-      security:
-      - {}
-      parameters:
-      - $ref: '#/components/parameters/VersionId'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleTemplateVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
   /api/schedule/template:
     put:
       tags: [schedule]
       operationId: saveScheduleTemplate
       summary: 保存基础模板和星期覆盖
-      description: Saves one template version with optional whole-day weekday overrides and the choice for the rest of today.
+      description: Saves one template version with optional whole-day weekday overrides. It takes effect at save time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017).
       security:
       - csrfHeader: []
       parameters:
@@ -10202,13 +10100,6 @@ components:
       schema:
         type: string
         pattern: ^[0-9]{1,19}$
-    VersionId:
-      name: versionId
-      in: path
-      required: true
-      schema:
-        type: string
-        pattern: ^[0-9]{1,19}$
     ExceptionId:
       name: exceptionId
       in: path
@@ -10396,11 +10287,6 @@ components:
           maxItems: 7
           items:
             $ref: '#/components/schemas/WeekdayScheduleOverrideDTO'
-        todayRemaining:
-          type: string
-          enum: [USE_NEW, KEEP_OLD]
-          default: USE_NEW
-          description: Ignored if today has an active exception.
     ScheduleTemplateSlotDTO:
       type: object
       additionalProperties: false
@@ -10450,16 +10336,6 @@ components:
         effectiveAt: {type: string, format: date-time}
         savedAt: {type: string, format: date-time}
         superseded: {type: boolean}
-    ScheduleTemplateVersionPageVO:
-      type: object
-      required: [items, total, nextCursor]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ScheduleTemplateVersionVO'
-        total: {type: integer, minimum: 0}
-        nextCursor: {type: [string, 'null']}
     ScheduleTemplateVO:
       type: object
       required: [version, baseSlots, weekdayOverrides]
@@ -10494,26 +10370,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ScheduleTemplateVersionVO'
-    ScheduleTemplateVersionPageVOResult:
-      type: object
-      required: [code, message, data]
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/ScheduleTemplateVersionPageVO'
-    ScheduleTemplateVOResult:
-      type: object
-      required: [code, message, data]
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/ScheduleTemplateVO'
     HealthVO:
       type: object
       required: [service, pid, status]
@@ -11469,6 +11325,8 @@ components:
       - CREATE_PLAN_ITEM
       - CREATE_UNPLANNED_ACTIVITY
       - CONFIRM_REVIEW
+      - ADJUST_SCHEDULE
+      description: ADJUST_SCHEDULE creates, edits or deletes the schedule exception of this date. Web only; allowed on today and future dates once the schedule is configured, otherwise not listed (ADR 0017).
     DayBlockReason:
       type: string
       enum:
@@ -12925,6 +12783,9 @@ components:
           $ref: '#/components/schemas/ExecutionStatusCountsVO'
         runningTimer:
           $ref: '#/components/schemas/ExecutionSegmentVO'
+        scheduleException:
+          $ref: '#/components/schemas/ScheduleExceptionVO'
+          description: Web only. The active schedule exception of this business date, with the version for updateScheduleException and deleteScheduleException; absent when the date has none (ADR 0017).
     DraftDiffSummaryVO:
       type: object
       required:
@@ -17986,15 +17847,6 @@ components:
       - UPDATE
       - DISABLE
       - ENABLE
-    ScheduleAction:
-      type: string
-      enum:
-      - SAVE_TEMPLATE
-      - CREATE_EXCEPTION
-    ScheduleBlockReason:
-      type: string
-      enum:
-      - SCHEDULE_NOT_CONFIGURED
     RuleStatus:
       type: string
       enum:
@@ -18374,38 +18226,6 @@ components:
           type: boolean
           description: Only today and future dates.
         effectiveAt: {type: string, format: date-time}
-    ScheduleExceptionSummaryVO:
-      type: object
-      required:
-      - exceptionId
-      - businessDate
-      - changedSlotSummary
-      properties:
-        exceptionId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        businessDate:
-          type: string
-          format: date
-        changedSlotSummary:
-          type: array
-          items:
-            type: string
-    ScheduleExceptionsVO:
-      type: object
-      required:
-      - upcoming
-      - expired
-      properties:
-        upcoming:
-          type: array
-          items:
-            $ref: '#/components/schemas/ScheduleExceptionVO'
-        expired:
-          type: array
-          items:
-            $ref: '#/components/schemas/ScheduleExceptionSummaryVO'
     ActivityTagVO:
       type: object
       required:
@@ -18525,33 +18345,16 @@ components:
         timezone:
           type: string
           description: IANA time zone.
-    ScheduleBlockedActionVO:
-      type: object
-      required:
-      - action
-      - reason
-      properties:
-        action:
-          $ref: '#/components/schemas/ScheduleAction'
-        reason:
-          $ref: '#/components/schemas/ScheduleBlockReason'
     SchedulePageVO:
       type: object
-      description: The latest saved template, today choice and preview for the next seven business dates.
+      description: The latest saved template, activity tags and planning preferences. No business date is selected (ADR 0017).
       required:
       - configured
       - dayBoundary
       - template
-      - todayKeepsOld
-      - todayHasException
-      - nextSevenDays
-      - selectedDay
-      - exceptions
       - activityTags
       - settings
       - repetitionSettings
-      - allowedActions
-      - blockedActions
       properties:
         configured:
           type: boolean
@@ -18561,16 +18364,6 @@ components:
           anyOf:
           - $ref: '#/components/schemas/ScheduleTemplateVO'
           - type: 'null'
-        todayKeepsOld: {type: boolean}
-        todayHasException: {type: boolean}
-        nextSevenDays:
-          type: array
-          items:
-            $ref: '#/components/schemas/EffectiveScheduleDayVO'
-        selectedDay:
-          $ref: '#/components/schemas/EffectiveScheduleDayVO'
-        exceptions:
-          $ref: '#/components/schemas/ScheduleExceptionsVO'
         activityTags:
           type: array
           items:
@@ -18579,14 +18372,6 @@ components:
           $ref: '#/components/schemas/ScheduleSettingsVO'
         repetitionSettings:
           $ref: '#/components/schemas/RepetitionSettingsVO'
-        allowedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ScheduleAction'
-        blockedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ScheduleBlockedActionVO'
     RuleGoalVO:
       type: object
       required:
