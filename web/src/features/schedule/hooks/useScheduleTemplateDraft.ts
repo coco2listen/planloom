@@ -100,6 +100,13 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     setDraft(templateChanges(current.original, grid) ? { ...current, grid, removed } : undefined);
   }
 
+  function addOverride(column: number) {
+    if (!current) return;
+    const removed = { ...current.removed };
+    delete removed[column];
+    change(setGridColumn(current.grid, column, current.grid.base), removed);
+  }
+
   function removeOverride(column: number) {
     const cells = current?.grid.overrides[column];
     if (current && cells) change(setGridColumn(current.grid, column), { ...current.removed, [column]: cells });
@@ -213,5 +220,5 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     }
   }
 
-  return { current, changes, phase: visiblePhase, reading, save, recover, reset, change, removeOverride, undoOverride };
+  return { current, changes, phase: visiblePhase, reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
 }

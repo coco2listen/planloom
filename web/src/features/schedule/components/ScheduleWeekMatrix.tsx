@@ -1,5 +1,5 @@
 import { LockKeyhole, Pencil, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import type { ActivityTagVO } from '../types/schedule';
@@ -79,6 +79,14 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
     element?.focus({ preventScroll: true });
   }, [highlighted]);
 
+  function editSelection(next: Selection) {
+    if (disabled) return;
+    const { column } = next.anchor;
+    if (column > 0 && !grid.overrides[column]) addOverride(column);
+    setSelection(next);
+  }
+
+  const editDragSelection = useEffectEvent(editSelection);
   useEffect(() => {
     function release() {
       const current = pointer.current;
@@ -86,7 +94,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
       if (!current?.dragging) return;
       suppressClick.current = true;
       setDragRange(undefined);
-      setSelection({ anchor: current.anchor, end: current.end });
+      editDragSelection({ anchor: current.anchor, end: current.end });
       window.setTimeout(() => { suppressClick.current = false; }, 0);
     }
     function cancel() {
@@ -144,7 +152,6 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
           </span>)}
         </div>
         {columns.map((name, column) => {
-          const inherited = column > 0 && !grid.overrides[column];
           const cells = grid.overrides[column] ?? grid.base;
           return <div className="schedule-week-column" role="group" aria-label={columnNames[column]} key={name}>
             {cells.map(cell => {
@@ -154,8 +161,6 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
               const tag = cell.activity ? tagById.get(cell.activity.activityTagId) : undefined;
               const style = { ...position(cell.start, cell.end), ...scheduleTagTone(tag) };
               const label = `${columnNames[column]} ${gridTime(cell.start, boundary)} – ${gridTime(cell.end, boundary)} ${tag?.name ?? '未安排'}`;
-              if (inherited) return <div key={cell.start} className="schedule-cell" data-inherited
-                data-empty={!cell.activity} style={style} aria-hidden="true" />;
               const button = <button key={cell.start} type="button" className="schedule-cell" disabled={disabled}
                 data-column={column} data-start={cell.start} data-empty={!cell.activity} data-selected={chosen}
                 data-highlighted={target} aria-label={label} title={label}
@@ -168,12 +173,12 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
                   if (suppressClick.current) return;
                   const anchor = event.shiftKey && selection?.anchor.column === column
                     ? selection.anchor : { column, start: cell.start };
-                  setSelection({ anchor, end: cell.start });
+                  editSelection({ anchor, end: cell.start });
                 }} style={style} />;
               return active?.anchor.column === column && active.end === cell.start
                 ? <PopoverAnchor asChild key={cell.start}>{button}</PopoverAnchor> : button;
             })}
-            {!inherited && blocks(cells).map(block => {
+            {blocks(cells).map(block => {
               const activity = block.activity!;
               const tag = tagById.get(activity.activityTagId);
               return <span key={block.start} aria-hidden="true" className="schedule-block-label"
@@ -182,14 +187,12 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
                   {activity.fixedOccupied && <LockKeyhole size={11} />}</>}
               </span>;
             })}
-            {!inherited && column === 0 && suggestions.map(suggestion => <button key={suggestion.start} type="button"
+            {column === 0 && suggestions.map(suggestion => <button key={suggestion.start} type="button"
               className="schedule-suggestion" style={{ ...position(suggestion.start, suggestion.end), ...scheduleTagTone(suggestion.tag) }}
               aria-label={`采用${suggestion.tag.name}建议 ${gridTime(suggestion.start, boundary)}`}
               onClick={() => onChange(setGridColumn(grid, column, applySuggestions(cells, [suggestion])))} disabled={disabled}>
               {suggestion.tag.name}
             </button>)}
-            {inherited && !removedOverrides[column] && <Button variant="outline" size="sm" type="button" className="schedule-make-override"
-              aria-label={`${name}单独设置`} disabled={disabled} onClick={() => addOverride(column)}>单独设置</Button>}
           </div>;
         })}
       </div>
