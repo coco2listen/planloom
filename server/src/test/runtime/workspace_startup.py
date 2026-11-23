@@ -136,9 +136,9 @@ class Job:
 
     def schedule_move(self, destination):
         data, _ = self.call("/api/settings/planning-space/relocation",
-                            {"mode": "MOVE", "directory": str(destination), "deleteOldDirectory": True},
+                            {"mode": "MOVE", "directory": str(destination), "deleteOldDirectory": False},
                             **self.csrf())
-        return data["pendingRelocation"]["mode"]
+        return [data["pendingRelocation"]["mode"], data["pendingRelocation"]["deleteOldDirectory"]]
 
     def pause_during_copy(self, directory, pattern):
         self.load()
@@ -195,11 +195,20 @@ def observe_move(job, root, mode, results, timing):
     status, _ = job.ready()
     existing = job.workspace
     snapshot = existing / "snapshot"
-    snapshot.mkdir(exist_ok=True)
-    (snapshot / "retained.html").write_text("保留快照")
+    html = snapshot / "retained.html"
+    if mode == "move-copy":
+        snapshot.mkdir(exist_ok=True)
+        html.write_text("保留快照")
     destination = root / f"target-{mode}"
     pending = job.schedule_move(destination)
     job.unload()
+    if mode == "normal":
+        # 兼容在旧版保存但尚未执行的搬迁请求。
+        config_path = job.home / "config.json"
+        config = json.loads(config_path.read_text())
+        config["pendingRelocation"].pop("sourceDatabaseKey")
+        config["pendingRelocation"]["deleteOldDirectory"] = True
+        config_path.write_text(json.dumps(config))
     if mode == "move-copy":
         source = existing / "planloom.db"
         add_copy_payload(source)
@@ -211,8 +220,10 @@ def observe_move(job, root, mode, results, timing):
             job.kill_paused(pid)
     restarted, timing[mode] = job.ready()
     path = job.call("/api/settings/planning-space")[0]
+    target_html = destination / "snapshot/retained.html"
     results[mode] = [status, pending, restarted, Path(path["directory"]).name, existing.exists(),
-                     (destination / "snapshot/retained.html").read_text(),
+                     (existing / "planloom.db").exists(), html.read_text() if html.exists() else None,
+                     target_html.read_text() if target_html.exists() else None,
                      query(destination / "planloom.db", "PRAGMA integrity_check"),
                      len(list(root.glob(".planloom-relocation-*")))]
     job.unload()

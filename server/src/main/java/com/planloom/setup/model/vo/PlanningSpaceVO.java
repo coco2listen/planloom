@@ -24,5 +24,6 @@ public record PlanningSpaceVO(
     String backupPath,
     String residualPath,
     String relocationFailure,
+    String relocationFailureTargetPath,
     @Valid PendingRelocationVO pendingRelocation) {
 }

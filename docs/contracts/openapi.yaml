@@ -9583,6 +9583,7 @@ paths:
       tags: [setup]
       operationId: schedulePlanningSpaceRelocation
       summary: 安排规划空间搬迁
+      description: Cancel any pending relocation before scheduling another. Only an explicitly confirmed NEW request may remove the old directory recursively.
       security:
       - csrfHeader: []
       requestBody:
@@ -10130,6 +10131,8 @@ components:
           maxLength: 4096
         deleteOldDirectory:
           type: boolean
+          description: True only for NEW with confirmed removal of the old directory.
+          description: Requests removal of the old directory only for NEW, with exact path confirmation.
         confirmation:
           type: [string, 'null']
           maxLength: 4096
@@ -10692,6 +10695,9 @@ components:
           type: [string, 'null']
         relocationFailure:
           type: [string, 'null']
+        relocationFailureTargetPath:
+          type: [string, 'null']
+          description: Absolute target path of the failed relocation, when available.
         pendingRelocation:
           anyOf:
           - $ref: '#/components/schemas/PendingRelocationVO'

@@ -61,6 +61,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
     private Path backupPath;
     private Path upgradeResidue;
     private String relocationReceiptFailure;
+    private String relocationReceiptTargetPath;
 
     @Override
     public void afterSingletonsInstantiated() {
@@ -77,13 +78,18 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
                 relocations.apply(now);
             } catch (IOException failure) {
                 relocationReceiptFailure = "无法保存搬迁结果，继续使用当前规划空间";
+                Relocation pending = environment.settings().pendingRelocation();
+                relocationReceiptTargetPath = pending == null ? null : pending.directory();
                 log.warn("无法保存规划空间搬迁结果", failure);
             }
             if (environment.settings().cleanup() != null) {
+                String target = environment.settings().workspace();
                 try {
                     relocations.restoreIfTargetWasReplaced();
                 } catch (IOException failure) {
                     reason = failure.getMessage();
+                    relocationReceiptFailure = reason;
+                    relocationReceiptTargetPath = target;
                     throw failure;
                 }
             }
@@ -104,11 +110,14 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
                 log.warn("无法记录规划空间搬迁清理结果", failure);
                 if (!relocations.publishedTargetAvailable()) {
                     database.disengage();
+                    String target = environment.settings().workspace();
                     try {
                         relocations.restoreIfTargetWasReplaced();
                         prepare(configuredPath(), now);
                     } catch (SQLException | IOException | RuntimeException restoreFailure) {
                         reason = "搬迁目标已丢失或更换，原规划空间不可用";
+                        relocationReceiptFailure = reason;
+                        relocationReceiptTargetPath = target;
                         log.warn("无法恢复原规划空间", restoreFailure);
                     }
                 }
@@ -120,7 +129,8 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
         Settings settings = environment.settings();
         if (!directory.toString().equals(settings.workspace())) {
             environment.save(new Settings(settings.port(), directory.toString(), settings.pendingRelocation(),
-                settings.cleanup(), settings.relocationFailure(), settings.residualPath()));
+                settings.cleanup(), settings.relocationFailure(), settings.relocationFailureTargetPath(),
+                settings.residualPath()));
         }
     }
 
@@ -178,7 +188,8 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
         boolean available = routing.available();
         Relocation pending = settings.pendingRelocation();
         PendingRelocationVO request = pending == null ? null
-            : new PendingRelocationVO(pending.mode(), pending.directory(), pending.deleteOldDirectory());
+            : new PendingRelocationVO(pending.mode(), pending.directory(),
+                pending.mode() == RelocationMode.NEW && pending.deleteOldDirectory());
         String detail = available ? null : reason == null ? "规划空间数据库不可用" : reason;
         return new PlanningSpaceVO(localPath(environment.home()), cloud(directory),
             localPath(directory.resolve(WorkspaceDatabase.DATABASE_NAME)), localPath(directory),
@@ -186,39 +197,48 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
             available ? PlanningSpaceStatus.AVAILABLE : PlanningSpaceStatus.UNAVAILABLE, detail,
             backupPath == null ? null : backupPath.toString(),
             upgradeResidue == null ? settings.residualPath() : upgradeResidue.toString(),
-            relocationReceiptFailure == null ? settings.relocationFailure() : relocationReceiptFailure, request);
+            relocationReceiptFailure == null ? settings.relocationFailure() : relocationReceiptFailure,
+            relocationReceiptFailure == null ? settings.relocationFailureTargetPath() : relocationReceiptTargetPath,
+            request);
     }
 
     @Override
     public synchronized PlanningSpaceVO scheduleRelocation(RelocationDTO request) {
         Path source = configuredPath();
         Path destination;
-        boolean deleteOld = request.mode() == RelocationMode.MOVE || request.deleteOldDirectory();
+        Settings settings = environment.settings();
+        boolean move = request.mode() == RelocationMode.MOVE;
+        boolean deleteOld = !move && request.deleteOldDirectory();
         String key = null;
+        String databaseKey = null;
         try {
+            if (settings.pendingRelocation() != null) {
+                throw new IOException("请先取消已安排的更换");
+            }
             destination = WorkspaceFiles.physicalPath(requestPath(request.directory()));
             relocations.validateTarget(source, destination);
-            if (request.mode() == RelocationMode.MOVE && !routing.available()) {
+            if (move && !routing.available()) {
                 throw new IOException("当前规划空间不可用，请选择新建空规划空间");
             }
-            if (request.mode() == RelocationMode.NEW && deleteOld
-                && !source.toString().equals(request.confirmation())) {
+            if (deleteOld && !source.toString().equals(request.confirmation())) {
                 throw new IOException("请完整输入将永久删除的当前规划空间路径");
             }
-            if (deleteOld) {
+            if (move || deleteOld) {
                 if (!routing.available()) {
                     throw new IOException("无法确认原位置是规划空间，请保留原目录");
                 }
                 key = relocations.checkDelete(source);
+            }
+            if (move) {
+                databaseKey = WorkspaceFiles.databaseIdentity(source.resolve(WorkspaceDatabase.DATABASE_NAME));
             }
         } catch (IOException | InvalidPathException failure) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.PLANNING_SPACE_LOCATION_INVALID,
                 failure.getMessage());
         }
 
-        Settings settings = environment.settings();
         persistPending(settings, new Relocation(UUID.randomUUID(), request.mode(), destination.toString(),
-            deleteOld, key));
+            deleteOld, key, databaseKey));
         return planningSpace();
     }
 
@@ -231,8 +251,10 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
     private void persistPending(Settings settings, Relocation pending) {
         try {
             environment.save(new Settings(settings.port(), configuredPath().toString(), pending,
-                settings.cleanup(), settings.relocationFailure(), settings.residualPath()));
+                settings.cleanup(), settings.relocationFailure(), settings.relocationFailureTargetPath(),
+                settings.residualPath()));
             relocationReceiptFailure = null;
+            relocationReceiptTargetPath = null;
         } catch (IOException failure) {
             log.warn("无法保存规划空间搬迁请求", failure);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR,

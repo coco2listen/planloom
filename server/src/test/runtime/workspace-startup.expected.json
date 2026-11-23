@@ -1,10 +1,15 @@
 {
   "move-copy": [
     "UP",
-    "MOVE",
+    [
+      "MOVE",
+      false
+    ],
     "UP",
     "target-move-copy",
+    true,
     false,
+    "保留快照",
     "保留快照",
     "ok",
     0
@@ -17,11 +22,16 @@
   ],
   "normal": [
     "UP",
-    "MOVE",
+    [
+      "MOVE",
+      false
+    ],
     "UP",
     "target-normal",
     false,
-    "保留快照",
+    false,
+    null,
+    null,
     "ok",
     0
   ],

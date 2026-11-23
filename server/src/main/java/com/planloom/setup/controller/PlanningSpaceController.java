@@ -44,7 +44,9 @@ public class PlanningSpaceController {
      * @param request 搬迁模式、完整路径与确认
      * @return 更新后的规划空间状态
      */
-    @Operation(summary = "安排规划空间搬迁")
+    @Operation(summary = "安排规划空间搬迁",
+        description = "Cancel any pending relocation before scheduling another. "
+            + "Only an explicitly confirmed NEW request may remove the old directory recursively.")
     @PostMapping("/settings/planning-space/relocation")
     public Result<PlanningSpaceVO> schedulePlanningSpaceRelocation(@Valid @RequestBody RelocationDTO request) {
 
