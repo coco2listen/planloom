@@ -57,7 +57,8 @@ function buildCells(slots: GridCell[]): GridCell[] {
   let cursor = 0;
   for (const slot of slots.filter(slot => slot.start < slot.end).sort((a, b) => a.start - b.start)) {
     if (slot.start > cursor) cells.push(...splitHours({ start: cursor, end: slot.start, activity: null }));
-    cells.push(...splitHours(slot));
+    // 保留时段边界，避免读回时拆开跨整点合并的格子。
+    cells.push(slot);
     cursor = slot.end;
   }
   if (cursor < day) cells.push(...splitHours({ start: cursor, end: day, activity: null }));
@@ -172,6 +173,17 @@ export function restoreHours(grid: TemplateGrid): TemplateGrid {
     overrides: Object.fromEntries(Object.entries(grid.overrides).flatMap(([weekday, cells]) => cells
       ? [[weekday, restore(cells)]] : [])),
   };
+}
+
+export function mergeAdjacentCell(cells: GridCell[], cell: GridCell, direction: 'up' | 'down') {
+  const index = cells.findIndex(item => item.start === cell.start);
+  const neighborIndex = index + (direction === 'up' ? -1 : 1);
+  if (index < 0 || !cells[neighborIndex]) return cells;
+
+  const first = Math.min(index, neighborIndex);
+  const last = first + 1;
+  const merged = { start: cells[first].start, end: cells[last].end, activity: cell.activity };
+  return [...cells.slice(0, first), merged, ...cells.slice(last + 1)];
 }
 
 export function resizeCell(cells: GridCell[], cell: GridCell, start: number, end: number, activity: GridActivity | null) {

@@ -16,7 +16,7 @@ import {
 } from '../components/ScheduleStates';
 import { useScheduleConnection } from '../hooks/useScheduleConnection';
 import { TagManager } from '../components/TagManager';
-import { applySuggestions, gridBoundaries, gridSuggestions, restoreHours, setGridColumn } from '../components/templateGrid';
+import { applySuggestions, gridSuggestions, hour, restoreHours, setGridColumn } from '../components/templateGrid';
 import { useScheduleTemplateDraft } from '../hooks/useScheduleTemplateDraft';
 import './SchedulePage.css';
 
@@ -50,7 +50,8 @@ export function SchedulePage() {
   const grid = current?.grid;
   const suggestions = data && !data.configured && current
     ? gridSuggestions(data.activityTags, current.boundary, current.grid.base) : [];
-  const canRestore = grid && [grid.base, ...Object.values(grid.overrides)].some(cells => cells && gridBoundaries(cells).length > 0);
+  const canRestore = grid && [grid.base, ...Object.values(grid.overrides)]
+    .some(cells => cells?.some(cell => cell.end - cell.start !== hour));
   const close = () => setPanel(undefined);
 
   function savedPreferences() {

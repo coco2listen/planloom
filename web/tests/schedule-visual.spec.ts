@@ -160,6 +160,30 @@ test('作息页头与格子编辑弹层使用胶囊按钮，弹层保留可访�
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   }, null, 2) + '\n').toMatchSnapshot('schedule-cell-editor-pills.json');
   await expect.soft(editor).toHaveScreenshot('schedule-cell-editor-pills.png', { animations: 'disabled', maxDiffPixels: 24 });
+
+  async function timeRowLayout() {
+    const start = (await editor.getByLabel('开始时间', { exact: true }).boundingBox())!;
+    const actions = await Promise.all(['拆分', '向上合并', '向下合并'].map(async name =>
+      (await editor.getByRole('button', { name, exact: true }).boundingBox())!));
+    return {
+      actionsOnSameRow: actions.every(button => button.y === actions[0].y),
+      actionsBelowInputs: actions[0].y >= start.y + start.height,
+      editor: await editor.evaluate(element => {
+        const { left, right } = element.getBoundingClientRect();
+        return {
+          overflow: element.scrollWidth - element.clientWidth,
+          fitsViewport: left >= 0 && right <= document.documentElement.clientWidth,
+        };
+      }),
+      pageOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    };
+  }
+  const wide = await timeRowLayout();
+  await editor.getByRole('button', { name: '关闭格子编辑' }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole('button', { name: '基础模板 12:00 – 13:00 用餐' }).click();
+  const narrow = await timeRowLayout();
+  expect(JSON.stringify({ wide, narrow }, null, 2) + '\n').toMatchSnapshot('schedule-cell-editor-time-row.json');
 });
 
 test('已配置作息的周矩阵视觉基线', async ({ page, service }) => {

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
-import type { ScheduleTemplateSlotVO } from '../src/features/schedule/types/schedule';
+import type { ActivityTagVO, ScheduleTemplateSlotVO, ScheduleTemplateVO } from '../src/features/schedule/types/schedule';
 
 test('周矩阵保存按分界拆分的基础模板，并支持星期覆盖的移除与撤销', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
@@ -61,6 +61,7 @@ test('拖选与 Shift 选中的格子可批量编辑，恢复整点采用小时�
   await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 8 });
   await page.mouse.up();
   const dragSelection = await popover.getByText('已选 3 格', { exact: true }).textContent();
+  const singleCellActions = await popover.getByRole('button', { name: /^(拆分|向上合并|向下合并)$/ }).allTextContents();
   await popover.getByRole('button', { name: '工作', exact: true }).click();
   await popover.getByRole('button', { name: '应用到 3 格' }).click();
   await cell('11:00').click();
@@ -78,6 +79,93 @@ test('拖选与 Shift 选中的格子可批量编辑，恢复整点采用小时�
   await page.getByRole('dialog', { name: '恢复整点网格？' }).getByRole('button', { name: '恢复', exact: true }).click();
   const restored = await base.getByRole('button', { name: /基础模板 (10:00|11:00|12:00) –/ }).evaluateAll(buttons =>
     buttons.map(button => button.getAttribute('aria-label')));
-  expect(JSON.stringify({ dragSelection, shiftSelection, selectedHours, restored }, null, 2) + '\n')
+  expect(JSON.stringify({ dragSelection, singleCellActions, shiftSelection, selectedHours, restored }, null, 2) + '\n')
     .toMatchSnapshot('schedule-grid-multiselect.json');
+});
+
+test('拆分后向上合并，再向下合并活动与未安排时段，保存并刷新后保留一格', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  const tags: ActivityTagVO[] = (await data('GET', '/activity-tags')).items;
+  const baseSlots = [
+    { startTime: '10:00', endTime: '11:00', activityTagId: tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId, fixedOccupied: true },
+    { startTime: '11:00', endTime: '12:00', activityTagId: tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId, fixedOccupied: false },
+  ];
+  await data('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [{ weekday: 3, slots: baseSlots }] });
+  await page.goto(service.url + '/schedule');
+  const wednesday = page.getByRole('group', { name: '星期三', exact: true });
+  const cell = (from: string) => wednesday.getByRole('button', { name: new RegExp(`^星期三 ${from} –`) });
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  const action = (name: string) => editor.getByRole('button', { name, exact: true });
+  const saved = page.getByText('已保存', { exact: true });
+  const saveBar = page.getByRole('region', { name: '保存作息' });
+  const dirty = saveBar.getByText(/^\d+ 处未保存$/);
+
+  await cell('10:00').click();
+  await action('拆分').click();
+  await action('拆分').click();
+  await cell('10:30').click();
+  await action('向上合并').click();
+  const mergedUp = await cell('10:00').getAttribute('aria-label');
+  const afterUndoingSplit = await saved.textContent();
+
+  await cell('10:00').click();
+  await action('向下合并').click();
+  const mergedDown = await cell('10:00').getAttribute('aria-label');
+  const afterMergingActivity = await dirty.textContent();
+  await saveBar.getByRole('button', { name: '放弃', exact: true }).click();
+  const afterDiscard = [await cell('10:00').getAttribute('aria-label'), await cell('11:00').getAttribute('aria-label')];
+
+  await cell('10:00').click();
+  await action('向下合并').click();
+  const unscheduled = await cell('12:00').getAttribute('aria-label');
+  await cell('10:00').click();
+  await action('向下合并').click();
+  const afterFillingGap = await dirty.textContent();
+
+  await page.getByRole('button', { name: '保存作息', exact: true }).click();
+  await saved.waitFor();
+  const persisted: ScheduleTemplateVO = (await data('GET', '/schedule')).template;
+  const summarize = (slot: ScheduleTemplateSlotVO) => [slot.startTime, slot.endTime, slot.activityTag.name, slot.fixedOccupied];
+  await page.reload();
+  await saved.waitFor();
+  const reloaded = await wednesday.getByRole('button', { name: /^星期三 (10:00|10:30|11:00|12:00) –/ })
+    .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  expect(JSON.stringify({ mergedUp, afterUndoingSplit, mergedDown, afterMergingActivity, afterDiscard, unscheduled, afterFillingGap,
+    base: persisted.baseSlots.map(summarize),
+    overrides: persisted.weekdayOverrides.map(({ weekday, slots }) => [weekday, slots.map(summarize)]),
+    reloaded,
+  }, null, 2) + '\n').toMatchSnapshot('schedule-grid-merge.json');
+});
+
+test('业务日两端禁用朝外合并，跨整点的整日格可以恢复整点网格', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  const tags: ActivityTagVO[] = (await data('GET', '/activity-tags')).items;
+  await data('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '04:00', endTime: '17:00', activityTagId: tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId, fixedOccupied: false },
+    { startTime: '17:00', endTime: '04:00', activityTagId: tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [] });
+  await page.goto(service.url + '/schedule');
+  const base = page.getByRole('group', { name: '基础模板', exact: true });
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  const up = editor.getByRole('button', { name: '向上合并', exact: true });
+  const down = editor.getByRole('button', { name: '向下合并', exact: true });
+  const availability = async () => ({ upDisabled: await up.isDisabled(), downDisabled: await down.isDisabled() });
+  await base.getByRole('button', { name: '基础模板 04:00 – 17:00 工作', exact: true }).click();
+  const first = await availability();
+  await editor.getByRole('button', { name: '关闭格子编辑' }).click();
+  await base.getByRole('button', { name: '基础模板 17:00 – 次日 04:00 学习', exact: true }).click();
+  const last = await availability();
+  await up.click();
+  const merged = await base.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+
+  const restore = page.getByRole('button', { name: '恢复整点网格', exact: true });
+  await restore.click();
+  await page.getByRole('dialog', { name: '恢复整点网格？' }).getByRole('button', { name: '恢复', exact: true }).click();
+  const restored = await base.getByRole('button').evaluateAll(buttons => ({
+    count: buttons.length,
+    first: buttons.at(0)?.getAttribute('aria-label'),
+    last: buttons.at(-1)?.getAttribute('aria-label'),
+  }));
+  expect(JSON.stringify({ first, last, merged, restored, restoreActions: await restore.count() }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-grid-merge-bounds.json');
 });

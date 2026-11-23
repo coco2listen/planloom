@@ -1,0 +1,20 @@
+{
+  "wide": {
+    "actionsOnSameRow": true,
+    "actionsBelowInputs": false,
+    "editor": {
+      "overflow": 0,
+      "fitsViewport": true
+    },
+    "pageOverflow": 0
+  },
+  "narrow": {
+    "actionsOnSameRow": true,
+    "actionsBelowInputs": true,
+    "editor": {
+      "overflow": 0,
+      "fitsViewport": true
+    },
+    "pageOverflow": 0
+  }
+}

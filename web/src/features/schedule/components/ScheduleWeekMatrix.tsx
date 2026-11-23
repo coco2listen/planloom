@@ -13,6 +13,8 @@ import {
 const columns = ['基础', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const columnNames = ['基础模板', ...weekdays];
 const ticks = Array.from({ length: 25 }, (_, index) => index * hour);
+// 中间列的左右都可能放不下编辑弹层，改为在格子的上下定位。
+const compactEditorQuery = '(max-width: 1200px)';
 
 export type GridLocation = { column: number; start: number };
 type Selection = { anchor: GridLocation; end: number };
@@ -57,6 +59,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
   const [selection, setSelection] = useState<Selection>();
   const [dragRange, setDragRange] = useState<Selection>();
   const [menu, setMenu] = useState<number>();
+  const [compactEditor, setCompactEditor] = useState(() => window.matchMedia(compactEditorQuery).matches);
   const pointer = useRef<{ anchor: GridLocation; end: number; dragging: boolean }>(undefined);
   const suppressClick = useRef(false);
   const root = useRef<HTMLElement>(null);
@@ -69,6 +72,13 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
     const [from, to] = sameColumnOrder(active);
     return cell.start >= from && cell.start <= to;
   });
+
+  useEffect(() => {
+    const query = window.matchMedia(compactEditorQuery);
+    const onChange = () => setCompactEditor(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (!highlighted) return;
@@ -195,7 +205,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
       </div>
     </section>
     {active && activeCells && selected && selected.length > 0 &&
-      <PopoverContent side="right" sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
+      <PopoverContent side={compactEditor ? 'bottom' : 'right'} sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
         className="ui-theme schedule-grid-popover" onCloseAutoFocus={event => event.preventDefault()}
         onInteractOutside={event => {
           if ((event.target as HTMLElement).closest('.schedule-cell')) event.preventDefault();

@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import type { ActivityTagVO } from '../types/schedule';
 import { scheduleTagTone } from './schedulePresentation';
-import { clockTime, day, gridTime, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
+import { clockTime, day, gridTime, mergeAdjacentCell, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
 
 export function ScheduleCellEditor({ selected, cells, boundary, tags, close, apply }: {
   selected: GridCell[];
@@ -99,13 +99,21 @@ export function ScheduleCellEditor({ selected, cells, boundary, tags, close, app
       <div className="schedule-field">
         <span>时间</span>
         <div className="schedule-editor-times">
-          <Input aria-label="开始时间" type="time" value={startInput} onChange={event => setStart(event.target.value)} />
-          <span aria-hidden="true">–</span>
-          <Input aria-label="结束时间" type="time" value={endInput} onChange={event => setEnd(event.target.value)} />
-          {splitTime === undefined && <Button type="button" variant="outline" size="sm" onClick={() => {
-            setError('');
-            setSplitTime(clockTime(Math.floor((first.start + first.end) / 2), boundary));
-          }}>拆分</Button>}
+          <div className="schedule-editor-time-inputs">
+            <Input aria-label="开始时间" type="time" value={startInput} onChange={event => setStart(event.target.value)} />
+            <span aria-hidden="true">–</span>
+            <Input aria-label="结束时间" type="time" value={endInput} onChange={event => setEnd(event.target.value)} />
+          </div>
+          {splitTime === undefined && <div className="schedule-editor-time-actions">
+            <Button type="button" variant="pill-neutral" onClick={() => {
+              setError('');
+              setSplitTime(clockTime(Math.floor((first.start + first.end) / 2), boundary));
+            }}>拆分</Button>
+            <Button type="button" variant="pill-neutral" disabled={first.start === 0}
+              onClick={() => apply(mergeAdjacentCell(cells, first, 'up'))}>向上合并</Button>
+            <Button type="button" variant="pill-neutral" disabled={first.end === day}
+              onClick={() => apply(mergeAdjacentCell(cells, first, 'down'))}>向下合并</Button>
+          </div>}
         </div>
         {splitTime !== undefined && <label className="schedule-split">
           在 <Input aria-label="拆分时间" type="time" value={splitTime} onChange={event => setSplitTime(event.target.value)} /> 拆成两格，沿用当前活动
