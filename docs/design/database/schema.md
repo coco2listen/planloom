@@ -24,7 +24,7 @@
 |---|---|---|
 | `audit` | 审计：操作记录、字段修订、删除记录、幂等记录 | `operation_record`、`field_revision`、`deletion_record`、`idempotency_record` |
 | `setup` | 初始化与规划空间 | `planning_space` |
-| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day` |
+| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、周模板、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`week_template_version`、`week_template_slot`、`schedule_exception`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
 | `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
@@ -438,10 +438,11 @@ erDiagram
 
 ### 4.1 业务日固化与日界、时区变更
 
-- `day_boundary_setting` 保存日界与业务时区的生效历史，不可改写。
+- `day_boundary_setting` 保存日界与业务时区的生效历史。无已固化业务日时可直接替换初始配置。后续变更按日期增加新行，可以删除或替换尚未生效且未被固化业务日引用的配置。
 - `business_day` 只在日期首次被草稿、正式计划、执行时段、计划外活动或复习达标引用时固化，之后区间不可改、不可删。固化行从最早日期起连续：固化日期 D 时先固化 D 与已有区间之间的所有日期；可以向未来、也可以向初始化之前的过去扩展（补录），向过去补建时使用最早已确定的配置，不宣称它等于用户过去实际所在的时区。触发器 `trg_business_day_contiguous` 要求新行与相邻行首尾相接。
 - 区间计算：`start_at(D) = end_at(D−1)`；`end_at(D)` 用 D 适用的配置，以 `ZonedDateTime.of(LocalDateTime, ZoneId)` 解析 D+1 的本地日界时刻（Gap 向后调整，Overlap 取较早偏移）。过渡日与夏令时日可以不是 24 小时。
-- 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。不满足时延后或拒绝，预览展示旧配置、新配置、生效日期、过渡日起止与时长和受影响的作息例外。
+- 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。在写事务中计算和校验。保存被拒时返回阻止原因，作息例外失效时返回涉及日期。
+- `day_boundary_write` 记录成功请求的配置修订号和原结果。可编辑版本由修订号和待生效配置是否已生效共同决定，旧库未写入新版保存记录时修订号从 0 开始。
 - 冻结：正式计划的计划层在 `now >= business_day.end_at` 时冻结，由此派生，不另存状态。
 
 ### 4.2 作息例外与锚定时段
@@ -451,7 +452,7 @@ erDiagram
 - 作息例外不固化业务日；`schedule_exception.business_date` 只做格式校验。
 - 时段按本地日期时刻保存。第一段的 `start_local` 可为 NULL，表示业务日起点；最后一段的 `end_local` 可为 NULL，表示业务日终点；单个时段可首尾都为 NULL，覆盖整个业务日。部分唯一索引保证每份例外最多一个起点锚定、一个终点锚定。夏令时重叠需取较晚偏移时填写 `*_offset_minutes`，锚定端不能带偏移。
 - 解析：读取或校验时，用该业务日的区间（已固化取 `business_day`，未固化按配置历史计算）与时区解析；锚定端取业务日起止，内部时段保留原本地日期时刻。
-- Service 校验（保存时与日界、时区变更预览时）：锚定只出现在首段与末段；全部时段连续、无重叠、无缺口、时长大于零，恰好覆盖业务日区间；显式偏移对该时区有效。任一例外不满足时，预览列出具体例外与原因，拒绝保存，不静默裁剪或丢弃时段。
+- Service 校验在保存作息例外或保存日界、时区设置时执行。锚定只可出现在首段与末段，时段须在业务日区间内、无重叠且时长大于零，显式偏移须对该时区有效。日界或时区保存使例外失效时，返回受影响日期并拒绝保存，保留现有时段。
 - 示例：时段「睡眠［起点, 07:00）、学习［07:00, 23:00）、休闲［23:00, 次日 01:00）、夜间［次日 01:00, 终点）」。日界由 04:00 提前到 02:00 或推后到 06:00、或只改时区，都仍合法；推后到 08:00 时首段时长不大于零，提前到 01:00 时末段时长不大于零，均被拒绝。
 
 ### 4.3 历史目标归属（ADR 0002）
@@ -746,7 +747,7 @@ GROUP BY p.business_date;
 
 #### `day_boundary_setting`
 
-日界与业务时区的生效历史；不可改写。
+日界与业务时区的生效历史及至多一项待生效配置。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -759,7 +760,18 @@ GROUP BY p.business_date;
 
 表级约束、索引与触发器：
 
-- 触发器 `trg_day_boundary_setting_immutable`：日界配置历史不可改写
+- 首次固化业务日之后，`trg_day_boundary_setting_immutable` 拦截 UPDATE。固化业务日的外键禁止删除其引用的配置。服务在同一写事务中检查配置是否仍待生效，并通过删除和插入替换可改的待生效配置。
+
+#### `day_boundary_write`
+
+业务日期设置的成功结果，按幂等操作记录关联，配置删除后仍能重放。重复提交相同的待生效配置时保留现有版本。
+
+| 列 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `operation_id` | INTEGER | PK；FK → `operation_record(id)` | 本次保存操作 |
+| `revision` | INTEGER | NOT NULL；非负；索引 | 配置写入后递增的修订号 |
+| `outcome` | TEXT | NOT NULL；`IMMEDIATE`、`SCHEDULED`、`CANCELLED` | 原结果 |
+| `effective_from_date` | TEXT | NOT NULL；合法日期 | 保存的生效日期，取消时为被移除配置的生效日期 |
 
 #### `business_day`
 
@@ -1802,7 +1814,7 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 | 06 Q1、Q14、Q15：周模板、作息例外、未配置、专注与休息、生效历史 | `week_template_version`、`week_template_slot`、`schedule_exception`、`schedule_setting` | 生效日期唯一；时段格式 | 未配置按日期判定；生效前可改 | DB Verified；Service Unverified |
 | 06 Q17：周模板默认从下一个业务日生效，可选更晚；作息例外只能编辑今天及未来；保留生效历史 | `week_template_version`、`schedule_exception` | `effective_from_date` 唯一 | 生效日期校验；生效后版本不可改；过去例外只读；生效后重判冲突 | DB Verified；Service Unverified |
 | 06 Q3、Q18：时段按本地时刻定义，按业务日切分后连续无重叠无缺口 | 同上 | 本地时刻格式 | 切分与覆盖校验 | Service Unverified |
-| 第三轮 Q24：作息例外锚定与日界、时区变更 | `schedule_exception_slot` | 锚定部分唯一索引；锚定端无偏移；非锚定开始唯一 | 解析、覆盖校验与变更预览 | DB Verified；解析算法示意 Verified；Service Unverified |
+| 第三轮 Q24：作息例外锚定与日界、时区变更 | `schedule_exception_slot` | 锚定部分唯一索引；锚定端无偏移；非锚定开始唯一 | 解析、区间校验与保存时重验 | DB Verified；解析算法示意 Verified；Service Unverified |
 | 06 Q26：活动标签稳定标识、分类不变、已使用只能停用 | `activity_tag` | 改名、删除、分类触发器；外键阻断 | 新增安排不得用停用标签 | DB Verified；Service Unverified |
 | ticket 29 用户决定 4 / ticket 48 Q5：AI 容量快照 | `draft_revision` | `capacity_*` 三态互斥 CHECK；分钟非负；修订不可改 | AI 修订写入事务内计算，不接受 AI 自报；Web 修订沿用来源 AI 修订；剩余派生可为负 | DB Verified；Service Unverified |
 | ticket 48 Q4：处置意愿的版本域 | `disposition`、`plan_item_execution`、`unplanned_activity`、`field_revision` | 无新增约束 | 写入、清除、重设时承载对象版本加 1 并写 `field_revision(field_name = 'disposition')` | Service Unverified |
@@ -1850,7 +1862,7 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 
 **Unverified（由实现切片验证）**：
 
-- 全部 Service 与 Mapper 逻辑：业务日固化与生效日期校验、作息例外解析与变更预览、归属区间维护与物化、更正应用、同字段冲突、幂等重放、待确认变更重新校验、永久删除矩阵与 `field_revision` 清理、作废与恢复、统计查询、排程冲突、状态转换。
+- 全部 Service 与 Mapper 逻辑：业务日固化与生效日期校验、作息例外解析与保存时重验、归属区间维护与物化、更正应用、同字段冲突、幂等重放、待确认变更重新校验、永久删除矩阵与 `field_revision` 清理、作废与恢复、统计查询、排程冲突、状态转换。
 - 递归 CTE 经 MyBatis XML 在 Spring `IMMEDIATE` 写事务中执行：校验与写入在同一事务与同一连接、无重复 `BEGIN`、并发写入无法绕过、批量变更成环时整体回滚。
 - 触发器与部分唯一索引违例在业务代码中的错误映射（第一轮只验证了代表性异常形态）。
 - 永久删除前的自由文本残留匹配与预览。

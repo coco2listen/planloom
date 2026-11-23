@@ -9317,7 +9317,7 @@ paths:
       - settings
       operationId: getBusinessDaySettings
       summary: 读取业务日界与业务时区
-      description: 'Current, scheduled (at most one not yet effective change, ticket 52 Q8) and historical day boundary and business time zone configurations, plus the current and next business date with their actual intervals. Shared with MCP (get_business_day_settings); contains no local paths. The change action is Web only, so MCP callers see it in neither allowedActions nor blockedActions.'
+      description: 'The current and last saved day boundary and time zone, their editable configuration version, and the current and next business date intervals. Shared with MCP (get_business_day_settings); contains no local paths. Only Web callers receive the CHANGE action.'
       x-mcp-tool: get_business_day_settings
       security:
       - {}
@@ -9351,7 +9351,7 @@ paths:
       - settings
       operationId: updateBusinessDaySettings
       summary: 修改业务日界与业务时区
-      description: 'Web only. With no fixed business day, replaces the initial configuration and takes effect immediately. Otherwise writes a new configuration for the effective date returned by the preview (ADR 0001). For either case, recomputes the preview inside the write transaction and rejects stale or invalid requests. A deferred template follows the resulting end of the current business day.'
+      description: 'Web only. Checks the configuration version and recalculates affected intervals and schedule exceptions in one write transaction. Replaces the initial configuration immediately when no business day is fixed; otherwise schedules or replaces a future configuration. Saving the current values cancels a pending configuration. A pending configuration referenced by a fixed business day cannot be replaced or cancelled. An idempotent replay returns the original outcome and date.'
       security:
       - csrfHeader: []
       parameters:
@@ -9368,7 +9368,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BusinessDaySettingsVOResult'
+                $ref: '#/components/schemas/BusinessDaySettingsOutcomeVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -9393,56 +9393,12 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '409':
-        - PREVIEW_OUTDATED
-        - BUSINESS_DAY_CHANGE_SCHEDULED
+        - VERSION_CONFLICT
+        - NO_CHANGE
+        - SCHEDULE_EXCEPTION_INVALID
+        - INVALID_INTERVAL
         '422':
         - IDEMPOTENCY_KEY_REUSED
-        - BUSINESS_DAY_CHANGE_INVALID
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/settings/business-day/preview:
-    post:
-      tags:
-      - settings
-      operationId: previewBusinessDayChange
-      summary: 预览业务日界与业务时区修改
-      description: 'Web only and side-effect free: no write, no revision, no Idempotency-Key. Returns the current and proposed configuration, the effective date or null when the change cannot be applied, why the date was delayed, the transition day interval and duration, every schedule exception on or after the effective date with its re-resolved result, the blocking reasons and previewBasis. A change that cannot be applied is still a 200 with applicable false.'
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PreviewBusinessDayChangeDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BusinessDayChangePreviewVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -10419,169 +10375,60 @@ components:
     BusinessDaySettingsAction:
       type: string
       enum: [CHANGE]
-    BusinessDaySettingsBlockReason:
-      type: string
-      enum: [SCHEDULED_CHANGE_EXISTS]
-    BusinessDaySettingsBlockedActionVO:
-      type: object
-      required: [action, reason]
-      properties:
-        action:
-          $ref: '#/components/schemas/BusinessDaySettingsAction'
-        reason:
-          $ref: '#/components/schemas/BusinessDaySettingsBlockReason'
     BusinessDaySettingsVO:
       type: object
-      description: scheduled is the single configuration that is saved but not yet effective, or null (ticket 52 Q8).
-      required: [current, scheduled, history, currentBusinessDay, nextBusinessDay, allowedActions, blockedActions]
+      required: [current, lastSaved, currentBusinessDay, nextBusinessDay, version, allowedActions, blockedActions]
       properties:
         current:
           $ref: '#/components/schemas/BusinessDayConfigVO'
-        scheduled:
-          anyOf:
-          - $ref: '#/components/schemas/BusinessDayConfigVO'
-          - type: 'null'
-        history:
-          type: array
-          description: All configurations by effectiveFromDate ascending, including current and scheduled, so past business dates can be explained by the configuration of their time.
-          items:
-            $ref: '#/components/schemas/BusinessDayConfigVO'
+        lastSaved:
+          $ref: '#/components/schemas/BusinessDayConfigVO'
+          description: The pending configuration when one exists; otherwise the current configuration.
         currentBusinessDay:
           $ref: '#/components/schemas/BusinessDayIntervalVO'
         nextBusinessDay:
           $ref: '#/components/schemas/BusinessDayIntervalVO'
+        version:
+          $ref: '#/components/schemas/BusinessDaySettingsVersion'
         allowedActions:
           type: array
           items:
             $ref: '#/components/schemas/BusinessDaySettingsAction'
         blockedActions:
           type: array
-          items:
-            $ref: '#/components/schemas/BusinessDaySettingsBlockedActionVO'
-    PreviewBusinessDayChangeDTO:
+          maxItems: 0
+          items: {}
+    BusinessDaySettingsVersion:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+      description: Opaque configuration version; changes on each configuration write and when the pending configuration becomes current.
+    UpdateBusinessDaySettingsDTO:
       type: object
       additionalProperties: false
-      required: [boundaryTime, zoneId]
+      required: [boundaryTime, zoneId, baseVersion]
       properties:
         boundaryTime:
           type: string
-          description: New configurations accept whole hours 00:00–23:00 only (ticket 52 Q9).
-          pattern: '^([01][0-9]|2[0-3]):00$'
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Whole hours only for new configurations. A legacy fractional hour is accepted only with the exact current time zone and boundary to cancel a pending configuration.
         zoneId:
           type: string
           minLength: 1
           description: Must be a java.time ZoneId listed by listTimeZones; otherwise 400 VALIDATION_FAILED.
-    UpdateBusinessDaySettingsDTO:
+        baseVersion:
+          $ref: '#/components/schemas/BusinessDaySettingsVersion'
+    BusinessDaySettingsOutcomeVO:
       type: object
-      additionalProperties: false
-      required: [boundaryTime, zoneId, previewBasis]
+      required: [outcome, effectiveFromDate]
       properties:
-        boundaryTime:
+        outcome:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):00$'
-        zoneId:
-          type: string
-          minLength: 1
-        previewBasis:
-          $ref: '#/components/schemas/PreviewBasis'
-    ProposedBusinessDayConfigVO:
-      type: object
-      required: [boundaryTime, zoneId, zoneDisplayName]
-      properties:
-        boundaryTime:
-          type: string
-          pattern: '^([01][0-9]|2[0-3]):00$'
-        zoneId:
-          type: string
-        zoneDisplayName:
-          type: string
-    BusinessDayChangeDelayReason:
-      type: string
-      enum: [CURRENT_DAY_STARTED, BUSINESS_DAY_FIXED, INITIAL_REPLACEMENT]
-      description: 'CURRENT_DAY_STARTED: the earliest candidate is the next business date because the current one has started. BUSINESS_DAY_FIXED: dates up to lastFixedDate are fixed by drafts, formal plans, execution segments, unplanned activities or review passes (ADR 0001).'
-    BusinessDayFixingKind:
-      type: string
-      enum: [DRAFT, FORMAL_PLAN, EXECUTION_SEGMENT, UNPLANNED_ACTIVITY, REVIEW_PASS]
-    BusinessDayChangeDelayVO:
-      type: object
-      description: lastFixedDate and fixedBy are present for BUSINESS_DAY_FIXED; fixedBy lists what references lastFixedDate, e.g. FORMAL_PLAN for 「11月17日已有正式计划」.
-      required: [reason]
-      properties:
-        reason:
-          $ref: '#/components/schemas/BusinessDayChangeDelayReason'
-        lastFixedDate:
-          type: string
-          format: date
-        fixedBy:
-          type: array
-          items:
-            $ref: '#/components/schemas/BusinessDayFixingKind'
-    BusinessDayExceptionIssueKind:
-      type: string
-      enum: [ZERO_LENGTH, OVERLAP, GAP, NOT_COVERED, INVALID_OFFSET]
-      description: Why a re-resolved schedule exception is invalid under the new configuration (schema 4.2); slots are never trimmed or dropped.
-    BusinessDayExceptionIssueVO:
-      type: object
-      description: start and end are local date-times (YYYY-MM-DDTHH:mm) of the affected range when it can be named.
-      required: [kind]
-      properties:
-        kind:
-          $ref: '#/components/schemas/BusinessDayExceptionIssueKind'
-        start:
-          type: string
-        end:
-          type: string
-    AffectedScheduleExceptionVO:
-      type: object
-      description: A schedule exception on or after the effective date (or after the current business date when no effective date exists), re-resolved under the new configuration; valid ones are listed too because their anchored slots stretch or shrink.
-      required: [scheduleExceptionId, businessDate, valid, issues]
-      properties:
-        scheduleExceptionId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-        businessDate:
-          type: string
-          format: date
-        valid:
-          type: boolean
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/BusinessDayExceptionIssueVO'
-    BusinessDayChangeBlockReason:
-      type: string
-      enum: [SCHEDULED_CHANGE_EXISTS, NO_CHANGE, SCHEDULE_EXCEPTION_INVALID, INVALID_INTERVAL]
-      description: 'SCHEDULED_CHANGE_EXISTS: another change is not yet effective (ticket 52 Q8). NO_CHANGE: same as the configuration that would apply. SCHEDULE_EXCEPTION_INVALID: see affectedExceptions. INVALID_INTERVAL: the new configuration yields an empty or reversed business day interval.'
-    BusinessDayChangePreviewVO:
-      type: object
-      description: transitionDay is the effective date with its actual interval under the new configuration. When applicable is false, effectiveFromDate and transitionDay are null and blockingReasons is not empty; previewBasis is present either way and confirming is disabled.
-      required: [current, proposed, applicable, effectiveFromDate, transitionDay, affectedExceptions, blockingReasons, previewBasis]
-      properties:
-        current:
-          $ref: '#/components/schemas/BusinessDayConfigVO'
-        proposed:
-          $ref: '#/components/schemas/ProposedBusinessDayConfigVO'
-        applicable:
-          type: boolean
+          enum: [IMMEDIATE, SCHEDULED, CANCELLED]
         effectiveFromDate:
-          type: [string, 'null']
+          type: string
           format: date
-        delay:
-          $ref: '#/components/schemas/BusinessDayChangeDelayVO'
-        transitionDay:
-          anyOf:
-          - $ref: '#/components/schemas/BusinessDayIntervalVO'
-          - type: 'null'
-        affectedExceptions:
-          type: array
-          items:
-            $ref: '#/components/schemas/AffectedScheduleExceptionVO'
-        blockingReasons:
-          type: array
-          items:
-            $ref: '#/components/schemas/BusinessDayChangeBlockReason'
-        previewBasis:
-          $ref: '#/components/schemas/PreviewBasis'
+          description: For CANCELLED, the effective date of the configuration that was removed.
     ProcessKind:
       type: string
       enum: [MANAGED, UNMANAGED, UNKNOWN]
@@ -10905,7 +10752,7 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/BusinessDaySettingsVO'
-    BusinessDayChangePreviewVOResult:
+    BusinessDaySettingsOutcomeVOResult:
       type: object
       required:
       - code
@@ -10917,7 +10764,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/BusinessDayChangePreviewVO'
+          $ref: '#/components/schemas/BusinessDaySettingsOutcomeVO'
     RuntimeStatusVOResult:
       type: object
       required:
@@ -19607,8 +19454,9 @@ components:
       - REVIEW_NOT_DUE
       - REVIEW_ROUND_ORDER
       - SETUP_NOT_RESUMABLE
-      - BUSINESS_DAY_CHANGE_SCHEDULED
-      - BUSINESS_DAY_CHANGE_INVALID
+      - NO_CHANGE
+      - SCHEDULE_EXCEPTION_INVALID
+      - INVALID_INTERVAL
       - LAUNCH_MODE_CHANGED
       - LAUNCH_MODE_UPDATE_FAILED
       - SERVICE_RESTART_FAILED
@@ -19692,8 +19540,9 @@ components:
         REVIEW_NOT_DUE: 422
         REVIEW_ROUND_ORDER: 422
         SETUP_NOT_RESUMABLE: 409
-        BUSINESS_DAY_CHANGE_SCHEDULED: 409
-        BUSINESS_DAY_CHANGE_INVALID: 422
+        NO_CHANGE: 409
+        SCHEDULE_EXCEPTION_INVALID: 409
+        INVALID_INTERVAL: 409
         LAUNCH_MODE_CHANGED: 409
         LAUNCH_MODE_UPDATE_FAILED: 500
         SERVICE_RESTART_FAILED: 500
@@ -19826,14 +19675,17 @@ components:
           type: string
           format: date-time
           description: Present for REVIEW_ROUND_ALREADY_PASSED.
-        scheduledBusinessDayConfig:
-          $ref: '#/components/schemas/BusinessDayConfigVO'
-          description: Present for BUSINESS_DAY_CHANGE_SCHEDULED.
-        businessDayChangeBlockingReasons:
+        currentVersion:
+          $ref: '#/components/schemas/BusinessDaySettingsVersion'
+          description: The latest editable configuration version, present for business day settings VERSION_CONFLICT.
+        affectedDates:
           type: array
+          minItems: 1
+          uniqueItems: true
+          description: Invalid schedule exception dates in ascending order, present for SCHEDULE_EXCEPTION_INVALID.
           items:
-            $ref: '#/components/schemas/BusinessDayChangeBlockReason'
-          description: Present for BUSINESS_DAY_CHANGE_INVALID.
+            type: string
+            format: date
         actualLaunchMode:
           $ref: '#/components/schemas/LaunchMode'
           description: Present for LAUNCH_MODE_CHANGED.

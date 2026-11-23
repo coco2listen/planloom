@@ -153,10 +153,12 @@ public enum ProblemCode {
     REVIEW_ROUND_ORDER,
     /** 规划空间新位置或删除确认无效。 */
     PLANNING_SPACE_LOCATION_INVALID,
-    /** 已存在尚未生效的业务日期设置变更。 */
-    BUSINESS_DAY_CHANGE_SCHEDULED,
-    /** 新的日界或时区无法安全生效。 */
-    BUSINESS_DAY_CHANGE_INVALID,
+    /** 业务日期设置与当前配置相同，也没有可取消的待生效配置。 */
+    NO_CHANGE,
+    /** 调整业务日期设置会使所列日期的作息例外失效。 */
+    SCHEDULE_EXCEPTION_INVALID,
+    /** 业务日区间无法合法衔接，或本次保存会改动已固化区间。 */
+    INVALID_INTERVAL,
     /** 启动方式在确认前已发生变化。 */
     LAUNCH_MODE_CHANGED,
     /** 未能更新本地服务启动方式。 */

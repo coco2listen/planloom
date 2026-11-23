@@ -18,7 +18,6 @@ import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
-import com.planloom.settings.model.vo.AffectedScheduleExceptionVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -102,23 +101,14 @@ public interface ScheduleService {
     public ActivityTagRefVO tagRef(String id);
 
     /**
-     * 日界变更下受影响的作息例外及用于复核预览的基准。
+     * 找出按新业务日区间重新解析后失效的作息例外日期。
      *
-     * @author silas
-     * @since 2026-11-20
+     * @param from 起始业务日期，null 表示检查全部已有例外
+     * @param now 本次请求的业务时刻
+     * @param resolver 新配置下的业务日区间解析
+     * @return 按日期排序的失效作息例外日期
      */
-    public record ExceptionImpact(List<AffectedScheduleExceptionVO> exceptions, String basis) {
-    }
-
-    /**
-     * 按拟议业务日区间重新解析生效日期起的作息例外，供日界变更预览使用。
-     *
-     * @param from 拟议配置的首个生效业务日期，空值表示替换初始配置并重算全部日期
-     * @param now 本次日界变更请求的时刻
-     * @param resolver 将业务日期解析为拟议业务日区间的函数
-     * @return 受影响的作息例外、覆盖诊断和预览基准
-     */
-    public ExceptionImpact previewExceptions(LocalDate from, Instant now, Function<LocalDate, Day> resolver);
+    public List<LocalDate> invalidExceptionDates(LocalDate from, Instant now, Function<LocalDate, Day> resolver);
 
     /**
      * 根据变更后的业务日期重算仍未生效的作息模板与例外切换时刻。

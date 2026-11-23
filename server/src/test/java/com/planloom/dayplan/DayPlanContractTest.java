@@ -759,7 +759,7 @@ class DayPlanContractTest {
             draft aggregate growth: items=1 queries=11 -> items=2 queries=11
             draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
             published: 201/201 version=1 items=1
-            fixed by: ["DRAFT","FORMAL_PLAN"]
+            deferred boundary: 200/SCHEDULED/2026-11-21
             published item: 用餐/NOT_STARTED
             plan writes: 200/200/409 field=timeRange/WEB
             frozen: 409/PLAN_LAYER_FROZEN total=2 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
@@ -1012,9 +1012,9 @@ class DayPlanContractTest {
     }
 
     private void observePublishedPlanAndHistory(List<String> observations) throws Exception {
-        JsonNode preview = write(post("/api/settings/business-day/preview"), "preview-day",
-            "{\"boundaryTime\":\"05:00\",\"zoneId\":\"UTC\"}", false).data();
-        observations.add("fixed by: " + preview.path("delay").path("fixedBy"));
+        Reply changed = saveBoundary("05:00", "change-boundary");
+        observations.add("deferred boundary: " + changed.status() + "/" + changed.data().path("outcome").asString()
+            + "/" + changed.data().path("effectiveFromDate").asString());
         JsonNode plan = read(get(DAY)).data();
         JsonNode item = plan.path(ITEMS).path(0);
         String itemId = item.path("planItemId").asString();
@@ -1365,16 +1365,18 @@ class DayPlanContractTest {
                 .andReturn();
         csrf = result.getResponse().getCookie("XSRF-TOKEN");
         bearer = Files.readString(caseHome().resolve("mcp-token")).strip();
-        String path = "/api/settings/business-day";
-        String config = "{\"zoneId\":\"UTC\",\"boundaryTime\":\"04:00\"}";
-        Reply preview = write(post(path + "/preview"), "boundary-preview", config, false);
-        String basis = preview.data().path("previewBasis").asString();
-        Reply reply = write(put(path), "boundary", """
-            {"zoneId":"UTC","boundaryTime":"04:00","previewBasis":"%s"}
-            """.formatted(basis), false);
+        Reply reply = saveBoundary("04:00", "boundary");
         if (reply.status() != HttpStatus.OK.value()) {
             throw new IllegalStateException("测试环境日界设置失败：" + reply.body());
         }
+    }
+
+    private Reply saveBoundary(String boundary, String key) throws Exception {
+        String path = "/api/settings/business-day";
+        long version = read(get(path)).data().path("version").asLong();
+        return write(put(path), key, """
+            {"zoneId":"UTC","boundaryTime":"%s","baseVersion":%d}
+            """.formatted(boundary, version), false);
     }
 
     private String enableAndConfigure() throws Exception {

@@ -325,6 +325,172 @@ class ScheduleContractTest {
     }
 
     @Test
+    void replacingAndCancellingPendingSettingsPreservesOriginalWriteOutcomes() throws Exception {
+        initialize("UTC", "00:00");
+        ObjectNode initial = json.createObjectNode().put("boundaryTime", "02:00").put("zoneId", "UTC");
+        Observation immediate = request(saveBoundary(initial, request(get(SETTINGS)).data(), "initial"));
+        pinCurrentBoundary();
+        JsonNode before = request(get(SETTINGS)).data();
+        Observation noChange = request(saveBoundary(initial, before, "unchanged"));
+        ObjectNode first = initial.deepCopy().put("boundaryTime", "03:00");
+        Observation arranged = request(saveBoundary(first, before, "arrange"));
+        JsonNode pending = request(get(SETTINGS)).data();
+        ObjectNode second = initial.deepCopy().put("boundaryTime", "04:00");
+        Observation stale = request(saveBoundary(second, before, "stale"));
+        Observation replaced = request(saveBoundary(second, pending, "replace"));
+        JsonNode revised = request(get(SETTINGS)).data();
+        Observation cancelled = request(saveBoundary(initial, revised, "cancel"));
+        JsonNode after = request(get(SETTINGS)).data();
+        Observation replay = request(saveBoundary(first, before, "arrange"));
+        Observation cancellationReplay = request(saveBoundary(initial, revised, "cancel"));
+        Observation reused = request(saveBoundary(second, before, "arrange"));
+        Observation staleAfterCancellation = request(saveBoundary(second, before, "aba"));
+
+        assertThat("""
+            immediate: %s
+            unchanged: %d/%s
+            arranged: %s
+            pending: current=%s saved=%s
+            stale: %d/%s version=%b
+            replaced: %s saved=%s
+            cancelled: %s saved=%s
+            replay: %s / %s
+            reused: %d/%s
+            stale after cancellation: %d/%s
+            """.formatted(
+            boundaryResult(immediate),
+            noChange.status(), noChange.code(),
+            boundaryResult(arranged),
+            pending.path("current").path("boundaryTime").asString(),
+            pending.path("lastSaved").path("boundaryTime").asString(),
+            stale.status(), stale.code(), stale.body().path("currentVersion").equals(pending.path("version")),
+            boundaryResult(replaced), revised.path("lastSaved").path("boundaryTime").asString(),
+            boundaryResult(cancelled), after.path("lastSaved").path("boundaryTime").asString(),
+            boundaryResult(replay), boundaryResult(cancellationReplay), reused.status(), reused.code(),
+            staleAfterCancellation.status(), staleAfterCancellation.code()))
+            .isEqualTo("""
+                immediate: 200/IMMEDIATE/2026-03-07
+                unchanged: 409/NO_CHANGE
+                arranged: 200/SCHEDULED/2026-03-08
+                pending: current=02:00 saved=03:00
+                stale: 409/VERSION_CONFLICT version=true
+                replaced: 200/SCHEDULED/2026-03-08 saved=04:00
+                cancelled: 200/CANCELLED/2026-03-08 saved=02:00
+                replay: 200/SCHEDULED/2026-03-08 / 200/CANCELLED/2026-03-08
+                reused: 422/IDEMPOTENCY_KEY_REUSED
+                stale after cancellation: 409/VERSION_CONFLICT
+                """);
+    }
+
+    @Test
+    void invalidTransitionsAndFixedPendingDaysKeepTheSavedConfiguration() throws Exception {
+        initialize("UTC", "00:00");
+        ObjectNode current = json.createObjectNode().put("zoneId", "Etc/GMT+12").put("boundaryTime", "23:00");
+        request(saveBoundary(current, request(get(SETTINGS)).data(), "initial-zone"));
+        pinCurrentBoundary();
+        JsonNode before = request(get(SETTINGS)).data();
+        ObjectNode next = json.createObjectNode().put("zoneId", "Etc/GMT+12").put("boundaryTime", "22:00");
+        Observation scheduled = request(saveBoundary(next, before, "future-zone"));
+        JsonNode pending = request(get(SETTINGS)).data();
+        ObjectNode invalid = json.createObjectNode().put("zoneId", "Pacific/Kiritimati").put("boundaryTime", "00:00");
+        Observation rejected = request(saveBoundary(invalid, pending, "invalid-zone"));
+        JsonNode afterRejection = request(get(SETTINGS)).data();
+
+        String future = scheduled.data().path("effectiveFromDate").asString();
+        Observation draft = createDraft(future, "fix-pending-day", """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],"items":[]}
+            """);
+        ObjectNode replacement = next.deepCopy().put("boundaryTime", "21:00");
+        Observation frozenCancellation = request(saveBoundary(current, pending, "cancel-fixed"));
+        Observation frozenReplacement = request(saveBoundary(replacement, pending, "replace-fixed"));
+        JsonNode fixed = request(get(SETTINGS)).data();
+
+        clock("2026-03-08T11:00:00Z");
+        JsonNode activated = request(get(SETTINGS)).data();
+        Observation stale = request(saveBoundary(current, pending, "stale-cancellation"));
+        Observation replay = request(saveBoundary(next, before, "future-zone"));
+
+        assertThat("""
+            geometric transition: %d/%s saved=%s same version=%b
+            fixed pending: %d/%s %d/%s %d/%s saved=%s same version=%b day=%d
+            activated: %s current=%s new version=%b
+            stale cancellation: %d/%s
+            original: %s replay: %s
+            """.formatted(
+            rejected.status(), rejected.code(), afterRejection.path("lastSaved").path("boundaryTime").asString(),
+            pending.path("version").equals(afterRejection.path("version")),
+            draft.status(), future, frozenCancellation.status(), frozenCancellation.code(),
+            frozenReplacement.status(), frozenReplacement.code(),
+            fixed.path("lastSaved").path("boundaryTime").asString(),
+            pending.path("version").equals(fixed.path("version")),
+            fixed.path("nextBusinessDay").path("durationMinutes").asInt(),
+            businessDate(activated), activated.path("current").path("boundaryTime").asString(),
+            !activated.path("version").equals(pending.path("version")), stale.status(), stale.code(),
+            boundaryResult(scheduled), boundaryResult(replay)))
+            .isEqualTo(
+                """
+                    geometric transition: 409/INVALID_INTERVAL saved=22:00 same version=true
+                    fixed pending: 201/2026-03-07 409/INVALID_INTERVAL 409/INVALID_INTERVAL saved=22:00 same version=true day=1380
+                    activated: 2026-03-07 current=22:00 new version=true
+                    stale cancellation: 409/VERSION_CONFLICT
+                    original: 200/SCHEDULED/2026-03-07 replay: 200/SCHEDULED/2026-03-07
+                    """);
+    }
+
+    @Test
+    void legacyCancellationRevalidatesScheduleExceptions() throws Exception {
+        initialize("UTC", "01:30");
+        pinCurrentBoundary();
+        ObjectNode original = json.createObjectNode().put("zoneId", "UTC").put("boundaryTime", "01:30");
+        ObjectNode next = original.deepCopy().put("boundaryTime", "02:00");
+        request(saveBoundary(next, request(get(SETTINGS)).data(), "schedule-whole-hour"));
+        JsonNode pending = request(get(SETTINGS)).data();
+
+        ObjectNode invalid = original.deepCopy().put("zoneId", "Etc/UTC");
+        Observation wrongZone = request(saveBoundary(invalid, pending, "legacy-other-zone"));
+        Observation future = request(write(post(EXCEPTIONS), "future-exception", """
+            {"businessDate":"2026-03-08","slots":[
+              {"start":null,"end":{"local":"2026-03-09T01:45"},"activityTagId":"%1$s","fixedOccupied":true},
+              {"start":{"local":"2026-03-09T01:45"},"end":null,"activityTagId":"%1$s","fixedOccupied":true}]}
+            """.formatted(builtin("SLEEP"))));
+        Observation rejected = request(saveBoundary(original, pending, "cancel-to-legacy"));
+        JsonNode afterFailure = request(get(SETTINGS)).data();
+        request(write(delete(EXCEPTIONS + "/" + future.data().path("exceptionId").asString())
+            .param("baseVersion", "0"), "remove-future-exception", null));
+        Observation cancelled = request(saveBoundary(original, pending, "cancel-to-legacy"));
+        JsonNode afterCancellation = request(get(SETTINGS)).data();
+
+        assertThat("""
+            legacy in another zone: %d/%s
+            exception creation: %d
+            cancellation rejected: %d/%s affected=%s saved=%s same version=%b
+            cancellation after removal: %s saved=%s
+            """.formatted(wrongZone.status(), wrongZone.code(), future.status(), rejected.status(), rejected.code(),
+            rejected.body().path("affectedDates"), afterFailure.path("lastSaved").path("boundaryTime").asString(),
+            pending.path("version").equals(afterFailure.path("version")), boundaryResult(cancelled),
+            afterCancellation.path("lastSaved").path("boundaryTime").asString()))
+            .isEqualTo(
+                """
+                    legacy in another zone: 400/VALIDATION_FAILED
+                    exception creation: 201
+                    cancellation rejected: 409/SCHEDULE_EXCEPTION_INVALID affected=["2026-03-08"] saved=02:00 same version=true
+                    cancellation after removal: 200/CANCELLED/2026-03-08 saved=01:30
+                    """);
+    }
+
+    private void pinCurrentBoundary() throws Exception {
+        JsonNode current = request(get(SETTINGS)).data();
+        request(write(post("/api/days/" + businessDate(current) + "/unplanned-activities"), "fix-current", """
+            {"name":"固定当前业务日","activityTagId":"%s"}
+            """.formatted(builtin("SLEEP"))));
+    }
+
+    private static String boundaryResult(Observation result) {
+        return "%d/%s/%s".formatted(result.status(), result.data().path("outcome").asString(),
+            result.data().path("effectiveFromDate").asString());
+    }
+
+    @Test
     void initialBoundaryReplacementMovesTodayAndPreservesFutureAnchors() throws Exception {
         initialize("UTC", "00:00");
         String sleep = builtin("SLEEP");
@@ -336,27 +502,23 @@ class ScheduleContractTest {
         Observation created = request(write(post(EXCEPTIONS), "future-anchors", exception));
         clock("2026-03-08T04:30:00Z");
         ObjectNode change = json.createObjectNode().put("boundaryTime", "04:00").put("zoneId", "America/New_York");
-        Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
-        Observation confirmed = request(confirmBoundary(change, preview.data(), "initial-replacement"));
+        Observation confirmed = request(saveBoundary(change, request(get(SETTINGS)).data(), "initial-replacement"));
+        JsonNode settings = request(get(SETTINGS)).data();
         JsonNode affected = effective(future, future).path(0);
 
         assertThat("""
             before: %d at=%s
-            preview: %d %s %s affected=%b
-            write: %d today=%s history=%d scheduled=%s
+            write: %s today=%s current=%s saved=%s
             anchors: %s–%s fixed=%d
             """.formatted(
             created.status(), created.data().path("effectiveAt").asString(),
-            preview.status(), preview.data().path("delay").path("reason").asString(),
-            preview.data().path("effectiveFromDate").asString(),
-            preview.data().path("affectedExceptions").path(0).path("valid").asBoolean(),
-            confirmed.status(), businessDate(confirmed.data()), confirmed.data().path("history").size(),
-            confirmed.data().path("scheduled"), affected.path("startAt").asString(), affected.path("endAt").asString(),
+            boundaryResult(confirmed), businessDate(settings), settings.path("current").path("boundaryTime").asString(),
+            settings.path("lastSaved").path("boundaryTime").asString(), affected.path("startAt").asString(),
+            affected.path("endAt").asString(),
             affected.path("budget").path("fixedOccupiedMinutes").asInt()))
             .isEqualTo("""
                 before: 201 at=2026-03-08T00:00:00Z
-                preview: 200 INITIAL_REPLACEMENT 2026-03-07 affected=true
-                write: 200 today=2026-03-07 history=1 scheduled=null
+                write: 200/IMMEDIATE/2026-03-07 today=2026-03-07 current=04:00 saved=04:00
                 anchors: 2026-03-08T04:00:00-04:00–2026-03-09T04:00:00-04:00 fixed=1440
                 """);
     }
@@ -426,8 +588,7 @@ class ScheduleContractTest {
             {"baseVersion":0}
             """));
         ObjectNode change = json.createObjectNode().put("boundaryTime", "04:00").put("zoneId", "UTC");
-        Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
-        Observation updated = request(confirmBoundary(change, preview.data(), "change-initial-boundary"));
+        Observation updated = request(saveBoundary(change, request(get(SETTINGS)).data(), "change-initial-boundary"));
         JsonNode days = effective("2026-03-08", "2026-03-09");
         JsonNode reanchored = request(get("/api/schedule")).data().path("template").path("version");
 
@@ -463,8 +624,7 @@ class ScheduleContractTest {
             {"businessDate":"%s","slots":[{"start":null,"end":null,"activityTagId":"%s","fixedOccupied":true}]}
             """.formatted(future, builtin("SLEEP"))));
         ObjectNode change = json.createObjectNode().put("boundaryTime", "00:00").put("zoneId", "UTC");
-        Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
-        Observation updated = request(confirmBoundary(change, preview.data(), "advance-future-boundary"));
+        Observation updated = request(saveBoundary(change, request(get(SETTINGS)).data(), "advance-future-boundary"));
         JsonNode effective = effective(future, future).path(0);
 
         assertThat("""
@@ -575,11 +735,9 @@ class ScheduleContractTest {
                     repeated boundary: 2026-10-31/2026-11-01/2026-11-01 starts=2026-11-01T05:30:00Z \
                     duration=1500 legacy=01:30
                     overlap: INVALID_LOCAL_TIME/201 real minutes=60
-                    invalid transition: SCHEDULE_EXCEPTION_INVALID/ZERO_LENGTH/BUSINESS_DAY_CHANGE_INVALID
-                    future read keeps basis: true
-                    draft and stale: 201/PREVIEW_OUTDATED
-                    deferred: 2026-11-03/BUSINESS_DAY_FIXED/DRAFT
-                    confirmed: 200 scheduled=2026-11-03 history=3 second=BUSINESS_DAY_CHANGE_SCHEDULED
+                    invalid transition: 409/SCHEDULE_EXCEPTION_INVALID/["2026-11-02"]
+                    draft keeps version: 201/true
+                    deferred: 200/SCHEDULED/2026-11-03
                     pins: 201/201 2026-10-29..2026-11-07 count=10 gaps=0 legacy-interval=true current=01:00
                     """);
     }
@@ -591,41 +749,23 @@ class ScheduleContractTest {
               {"start":{"local":"2026-11-03T01:15"},"end":null,"activityTagId":"%1$s","fixedOccupied":true}]}
             """.formatted(sleep)));
         ObjectNode change = json.createObjectNode().put("boundaryTime", "01:00").put("zoneId", "America/New_York");
-        JsonNode blocked = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        Observation rejected = request(confirmBoundary(change, blocked, "invalid-boundary"));
+        JsonNode before = request(get(SETTINGS)).data();
+        Observation rejected = request(saveBoundary(change, before, "invalid-boundary"));
         request(write(delete(EXCEPTIONS + "/" + future.data().path("exceptionId").asString()).param("baseVersion", "0"),
             "remove-future", null));
 
-        JsonNode preview = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        MockHttpServletRequestBuilder initialConfirmation = confirmBoundary(change, preview, "stale-boundary");
-        request(get(EFFECTIVE).param("from", "2026-11-02").param("to", "2026-11-10"));
-        JsonNode afterRead = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        Observation draft = createDraft("2026-11-02", "fix-tomorrow",
-            "{\"draftId\":null,\"baseDraftVersion\":null,\"aiSummary\":\"验证业务日期\",\"unscheduledTasks\":[]"
-                + ",\"items\":[]}");
-        Observation stale = request(initialConfirmation);
-        JsonNode delayed = request(write(post(SETTINGS + "/preview"), null, change.toString())).data();
-        Observation confirmed = request(confirmBoundary(change, delayed, "valid-boundary"));
-        Observation alreadyScheduled = request(confirmBoundary(change, delayed, "already-scheduled"));
+        Observation draft = createDraft("2026-11-02", "fix-tomorrow", """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":"验证业务日期","unscheduledTasks":[],"items":[]}
+            """);
+        JsonNode afterDraft = request(get(SETTINGS)).data();
+        Observation confirmed = request(saveBoundary(change, before, "valid-boundary"));
 
         return """
-            invalid transition: %s/%s/%s
-            future read keeps basis: %b
-            draft and stale: %d/%s
-            deferred: %s/%s/%s
-            confirmed: %d scheduled=%s history=%d second=%s
-            """.formatted(
-            blocked.path("blockingReasons").path(0).asString(),
-            blocked.path("affectedExceptions").valueStream()
-                .filter(row -> row.path("businessDate").asString().equals("2026-11-02"))
-                .findFirst().orElseThrow().path("issues").path(0).path("kind").asString(),
-            rejected.code(),
-            preview.path("previewBasis").equals(afterRead.path("previewBasis")),
-            draft.status(), stale.code(),
-            delayed.path("effectiveFromDate").asString(), delayed.path("delay").path("reason").asString(),
-            delayed.path("delay").path("fixedBy").path(0).asString(),
-            confirmed.status(), confirmed.data().path("scheduled").path("effectiveFromDate").asString(),
-            confirmed.data().path("history").size(), alreadyScheduled.code());
+            invalid transition: %d/%s/%s
+            draft keeps version: %d/%b
+            deferred: %s
+            """.formatted(rejected.status(), rejected.code(), rejected.body().path("affectedDates"),
+            draft.status(), before.path("version").equals(afterDraft.path("version")), boundaryResult(confirmed));
     }
 
     private String observeBusinessDayPins(String sleep, JsonNode at) throws Exception {
@@ -687,6 +827,10 @@ class ScheduleContractTest {
 
     private Observation saveTemplate(String key, String tag, String start, String end) throws Exception {
         return request(write(put(TEMPLATE), key, template(tag, start, end).toString()));
+    }
+
+    private MockHttpServletRequestBuilder saveBoundary(ObjectNode change, JsonNode settings, String key) {
+        return write(put(SETTINGS), key, change.deepCopy().set("baseVersion", settings.path("version")).toString());
     }
 
     private MockHttpServletRequestBuilder confirmBoundary(ObjectNode change, JsonNode preview, String key) {

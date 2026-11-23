@@ -3,12 +3,11 @@ package com.planloom.settings.controller;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
-import com.planloom.settings.model.dto.PreviewBusinessDayChangeDTO;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
 import com.planloom.settings.model.dto.UpdateLaunchModeDTO;
 import com.planloom.settings.model.vo.AppShellVO;
 import com.planloom.settings.model.vo.RuntimeStatusVO;
-import com.planloom.settings.model.vo.BusinessDayChangePreviewVO;
+import com.planloom.settings.model.vo.BusinessDaySettingsOutcomeVO;
 import com.planloom.settings.model.vo.BusinessDaySettingsVO;
 import com.planloom.settings.model.vo.HealthVO;
 import com.planloom.settings.model.vo.TimeZoneListVO;
@@ -144,7 +143,7 @@ public class SettingsController {
     }
 
     /**
-     * 读取当前、待生效与历史日界配置，并按调用渠道返回操作权限。
+     * 读取当前生效和最近保存的日界配置，并按调用渠道返回操作权限。
      *
      * @return 日界配置、相邻业务日区间与可用操作
      * @throws com.planloom.common.exception.BusinessException 规划空间不可用或业务日区间无效
@@ -152,11 +151,9 @@ public class SettingsController {
     @McpTool("get_business_day_settings")
     @Operation(
         summary = "读取业务日界与业务时区",
-        description = "Current, scheduled (at most one not yet effective change, ticket 52 Q8) and historical "
-            + "day boundary and business time zone configurations, plus the current and next business "
-            + "date with their actual intervals. Shared with MCP (get_business_day_settings); contains "
-            + "no local paths. The change action is Web only, so MCP callers see it in neither "
-            + "allowedActions nor blockedActions.")
+        description = "The current and last saved day boundary and time zone, their editable configuration "
+            + "version, and the current and next business date intervals. Shared with MCP "
+            + "(get_business_day_settings); contains no local paths. Only Web callers receive the CHANGE action.")
     @GetMapping("/settings/business-day")
     public Result<BusinessDaySettingsVO> getBusinessDaySettings() {
 
@@ -164,43 +161,23 @@ public class SettingsController {
     }
 
     /**
-     * 估算日界或时区变更的生效时间和对作息例外的影响。
-     *
-     * @param body 拟定的业务时区和日界
-     * @return 生效预览及提交时用于校验的预览依据
-     * @throws com.planloom.common.exception.BusinessException 拟定设置无效或规划空间不可用
-     */
-    @Operation(
-        summary = "预览业务日界与业务时区修改",
-        description = "Web only and side-effect free: no write, no revision, no Idempotency-Key. Returns the "
-            + "current and proposed configuration, the effective date or null when the change cannot be"
-            + " applied, why the date was delayed, the transition day interval and duration, every "
-            + "schedule exception on or after the effective date with its re-resolved result, the "
-            + "blocking reasons and previewBasis. A change that cannot be applied is still a 200 with "
-            + "applicable false.")
-    @PostMapping("/settings/business-day/preview")
-    public Result<BusinessDayChangePreviewVO> previewBusinessDayChange(
-        @Valid @RequestBody PreviewBusinessDayChangeDTO body) {
-
-        return Result.success(settings.preview(body));
-    }
-
-    /**
-     * 验证提交所依据的预览，并安排业务日界或时区变更。
+     * 校验并保存业务日期设置，或取消一项尚未生效的配置。
      *
      * @param idempotencyKey 客户端提交的幂等键
-     * @param body 拟定配置及确认的预览依据
-     * @return 写入后的业务日期设置
-     * @throws com.planloom.common.exception.BusinessException 变更冲突、预览过期、日界调整无法应用或幂等键冲突
+     * @param body 拟定配置及编辑所依据的版本
+     * @return 本次保存或取消的原始结果
+     * @throws com.planloom.common.exception.BusinessException 版本冲突、日界调整无法应用或幂等键冲突
      */
     @Operation(
         summary = "修改业务日界与业务时区",
-        description = "Web only. With no fixed business day, replaces the initial configuration and takes effect "
-            + "immediately. Otherwise writes a new configuration for the effective date returned by the preview "
-            + "(ADR 0001). For either case, recomputes the preview inside the write transaction and rejects stale "
-            + "or invalid requests. A deferred template follows the resulting end of the current business day.")
+        description = "Web only. Checks the configuration version and recalculates affected intervals and "
+            + "schedule exceptions in one write transaction. Replaces the initial configuration immediately "
+            + "when no business day is fixed; otherwise schedules or replaces a future configuration. "
+            + "Saving the current values cancels a pending configuration. A pending configuration referenced "
+            + "by a fixed business day cannot be replaced or cancelled. An idempotent replay returns the "
+            + "original outcome and date.")
     @PutMapping("/settings/business-day")
-    public Result<BusinessDaySettingsVO> updateBusinessDaySettings(
+    public Result<BusinessDaySettingsOutcomeVO> updateBusinessDaySettings(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key",
             required = true) String idempotencyKey,
         @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {

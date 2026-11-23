@@ -1,13 +1,15 @@
 package com.planloom.settings.model.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
 /**
- * 安排日界或业务时区变更的设置与预览依据。
+ * 拟定的业务时区、日界及编辑所依据的配置版本。
  *
  * @author silas
  * @since 2026-11-20
@@ -15,7 +17,7 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public record UpdateBusinessDaySettingsDTO(
-    @NotNull @Pattern(regexp = "^([01][0-9]|2[0-3]):00$") String boundaryTime,
-    @NotNull @Pattern(regexp = "^pv1:[0-9a-f]{64}$") String previewBasis,
+    @NotNull @PositiveOrZero @Max(9_007_199_254_740_991L) Long baseVersion,
+    @NotNull @Pattern(regexp = "^([01][0-9]|2[0-3]):[0-5][0-9]$") String boundaryTime,
     @NotNull @Size(min = 1) String zoneId) {
 }
