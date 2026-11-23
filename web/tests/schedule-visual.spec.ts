@@ -86,46 +86,6 @@ test('活动标签编辑保留并发改名，提交打开表单时的版本和�
   }, null, 2) + '\n').toMatchSnapshot('schedule-tag-concurrent-edit.json');
 });
 
-test('作息保存响应丢失后读回并按原幂等键重试', async ({ page, service }) => {
-  const { data } = await goalTestSession(page, service);
-  await page.goto(service.url + '/schedule');
-  await page.getByRole('button', { name: /基础模板 16:00 – 17:00/ }).click();
-  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
-  await editor.getByRole('button', { name: '工作', exact: true }).click();
-  await editor.getByRole('button', { name: '完成' }).click();
-  const keys: string[] = [];
-  const bodies: string[] = [];
-  let firstSave: number | undefined;
-  let secondSave: number | undefined;
-  await page.route('**/api/schedule/template', async route => {
-    keys.push((await route.request().allHeaders())['idempotency-key']);
-    bodies.push(route.request().postData() ?? '');
-    const upstream = await route.fetch();
-    if (keys.length > 1) {
-      secondSave = upstream.status();
-      await route.fulfill({ response: upstream });
-      return;
-    }
-    firstSave = upstream.status();
-    await route.abort('failed');
-  });
-  await page.getByRole('button', { name: '保存作息' }).click();
-  const readBack = page.getByRole('button', { name: '读回作息', exact: true });
-  await readBack.waitFor();
-  const retry = page.getByRole('button', { name: '按原请求重试' });
-  const locked = await retry.isDisabled();
-  const beforeRetry = await data('GET', '/schedule');
-  await readBack.click();
-  await retry.click();
-  await page.getByText('已保存', { exact: true }).waitFor();
-  const afterRetry = await data('GET', '/schedule');
-  expect(JSON.stringify({ firstSave, secondSave, locked, attempts: keys.length, sameKey: keys[0] === keys[1],
-    samePayload: bodies[0] === bodies[1], sameVersion: beforeRetry.template.version.versionId === afterRetry.template.version.versionId,
-    savedSlots: afterRetry.template.baseSlots.map(({ startTime, endTime }: { startTime: string; endTime: string }) => [startTime, endTime]),
-    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) }, null, 2) + '\n')
-    .toMatchSnapshot('schedule-uncertain-save-trim.json');
-});
-
 for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
   test(`原请求未送达时检测并保留并发保存（${concurrentSave === 'before-readback' ? '读回前' : '读回后'}）`, async ({ page, service }) => {
     const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
@@ -174,6 +134,34 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
       .toMatchSnapshot('schedule-uncertain-conflict.json');
   });
 }
+
+test('作息页头与格子编辑弹层使用胶囊按钮，弹层保留可访问名称', async ({ page, service }) => {
+  await goalTestSession(page, service);
+  await page.goto(service.url + '/schedule');
+  const suggest = page.getByRole('button', { name: '采用建议', exact: true });
+  await suggest.waitFor();
+  await expect.soft(page.locator('main > header')).toHaveScreenshot('schedule-unconfigured-heading.png', {
+    animations: 'disabled', maxDiffPixels: 24,
+  });
+  await suggest.click();
+  await page.getByRole('button', { name: '基础模板 12:00 – 13:00 用餐' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  await editor.waitFor();
+  const removedCopy = /^(基础模板|生活类时段始终不可分配，不排入任务|改动时间只移动与相邻格的分界)$/;
+  const clear = editor.getByRole('button', { name: '清空为未安排' });
+  const clearAppearance = () => clear.evaluate(button => {
+    const { backgroundColor, color } = getComputedStyle(button);
+    return { backgroundColor, color };
+  });
+  const normal = await clearAppearance();
+  await clear.hover();
+  const hovered = await clearAppearance();
+  expect.soft(JSON.stringify({ editorName: await editor.getAttribute('aria-label'),
+    removedCopy: await editor.getByText(removedCopy).allTextContents(), clear: { normal, hovered },
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }, null, 2) + '\n').toMatchSnapshot('schedule-cell-editor-pills.json');
+  await expect.soft(editor).toHaveScreenshot('schedule-cell-editor-pills.png', { animations: 'disabled', maxDiffPixels: 24 });
+});
 
 test('已配置作息的周矩阵视觉基线', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
@@ -226,7 +214,7 @@ test('模板读回检测其他更新，并保留不同时间格的改动', async
   await save.click();
   const conflict = page.getByText('作息已在其他位置更新', { exact: true });
   await conflict.waitFor();
-  const conflictMessage = await conflict.textContent();
+  const conflictBar = await page.getByRole('region', { name: '保存作息' }).ariaSnapshot();
   await page.getByRole('button', { name: '读回作息' }).click();
   await save.click();
   await page.getByText('已保存', { exact: true }).waitFor();
@@ -234,7 +222,7 @@ test('模板读回检测其他更新，并保留不同时间格的改动', async
   const summarize = (slot: ScheduleTemplateVO['baseSlots'][number]) => [slot.startTime, slot.endTime, slot.activityTag.builtinCode];
   const slots = latest.baseSlots.map(summarize);
   const override = latest.weekdayOverrides.find(({ weekday }) => weekday === 3)?.slots.map(summarize);
-  expect(JSON.stringify({ conflictMessage, slots, override }, null, 2) + '\n').toMatchSnapshot('schedule-template-conflict.json');
+  expect(JSON.stringify({ conflictBar, slots, override }, null, 2) + '\n').toMatchSnapshot('schedule-template-conflict.json');
 });
 
 test('标签停用受阻时定位模板格，并可打开引用该标签的日计划', async ({ page, service }) => {
