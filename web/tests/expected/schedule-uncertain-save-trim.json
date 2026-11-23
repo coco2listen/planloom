@@ -1,8 +1,16 @@
 {
   "firstSave": 201,
+  "secondSave": 201,
   "locked": true,
   "attempts": 2,
   "sameKey": true,
-  "versions": 1,
+  "samePayload": true,
+  "sameVersion": true,
+  "savedSlots": [
+    [
+      "16:00",
+      "17:00"
+    ]
+  ],
   "overflow": 0
 }

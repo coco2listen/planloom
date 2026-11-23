@@ -18,15 +18,19 @@ test('作息首次加载显示骨架，断连保留矩阵并限制编辑，恢�
   const matrix = page.getByRole('region', { name: '作息周矩阵' });
   await matrix.waitFor();
   await service.stopProcess();
-  const retention = page.getByText('连接已断开，页面暂为只读。', { exact: true });
+  const retention = page.locator('.ui-connection-banner').filter({ hasText: '连接已断开，页面暂为只读。' });
   await retention.waitFor();
   const states = await Promise.all(['活动标签', '时长与偏好', '保存作息'].map(async name =>
     [name, await page.getByRole('button', { name, exact: true }).isDisabled()]));
+  const offlineText = (await retention.textContent())?.split('上次读取')[0];
+  const navBackground = await page.getByRole('banner').first().evaluate(header => getComputedStyle(header).backgroundColor);
   await service.restartInitialized();
   const restored = page.getByText('连接已恢复', { exact: false });
   await restored.waitFor();
-  expect(JSON.stringify({ loading, retention: '连接已断开，页面暂为只读。', states,
-    restored: await restored.textContent(), matrixRetained: await matrix.isVisible(),
+  const recoveryText = await restored.textContent();
+  await restored.waitFor({ state: 'hidden' });
+  expect(JSON.stringify({ loading, retention: offlineText, states, navBackground,
+    restored: recoveryText, recoveryDismissed: !await restored.isVisible(), matrixRetained: await matrix.isVisible(),
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) }, null, 2) + '\n')
     .toMatchSnapshot('schedule-connection-trim.json');
 });
@@ -117,4 +121,65 @@ test('已配置作息的周矩阵视觉基线', async ({ page, service }) => {
   await page.goto(service.url + '/schedule');
   await page.getByRole('region', { name: '作息周矩阵' }).waitFor();
   await expect(page).toHaveScreenshot('schedule-week-matrix-1440.png', { animations: 'disabled', maxDiffPixels: 24 });
+});
+
+test('模板读回检测其他更新，并保留不同时间格的改动', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  const tags: ActivityTagVO[] = (await data('GET', '/activity-tags')).items;
+  await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] });
+  await page.goto(service.url + '/schedule');
+  await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  await editor.getByRole('button', { name: '工作', exact: true }).click();
+  await editor.getByRole('button', { name: '完成' }).click();
+
+  await data('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '12:00', endTime: '13:00', activityTagId: tags.find(tag => tag.builtinCode === 'MEAL')!.activityTagId,
+      fixedOccupied: false },
+  ], weekdayOverrides: [] });
+  const save = page.getByRole('button', { name: '保存作息', exact: true });
+  await save.click();
+  const conflict = page.getByText('作息已在其他位置更新', { exact: true });
+  await conflict.waitFor();
+  const conflictMessage = await conflict.textContent();
+  await page.getByRole('button', { name: '读回作息' }).click();
+  await save.click();
+  await page.getByText('已保存', { exact: true }).waitFor();
+  const latest = await data('GET', '/schedule');
+  const slots = latest.template.baseSlots.map((slot: {
+    startTime: string; endTime: string; activityTag: ActivityTagVO;
+  }) => [slot.startTime, slot.endTime, slot.activityTag.builtinCode]);
+  expect(JSON.stringify({ conflictMessage, slots }, null, 2) + '\n').toMatchSnapshot('schedule-template-conflict.json');
+});
+
+test('标签停用受阻时定位模板格，并可打开引用该标签的日计划', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  const tag = await data('POST', '/activity-tags', { name: '白天研究', category: 'TASK', colorKey: 'work' });
+  const activity = { activityTagId: tag.activityTagId, fixedOccupied: false };
+  await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [
+    { weekday: 6, slots: [{ startTime: '20:00', endTime: '21:00', ...activity }] },
+  ] });
+  await data('POST', '/schedule/exceptions', { businessDate: '2026-11-20', slots: [{ start: null, end: null, ...activity }] });
+  await page.goto(service.url + '/schedule');
+  const manager = page.getByRole('dialog', { name: '活动标签' });
+  async function showReferences() {
+    await page.getByRole('button', { name: '活动标签', exact: true }).click();
+    await manager.getByRole('button', { name: '停用白天研究' }).click();
+    await manager.getByRole('button', { name: '确认停用' }).click();
+    await manager.getByRole('button', { name: '定位' }).waitFor();
+  }
+  await showReferences();
+  const reference = await manager.getByText('星期六 · 20:00–21:00', { exact: true }).textContent();
+  await manager.getByRole('button', { name: '定位' }).click();
+  await manager.waitFor({ state: 'hidden' });
+  const location = page.getByRole('button', { name: '星期六 20:00 – 21:00 白天研究' });
+  const focused = await location.evaluate(button => document.activeElement === button);
+  const highlighted = await location.getAttribute('data-highlighted');
+  const scrolled = await page.evaluate(() => scrollY > 0);
+  await showReferences();
+  await manager.getByRole('link', { name: '打开日计划' }).click();
+  await page.waitForURL('**/day/2026-11-20');
+  const dayAction = await page.getByRole('button', { name: '调整当日作息' }).textContent();
+  expect(JSON.stringify({ reference, focused, highlighted, scrolled, dayAction }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-tag-references.json');
 });

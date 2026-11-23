@@ -106,12 +106,16 @@ function activityEqual(left: GridActivity | null, right: GridActivity | null) {
     && left?.activityName === right?.activityName && left?.fixedOccupied === right?.fixedOccupied;
 }
 
+function sameCell(left: GridCell | undefined, right: GridCell) {
+  return left?.end === right.end && activityEqual(left.activity, right.activity);
+}
+
 function changedCells(original: GridCell[], current: GridCell[]) {
   const byStart = new Map(original.map(cell => [cell.start, cell]));
   const currentStarts = new Set(current.map(cell => cell.start));
   return current.filter(cell => {
     const previous = byStart.get(cell.start);
-    return !previous || previous.end !== cell.end || !activityEqual(previous.activity, cell.activity);
+    return !sameCell(previous, cell);
   }).length + original.filter(cell => !currentStarts.has(cell.start)).length;
 }
 
@@ -124,6 +128,29 @@ export function templateChanges(original: TemplateGrid, draft: TemplateGrid) {
     else if (previous || current) count += 1;
   }
   return count;
+}
+
+function replaceCells(cells: GridCell[], start: number, end: number, replacement: GridCell[]) {
+  const before = cells.filter(cell => cell.start < start).map(cell => ({ ...cell, end: Math.min(cell.end, start) }));
+  const after = cells.filter(cell => cell.end > end).map(cell => ({ ...cell, start: Math.max(cell.start, end) }));
+  return [...before, ...replacement, ...after];
+}
+
+export function mergeGridColumn(latest: GridCell[], original: GridCell[], draft: GridCell[]) {
+  const previous = new Map(original.map(cell => [cell.start, cell]));
+  return draft.filter(cell => !sameCell(previous.get(cell.start), cell))
+    .reduce((current, cell) => replaceCells(current, cell.start, cell.end, [cell]), latest);
+}
+
+export function reanchorColumn(cells: GridCell[], originalBoundary: number, boundary: number) {
+  if (originalBoundary === boundary) return cells;
+  return cells.flatMap(cell => {
+    const start = (cell.start + originalBoundary - boundary + day) % day;
+    const end = start + cell.end - cell.start;
+    return end <= day ? [{ ...cell, start, end }] : [
+      { ...cell, start, end: day }, { ...cell, start: 0, end: end - day },
+    ];
+  }).sort((left, right) => left.start - right.start);
 }
 
 export function setGridColumn(grid: TemplateGrid, column: number, cells?: GridCell[]): TemplateGrid {
@@ -182,13 +209,9 @@ export function gridSuggestions(tags: ActivityTagVO[], boundary: number, cells: 
 }
 
 export function applySuggestions(cells: GridCell[], suggestions: GridSuggestion[]) {
-  return suggestions.reduce((current, { start, end, tag }) => {
-    const before = current.filter(cell => cell.start < start).map(cell => ({ ...cell, end: Math.min(cell.end, start) }));
-    const after = current.filter(cell => cell.end > end).map(cell => ({ ...cell, start: Math.max(cell.start, end) }));
-    return [...before, ...splitHours({
-      start,
-      end,
-      activity: { activityTagId: tag.activityTagId, activityName: null, fixedOccupied: false },
-    }), ...after];
-  }, cells);
+  return suggestions.reduce((current, { start, end, tag }) => replaceCells(current, start, end, splitHours({
+    start,
+    end,
+    activity: { activityTagId: tag.activityTagId, activityName: null, fixedOccupied: false },
+  })), cells);
 }

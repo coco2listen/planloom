@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { queryClient } from '../../../app/providers';
@@ -23,7 +23,7 @@ import type { Problem } from '../../../types/api';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { colors, scheduleTagTone, weekdays } from './schedulePresentation';
-import { gridTime, offsetFromBoundary, type TemplateGrid } from './templateGrid';
+import { day, gridTime, offsetFromBoundary, type TemplateGrid } from './templateGrid';
 import type { GridLocation } from './ScheduleWeekMatrix';
 
 type TagAction =
@@ -41,6 +41,7 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
   locate: (location: GridLocation) => void;
 }) {
   const tags = page.activityTags;
+  const locating = useRef(false);
   const [edit, setEdit] = useState<ActivityTagVO | 'create'>();
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
   const [submitted, setSubmitted] = useState<TagAction>();
@@ -94,7 +95,8 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
     { name: '已停用', tags: tags.filter(tag => tag.disabledAt) },
   ];
 
-  return <Dialog title="活动标签" close={close} busy={save.isPending || recovery.reading} design className="schedule-tags-dialog">
+  return <Dialog title="活动标签" close={close} busy={save.isPending || recovery.reading}
+    restoreFocus={() => !locating.current} design className="schedule-tags-dialog">
     <fieldset disabled={suspended || save.isPending || !!retry} className="schedule-tag-list">
       <div className="row between">
         <span className="schedule-muted">{tags.filter(tag => !tag.disabledAt).length} 个启用</span>
@@ -133,7 +135,7 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
                 </div>
               </section>}
             {tagError && blocked && <TagReferences tag={tag} problem={blocked} template={page.template}
-              grid={grid} boundary={boundary} locate={locate} />}
+              grid={grid} boundary={boundary} locate={location => { locating.current = true; locate(location); }} />}
           </div>;
         })}
       </section>)}
@@ -164,7 +166,7 @@ function TagReferences({ tag, problem, template, grid, boundary, locate }: {
     .filter(slot => slot.activityTag.activityTagId === tag.activityTagId)
     .map(slot => {
       const start = offsetFromBoundary(slot.startTime, boundary);
-      const end = offsetFromBoundary(slot.endTime, boundary) || 1440;
+      const end = offsetFromBoundary(slot.endTime, boundary) || day;
       const cells = column === 0 ? grid.base : grid.overrides[column];
       const cell = cells?.find(cell => cell.start <= start && start < cell.end);
       return { column, start, end, location: cell && { column, start: cell.start } };

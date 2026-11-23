@@ -45,3 +45,39 @@ test('周矩阵保存按分界拆分的基础模板，并支持星期覆盖的�
     stickyTop, overflow,
   }, null, 2) + '\n').toMatchSnapshot('schedule-template-save-moment.json');
 });
+
+test('拖选与 Shift 选中的格子可批量编辑，恢复整点采用小时开始的活动', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service, '2026-11-19', '04:00');
+  await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] });
+  await page.goto(service.url + '/schedule');
+  const base = page.getByRole('group', { name: '基础模板', exact: true });
+  const cell = (from: string) => base.getByRole('button', { name: new RegExp(`基础模板 ${from} –`) });
+  const popover = page.getByRole('dialog', { name: '编辑作息格子' });
+  await cell('12:00').scrollIntoViewIfNeeded();
+  const first = (await cell('10:00').boundingBox())!;
+  const last = (await cell('12:00').boundingBox())!;
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const dragSelection = await popover.getByText('已选 3 格', { exact: true }).textContent();
+  await popover.getByRole('button', { name: '工作', exact: true }).click();
+  await popover.getByRole('button', { name: '应用到 3 格' }).click();
+  await cell('11:00').click();
+  await cell('12:00').click({ modifiers: ['Shift'] });
+  const shiftSelection = await popover.getByText('已选 2 格', { exact: true }).textContent();
+  await popover.getByRole('button', { name: '学习', exact: true }).click();
+  await popover.getByRole('button', { name: '应用到 2 格' }).click();
+  await cell('11:00').click();
+  await popover.getByLabel('开始时间').fill('10:45');
+  await popover.getByLabel('结束时间').fill('12:15');
+  await popover.getByRole('button', { name: '完成' }).click();
+  const selectedHours = await base.getByRole('button', { name: /基础模板 (10:00|10:45|12:15) –/ }).evaluateAll(buttons =>
+    buttons.map(button => button.getAttribute('aria-label')));
+  await page.getByRole('button', { name: '恢复整点网格' }).click();
+  await page.getByRole('dialog', { name: '恢复整点网格？' }).getByRole('button', { name: '恢复', exact: true }).click();
+  const restored = await base.getByRole('button', { name: /基础模板 (10:00|11:00|12:00) –/ }).evaluateAll(buttons =>
+    buttons.map(button => button.getAttribute('aria-label')));
+  expect(JSON.stringify({ dragSelection, shiftSelection, selectedHours, restored }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-grid-multiselect.json');
+});

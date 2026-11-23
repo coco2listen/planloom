@@ -39,7 +39,9 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
   const breadcrumb = page.getByRole('navigation', { name: '首次引导 › 作息' });
   const breadcrumbLink = breadcrumb.getByRole('link', { name: '首次引导', exact: true });
   await breadcrumbLink.waitFor();
-  const schedule = { ...await observeDestination(page), breadcrumb: await breadcrumb.ariaSnapshot() };
+  const schedule = { path: path(page), bar: await returnBar(page).count(), breadcrumb: await breadcrumb.ariaSnapshot(),
+    nav: await mainNav(page).count(),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) };
   await page.getByRole('button', { name: '保存作息', exact: true }).click();
   await page.getByText('已保存', { exact: true }).waitFor();
   const afterSave = await breadcrumb.ariaSnapshot();

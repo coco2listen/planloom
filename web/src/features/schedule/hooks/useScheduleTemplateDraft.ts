@@ -6,7 +6,8 @@ import type { ApiResponse } from '../../../types/api';
 import { saveScheduleTemplate, schedulePageQueryKey } from '../api/schedule';
 import { saveScheduleTemplateSchema } from '../api/validation';
 import {
-  clockMinute, readTemplateGrid, setGridColumn, templateChanges, templatePayload, type GridCell, type TemplateGrid,
+  clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
+  type GridCell, type TemplateGrid,
 } from '../components/templateGrid';
 import type { SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateVersionVO } from '../types/schedule';
 
@@ -109,9 +110,15 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
       const headers = keys.headers(parsed.data).headers;
       try {
         const response = await saveScheduleTemplate(parsed.data, headers);
-        queryClient.setQueryData<ApiResponse<SchedulePageVO>>(schedulePageQueryKey(), cached => cached && ({
-          ...cached, data: { ...cached.data, data: cachedTemplate(cached.data.data, response.data.data, parsed.data) },
-        }));
+        const version = response.data.data;
+        queryClient.setQueryData<ApiResponse<SchedulePageVO>>(schedulePageQueryKey(), cached => {
+          const cachedVersion = cached?.data.data.template?.version.versionId;
+          // 重放可能确认的是旧版本。保留读回时已看到的其他版本，随后重新读取。
+          if (!cached || (retry && cachedVersion !== snapshot.baseVersion && cachedVersion !== version.versionId)) {
+            return cached;
+          }
+          return { ...cached, data: { ...cached.data, data: cachedTemplate(cached.data.data, version, parsed.data) } };
+        });
       } catch (failure) {
         if (isUncertainWrite(failure)) {
           setDraft(snapshot);
@@ -145,27 +152,23 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         return;
       }
       const refreshed = initialDraft(latest);
-      const base = templateChanges(current.original, { ...current.original, base: current.grid.base })
-        ? current.grid.base : refreshed.grid.base;
+      const reanchor = (cells: GridCell[]) => reanchorColumn(cells, current.boundary, refreshed.boundary);
+      const base = mergeGridColumn(refreshed.grid.base, reanchor(current.original.base), reanchor(current.grid.base));
       let grid = { ...refreshed.grid, base };
       const removed: Draft['removed'] = {};
       for (let weekday = 1; weekday <= 7; weekday += 1) {
-        const comparison = setGridColumn(current.original, weekday, current.grid.overrides[weekday]);
-        if (templateChanges(current.original, comparison)) {
-          grid = setGridColumn(grid, weekday, current.grid.overrides[weekday]);
-          if (current.removed[weekday]) removed[weekday] = current.removed[weekday];
-        }
+        const original = current.original.overrides[weekday];
+        const edited = current.grid.overrides[weekday];
+        const latest = refreshed.grid.overrides[weekday];
+        if (original === edited) continue;
+        const comparison = setGridColumn(current.original, weekday, edited);
+        if (!templateChanges(current.original, comparison)) continue;
+        const cells = edited && (original && latest
+          ? mergeGridColumn(latest, reanchor(original), reanchor(edited)) : reanchor(edited));
+        grid = setGridColumn(grid, weekday, cells);
+        if (!cells && latest && current.removed[weekday]) removed[weekday] = latest;
       }
-      if (current.boundary !== refreshed.boundary && changes) {
-        const payload = templatePayload(grid, current.boundary);
-        const localTemplate = cachedTemplate(latest, latest.template?.version ?? {
-          versionId: '', effectiveAt: '', savedAt: '', superseded: false,
-        }, payload);
-        const rebased = readTemplateGrid(localTemplate, refreshed.boundary);
-        setDraft({ ...refreshed, grid: rebased, removed: {} });
-      } else {
-        setDraft({ ...refreshed, grid, removed });
-      }
+      setDraft(templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
       setPhase('draft');
     } catch (failure) {
       notify({ kind: 'error', message: errorMessage(failure), retry: () => void recover() });

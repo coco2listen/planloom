@@ -4,12 +4,13 @@ import { cn } from 'cn';
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 
-export function Dialog({ title, close, children, busy = false, initialFocus, className, design = false }: {
+export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, design = false }: {
   title: string;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
   initialFocus?: () => HTMLElement | null;
+  restoreFocus?: () => boolean;
   className?: string;
   design?: boolean;
 }) {
@@ -28,7 +29,9 @@ export function Dialog({ title, close, children, busy = false, initialFocus, cla
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        if (trigger.current instanceof HTMLElement && trigger.current.isConnected) trigger.current.focus();
+        if (restoreFocus?.() !== false && trigger.current instanceof HTMLElement && trigger.current.isConnected) {
+          trigger.current.focus();
+        }
       }}
       onInteractOutside={(event) => event.preventDefault()}>
       <div className={design ? 'ui-dialog-stack' : 'stack'}>

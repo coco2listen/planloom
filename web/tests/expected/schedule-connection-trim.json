@@ -1,23 +1,23 @@
 {
-  "loading": "正在读取作息…",
-  "retention": "保留上次读取的作息。编辑与保存暂停，连接恢复后会重新读取。",
+  "loading": true,
+  "retention": "连接已断开，页面暂为只读。",
   "states": [
     [
-      "编辑基础模板",
+      "活动标签",
       true
     ],
     [
-      "新建作息例外",
+      "时长与偏好",
       true
     ],
     [
-      "管理标签",
-      true
-    ],
-    [
-      "编辑偏好",
+      "保存作息",
       true
     ]
   ],
+  "navBackground": "rgb(250, 247, 242)",
+  "restored": "连接已恢复，已重新读取。",
+  "recoveryDismissed": true,
+  "matrixRetained": true,
   "overflow": 0
 }
