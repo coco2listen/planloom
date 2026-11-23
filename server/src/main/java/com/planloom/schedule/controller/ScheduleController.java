@@ -17,14 +17,11 @@ import com.planloom.schedule.model.vo.EffectiveScheduleVO;
 import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
-import com.planloom.schedule.model.vo.ScheduleTemplateVO;
-import com.planloom.schedule.model.vo.ScheduleTemplateVersionPageVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
 import com.planloom.schedule.service.ScheduleService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -49,7 +46,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 绑定作息相关 HTTP 请求并返回有效作息、配置历史与写入结果。
+ * 绑定作息相关 HTTP 请求并返回长期配置、有效作息与写入结果。
  *
  * @author silas
  * @since 2026-11-20
@@ -63,21 +60,17 @@ public class ScheduleController {
     private final ScheduleService schedule;
 
     /**
-     * 读取作息页聚合数据，供选定业务日期的页面展示。
+     * 读取作息页的长期配置。
      *
-     * @param date 选定业务日期，省略时使用当前业务日期
-     * @return 包含作息模板、有效作息、例外、标签和设置的成功响应
+     * @return 包含最新保存的作息模板、日界、标签和设置的成功响应
      */
     @Operation(
         summary = "读取作息页聚合数据",
-        description = "Schedule page aggregate for one selected business date (default today). Never writes or "
-            + "pins business days.")
+        description = "Schedule page aggregate for the long-term template (ADR 0017). Never writes or pins business days.")
     @GetMapping("/schedule")
-    public Result<SchedulePageVO> getSchedulePage(
-        @Valid @RequestParam(value = "date",
-            required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate date) {
+    public Result<SchedulePageVO> getSchedulePage() {
 
-        return Result.success(schedule.page(date));
+        return Result.success(schedule.page());
     }
 
     /**
@@ -108,41 +101,6 @@ public class ScheduleController {
     }
 
     /**
-     * 按生效时刻从新到旧分页读取作息模板版本摘要。
-     *
-     * @param before 上一页末尾的作息模板版本标识，省略时读取第一页
-     * @param limit 每页条数，默认 20，取值 1 至 50
-     * @return 包含版本摘要、总数及下一页游标的成功响应
-     * @throws com.planloom.common.exception.BusinessException 游标无效或版本不存在时
-     */
-    @Operation(
-        summary = "读取作息配置历史",
-        description = "Template versions, newest effective time first.")
-    @GetMapping("/schedule/template/versions")
-    public Result<ScheduleTemplateVersionPageVO> listScheduleVersions(
-        @Valid @RequestParam(value = "before", required = false) @Nullable String before,
-        @Min(value = 1) @Max(value = 50) @Valid @RequestParam(value = "limit", required = false,
-            defaultValue = "20") Integer limit) {
-
-        return Result.success(schedule.versionHistory(before, limit));
-    }
-
-    /**
-     * 按标识查看一个作息模板版本及其时段。
-     *
-     * @param id 作息模板版本标识
-     * @return 包含作息模板快照的成功响应
-     * @throws com.planloom.common.exception.BusinessException 标识超出范围或版本不存在时
-     */
-    @Operation(summary = "读取一个作息模板版本", description = "Read-only snapshot of one version.")
-    @GetMapping("/schedule/template/versions/{versionId}")
-    public Result<ScheduleTemplateVO> getScheduleVersion(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("versionId") String id) {
-
-        return Result.success(schedule.version(id));
-    }
-
-    /**
      * 按类别和启停条件列出活动标签，内置标签优先展示。
      *
      * @param category 活动标签类别，省略时查询全部类别
@@ -161,15 +119,16 @@ public class ScheduleController {
     }
 
     /**
-     * 保存基础模板、可选的整日星期覆盖与当天剩余时间选择。
+     * 保存基础模板及可选的整日星期覆盖，自保存时刻生效。
      *
      * @param key 请求头中的幂等键
-     * @param request 本次保存的作息模板及当天剩余时间的处理方式
+     * @param request 本次保存的作息模板
      * @return 包含新作息模板版本的成功响应
      * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、时段重叠或标签不可用时
      */
     @Operation(summary = "保存基础模板和星期覆盖",
-        description = "Saves one template version with optional whole-day weekday overrides and the choice for the rest of today.")
+        description = "Saves one template version with optional whole-day weekday overrides. It takes effect at save "
+            + "time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017).")
     @PutMapping("/schedule/template")
     public Result<ScheduleTemplateVersionVO> saveScheduleTemplate(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,

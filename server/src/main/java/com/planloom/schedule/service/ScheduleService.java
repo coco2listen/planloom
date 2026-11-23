@@ -17,8 +17,6 @@ import com.planloom.schedule.model.vo.EffectiveScheduleVO;
 import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
-import com.planloom.schedule.model.vo.ScheduleTemplateVO;
-import com.planloom.schedule.model.vo.ScheduleTemplateVersionPageVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
 import com.planloom.settings.model.vo.AffectedScheduleExceptionVO;
 import com.planloom.settings.service.BusinessDayService.Day;
@@ -121,12 +119,11 @@ public interface ScheduleService {
     public void reanchorPendingSchedule(Instant now);
 
     /**
-     * 读取指定业务日期的作息页面聚合数据。
+     * 读取作息页的长期配置。
      *
-     * @param date 选定业务日期，空值使用当前业务日期
-     * @return 作息模板、选定日有效作息、例外、标签、设置及可执行操作
+     * @return 最新保存的作息模板、当前业务日界、活动标签及设置
      */
-    public SchedulePageVO page(LocalDate date);
+    public SchedulePageVO page();
 
     /**
      * 读取连续业务日期的有效作息和当前全局作息设置。
@@ -137,25 +134,6 @@ public interface ScheduleService {
      * @throws com.planloom.common.exception.BusinessException 日期倒序或区间超过 31 个业务日期时
      */
     public EffectiveScheduleVO effective(LocalDate from, LocalDate to);
-
-    /**
-     * 按生效时刻从新到旧分页读取作息模板配置历史。
-     *
-     * @param before 上一页末尾的作息模板版本标识，空值读取第一页
-     * @param limit 每页最多返回的版本数
-     * @return 版本摘要、总数及下一页游标
-     * @throws com.planloom.common.exception.BusinessException 游标无效或指向不存在的作息模板版本时
-     */
-    public ScheduleTemplateVersionPageVO versionHistory(String before, Integer limit);
-
-    /**
-     * 读取指定作息模板版本的时段及覆盖状态。
-     *
-     * @param id 作息模板版本标识
-     * @return 该版本的作息模板快照
-     * @throws com.planloom.common.exception.BusinessException 标识无效或版本不存在时
-     */
-    public ScheduleTemplateVO version(String id);
 
     /**
      * 按所选类别和启停条件查询活动标签，内置标签排在前面。
@@ -170,7 +148,7 @@ public interface ScheduleService {
      * 保存基础模板和星期覆盖，并记录本次保存的生效时刻。
      *
      * @param key 幂等键
-     * @param request 基础模板、星期覆盖及当前业务日剩余时间的处理方式
+     * @param request 本次保存的基础模板和星期覆盖
      * @return 写入或重放的 HTTP 状态与作息模板版本
      * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、时段重叠或活动标签不可用时
      */

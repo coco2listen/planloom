@@ -12,3 +12,9 @@
 - [ ] 所有测试与调用方的请求数据去掉该字段；服务端契约测试与受影响的浏览器测试期望已检查并更新
 
 ## Comments
+
+### 后端验证
+
+- `ScheduleContractTest` 的 HTTP 期望覆盖带 `todayRemaining` 的请求返回 `400 VALIDATION_FAILED`，新请求从保存时刻生效、保留已过去的时段，且当天作息例外继续优先。
+- 测试用既有模板版本行复原旧版延迟生效数据，确认有效作息按切换时刻解析、修改日界后重算切换时刻、待生效版本仍阻止停用其引用的活动标签。
+- JDK 25 下执行 `./mvnw -Dtest=ScheduleContractTest,WelcomeContractTest,ExecutionContractTest verify`，21 个测试通过。

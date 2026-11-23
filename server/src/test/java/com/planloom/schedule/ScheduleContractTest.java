@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,67 +91,99 @@ class ScheduleContractTest {
     }
 
     @Test
-    void latestTemplateUsesCurrentSaveChoiceAndResolvesSevenDayPreview() throws Exception {
+    void templateSaveRejectsTheRemovedTodayRemainingField() throws Exception {
+        initialize("UTC", "00:00");
+        Observation obsolete = request(write(put(TEMPLATE), "obsolete-choice", """
+            {"baseSlots":[],"weekdayOverrides":[],"todayRemaining":"KEEP_OLD"}
+            """));
+
+        assertThat("%d %s %s".formatted(obsolete.status(), obsolete.code(), obsolete.body().path("fieldErrors")))
+            .isEqualTo("""
+                400 VALIDATION_FAILED [{"field":"todayRemaining","message":"不允许的字段"}]
+                """.stripTrailing());
+    }
+
+    @Test
+    void schedulePageReturnsLongTermConfiguration() throws Exception {
+        initialize("America/New_York", "04:00");
+        Observation page = request(get("/api/schedule"));
+
+        assertThat("""
+            shape: %d %s
+            initial: configured=%s boundary=%s template=%s
+            """.formatted(page.status(), page.data().propertyNames().stream().sorted().toList(),
+            page.data().path("configured"), page.data().path("dayBoundary"), page.data().path("template")))
+            .isEqualTo("""
+                shape: 200 [activityTags, configured, dayBoundary, repetitionSettings, settings, template]
+                initial: configured=false boundary={"localTime":"04:00","timezone":"America/New_York"} template=null
+                """);
+    }
+
+    @Test
+    void scheduleTemplateHistoryRoutesAreUnavailable() throws Exception {
+        initialize("UTC", "00:00");
+        Observation saved = request(write(put(TEMPLATE), "history-template", """
+            {"baseSlots":[],"weekdayOverrides":[]}
+            """));
+        Observation list = request(get(TEMPLATE + "/versions"));
+        Observation version = request(get(TEMPLATE + "/versions/" + saved.data().path("versionId").asString()));
+
+        assertThat("""
+            save: %d
+            history: %d %s
+            version: %d %s
+            """.formatted(saved.status(), list.status(), list.code(), version.status(), version.code()))
+            .isEqualTo("""
+                save: 201
+                history: 404 NOT_FOUND
+                version: 404 NOT_FOUND
+                """);
+    }
+
+    @Test
+    void templateSaveUsesSaveTimeAndKeepsElapsedTime() throws Exception {
         initialize("UTC", "00:00");
         String study = builtin("STUDY");
         String work = builtin("WORK");
-        Observation empty = request(get("/api/schedule"));
         clock("2026-03-08T08:00:00Z");
-        Observation first = saveTemplate("initial", study, "09:00", "12:00", "USE_NEW");
-        clock("2026-03-09T10:15:30Z");
-        Observation kept = saveTemplate("keep", work, "10:00", "13:00", "KEEP_OLD");
-        JsonNode keptPage = request(get("/api/schedule")).data();
+        Observation first = saveTemplate("initial", study, "09:00", "12:00");
         clock("2026-03-09T11:00:00Z");
-        ObjectNode immediate = template(work, "10:00", "13:00", "USE_NEW");
+        ObjectNode immediate = template(work, "10:00", "13:00");
         immediate.withArray("weekdayOverrides").addObject().put("weekday", 2).putArray("slots")
             .add(slot(study, "13:00", "16:00"));
         Observation applied = request(write(put(TEMPLATE), "current", immediate.toString()));
         Observation replay = request(write(put(TEMPLATE), "current", immediate.toString()));
-        JsonNode mixedPage = request(get("/api/schedule")).data();
         JsonNode web = effective("2026-03-09", "2026-03-11");
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
         Observation mcp = request(get(EFFECTIVE).param("from", "2026-03-09").param("to", "2026-03-11")
             .header("Authorization", "Bearer " + bearer));
-        JsonNode versions = request(get(TEMPLATE + "/versions")).data().path("items");
-        ObjectNode invalid = template(work, "23:00", "07:00", "USE_NEW");
+        ObjectNode invalid = template(work, "23:00", "07:00");
         invalid.withArray("baseSlots").add(slot(study, "06:00", "09:00"));
         Observation overlap = request(write(put(TEMPLATE), "overlap", invalid.toString()));
 
         assertThat("""
-            blank: configured=%b slots=%s
             first: %d effective=%s
-            hold: %d %s banner=%b editor=%s today=%s
-            switch: %d/%d same=%b banner=%b next=%d
+            switch: %d/%d same=%b effective=%s
             today: %s minutes=%d
             tuesday: %s
             wednesday: %s
             mcp: %d same=%b
-            history: %s
             overlap: %d %s %s
             """.formatted(
-            empty.data().path("configured").asBoolean(), namedSlots(empty.data().path("selectedDay")),
             first.status(), first.data().path("effectiveAt").asString(),
-            kept.status(), kept.data().path("effectiveAt").asString(), keptPage.path("todayKeepsOld").asBoolean(),
-            keptPage.path("template").path("baseSlots").path(0).path("activityTag").path("name").asString(),
-            namedSlots(keptPage.path("selectedDay")),
             applied.status(), replay.status(), applied.body().equals(replay.body()),
-            mixedPage.path("todayKeepsOld").asBoolean(), mixedPage.path("nextSevenDays").size(),
+            applied.data().path("effectiveAt").asString(),
             namedSlots(web.path(0)), web.path(0).path("budget").path("allocatableMinutes").asInt(),
             namedSlots(web.path(1)), namedSlots(web.path(2)), mcp.status(), web.equals(mcp.data().path("days")),
-            versions.valueStream().map(row -> row.path("effectiveAt").asString()
-                + (row.path("superseded").asBoolean() ? " superseded" : "")).toList(),
             overlap.status(), overlap.code(), overlap.body().path("coverageIssues").path(0).path("kind").asString()))
             .isEqualTo(
                 """
-                    blank: configured=false slots=[00:00–00:00 UNSCHEDULED]
                     first: 201 effective=2026-03-08T08:00:00Z
-                    hold: 201 2026-03-10T00:00:00Z banner=true editor=工作 today=[00:00–09:00 UNSCHEDULED, 09:00–12:00 BASE_TEMPLATE 学习, 12:00–00:00 UNSCHEDULED]
-                    switch: 201/201 same=true banner=false next=7
+                    switch: 201/201 same=true effective=2026-03-09T11:00:00Z
                     today: [00:00–09:00 UNSCHEDULED, 09:00–11:00 BASE_TEMPLATE 学习, 11:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED] minutes=240
                     tuesday: [00:00–13:00 UNSCHEDULED, 13:00–16:00 WEEKDAY_OVERRIDE 学习, 16:00–00:00 UNSCHEDULED]
                     wednesday: [00:00–10:00 UNSCHEDULED, 10:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED]
                     mcp: 200 same=true
-                    history: [2026-03-10T00:00:00Z superseded, 2026-03-09T11:00:00Z, 2026-03-08T08:00:00Z]
                     overlap: 422 SCHEDULE_COVERAGE_INVALID OVERLAP
                     """);
     }
@@ -161,7 +194,7 @@ class ScheduleContractTest {
         String study = builtin("STUDY");
         String sleep = builtin("SLEEP");
         String work = builtin("WORK");
-        saveTemplate("base", study, "00:00", "00:00", "USE_NEW");
+        saveTemplate("base", study, "00:00", "00:00");
         clock("2026-03-08T08:30:00Z");
         String date = "2026-03-08";
         Observation created = request(write(post(EXCEPTIONS), "sleep-from-save", """
@@ -170,8 +203,8 @@ class ScheduleContractTest {
             """.formatted(date, date, sleep)));
         String path = EXCEPTIONS + "/" + created.data().path("exceptionId").asString();
         clock("2026-03-08T09:00:00Z");
-        Observation template = saveTemplate("ignore-hold", work, "00:00", "00:00", "KEEP_OLD");
-        JsonNode during = request(get("/api/schedule")).data();
+        Observation template = saveTemplate("while-exception", work, "00:00", "00:00");
+        JsonNode during = effective(date, date).path(0);
         clock("2026-03-08T10:30:00Z");
         Observation invalid = request(write(put(path), "overlap",
             """
@@ -190,7 +223,7 @@ class ScheduleContractTest {
 
         assertThat("""
             created: %d at=%s
-            save: %d at=%s hasException=%b banner=%b
+            save: %d at=%s
             during: %s
             edits: %d/%s/%s %d/%s %d
             after: %s
@@ -199,8 +232,7 @@ class ScheduleContractTest {
             """.formatted(
             created.status(), created.data().path("effectiveAt").asString(),
             template.status(), template.data().path("effectiveAt").asString(),
-            during.path("todayHasException").asBoolean(), during.path("todayKeepsOld").asBoolean(),
-            namedSlots(during.path("selectedDay")),
+            namedSlots(during),
             invalid.status(), invalid.code(), invalid.body().path("coverageIssues").path(0).path("kind").asString(),
             changed.status(), changed.data().path("effectiveAt").asString(), removed.status(), namedSlots(day),
             day.path("budget").path("allocatableMinutes").asInt(),
@@ -209,7 +241,7 @@ class ScheduleContractTest {
             .isEqualTo(
                 """
                     created: 201 at=2026-03-08T08:30:00Z
-                    save: 201 at=2026-03-08T09:00:00Z hasException=true banner=false
+                    save: 201 at=2026-03-08T09:00:00Z
                     during: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–00:00 UNSCHEDULED]
                     edits: 422/SCHEDULE_COVERAGE_INVALID/OVERLAP 200/2026-03-08T10:30:00Z 200
                     after: [00:00–08:30 BASE_TEMPLATE 学习, 08:30–10:00 EXCEPTION 睡眠, 10:00–10:30 UNSCHEDULED, 10:30–12:00 UNSCHEDULED, 12:00–00:00 BASE_TEMPLATE 工作]
@@ -258,7 +290,7 @@ class ScheduleContractTest {
     @Test
     void crossBoundaryTemplateUsesBusinessDayAndKeepsContinuationTimes() throws Exception {
         initialize("America/New_York", "00:00");
-        saveTemplate("overnight", builtin("SLEEP"), "23:00", "07:00", "USE_NEW");
+        saveTemplate("overnight", builtin("SLEEP"), "23:00", "07:00");
         JsonNode days = effective("2026-03-08", "2026-03-09");
         JsonNode first = days.path(0);
         JsonNode left = first.path("slots").path(2);
@@ -284,7 +316,7 @@ class ScheduleContractTest {
     @Test
     void emptyWeekdayOverrideStopsThePreviousNightContinuation() throws Exception {
         initialize("UTC", "00:00");
-        ObjectNode base = template(builtin("SLEEP"), "23:00", "07:00", "USE_NEW");
+        ObjectNode base = template(builtin("SLEEP"), "23:00", "07:00");
         base.withArray("weekdayOverrides").addObject().put("weekday", 2).putArray("slots");
         request(write(put(TEMPLATE), "weekend-gap", base.toString()));
         JsonNode day = effective("2026-03-09", "2026-03-10");
@@ -303,32 +335,50 @@ class ScheduleContractTest {
     }
 
     @Test
-    void replacingTheInitialBoundaryReanchorsDeferredTemplateToTomorrow() throws Exception {
+    void boundaryChangeReanchorsLegacyDeferredTemplateAndProtectsItsTag() throws Exception {
         initialize("UTC", "00:00");
         clock("2026-03-08T09:00:00Z");
-        saveTemplate("base", builtin("STUDY"), "00:00", "00:00", "USE_NEW");
-        Observation deferred = saveTemplate("deferred", builtin("WORK"), "00:00", "00:00", "KEEP_OLD");
+        saveTemplate("base", builtin("STUDY"), "00:00", "00:00");
+        Observation tag = request(write(post(TAGS), "pending-tag", """
+            {"name":"项目开发","category":"TASK","colorKey":"work"}
+            """));
+        String tagId = tag.data().path("activityTagId").asString();
+        Observation deferred = saveTemplate("deferred", tagId, "00:00", "00:00");
+        // 恢复旧版「保持旧作息」写入的切换时刻，通过 HTTP 验证已有数据。
+        jdbc.update("UPDATE schedule_template_version SET effective_at = ? WHERE id = ?",
+            Instant.parse("2026-03-09T00:00:00Z").toEpochMilli(), deferred.data().path("versionId").asLong());
+        JsonNode original = request(get("/api/schedule")).data().path("template");
+        Observation disabled = request(write(post(TAGS + "/" + tagId + "/disable"), "disable-pending-tag", """
+            {"baseVersion":0}
+            """));
         ObjectNode change = json.createObjectNode().put("boundaryTime", "04:00").put("zoneId", "UTC");
         Observation preview = request(write(post(SETTINGS + "/preview"), null, change.toString()));
         Observation updated = request(confirmBoundary(change, preview.data(), "change-initial-boundary"));
         JsonNode days = effective("2026-03-08", "2026-03-09");
-        JsonNode history = request(get(TEMPLATE + "/versions")).data().path("items").path(0);
+        JsonNode reanchored = request(get("/api/schedule")).data().path("template").path("version");
 
         assertThat("""
-            original: %s
+            saved template: %s effective=%s
+            disable: %d %s %s
             boundary: %d
             first: %s
             next: %s
             reanchored: %s
-            """.formatted(deferred.data().path("effectiveAt").asString(), updated.status(), namedSlots(days.path(0)),
-            namedSlots(days.path(1)), history.path("effectiveAt").asString()))
-            .isEqualTo("""
-                original: 2026-03-09T00:00:00Z
-                boundary: 200
-                first: [04:00–09:00 UNSCHEDULED, 09:00–00:00 BASE_TEMPLATE 学习, 00:00–04:00 BASE_TEMPLATE 学习]
-                next: [04:00–00:00 BASE_TEMPLATE 工作, 00:00–04:00 BASE_TEMPLATE 工作]
-                reanchored: 2026-03-09T04:00:00Z
-                """);
+            """.formatted(
+            original.path("baseSlots").path(0).path("activityTag").path("name").asString(),
+            original.path("version").path("effectiveAt").asString(),
+            disabled.status(), disabled.code(), disabled.body().path("activityTagReferences"),
+            updated.status(), namedSlots(days.path(0)), namedSlots(days.path(1)),
+            reanchored.path("effectiveAt").asString()))
+            .isEqualTo(
+                """
+                    saved template: 项目开发 effective=2026-03-09T00:00:00Z
+                    disable: 409 ACTIVITY_TAG_IN_USE {"exceptionDates":[],"pendingTemplateSlotCount":1,"weekTemplateSlotCount":0}
+                    boundary: 200
+                    first: [04:00–09:00 UNSCHEDULED, 09:00–00:00 BASE_TEMPLATE 学习, 00:00–04:00 BASE_TEMPLATE 学习]
+                    next: [04:00–00:00 BASE_TEMPLATE 项目开发, 00:00–04:00 BASE_TEMPLATE 项目开发]
+                    reanchored: 2026-03-09T04:00:00Z
+                    """);
     }
 
     @Test
@@ -406,7 +456,7 @@ class ScheduleContractTest {
         JsonNode tags = request(get(TAGS)).data().path("items");
         String study = id(tags, "STUDY");
         String sleep = id(tags, "SLEEP");
-        saveTemplate("overlap-template", study, "00:00", "00:00", "USE_NEW");
+        saveTemplate("overlap-template", study, "00:00", "00:00");
 
         clock("2026-11-01T05:29:59Z");
         JsonNode before = request(get(SETTINGS)).data();
@@ -554,15 +604,15 @@ class ScheduleContractTest {
             .put("activityTagId", tag).put("fixedOccupied", false);
     }
 
-    private ObjectNode template(String tag, String start, String end, String choice) {
-        ObjectNode result = json.createObjectNode().put("todayRemaining", choice);
+    private ObjectNode template(String tag, String start, String end) {
+        ObjectNode result = json.createObjectNode();
         result.putArray("baseSlots").add(slot(tag, start, end));
         result.putArray("weekdayOverrides");
         return result;
     }
 
-    private Observation saveTemplate(String key, String tag, String start, String end, String choice) throws Exception {
-        return request(write(put(TEMPLATE), key, template(tag, start, end, choice).toString()));
+    private Observation saveTemplate(String key, String tag, String start, String end) throws Exception {
+        return request(write(put(TEMPLATE), key, template(tag, start, end).toString()));
     }
 
     private MockHttpServletRequestBuilder confirmBoundary(ObjectNode change, JsonNode preview, String key) {

@@ -2,7 +2,6 @@ package com.planloom.schedule.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
@@ -27,13 +26,11 @@ import com.planloom.schedule.model.dto.UpdateScheduleSettingsDTO;
 import com.planloom.schedule.model.dto.ScheduleTemplateSlotDTO;
 import com.planloom.schedule.model.dto.SaveScheduleTemplateDTO;
 import com.planloom.schedule.model.dto.WeekdayOverrideDTO;
-import com.planloom.schedule.model.enums.TodayRemaining;
 import com.planloom.schedule.model.enums.ActivityTagAction;
 import com.planloom.schedule.model.enums.ActivityTagCategory;
 import com.planloom.schedule.model.enums.ColorKey;
 import com.planloom.schedule.model.enums.CoverageIssueKind;
 import com.planloom.schedule.model.enums.EffectiveScheduleSource;
-import com.planloom.schedule.model.enums.ScheduleAction;
 import com.planloom.schedule.model.vo.ActivityTagListVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.schedule.model.vo.ActivityTagVO;
@@ -43,15 +40,12 @@ import com.planloom.schedule.model.vo.DayBoundaryVO;
 import com.planloom.schedule.model.vo.EffectiveScheduleDayVO;
 import com.planloom.schedule.model.vo.EffectiveScheduleVO;
 import com.planloom.schedule.model.vo.EffectiveSlotVO;
-import com.planloom.schedule.model.vo.ScheduleExceptionSummaryVO;
 import com.planloom.schedule.model.vo.ScheduleExceptionVO;
-import com.planloom.schedule.model.vo.ScheduleExceptionsVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
 import com.planloom.schedule.model.vo.TagMinutesVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateSlotVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVO;
-import com.planloom.schedule.model.vo.ScheduleTemplateVersionPageVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
 import com.planloom.schedule.model.vo.WeekdayOverrideVO;
 import com.planloom.repetition.service.RepetitionSettingService;
@@ -874,77 +868,19 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
-    public SchedulePageVO page(LocalDate selected) {
-        Instant now = clock.instant();
-        LocalDate today = businessDays.currentDate(now);
-        LocalDate date = selected == null ? today : selected;
+    public SchedulePageVO page() {
         ScheduleTemplateVersion latest = latestTemplate();
-        Day day = businessDays.day(date);
+        Day day = businessDays.day(businessDays.today());
         List<ActivityTag> allTags = tags.selectList(Wrappers.<ActivityTag>query().orderByAsc("id"));
         Map<Long, ActivityTagRefVO> refs =
             allTags.stream().collect(Collectors.toMap(ActivityTag::getId, ScheduleServiceImpl::reference));
-        ArrayList<ScheduleExceptionVO> upcoming = new ArrayList<>();
-        ArrayList<ScheduleExceptionSummaryVO> expired = new ArrayList<>();
-        List<ScheduleException> records = exceptions.selectList(Wrappers.<ScheduleException>query()
-            .eq("deleted", false).orderByAsc("business_date"));
-        for (ScheduleException exception : records) {
-            ScheduleExceptionVO view = exceptionView(exception, today);
-            if (view.editable()) {
-                upcoming.add(view);
-            } else {
-                expired.add(new ScheduleExceptionSummaryVO(view.exceptionId(), view.businessDate(),
-                    view.changedSlotSummary()));
-            }
-        }
-        List<EffectiveScheduleDayVO> nextSevenDays = effectiveWindow(today, today.plusDays(6));
-        EffectiveScheduleDayVO selectedDay = nextSevenDays.stream().filter(entry -> entry.businessDate().equals(date))
-            .findFirst().orElseGet(() -> effectiveDay(date));
-        boolean todayHasException = exceptionAt(today) != null;
-        List<ScheduleAction> actions = date.isBefore(today) ? List.of(ScheduleAction.SAVE_TEMPLATE)
-            : List.of(ScheduleAction.SAVE_TEMPLATE, ScheduleAction.CREATE_EXCEPTION);
         return new SchedulePageVO(
             latest != null,
             new DayBoundaryVO(day.boundary(), day.zone().getId()),
             latest == null ? null : template(latest, rows(latest), refs::get),
-            !todayHasException && latest != null && latest.getEffectiveAt() > now.toEpochMilli(),
-            todayHasException,
-            selectedDay,
-            nextSevenDays,
-            new ScheduleExceptionsVO(upcoming, expired),
             allTags.stream().map(ScheduleServiceImpl::tagView).toList(),
             settingsView(preferences.selectById(1)),
-            repetition.defaults(),
-            actions,
-            List.of());
-    }
-
-    @Override
-    public ScheduleTemplateVO version(String id) {
-        ScheduleTemplateVersion row = versions.selectById(identifier(id));
-        if (row == null) {
-            throw notFound("作息模板版本不存在");
-        }
-        List<ScheduleTemplateSlot> entries = rows(row);
-        return template(row, entries, slotReferences(entries.stream(), Stream.empty()));
-    }
-
-    @Override
-    public ScheduleTemplateVersionPageVO versionHistory(String before, Integer limit) {
-        ScheduleTemplateVersion anchor = before == null ? null : versions.selectById(identifier(before));
-        if (before != null && anchor == null) {
-            throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "无效的配置历史游标");
-        }
-        List<ScheduleTemplateVersion> page = versions.selectPage(new Page<>(1, limit + 1, false),
-            Wrappers.<ScheduleTemplateVersion>query()
-                .and(anchor != null, query -> query.lt("effective_at", anchor.getEffectiveAt())
-                    .or(tie -> tie.eq("effective_at", anchor.getEffectiveAt()).lt("id", anchor.getId())))
-                .orderByDesc("effective_at", "id"))
-            .getRecords();
-        boolean more = page.size() > limit;
-        List<ScheduleTemplateVersionVO> output = page.stream().limit(limit).map(ScheduleServiceImpl::versionView)
-            .toList();
-        return new ScheduleTemplateVersionPageVO(output, Math.toIntExact(versions.selectCount(null)),
-            more ? output.getLast().versionId() : null);
+            repetition.defaults());
     }
 
     @Override
@@ -991,7 +927,6 @@ public class ScheduleServiceImpl implements ScheduleService {
             return replay;
         }
         Instant now = clock.instant();
-        LocalDate today = businessDays.currentDate(now);
         List<ScheduleTemplateSlotDTO> raw = Stream.concat(request.baseSlots().stream(),
             request.weekdayOverrides().stream().flatMap(override -> override.slots().stream())).toList();
         Set<Long> active = activeTags(raw.stream().map(ScheduleTemplateSlotDTO::activityTagId).toList());
@@ -1006,10 +941,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             drafted.addAll(draftSlots(override.weekday(), override.slots(), active));
         }
         long operation = audit.operation(SAVE_TEMPLATE, false, now);
-        Instant effectiveAt = request.todayRemaining() == TodayRemaining.KEEP_OLD && exceptionAt(today) == null
-            ? businessDays.day(today).end() : now;
         ScheduleTemplateVersion row = new ScheduleTemplateVersion();
-        row.setEffectiveAt(effectiveAt.toEpochMilli());
+        row.setEffectiveAt(now.toEpochMilli());
         row.setSavedAt(now.toEpochMilli());
         row.setWeekdayMask(mask);
         row.setOperationId(operation);
