@@ -149,6 +149,7 @@ test('引导降级时仍可在新位置恢复，替换进程期间设置页保�
     await page.waitForURL('**/settings?category=data');
     const categories = categoryNav(page);
     await categories.getByText('数据库不可用', { exact: true }).waitFor();
+    await categories.getByRole('link', { name: 'AI 集成 无法确认', exact: true }).waitFor();
     const completeDenied = await api.write('/api/welcome/complete', { aiSkipped: false });
     const recovery = { path: path(page), categories: await categories.ariaSnapshot(), nav: await mainNav(page).count(),
       launchMode: await page.getByText('启动方式', { exact: true }).count(),
