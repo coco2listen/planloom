@@ -32,13 +32,10 @@ export interface TimeZoneListVO {
   total: number;
 }
 
-interface ProposedBusinessDayConfigVO {
+interface BusinessDayConfigVO {
   boundaryTime: string;
   zoneId: string;
   zoneDisplayName: string;
-}
-
-interface BusinessDayConfigVO extends ProposedBusinessDayConfigVO {
   effectiveFromDate: string;
 }
 
@@ -51,47 +48,21 @@ export interface BusinessDayIntervalVO {
 
 export interface BusinessDaySettingsVO {
   current: BusinessDayConfigVO;
-  scheduled: BusinessDayConfigVO | null;
-  history: BusinessDayConfigVO[];
+  lastSaved: BusinessDayConfigVO;
   currentBusinessDay: BusinessDayIntervalVO;
   nextBusinessDay: BusinessDayIntervalVO;
+  version: number;
   allowedActions: 'CHANGE'[];
-  blockedActions: { action: 'CHANGE'; reason: 'SCHEDULED_CHANGE_EXISTS' }[];
+  blockedActions: [];
 }
 
-export type BusinessDayChangeBlockReason = 'SCHEDULED_CHANGE_EXISTS' | 'NO_CHANGE'
-  | 'SCHEDULE_EXCEPTION_INVALID' | 'INVALID_INTERVAL';
-
-export interface BusinessDayChangePreviewVO {
-  current: BusinessDayConfigVO;
-  proposed: ProposedBusinessDayConfigVO;
-  applicable: boolean;
-  effectiveFromDate: string | null;
-  delay?: {
-    reason: 'INITIAL_REPLACEMENT' | 'CURRENT_DAY_STARTED' | 'BUSINESS_DAY_FIXED';
-    lastFixedDate?: string;
-    fixedBy?: ('DRAFT' | 'FORMAL_PLAN' | 'EXECUTION_SEGMENT' | 'UNPLANNED_ACTIVITY' | 'REVIEW_PASS')[];
-  };
-  transitionDay: BusinessDayIntervalVO | null;
-  affectedExceptions: {
-    scheduleExceptionId: string;
-    businessDate: string;
-    valid: boolean;
-    issues: {
-      kind: 'ZERO_LENGTH' | 'OVERLAP' | 'GAP' | 'NOT_COVERED' | 'INVALID_OFFSET';
-      start?: string;
-      end?: string;
-    }[];
-  }[];
-  blockingReasons: BusinessDayChangeBlockReason[];
-  previewBasis: string;
-}
-
-export interface PreviewBusinessDayChangeDTO {
+export interface UpdateBusinessDaySettingsDTO {
   boundaryTime: string;
   zoneId: string;
+  baseVersion: number;
 }
 
-export interface UpdateBusinessDaySettingsDTO extends PreviewBusinessDayChangeDTO {
-  previewBasis: string;
+export interface BusinessDaySettingsOutcomeVO {
+  outcome: 'IMMEDIATE' | 'SCHEDULED' | 'CANCELLED';
+  effectiveFromDate: string;
 }

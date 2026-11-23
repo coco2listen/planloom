@@ -5,7 +5,7 @@ const sections = [
   {
     category: '业务日期', endpoint: '/api/settings/business-day',
     loading: '正在读取业务日期', failure: '无法读取业务日期设置。',
-    loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改日界与时区',
+    loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改',
   },
   {
     category: 'AI 集成', endpoint: '/api/integrations',

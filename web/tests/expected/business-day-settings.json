@@ -1,0 +1,85 @@
+{
+  "observations": [
+    {
+      "state": "打开编辑",
+      "boundary": "04:00",
+      "timeZone": "Asia/Shanghai",
+      "noChange": true,
+      "boundaryOptions": [
+        "00:00",
+        "01:00",
+        "02:00",
+        "03:00",
+        "04:00",
+        "05:00",
+        "06:00",
+        "07:00",
+        "08:00",
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00",
+        "15:00",
+        "16:00",
+        "17:00",
+        "18:00",
+        "19:00",
+        "20:00",
+        "21:00",
+        "22:00",
+        "23:00"
+      ],
+      "previewActions": 0
+    },
+    {
+      "state": "退出编辑后重新打开",
+      "boundary": "04:00",
+      "noChange": true
+    },
+    {
+      "state": "立即生效",
+      "status": 200,
+      "toast": "已保存，立即生效",
+      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+    },
+    {
+      "state": "延后生效",
+      "status": 200,
+      "toast": "已保存，11月20日起生效",
+      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+    },
+    {
+      "state": "回填待生效值",
+      "boundary": "06:00",
+      "noChange": true
+    },
+    {
+      "state": "替换待生效修改",
+      "status": 200,
+      "toast": "已保存，11月20日起生效",
+      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+    },
+    {
+      "state": "取消待生效修改",
+      "status": 200,
+      "toast": "已取消 11月20日起的修改",
+      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+    }
+  ],
+  "overflow": [
+    {
+      "width": 1440,
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 1366,
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 735,
+      "horizontalOverflow": 0
+    }
+  ]
+}

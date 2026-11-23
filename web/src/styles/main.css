@@ -87,14 +87,6 @@
 .connection { color: var(--color-ui-secondary); }
 .connection[data-status="degraded"] { color: var(--color-ui-warning-strong); }
 .connection[data-status="unavailable"] { color: var(--color-ui-danger-strong); background: var(--color-ui-danger-soft); }
-.business-zone-input, .business-boundary-select { position: relative; }
-.business-zone-input > input, .business-boundary-select > select { width: 100%; padding-inline-end: 26px; }
-.business-zone-input:has(.business-zone-offset) > input:not(:focus) { color: transparent; }
-.business-zone-input > input::-webkit-calendar-picker-indicator { opacity: 0; }
-.business-zone-offset { position: absolute; inset: 50% 26px auto 10px; transform: translateY(-50%); pointer-events: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-base); }
-.business-zone-input:focus-within .business-zone-offset { visibility: hidden; }
-.business-boundary-select > select { appearance: none; }
-.business-field-chevron { position: absolute; inset: 50% 10px auto auto; translate: 0 -50%; color: var(--color-muted-foreground); pointer-events: none; }
 @media (max-width: 800px) {
   .topbar { padding-inline: var(--spacing-ui-3); gap: var(--spacing-ui-1); }
 }

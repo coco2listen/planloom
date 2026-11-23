@@ -112,5 +112,9 @@
         ]
       ]
     }
-  ]
+  ],
+  "historicalDisplay": {
+    "activeZone": "America/Los_Angeles",
+    "historyLabel": "04–08"
+  }
 }

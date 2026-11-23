@@ -18,6 +18,7 @@ export interface Problem {
   status: number;
   code: string;
   detail?: string;
+  affectedDates?: string[];
   fieldErrors?: { field: string; message: string }[];
   versionConflict?: {
     currentVersion: number;
