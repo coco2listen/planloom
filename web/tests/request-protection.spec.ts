@@ -108,7 +108,7 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
   const degraded = await service.withoutDatabase(async () => {
     const health = await page.request.get(service.url + '/api/health')
     const data = (await health.json()).data
-    const webOnly = await page.request.get(service.url + '/api/snapshot', { headers: mcp })
+    const webOnly = await page.request.get(service.url + '/api/settings/planning-space', { headers: mcp })
     return { status: data.status, fields: Object.keys(data).sort(), remainsWebOnly: await rejection(webOnly) }
   })
   expect(JSON.stringify({ operations: cases.size, checks, mismatches, formalRoutes, degraded }, null, 2) + '\n')

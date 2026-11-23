@@ -75,8 +75,6 @@ import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
-import com.planloom.snapshot.model.enums.SnapshotStaleCause;
-import com.planloom.snapshot.service.SnapshotStateService;
 import com.planloom.task.service.TaskExecutionAttributionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
@@ -190,7 +188,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     private static final String NOTE_VOIDED_FIELD = "noteVoided";
 
     private final AuditService audit;
-    private final SnapshotStateService snapshotState;
     private final BusinessDayService days;
     private final Clock clock;
     private final DayPlanItemLookupService items;
@@ -1050,8 +1047,8 @@ public class ExecutionServiceImpl implements ExecutionService {
      */
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public boolean deleteSegment(long id, String key, long baseVersion) {
-        return permanentDelete(id, key, baseVersion, "deleteExecutionSegment", SEGMENT, (operation, now) -> {
+    public void deleteSegment(long id, String key, long baseVersion) {
+        permanentDelete(id, key, baseVersion, "deleteExecutionSegment", SEGMENT, (operation, now) -> {
             ExecutionSegment segment = segments.selectById(id);
             if (segment == null) {
                 throw missing(false, "找不到执行时段");
@@ -1073,8 +1070,8 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public boolean deleteQuickFeedback(long id, String key, long baseVersion) {
-        return permanentDelete(id, key, baseVersion, "deleteQuickFeedback", FEEDBACK, (operation, now) -> {
+    public void deleteQuickFeedback(long id, String key, long baseVersion) {
+        permanentDelete(id, key, baseVersion, "deleteQuickFeedback", FEEDBACK, (operation, now) -> {
             QuickFeedback record = feedback.selectById(id);
             if (record == null) {
                 throw missing(false, "找不到快捷反馈");
@@ -1090,8 +1087,8 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public boolean deletePlanItemNote(long id, String key, long baseVersion) {
-        return permanentDelete(id, key, baseVersion, "deletePlanItemNote", PLAN_EXECUTION, (operation, now) -> {
+    public void deletePlanItemNote(long id, String key, long baseVersion) {
+        permanentDelete(id, key, baseVersion, "deletePlanItemNote", PLAN_EXECUTION, (operation, now) -> {
             PlanItemExecution record = executions.selectById(id);
             requireNote(record == null ? null : record.getNote());
             requireDeletionVersion(PLAN_EXECUTION, id, record.getVersion(), baseVersion, () -> List.of(
@@ -1112,8 +1109,8 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public boolean deleteActivityNote(long id, String key, long baseVersion) {
-        return permanentDelete(id, key, baseVersion, "deleteUnplannedActivityNote", ACTIVITY, (operation, now) -> {
+    public void deleteActivityNote(long id, String key, long baseVersion) {
+        permanentDelete(id, key, baseVersion, "deleteUnplannedActivityNote", ACTIVITY, (operation, now) -> {
             UnplannedActivity record = activities.selectById(id);
             requireNote(record == null ? null : record.getNote());
             requireDeletionVersion(ACTIVITY, id, record.getVersion(), baseVersion, () -> List.of(
@@ -1144,17 +1141,15 @@ public class ExecutionServiceImpl implements ExecutionService {
         audit.recordDeletion(operation, SEGMENT, id, null, now);
     }
 
-    private boolean permanentDelete(long id, String key, long baseVersion, String operationId, String type,
+    private void permanentDelete(long id, String key, long baseVersion, String operationId, String type,
         BiConsumer<Long, Instant> delete) {
         if (audit.replay(key, operationId, false, baseVersion, id, saved -> null) != null) {
-            return false;
+            return;
         }
         Instant now = now();
         long operation = audit.operation(operationId, false, now);
         delete.accept(operation, now);
-        snapshotState.markStale(SnapshotStaleCause.PERMANENT_DELETION, now);
         audit.record(key, operationId, false, baseVersion, id, 200, type, id, operation, now);
-        return true;
     }
 
     private void requireDeletionVersion(String type, long id, long version, long baseVersion,

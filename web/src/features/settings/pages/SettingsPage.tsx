@@ -10,7 +10,6 @@ import {
 import { useGetHealth } from '../api/health';
 import { RuntimePanel } from '../components/RuntimePanel';
 import { SettingsPathRow } from '../components/SettingsPathRow';
-import { SnapshotPanel } from '../../snapshot/components/SnapshotPanel';
 import { SettingsReadState } from '../components/SettingsReadState';
 import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
 import { previewBusinessDayChangeSchema, updateBusinessDaySettingsSchema } from '../api/validation';
@@ -74,7 +73,6 @@ export function SettingsPage() {
         {category === 'data-snapshot' && <>
           <h2 className="section-title">数据与快照</h2>
           <PlanningSpacePanel />
-          <SnapshotPanel canChange={canChange} />
         </>}
         <RuntimePanel active={category === 'local-service'} connected={connected} />
         {category === 'ai' && <IntegrationPanel connected={connected} />}
@@ -289,7 +287,7 @@ function PlanningSpacePanel() {
         <TriangleAlert size={16} aria-hidden="true" />
         <div><strong>{data.cloudSync.state === 'SYNCED' && data.cloudSync.provider === 'ICLOUD_DRIVE'
           ? '规划空间位于 iCloud Drive' : '规划空间位置可能参与云同步'}</strong>
-          <p>同步冲突可能损坏数据库。快照也会随目录同步，删除后仍可能有云端副本。</p></div>
+          <p>同步冲突可能损坏数据库。</p></div>
       </div>}
       <details className="settings-space-details">
         <summary>

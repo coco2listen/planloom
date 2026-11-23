@@ -1,4 +1,4 @@
-import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
+import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link } from '@tanstack/react-router';
@@ -49,7 +49,7 @@ function displayActivityDuration(seconds: number | null) {
 
 export function DayPlanPage({ date }: { date: string }) {
   const disconnected = useServiceUnavailable();
-  const activityDeletion = usePermanentDeletionResult();
+  const activityDeletion = useDesignToast();
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
   const dueRounds = useDueReviewRounds(date, plan.data?.day.allowedActions.includes('CREATE_PLAN_ITEM') === true);
@@ -286,13 +286,13 @@ export function DayPlanPage({ date }: { date: string }) {
         {!showVersions && selectedActivity && <ExecutionDetails key={selectedActivity.unplannedActivityId}
           activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer} saved={!plan.isError}
           commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
-          reportActivityDeletion={activityDeletion.report} />}
+          reportActivityDeletion={message => activityDeletion.showToast({ kind: 'success', message })} />}
       </DaySidebar>
     </div>
     {adjustSchedule && <ExceptionEditor day={day} tags={enabledTags} existing={data.scheduleException}
       suspended={commandsDisabled || !canAdjustSchedule} close={() => setAdjustSchedule(false)}
       reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
-    {activityDeletion.resultDialog}
+    <DesignToast toast={activityDeletion.toast} dismiss={activityDeletion.dismissToast} />
     {forms.map((form, index) => <DayDialog key={index} action={form} close={closeForm} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
   </div>;

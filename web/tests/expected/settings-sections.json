@@ -70,7 +70,10 @@
         "aria": "- region \"规划空间\":\n  - heading \"规划空间\" [level=3]\n  - alert:\n    - text: 无法读取规划空间。\n    - button \"重试\""
       },
       "recovered": 200,
-      "retryAfterRecovery": 0
+      "retryAfterRecovery": 0,
+      "panels": [
+        "规划空间"
+      ]
     },
     {
       "category": "AI 集成",

@@ -18,7 +18,7 @@ info:
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
       幂等键例外：完成首次引导（`completeWelcome`）按已持久化的完成状态保证自然幂等，不带 `Idempotency-Key`。
-      安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）与手动生成快照（`generateSnapshot`）
+      安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）
       不与数据库事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全。外部操作失败或
       结果无法确认时重新读取真实状态，不宣称成功。无副作用的 POST 查询（各 `preview*`）同样不带。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
@@ -89,8 +89,6 @@ tags:
     description: 操作记录、字段修订、删除记录、幂等记录及变更历史读取
   - name: stats
     description: 统计
-  - name: snapshot
-    description: HTML 快照
   - name: settings
     description: 日界、业务时区、启动方式与服务健康检查
   - name: integration
@@ -1571,7 +1569,7 @@ paths:
       - execution
       operationId: deleteExecutionSegment
       summary: 永久删除执行时段
-      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31). Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
+      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31).
       security:
       - csrfHeader: []
       parameters:
@@ -1896,7 +1894,7 @@ paths:
       - execution
       operationId: deleteUnplannedActivity
       summary: 永久删除计划外活动
-      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
+      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -2336,7 +2334,7 @@ paths:
       - execution
       operationId: deleteQuickFeedback
       summary: 永久删除快捷反馈
-      description: Content-free deletion record; replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
+      description: Content-free deletion record; replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -2645,7 +2643,7 @@ paths:
       - execution
       operationId: deletePlanItemNote
       summary: 永久删除执行备注
-      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).'
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
       security:
       - csrfHeader: []
       parameters:
@@ -2830,7 +2828,7 @@ paths:
       - execution
       operationId: deleteUnplannedActivityNote
       summary: 永久删除执行备注
-      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).'
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
       security:
       - csrfHeader: []
       parameters:
@@ -3082,7 +3080,7 @@ paths:
       - goal
       operationId: deleteGoal
       summary: 永久删除目标及其关联数据
-      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records; recomputes the preview basis. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
+      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records; recomputes the preview basis. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -5590,7 +5588,7 @@ paths:
       - task
       operationId: deleteTask
       summary: 永久删除任务及其关联数据
-      description: Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200. Marks the HTML snapshot stale (PERMANENT_DELETION) in the same transaction; after commit and before responding, the snapshot is refreshed outside the transaction (old file removed when generation fails). The snapshot outcome never changes this 200; the Web reads getSnapshotStatus afterwards to show residue (ticket 52 Q6).
+      description: Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -9693,134 +9691,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/snapshot:
-    get:
-      tags:
-      - snapshot
-      operationId: getSnapshotStatus
-      summary: 读取 HTML 快照状态
-      description: 'Web only. Snapshot file, notes switch and version, last success and failure, file state, unresolved staleness causes, residue and whether a generation is running (fileState and generationInProgress are independent). Read after a permanent deletion to show residue; when this read fails after a successful deletion the Web says the deletion succeeded and the snapshot cleanup result is not yet confirmed (ticket 52 Q6).'
-      security:
-      - {}
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SnapshotStatusVOResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/snapshot/generate:
-    post:
-      tags:
-      - snapshot
-      operationId: generateSnapshot
-      summary: 生成 HTML 快照
-      description: 'Web only; used by both 手动生成 and 重试清理; no Idempotency-Key (ticket 52 Q4). Joins the single serialized generation flow shared with every automatic trigger and waits for a running generation up to a bounded time; when the limit is reached it returns 409 SNAPSHOT_GENERATION_IN_PROGRESS; the running generation is not cancelled, nothing is claimed to have stopped or failed, and the wait timeout is not recorded as a generation failure. A generation reads data and the invalidation basis in one consistent read, writes a temporary file outside any write transaction, then publishes in one short IMMEDIATE write transaction (the SQLite write lock is the mutual exclusion with business transactions that mark staleness): if the invalidation sequence changed it discards the file and regenerates; otherwise it atomically renames the file into place and clears the staleness conditioned on the same sequence before committing. The generator lock is always taken before any SQLite write transaction. On failure with staleness it tries to remove the old file; 500 SNAPSHOT_GENERATION_FAILED reports the real resulting file state and residue.'
-      security:
-      - csrfHeader: []
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SnapshotStatusVOResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - SNAPSHOT_GENERATION_IN_PROGRESS
-        '500':
-        - INTERNAL_ERROR
-        - SNAPSHOT_GENERATION_FAILED
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/snapshot/settings:
-    patch:
-      tags:
-      - snapshot
-      operationId: updateSnapshotSettings
-      summary: 修改 HTML 快照设置
-      description: 'Web only. Turning includeNotes off saves the setting and marks the snapshot stale (NOTES_EXCLUDED) in one write transaction, then after commit refreshes the snapshot and removes the old file when needed (07 Q11.9); a refresh failure does not roll back the setting and is reported through the returned status. Turning it on saves only; the next trigger regenerates (07 Q11).'
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateSnapshotSettingsDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SnapshotStatusVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - VERSION_CONFLICT
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
   /api/integrations:
     get:
       tags:
@@ -10805,101 +10675,6 @@ components:
           description: Copied by 「复制日志目录」; logs are never read through the API (ticket 52 Q10).
         cloudSync:
           $ref: '#/components/schemas/CloudSyncVO'
-    SnapshotFileState:
-      type: string
-      enum: [NONE, CURRENT, STALE, REMOVED, RESIDUE]
-      description: 'NONE: never generated and not stale. CURRENT: the file reflects every resolved staleness. STALE: staleness not resolved yet (pending, running, or interrupted by a process exit; not claimed safe). REMOVED: generation failed and the stale file was removed, no snapshot exists. RESIDUE: generation and removal both failed. Independent of generationInProgress.'
-    SnapshotStaleCause:
-      type: string
-      enum: [PERMANENT_DELETION, NOTES_EXCLUDED]
-    SnapshotFailureCode:
-      type: string
-      enum: [DISK_FULL, PERMISSION_DENIED, ATOMIC_REPLACE_UNSUPPORTED, TIMEOUT, IO_ERROR, DATA_READ_FAILED]
-    SnapshotFailureVO:
-      type: object
-      description: detail is sanitized system text without credentials, business content or stack traces.
-      required: [at, code]
-      properties:
-        at:
-          type: string
-          format: date-time
-        code:
-          $ref: '#/components/schemas/SnapshotFailureCode'
-        detail:
-          type: string
-    SnapshotResidueVO:
-      type: object
-      description: The managed snapshot may still contain removed content; never names deleted objects (ticket 52 Q5). User copies are out of scope.
-      required: [detectedAt, causes, file]
-      properties:
-        detectedAt:
-          type: string
-          format: date-time
-        causes:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/SnapshotStaleCause'
-        file:
-          $ref: '#/components/schemas/LocalPath'
-    SnapshotStatusVO:
-      type: object
-      description: staleSinceAt is present when staleCauses is not empty; residue is present only for RESIDUE.
-      required: [file, includeNotes, version, fileState, staleCauses, generationInProgress, cloudSync]
-      properties:
-        file:
-          $ref: '#/components/schemas/LocalPath'
-          description: <planning space>/snapshot/planloom-snapshot.html.
-        includeNotes:
-          type: boolean
-        version:
-          type: integer
-          format: int64
-          minimum: 0
-        lastSuccessAt:
-          type: string
-          format: date-time
-        lastFailure:
-          $ref: '#/components/schemas/SnapshotFailureVO'
-        fileState:
-          $ref: '#/components/schemas/SnapshotFileState'
-        staleSinceAt:
-          type: string
-          format: date-time
-        staleCauses:
-          type: array
-          items:
-            $ref: '#/components/schemas/SnapshotStaleCause'
-        residue:
-          $ref: '#/components/schemas/SnapshotResidueVO'
-        generationInProgress:
-          type: boolean
-        cloudSync:
-          $ref: '#/components/schemas/CloudSyncVO'
-    UpdateSnapshotSettingsDTO:
-      type: object
-      additionalProperties: false
-      required: [baseVersion, includeNotes]
-      properties:
-        baseVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        includeNotes:
-          type: boolean
-    SnapshotGenerationFailure:
-      type: object
-      description: Present for SNAPSHOT_GENERATION_FAILED. fileState is the real state after the attempt (CURRENT when the previous file was kept because nothing was stale, REMOVED or RESIDUE otherwise, STALE when the outcome of removal could not be determined).
-      required: [code, fileState]
-      properties:
-        code:
-          $ref: '#/components/schemas/SnapshotFailureCode'
-        detail:
-          type: string
-        fileState:
-          $ref: '#/components/schemas/SnapshotFileState'
-        residue:
-          $ref: '#/components/schemas/SnapshotResidueVO'
     IntegrationClient:
       type: string
       enum: [CODEX, CLAUDE_CODE]
@@ -11131,19 +10906,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/PlanningSpaceVO'
-    SnapshotStatusVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/SnapshotStatusVO'
     IntegrationStatusVOResult:
       type: object
       required:
@@ -19367,7 +19129,7 @@ components:
       enum: [GOAL, PHASE, MILESTONE, OUTCOME_CONDITION, OUTCOME_EVIDENCE, TASK, RULE, DECISION, ACTIVITY_TAG, REVIEW_SEQUENCE, SCHEDULE_EXCEPTION, SCHEDULE_SETTING, REPETITION_SETTING, PLAN_ITEM, UNPLANNED_ACTIVITY]
     HistoryOperationType:
       type: string
-      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Writes that produce no change-history entry (closed list, ticket 20 Q10 and ticket 52): saveScheduleTemplate (configuration history only), updateBusinessDaySettings, updateSnapshotSettings; dayplan, execution and dayreview writes have their own history operations.'
+      description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Writes that produce no change-history entry (closed list, ticket 20 Q10 and ticket 52): saveScheduleTemplate (configuration history only), updateBusinessDaySettings; dayplan, execution and dayreview writes have their own history operations.'
       enum:
       - CREATE_GOAL
       - UPDATE_GOAL
@@ -19811,8 +19573,6 @@ components:
       - BUSINESS_DAY_CHANGE_INVALID
       - LAUNCH_MODE_CHANGED
       - LAUNCH_MODE_UPDATE_FAILED
-      - SNAPSHOT_GENERATION_FAILED
-      - SNAPSHOT_GENERATION_IN_PROGRESS
       - INTEGRATION_DIRECTORY_INVALID
       - INTEGRATION_DIRECTORY_NOT_FOUND
       - INTEGRATION_DIRECTORY_NOT_WRITABLE
@@ -19897,8 +19657,6 @@ components:
         BUSINESS_DAY_CHANGE_INVALID: 422
         LAUNCH_MODE_CHANGED: 409
         LAUNCH_MODE_UPDATE_FAILED: 500
-        SNAPSHOT_GENERATION_FAILED: 500
-        SNAPSHOT_GENERATION_IN_PROGRESS: 409
         INTEGRATION_DIRECTORY_INVALID: 400
         INTEGRATION_DIRECTORY_NOT_FOUND: 400
         INTEGRATION_DIRECTORY_NOT_WRITABLE: 400
@@ -20041,8 +19799,6 @@ components:
           description: Present for LAUNCH_MODE_CHANGED.
         launchModeFailure:
           $ref: '#/components/schemas/LaunchModeFailure'
-        snapshotFailure:
-          $ref: '#/components/schemas/SnapshotGenerationFailure'
     FieldError:
       type: object
       required: [field, message]

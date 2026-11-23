@@ -221,39 +221,17 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanVO dayPlan(LocalDate date, boolean mcp) {
-        return readDay(date, mcp, clock.instant(), ReadMode.PLAN);
-    }
-
-    @Override
-    public List<LocalDate> publishedDatesAfter(LocalDate date) {
-        return mapper.selectList(Wrappers.<DayPlan>lambdaQuery().select(DayPlan::getBusinessDate)
-            .gt(DayPlan::getBusinessDate, date.toString()).orderByAsc(DayPlan::getBusinessDate))
-            .stream().map(plan -> LocalDate.parse(plan.getBusinessDate())).toList();
+        return readDay(date, mcp, clock.instant(), false);
     }
 
     @Override
     public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now) {
-        return readDay(date, mcp, now, ReadMode.REVIEW);
+        return readDay(date, mcp, now, true);
     }
 
-    @Override
-    public DayPlanVO readForSnapshot(LocalDate date, Instant now) {
-        return readDay(date, false, now, ReadMode.SNAPSHOT);
-    }
-
-    private enum ReadMode {
-        /** 日计划读取。 */
-        PLAN,
-        /** 在线复盘读取，隐藏未来事实。 */
-        REVIEW,
-        /** HTML 快照读取，包含未来正式计划。 */
-        SNAPSHOT
-    }
-
-    private DayPlanVO readDay(LocalDate date, boolean mcp, Instant now, ReadMode mode) {
+    private DayPlanVO readDay(LocalDate date, boolean mcp, Instant now, boolean review) {
         BusinessDayVO day = days.businessDay(date, now);
-        boolean review = mode != ReadMode.PLAN;
-        if (mode == ReadMode.REVIEW && day.relation() == DayRelation.FUTURE) {
+        if (review && day.relation() == DayRelation.FUTURE) {
             return new DayPlanVO(day, null, null, List.of(), null, List.of(),
                 new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of(), null);
         }

@@ -34,23 +34,5 @@
       284
     ],
     "withinTolerance": true
-  },
-  {
-    "caseName": "task-unconfirmed",
-    "viewport": 1440,
-    "size": [
-      520,
-      232
-    ],
-    "withinTolerance": true
-  },
-  {
-    "caseName": "task-unconfirmed",
-    "viewport": 1366,
-    "size": [
-      520,
-      232
-    ],
-    "withinTolerance": true
   }
 ]

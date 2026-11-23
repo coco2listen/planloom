@@ -39,7 +39,7 @@ def launchctl(*args, check=True):
 
 
 class Job:
-    def __init__(self, root, name, java, jar, fixture, legacy=False):
+    def __init__(self, root, name, java, jar, fixture, legacy_version=None):
         self.home = root / name
         self.home.mkdir()
         self.java, self.jar, self.fixture = java, jar, fixture
@@ -50,9 +50,9 @@ class Job:
         self.workspace = self.home / "Planloom"
         self.loaded = False
         (self.home / "config.json").write_text(json.dumps({"port": self.port}))
-        if legacy:
+        if legacy_version is not None:
             self.workspace.mkdir()
-            self.fixture_run(self.workspace / "planloom.db")
+            self.fixture_run(self.workspace / "planloom.db", legacy_version)
 
     def fixture_run(self, *args, **kwargs):
         return subprocess.run(self.fixture + [str(value) for value in args], check=True, timeout=15, **kwargs)
@@ -210,8 +210,8 @@ def observe(java, jar, root):
     fixture = install_fixture(root, java, jar)
     jobs, results, timing = [], {}, {}
 
-    def job(name, legacy=False):
-        instance = Job(root, name, java, jar, fixture, legacy)
+    def job(name, legacy_version=None):
+        instance = Job(root, name, java, jar, fixture, legacy_version)
         jobs.append(instance)
         return instance
 
@@ -221,13 +221,24 @@ def observe(java, jar, root):
         results["建库"] = [status, len(fresh.call("/api/activity-tags")[0]["items"])]
         fresh.unload()
 
-        normal_upgrade = job("normal-upgrade", legacy=True)
-        status, timing["升级"] = normal_upgrade.ready()
+        normal_upgrade = job("normal-upgrade", legacy_version="6")
         db = normal_upgrade.workspace / "planloom.db"
-        results["升级"] = [status, migration_versions(db), query(db, "SELECT name FROM goal WHERE id=11")]
+        legacy_html = normal_upgrade.workspace / "snapshot/planloom-snapshot.html"
+        legacy_html.parent.mkdir()
+        legacy_html.write_text("升级前的 HTML 快照")
+        prior_version = migration_versions(db)
+        status, timing["升级"] = normal_upgrade.ready()
+        upgraded = [
+            status, prior_version, migration_versions(db), query(db, "SELECT name FROM goal WHERE id=11"),
+            query(db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'snapshot_state'"),
+        ]
         normal_upgrade.unload()
+        results["升级"] = [
+            *upgraded,
+            legacy_html.read_text(), (normal_upgrade.home / "runtime-snapshot.json").exists(),
+        ]
 
-        interrupted = job("interrupted-upgrade", legacy=True)
+        interrupted = job("interrupted-upgrade", legacy_version="1")
         source = interrupted.workspace / "planloom.db"
         add_copy_payload(source)
         pid, copied = interrupted.pause_during_copy(interrupted.workspace, ".planloom-workspace-*/backup.partial")

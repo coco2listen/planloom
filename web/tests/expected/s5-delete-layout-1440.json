@@ -5,5 +5,9 @@
     "impact": "删除该时段及其修改记录与目标归属，只保留不含被删内容的操作记录。该时段已作废，实际耗时不变。",
     "footer": "永久删除不能撤销"
   },
-  "overflow": 0
+  "overflow": 0,
+  "deleted": {
+    "notice": "已永久删除执行时段 11:58–12:06",
+    "remainingSegments": 0
+  }
 }

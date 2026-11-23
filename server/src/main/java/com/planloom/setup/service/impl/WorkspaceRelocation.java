@@ -175,6 +175,7 @@ class WorkspaceRelocation {
                 throw new IOException("当前规划空间目录已更换");
             }
             database.backup(current, candidate);
+            // 保留迁移前已生成的 HTML 文件，原目录随后会被移除。
             WorkspaceFiles.copySnapshots(source.resolve("snapshot"), staging.resolve("snapshot"));
             if (database.inspect(candidate) == SchemaCompatibility.UPGRADE_REQUIRED) {
                 database.upgrade(candidate);

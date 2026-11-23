@@ -2,7 +2,7 @@ import { ConnectionReadStatus } from '../../../components/common/ConnectionReadS
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
+import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Calendar, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
@@ -33,13 +33,13 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [goalDeleted, setGoalDeleted] = useState<string>();
-  const { report, resultDialog } = usePermanentDeletionResult(() => {
+  const { toast, showToast, dismissToast } = useDesignToast(() => {
     void navigate({ to: '/goals', search: returnSearch, replace: true });
   });
 
-  async function onGoalDeleted(name: string) {
+  function onGoalDeleted(name: string) {
     setGoalDeleted(goalId);
-    await report('已永久删除「' + name + '」');
+    showToast({ kind: 'success', message: '已永久删除「' + name + '」' });
     for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
       void cache.invalidateQueries({ queryKey: [key] });
     }
@@ -57,7 +57,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   if (goalDeleted === goalId) {
     return <main className="page-frame goal-page">
       <Link to="/goals" search={returnSearch} replace>返回目标列表</Link>
-      {resultDialog}
+      <DesignToast toast={toast} dismiss={dismissToast} />
     </main>;
   }
   if (!detail.data) {
@@ -77,7 +77,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
       <RouteDeletionDialog goalId={goalId} target={goalTarget} menu={menu}
-        onDeleted={({ name }) => void onGoalDeleted(name)} /> });
+        onDeleted={({ name }) => onGoalDeleted(name)} /> });
   }
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;
   return <main className={`page-frame goal-page goal-detail-page ${routeIsEmpty ? 'goal-detail-empty-route' : 'goal-detail-populated-route'}`}

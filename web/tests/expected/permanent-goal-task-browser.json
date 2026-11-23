@@ -2,7 +2,7 @@
   "goalPreview": "- dialog \"永久删除目标「待删除目标」？\":\n  - button \"关闭\"\n  - heading \"永久删除目标「待删除目标」？\" [level=2]\n  - paragraph: 请核对目标及其关联数据的删除范围。\n  - heading \"将删除 1\" [level=3]\n  - list:\n    - listitem: 目标「待删除目标」\n  - heading \"将成为独立任务 1\" [level=3]\n  - list:\n    - listitem: 待删除任务\n  - heading \"未发现匹配的残留文字\" [level=3]\n  - paragraph: 按名称匹配，可能遗漏简称、旧名称或间接提及；没有匹配不代表没有残留。只读的历史在删除后仍可能显示这段文字。\n  - contentinfo:\n    - text: 永久删除不能撤销；只保留不含被删内容的操作记录。\n    - button \"取消\"\n    - button \"永久删除\"",
   "goalResultText": "已永久删除「待删除目标」",
   "taskPreview": "- dialog \"永久删除任务「待删除任务」？\":\n  - button \"关闭\"\n  - heading \"永久删除任务「待删除任务」？\" [level=2]\n  - paragraph: 请核对任务及其关联数据的删除范围。\n  - heading \"将删除 1\" [level=3]\n  - list:\n    - listitem: 任务「待删除任务」\n  - heading \"未发现匹配的残留文字\" [level=3]\n  - paragraph: 按名称匹配，可能遗漏简称、旧名称或间接提及；没有匹配不代表没有残留。只读的历史在删除后仍可能显示这段文字。\n  - contentinfo:\n    - text: 永久删除不能撤销；只保留不含被删内容的操作记录。\n    - button \"取消\"\n    - button \"永久删除\"",
-  "taskResultText": "- dialog \"已永久删除「待删除任务」\":\n  - heading \"已永久删除「待删除任务」\" [level=2]\n  - paragraph: 删除成功，快照清理结果尚未确认：暂时无法读取快照状态。\n  - paragraph: 旧快照可能仍包含被删除的内容。可以稍后在设置的 HTML 快照中查看实际结果。若有残留，可重新生成或手动删除。\n  - paragraph: 关闭后返回列表。\n  - link \"前往设置\":\n    - /url: /settings?category=data-snapshot\n  - button \"知道了\"\n  - button \"关闭\"",
+  "taskResultText": "已永久删除「待删除任务」",
   "taskReturn": "/tasks",
   "layout": [
     {
@@ -31,22 +31,6 @@
     },
     {
       "name": "task-preview",
-      "width": 1366,
-      "overflow": [
-        0,
-        0
-      ]
-    },
-    {
-      "name": "task-unconfirmed",
-      "width": 1440,
-      "overflow": [
-        0,
-        0
-      ]
-    },
-    {
-      "name": "task-unconfirmed",
       "width": 1366,
       "overflow": [
         0,

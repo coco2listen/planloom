@@ -22,7 +22,7 @@ import { TaskAttributionCorrection } from '../components/TaskAttributionCorrecti
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
 import { RouteDeletionDialog } from '../../goal/components/RouteDeletionDialog';
-import { usePermanentDeletionResult } from '../../snapshot/components/PermanentDeletionResult';
+import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
   notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
@@ -44,13 +44,13 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [taskDeleted, setTaskDeleted] = useState<string>();
-  const { report, resultDialog } = usePermanentDeletionResult(() => {
+  const { toast, showToast, dismissToast } = useDesignToast(() => {
     void navigate({ to: '/tasks', search: list?.search ?? {}, replace: true });
   });
 
-  async function onTaskDeleted(name: string) {
+  function onTaskDeleted(name: string) {
     setTaskDeleted(taskId);
-    await report('已永久删除「' + name + '」');
+    showToast({ kind: 'success', message: '已永久删除「' + name + '」' });
     void cache.invalidateQueries({ queryKey: ['decisions'] });
     void refresh();
   }
@@ -73,7 +73,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   if (taskDeleted === taskId) {
     return <main className="page-frame task-detail-page">
       <Link to="/tasks" search={list?.search ?? {}} replace>返回任务列表</Link>
-      {resultDialog}
+      <DesignToast toast={toast} dismiss={dismissToast} />
     </main>;
   }
   return <main className="page-frame task-detail-page">
@@ -90,7 +90,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh}
-      onDeleted={name => void onTaskDeleted(name)}
+      onDeleted={name => onTaskDeleted(name)}
       readLatest={() => detail.refetch({ throwOnError: true, cancelRefetch: false })} />
       : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;

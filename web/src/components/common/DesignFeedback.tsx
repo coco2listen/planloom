@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Info, Unplug, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import {
@@ -82,11 +82,15 @@ export type DesignToastValue = {
   retry?: () => void;
 };
 
-export function useDesignToast() {
+export function useDesignToast(onSuccessDismiss?: () => void) {
   const [toast, setToast] = useState<DesignToastValue>();
+  const finish = useEffectEvent(() => onSuccessDismiss?.());
   useEffect(() => {
     if (toast?.kind !== 'success') return;
-    const timer = window.setTimeout(() => setToast(undefined), 4000);
+    const timer = window.setTimeout(() => {
+      setToast(undefined);
+      finish();
+    }, 4000);
     return () => window.clearTimeout(timer);
   }, [toast]);
 

@@ -161,10 +161,6 @@ public enum ProblemCode {
     LAUNCH_MODE_CHANGED,
     /** 未能更新本地服务启动方式。 */
     LAUNCH_MODE_UPDATE_FAILED,
-    /** 生成或发布 HTML 只读快照失败。 */
-    SNAPSHOT_GENERATION_FAILED,
-    /** 已有快照生成任务正在处理。 */
-    SNAPSHOT_GENERATION_IN_PROGRESS,
     /** 集成安装目录格式无效。 */
     INTEGRATION_DIRECTORY_INVALID,
     /** 集成安装目录不存在或不是目录。 */

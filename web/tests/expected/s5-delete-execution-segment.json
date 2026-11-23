@@ -61,20 +61,6 @@
       0
     ]
   ],
-  "snapshot": [
-    "CURRENT",
-    "CURRENT",
-    true,
-    false
-  ],
-  "replayEvidence": [
-    1,
-    1,
-    "CURRENT",
-    "CURRENT",
-    false,
-    false
-  ],
   "matrix": {
     "attributions": [
       {

@@ -138,7 +138,7 @@ class PlanningSpaceStartupTest {
                 200 UP
                 旧目标
                 0
-                [planloom.db, snapshot]
+                [planloom.db]
                 """.strip());
     }
 
@@ -256,6 +256,7 @@ class PlanningSpaceStartupTest {
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
             execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
+            Files.createDirectory(old.resolve("snapshot"));
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
             Files.writeString(old.resolve("old-marker"), "应随整个目录清除");
             observed.add(running.schedule("MOVE", target, false, null));
@@ -325,6 +326,7 @@ class PlanningSpaceStartupTest {
             observed.add(running.schedule("MOVE", target, false, null) + " " + Files.readString(added));
             Files.delete(added);
             observed.add(running.schedule("MOVE", target, false, null));
+            Files.createDirectory(old.resolve("snapshot"));
             Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
         }
         try (Session restarted = start(home, port)) {

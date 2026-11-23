@@ -53,8 +53,11 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
       const read = page.waitForResponse(response => new URL(response.url()).pathname === section.endpoint)
       await retry.click()
       await ready.waitFor()
+      const panels = 'region' in section
+        ? await categoryPanel.getByRole('heading', { level: 3 }).allTextContents()
+        : undefined
       observations.push({ category: section.category, loading, controlsWhileLoading, failed, recovered: (await read).status(),
-        retryAfterRecovery: await retry.count() })
+        retryAfterRecovery: await retry.count(), panels })
     } finally {
       rejectRead()
       await page.unroute('**' + section.endpoint)
