@@ -156,7 +156,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     ['business-day', '业务日期'], ['ai', 'AI 集成'], ['local-service', '本地服务'], ['data', '数据'], ['data-snapshot', '数据'],
   ]) {
     await page.goto(service.url + '/settings?category=' + category)
-    await page.getByRole('button', { name: '复制规划空间位置' }).waitFor()
+    await Promise.all(sections.map(section => page.getByRole('region', { name: section.category, exact: true })
+      .getByRole('button', { name: section.ready, exact: true }).waitFor()))
     const target = page.getByRole('region', { name: label, exact: true })
     const position = await target.evaluate(element => {
       const { top, bottom } = element.getBoundingClientRect()
