@@ -80,13 +80,10 @@ export interface EffectiveScheduleVO {
   researchAdviceEnabled: boolean;
 }
 
-export interface ScheduleExceptionSummaryVO {
+export interface ScheduleExceptionVO {
   exceptionId: string;
   businessDate: string;
   changedSlotSummary: string[];
-}
-
-export interface ScheduleExceptionVO extends ScheduleExceptionSummaryVO {
   version: number;
   effectiveAt: string;
   slots: EffectiveSlotVO[];
