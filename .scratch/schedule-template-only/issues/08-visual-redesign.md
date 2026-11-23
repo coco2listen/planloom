@@ -4,7 +4,31 @@
 
 **Blocked by:** 07
 
-**Status:** 阶段 2 完成，等待用户选定方向
+**Status:** 用户选定 B，组件已改版，等待确认后进入阶段 3
+
+## 方向与组件选择（2026-11-23）
+
+- 方向：B 周矩阵。
+- 用户选定的组件（只借鉴视觉，配色和尺寸按 welcome 调整）：
+  - 周网格：Schedule Calendar（https://21st.dev/@abushaidislam7/components/schedule-calendar）的深色外壳和列头，加上 Timeline（https://21st.dev/@abui/components/timeline）带色条的时段块
+  - 格子浮层：shadcn Popover
+  - 标签选择：Chip Filter（https://21st.dev/@amankaushik481/components/chip-filter）
+  - 按钮：shadcn Button 和 Button Group
+  - 未保存与冲突栏：Dynamic Action（https://21st.dev/@ln-dev7/components/dynamic-action）
+  - 返回引导：Pill Breadcrumb（https://21st.dev/@shadcnspace/components/breadcrumb-01）
+  - 保存状态：Status Indicator（https://21st.dev/@zanwei/components/status-indicator）
+  - 加载：Skeleton Loader（https://21st.dev/@vijayksingh/components/skeleton）
+- 由设计方选定：
+  - 已单独设置的图标：shadcn Tooltip 加铅笔图标
+  - 弹窗：shadcn Dialog
+  - 标签行：shadcn Item
+  - 时长输入：shadcn Input Group，带「分钟」后缀
+  - 轻提示：shadcn Sonner
+  - 确认弹窗和加载失败：shadcn Alert Dialog
+  - 断连横幅：Project Banner（https://21st.dev/@shugar/components/project-banner）
+  - 空状态：shadcn Empty
+- 时间列保留，格子里不写时间；去掉「同基础」小字，继承的星期只显示很淡的基础模板预览，单独设置过的星期在列头用铅笔图标标记。
+- 改版画板：`directions.figcraft` 中「B · 周矩阵（组件改版）」一行；预览图为 `previews/B1-v2.png` 和 `previews/B2-v2.png`。
 
 ## 已确认的决策（2026-11-22 评审）
 
