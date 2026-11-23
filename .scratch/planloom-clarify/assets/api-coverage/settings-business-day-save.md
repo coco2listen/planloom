@@ -14,3 +14,5 @@
 [ScheduleContractTest](../../../../server/src/test/java/com/planloom/schedule/ScheduleContractTest.java) 的 HTTP 快照覆盖三种结果、替换、三个业务阻止原因、例外阻止后重试、旧非整点、固化、跨激活的版本冲突与稳定幂等重放。[DayPlanContractTest](../../../../server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java) 验证已有次日正式计划时的生效日期。
 
 打包验证使用隔离规划空间。由 V7 服务安排的待生效配置在 V8 升级后仍可读回，并可使用新版版本取消。实际 MCP stdio 读取验证了配置字段和相邻业务日。
+
+[Chromium 流程快照](../../../../web/tests/business-day-settings.spec.ts)验证从编辑到保存、取消、弹窗和读回恢复。统计日视图及计时显示从现有 `getDayPlan` 读取业务日的时区，按当日时区解释历史时段。
