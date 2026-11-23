@@ -22,9 +22,9 @@ export function TaskRow({ task }: { task: WelcomeTask }) {
         <h2 id={titleId}>{task.title}</h2>
         {task.value && <p key={task.value}>{task.value}</p>}
       </div>
-      <Button asChild variant={task.state === 'done' ? 'ghost' : 'outline'}>
+      {task.summary ?? <Button asChild variant={task.state === 'done' ? 'ghost' : 'outline'}>
         <Link {...task.destination} className={task.state === 'done' ? 'welcome-quiet-action' : 'welcome-secondary-action'}>{actions[task.state]}</Link>
-      </Button>
+      </Button>}
     </div>
   </li>;
 }

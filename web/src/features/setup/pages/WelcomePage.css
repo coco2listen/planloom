@@ -147,6 +147,86 @@
   color: var(--color-welcome-error-text);
 }
 
+.welcome-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 999px;
+  color: var(--color-welcome-quiet-text);
+  background: var(--color-welcome-focus);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 150ms ease-out;
+}
+
+.welcome-summary:hover {
+  background: var(--color-welcome-action);
+}
+
+.welcome-summary:focus-visible {
+  outline: 2px solid var(--color-welcome-primary);
+  outline-offset: 2px;
+}
+
+.welcome-summary-chevron {
+  margin-inline-start: -2px;
+  opacity: 0.6;
+}
+
+.welcome-summary-clients {
+  gap: 8px;
+  padding-inline-start: 8px;
+}
+
+.welcome-client {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-welcome-text);
+}
+
+.welcome-client[data-mark='missing'] {
+  color: var(--color-welcome-muted);
+}
+
+.welcome-client-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.welcome-client[data-mark='installed'] .welcome-client-mark {
+  color: var(--color-welcome-done-text);
+  background: var(--color-welcome-done);
+}
+
+.welcome-client[data-mark='missing'] .welcome-client-mark {
+  color: var(--color-welcome-missing-text);
+  background: var(--color-welcome-missing);
+}
+
+.welcome-client[data-mark='attention'] .welcome-client-mark {
+  color: var(--color-welcome-warning-text);
+  background: var(--color-welcome-warning);
+}
+
+@media (max-width: 480px) {
+  .welcome-task:has(> .welcome-summary) {
+    row-gap: 10px;
+  }
+
+  .welcome-task > .welcome-summary {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+}
+
 .welcome-primary-action,
 .welcome-secondary-action,
 .welcome-quiet-action {

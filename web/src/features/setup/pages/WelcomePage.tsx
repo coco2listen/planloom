@@ -13,6 +13,7 @@ import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { completeWelcome, useWelcomeProgress, welcomeQueryKey } from '../api/setup';
 import { FocusSlot } from '../components/FocusSlot';
 import { TaskRow } from '../components/TaskRow';
+import { BusinessDaySummary, IntegrationSummary } from '../components/TaskSummaryLink';
 import { welcomeDestinations, type WelcomeTask } from '../types/setup';
 import './WelcomePage.css';
 
@@ -97,7 +98,7 @@ function WelcomeTasks({ pid }: { pid?: number }) {
     {
       ...welcomeDestinations['business-day'],
       state: business ? 'done' : 'todo',
-      value: business && `${business.zoneId} · ${business.boundaryTime} 换日`,
+      summary: business && <BusinessDaySummary business={business} />,
     },
     {
       ...welcomeDestinations.schedule,
@@ -107,7 +108,8 @@ function WelcomeTasks({ pid }: { pid?: number }) {
     {
       ...welcomeDestinations.ai,
       state: installed ? 'done' : issue ? 'error' : 'optional',
-      value: installed ? '已安装' : issue ?? (integration ? '未安装' : undefined),
+      value: installed ? undefined : issue ?? (integration ? '未安装' : undefined),
+      summary: installed && integration ? <IntegrationSummary status={integration} /> : undefined,
     },
   ];
   const focus = tasks.find(task => task.id !== 'ai' && task.state === 'todo');

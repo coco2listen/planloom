@@ -1,0 +1,20 @@
+{
+  "welcome": {
+    "aria": "- list \"引导任务\":\n  - listitem:\n    - group \"业务日期\":\n      - heading \"业务日期\" [level=2]\n      - link \"业务日期：Asia/Shanghai，00:00 换日\":\n        - /url: /settings?category=business-day\n        - text: Shanghai · 00:00 换日\n  - listitem:\n    - group \"AI 集成\":\n      - heading \"AI 集成\" [level=2]\n      - link \"AI 集成：Codex 已安装，Claude Code 未安装\":\n        - /url: /settings?category=ai\n        - text: Codex Claude Code",
+    "businessTitle": "Asia/Shanghai",
+    "marks": [
+      [
+        "Codex",
+        "installed",
+        "已安装"
+      ],
+      [
+        "Claude Code",
+        "missing",
+        "未安装"
+      ]
+    ],
+    "overflow": 0
+  },
+  "destination": "/settings?category=ai"
+}

@@ -158,9 +158,44 @@ test('同一客户端的 MCP 与 Skill 只有一项就绪时显示部分安装',
     .toMatchSnapshot('welcome-partial-ai.json');
 });
 
+test('AI 集成已就绪时以客户端标记替代修改入口，窄屏下换到标题下方', async ({ page, service }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.route('**/api/integrations', route => route.fulfill({
+    json: {
+      code: 'SUCCESS', message: '', data: {
+        clients: [{
+          client: 'CODEX', program: 'AVAILABLE', compatibility: 'VERIFIED',
+          mcp: { state: 'INSTALLED' },
+          skills: { state: 'INSTALLED', installedCount: 2, expectedCount: 2, conflicts: [] },
+        }, {
+          client: 'CLAUDE_CODE', program: 'NOT_INSTALLED', compatibility: 'UNVERIFIED',
+          mcp: { state: 'NOT_INSTALLED' },
+          skills: { state: 'NOT_INSTALLED', installedCount: 0, expectedCount: 2, conflicts: [] },
+        }],
+        checkedAt: '2026-11-19T04:00:00Z', directory: null, recordedDirectory: null,
+      },
+    } satisfies Result<IntegrationStatusVO>,
+  }));
+  await page.goto(service.url + '/welcome');
+  const ai = integrationTask(page);
+  const summary = ai.getByRole('link');
+  await summary.waitFor();
+  const marks = await summary.locator('[data-mark]')
+    .evaluateAll(clients => clients.map(client => [client.textContent, client.getAttribute('data-mark'), client.getAttribute('title')]));
+  const welcome = {
+    aria: await page.getByRole('list', { name: '引导任务' }).ariaSnapshot(),
+    businessTitle: await page.getByRole('group', { name: '业务日期' }).getByRole('link').getAttribute('title'),
+    marks,
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  };
+  await summary.click();
+  await page.getByRole('heading', { name: 'AI 集成', exact: true }).waitFor();
+  expect(JSON.stringify({ welcome, destination: path(page) }, null, 2) + '\n').toMatchSnapshot('welcome-installed-ai.json');
+});
+
 test('引导期间设置只放行明确访问的业务日期与 AI 集成', async ({ page, service }) => {
   await page.goto(service.url + '/welcome');
-  const businessLink = page.getByRole('group', { name: '业务日期' }).getByRole('link', { name: '修改', exact: true });
+  const businessLink = page.getByRole('group', { name: '业务日期' }).getByRole('link');
   await businessLink.click();
   await page.getByRole('heading', { name: '业务日界与业务时区' }).waitFor();
   const businessDay = await observeDestination(page);

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 export interface LocalPath {
   path: string;
   displayPath: string;
@@ -54,5 +56,7 @@ export const welcomeDestinations = {
 
 export type WelcomeTask = (typeof welcomeDestinations)[keyof typeof welcomeDestinations] & {
   value?: string;
+  // 有摘要时，行尾以摘要链接替代默认操作按钮
+  summary?: ReactNode;
   state: 'done' | 'todo' | 'optional' | 'error';
 };

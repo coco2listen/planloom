@@ -88,6 +88,10 @@
   --color-welcome-done-text: #7D5F27;
   --color-welcome-error: #FBEEEB;
   --color-welcome-error-text: #A9483B;
+  --color-welcome-warning: #FBEFD5;
+  --color-welcome-warning-text: #8F6116;
+  --color-welcome-missing: #ECE8E1;
+  --color-welcome-missing-text: #7C8684;
   --color-welcome-status-border: #B9C6C3;
   --color-welcome-divider: #E6E1D8;
   --color-welcome-timeline: #F7FAF9;
