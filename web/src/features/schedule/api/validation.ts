@@ -20,7 +20,6 @@ const templateSlotSchema = z.object({
 export const saveScheduleTemplateSchema = z.object({
   baseSlots: z.array(templateSlotSchema),
   weekdayOverrides: z.array(z.object({ weekday: z.int().min(1).max(7), slots: z.array(templateSlotSchema) })).max(7),
-  todayRemaining: z.enum(['USE_NEW', 'KEEP_OLD']).optional(),
 });
 
 const exceptionSlotSchema = z.object({

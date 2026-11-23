@@ -108,7 +108,7 @@ test('发布及三类正式计划项触发刷新，连续修改只替换一次�
       { start: '08:00', end: '04:00', activityTagId: study },
     ].map(slot => ({ ...slot, weekday: index + 1, activityName: null, fixedOccupied: false }))).flat(),
   }
-  await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+  await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   const taskId = await createTask({ name: '核对正式计划', activityTagId: study })
   const reviewTaskId = await createTask({ name: '回顾索引原理', activityTagId: study, needsReview: true })
   const complete = '/tasks/' + reviewTaskId + '/complete'

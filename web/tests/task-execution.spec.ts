@@ -50,7 +50,7 @@ async function session(page: Page, service: {
     }))
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
       effectiveFromDate: planDate, slots }
-    await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+    await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
     const draft = await read<DraftVO>('PUT', '/days/' + planDate + '/draft', {
       draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
       items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(planDate, '09:00', '10:00') }],

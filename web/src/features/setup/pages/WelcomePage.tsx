@@ -68,7 +68,7 @@ export function WelcomePage() {
 
 function WelcomeTasks({ pid }: { pid?: number }) {
   const businessRead = useGetBusinessDaySettings({ refetchOnMount: 'always' });
-  const scheduleRead = useGetSchedulePage(undefined, { refetchOnMount: 'always' });
+  const scheduleRead = useGetSchedulePage({ refetchOnMount: 'always' });
   const integrationRead = useGetIntegrationStatus();
   const business = businessRead.data?.data.data.current;
   const template = scheduleRead.data?.data.data.template;

@@ -110,7 +110,7 @@ test('作息例外重建后可查各自历史，永久删除的阶段和里程�
   const day = '2026-11-20'
   const slot = { fixedOccupied: false, activityName: null, activityTagId: study }
   await data('PUT', '/schedule/template', { baseSlots: [{ ...slot, startTime: '04:00', endTime: '04:00' }],
-    weekdayOverrides: [], todayRemaining: 'USE_NEW' })
+    weekdayOverrides: [] })
   const makeException = () => data('POST', '/schedule/exceptions', { businessDate: day,
     slots: [{ ...slot, start: null, end: null }] })
   const prior = await makeException()

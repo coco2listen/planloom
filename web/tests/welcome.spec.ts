@@ -36,26 +36,20 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
 
   await scheduleLink.click();
   await page.waitForURL('**/schedule', { timeout: 5_000 });
-  await returnLink(page).waitFor();
-  const editTemplate = page.getByRole('button', { name: '编辑基础模板' });
-  await editTemplate.waitFor();
-  const readReturnBackground = () => returnLink(page).evaluate(link => getComputedStyle(link).backgroundColor);
-  const schedule = { ...await observeDestination(page), returnBackground: await readReturnBackground() };
-  await editTemplate.click();
-  await page.getByLabel('基础模板时段 1 开始', { exact: true }).fill('14:00');
-  await page.getByLabel('基础模板时段 1 结束', { exact: true }).fill('15:00');
-  await page.getByLabel('基础模板时段 1 活动标签', { exact: true }).selectOption({ label: '学习' });
-  await page.getByRole('button', { name: '保存作息' }).click();
-  await page.getByRole('dialog', { name: '今天剩余时间' }).getByRole('button', { name: '确认保存' }).click();
+  const breadcrumb = page.getByRole('navigation', { name: '首次引导 › 作息' });
+  const breadcrumbLink = breadcrumb.getByRole('link', { name: '首次引导', exact: true });
+  await breadcrumbLink.waitFor();
+  const schedule = { ...await observeDestination(page), breadcrumb: await breadcrumb.ariaSnapshot() };
+  await page.getByRole('button', { name: '保存作息', exact: true }).click();
   await page.getByText('已保存', { exact: true }).waitFor();
-  const afterSave = await readReturnBackground();
+  const afterSave = await breadcrumb.ariaSnapshot();
 
   const readback = Promise.all(['/api/schedule', '/api/settings/business-day', '/api/integrations'].map(async endpoint => {
     const response = await page.waitForResponse(candidate => candidate.request().method() === 'GET'
       && new URL(candidate.url()).pathname === endpoint);
     return [endpoint, response.status()] as const;
   }));
-  await returnLink(page).click();
+  await breadcrumbLink.click();
   await page.waitForURL('**/welcome');
   const start = page.getByRole('button', { name: '开始规划', exact: true });
   await start.waitFor();
@@ -76,8 +70,8 @@ test('首次引导允许从焦点卡到作息页保存并返回，然后进入�
   await page.waitForURL('**/goals');
   const reopened = path(page);
   await page.goto(service.url + '/schedule');
-  await editTemplate.waitFor();
-  const normalSchedule = { path: path(page), bar: await returnBar(page).count(), nav: await mainNav(page).count() };
+  await page.getByRole('region', { name: '作息周矩阵' }).waitFor();
+  const normalSchedule = { path: path(page), breadcrumb: await breadcrumb.count(), nav: await mainNav(page).count() };
   await page.goto(service.url + '/settings?category=ai');
   await page.getByRole('heading', { name: 'AI 集成', exact: true }).waitFor();
   const normalSettings = { path: path(page), bar: await returnBar(page).count(), nav: await mainNav(page).count() };

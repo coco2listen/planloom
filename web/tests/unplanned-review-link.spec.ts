@@ -141,7 +141,7 @@ test('计划外活动更改复习关联并在详情展示冻结范围', async ({
     baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: date, slots,
   }
-  await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots), todayRemaining: 'USE_NEW' })
+  await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   await service.setClock(date + 'T14:30:00Z')
   await read('POST', activityPath, {
     name: activityName, activityTagId: reviewTag, taskId: original.id,

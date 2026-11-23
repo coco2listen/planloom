@@ -36,7 +36,7 @@ async function fixture(page: Page, service: {
   await read(await request.put(service.url + '/api/schedule/template', {
     headers: headers(),
     data: { baseSlots: [{ startTime: '00:00', endTime: '00:00', activityTagId, fixedOccupied: false }],
-      weekdayOverrides: [], todayRemaining: 'USE_NEW' },
+      weekdayOverrides: [] },
   }))
   await read(await request.post(service.url + '/api/schedule/exceptions', {
     headers: headers(),

@@ -42,10 +42,10 @@ function IntervalExplanation() {
   const [expanded, setExpanded] = useState(false);
   const defaults = useQuery({
     queryKey: schedulePageQueryKey(),
-    queryFn: ({ signal }) => getSchedulePage(undefined, signal).then(result => result.data.data),
+    queryFn: ({ signal }) => getSchedulePage(signal),
     enabled: expanded,
   });
-  const settings = defaults.data?.repetitionSettings;
+  const settings = defaults.data?.data.data.repetitionSettings;
   return <details className="task-detail-collapse task-review-explanation"
     onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{expanded ? '收起复习间隔' : '查看复习间隔'} <ChevronDown size={16} aria-hidden="true" /></summary>

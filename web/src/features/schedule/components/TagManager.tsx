@@ -1,12 +1,15 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { queryClient } from '../../../app/providers';
+import type { ApiResponse } from '../../../types/api';
 import { useMutation } from '@tanstack/react-query';
 import {
-  createActivityTag, disableActivityTag, enableActivityTag, updateActivityTag, useListActivityTags,
+  createActivityTag, disableActivityTag, enableActivityTag, schedulePageQueryKey, updateActivityTag,
 } from '../api/schedule';
 import type {
-  ActivityTagVO, ColorKey, CreateActivityTagDTO, UpdateActivityTagDTO,
+  ActivityTagVO, ColorKey, CreateActivityTagDTO, SchedulePageVO, UpdateActivityTagDTO,
 } from '../types/schedule';
 import { createActivityTagSchema, updateActivityTagSchema, activityTagNameMax } from '../api/validation';
 import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
@@ -19,23 +22,29 @@ import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { colors, tagColor } from './schedulePresentation';
+import { colors, scheduleTagTone, weekdays } from './schedulePresentation';
+import { gridTime, offsetFromBoundary, type TemplateGrid } from './templateGrid';
+import type { GridLocation } from './ScheduleWeekMatrix';
 
 type TagAction =
   | { kind: 'create'; data: CreateActivityTagDTO }
   | { kind: 'update'; tagId: string; data: UpdateActivityTagDTO }
   | { kind: 'disable' | 'enable'; tagId: string; data: { baseVersion: number } };
 
-export function TagManager({ close, reload, openTemplate, openException, suspended }: {
+export function TagManager({ close, reload, page, grid, boundary, locate, suspended }: {
   suspended: boolean;
-  close: () => void; reload: () => Promise<void>; openTemplate?: () => void; openException: (date: string) => void;
+  close: () => void;
+  reload: () => Promise<SchedulePageVO>;
+  page: SchedulePageVO;
+  grid: TemplateGrid;
+  boundary: number;
+  locate: (location: GridLocation) => void;
 }) {
-  const list = useListActivityTags({ includeDisabled: true });
-  const tags = list.data?.data.data.items ?? [];
+  const tags = page.activityTags;
   const [edit, setEdit] = useState<ActivityTagVO | 'create'>();
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
   const [submitted, setSubmitted] = useState<TagAction>();
-  const recovery = useWriteReadBack(() => list.refetch({ throwOnError: true, cancelRefetch: false }));
+  const recovery = useWriteReadBack(reload);
   const requestKey = useIdempotencyKey();
   const save = useMutation({
     mutationFn: async (change: TagAction) => {
@@ -47,11 +56,21 @@ export function TagManager({ close, reload, openTemplate, openException, suspend
         case 'enable': return enableActivityTag(change.tagId, change.data, headers);
       }
     },
-    onSuccess: async () => {
+    onSuccess: response => {
       setEdit(undefined);
       setAction(undefined);
       requestKey.clear();
-      await Promise.all([list.refetch(), reload()]);
+      const saved = response.data.data;
+      queryClient.setQueryData<ApiResponse<SchedulePageVO>>(schedulePageQueryKey(), cached => {
+        if (!cached) return cached;
+        const data = cached.data.data;
+        const exists = data.activityTags.some(tag => tag.activityTagId === saved.activityTagId);
+        const activityTags = exists ? data.activityTags.map(tag => tag.activityTagId === saved.activityTagId ? saved : tag)
+          : [...data.activityTags, saved];
+        return { ...cached, data: { ...cached.data, data: { ...data, activityTags } } };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['/api/activity-tags'] });
+      void reload().catch(() => {});
     },
     onError: recovery.requireFor,
   });
@@ -69,63 +88,99 @@ export function TagManager({ close, reload, openTemplate, openException, suspend
     save.reset();
   }
 
-  return <Dialog title="管理标签" close={close} busy={save.isPending || recovery.reading}>
-    <Feedback error={list.error} retry={list.isError ? () => void list.refetch() : undefined} />
-    <fieldset disabled={suspended || save.isPending || !!retry} className="stack">
-      {tags.map((tag) => <div key={tag.activityTagId} className="stack border-b border-divider pb-3">
-        <div className="row between">
-          <div className="row">
-            <span className="tag-chip" style={{ background: tagColor(tag) }}>{tag.name}</span>
-            <span className="muted">{tag.category === 'LIFE' ? '生活类' : '任务类'}{tag.disabledAt ? ' · 已停用' : ''}</span>
-          </div>
-          <div className="row">
-            {tag.category === 'LIFE' && !tag.disabledAt && tag.allowedActions.includes('UPDATE') && <label className="row">
-              <input type="checkbox" aria-label={tag.name + ' 的纳入计划与记录'} checked={tag.includeInPlan}
-                onChange={(event) => mutate({ kind: 'update', tagId: tag.activityTagId,
-                  data: { baseVersion: tag.version, includeInPlan: event.target.checked } })} />纳入计划与记录
-            </label>}
-            {!tag.builtinCode && tag.allowedActions.includes('UPDATE') && <button className="button-secondary"
-              aria-label={`编辑${tag.name}`} onClick={() => updateForm(tag)}>编辑</button>}
-            {(['disable', 'enable'] as const).filter((kind) => tag.allowedActions.includes(kind === 'disable' ? 'DISABLE' : 'ENABLE')).map((kind) =>
-              <button key={kind} className="button-secondary" onClick={() => {
-                updateForm(undefined);
-                setAction({ kind, tag });
-              }} aria-label={(kind === 'disable' ? '停用' : '恢复启用') + tag.name}>{kind === 'disable' ? '停用' : '恢复启用'}</button>)}
-          </div>
-        </div>
-        {save.isError && submitted?.kind !== 'create' && submitted?.tagId === tag.activityTagId && <Feedback error={save.error} />}
-      </div>)}
-      {edit && <TagForm key={edit === 'create' ? edit : edit.activityTagId} value={edit} tags={tags}
-        cancel={() => updateForm(undefined)} submit={mutate} />}
-      {action && <section className="panel stack" aria-label="确认标签操作">
-        <strong>{action.kind === 'disable' ? '停用' : '恢复启用'}「{action.tag.name}」？</strong>
-        {blocked && <div className="stack">
-          {blocked.weekTemplateSlotCount > 0 && <p>有效作息模板有 {blocked.weekTemplateSlotCount} 个引用。</p>}
-          {blocked.pendingTemplateSlotCount > 0 && <p>最新保存的作息模板有 {blocked.pendingTemplateSlotCount} 个引用。</p>}
-          {(blocked.weekTemplateSlotCount > 0 || blocked.pendingTemplateSlotCount > 0) &&
-            <div><button className="button-secondary" disabled={!openTemplate} onClick={openTemplate}>去调整基础模板</button></div>}
-          {blocked.exceptionDates.map((date) => <div key={date}><button className="button-secondary"
-            onClick={() => openException(date)}>去调整 {date} 作息例外</button></div>)}
-        </div>}
-        <div className="row">
-          <button className="button-secondary" onClick={() => updateForm(undefined)}>取消</button>
-          <button className={action.kind === 'disable' ? 'button-danger' : 'button-primary'} disabled={!!blocked}
-            onClick={() => mutate({ kind: action.kind, tagId: action.tag.activityTagId, data: { baseVersion: action.tag.version } })}>
-            {action.kind === 'disable' ? '确认停用' : '确认恢复启用'}
-          </button>
-        </div>
-      </section>}
-      {!edit && <div><button className="button-primary" onClick={() => updateForm('create')}>新建活动标签</button></div>}
+  const groups = [
+    { name: '任务类', tags: tags.filter(tag => !tag.disabledAt && tag.category === 'TASK') },
+    { name: '生活类', tags: tags.filter(tag => !tag.disabledAt && tag.category === 'LIFE') },
+    { name: '已停用', tags: tags.filter(tag => tag.disabledAt) },
+  ];
+
+  return <Dialog title="活动标签" close={close} busy={save.isPending || recovery.reading} design className="schedule-tags-dialog">
+    <fieldset disabled={suspended || save.isPending || !!retry} className="schedule-tag-list">
+      <div className="row between">
+        <span className="schedule-muted">{tags.filter(tag => !tag.disabledAt).length} 个启用</span>
+        <Button variant="outline" size="sm" onClick={() => updateForm('create')}>新建活动标签</Button>
+      </div>
+      {edit === 'create' && <TagForm value="create" tags={tags} cancel={() => updateForm(undefined)} submit={mutate} />}
+      {save.isError && submitted?.kind === 'create' && <Feedback error={save.error} />}
+      {groups.filter(group => group.tags.length).map(group => <section key={group.name} aria-label={group.name}>
+        <h3 className="schedule-muted">{group.name}</h3>
+        {group.tags.map(tag => {
+          const tagError = save.isError && submitted?.kind !== 'create' && submitted?.tagId === tag.activityTagId;
+          return <div key={tag.activityTagId} className="schedule-tag-item">
+            <div className="row between schedule-tag-line">
+              <span className="schedule-tag-name" style={scheduleTagTone(tag)}>{tag.name}</span>
+              <div className="row">
+                {tag.allowedActions.includes('UPDATE') && (!tag.builtinCode || tag.category === 'LIFE') &&
+                  <Button variant="ghost" size="sm" aria-label={`编辑${tag.name}`} onClick={() => updateForm(tag)}>编辑</Button>}
+                {(['disable', 'enable'] as const).filter(kind => tag.allowedActions.includes(kind === 'disable' ? 'DISABLE' : 'ENABLE'))
+                  .map(kind => <Button key={kind} variant="ghost" size="sm"
+                    onClick={() => { updateForm(undefined); setAction({ kind, tag }); }}
+                    aria-label={(kind === 'disable' ? '停用' : '恢复启用') + tag.name}>{kind === 'disable' ? '停用' : '恢复'}</Button>)}
+              </div>
+            </div>
+            {edit && edit !== 'create' && edit.activityTagId === tag.activityTagId &&
+              <TagForm key={tag.activityTagId} value={tag} tags={tags} cancel={() => updateForm(undefined)} submit={mutate} />}
+            {tagError && !blocked && <Feedback error={save.error} />}
+            {action?.tag.activityTagId === tag.activityTagId && (!tagError || !blocked) &&
+              <section className="schedule-tag-inline" aria-label="确认标签操作">
+                <strong>{action.kind === 'disable' ? '停用' : '恢复启用'}「{tag.name}」？</strong>
+                <div className="row justify-end">
+                  <Button variant="ghost" size="sm" onClick={() => updateForm(undefined)}>取消</Button>
+                  <Button variant={action.kind === 'disable' ? 'destructive' : 'default'} size="sm"
+                    onClick={() => mutate({ kind: action.kind, tagId: tag.activityTagId, data: { baseVersion: tag.version } })}>
+                    {action.kind === 'disable' ? '确认停用' : '确认恢复启用'}
+                  </Button>
+                </div>
+              </section>}
+            {tagError && blocked && <TagReferences tag={tag} problem={blocked} template={page.template}
+              grid={grid} boundary={boundary} locate={locate} />}
+          </div>;
+        })}
+      </section>)}
     </fieldset>
-    {save.isError && submitted?.kind === 'create' && <Feedback error={save.error} />}
     <Feedback error={recovery.error} />
-    {recovery.required && <div className="row">
-      <button className="button-secondary" disabled={recovery.reading} onClick={() => void recovery.read()}>读回活动标签</button>
+    {retry && <div className="row">
+      {recovery.required
+        ? <Button variant="outline" disabled={suspended || recovery.reading} onClick={() => void recovery.read()}>读回活动标签</Button>
+        : <Button variant="outline" disabled={suspended || save.isPending} onClick={() => save.mutate(retry)}>按原请求重试</Button>}
     </div>}
-    {!recovery.required && retry &&
-      <button className="button-secondary" disabled={suspended} onClick={() => save.mutate(retry)}>按原请求重试</button>}
-    <div className="row justify-end"><button className="button-secondary" onClick={close} disabled={save.isPending || recovery.reading}>关闭</button></div>
+    <div className="row justify-end"><Button onClick={close} disabled={save.isPending || recovery.reading}>完成</Button></div>
   </Dialog>;
+}
+
+function TagReferences({ tag, problem, template, grid, boundary, locate }: {
+  tag: ActivityTagVO;
+  problem: NonNullable<Problem['activityTagReferences']>;
+  template: SchedulePageVO['template'];
+  grid: TemplateGrid;
+  boundary: number;
+  locate: (location: GridLocation) => void;
+}) {
+  const columns = template ? [
+    { column: 0, slots: template.baseSlots },
+    ...template.weekdayOverrides.map(({ weekday, slots }) => ({ column: weekday, slots })),
+  ] : [];
+  const references = columns.flatMap(({ column, slots }) => slots
+    .filter(slot => slot.activityTag.activityTagId === tag.activityTagId)
+    .map(slot => {
+      const start = offsetFromBoundary(slot.startTime, boundary);
+      const end = offsetFromBoundary(slot.endTime, boundary) || 1440;
+      const cells = column === 0 ? grid.base : grid.overrides[column];
+      const cell = cells?.find(cell => cell.start <= start && start < cell.end);
+      return { column, start, end, location: cell && { column, start: cell.start } };
+    }));
+  return <div className="schedule-tag-references">
+    <p role="alert">「{tag.name}」仍被作息引用，请先处理这些引用后再停用。</p>
+    {references.map(({ column, start, end, location }) => <div className="row between" key={`${column}:${start}`}>
+      <span>{column === 0 ? '基础模板' : weekdays[column - 1]} · {gridTime(start, boundary)}–{gridTime(end, boundary)}</span>
+      {location && <Button variant="ghost" size="sm" onClick={() => locate(location)}>定位</Button>}
+    </div>)}
+    {!references.length && (problem.weekTemplateSlotCount > 0 || problem.pendingTemplateSlotCount > 0) &&
+      <p>当前生效或待生效模板仍有引用，请读回作息后查看。</p>}
+    {problem.exceptionDates.map(date => <div className="row between" key={date}>
+      <span>作息例外 · {date}</span><Link to="/day/$date" params={{ date }}>打开日计划</Link>
+    </div>)}
+  </div>;
 }
 
 function TagForm({ value, tags, cancel, submit }: {
@@ -145,25 +200,25 @@ function TagForm({ value, tags, cancel, submit }: {
     },
   });
   const { name, category } = form.watch();
-  return <form className="panel stack" noValidate onSubmit={form.handleSubmit((values) => {
+  return <form className="schedule-tag-inline stack" noValidate onSubmit={form.handleSubmit((values) => {
     const { name, category, colorKey, includeInPlan } = values;
     if (original) {
       const data: UpdateActivityTagDTO = { baseVersion: original.version };
-      if (name !== original.name) data.name = name;
-      if (colorKey !== original.colorKey) data.colorKey = colorKey;
+      if (!original.builtinCode && name !== original.name) data.name = name;
+      if (!original.builtinCode && colorKey !== original.colorKey) data.colorKey = colorKey;
       if (category === 'LIFE' && includeInPlan !== original.includeInPlan) data.includeInPlan = includeInPlan;
       if (Object.keys(data).length > 1) submit({ kind: 'update', tagId: original.activityTagId, data });
     } else {
       submit({ kind: 'create', data: { name, category, colorKey, ...(category === 'LIFE' ? { includeInPlan } : {}) } });
     }
   })}>
-    <Label><span>名称</span><Input required maxLength={activityTagNameMax}
+    <Label><span>名称</span><Input required disabled={!!original?.builtinCode} maxLength={activityTagNameMax}
       aria-invalid={!!form.formState.errors.name}
       {...form.register('name', { setValueAs: (value: string) => value.trim() })} /></Label>
     <Label><span>类别</span><select {...form.register('category')} disabled={!!original}>
       <option value="LIFE">生活类</option><option value="TASK">任务类</option>
     </select></Label>
-    <Label><span>颜色</span><select {...form.register('colorKey')}>
+    <Label><span>颜色</span><select {...form.register('colorKey')} disabled={!!original?.builtinCode}>
       {colorKeys.map((key) => <option key={key} value={key}>{colors[key]}</option>)}
     </select></Label>
     {category === 'LIFE' && <label className="row"><input type="checkbox"
