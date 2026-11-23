@@ -1,27 +1,31 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, CircleX, Info, TriangleAlert } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { LoaderCircle } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { UiStatusPill } from '../../../components/common/DesignPills';
+import { DetailList } from '../../../components/common/DetailList';
+import { FieldRow } from '../../../components/common/FieldRow';
+import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { ProblemError } from '../../../lib/http';
-import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+import { ProblemError, TransportError } from '../../../lib/http';
 import { useOnServiceRecovery } from '../../settings/api/health';
-import type { LocalPath } from '../../setup/types/setup';
+import { SettingsPathRow } from '../../settings/components/SettingsPathRow';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
-import { installIntegrations, integrationDirectoryQueryKey, integrationQueryKey, isPlanningIntegrationPartiallyInstalled, useGetIntegrationStatus } from '../api/integration';
+import {
+  installIntegrations, integrationDirectoryQueryKey, integrationQueryKey,
+  isPlanningIntegrationPartiallyInstalled, useGetIntegrationStatus,
+} from '../api/integration';
 import { integrationClientNames as clientNames, partialIntegrationLabel } from '../types/integration';
 import type {
   IntegrationCheckFailureReason, IntegrationClient, IntegrationClientStatusVO, IntegrationConflictVO,
-  IntegrationFailureCode, IntegrationInstallItemVO, IntegrationItemDTO, IntegrationKind, ProgramState,
+  IntegrationFailureCode, IntegrationInstallItemVO, IntegrationItemDTO, IntegrationKind, IntegrationStatusVO, ProgramState,
 } from '../types/integration';
 import './IntegrationPanel.css';
 
 const kinds: IntegrationKind[] = ['MCP', 'SKILL'];
-const installItems = (client: IntegrationClient): IntegrationItemDTO[] => kinds.map(kind => ({ client, kind }));
+const kindLabel = { MCP: 'MCP', SKILL: 'Skill' };
 const programLabels: Record<ProgramState, string> = {
-  AVAILABLE: '可执行',
-  NOT_INSTALLED: '程序未安装',
-  PATH_INVALID: '程序路径已失效',
-  UNKNOWN: '无法确认',
+  AVAILABLE: '可执行', NOT_INSTALLED: '程序未安装', PATH_INVALID: '程序路径已失效', UNKNOWN: '无法确认',
 };
 const failureLabels: Record<IntegrationFailureCode, string> = {
   PROGRAM_NOT_INSTALLED: '程序未安装。',
@@ -30,10 +34,31 @@ const failureLabels: Record<IntegrationFailureCode, string> = {
   TIMEOUT: '执行超时。',
   VERIFICATION_FAILED: '检查发现该项尚未安装。',
 };
+const directoryLabels: Record<string, string> = {
+  INTEGRATION_DIRECTORY_INVALID: '需绝对路径',
+  INTEGRATION_DIRECTORY_NOT_FOUND: '目录不存在',
+  INTEGRATION_DIRECTORY_NOT_WRITABLE: '目录不可写',
+  INTEGRATION_DIRECTORY_FORBIDDEN: '目录受保护',
+};
 const checkTime = new Intl.DateTimeFormat('zh-CN', {
   month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 const installerHelp = '请运行安装包内的「安装 AI 集成.command」。';
+
+type DirectoryDraft = { input: string; revision: number };
+type DialogState =
+  | { type: 'failures'; items: IntegrationInstallItemVO[] }
+  | { type: 'check'; title: string; objects?: string[]; error?: boolean };
+
+function itemState(client: IntegrationClientStatusVO | undefined, kind: IntegrationKind) {
+  return kind === 'MCP' ? client?.mcp.state : client?.skills.state;
+}
+
+function directoryProblem(error: unknown) {
+  if (!(error instanceof ProblemError)) return;
+  const label = directoryLabels[error.problem.code];
+  if (label) return { label, message: error.message };
+}
 
 function checkFailure(reason: IntegrationCheckFailureReason, client: IntegrationClient, program: ProgramState) {
   return {
@@ -47,262 +72,341 @@ function checkFailure(reason: IntegrationCheckFailureReason, client: Integration
   }[reason];
 }
 
+function sameItem(first: IntegrationItemDTO, second: IntegrationItemDTO) {
+  return first.client === second.client && first.kind === second.kind;
+}
+
+function installationSelection(client: IntegrationClientStatusVO, outcomes: IntegrationInstallItemVO[]) {
+  if (outcomes.some(item => item.client === client.client && ['FAILED', 'UNCONFIRMED'].includes(item.outcome))) return [];
+  return kinds.filter(kind => {
+    const state = itemState(client, kind);
+    return state !== 'CONFLICT' && state !== 'UNKNOWN' && state !== 'WRITTEN_UNTRUSTED';
+  })
+    .map(kind => ({ client: client.client, kind }));
+}
+
+function installationSummary(items: IntegrationInstallItemVO[], status: IntegrationStatusVO) {
+  const installed = new Map<IntegrationClient, IntegrationKind[]>();
+  const written: string[] = [];
+  for (const item of items) {
+    if (item.outcome !== 'INSTALLED' && item.outcome !== 'ALREADY_INSTALLED') continue;
+    if (item.client === 'CODEX' && item.kind === 'MCP'
+      && status.clients.find(client => client.client === item.client)?.mcp.state !== 'INSTALLED') {
+      written.push(clientNames[item.client] + ' 的 MCP');
+    } else {
+      installed.set(item.client, [...installed.get(item.client) ?? [], item.kind]);
+    }
+  }
+  const completed = [...installed].map(([client, entries]) => clientNames[client] + ' 的 ' + entries.map(kind => kindLabel[kind]).join(' 与 '));
+  return [
+    completed.length ? '已安装 ' + completed.join('、') : '',
+    written.length ? '已写入 ' + written.join('、') : '',
+  ].filter(Boolean).join('，');
+}
+
 export function IntegrationPanel({ connected }: { connected: boolean }) {
   const directoryId = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [checkedInput, setCheckedInput] = useState<string>();
-  const read = useGetIntegrationStatus(checkedInput);
+  const [draft, setDraft] = useState<DirectoryDraft>();
+  const [selected, setSelected] = useState<DirectoryDraft>();
+  const submitted = useRef<DirectoryDraft>(undefined);
+  const revision = useRef(0);
+  const checkId = selected && directoryId + '-' + selected.revision;
+  const currentCheck = draft === selected;
+  const read = useGetIntegrationStatus(selected?.input, connected && currentCheck, checkId);
   const query = useQueryClient();
-  const [opened, setOpened] = useState<IntegrationClient[]>([]);
-  const [results, setResults] = useState<IntegrationInstallItemVO[]>([]);
-  const data = read.data?.data.data;
+  const [lastRead, setLastRead] = useState<IntegrationStatusVO>();
+  const [reports, setReports] = useState<Record<string, IntegrationInstallItemVO[]>>({});
+  const [activeClient, setActiveClient] = useState<IntegrationClient>();
+  const [dialog, setDialog] = useState<DialogState>();
+  const [blockedCheck, setBlockedCheck] = useState<{ checkId?: string; error: unknown }>();
+  const queueRunning = useRef(false);
+  const { toast, showToast, dismissToast } = useDesignToast();
+  const latest = !activeClient && currentCheck && read.isSuccess && !read.isFetching ? read.data.data.data : undefined;
+  const confirmed = latest && (latest.directory || !selected) ? latest : undefined;
+  const data = confirmed ?? lastRead;
   useEffect(() => {
-    if (checkedInput !== undefined && read.isSuccess && data?.directory &&
-      data.directory.path === data.recordedDirectory?.path) {
+    if (!confirmed) return;
+    setLastRead(confirmed);
+    if (selected && confirmed.directory && confirmed.directory.path === confirmed.recordedDirectory?.path) {
       query.setQueryData(integrationQueryKey, read.data);
     }
-  }, [checkedInput, data, query, read.data, read.isSuccess]);
-  const directoryInput = draft ?? data?.recordedDirectory?.path ?? '';
-  const checked = checkedInput ?? data?.recordedDirectory?.path;
-  const directory = directoryInput === checked ? data?.directory?.path : undefined;
-  const directoryError = read.error instanceof ProblemError && read.error.problem.code.startsWith('INTEGRATION_DIRECTORY_')
-    ? read.error.message : undefined;
-  const install = useMutation({
-    mutationFn: installIntegrations,
-    onMutate: async () => { await query.cancelQueries({ queryKey: integrationQueryKey }); },
-    onSuccess: response => {
-      const installed = response.data.data;
-      const next = { ...response, data: { ...response.data, data: installed.status } };
-      query.setQueryData(integrationQueryKey, next);
-      query.setQueryData(integrationDirectoryQueryKey(checkedInput), next);
-      setResults(installed.items);
-      setOpened(current => [...new Set([
-        ...current,
-        ...installed.items.filter(item => ['CONFLICT', 'FAILED', 'UNCONFIRMED'].includes(item.outcome)).map(item => item.client),
-      ])]);
-    },
-  });
-  const busy = install.isPending || read.isFetching;
-  const uncertain = isUncertainWrite(install.error);
-  const canInstall = connected && directory !== undefined && !read.isError && !busy && !uncertain;
-  function submit(items: IntegrationItemDTO[]) {
-    if (canInstall && directory) install.mutate({ directory, items });
-  }
+  }, [confirmed, selected, query, read.data]);
+
+  const directoryInput = draft?.input ?? data?.recordedDirectory?.path ?? '';
+  const directory = latest?.directory?.path;
+  const blocked = currentCheck && blockedCheck && blockedCheck.checkId === checkId;
+  const directoryError = currentCheck ? directoryProblem(read.error ?? (blocked ? blockedCheck.error : undefined)) : undefined;
+  const checking = currentCheck && read.isFetching && !activeClient && (selected !== undefined || data !== undefined);
+  const canInstall = connected && directory !== undefined && !activeClient && !blocked;
+  const outcomes = data?.directory ? reports[data.directory.path] ?? [] : [];
+  const allItems = data?.clients.flatMap(client => installationSelection(client, outcomes)) ?? [];
 
   function checkDirectory() {
-    if (!connected || busy || uncertain || !directoryInput) return;
-    setResults([]);
-    install.reset();
-    if (directoryInput === checkedInput) void refresh();
-    else setCheckedInput(directoryInput);
+    if (!connected || queueRunning.current || !draft || submitted.current === draft) return;
+    submitted.current = draft;
+    setSelected(draft);
   }
 
   async function refresh() {
-    const next = await read.refetch({ cancelRefetch: false });
-    if (next.isSuccess) {
-      setResults([]);
-      install.reset();
+    if (!connected || queueRunning.current) return;
+    if (!currentCheck) {
+      checkDirectory();
+      return;
     }
+    const next = await read.refetch({ cancelRefetch: false });
+    if (!next.isSuccess) return;
+    const status = next.data.data.data;
+    if (!status.directory) return;
+    setBlockedCheck(current => current?.checkId === checkId ? undefined : current);
+    const path = status.directory.path;
+    setReports(current => ({
+      ...current,
+      [path]: (current[path] ?? []).filter(item => {
+        if (item.outcome === 'FAILED') return true;
+        const state = itemState(status.clients.find(client => client.client === item.client), item.kind);
+        return state === 'UNKNOWN' || (item.outcome === 'CONFLICT' && state === 'CONFLICT');
+      }),
+    }));
   }
 
-  useOnServiceRecovery(() => { if (uncertain) void refresh(); });
+  useOnServiceRecovery(() => {
+    if (blocked || outcomes.some(item => item.outcome === 'UNCONFIRMED')) void refresh();
+  });
+
+  function recordOutcomes(path: string, items: IntegrationInstallItemVO[]) {
+    setReports(current => ({
+      ...current,
+      [path]: [...(current[path] ?? []).filter(item => !items.some(next => sameItem(item, next))), ...items],
+    }));
+  }
+
+  async function submit(items: IntegrationItemDTO[]) {
+    if (!canInstall || !directory || !data || items.length === 0 || queueRunning.current) return;
+    queueRunning.current = true;
+    setDialog(undefined);
+    dismissToast();
+    const results: IntegrationInstallItemVO[] = [];
+    let status = data;
+    let rejection: DialogState | undefined;
+    const statusKey = integrationDirectoryQueryKey(selected?.input, checkId);
+    try {
+      for (const { client } of data.clients) {
+        const selection = items.filter(item => item.client === client);
+        if (selection.length === 0) continue;
+        setActiveClient(client);
+        // 取消在写入前开始的读取，避免旧项目状态覆盖安装回执。
+        await query.cancelQueries({ queryKey: integrationQueryKey });
+        try {
+          const response = await installIntegrations({ directory, items: selection });
+          const receipt = response.data.data;
+          const installed = selection.map(item => receipt.items.find(result => sameItem(item, result))
+            ?? { ...item, outcome: 'UNCONFIRMED' as const });
+          results.push(...installed);
+          recordOutcomes(directory, installed);
+          if (receipt.status?.directory?.path === directory) {
+            status = receipt.status;
+            setLastRead(status);
+            await query.cancelQueries({ queryKey: integrationQueryKey });
+            const next = { ...response, data: { ...response.data, data: status } };
+            if (selected) query.setQueryData(statusKey, next);
+            if (directory === status.recordedDirectory?.path) query.setQueryData(integrationQueryKey, next);
+          } else {
+            void query.invalidateQueries({ queryKey: integrationQueryKey, exact: true });
+          }
+        } catch (error) {
+          const uncertain = error instanceof ProblemError ? error.status >= 500 : !(error instanceof TransportError) || error.uncertain;
+          if (uncertain) {
+            recordOutcomes(directory, selection.map(item => ({ ...item, outcome: 'UNCONFIRMED' })));
+            void query.invalidateQueries({ queryKey: integrationQueryKey, exact: true });
+          } else {
+            setBlockedCheck({ checkId, error });
+            rejection = { type: 'check', title: error instanceof Error ? error.message : '无法开始安装', error: true };
+          }
+          break;
+        }
+      }
+    } finally {
+      queueRunning.current = false;
+      setActiveClient(undefined);
+    }
+    const message = installationSummary(results, status);
+    if (message) showToast({ kind: 'success', message });
+    const failures = results.filter(item => item.outcome === 'FAILED');
+    // 保留已经收到的明确失败。没有取得回执的请求只能重新检查。
+    if (failures.length) setDialog({ type: 'failures', items: failures });
+    else if (rejection) setDialog(rejection);
+  }
+
+  let feedback;
+  if (checking) {
+    feedback = <><LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+      <span className="sr-only">正在检查目录</span></>;
+  } else if (directoryError) {
+    feedback = <><UiStatusPill kind="error">{directoryError.label}</UiStatusPill>
+      <span className="sr-only" id={directoryId + '-error'}>{directoryError.message}</span></>;
+  } else if (directory || (activeClient && data?.directory)) {
+    feedback = <UiStatusPill kind="success">可用</UiStatusPill>;
+  } else if (selected && currentCheck && (latest || read.isError)) {
+    feedback = <UiStatusPill kind="warning">无法检查</UiStatusPill>;
+  }
 
   return <>
-    <h2 className="section-title">AI 集成</h2>
-    <div className="panel integration-panel" aria-busy={busy}>
-      <form className="integration-group integration-project" onSubmit={event => {
-        event.preventDefault();
-        checkDirectory();
-      }}>
-        <label className="integration-label" htmlFor={directoryId}>项目目录</label>
-        <div className="integration-project-input">
-          <Input id={directoryId} value={directoryInput} placeholder="输入目录的绝对路径"
-            maxLength={4096} disabled={!connected || install.isPending || uncertain}
-            aria-invalid={directoryError !== undefined && directoryInput === checkedInput}
-            onChange={event => {
-              setDraft(event.target.value);
-              setResults([]);
-              install.reset();
-            }} />
-          <button type="submit" className="button-secondary"
-            disabled={!connected || !directoryInput || busy || uncertain}>检查目录</button>
-        </div>
-        {directory && !read.isError && <p className="integration-footnote" role="status">目录可用 · {data?.directory?.displayPath}</p>}
-      </form>
-      {install.isError && <Notice tone="danger" alert>
-        {install.error instanceof ProblemError ? install.error.message : '安装结果待核实。请重新检查实际状态。'}
-        <button type="button" className="integration-link" disabled={busy} onClick={() => void refresh()}>重新检查</button>
-      </Notice>}
-      {results.length > 0 && <Notice tone={results.some(item => item.outcome === 'FAILED' || item.outcome === 'CONFLICT') ? 'warning' : 'info'}>
-        <strong>安装结果</strong>
-        <ul className="integration-results">{results.map(item => <li key={item.client + item.kind}>
-          {clientNames[item.client]} {item.kind === 'SKILL' ? 'Skill' : 'MCP'} · {outcomeLabel(item,
-            data?.clients.find(client => client.client === item.client)?.mcp.state === 'WRITTEN_UNTRUSTED')}
-        </li>)}</ul>
-      </Notice>}
-      <SettingsReadState read={{ ...read, refetch: refresh }} label="正在读取客户端安装状态" rows={3} lastRowHeight={79}
-        failure={directoryError ?? "无法读取客户端安装状态。"} stale="保留上次读取的客户端安装状态。" />
-      {data && <>
-        {directory && data.clients.some(client => client.mcp.state === 'WRITTEN_UNTRUSTED') &&
-          <Notice tone="warning">Codex MCP 已写入，目录尚未受信任。请在该目录首次打开 Codex 时选择信任。</Notice>}
-        {data.clients.map(client => <ClientRow key={client.client} data={client}
-          checkedAt={data.checkedAt} open={opened.includes(client.client)}
-          busy={busy} canInstall={canInstall} outcomes={results.filter(item => item.client === client.client)}
-          toggle={() => setOpened(current => current.includes(client.client)
-            ? current.filter(item => item !== client.client) : [...current, client.client])}
-          show={() => setOpened(current => [...new Set([...current, client.client])])}
-          install={() => submit(installItems(client.client))}
-          refresh={() => void refresh()} />)}
-        <div className="integration-group">
-          <div className="integration-row">
-            <span className="integration-label">安装范围</span>
-            <span>两个客户端的 MCP 与 Skill</span>
-            <button type="button" className="button-secondary" disabled={!canInstall}
-              onClick={() => submit(data.clients.flatMap(({ client }) => installItems(client)))}>安装全部</button>
-          </div>
-        </div>
-      </>}
+    <div className="row between settings-section-heading">
+      <h2 className="section-title">AI 集成</h2>
+      {data && <Button variant="outline" size="sm" disabled={!canInstall || allItems.length === 0}
+        onClick={() => void submit(allItems)}>全部安装</Button>}
     </div>
+    <div className="panel integration-panel">
+      <div className="integration-group">
+        <dl className="details-list">
+          <FieldRow label={<label htmlFor={directoryId}>项目目录</label>}>
+            <div className="integration-project-input">
+              <Input id={directoryId} value={directoryInput} placeholder="输入目录的绝对路径"
+                maxLength={4096} disabled={!connected || Boolean(activeClient)} aria-invalid={directoryError !== undefined}
+                aria-describedby={directoryError ? directoryId + '-error' : undefined}
+                onChange={event => setDraft({ input: event.target.value, revision: ++revision.current })}
+                onBlur={checkDirectory} onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) checkDirectory();
+                }} />
+              <div className="integration-directory-feedback" role="status">{feedback}</div>
+            </div>
+          </FieldRow>
+        </dl>
+      </div>
+      <SettingsReadState read={{ ...read, data, isPending: !data && read.isPending && !selected,
+        isError: currentCheck && read.isError && (!directoryError || !data), refetch: refresh }}
+        label="正在读取客户端安装状态" rows={3} lastRowHeight={79}
+        failure={directoryError?.message ?? '无法读取客户端安装状态。'} stale="保留上次读取的客户端安装状态。" />
+      {data?.clients.map(client => {
+        const rowItems = outcomes.filter(item => item.client === client.client);
+        const selection = installationSelection(client, rowItems);
+        return <ClientRow key={client.client} client={client} status={data} outcomes={rowItems} active={activeClient === client.client}
+          canInstall={canInstall && selection.length > 0} install={() => void submit(selection)} show={setDialog} />;
+      })}
+    </div>
+    {dialog?.type === 'failures' && <DesignAlert kind="error" title={dialog.items.length === 1
+      ? clientNames[dialog.items[0].client] + ' 的 ' + kindLabel[dialog.items[0].kind] + ' 写入失败'
+      : 'AI 集成安装失败'} objects={dialog.items.map(item => <li key={item.client + item.kind}>
+        {clientNames[item.client]} · {kindLabel[item.kind]}<br />
+        <code>{failurePath(item)}</code>{item.failure && <span> · {item.failure.detail ?? failureLabels[item.failure.code]}</span>}
+      </li>)} onClose={() => setDialog(undefined)} action={canInstall ? '重试' : undefined}
+      confirm={() => void submit(dialog.items.map(({ client, kind }) => ({ client, kind })))} />}
+    {dialog?.type === 'check' && <DesignAlert kind={dialog.error ? 'error' : 'warning'} title={dialog.title}
+      objects={dialog.objects?.length ? dialog.objects.map(object => <li key={object}><code>{object}</code></li>) : undefined}
+      onClose={() => setDialog(undefined)} action={connected && !activeClient ? '重新检查' : undefined}
+      confirm={() => { setDialog(undefined); void refresh(); }} />}
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </>;
 }
 
-function clientPresentation(data: IntegrationClientStatusVO, outcomes: IntegrationInstallItemVO[]) {
-  const states = [data.mcp.state, data.skills.state];
-  const failed = outcomes.filter(item => item.outcome === 'FAILED').length;
-  if (outcomes.some(item => item.outcome === 'CONFLICT')) {
-    return { text: '有冲突', tone: 'warning', verb: '处理冲突' };
-  }
-  if (outcomes.some(item => item.outcome === 'UNCONFIRMED')) {
-    return { text: '结果待核实', tone: 'warning', verb: '重新检查' };
-  }
-  if (states.includes('CONFLICT')) return { text: '有冲突', tone: 'warning', verb: '处理冲突' };
-  if (failed > 0) return {
-    text: failed === 1 && (outcomes.length > 1 || states.includes('INSTALLED')) ? '部分安装失败' : '安装失败',
-    tone: 'danger', verb: '重试',
-  };
-  if (states.includes('UNKNOWN')) {
-    return { text: '状态无法确认', tone: 'neutral', verb: '重新检查' };
-  }
-  if (states.includes('WRITTEN_UNTRUSTED')) {
-    return { text: '目录尚未受信任', tone: 'warning', verb: '重新检查' };
-  }
-  if (states.every(state => state === 'INSTALLED')) return { text: '已安装', tone: 'success', verb: '重新安装' };
-  if (isPlanningIntegrationPartiallyInstalled(data)) {
-    return { text: partialIntegrationLabel, tone: 'warning', verb: '安装' };
-  }
-  return { text: '未安装', tone: 'neutral', verb: '安装' };
+function failurePath(item: IntegrationItemDTO) {
+  if (item.client === 'CODEX') return item.kind === 'MCP' ? '.codex/config.toml' : '.agents/skills/';
+  return item.kind === 'MCP' ? '.mcp.json' : '.claude/skills/';
 }
 
-function ClientRow({ data, checkedAt, open, busy, canInstall, outcomes, toggle, show, install, refresh }: {
-  data: IntegrationClientStatusVO;
-  checkedAt: string;
-  open: boolean;
-  busy: boolean;
-  canInstall: boolean;
+function clientPresentation(client: IntegrationClientStatusVO, outcomes: IntegrationInstallItemVO[], status: IntegrationStatusVO) {
+  const name = clientNames[client.client];
+  const states = [client.mcp.state, client.skills.state];
+  const failed = outcomes.filter(item => item.outcome === 'FAILED');
+  if (failed.length) return { kind: 'error', label: '部分失败', dialog: { type: 'failures', items: failed } } as const;
+  if (outcomes.some(item => item.outcome === 'UNCONFIRMED')) return {
+    kind: 'uncertain', label: '结果待核实', dialog: { type: 'check', title: name + ' 安装结果待核实' },
+  } as const;
+  const mcpConflicts = conflictsFor('MCP', client.mcp.conflict ? [client.mcp.conflict] : [], outcomes);
+  const skillConflicts = conflictsFor('SKILL', client.skills.conflicts, outcomes);
+  if (mcpConflicts.length || skillConflicts.length || states.includes('CONFLICT')) {
+    const conflicts = [...mcpConflicts, ...skillConflicts];
+    const objects = [...new Set(conflicts.map(item => item.name + ' → ' + item.existingTarget))];
+    const title = conflicts.length === 1 ? (mcpConflicts.length ? 'MCP' : 'Skill') + ' 名称 ' + conflicts[0].name + ' 已被占用'
+      : name + ' 有名称冲突';
+    return { kind: 'conflict', label: '有冲突', dialog: { type: 'check', title, objects, error: true } } as const;
+  }
+  if (states.includes('UNKNOWN')) return {
+    kind: 'warning', label: '无法确认', dialog: { type: 'check', title: name + ' 状态无法确认' },
+  } as const;
+  if (states.includes('WRITTEN_UNTRUSTED')) return {
+    kind: 'warning', label: '待信任目录', dialog: {
+      type: 'check', title: '在 Codex 中信任此目录', objects: status.directory ? [status.directory.displayPath] : [],
+    },
+  } as const;
+  if (states.every(state => state === 'INSTALLED')) return { kind: 'success', label: '已安装', action: '重新安装' } as const;
+  if (isPlanningIntegrationPartiallyInstalled(client)) return { kind: 'warning', label: partialIntegrationLabel, action: '安装' } as const;
+  return { kind: 'missing', label: '未安装', action: '安装' } as const;
+}
+
+function conflictsFor(kind: IntegrationKind, conflicts: IntegrationConflictVO[], outcomes: IntegrationInstallItemVO[]) {
+  const outcome = outcomes.find(item => item.kind === kind)?.conflict;
+  if (!outcome || conflicts.some(conflict => conflict.name === outcome.name && conflict.existingTarget === outcome.existingTarget)) {
+    return conflicts;
+  }
+  return [...conflicts, outcome];
+}
+
+function ClientRow({ client, status, outcomes, active, canInstall, install, show }: {
+  client: IntegrationClientStatusVO;
+  status: IntegrationStatusVO;
   outcomes: IntegrationInstallItemVO[];
-  toggle: () => void;
-  show: () => void;
+  active: boolean;
+  canInstall: boolean;
   install: () => void;
-  refresh: () => void;
+  show: (dialog: DialogState) => void;
 }) {
-  const detailsId = useId();
-  const name = clientNames[data.client];
-  const { text, tone, verb } = clientPresentation(data, outcomes);
-  return <section className="integration-group" aria-label={name}>
-    <div className="integration-row">
-      <h3 className="integration-label">{name}</h3>
-      <div className="integration-badges">
-        <span className="integration-badge" data-tone={tone}>{text}</span>
-        {data.compatibility === 'UNVERIFIED' && <span className="integration-badge" data-tone="warning">兼容性未验证</span>}
-      </div>
-      <div className="integration-actions">
-        <button type="button" className="integration-disclosure" aria-expanded={open} aria-controls={detailsId} onClick={toggle}>
-          {open ? '收起详情' : '查看详情'}<ChevronDown size={16} aria-hidden="true" />
-        </button>
-        <button type="button" className="button-secondary"
-          disabled={verb === '处理冲突' || verb === '重新检查' ? busy : !canInstall} aria-label={verb + ' ' + name + ' 集成'}
-          onClick={verb === '处理冲突' ? show : verb === '重新检查' ? refresh : install}>{verb}</button>
-      </div>
-    </div>
-    {open && <ClientDetails id={detailsId} data={data} checkedAt={checkedAt} outcomes={outcomes} />}
+  const tooltipId = useId();
+  const name = clientNames[client.client];
+  const presentation = clientPresentation(client, outcomes, status);
+  const dialog = 'dialog' in presentation ? presentation.dialog : undefined;
+  const action = 'action' in presentation ? presentation.action : undefined;
+  return <section className="integration-group integration-client" aria-label={name} data-action={Boolean(action || active)}>
+    <dl className="details-list integration-client-row">
+      <FieldRow label={<h3>{name}</h3>} action={(action || active) && <Button type="button" variant="outline" size="sm"
+        className="integration-install" disabled={!canInstall}
+        aria-label={active ? undefined : action + ' ' + name + ' 集成'} onClick={install}>
+        {active && <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />}
+        {active ? '安装中…' : action}
+      </Button>}>
+        <div className="integration-badges">
+          <UiStatusPill kind={presentation.kind} onClick={dialog ? () => show(dialog) : undefined}>{presentation.label}</UiStatusPill>
+          {client.compatibility === 'UNVERIFIED' && <span className="integration-compatibility" tabIndex={0} aria-describedby={tooltipId}>
+            <UiStatusPill kind="warning">未验证</UiStatusPill>
+            <span id={tooltipId} className="integration-tooltip" role="tooltip">兼容性未验证</span>
+          </span>}
+        </div>
+      </FieldRow>
+    </dl>
+    <ClientDetails client={client} checkedAt={status.checkedAt} outcomes={outcomes} />
   </section>;
 }
 
-function ClientDetails({ id, data, checkedAt, outcomes }: {
-  id: string; data: IntegrationClientStatusVO; checkedAt: string; outcomes: IntegrationInstallItemVO[];
+function ClientDetails({ client, checkedAt, outcomes }: {
+  client: IntegrationClientStatusVO; checkedAt: string; outcomes: IntegrationInstallItemVO[];
 }) {
-  const mcp = outcomes.find(item => item.kind === 'MCP');
-  const skills = outcomes.find(item => item.kind === 'SKILL');
-  const mcpText = { INSTALLED: '已注册', WRITTEN_UNTRUSTED: '已写入，目录尚未受信任', NOT_INSTALLED: '未注册', CONFLICT: '名称冲突', UNKNOWN: '无法确认', PARTIAL: '无法确认' };
-  const mcpConflicts = mcp?.conflict ?? data.mcp.conflict;
-  const skillConflicts = data.skills.conflicts.length ? data.skills.conflicts : skills?.conflict ? [skills.conflict] : [];
-  const count = data.skills.installedCount;
-  const skillCount = count === null ? '无法确认' : '已安装 ' + count + ' / ' + data.skills.expectedCount + ' 个';
-  const hasProgramIssue = data.program === 'NOT_INSTALLED' || data.program === 'PATH_INVALID';
-  return <dl id={id} className="integration-details">
-    <Detail label="最近检查"><time dateTime={checkedAt}>{checkTime.format(new Date(checkedAt))}</time></Detail>
-    <Detail label="MCP" notice={itemNotice('MCP', mcp, mcpConflicts ? [mcpConflicts] : [], data.mcp.checkFailure, data)}>
-      {(mcp?.outcome === 'UNCONFIRMED' ? outcomeLabel(mcp) : mcpText[data.mcp.state]) + ' · 项目级配置'}
-    </Detail>
-    <Detail label="Skill" notice={itemNotice('SKILL', skills, skillConflicts, data.skills.checkFailure, data)}>
-      {skills ? outcomeLabel(skills) + ' · ' : ''}{skillCount}
-    </Detail>
-    <Detail label="程序路径">{data.programPath ? <CopyPath value={data.programPath} label="程序路径" /> : programLabels[data.program]}
-      {hasProgramIssue && data.programPath && <p className="muted">{programLabels[data.program]}。{installerHelp}</p>}
-    </Detail>
-    {data.skills.directory && <Detail label="Skill 目录"><CopyPath value={data.skills.directory} label="Skill 目录" /></Detail>}
-  </dl>;
+  const mcpText = { INSTALLED: '已注册', WRITTEN_UNTRUSTED: '已写入，目录尚未受信任', NOT_INSTALLED: '未注册',
+    CONFLICT: '名称冲突', UNKNOWN: '无法确认', PARTIAL: '无法确认' };
+  const count = client.skills.installedCount;
+  const skillCount = count === null ? '无法确认' : '已安装 ' + count + ' / ' + client.skills.expectedCount + ' 个';
+  return <DetailList expandLabel="详情" collapseLabel="收起">
+    <FieldRow label="最近检查"><time dateTime={checkedAt}>{checkTime.format(new Date(checkedAt))}</time></FieldRow>
+    <FieldRow label="MCP">
+      {mcpText[client.mcp.state]} · 项目级配置
+      <ItemFeedback kind="MCP" reason={client.mcp.checkFailure} client={client} outcomes={outcomes} />
+    </FieldRow>
+    <FieldRow label="Skill">
+      {skillCount}
+      <ItemFeedback kind="SKILL" reason={client.skills.checkFailure} client={client} outcomes={outcomes} />
+    </FieldRow>
+    {client.programPath ? <SettingsPathRow label="程序路径" value={client.programPath} />
+      : <FieldRow label="程序路径">{programLabels[client.program]}</FieldRow>}
+    {client.skills.directory && <SettingsPathRow label="Skill 目录" value={client.skills.directory} />}
+  </DetailList>;
 }
 
-function Detail({ label, children, notice }: { label: string; children: ReactNode; notice?: ReactNode }) {
-  return <div className="integration-detail">
-    <dt className="integration-label">{label}</dt><dd>{children}</dd>
-    {notice && <dd className="integration-detail-note">{notice}</dd>}
-  </div>;
-}
-
-function CopyPath({ value, label }: { value: LocalPath; label: string }) {
-  const [result, setResult] = useState('');
-  return <div className="integration-copy">
-    <span>{value.displayPath}</span>
-    <button type="button" className="integration-link" aria-label={'复制' + label} onClick={async () => {
-      try {
-        await navigator.clipboard.writeText(value.path);
-        setResult('已复制');
-      } catch {
-        setResult('复制失败');
-      }
-    }}>复制</button>
-    {result && <span role="status">{result}</span>}
-  </div>;
-}
-
-function outcomeLabel(item: IntegrationInstallItemVO, projectUntrusted?: boolean) {
-  if (item.kind === 'MCP' && projectUntrusted && (item.outcome === 'INSTALLED' || item.outcome === 'ALREADY_INSTALLED')) {
-    return '已写入';
-  }
-  return { INSTALLED: '安装成功', ALREADY_INSTALLED: '已安装', CONFLICT: '名称冲突', FAILED: '安装失败', UNCONFIRMED: '结果待核实' }[item.outcome];
-}
-
-function itemNotice(kind: IntegrationKind, outcome: IntegrationInstallItemVO | undefined, conflicts: IntegrationConflictVO[],
-  reason: IntegrationCheckFailureReason | undefined, data: IntegrationClientStatusVO) {
-  if (outcome?.outcome === 'UNCONFIRMED') return <Notice tone="warning">安装已执行，重新读取配置时未能确认结果。</Notice>;
-  if (conflicts.length) {
-    const location = kind === 'MCP' ? '客户端配置' : 'Skill 目录';
-    return <Notice tone="warning">{conflicts.map(item =>
-      <p key={item.name}>「{item.name}」指向 {item.existingTarget}。请在{location}中移除或改名后重试。</p>)}</Notice>;
-  }
-  if (outcome?.failure) {
-    const { code, detail } = outcome.failure;
-    const help = code === 'PATH_INVALID' || code === 'PROGRAM_NOT_INSTALLED' || code === 'EXECUTION_FAILED';
-    return <Notice tone="danger">{detail ?? failureLabels[code]}{help && ' ' + installerHelp}</Notice>;
-  }
-  return reason && <Notice tone="info">{checkFailure(reason, data.client, data.program)}</Notice>;
-}
-
-function Notice({ tone, children, alert }: { tone: 'danger' | 'warning' | 'info'; children: ReactNode; alert?: boolean }) {
-  const Icon = { danger: CircleX, warning: TriangleAlert, info: Info }[tone];
-  return <div className="integration-notice" data-tone={tone} role={alert ? 'alert' : 'status'}>
-    <Icon size={16} aria-hidden="true" /><div>{children}</div>
-  </div>;
+function ItemFeedback({ kind, reason, client, outcomes }: {
+  kind: IntegrationKind; reason?: IntegrationCheckFailureReason; client: IntegrationClientStatusVO; outcomes: IntegrationInstallItemVO[];
+}) {
+  const outcome = outcomes.find(item => item.kind === kind);
+  const detail = outcome?.failure ? outcome.failure.detail ?? failureLabels[outcome.failure.code]
+    : outcome?.outcome === 'UNCONFIRMED' ? '重新读取配置时未能确认安装结果。'
+    : reason ? checkFailure(reason, client.client, client.program)
+    : undefined;
+  return detail && <p className="muted">{detail}</p>;
 }

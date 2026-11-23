@@ -10,13 +10,13 @@ const installIntegrationsSchema = z.strictObject({
     .min(1).max(4).refine(items => new Set(items.map(item => item.client + ' ' + item.kind)).size === items.length),
 });
 
-export const integrationDirectoryQueryKey = (directory?: string) =>
-  directory === undefined ? integrationQueryKey : [...integrationQueryKey, directory] as const;
+export const integrationDirectoryQueryKey = (directory?: string, checkId?: string) =>
+  directory === undefined ? integrationQueryKey : [...integrationQueryKey, directory, checkId] as const;
 
-export function useGetIntegrationStatus(directory?: string, enabled = true) {
+export function useGetIntegrationStatus(directory?: string, enabled = true, checkId?: string) {
   const params = directory === undefined ? '' : '?' + new URLSearchParams({ directory });
   return useQuery({
-    queryKey: integrationDirectoryQueryKey(directory),
+    queryKey: integrationDirectoryQueryKey(directory, checkId),
     queryFn: ({ signal }) => request<IntegrationStatusVO>(integrationQueryKey[0] + params, { signal }),
     staleTime: 0,
     enabled,

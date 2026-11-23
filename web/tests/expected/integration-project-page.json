@@ -1,13 +1,6 @@
 {
-  "validation": "请输入有效的目录绝对路径。重试",
-  "results": [
-    "Codex MCP · 已写入",
-    "Codex Skill · 安装成功",
-    "Claude Code MCP · 结果待核实",
-    "Claude Code Skill · 安装成功"
-  ],
-  "trust": "Codex MCP 已写入，目录尚未受信任。请在该目录首次打开 Codex 时选择信任。",
-  "input": "~/项目 & 对话",
+  "before": "- alertdialog \"在 Codex 中信任此目录\":\n  - heading \"在 Codex 中信任此目录\" [level=2]\n  - list:\n    - listitem:\n      - code: ~/项目 & 对话\n  - button \"关闭\"\n  - button \"重新检查\"",
+  "feedback": "已安装 Codex 的 Skill，已写入 Codex 的 MCP",
   "measured": [
     {
       "viewport": {
@@ -23,5 +16,7 @@
       },
       "horizontalOverflow": 0
     }
-  ]
+  ],
+  "after": "- region \"Codex\":\n  - term:\n    - heading \"Codex\" [level=3]\n  - definition:\n    - text: 已安装\n    - button \"重新安装 Codex 集成\": 重新安装\n  - group:\n    - text: 收起\n    - term: 最近检查\n    - definition:\n      - time: 11月19日 12:00\n    - term: MCP\n    - definition: 已注册 · 项目级配置\n    - term: Skill\n    - definition: 已安装 2 / 2 个\n    - term: 程序路径\n    - definition:\n      - text: /usr/bin/true\n      - button \"复制程序路径\": 复制\n    - term: Skill 目录\n    - definition:\n      - text: ~/项目 & 对话/.agents/skills/\n      - button \"复制Skill 目录\": 复制\n      - status: 已复制",
+  "clipboard": "~/项目 & 对话/.agents/skills"
 }

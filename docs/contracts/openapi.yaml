@@ -10671,7 +10671,7 @@ components:
     InstallIntegrationsDTO:
       type: object
       additionalProperties: false
-      description: 一键安装全部 sends all four items; a client button sends that client's two items. Duplicate items return 400.
+      description: The settings page sends one request per client in order for 全部安装 and sends only the affected items when retrying explicit failures. A request accepts one to four distinct items. Duplicate items return 400.
       required: [directory, items]
       properties:
         directory:

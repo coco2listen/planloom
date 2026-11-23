@@ -2,7 +2,7 @@ import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
-import type { IntegrationInstallResultVO, IntegrationStatusVO } from '../src/features/integration/types/integration'
+import type { InstallIntegrationsDTO, IntegrationInstallItemVO, IntegrationInstallResultVO, IntegrationStatusVO } from '../src/features/integration/types/integration'
 import { prepareWorkspace, test } from './isolated-server'
 import { stageInstallerFiles } from './integration-fixture'
 
@@ -137,7 +137,172 @@ test('真实安装器通过打包 JAR 返回实际安装结果并拒绝第二个
   }, null, 2) + '\n').toMatchSnapshot('integration-http-install.json')
 })
 
-test('浏览器安装分别显示真实冲突、成功、结果待核实和失败，并保留既有 Codex 配置', async ({ page, service }) => {
+test('回车和失焦自动检查目录，过期响应无法覆盖最新目录', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  await openIntegration(page, service.url)
+  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
+  const directory = panel.getByRole('textbox', { name: '项目目录' })
+  const requests: string[] = []
+  const late = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const finished = Promise.withResolvers<void>()
+  await page.route(url => url.pathname === '/api/integrations' && url.searchParams.has('directory'), async route => {
+    const input = new URL(route.request().url()).searchParams.get('directory')!
+    requests.push(input.replace(service.userHome, '~'))
+    if (input !== '过期的相对路径') return route.continue()
+    const response = await route.fetch()
+    late.resolve()
+    await release.promise
+    await route.fulfill({ response })
+    finished.resolve()
+  })
+  const buttons = panel.getByRole('button', { name: /^(全部安装|安装 .* 集成)$/ })
+  async function capture() {
+    return {
+      invalid: await directory.getAttribute('aria-invalid'),
+      clients: await panel.getByRole('heading', { level: 3 }).allTextContents(),
+      installation: await buttons.evaluateAll(items => items.map(item => (item as HTMLButtonElement).disabled)),
+      feedback: await panel.locator('.integration-project-input [role="status"]').allTextContents(),
+    }
+  }
+  try {
+    await directory.fill(fixture.project)
+    await directory.press('Enter')
+    await directory.press('Tab')
+    await panel.getByText('可用', { exact: true }).waitFor()
+    const available = await capture()
+    await directory.fill('相对路径')
+    const editing = await capture()
+    await directory.press('Enter')
+    await panel.getByText('需绝对路径', { exact: true }).waitFor()
+    const invalid = await capture()
+    await directory.fill('过期的相对路径')
+    await directory.press('Enter')
+    await late.promise
+    const checking = await capture()
+    await directory.fill(fixture.project)
+    await directory.press('Tab')
+    await panel.getByText('可用', { exact: true }).waitFor()
+    release.resolve()
+    await finished.promise
+    expect(JSON.stringify({
+      available, editing, invalid, checking, afterLateReply: await capture(), requests,
+      recordedDirectory: (await (await getStatus(page.request, service.url)).json()).data.recordedDirectory,
+    }, null, 2) + '\n').toMatchSnapshot('integration-directory-check.json')
+  } finally {
+    release.resolve()
+  }
+})
+
+test('单行安装期间仅该行显示进度，详情可展开，读回成功后显示一次 Toast', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
+  await openIntegration(page, service.url)
+  await page.getByRole('textbox', { name: '项目目录' }).fill(fixture.project)
+  await page.getByRole('textbox', { name: '项目目录' }).press('Enter')
+  await page.getByText('可用', { exact: true }).waitFor()
+  const request = Promise.withResolvers<unknown>()
+  const release = Promise.withResolvers<void>()
+  await page.route('**/api/integrations/install', async route => {
+    request.resolve(route.request().postDataJSON())
+    await release.promise
+    await route.continue()
+  })
+  const codex = page.getByRole('region', { name: 'Codex', exact: true })
+  const claude = page.getByRole('region', { name: 'Claude Code', exact: true })
+  try {
+    await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
+    const sent = await request.promise
+    await codex.getByRole('button', { name: '安装中…' }).waitFor()
+    await claude.getByText('详情', { exact: true }).click()
+    const pending = {
+      codex: await codex.ariaSnapshot(),
+      claudeCanInstall: !await claude.getByRole('button', { name: '安装 Claude Code 集成' }).isDisabled(),
+      details: await claude.locator('details').evaluate(node => (node as HTMLDetailsElement).open),
+      allDisabled: await page.getByRole('button', { name: '全部安装' }).isDisabled(),
+      inputDisabled: await page.getByRole('textbox', { name: '项目目录' }).isDisabled(),
+    }
+    release.resolve()
+    await codex.getByText('已安装', { exact: true }).waitFor()
+    const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 MCP 与 Skill' })
+    await toast.waitFor()
+    expect(JSON.stringify({
+      request: sent, pending, result: await codex.ariaSnapshot(), toast: await toast.allTextContents(),
+      recorded: (await (await getStatus(page.request, service.url)).json()).data.recordedDirectory.displayPath,
+    }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-single-install.json')
+  } finally {
+    release.resolve()
+  }
+})
+
+test('全部安装逐行提交，合并报错，并仅重试两个明确失败的子项', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  await openIntegration(page, service.url)
+  await checkDirectory(page, fixture.project)
+  const starting = (await (await getStatus(page.request, service.url, fixture.project)).json()).data as IntegrationStatusVO
+  const status = { ...starting, recordedDirectory: starting.directory }
+  const codexStatus = status.clients.find(client => client.client === 'CODEX')!
+  const claudeStatus = status.clients.find(client => client.client === 'CLAUDE_CODE')!
+  const requests: InstallIntegrationsDTO[] = []
+  const entered = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  const release = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  await page.route('**/api/integrations/install', async route => {
+    const input = route.request().postDataJSON() as InstallIntegrationsDTO
+    const index = requests.push(input) - 1
+    entered[index]?.resolve()
+    await release[index]?.promise
+    const failed = { outcome: 'FAILED', failure: { code: 'EXECUTION_FAILED' } } as const
+    let items: IntegrationInstallItemVO[]
+    if (index === 0) {
+      codexStatus.mcp.state = 'INSTALLED'
+      items = [{ client: 'CODEX', kind: 'MCP', outcome: 'INSTALLED' }, { client: 'CODEX', kind: 'SKILL', ...failed }]
+    } else if (index === 1) {
+      claudeStatus.skills.state = 'UNKNOWN'
+      items = [{ client: 'CLAUDE_CODE', kind: 'MCP', ...failed }]
+    } else if (index === 2) {
+      codexStatus.skills.state = 'INSTALLED'
+      codexStatus.skills.installedCount = codexStatus.skills.expectedCount
+      items = [{ client: 'CODEX', kind: 'SKILL', outcome: 'INSTALLED' }]
+    } else {
+      claudeStatus.mcp.state = 'INSTALLED'
+      items = [{ client: 'CLAUDE_CODE', kind: 'MCP', outcome: 'INSTALLED' }]
+    }
+    await route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: { items, status } } })
+  })
+  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
+  const codex = panel.getByRole('region', { name: 'Codex', exact: true })
+  const claude = panel.getByRole('region', { name: 'Claude Code', exact: true })
+  const all = panel.getByRole('button', { name: '全部安装' })
+  const dialog = page.getByRole('alertdialog')
+  try {
+    await all.click()
+    await entered[0].promise
+    await codex.getByRole('button', { name: '安装中…' }).waitFor()
+    const first = { requests: requests.length, allDisabled: await all.isDisabled() }
+    release[0].resolve()
+    await entered[1].promise
+    await claude.getByRole('button', { name: '安装中…' }).waitFor()
+    const second = { requests: requests.length, codex: await codex.ariaSnapshot(), dialogs: await dialog.count() }
+    release[1].resolve()
+    await dialog.waitFor()
+    const failure = await dialog.ariaSnapshot()
+    const failureCount = await dialog.count()
+    await dialog.getByRole('button', { name: '重试' }).click()
+    await codex.getByText('已安装', { exact: true }).waitFor()
+    await claude.getByRole('button', { name: '结果待核实' }).waitFor()
+    const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 Skill、Claude Code 的 MCP' })
+    await toast.waitFor()
+    expect(JSON.stringify({
+      first, second, failure, failureCount, requests,
+      outcome: [await codex.ariaSnapshot(), await claude.ariaSnapshot()],
+      toasts: await page.locator('.ui-toast').allTextContents(),
+    }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-install-retry.json')
+  } finally {
+    for (const gate of release) gate.resolve()
+  }
+})
+
+test('真实冲突、待核实和无法确认显示对应弹窗，保留既有配置', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
   const configBefore = await readFile(fixture.codexConfig)
   const projectCodex = resolve(fixture.project, '.codex')
@@ -147,108 +312,112 @@ test('浏览器安装分别显示真实冲突、成功、结果待核实和失�
   await writeFile(resolve(projectCodex, 'config.toml'), conflictConfig)
   await openIntegration(page, service.url)
   await checkDirectory(page, fixture.project)
-  const codex = page.getByRole('region', { name: 'Codex', exact: true })
-  const claude = page.getByRole('region', { name: 'Claude Code', exact: true })
-  await codex.getByRole('button', { name: '处理冲突 Codex 集成' }).click()
-  const conflict = await codex.getByText(/「planloom」指向/).textContent()
-
-  let reply = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
-  await page.getByRole('button', { name: '安装全部', exact: true }).click()
-  const partial = await reply
-  const responseText = await partial.text()
-  const partialBody = JSON.parse(responseText).data as IntegrationInstallResultVO
-  await claude.getByText('结果待核实', { exact: true }).waitFor()
-  const unconfirmed = await claude.getByText('安装已执行，重新读取配置时未能确认结果。').textContent()
   const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
-  const observed = await panel.locator('.integration-results li').allTextContents()
+  const codex = panel.getByRole('region', { name: 'Codex', exact: true })
+  const claude = panel.getByRole('region', { name: 'Claude Code', exact: true })
+  const dialog = page.getByRole('alertdialog')
+  const tooltip = page.getByRole('tooltip', { name: '兼容性未验证' })
+  await claude.getByText('未验证', { exact: true }).hover()
+  await tooltip.waitFor()
+  const compatibility = await tooltip.textContent()
+  await codex.getByRole('button', { name: '有冲突' }).click()
+  const conflict = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '关闭' }).click()
 
-  await claude.getByRole('button', { name: '重新检查 Claude Code 集成' }).click()
-  await claude.getByText('未注册 · 项目级配置', { exact: true }).waitFor()
-  const fresh = await claude.locator('.integration-badge').allTextContents()
+  const partialReplies = ['CODEX', 'CLAUDE_CODE'].map(client => page.waitForResponse(response =>
+    response.url().endsWith('/api/integrations/install') && response.request().postDataJSON().items[0].client === client))
+  await panel.getByRole('button', { name: '全部安装' }).click()
+  const responses = await Promise.all(partialReplies)
+  const responseTexts = await Promise.all(responses.map(response => response.text()))
+  const partial = responseTexts.map((text, index) => {
+    const body = JSON.parse(text).data as IntegrationInstallResultVO
+    return [responses[index].status(), summarize(body), statuses(body.status)]
+  })
+  await claude.getByRole('button', { name: '结果待核实' }).click()
+  const unconfirmed = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '重新检查' }).click()
+  const install = claude.getByRole('button', { name: '安装 Claude Code 集成' })
+  await install.waitFor()
+
   await writeFile(fixture.mode, 'failed')
-  reply = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
-  await claude.getByRole('button', { name: '安装 Claude Code 集成' }).click()
+  const reply = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
+  await install.click()
   const failed = await reply
   const failedText = await failed.text()
-  await claude.getByText('部分安装失败', { exact: true }).waitFor()
-  const failure = await claude.getByText(/执行失败。/).textContent()
+  await dialog.waitFor()
+  const failure = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await claude.getByRole('button', { name: '部分失败' }).click()
+  const persistentFailure = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+
   await writeFile(resolve(fixture.project, '.mcp.json'), '{')
   await page.reload()
-  await claude.getByText('状态无法确认', { exact: true }).waitFor()
-  await claude.getByRole('button', { name: '查看详情' }).click()
-  const unknown = await claude.getByText('无法识别安装状态检查的结果。', { exact: true }).textContent()
-  const confirmedSkills = await claude.getByText('已安装 2 / 2 个', { exact: true }).textContent()
+  await claude.getByRole('button', { name: '无法确认' }).click()
+  const unknown = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await claude.getByText('详情', { exact: true }).click()
+  const details = await claude.locator('details').ariaSnapshot()
   expect(JSON.stringify({
-    conflict,
-    partial: [partial.status(), summarize(partialBody), statuses(partialBody.status)],
-    feedback: observed,
-    unconfirmed,
-    fresh,
+    compatibility, conflict, partial, unconfirmed,
     failed: [failed.status(), summarize(JSON.parse(failedText).data as IntegrationInstallResultVO)],
-    failure,
-    unknown,
-    confirmedSkills,
+    failure, persistentFailure, unknown, details,
     projectConfigPreserved: conflictConfig === await readFile(resolve(projectCodex, 'config.toml'), 'utf8'),
     userConfigPreserved: configBefore.equals(await readFile(fixture.codexConfig)),
-    disclosure: /PRIVATE_VALUE|isolated-client-secret|mcp_servers/.test(responseText + failedText + await panel.innerText()),
-  }, null, 2) + '\n').toMatchSnapshot('integration-browser.json')
+    disclosure: /PRIVATE_VALUE|isolated-client-secret|mcp_servers/.test(responseTexts.join('') + failedText + await panel.innerText()),
+  }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-browser.json')
 })
 
 async function openIntegration(page: Page, url: string) {
   await prepareWorkspace(page, url, 'Asia/Shanghai', '04:00')
   await page.goto(url + '/settings')
   await page.getByRole('link', { name: 'AI 集成', exact: true }).click()
-  await page.getByRole('button', { name: '安装全部', exact: true }).waitFor()
+  await page.getByRole('button', { name: '全部安装', exact: true }).waitFor()
 }
 
 async function checkDirectory(page: Page, directory: string) {
-  await page.getByRole('textbox', { name: '项目目录' }).fill(directory)
-  await page.getByRole('button', { name: '检查目录' }).click()
+  const input = page.getByRole('textbox', { name: '项目目录' })
+  await input.fill(directory)
+  await input.press('Enter')
+  await page.getByText('可用', { exact: true }).waitFor()
 }
 
-test('项目目录显示校验、安装结果和待信任提示，两个视口无横向溢出', async ({ page, service }, info) => {
+test('Codex 写入后显示待信任，重新检查已信任目录，两个视口无横向溢出', async ({ page, service }, info) => {
   const fixture = await stageInstaller(service)
   await openIntegration(page, service.url)
-  await checkDirectory(page, '相对路径')
-  const invalid = page.getByRole('alert').filter({ hasText: '请输入有效的目录绝对路径。' })
-  await invalid.waitFor()
-  const validation = await invalid.textContent()
-  const screenshot = () => page.screenshot({
-    animations: 'disabled', fullPage: true,
-    // 仅遮盖每次运行变化的隔离绝对路径，保留输入框与错误样式。
-    style: '.integration-project-input input:not([aria-invalid="true"]) { color: transparent }',
-  })
-  const narrow = { width: 1366, height: 768 }
-  await page.setViewportSize(narrow)
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  await info.attach('项目目录输入校验', { body: await screenshot(), contentType: 'image/png' })
-
   await checkDirectory(page, fixture.project)
-  await page.getByText('目录可用 · ~/项目 & 对话', { exact: true }).waitFor()
-  await page.getByRole('button', { name: '安装全部', exact: true }).click()
-  const trust = page.getByText('Codex MCP 已写入，目录尚未受信任。请在该目录首次打开 Codex 时选择信任。')
-  await trust.waitFor()
-  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
-  const results = await panel.locator('.integration-results li').allTextContents()
+  const codex = page.getByRole('region', { name: 'Codex', exact: true })
+  await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
+  const trust = codex.getByRole('button', { name: '待信任目录' })
+  await trust.click()
+  const dialog = page.getByRole('alertdialog')
+  const before = await dialog.ariaSnapshot()
+  const toast = page.locator('.ui-toast')
+  await toast.waitFor()
+  const feedback = await toast.textContent()
   const measured = []
-  for (const viewport of [{ width: 1440, height: 900 }, narrow]) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    const actual = await screenshot()
-    await info.attach('项目级安装-' + viewport.width, { body: actual, contentType: 'image/png' })
+    await info.attach('目录待信任-' + viewport.width, { body: await page.screenshot({
+      animations: 'disabled', path: info.outputPath('目录待信任-' + viewport.width + '.png'),
+      style: '.integration-project-input input { color: transparent }',
+    }), contentType: 'image/png' })
     measured.push({
       viewport,
       horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     })
   }
-  expect(JSON.stringify({
-    validation, results, trust: await trust.textContent(),
-    input: (await page.getByRole('textbox', { name: '项目目录' }).inputValue()).replace(service.userHome, '~'),
-    measured,
-  }, null, 2) + '\n').toMatchSnapshot('integration-project-page.json')
   await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
-  await page.getByRole('button', { name: '重新检查 Codex 集成' }).click()
-  const codex = page.getByRole('region', { name: 'Codex', exact: true })
+  await dialog.getByRole('button', { name: '重新检查' }).click()
   await codex.getByText('已安装', { exact: true }).waitFor()
-  expect(await codex.locator('.integration-badges').textContent()).toMatchSnapshot('integration-project-trusted.txt')
+  await codex.getByText('详情', { exact: true }).click()
+  const details = codex.locator('details')
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
+  await details.getByRole('button', { name: '复制Skill 目录' }).click()
+  await details.getByRole('status').filter({ hasText: '已复制' }).waitFor()
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText())
+  expect(JSON.stringify({
+    before, feedback, measured, after: await codex.ariaSnapshot(), clipboard,
+  }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-project-page.json')
 })
