@@ -46,7 +46,7 @@ function templateContent(template: { baseSlots: TemplateSlot[]; weekdayOverrides
   function slotsContent(slots: TemplateSlot[]) {
     return slots.toSorted((left, right) => left.startTime.localeCompare(right.startTime)).map(slot => [
       slot.startTime, slot.endTime, 'activityTagId' in slot ? slot.activityTagId : slot.activityTag.activityTagId,
-      slot.activityName ?? null, slot.fixedOccupied,
+      slot.fixedOccupied,
     ]);
   }
   return JSON.stringify([
@@ -100,6 +100,13 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     setDraft(templateChanges(current.original, grid) ? { ...current, grid, removed } : undefined);
   }
 
+  function addOverride(column: number) {
+    if (!current) return;
+    const removed = { ...current.removed };
+    delete removed[column];
+    change(setGridColumn(current.grid, column, current.grid.base), removed);
+  }
+
   function removeOverride(column: number) {
     const cells = current?.grid.overrides[column];
     if (current && cells) change(setGridColumn(current.grid, column), { ...current.removed, [column]: cells });
@@ -124,7 +131,7 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     if (!payload) return;
     const parsed = saveScheduleTemplateSchema.safeParse(payload);
     if (!parsed.success) {
-      notify({ kind: 'error', message: '请检查作息格子的时间、活动标签和名称。' });
+      notify({ kind: 'error', message: '请检查作息格子的时间和活动标签。' });
       return;
     }
     locked.current = true;
@@ -162,7 +169,6 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         throw failure;
       }
       reset();
-      notify({ kind: 'success', message: '从保存时刻生效' });
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: schedulePageQueryKey() }),
         queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') }),
@@ -214,5 +220,5 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     }
   }
 
-  return { current, changes, phase: visiblePhase, reading, save, recover, reset, change, removeOverride, undoOverride };
+  return { current, changes, phase: visiblePhase, reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
 }

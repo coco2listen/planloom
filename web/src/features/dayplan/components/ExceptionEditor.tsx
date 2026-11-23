@@ -65,7 +65,6 @@ function ExceptionForm({ day, existing: original, prefill, tags, close, reload, 
         end: slot.anchoredEnd || (!original && Date.parse(slot.timeRange.endAt) === Date.parse(endAt))
           ? null : localPointForInstant(slot.endLocal, slot.timeRange.endAt),
         activityTagId: slot.activityTag.activityTagId,
-        activityName: slot.activityName,
         fixedOccupied: slot.fixedOccupied,
       }] : []),
     },
@@ -149,8 +148,6 @@ function ExceptionForm({ day, existing: original, prefill, tags, close, reload, 
           onChange={(event) => edit(index, { activityTagId: event.target.value })}>
           {availableTags.map((tag) => <option value={tag.activityTagId} key={tag.activityTagId}>{tag.name}</option>)}
         </select></label>
-        <label className="field"><span>具体名称</span><input aria-label={`例外时段 ${index + 1} 具体名称`} value={slot.activityName ?? ''} maxLength={200}
-          onChange={(event) => edit(index, { activityName: event.target.value || null })} /></label>
         <label className="row"><input type="checkbox" checked={slot.fixedOccupied}
           onChange={(event) => edit(index, { fixedOccupied: event.target.checked })} />固定占用</label>
         <button type="button" className="button-secondary" aria-label={`删除例外时段 ${index + 1}`} disabled={slots.length === 1}

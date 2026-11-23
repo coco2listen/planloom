@@ -18,6 +18,7 @@ test('时长与偏好显示组内校验，只保存修改过的组', async ({ pa
   const save = dialog.getByRole('button', { name: '保存', exact: true });
   await focus.fill('0');
   await round.fill('0');
+  const repetitionHint = await dialog.getByText('第 1 轮从任务完成日算起').allTextContents();
   await save.click();
   await dialog.getByText('第 1 轮请填写大于 0 的整数天数。').waitFor();
   const validation = await dialog.getByRole('alert').allTextContents();
@@ -33,7 +34,7 @@ test('时长与偏好显示组内校验，只保存修改过的组', async ({ pa
   await page.clock.fastForward(4001);
   await saved.waitFor({ state: 'hidden', timeout: 2000 });
   const successToast = { beforeTimeout: visibleBeforeTimeout, afterTimeout: await saved.isVisible() };
-  expect(JSON.stringify({ validation, rejected, writes, successToast }, null, 2) + '\n')
+  expect(JSON.stringify({ repetitionHint, validation, rejected, writes, successToast }, null, 2) + '\n')
     .toMatchSnapshot('schedule-preference-validation.json');
 });
 

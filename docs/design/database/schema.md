@@ -477,7 +477,7 @@ erDiagram
 - `plan_item` 是稳定身份，永不删除；草稿修订（`draft_revision` + `draft_revision_item`）与正式计划版本（`plan_version` + `plan_version_item`）都是整份快照，表头与快照行不可改、不可删。
 - 计划项类型 `TASK`、`REVIEW`、`LIFE` 与任务、复习序列、轮次的组合由 `CHECK` 约束，复习序列属于该任务由复合外键 `(review_sequence_id, task_id)` 保证；活动标签分类与类型是否匹配、标签是否已停用、任务是否可排程由 Service 校验。
 - 快照行的开始时刻须落在所属业务日内，结束时刻可跨日界（跨午夜计划项按开始日期归属）。
-- 生活计划项的名称固化在快照行的 `life_title`（[契约对账与冻结](../../../.scratch/planloom-clarify/issues/20-contract-freeze.md) 第一轮 Q2）：新建或重新生成计划项时，优先复制包含该项的有效作息时段的 `activity_name`，没有时复制活动标签名称；之后的修订与计划版本原样继承，只调整时间不重新确定名称；只有更换活动标签或重新生成该计划项时才重新确定。读取 `LIFE` 的名称只读 `life_title`，不依赖当前作息。
+- 生活计划项的名称固化在快照行的 `life_title`（[契约对账与冻结](../../../.scratch/planloom-clarify/issues/20-contract-freeze.md) 第一轮 Q2）。新建、重新生成或更换活动标签时，复制活动标签名称。只调整时间时，之后的修订与计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
 - 草稿：每个日期最多一份 `ACTIVE`、最多一份 `PUBLISHED`；`REJECTED` 可有多份；过期由业务日期派生。Plan Tomorrow 整份替换生成新修订，严格版本冲突。不同草稿的 `version` 可能相同，草稿写入同时绑定 `draft.id` 与 `version`，草稿 ID 不是当前活动草稿时拒绝（[契约草案：dayplan、execution 与 dayreview](../../../.scratch/planloom-clarify/issues/48-contract-dayplan-execution.md) 补充约束）；整份替换回传的计划项 ID 必须属于该草稿的修订，同一请求内不得重复。
 - 发布：同一事务中校验草稿版本、以最新业务状态重新校验排程冲突与作息、写 `business_day.published_at`（只能写一次）、创建 `day_plan` 与第 1 版、草稿转 `PUBLISHED`。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。AI 理由经 `day_plan.published_draft_revision_id` 从原草稿修订读取；发布后由 Web 新增的计划项没有 AI 理由。
@@ -797,6 +797,8 @@ GROUP BY p.business_date;
 
 ### `schedule`：作息、周模板、作息例外、活动标签
 
+> [ADR 0016](../../adr/0016-schedule-base-template.md) 将周模板替换为基础模板与星期覆盖。Flyway V6 从 `schedule_template_slot` 和 `schedule_exception_slot` 删除 `activity_name` 列。以下表格沿用早期设计的周模板表名。
+
 #### `activity_tag`
 
 作息时段与计划项的活动标签；任务类型即任务类标签。默认十类带 `builtin_code`，不可改名、不可删除，可停用；自定义标签持久化 `color_key`，复用十种 `color/label-*` 令牌，默认十类的颜色由 `builtin_code` 决定。
@@ -863,7 +865,6 @@ GROUP BY p.business_date;
 | `start_time` | TEXT | 是 |  | `CHECK start_time GLOB '[0-2][0-9]:[0-5][0-9]' AND start_time < '24:00'` |  |
 | `end_time` | TEXT | 是 |  | `CHECK end_time GLOB '[0-2][0-9]:[0-5][0-9]' AND end_time < '24:00'` | end_time <= start_time 表示跨过本地午夜，结束于次日 |
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
-| `activity_name` | TEXT |  |  |  |  |
 | `fixed_occupied` | INTEGER | 是 | `0` | `CHECK fixed_occupied IN (0, 1)` |  |
 
 表级约束、索引与触发器：
@@ -896,7 +897,6 @@ GROUP BY p.business_date;
 | `start_offset_minutes` | INTEGER |  |  |  | 仅在夏令时重叠需取较晚偏移时填写；NULL 取较早偏移（ADR 0001） |
 | `end_offset_minutes` | INTEGER |  |  |  |  |
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
-| `activity_name` | TEXT |  |  |  |  |
 | `fixed_occupied` | INTEGER | 是 | `0` | `CHECK fixed_occupied IN (0, 1)` |  |
 
 表级约束、索引与触发器：
@@ -1877,7 +1877,7 @@ HTML 快照的「包含备注与反馈」开关、最近成功与失败结果，
 | ticket 48 Q4：处置意愿的版本域 | `disposition`、`plan_item_execution`、`unplanned_activity`、`field_revision` | 无新增约束 | 写入、清除、重设时承载对象版本加 1 并写 `field_revision(field_name = 'disposition')` | Service Unverified |
 | 06 Q26 / ticket 36：自定义标签颜色持久化 | `activity_tag` | `builtin_code`/`color_key` 互斥；十种颜色键 CHECK | 色板、色带与快照按 `color_key` 渲染 | DB Verified；Service Unverified |
 | 06 Q16：生活类标签「纳入计划与记录」与生活计划项 | `activity_tag`、快照表 | `include_in_plan` 仅生活类；`LIFE` 不带任务 | 生活计划项落在同标签作息时段内 | DB Verified；Service Unverified |
-| ticket 20 Q2：生活计划项名称固化 | `draft_revision_item`、`plan_version_item` | `life_title` 只在 `LIFE` 时非空且非空白 | 生成时复制作息活动名或标签名；继承；只在更换标签或重新生成时重新确定 | DB Verified；Service Unverified |
+| ticket 20 Q2：生活计划项名称固化 | `draft_revision_item`、`plan_version_item` | `life_title` 只在 `LIFE` 时非空且非空白 | 生成、重新生成或更换标签时复制活动标签名，后续版本继承固化标题 | DB Verified；Service Verified |
 | 06 Q5、Q26：规则范围（目标集合 × 日期区间），目标删除时移除并在集合变空时停用 | `rule`、`rule_goal` | 日期两端同空 `CHECK`；停用原因一致 | 同事务移除并停用 | DB Verified；Service Unverified |
 | 06 Q8、Q30：「需要复习」标记，完成后锁定 | `task` | `needs_review` 0/1 | 完成后锁定 | Service Unverified |
 | 06 Q22、Q29：每次完成确认最多一个复习序列，四种状态 | `review_sequence` | 状态 `CHECK`；进行中或暂停部分唯一 | 撤销完成使序列作废 | DB Verified；Service Unverified |

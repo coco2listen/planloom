@@ -94,7 +94,7 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
   const activityTagId = tags.find((row: { builtinCode: string }) => row.builtinCode === 'STUDY').activityTagId
   const taskId = await createTask({ name: taskName, activityTagId })
   const slots = Array.from({ length: 7 }, (_, index) => ({ start: '04:00', end: '04:00',
-    weekday: index + 1, fixedOccupied: false, activityName: null, activityTagId }))
+    weekday: index + 1, fixedOccupied: false, activityTagId }))
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: businessDate, slots }
   await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots) })

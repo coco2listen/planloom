@@ -61,8 +61,8 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
   let form = await edit();
   const laterOffsetWhenEditing = await form.getByLabel('例外时段 1 结束偏移', { exact: true }).inputValue();
   const anchors = await form.getByText(/业务日(起点|终点)/).allTextContents();
-  await form.getByLabel('例外时段 1 具体名称', { exact: true }).fill('只修改名称');
-  const renamed = await save();
+  await form.getByRole('combobox', { name: '例外时段 1 活动标签', exact: true }).selectOption({ label: '休息' });
+  const retagged = await save();
   form = await edit();
   await form.getByLabel('例外时段 1 结束偏移', { exact: true }).selectOption('-240');
   await form.getByLabel('例外时段 2 开始偏移', { exact: true }).selectOption('-240');
@@ -70,7 +70,7 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
 
   await service.setClock('2026-11-02T12:00:00Z');
   await page.reload();
-  await page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('只修改名称', { exact: true }).waitFor();
+  await page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('休息', { exact: true }).waitFor();
   const current = await page.evaluate(async () => {
     const { data } = await fetch('/api/schedule/effective?from=2026-11-01&to=2026-11-02').then(response => response.json());
     return data.days.map((day: { source: string; endAt: string; startAt: string; exceptionId: string | null }) => ({
@@ -83,7 +83,7 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
   expect(JSON.stringify({
     laterOffsetWhenEditing,
     anchors,
-    renamed: [renamed.slots[0].activityName, utc(renamed.slots[0].timeRange.endAt), utc(renamed.slots[1].timeRange.startAt)],
+    retagged: [retagged.slots[0].activityTag?.name, utc(retagged.slots[0].timeRange.endAt), utc(retagged.slots[1].timeRange.startAt)],
     earlier: [utc(earlier.slots[0].timeRange.endAt), utc(earlier.slots[1].timeRange.startAt)],
     afterBoundary: [current[0].source, current[0].elapsedMinutes, current[0].exceptionId === created.exceptionId],
     neighbor: [current[1].source, current[1].elapsedMinutes],

@@ -19,7 +19,7 @@ steps:
     body:
       businessDate: '2026-03-20'
       slots:
-        - {start: null, end: null, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId', fixedOccupied: true, activityName: 全天外出}
+        - {start: null, end: null, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId', fixedOccupied: true}
   - path: /api/goals
     method: POST
     channel: MCP

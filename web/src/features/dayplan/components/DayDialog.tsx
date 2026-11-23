@@ -175,8 +175,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           : !segmentOverlap || !overlaps.some(segment => segment.state === 'RUNNING')
             ? <div>{uncertain ? '结果待核实。请先读取最新数据。' : segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div>
             : null}
-        {fixedOverlaps.length > 0 && <ul>{fixedOverlaps.map(({ activityName, activityTag, timeRange }) =>
-          <li key={timeRange.startAt}>「{activityName ?? activityTag.name}」 {displayRange(timeRange, zone)}</li>)}</ul>}
+        {fixedOverlaps.length > 0 && <ul>{fixedOverlaps.map(({ activityTag, timeRange }) =>
+          <li key={timeRange.startAt}>「{activityTag.name}」 {displayRange(timeRange, zone)}</li>)}</ul>}
         {overlaps.length > 0 && <ul className="day-overlap-list">{overlaps.map((segment) => <li key={segment.segmentId}>
           <div className="day-overlap-text">
             <CircleX size={16} aria-hidden />

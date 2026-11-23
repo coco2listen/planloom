@@ -1,15 +1,14 @@
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import type { ActivityTagVO } from '../types/schedule';
 import { scheduleTagTone } from './schedulePresentation';
-import { clockTime, day, gridTime, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
+import { ScheduleTimeInput } from './ScheduleTimeInput';
+import { clockTime, day, gridTime, mergeAdjacentCell, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
 
-export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags, close, apply }: {
+export function ScheduleCellEditor({ selected, cells, boundary, tags, close, apply }: {
   selected: GridCell[];
   cells: GridCell[];
-  columnName: string;
   boundary: number;
   tags: ActivityTagVO[];
   close: () => void;
@@ -19,10 +18,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
   const last = selected.at(-1)!;
   const multiple = selected.length > 1;
   const sameTag = selected.every(cell => cell.activity?.activityTagId === first.activity?.activityTagId);
-  const sameName = selected.every(cell => cell.activity?.activityName === first.activity?.activityName);
   const [tagId, setTagId] = useState(sameTag ? first.activity?.activityTagId ?? '' : '');
-  const [name, setName] = useState(sameName ? first.activity?.activityName ?? '' : '');
-  const [nameChanged, setNameChanged] = useState(false);
   const [fixed, setFixed] = useState(first.activity?.fixedOccupied ?? false);
   const [startInput, setStart] = useState(clockTime(first.start, boundary));
   const [endInput, setEnd] = useState(clockTime(last.end, boundary));
@@ -46,7 +42,6 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
         if (!id) return cell;
         return { ...cell, activity: {
           activityTagId: id,
-          activityName: nameChanged ? name.trim() || null : cell.activity?.activityName ?? null,
           fixedOccupied: (!tag || tag.category === 'TASK') && (cell.activity?.fixedOccupied ?? false),
         } };
       }));
@@ -63,7 +58,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
       return;
     }
     const activity: GridActivity | null = tag ? {
-      activityTagId: tag.activityTagId, activityName: name.trim() || null, fixedOccupied: tag.category === 'TASK' && fixed,
+      activityTagId: tag.activityTagId, fixedOccupied: tag.category === 'TASK' && fixed,
     } : null;
     apply(resizeCell(cells, first, start, end, activity));
   }
@@ -80,9 +75,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
 
   return <div className="schedule-cell-editor">
     <div className="schedule-editor-heading">
-      <div><strong>{multiple ? `已选 ${selected.length} 格` : `${gridTime(first.start, boundary)} – ${gridTime(last.end, boundary)}`}</strong>
-        <div className="schedule-muted">{multiple ? `${gridTime(first.start, boundary)} – ${gridTime(last.end, boundary)}` : columnName}</div>
-      </div>
+      <strong>{multiple ? `已选 ${selected.length} 格` : `${gridTime(first.start, boundary)} – ${gridTime(last.end, boundary)}`}</strong>
       <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭格子编辑" onClick={close}><X /></Button>
     </div>
     <fieldset className="schedule-chip-field">
@@ -97,38 +90,41 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
         ))}
       </div>
     </fieldset>
-    <label className="schedule-field">名称
-      <Input value={name} maxLength={200} placeholder={sameName ? '填写具体名称' : '各格名称不同，留空则保留'}
-        onChange={event => { setName(event.target.value); setNameChanged(true); }} />
-    </label>
     {!multiple && <>
       <div className="schedule-field">
         <label className="row"><input type="checkbox" checked={tag?.category === 'TASK' && fixed} disabled={tag?.category !== 'TASK'}
           onChange={event => setFixed(event.target.checked)} />固定占用</label>
-        <span className="schedule-muted">{tag?.category === 'LIFE' ? '生活类时段始终不可分配，不排入任务' : '该时段有固定安排，不排入任务'}</span>
+        {tag?.category !== 'LIFE' && <span className="schedule-muted">该时段有固定安排，不排入任务</span>}
       </div>
       <div className="schedule-field">
         <span>时间</span>
         <div className="schedule-editor-times">
-          <Input aria-label="开始时间" type="time" value={startInput} onChange={event => setStart(event.target.value)} />
-          <span aria-hidden="true">–</span>
-          <Input aria-label="结束时间" type="time" value={endInput} onChange={event => setEnd(event.target.value)} />
-          {splitTime === undefined && <Button type="button" variant="outline" size="sm" onClick={() => {
-            setError('');
-            setSplitTime(clockTime(Math.floor((first.start + first.end) / 2), boundary));
-          }}>拆分</Button>}
+          <div className="schedule-editor-time-inputs">
+            <ScheduleTimeInput label="开始时间" value={startInput} onChange={setStart} />
+            <span aria-hidden="true">–</span>
+            <ScheduleTimeInput label="结束时间" value={endInput} onChange={setEnd} />
+          </div>
+          {splitTime === undefined && <div className="schedule-editor-time-actions">
+            <Button type="button" variant="pill-neutral" onClick={() => {
+              setError('');
+              setSplitTime(clockTime(Math.floor((first.start + first.end) / 2), boundary));
+            }}>拆分</Button>
+            <Button type="button" variant="pill-neutral" disabled={!first.activity || first.start === 0}
+              onClick={() => apply(mergeAdjacentCell(cells, first, 'up'))}>向上合并</Button>
+            <Button type="button" variant="pill-neutral" disabled={!first.activity || first.end === day}
+              onClick={() => apply(mergeAdjacentCell(cells, first, 'down'))}>向下合并</Button>
+          </div>}
         </div>
         {splitTime !== undefined && <label className="schedule-split">
-          在 <Input aria-label="拆分时间" type="time" value={splitTime} onChange={event => setSplitTime(event.target.value)} /> 拆成两格，沿用当前活动
+          在 <ScheduleTimeInput label="拆分时间" value={splitTime} onChange={setSplitTime} /> 拆成两格，沿用当前活动
         </label>}
-        <span className="schedule-muted">改动时间只移动与相邻格的分界</span>
       </div>
     </>}
     {error && <p className="schedule-error" role="alert">{error}</p>}
     <div className="row between">
       {splitTime === undefined ? <>
-        <Button type="button" variant="ghost" size="sm" onClick={() => finish(true)}>清空为未安排</Button>
-        <Button type="button" size="sm" onClick={() => finish()}>{multiple ? `应用到 ${selected.length} 格` : '完成'}</Button>
+        <Button type="button" variant="pill-warning" onClick={() => finish(true)}>清空为未安排</Button>
+        <Button type="button" variant="pill-primary" onClick={() => finish()}>{multiple ? `应用到 ${selected.length} 格` : '完成'}</Button>
       </> : <>
         <Button type="button" variant="ghost" size="sm" onClick={() => { setSplitTime(undefined); setError(''); }}>取消</Button>
         <Button type="button" size="sm" onClick={split}>拆分</Button>

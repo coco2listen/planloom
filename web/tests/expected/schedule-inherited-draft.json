@@ -1,0 +1,25 @@
+{
+  "draft": {
+    "header": "周四",
+    "status": "1 处未保存"
+  },
+  "discarded": {
+    "header": false,
+    "saveBar": false
+  },
+  "reentry": {
+    "activeLabel": [
+      "学习"
+    ],
+    "header": true,
+    "undo": false
+  },
+  "overrides": [
+    [
+      3,
+      [
+        "复习"
+      ]
+    ]
+  ]
+}

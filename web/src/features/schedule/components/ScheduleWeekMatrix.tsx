@@ -1,18 +1,20 @@
 import { LockKeyhole, Pencil, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import type { ActivityTagVO } from '../types/schedule';
 import { ScheduleCellEditor } from './ScheduleCellEditor';
 import { scheduleTagTone, weekdays } from './schedulePresentation';
 import {
-  applySuggestions, day, gridBoundaries, gridTime, hour, setGridColumn,
+  activityEqual, applySuggestions, day, gridBoundaries, gridTime, hour, setGridColumn,
   type GridCell, type GridSuggestion, type TemplateGrid,
 } from './templateGrid';
 
 const columns = ['基础', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const columnNames = ['基础模板', ...weekdays];
 const ticks = Array.from({ length: 25 }, (_, index) => index * hour);
+// 中间列的左右都可能放不下编辑弹层，改为在格子的上下定位。
+const compactEditorQuery = '(max-width: 1200px)';
 
 export type GridLocation = { column: number; start: number };
 type Selection = { anchor: GridLocation; end: number };
@@ -30,8 +32,7 @@ function blocks(cells: GridCell[]) {
   for (const cell of cells) {
     if (!cell.activity) continue;
     const previous = result.at(-1);
-    if (previous?.end === cell.start && previous.activity?.activityTagId === cell.activity.activityTagId
-      && previous.activity.fixedOccupied === cell.activity.fixedOccupied) {
+    if (previous?.end === cell.start && activityEqual(previous.activity, cell.activity)) {
       previous.end = cell.end;
     } else {
       result.push({ ...cell });
@@ -57,6 +58,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
   const [selection, setSelection] = useState<Selection>();
   const [dragRange, setDragRange] = useState<Selection>();
   const [menu, setMenu] = useState<number>();
+  const [compactEditor, setCompactEditor] = useState(() => window.matchMedia(compactEditorQuery).matches);
   const pointer = useRef<{ anchor: GridLocation; end: number; dragging: boolean }>(undefined);
   const suppressClick = useRef(false);
   const root = useRef<HTMLElement>(null);
@@ -71,6 +73,13 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
   });
 
   useEffect(() => {
+    const query = window.matchMedia(compactEditorQuery);
+    const onChange = () => setCompactEditor(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
     if (!highlighted) return;
     const element = root.current?.querySelector<HTMLElement>(
       `[data-column="${highlighted.column}"][data-start="${highlighted.start}"]`,
@@ -79,6 +88,14 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
     element?.focus({ preventScroll: true });
   }, [highlighted]);
 
+  function editSelection(next: Selection) {
+    if (disabled) return;
+    const { column } = next.anchor;
+    if (column > 0 && !grid.overrides[column]) addOverride(column);
+    setSelection(next);
+  }
+
+  const editDragSelection = useEffectEvent(editSelection);
   useEffect(() => {
     function release() {
       const current = pointer.current;
@@ -86,7 +103,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
       if (!current?.dragging) return;
       suppressClick.current = true;
       setDragRange(undefined);
-      setSelection({ anchor: current.anchor, end: current.end });
+      editDragSelection({ anchor: current.anchor, end: current.end });
       window.setTimeout(() => { suppressClick.current = false; }, 0);
     }
     function cancel() {
@@ -144,7 +161,6 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
           </span>)}
         </div>
         {columns.map((name, column) => {
-          const inherited = column > 0 && !grid.overrides[column];
           const cells = grid.overrides[column] ?? grid.base;
           return <div className="schedule-week-column" role="group" aria-label={columnNames[column]} key={name}>
             {cells.map(cell => {
@@ -154,8 +170,6 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
               const tag = cell.activity ? tagById.get(cell.activity.activityTagId) : undefined;
               const style = { ...position(cell.start, cell.end), ...scheduleTagTone(tag) };
               const label = `${columnNames[column]} ${gridTime(cell.start, boundary)} – ${gridTime(cell.end, boundary)} ${tag?.name ?? '未安排'}`;
-              if (inherited) return <div key={cell.start} className="schedule-cell" data-inherited
-                data-empty={!cell.activity} style={style} aria-hidden="true" />;
               const button = <button key={cell.start} type="button" className="schedule-cell" disabled={disabled}
                 data-column={column} data-start={cell.start} data-empty={!cell.activity} data-selected={chosen}
                 data-highlighted={target} aria-label={label} title={label}
@@ -168,12 +182,12 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
                   if (suppressClick.current) return;
                   const anchor = event.shiftKey && selection?.anchor.column === column
                     ? selection.anchor : { column, start: cell.start };
-                  setSelection({ anchor, end: cell.start });
+                  editSelection({ anchor, end: cell.start });
                 }} style={style} />;
               return active?.anchor.column === column && active.end === cell.start
                 ? <PopoverAnchor asChild key={cell.start}>{button}</PopoverAnchor> : button;
             })}
-            {!inherited && blocks(cells).map(block => {
+            {blocks(cells).map(block => {
               const activity = block.activity!;
               const tag = tagById.get(activity.activityTagId);
               return <span key={block.start} aria-hidden="true" className="schedule-block-label"
@@ -182,26 +196,24 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
                   {activity.fixedOccupied && <LockKeyhole size={11} />}</>}
               </span>;
             })}
-            {!inherited && column === 0 && suggestions.map(suggestion => <button key={suggestion.start} type="button"
+            {column === 0 && suggestions.map(suggestion => <button key={suggestion.start} type="button"
               className="schedule-suggestion" style={{ ...position(suggestion.start, suggestion.end), ...scheduleTagTone(suggestion.tag) }}
               aria-label={`采用${suggestion.tag.name}建议 ${gridTime(suggestion.start, boundary)}`}
               onClick={() => onChange(setGridColumn(grid, column, applySuggestions(cells, [suggestion])))} disabled={disabled}>
               {suggestion.tag.name}
             </button>)}
-            {inherited && !removedOverrides[column] && <Button variant="outline" size="sm" type="button" className="schedule-make-override"
-              aria-label={`${name}单独设置`} disabled={disabled} onClick={() => addOverride(column)}>单独设置</Button>}
           </div>;
         })}
       </div>
     </section>
     {active && activeCells && selected && selected.length > 0 &&
-      <PopoverContent side="right" sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
+      <PopoverContent side={compactEditor ? 'bottom' : 'right'} sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
         className="ui-theme schedule-grid-popover" onCloseAutoFocus={event => event.preventDefault()}
         onInteractOutside={event => {
           if ((event.target as HTMLElement).closest('.schedule-cell')) event.preventDefault();
         }}>
         <ScheduleCellEditor key={`${active.anchor.column}:${active.anchor.start}:${active.end}`} selected={selected} cells={activeCells}
-          columnName={columnNames[active.anchor.column]} boundary={boundary} tags={tags} close={() => setSelection(undefined)}
+          boundary={boundary} tags={tags} close={() => setSelection(undefined)}
           apply={cells => { onChange(setGridColumn(grid, active.anchor.column, cells)); setSelection(undefined); }} />
       </PopoverContent>}
   </Popover>;

@@ -2,7 +2,6 @@ import type { ActivityTagVO, SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTe
 
 export type GridActivity = {
   activityTagId: string;
-  activityName: string | null;
   fixedOccupied: boolean;
 };
 
@@ -58,7 +57,8 @@ function buildCells(slots: GridCell[]): GridCell[] {
   let cursor = 0;
   for (const slot of slots.filter(slot => slot.start < slot.end).sort((a, b) => a.start - b.start)) {
     if (slot.start > cursor) cells.push(...splitHours({ start: cursor, end: slot.start, activity: null }));
-    cells.push(...splitHours(slot));
+    // 保留时段边界，避免读回时拆开跨整点合并的格子。
+    cells.push(slot);
     cursor = slot.end;
   }
   if (cursor < day) cells.push(...splitHours({ start: cursor, end: day, activity: null }));
@@ -66,10 +66,10 @@ function buildCells(slots: GridCell[]): GridCell[] {
 }
 
 function readCells(slots: ScheduleTemplateSlotVO[], boundary: number) {
-  const ranges = slots.flatMap(({ startTime, endTime, activityTag, activityName, fixedOccupied }) => {
+  const ranges = slots.flatMap(({ startTime, endTime, activityTag, fixedOccupied }) => {
     const start = offsetFromBoundary(startTime, boundary);
     const end = offsetFromBoundary(endTime, boundary) || day;
-    const activity: GridActivity = { activityTagId: activityTag.activityTagId, activityName: activityName ?? null, fixedOccupied };
+    const activity: GridActivity = { activityTagId: activityTag.activityTagId, fixedOccupied };
     // 旧时段可能跨越今天的日界，拆到周矩阵的首尾。
     return end > start ? [{ start, end, activity }] : [
       { start, end: day, activity },
@@ -101,9 +101,9 @@ export function templatePayload(grid: TemplateGrid, boundary: number): SaveSched
   };
 }
 
-function activityEqual(left: GridActivity | null, right: GridActivity | null) {
+export function activityEqual(left: GridActivity | null, right: GridActivity | null) {
   return left?.activityTagId === right?.activityTagId
-    && left?.activityName === right?.activityName && left?.fixedOccupied === right?.fixedOccupied;
+    && left?.fixedOccupied === right?.fixedOccupied;
 }
 
 function sameCell(left: GridCell | undefined, right: GridCell) {
@@ -175,6 +175,19 @@ export function restoreHours(grid: TemplateGrid): TemplateGrid {
   };
 }
 
+export function mergeAdjacentCell(cells: GridCell[], cell: GridCell, direction: 'up' | 'down') {
+  const index = cells.findIndex(item => item.start === cell.start);
+  const activity = cells[index]?.activity;
+  const neighborIndex = index + (direction === 'up' ? -1 : 1);
+  // 未安排格不会保存为时段，合并后的边界无法读回。
+  if (!activity || !cells[neighborIndex]) return cells;
+
+  const first = Math.min(index, neighborIndex);
+  const last = first + 1;
+  const merged = { start: cells[first].start, end: cells[last].end, activity };
+  return [...cells.slice(0, first), merged, ...cells.slice(last + 1)];
+}
+
 export function resizeCell(cells: GridCell[], cell: GridCell, start: number, end: number, activity: GridActivity | null) {
   const index = cells.findIndex(item => item.start === cell.start);
   const before = cells.slice(0, index).filter(item => item.start < start);
@@ -212,6 +225,6 @@ export function applySuggestions(cells: GridCell[], suggestions: GridSuggestion[
   return suggestions.reduce((current, { start, end, tag }) => replaceCells(current, start, end, splitHours({
     start,
     end,
-    activity: { activityTagId: tag.activityTagId, activityName: null, fixedOccupied: false },
+    activity: { activityTagId: tag.activityTagId, fixedOccupied: false },
   })), cells);
 }

@@ -27,8 +27,7 @@
 .schedule-preference-minutes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-ui-4); }
 .schedule-preference-rounds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-ui-3); }
 .schedule-preference-switch { display: flex; align-items: center; gap: var(--spacing-ui-2); }
-.schedule-preference-switch label, .schedule-preference-hint { color: var(--color-ui-secondary); }
-.schedule-preference-hint { font-size: var(--text-ui-caption); line-height: var(--leading-ui-caption); }
+.schedule-preference-switch label { color: var(--color-ui-secondary); }
 .schedule-preference-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--spacing-ui-2); padding-block-start: var(--spacing-ui-2); }
 .schedule-preference-notice {
   display: flex;

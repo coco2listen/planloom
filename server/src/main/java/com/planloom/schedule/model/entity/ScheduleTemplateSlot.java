@@ -20,6 +20,5 @@ public class ScheduleTemplateSlot {
     private String startTime;
     private String endTime;
     private Long activityTagId;
-    private String activityName;
     private Boolean fixedOccupied;
 }

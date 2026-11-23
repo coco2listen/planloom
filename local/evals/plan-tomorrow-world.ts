@@ -16,12 +16,12 @@ export function scheduleSlots(ranges: ScheduleRange[], fixedTag: string) {
   for (const { start, end, tag } of ranges) {
     const next = { local: tomorrow + 'T' + start }
     if (boundary?.local !== next.local) {
-      slots.push({ start: boundary, end: next, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+      slots.push({ start: boundary, end: next, activityTagId: fixedTag, fixedOccupied: true })
     }
     boundary = { local: tomorrow + 'T' + end }
     slots.push({ start: next, end: boundary, activityTagId: tag, fixedOccupied: false })
   }
-  slots.push({ start: boundary, end: null, activityTagId: fixedTag, fixedOccupied: true, activityName: '固定占用' })
+  slots.push({ start: boundary, end: null, activityTagId: fixedTag, fixedOccupied: true })
   return slots
 }
 

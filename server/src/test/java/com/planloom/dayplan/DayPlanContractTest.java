@@ -760,7 +760,7 @@ class DayPlanContractTest {
             draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
             published: 201/201 version=1 items=1
             fixed by: ["DRAFT","FORMAL_PLAN"]
-            published item: 生活时段/NOT_STARTED
+            published item: 用餐/NOT_STARTED
             plan writes: 200/200/409 field=timeRange/WEB
             frozen: 409/PLAN_LAYER_FROZEN total=2 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
             draft history: 2 rejected=请重新安排
@@ -839,18 +839,21 @@ class DayPlanContractTest {
     }
 
     @Test
-    void lifeTitleSurvivesScheduleRenameAndVersionHistoryRetainsRemovedItem() throws Exception {
-        String tag = enableAndConfigure();
+    void lifeTitleSurvivesTagRenameAndVersionHistoryRetainsRemovedItem() throws Exception {
+        Reply createdTag = write(post(ACTIVITY_TAGS), "custom-life-tag", """
+            {"name":"读书休息","category":"LIFE","colorKey":"rest","includeInPlan":true}
+            """, false);
+        String tag = createdTag.data().path("activityTagId").asString();
+        saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
         JsonNode draft = lifeDraft(tag);
         String draftId = draft.path("draftId").asString();
         String item = draft.path(ITEMS).path(0).path("planItemId").asString();
         String itemPath = "/api/plan-items/" + item;
         write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
 
-        Reply renamed = write(post("/api/schedule/exceptions"), "rename-schedule", """
-            {"businessDate":"2026-11-20","slots":[{"start":null,"end":null,
-             "activityTagId":"%s","activityName":"例外新名称","fixedOccupied":false}]}
-            """.formatted(tag), false);
+        Reply renamed = write(patch(ACTIVITY_TAGS + "/" + tag), "rename-tag", """
+            {"baseVersion":0,"name":"休息阅读"}
+            """, false);
         String singleRead = measurePlanRead();
         Reply newItem = write(post(DAY + "/plan-items"), "new-plan-item", """
             {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
@@ -878,7 +881,7 @@ class DayPlanContractTest {
         assertVersionPagination();
 
         assertThat(String.join("\n",
-            "schedule rename: " + renamed.status(),
+            "tag rename: " + renamed.status(),
             "new title: " + newItem.status() + "/" + newItem.data().path("title").asString(),
             "moved original: " + moved.status() + "/" + moved.data().path("title").asString(),
             "note: " + note.status() + " planVersion=" + note.data().path("planVersion").asInt(),
@@ -888,13 +891,13 @@ class DayPlanContractTest {
                 + "/" + removedChange.path("inCurrentPlan").asBoolean()
                 + " initial title=" + first.path(ITEMS).path(0).path("title").asString(),
             "retained execution: " + retainedNote) + "\n").isEqualTo("""
-                schedule rename: 201
-                new title: 201/例外新名称
-                moved original: 200/生活时段
+                tag rename: 200
+                new title: 201/休息阅读
+                moved original: 200/读书休息
                 note: 200 planVersion=2
                 remove with facts: 409/NOTE
                 void then remove: 200/200 items=1
-                versions: 4 latest=REMOVED/false initial title=生活时段
+                versions: 4 latest=REMOVED/false initial title=读书休息
                 retained execution: 保留原记录/true
                 """);
     }
@@ -1160,8 +1163,8 @@ class DayPlanContractTest {
         Reply change = write(post("/api/schedule/exceptions"), "fixed-exception",
             """
                 {"businessDate":"2026-11-20","slots":[
-                 {"start":{"local":"2026-11-20T10:00"},"end":{"local":"2026-11-20T11:00"},"activityTagId":"%s","activityName":"固定安排","fixedOccupied":true},
-                 {"start":{"local":"2026-11-20T11:00"},"end":{"local":"2026-11-20T13:00"},"activityTagId":"%s","activityName":"自由时间","fixedOccupied":false}]}
+                 {"start":{"local":"2026-11-20T10:00"},"end":{"local":"2026-11-20T11:00"},"activityTagId":"%s","fixedOccupied":true},
+                 {"start":{"local":"2026-11-20T11:00"},"end":{"local":"2026-11-20T13:00"},"activityTagId":"%s","fixedOccupied":false}]}
                 """
                 .formatted(tag, tagId("FREE")),
             false);
@@ -1186,9 +1189,9 @@ class DayPlanContractTest {
             "publish " + fixedResponse(blocked),
             "life " + life.status() + "/" + lifeWarnings) + "\n").isEqualTo("""
                 exception 201
-                web 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/固定安排/10:00–11:00
-                mcp 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/固定安排/10:00–11:00
-                publish 409/SCHEDULING_CONFLICTS_UNRESOLVED/FIXED_OCCUPATION/固定安排/10:00–11:00
+                web 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/用餐/10:00–11:00
+                mcp 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/用餐/10:00–11:00
+                publish 409/SCHEDULING_CONFLICTS_UNRESOLVED/FIXED_OCCUPATION/用餐/10:00–11:00
                 life 201/[FIXED_OCCUPATION, SLEEP_OR_FREE_TIME]
                 """);
     }
@@ -1200,7 +1203,7 @@ class DayPlanContractTest {
         Reply emptyTemplate = read(get(DAY));
         String exception = """
             {"businessDate":"2026-11-20","slots":[
-             {"start":null,"end":null,"activityTagId":"%s","activityName":"全天例外","fixedOccupied":false}]}
+             {"start":null,"end":null,"activityTagId":"%s","fixedOccupied":false}]}
             """.formatted(tagId("FREE"));
         Reply created = write(post("/api/schedule/exceptions"), "create-day-exception", exception, false);
         String exceptionId = created.data().path("exceptionId").asString();
@@ -1218,15 +1221,16 @@ class DayPlanContractTest {
             "Web " + scheduleAdjustmentView(futureWeb, exceptionId),
             "MCP " + scheduleAdjustmentView(futureMcp, exceptionId),
             "今天 " + scheduleAdjustmentView(today, exceptionId),
-            "过去 " + scheduleAdjustmentView(past, exceptionId)) + "\n").isEqualTo("""
-                未配置 200 FUTURE false [] 省略 []
-                空模板 200 FUTURE true ["ADJUST_SCHEDULE"] 省略 []
-                新建 201
-                Web 200 FUTURE true ["ADJUST_SCHEDULE"] 匹配=true/0/true/全天例外 [全天例外]
-                MCP 200 FUTURE true [] 省略 [全天例外]
-                今天 200 TODAY true ["CREATE_UNPLANNED_ACTIVITY","ADJUST_SCHEDULE"] 匹配=true/0/true/全天例外 [全天例外]
-                过去 200 PAST true ["CREATE_UNPLANNED_ACTIVITY"] 匹配=true/0/false/全天例外 [全天例外]
-                """);
+            "过去 " + scheduleAdjustmentView(past, exceptionId)) + "\n").isEqualTo(
+                """
+                    未配置 200 FUTURE false [] 省略 []
+                    空模板 200 FUTURE true ["ADJUST_SCHEDULE"] 省略 []
+                    新建 201
+                    Web 200 FUTURE true ["ADJUST_SCHEDULE"] 匹配=true/0/true/自由 [自由 [activityTag, continuedFrom, continuesUntil, fixedOccupation, timeRange]]
+                    MCP 200 FUTURE true [] 省略 [自由 [activityTag, continuedFrom, continuesUntil, fixedOccupation, timeRange]]
+                    今天 200 TODAY true ["CREATE_UNPLANNED_ACTIVITY","ADJUST_SCHEDULE"] 匹配=true/0/true/自由 [自由 [activityTag, continuedFrom, continuesUntil, fixedOccupation, timeRange]]
+                    过去 200 PAST true ["CREATE_UNPLANNED_ACTIVITY"] 匹配=true/0/false/自由 [自由 [activityTag, continuedFrom, continuesUntil, fixedOccupation, timeRange]]
+                    """);
     }
 
     private static String scheduleAdjustmentView(Reply reply, String exceptionId) {
@@ -1235,9 +1239,11 @@ class DayPlanContractTest {
         String exceptionView = exception.isMissingNode() ? "省略"
             : "匹配=" + exceptionId.equals(exception.path("exceptionId").asString())
                 + "/" + exception.path("version") + "/" + exception.path("editable")
-                + "/" + exception.path("slots").path(0).path("activityName").asString();
+                + "/" + exception.path("slots").path(0).path("activityTag").path("name").asString();
         List<String> timeline = reply.data().path("scheduleTrack").valueStream()
-            .map(segment -> segment.path("activityName").asString()).toList();
+            .map(segment -> segment.path("activityTag").path("name").asString() + " "
+                + segment.propertyNames().stream().sorted().toList())
+            .toList();
         return reply.status() + " " + day.path("relation").asString() + " " + day.path("scheduleConfigured")
             + " " + day.path("allowedActions") + " " + exceptionView + " " + timeline;
     }
@@ -1250,9 +1256,9 @@ class DayPlanContractTest {
         write(patch("/api/activity-tags/" + life), "enable-life",
             "{\"baseVersion\":" + tag.path("version").asInt() + ",\"includeInPlan\":true}", false);
         String study = tagId("STUDY");
-        saveTemplate(List.of(slot("09:00", "12:00", study, "学习时段", false),
-            slot("12:00", "13:00", study, "固定安排", true),
-            slot("19:00", "04:00", life, "自由", false)));
+        saveTemplate(List.of(slot("09:00", "12:00", study, false),
+            slot("12:00", "13:00", study, true),
+            slot("19:00", "04:00", life, false)));
         String task = write(post("/api/tasks"), "slot-task", """
             {"name":"复习练习","activityTagId":"%s"}
             """.formatted(study), true).data().path("taskId").asString();
@@ -1282,7 +1288,7 @@ class DayPlanContractTest {
         JsonNode occupation = conflict.path("occupation");
         JsonNode range = occupation.path("timeRange");
         return reply.status() + "/" + reply.body().path("code").asString() + "/" + conflict.path("type").asString()
-            + "/" + occupation.path("activityName").asString() + "/"
+            + "/" + occupation.path("activityTag").path("name").asString() + "/"
             + clockTime(range.path("startAt")) + "–" + clockTime(range.path("endAt"));
     }
 
@@ -1372,25 +1378,14 @@ class DayPlanContractTest {
     }
 
     private String enableAndConfigure() throws Exception {
-        JsonNode tags = read(get(ACTIVITY_TAGS)).data().path(ITEMS);
-        String tag = null;
-        for (JsonNode candidate : tags) {
-            if ("LIFE".equals(candidate.path("category").asString())) {
-                tag = candidate.path("activityTagId").asString();
-                break;
-            }
-        }
-        if (tag == null) {
-            throw new IllegalStateException("未找到生活活动标签");
-        }
+        String tag = tagId("MEAL");
         write(patch("/api/activity-tags/" + tag), "enable", "{\"baseVersion\":0,\"includeInPlan\":true}", false);
-        saveTemplate(List.of(slot("04:00", "04:00", tag, "生活时段", false)));
+        saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
         return tag;
     }
 
-    private static Map<String, Object> slot(String start, String end, String tag, String name, boolean fixed) {
-        return Map.of("startTime", start, "endTime", end, "activityTagId", tag, "activityName", name,
-            "fixedOccupied", fixed);
+    private static Map<String, Object> slot(String start, String end, String tag, boolean fixed) {
+        return Map.of("startTime", start, "endTime", end, "activityTagId", tag, "fixedOccupied", fixed);
     }
 
     private void saveTemplate(List<Map<String, Object>> slots) throws Exception {

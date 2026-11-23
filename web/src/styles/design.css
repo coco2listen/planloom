@@ -42,10 +42,22 @@
   background: transparent;
 }
 
-[data-entry-pill][data-slot="button"] {
+[data-entry-pill][data-slot="button"], .button-pill[data-slot="button"] {
+  min-height: var(--spacing-ui-control);
+  padding-inline: var(--spacing-ui-4);
   border: 0;
   border-radius: var(--radius-ui-pill);
-  padding-inline: var(--spacing-ui-4);
+  font-weight: var(--font-weight-medium);
+}
+
+.button-pill-neutral {
+  color: var(--color-ui-secondary);
+  background: var(--color-ui-muted);
+}
+.button-pill-neutral:hover:not(:disabled) { background: var(--color-ui-subtle); }
+.button-pill-warning:hover:not(:disabled) {
+  color: var(--color-ui-warning-strong);
+  background: var(--color-ui-warning-soft);
 }
 
 [data-entry-pill="tags"][data-slot="button"] { color: var(--color-ui-tags-fg); background: var(--color-ui-tags-bg); }

@@ -10,7 +10,20 @@
     "workspace": "UNAVAILABLE",
     "pathMatches": true,
     "reason": "- alert: 规划空间数据库不可用",
-    "overflow": 0
+    "connection": "- button \"服务异常，刷新状态\": 服务异常",
+    "overflow": {
+      "735": 0,
+      "760": 0,
+      "1440": 0
+    }
   },
-  "resumed": true
+  "resumed": true,
+  "unavailable": {
+    "connection": "- button \"服务不可用，刷新状态\": 服务不可用",
+    "overflow": {
+      "735": 0,
+      "760": 0,
+      "1440": 0
+    }
+  }
 }

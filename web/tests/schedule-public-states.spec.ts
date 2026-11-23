@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server';
 
 test('作息首次读取失败显示重试，放弃未保存草稿前确认', async ({ page, service }) => {
@@ -51,4 +52,62 @@ test('作息首次读取失败显示重试，放弃未保存草稿前确认', as
   const left = new URL(page.url()).pathname;
   expect(JSON.stringify({ initial, failureToast, confirmation, draftPreserved, left }, null, 2) + '\n')
     .toMatchSnapshot('schedule-read-error-and-leave.json');
+});
+
+test('作息保存响应丢失后读回并按原幂等键重试', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service);
+  await page.goto(service.url + '/schedule');
+  const saveBar = page.getByRole('region', { name: '保存作息' });
+  await saveBar.waitFor();
+  const unconfigured = await saveBar.ariaSnapshot();
+  await page.getByRole('button', { name: /基础模板 16:00 – 17:00/ }).click();
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' });
+  await editor.getByRole('button', { name: '工作', exact: true }).click();
+  await editor.getByRole('button', { name: '完成' }).click();
+  const draft = await saveBar.ariaSnapshot();
+  const writeGate = Promise.withResolvers<void>();
+  const keys: string[] = [];
+  const bodies: string[] = [];
+  let firstSave: number | undefined;
+  let secondSave: number | undefined;
+  await page.route('**/api/schedule/template', async route => {
+    keys.push((await route.request().allHeaders())['idempotency-key']);
+    bodies.push(route.request().postData() ?? '');
+    if (keys.length === 1) await writeGate.promise;
+    const upstream = await route.fetch();
+    if (keys.length > 1) {
+      secondSave = upstream.status();
+      await route.fulfill({ response: upstream });
+      return;
+    }
+    firstSave = upstream.status();
+    await route.abort('failed');
+  });
+  await saveBar.getByRole('button', { name: '保存作息' }).click();
+  await saveBar.getByText('正在保存', { exact: true }).waitFor();
+  const saving = await saveBar.ariaSnapshot();
+  writeGate.resolve();
+  const readBack = page.getByRole('button', { name: '读回作息', exact: true });
+  await readBack.waitFor();
+  const retry = page.getByRole('button', { name: '按原请求重试' });
+  const uncertain = await saveBar.ariaSnapshot();
+  const beforeRetry = await data('GET', '/schedule');
+  await readBack.click();
+  await saveBar.getByText('已读回当前数据', { exact: true }).waitFor();
+  const retryReady = await saveBar.ariaSnapshot();
+  await retry.click();
+  const saved = page.locator('main > header').getByText('已保存', { exact: true });
+  await saved.waitFor();
+  const feedback = {
+    status: await saved.textContent(),
+    saveBarVisible: await saveBar.isVisible(),
+    toasts: await page.getByRole('status').allTextContents(),
+  };
+  const afterRetry = await data('GET', '/schedule');
+  expect(JSON.stringify({ unconfigured, draft, saving, uncertain, retryReady, feedback,
+    firstSave, secondSave, attempts: keys.length, sameKey: keys[0] === keys[1],
+    samePayload: bodies[0] === bodies[1], sameVersion: beforeRetry.template.version.versionId === afterRetry.template.version.versionId,
+    savedSlots: afterRetry.template.baseSlots.map(({ startTime, endTime }: { startTime: string; endTime: string }) => [startTime, endTime]),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-uncertain-save-trim.json');
 });

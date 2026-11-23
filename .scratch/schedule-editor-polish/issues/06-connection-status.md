@@ -4,9 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 三种状态使用 lucide 图标加文字，颜色只用设计令牌（缺少的令牌补进主题文件），字号和高度与「设置」对齐
-- [ ] 文字、`aria-label` 和点击刷新的行为不变
-- [ ] Playwright 快照覆盖三种状态的视觉和可访问名称（沿用 `workspace-availability.spec.ts`、`settings-sections.spec.ts`）
-- [ ] 通过 FigCraft MCP 更新 `components.figcraft`「导航」页的 `Shell / 主导航` 三种连接状态，并同步各功能设计文件中的导航本地副本
+- [x] 三种状态使用 lucide 图标加文字，颜色只用设计令牌（缺少的令牌补进主题文件），字号和高度与「设置」对齐
+- [x] 文字、`aria-label` 和点击刷新的行为不变
+- [x] Playwright 快照覆盖三种状态的视觉和可访问名称（沿用 `workspace-availability.spec.ts`、`settings-sections.spec.ts`）
+- [x] 通过 FigCraft MCP 更新 `components.figcraft`「导航」页的 `Shell / 主导航` 三种连接状态，并同步各功能设计文件中的导航本地副本
+
+## Comments
+
+由 [PR #13](https://github.com/coco2listen/planloom/pull/13) 闭合。Chromium 快照覆盖三种图标、颜色、可访问名称及刷新恢复。异常和不可用在 735、760、1440 像素下的水平溢出为 0。已核对 FigCraft 共享导航与相关本地副本。

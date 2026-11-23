@@ -1,0 +1,57 @@
+.schedule-time-input {
+  flex: none;
+  width: 96px;
+  color: var(--color-ui-primary);
+  caret-color: var(--color-ui-accent-strong);
+}
+
+.schedule-time-input:focus {
+  border-color: var(--color-ui-accent-default);
+}
+
+.schedule-time-wheel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-ui-2);
+  width: 178px;
+  padding: var(--spacing-ui-2);
+  border-color: var(--color-ui-border-default);
+}
+
+.schedule-time-wheel-column > span {
+  display: block;
+  text-align: center;
+  color: var(--color-ui-secondary);
+  font-size: var(--text-ui-caption);
+}
+
+.schedule-time-wheel-list {
+  position: relative;
+  overflow: hidden;
+  height: calc(5 * var(--wheel-row-height));
+  touch-action: none;
+  perspective: 150px;
+  user-select: none;
+}
+
+.schedule-time-wheel-selection,
+.schedule-time-wheel-option {
+  position: absolute;
+  inset: calc(2 * var(--wheel-row-height)) 0 auto;
+  height: var(--wheel-row-height);
+  border-radius: var(--radius-ui-sm);
+}
+
+.schedule-time-wheel-selection { background: var(--color-ui-muted); }
+
+.schedule-time-wheel-option {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.schedule-time-wheel-option[aria-selected="true"] { font-weight: var(--font-weight-semibold); }
+
+@media (prefers-reduced-motion: reduce) {
+  .schedule-time-wheel-list { perspective: none; }
+}

@@ -1,0 +1,23 @@
+{
+  "unscheduled": {
+    "upDisabled": true,
+    "downDisabled": true
+  },
+  "first": {
+    "upDisabled": true,
+    "downDisabled": false
+  },
+  "last": {
+    "upDisabled": false,
+    "downDisabled": true
+  },
+  "merged": [
+    "基础模板 04:00 – 次日 04:00 学习"
+  ],
+  "restored": {
+    "count": 24,
+    "first": "基础模板 04:00 – 05:00 学习",
+    "last": "基础模板 次日 03:00 – 次日 04:00 学习"
+  },
+  "restoreActions": 0
+}

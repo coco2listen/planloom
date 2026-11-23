@@ -1,0 +1,15 @@
+{
+  "editorName": "编辑作息格子",
+  "removedCopy": [],
+  "clear": {
+    "normal": {
+      "backgroundColor": "rgb(238, 235, 229)",
+      "color": "rgb(91, 104, 102)"
+    },
+    "hovered": {
+      "backgroundColor": "rgb(246, 235, 211)",
+      "color": "rgb(143, 97, 22)"
+    }
+  },
+  "overflow": 0
+}

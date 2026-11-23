@@ -14,7 +14,6 @@ import jakarta.validation.constraints.NotNull;
  * @since 2026-11-20
  */
 @JsonPropertyOrder({
-    "activityName",
     "activityTag",
     "continuedFrom",
     "continuesUntil",
@@ -34,7 +33,6 @@ public record EffectiveSlotVO(
     @NotNull Boolean anchoredStart,
     @NotNull Boolean anchoredEnd,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Valid ActivityTagRefVO activityTag,
-    @JsonInclude(JsonInclude.Include.ALWAYS) String activityName,
     @NotNull Boolean fixedOccupied,
     @NotNull Boolean allocatable,
     @NotNull EffectiveScheduleSource source,

@@ -239,13 +239,12 @@ public class ScheduleServiceImpl implements ScheduleService {
         return previous.continuesUntil() != null && following.continuedFrom() != null
             && previous.timeRange().endAt().isEqual(following.timeRange().startAt())
             && Objects.equals(previous.activityTag(), following.activityTag())
-            && Objects.equals(previous.activityName(), following.activityName())
             && Objects.equals(previous.fixedOccupied(), following.fixedOccupied());
     }
 
     private static EffectiveSlotVO continuations(EffectiveSlotVO slot, String from, String to) {
         return new EffectiveSlotVO(slot.timeRange(), slot.startLocal(), slot.endLocal(), slot.anchoredStart(),
-            slot.anchoredEnd(), slot.activityTag(), slot.activityName(), slot.fixedOccupied(), slot.allocatable(),
+            slot.anchoredEnd(), slot.activityTag(), slot.fixedOccupied(), slot.allocatable(),
             slot.source(), from, to);
     }
 
@@ -974,7 +973,6 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.setStartTime(dto.startTime());
             row.setEndTime(dto.endTime());
             row.setActivityTagId(activeTag(dto.activityTagId(), active));
-            row.setActivityName(dto.activityName());
             row.setFixedOccupied(dto.fixedOccupied());
             draft.add(row);
         }
@@ -1179,8 +1177,7 @@ public class ScheduleServiceImpl implements ScheduleService {
      * @since 2026-11-20
      */
     private record ExceptionSlotRevision(String startLocal, Integer startOffsetMinutes, String endLocal,
-        Integer endOffsetMinutes, String activityTagId, String activityName,
-        boolean fixedOccupied) {
+        Integer endOffsetMinutes, String activityTagId, boolean fixedOccupied) {
     }
 
     private static List<ExceptionSlotRevision> revisionSlots(List<ScheduleExceptionSlot> rows) {
@@ -1190,7 +1187,6 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.getEndLocal(),
             row.getEndOffsetMinutes(),
             row.getActivityTagId().toString(),
-            row.getActivityName(),
             row.getFixedOccupied())).toList();
     }
 
@@ -1230,7 +1226,6 @@ public class ScheduleServiceImpl implements ScheduleService {
             row.setEndLocal(end == null ? null : end.local());
             row.setEndOffsetMinutes(end == null ? null : end.offsetMinutes().orElse(null));
             row.setActivityTagId(activeTag(dto.activityTagId(), active));
-            row.setActivityName(dto.activityName().orElse(null));
             row.setFixedOccupied(dto.fixedOccupied());
             result.add(row);
         }
@@ -1355,7 +1350,6 @@ public class ScheduleServiceImpl implements ScheduleService {
                 .filter(entry -> baseline.stream()
                     .noneMatch(slot -> slot.timeRange().equals(entry.timeRange())
                         && slot.activityTag().equals(entry.activityTag())
-                        && ObjectUtil.equal(slot.activityName(), entry.activityName())
                         && ObjectUtil.equal(slot.fixedOccupied(), entry.fixedOccupied())))
                 .map(entry -> entry.startLocal().substring(11) + "–" + entry.endLocal().substring(11)
                     + " " + entry.activityTag().name())

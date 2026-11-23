@@ -22,6 +22,5 @@ public class ScheduleExceptionSlot {
     private Integer startOffsetMinutes;
     private Integer endOffsetMinutes;
     private Long activityTagId;
-    private String activityName;
     private Boolean fixedOccupied;
 }

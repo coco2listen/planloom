@@ -106,7 +106,7 @@ test('发布及三类正式计划项触发刷新，连续修改只替换一次�
     slots: Array.from({ length: 7 }, (_, index) => [
       { start: '04:00', end: '08:00', activityTagId: meal.activityTagId },
       { start: '08:00', end: '04:00', activityTagId: study },
-    ].map(slot => ({ ...slot, weekday: index + 1, activityName: null, fixedOccupied: false }))).flat(),
+    ].map(slot => ({ ...slot, weekday: index + 1, fixedOccupied: false }))).flat(),
   }
   await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   const taskId = await createTask({ name: '核对正式计划', activityTagId: study })

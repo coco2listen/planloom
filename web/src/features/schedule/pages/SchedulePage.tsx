@@ -16,7 +16,7 @@ import {
 } from '../components/ScheduleStates';
 import { useScheduleConnection } from '../hooks/useScheduleConnection';
 import { TagManager } from '../components/TagManager';
-import { applySuggestions, gridBoundaries, gridSuggestions, restoreHours, setGridColumn } from '../components/templateGrid';
+import { applySuggestions, gridSuggestions, hour, restoreHours, setGridColumn } from '../components/templateGrid';
 import { useScheduleTemplateDraft } from '../hooks/useScheduleTemplateDraft';
 import './SchedulePage.css';
 
@@ -50,7 +50,8 @@ export function SchedulePage() {
   const grid = current?.grid;
   const suggestions = data && !data.configured && current
     ? gridSuggestions(data.activityTags, current.boundary, current.grid.base) : [];
-  const canRestore = grid && [grid.base, ...Object.values(grid.overrides)].some(cells => cells && gridBoundaries(cells).length > 0);
+  const canRestore = grid && [grid.base, ...Object.values(grid.overrides)]
+    .some(cells => cells?.some(cell => cell.end - cell.start !== hour));
   const close = () => setPanel(undefined);
 
   function savedPreferences() {
@@ -80,35 +81,28 @@ export function SchedulePage() {
           </nav>}
         </div>
         <div className="schedule-page-actions">
-          {suggestions.length > 0 && <Button size="sm" disabled={disabled}
+          {suggestions.length > 0 && <Button variant="pill-primary" disabled={disabled}
             onClick={() => template.change(setGridColumn(current.grid, 0, applySuggestions(current.grid.base, suggestions)))}>
             采用建议
           </Button>}
-          {canRestore && <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setPanel('restore')}>恢复整点网格</Button>}
+          {canRestore && <Button variant="pill-neutral" disabled={disabled} onClick={() => setPanel('restore')}>恢复整点网格</Button>}
           <EntryPill tone="tags" disabled={suspended} onClick={() => setPanel('tags')}>活动标签</EntryPill>
           <EntryPill tone="prefs" disabled={suspended} onClick={() => setPanel('preferences')}>时长与偏好</EntryPill>
         </div>
       </header>
       <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
         suggestions={suggestions} disabled={disabled} highlighted={highlighted} removedOverrides={current.removed}
-        onChange={template.change} addOverride={weekday => template.change(setGridColumn(current.grid, weekday, current.grid.base))}
+        onChange={template.change} addOverride={template.addOverride}
         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
       {(shouldGuard || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
         <div className="schedule-save-info">
           {busy && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
           {!busy && <span className="schedule-save-dot" data-phase={phase} aria-hidden="true" />}
-          <div>
-            <strong>{phase === 'saving' ? '正在保存'
-              : phase === 'uncertain' ? '结果待核实'
-              : phase === 'retry' ? '已读回当前数据'
-              : phase === 'conflict' ? '作息已在其他位置更新'
-              : template.changes ? `${template.changes} 处未保存` : '未配置'}</strong>
-            <div className="schedule-muted">{phase === 'saving' ? '请稍候片刻'
-              : phase === 'uncertain' ? '先读回当前数据，再按原请求重试'
-              : phase === 'retry' ? '可以按原请求重试，复用原请求内容和幂等键'
-              : phase === 'conflict' ? '读回最新作息后再保存，保留你的改动'
-              : '从保存时刻生效'}</div>
-          </div>
+          <strong>{phase === 'saving' ? '正在保存'
+            : phase === 'uncertain' ? '结果待核实'
+            : phase === 'retry' ? '已读回当前数据'
+            : phase === 'conflict' ? '作息已在其他位置更新'
+            : template.changes ? `${template.changes} 处未保存` : '未配置'}</strong>
         </div>
         {phase !== 'saving' && <div className="schedule-save-actions">
           {shouldGuard && <Button size="sm" variant="ghost" disabled={busy} onClick={template.reset}>

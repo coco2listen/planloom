@@ -8,7 +8,6 @@ const baseVersionSchema = z.int().min(0);
 const clockTimeSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 const slotFields = {
   activityTagId: snowflakeIdSchema,
-  activityName: z.string().max(200).nullish(),
   fixedOccupied: z.boolean(),
 };
 const templateSlotSchema = z.object({

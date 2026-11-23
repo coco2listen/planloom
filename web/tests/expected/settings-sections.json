@@ -109,6 +109,19 @@
       "retryAfterRecovery": 0
     }
   ],
+  "connectionStatus": {
+    "aria": "- button \"已连接，刷新状态\": 已连接",
+    "sizes": [
+      {
+        "fontSize": "14px",
+        "height": 36
+      },
+      {
+        "fontSize": "14px",
+        "height": 36
+      }
+    ]
+  },
   "stale": {
     "clients": [
       "Codex",
