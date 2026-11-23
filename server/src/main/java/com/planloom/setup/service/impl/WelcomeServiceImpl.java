@@ -84,12 +84,13 @@ public class WelcomeServiceImpl implements WelcomeService {
             return progress(space);
         }
         requireSchedule();
-        businessDays.today();
+        Instant now = clock.instant();
+        businessDays.currentDate(now);
         if (!installed) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.WELCOME_STEP_INVALID,
                 "请先为同一个客户端安装 MCP 与 Skill，并检查 AI 集成状态。");
         }
-        long completedAt = clock.millis();
+        long completedAt = now.toEpochMilli();
         spaces.update(Wrappers.<PlanningSpace>update().eq("id", space.getId())
             .set("welcome_ai_skipped", false).set("welcome_completed_at", completedAt));
         return new WelcomeProgressVO(false, Instant.ofEpochMilli(completedAt));

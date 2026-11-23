@@ -99,6 +99,38 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
 })
 
+test('直接打开设置时引导进度读取失败，四块内容仍能读取并可单独重试引导状态', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  await page.route('**/api/welcome', route => route.fulfill({
+    status: 500, contentType: 'application/problem+json', json: { code: 'INTERNAL_ERROR', detail: '无法读取首次引导状态。' },
+  }))
+  await page.goto(service.url + '/settings')
+  const main = page.getByRole('main')
+  await main.getByRole('heading', { name: '设置', exact: true }).waitFor({ timeout: 5000 })
+  const warning = main.getByRole('alert').filter({ hasText: '无法读取首次引导状态。' })
+  await warning.waitFor()
+  const visible = await Promise.all([
+    ['业务日期', '04:00'], ['AI 集成', 'Codex'], ['本地服务', '运行状态'], ['数据', '正常使用'],
+  ].map(async ([section, text]) => {
+    const panel = main.getByRole('region', { name: section, exact: true })
+    await panel.getByText(text, { exact: true }).first().waitFor()
+    return section
+  }))
+  const actions = {
+    mainNavigation: await page.getByRole('navigation', { name: '主导航' }).count(),
+    launchMode: await main.getByRole('button', { name: '手动启动', exact: true }).count(),
+    relocate: await main.getByRole('button', { name: '更换位置', exact: true }).count(),
+  }
+  const failure = await warning.ariaSnapshot()
+  await page.unroute('**/api/welcome')
+  await warning.getByRole('button', { name: '重新读取' }).click()
+  await page.getByRole('navigation', { name: '主导航' }).waitFor()
+  await main.getByRole('button', { name: '更换位置', exact: true }).waitFor()
+  expect(JSON.stringify({ visible, actions, failure,
+    recovered: { warning: await warning.count(), route: new URL(page.url()).pathname },
+  }, null, 2) + '\n').toMatchSnapshot('settings-welcome-read-failure.json')
+})
+
 function horizontalOverflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 }
@@ -107,7 +139,9 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   await page.goto(service.url + '/settings')
   const nav = page.getByRole('navigation', { name: '设置分类' })
-  await nav.waitFor()
+  await page.getByRole('navigation', { name: '主导航' }).waitFor()
+  await Promise.all(sections.map(section => page.getByRole('region', { name: section.category, exact: true })
+    .getByRole('button', { name: section.ready, exact: true }).waitFor()))
   const aria = await page.getByRole('main').getByRole('region').evaluateAll(items =>
     items.filter(item => item.parentElement?.classList.contains('settings-sections')).map(item => item.getAttribute('aria-label')))
   const categories = ['业务日期', 'AI 集成', '本地服务', '数据']
@@ -126,11 +160,6 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="location"]').textContent() })
   }
 
-  const integration = page.getByRole('region', { name: 'AI 集成', exact: true })
-  for (const client of ['Codex', 'Claude Code']) {
-    await integration.getByRole('region', { name: client, exact: true }).getByText('详情', { exact: true }).click()
-  }
-
   const scroll = []
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
@@ -138,18 +167,18 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
     const samples = [await inspectLayout()]
     const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
-    const lastStep = Math.min(maxScroll, 200)
-    for (let distance = 100; distance <= lastStep; distance += 100) {
-      await page.mouse.wheel(0, 100)
-      await page.waitForFunction(y => window.scrollY === y, distance)
+    for (let position = 0; position < maxScroll;) {
+      const step = Math.min(100, maxScroll - position)
+      position += step
+      await page.mouse.wheel(0, step)
+      await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 1, position)
       samples.push(await inspectLayout())
     }
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
     const bottom = await nav.locator('[aria-current="location"]').textContent()
     await page.evaluate(() => window.scrollTo(0, 0))
     await nav.getByRole('link', { name: '业务日期', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
-    scroll.push({ viewport, horizontalOverflow: await horizontalOverflow(page), samples, bottom })
+    scroll.push({ viewport, maxScroll, horizontalOverflow: await horizontalOverflow(page), samples, bottom })
   }
   const entries = []
   for (const [category, label] of [
@@ -172,15 +201,20 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
       const panel = element.nextElementSibling
       const topbar = document.querySelector('.topbar')
       if (!panel || !topbar) throw new Error('设置页面缺少分类内容或顶栏')
+      const navigation = element.getBoundingClientRect()
+      const content = panel.getBoundingClientRect()
       return {
         pageY: window.scrollY,
-        navigationTop: Math.round(element.getBoundingClientRect().top),
-        categoryTop: Math.round(panel.getBoundingClientRect().top),
+        navigationTop: Math.round(navigation.top),
+        categoryTop: Math.round(content.top),
+        navigationWithinWorkspace: navigation.top >= content.top - 1 && navigation.bottom <= content.bottom + 1,
         topbarTop: Math.round(topbar.getBoundingClientRect().top),
         navigationInternalScroll: element.scrollHeight - element.clientHeight,
-        navigationWidth: Math.round(element.getBoundingClientRect().width),
-        contentWidth: Math.round(panel.getBoundingClientRect().width),
-        columnGap: element.parentElement && getComputedStyle(element.parentElement).columnGap,
+        navigationLeft: Math.round(navigation.left),
+        navigationWidth: Math.round(navigation.width),
+        contentLeft: Math.round(content.left),
+        contentWidth: Math.round(content.width),
+        columnGap: Math.round(content.left - navigation.right),
       }
     })
   }

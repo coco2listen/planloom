@@ -42,6 +42,13 @@
 
 - 设置页依次挂载业务日期、AI 集成、本地服务和数据。各区块独立读取、重试和显示缓存。左侧目录吸顶，支持键盘跳转和当前区块高亮。旧 `?category=data-snapshot` 归一到 `data`，数据库降级时进入数据区块。
 - 公共 `FieldRow`、`DetailList`、警告和报错弹窗及交互式 `StatusPill` 支持数据区块的路径复制、详情展开和状态提示。已安排更换可在同一入口取消或重启。服务返回明确失败时可重新提交重启。连接中断或等待超时后，「立即重试」只读健康状态。确认替代 PID 后读回规划空间。
-- 搬迁清理前复核目录、数据库与 WAL 的文件状态，只清理已迁移且复制后未变化的主数据库。旧目录为空时才移除，用户文件和历史 HTML 留在原目录。保留已存在的历史 HTML 复制行为。新建只有在勾选删除并确认完整旧路径后才执行递归删除。缺少清理模式的旧版回执保留原目录。失败后保留目标路径，接口及降级许可见[接口对账](../../planloom-clarify/assets/api-coverage/settings-planning-space-relocation.md)。
+- 搬迁清理前复核目录、数据库与 WAL 的文件状态，只清理已迁移且复制后未变化的主数据库。旧目录为空时才移除，用户文件和历史 HTML 留在原目录。新建只有在勾选删除并确认完整旧路径后才执行递归删除。缺少清理模式的旧版回执保留原目录。失败后保留目标路径，接口及降级许可见[接口对账](../../planloom-clarify/assets/api-coverage/settings-planning-space-relocation.md)。
 - JDK 25 下 `mvn verify` 的 69 项测试通过。隔离的真实启动快照覆盖中断后继续搬迁、旧版待处理请求、受管与非受管进程重启。独立的打包版 Chromium 实测通过两条完整流程。搬迁在同一地址取到新 PID 并自动显示新路径，原用户文件保留。数据库降级时可以新建，恢复为 `UP` 后进入新规划空间的首次引导。
 - Web 构建、打包、Vitest、Redocly 和契约检查通过。26 项相关 Playwright 用例通过，其中真实安装器用例在构建 `local` 后复跑通过。目录定位并行复跑 4 次全部通过。1440×900 与 1366×768 的水平溢出快照均为 `0`，见[导航基线](../../../web/tests/expected/settings-navigation.json)和[更换位置基线](../../../web/tests/expected/settings-relocation.json)。
+
+## 最终评审复核
+
+- 默认页面通过鼠标滚轮逐步滚动。1440×900 在 260 px 到底，1366×768 在 392 px 到底，两次均含最后一个不足 100 px 的滚动步骤。两栏初始顶边对齐，目录吸附后顶边为 16 px，始终在工作区内，宽度为 208/872 px、栏间距为 40 px，横向溢出为 0。见[设置目录快照](../../../web/tests/expected/settings-navigation.json)。
+- P1 视觉回归使用 1440 画板的前 900 行和 1366 画板的全图。固定区域包含标题、目录及业务日期区块，两视口均为 9,639 / 346,480 像素，容差为 9,700，横向位移 4 px 后为 10,155。整窗浏览器、画板和差异图随测试附上。整窗仍可见导航图标、控件与标签字距和间距差异，以及临时项目路径和非受管运行状态带来的内容差异。见 [P1 视觉快照](../../../web/tests/expected/settings-p1-visual.json)、[1440 P1](../../../docs/design/frontend/exports/settings-1440.png)和 [1366 P1](../../../docs/design/frontend/exports/settings-1366.png)。
+- 浏览器只发送一次重启请求。超时确认原 PID 在线后，读回待处理更换、提示并恢复操作。替代进程用例覆盖超时后的 S3、新 PID 确认和失败目标读回。见[原进程超时快照](../../../web/tests/expected/settings-restart-old-process.json)和[降级替代进程快照](../../../web/tests/expected/settings-restart-timeout.json)。
+- 搬迁时源目录中的历史 HTML 和符号链接原位保留，目标仅接收数据库。调度后源数据库被替换时保留原规划空间及失败目标。安装版覆盖中断后续搬迁和真实进程交接。见[临时 SQLite 启动测试](../../../server/src/test/java/com/planloom/setup/PlanningSpaceStartupTest.java)。

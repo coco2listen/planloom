@@ -2,6 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
+import { codexInstall, stageCodex } from './integration-fixture';
+import { componentEvidence } from './visual-evidence';
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup';
 import type { RelocationVO } from '../src/features/setup/types/setup';
 
@@ -24,6 +26,59 @@ async function readDialog(dialog: Locator, base: string) {
 function locationForm(page: Page) {
   return page.getByRole('dialog', { name: '更换规划空间位置' });
 }
+
+test.describe('当前设置默认画板', () => {
+  test.use({ initialClock: '2026-11-23T04:00:00Z' });
+
+  test('在两个视口与 FigCraft P1 比较默认布局和零横向溢出', async ({ page, service }, info) => {
+    const codex = await stageCodex(service);
+    await codex.trust();
+    await writeFile(join(service.home, 'integration-programs.json'),
+      JSON.stringify({ node: process.execPath, codex: '/usr/bin/true', claude: '/usr/bin/true' }));
+    await prepareWorkspace(page, service.url);
+    const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN');
+    if (!cookie) throw new Error('隔离服务未设置 CSRF Cookie');
+    const install = await page.request.post(service.url + '/api/integrations/install', {
+      headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) },
+      data: codexInstall(codex.project),
+    });
+    if (!install.ok()) throw new Error('隔离安装准备失败：' + install.status());
+
+    await page.goto(service.url + '/settings');
+    await page.getByRole('navigation', { name: '主导航' }).waitFor();
+    await page.getByRole('button', { name: '修改', exact: true }).waitFor();
+    await page.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor();
+    await page.getByRole('button', { name: '手动启动', exact: true }).waitFor();
+    await page.getByRole('button', { name: '更换位置', exact: true }).waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const evidence = [];
+    for (const viewport of viewports) {
+      const { width, height } = viewport;
+      await page.setViewportSize(viewport);
+      const reference = await readFile(new URL(`../../docs/design/frontend/exports/settings-${width}.png`, import.meta.url));
+      const actual = await page.screenshot({ animations: 'disabled' });
+      const label = `settings-P1-${width}`;
+      const full = { right: width, bottom: height };
+      await componentEvidence(info, label, actual, reference, full, full);
+
+      // 标题、目录和业务日期区块不含临时目录或进程状态，两张画板使用相同内容尺寸。
+      const left = (width - 1120) / 2 - 8;
+      const region = { left, right: left + 1136, top: 75, bottom: 380 };
+      const shiftPixels = 4;
+      const toleratedPixels = 9_700;
+      const layout = await componentEvidence(info, label + '-布局', actual, reference, region, region);
+      const shifted = await componentEvidence(info, label + '-偏移校准', actual, reference,
+        { ...region, left: region.left + shiftPixels, right: region.right + shiftPixels }, region);
+      evidence.push({ viewport, region, toleratedPixels, shiftPixels,
+        pixels: layout.differingPixels, totalPixels: layout.totalPixels,
+        withinTolerance: layout.differingPixels <= toleratedPixels,
+        shiftedPixels: shifted.differingPixels, deliberateShiftRejected: shifted.differingPixels > toleratedPixels,
+        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+    }
+    expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('settings-p1-visual.json');
+  });
+});
 
 test('更换位置校验目标与完整删除路径，稍后可从同一入口重开并取消', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
@@ -136,7 +191,6 @@ test('重启明确失败后可重新提交，断开连接后只读回健康状�
   await service.restartInitialized();
   const replacementHealth = await service.health();
   disconnected = false;
-  await retry.click();
   await page.getByText('~/replacement', { exact: true }).waitFor();
   await retry.waitFor({ state: 'hidden' });
   expect(JSON.stringify({
@@ -146,6 +200,45 @@ test('重启明确失败后可重新提交，断开连接后只读回健康状�
       target: (await service.readWorkspace()).directory === target, userFile: await readFile(retained, 'utf8'),
       restartPosts: posts, route: new URL(page.url()).pathname, writingDisabled: await change.isDisabled() },
   }, null, 2) + '\n').toMatchSnapshot('settings-restart.json');
+});
+
+test('重启请求未送达时，同一进程在超时后读回规划空间并恢复操作', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  const original = await service.health();
+  const target = join(service.userHome, 'still-pending');
+  let posts = 0;
+  await page.route('**/api/settings/runtime/restart', route => {
+    posts++;
+    return route.abort();
+  });
+  await page.clock.install();
+  await page.goto(service.url + '/settings?category=data');
+  const change = page.getByRole('button', { name: '更换位置', exact: true });
+  await change.click();
+  const form = locationForm(page);
+  await form.getByRole('textbox', { name: '新位置' }).fill(target);
+  await form.getByRole('button', { name: '确认更换' }).click();
+  await page.getByRole('dialog', { name: '现在重启 Planloom？' }).getByRole('button', { name: '现在重启' }).click();
+  const retry = page.getByRole('button', { name: '立即重试', exact: true });
+  await retry.waitFor();
+  const beforeTimeout = { writesDisabled: await change.isDisabled(), restartPosts: posts };
+
+  const readback = page.waitForResponse(response => response.url().endsWith('/api/settings/planning-space')
+    && response.request().method() === 'GET' && response.ok(), { timeout: 8000 });
+  await page.clock.fastForward(10_001);
+  const refreshed = (await (await readback).json()).data as PlanningSpaceVO;
+  const incomplete = page.getByRole('alertdialog', { name: '本地服务尚未重启' });
+  await incomplete.waitFor();
+  const feedback = await readDialog(incomplete, service.userHome);
+  await incomplete.getByRole('button', { name: '关闭' }).click();
+  await change.click();
+  const pending = page.getByRole('dialog', { name: '已安排更换' });
+  await pending.waitFor();
+  expect(JSON.stringify({
+    beforeTimeout, feedback, retryHidden: !await retry.isVisible(), restartPosts: posts,
+    samePid: (await service.health()).pid === original.pid, locationUnchanged: refreshed.directory === service.workspace,
+    pendingMatches: refreshed.pendingRelocation?.directory === target, pending: await readDialog(pending, service.userHome),
+  }, null, 2) + '\n').toMatchSnapshot('settings-restart-old-process.json');
 });
 
 test('四个规划空间状态徽章打开对象列表，云同步警告可直接更换位置', async ({ page, service }) => {
@@ -187,14 +280,18 @@ test('等待重启超时后接受新进程的降级状态并读回失败的搬�
   const oldHealth = await service.health();
   const target = join(service.userHome, 'occupied-after-schedule');
   let posts = 0;
-  let holdOldHealth = true;
-  await page.route('**/api/health', route => holdOldHealth
-    ? route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: oldHealth } })
-    : route.continue());
+  let replaceHealth = false;
+  let connectionLost = false;
+  await page.route('**/api/health', route => {
+    if (replaceHealth) return route.continue();
+    if (connectionLost) return route.abort();
+    return route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: oldHealth } });
+  });
   await page.route('**/api/settings/runtime/restart', route => {
     posts++;
     return route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: null } });
   });
+  await page.clock.install();
   await page.goto(service.url + '/settings?category=data');
   const change = page.getByRole('button', { name: '更换位置', exact: true });
   await change.click();
@@ -205,7 +302,11 @@ test('等待重启超时后接受新进程的降级状态并读回失败的搬�
   await prompt.waitFor();
   await mkdir(target);
   await writeFile(join(target, 'other.txt'), '用户文件');
+  const health = page.waitForResponse(response => posts === 1 && response.url().endsWith('/api/health') && response.ok());
   await prompt.getByRole('button', { name: '现在重启' }).dblclick();
+  await health;
+  connectionLost = true;
+  await page.clock.fastForward(10_001);
   const retry = page.getByRole('button', { name: '立即重试', exact: true });
   await retry.waitFor({ timeout: 15_000 });
   const afterTimeout = { restartPosts: posts, available: await retry.isVisible(),
@@ -213,8 +314,7 @@ test('等待重启超时后接受新进程的降级状态并读回失败的搬�
   await service.restartInitialized();
   const afterReplacement = await service.withoutDatabase(async () => {
     const replacement = await service.health();
-    holdOldHealth = false;
-    await retry.click();
+    replaceHealth = true;
     await retry.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: '数据库不可用' }).waitFor();
     await page.getByRole('button', { name: '上次更换失败' }).click();

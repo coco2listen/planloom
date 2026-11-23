@@ -124,8 +124,9 @@ export function PlanningSpacePanel({ read, connected, degraded, onboarding, rest
       objects={notice.path ? <li>{notice.path}</li> : undefined}
       action={notice.changeLocation && canRelocate && enabled ? '更换位置' : undefined}
       confirm={() => { setNotice(undefined); setDialog('change'); }} />}
-    {restart.state === 'failed' && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissFailure}
+    {restart.state === 'failed' && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissNotice}
       action={enabled ? '重试' : undefined} confirm={startRestart} />}
+    {restart.state === 'incomplete' && <DesignAlert kind="warning" title="本地服务尚未重启" onClose={restart.dismissNotice} />}
   </>;
 }
 

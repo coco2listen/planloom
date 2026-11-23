@@ -5,7 +5,7 @@ import { planningSpaceQueryKey } from '../../setup/api/setup';
 import { getHealth, healthQueryKey } from '../api/health';
 import { restartLocalService } from '../api/settings';
 
-type RestartState = 'idle' | 'requesting' | 'waiting' | 'offline' | 'failed';
+type RestartState = 'idle' | 'requesting' | 'waiting' | 'offline' | 'failed' | 'incomplete';
 
 type RestartAttempt = {
   previousPid: number;
@@ -26,9 +26,9 @@ export function useRestartLocalService(pid: number | undefined) {
     const current = { previousPid: pid, controller, deadline: 0, checking: false };
     attempt.current = current;
     setState('requesting');
+    let next: 'waiting' | 'offline' = 'waiting';
     try {
       await restartLocalService(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
-      if (attempt.current === current) setState('waiting');
     } catch (error) {
       if (attempt.current !== current) return;
       if (error instanceof ProblemError) {
@@ -36,9 +36,11 @@ export function useRestartLocalService(pid: number | undefined) {
         setState('failed');
         return;
       }
-      setState('offline');
+      next = 'offline';
     }
+    if (attempt.current !== current) return;
     current.deadline = Date.now() + 10_000;
+    setState(next);
   }
 
   async function checkConnection() {
@@ -55,18 +57,16 @@ export function useRestartLocalService(pid: number | undefined) {
         setState('offline');
         return;
       }
-      if (service.pid === current.previousPid) {
-        if (Date.now() >= current.deadline) setState('offline');
-        return;
-      }
-      // 替代进程的健康检查可能先于 UI 观察到断连。读回真实规划空间，确认更换结果。
+      const replaced = service.pid !== current.previousPid;
+      if (!replaced && Date.now() < current.deadline) return;
+      // 截止后原进程仍在线时，读回仍可能待处理的更换安排。
       await queryClient.cancelQueries({ queryKey: healthQueryKey, exact: true });
       queryClient.setQueryData(healthQueryKey, health);
       await queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true });
       await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, exact: true });
       if (attempt.current === current) {
         attempt.current = undefined;
-        setState('idle');
+        setState(replaced ? 'idle' : 'incomplete');
       }
     } catch {
       if (attempt.current === current) setState('offline');
@@ -92,6 +92,6 @@ export function useRestartLocalService(pid: number | undefined) {
   return {
     state, restart, checkConnection, checking,
     busy: watching || state === 'requesting',
-    dismissFailure: () => setState('idle'),
+    dismissNotice: () => setState('idle'),
   };
 }

@@ -29,37 +29,60 @@
         "width": 1440,
         "height": 900
       },
+      "maxScroll": 260,
       "horizontalOverflow": 0,
       "samples": [
         {
           "pageY": 0,
           "navigationTop": 140,
           "categoryTop": 140,
+          "navigationWithinWorkspace": true,
           "topbarTop": 0,
           "navigationInternalScroll": 0,
+          "navigationLeft": 160,
           "navigationWidth": 208,
+          "contentLeft": 408,
           "contentWidth": 872,
-          "columnGap": "40px"
+          "columnGap": 40
         },
         {
           "pageY": 100,
           "navigationTop": 40,
           "categoryTop": 40,
+          "navigationWithinWorkspace": true,
           "topbarTop": -100,
           "navigationInternalScroll": 0,
+          "navigationLeft": 160,
           "navigationWidth": 208,
+          "contentLeft": 408,
           "contentWidth": 872,
-          "columnGap": "40px"
+          "columnGap": 40
         },
         {
           "pageY": 200,
           "navigationTop": 16,
           "categoryTop": -60,
+          "navigationWithinWorkspace": true,
           "topbarTop": -200,
           "navigationInternalScroll": 0,
+          "navigationLeft": 160,
           "navigationWidth": 208,
+          "contentLeft": 408,
           "contentWidth": 872,
-          "columnGap": "40px"
+          "columnGap": 40
+        },
+        {
+          "pageY": 260,
+          "navigationTop": 16,
+          "categoryTop": -120,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -260,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 160,
+          "navigationWidth": 208,
+          "contentLeft": 408,
+          "contentWidth": 872,
+          "columnGap": 40
         }
       ],
       "bottom": "数据"
@@ -69,37 +92,73 @@
         "width": 1366,
         "height": 768
       },
+      "maxScroll": 392,
       "horizontalOverflow": 0,
       "samples": [
         {
           "pageY": 0,
           "navigationTop": 140,
           "categoryTop": 140,
+          "navigationWithinWorkspace": true,
           "topbarTop": 0,
           "navigationInternalScroll": 0,
+          "navigationLeft": 123,
           "navigationWidth": 208,
+          "contentLeft": 371,
           "contentWidth": 872,
-          "columnGap": "40px"
+          "columnGap": 40
         },
         {
           "pageY": 100,
           "navigationTop": 40,
           "categoryTop": 40,
+          "navigationWithinWorkspace": true,
           "topbarTop": -100,
           "navigationInternalScroll": 0,
+          "navigationLeft": 123,
           "navigationWidth": 208,
+          "contentLeft": 371,
           "contentWidth": 872,
-          "columnGap": "40px"
+          "columnGap": 40
         },
         {
           "pageY": 200,
           "navigationTop": 16,
           "categoryTop": -60,
+          "navigationWithinWorkspace": true,
           "topbarTop": -200,
           "navigationInternalScroll": 0,
+          "navigationLeft": 123,
           "navigationWidth": 208,
+          "contentLeft": 371,
           "contentWidth": 872,
-          "columnGap": "40px"
+          "columnGap": 40
+        },
+        {
+          "pageY": 300,
+          "navigationTop": 16,
+          "categoryTop": -160,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -300,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
+        },
+        {
+          "pageY": 392,
+          "navigationTop": 16,
+          "categoryTop": -252,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -392,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
         }
       ],
       "bottom": "数据"

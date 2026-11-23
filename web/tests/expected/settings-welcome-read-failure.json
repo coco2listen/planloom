@@ -1,0 +1,18 @@
+{
+  "visible": [
+    "业务日期",
+    "AI 集成",
+    "本地服务",
+    "数据"
+  ],
+  "actions": {
+    "mainNavigation": 0,
+    "launchMode": 0,
+    "relocate": 0
+  },
+  "failure": "- alert:\n  - paragraph: 无法读取首次引导状态。\n  - button \"重新读取\"",
+  "recovered": {
+    "warning": 0,
+    "route": "/settings"
+  }
+}

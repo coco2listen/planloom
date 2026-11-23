@@ -84,9 +84,9 @@
       }
     ]
   ],
-  "failure": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n      - text: · 执行失败。\n  - button \"关闭\"\n  - button \"重试\"",
-  "persistentFailure": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n      - text: · 执行失败。\n  - button \"关闭\"\n  - button \"重试\"",
-  "failureAfterEdit": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n      - text: · 执行失败。\n  - button \"关闭\"",
+  "failure": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n  - button \"关闭\"\n  - button \"重试\"",
+  "persistentFailure": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n  - button \"关闭\"\n  - button \"重试\"",
+  "failureAfterEdit": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n  - button \"关闭\"",
   "unknown": "- alertdialog \"Claude Code 状态无法确认\":\n  - heading \"Claude Code 状态无法确认\" [level=2]\n  - button \"关闭\"\n  - button \"重新检查\"",
   "details": "- group:\n  - text: 收起\n  - term: 最近检查\n  - definition:\n    - time: 11月19日 12:00\n  - term: MCP\n  - definition:\n    - text: 无法确认 · 项目级配置\n    - paragraph: 无法识别安装状态检查的结果。\n  - term: Skill\n  - definition: 已安装 2 / 2 个\n  - term: 程序路径\n  - definition:\n    - text: ~/clients with spaces/claude\n    - button \"复制程序路径\": 复制\n  - term: Skill 目录\n  - definition:\n    - text: ~/项目 & 对话/.claude/skills/\n    - button \"复制Skill 目录\": 复制",
   "projectConfigPreserved": true,

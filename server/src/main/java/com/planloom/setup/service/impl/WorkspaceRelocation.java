@@ -196,8 +196,6 @@ class WorkspaceRelocation {
             verifyMoveDatabase(current, request.sourceDatabaseVersion());
             database.backup(current, candidate);
             verifyMoveDatabase(current, request.sourceDatabaseVersion());
-            // 历史 HTML 文件保留在源目录，兼容既有搬迁操作在新位置提供的副本。
-            WorkspaceFiles.copySnapshots(source.resolve("snapshot"), staging.resolve("snapshot"));
             if (database.inspect(candidate) == SchemaCompatibility.UPGRADE_REQUIRED) {
                 database.upgrade(candidate);
             }

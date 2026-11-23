@@ -19,7 +19,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,7 +91,7 @@ public class SettingsController {
             + "Available when the planning space is unavailable. Success confirms that the restart is prepared; "
             + "use the health check to observe the new process. If the connection closes before a response is "
             + "received, check health before retrying.")
-    @PostMapping(path = RestartResponse.PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(RestartResponse.PATH)
     public Result<Void> restartLocalService() {
 
         request.setAttribute(RestartResponse.ACTION, runtime.prepareRestart());

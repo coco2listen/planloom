@@ -95,24 +95,6 @@ final class WorkspaceFiles {
         return left.startsWith(right) || right.startsWith(left);
     }
 
-    static void copySnapshots(Path source, Path destination) throws IOException {
-        if (Files.notExists(source, LinkOption.NOFOLLOW_LINKS)) {
-            return;
-        }
-        try (Stream<Path> files = Files.walk(source)) {
-            for (Path file : files.toList()) {
-                Path target = destination.resolve(source.relativize(file));
-                if (Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS)) {
-                    createDirectories(target);
-                } else if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                    Files.copy(file, target, LinkOption.NOFOLLOW_LINKS);
-                } else {
-                    throw new IOException("快照目录含无法安全复制的文件");
-                }
-            }
-        }
-    }
-
     static void deleteTree(Path directory) throws IOException {
         if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
             return;

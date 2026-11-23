@@ -291,7 +291,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
       ? clientNames[dialog.items[0].client] + ' 的 ' + kindLabel[dialog.items[0].kind] + ' 写入失败'
       : 'AI 集成安装失败'} objects={dialog.items.map(item => <li key={item.client + item.kind}>
         {clientNames[item.client]} · {kindLabel[item.kind]}<br />
-        <code>{failurePath(item)}</code>{item.failure && <span> · {item.failure.detail ?? failureLabels[item.failure.code]}</span>}
+        <code>{failurePath(item)}</code>
       </li>)} onClose={() => setDialog(undefined)} action={canInstall && dialog.directory === directory ? '重试' : undefined}
       confirm={() => void submit(dialog.items.map(({ client, kind }) => ({ client, kind })))} />}
     {dialog?.type === 'check' && <DesignAlert kind={dialog.error ? 'error' : 'warning'} title={dialog.title}

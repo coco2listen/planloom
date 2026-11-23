@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
@@ -34,13 +34,7 @@ export function MainLayout() {
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
   const inSchedule = pathname === '/schedule';
-  // PID 变化后会重新读取引导状态，期间保留已打开的设置页和重启读回过程。
-  const [settingsOpened, setSettingsOpened] = useState(false);
   const admitted = Boolean(welcome.data?.completedAt);
-  useEffect(() => {
-    if (!inSettings) setSettingsOpened(false);
-    else if (service && (!ready || welcome.data)) setSettingsOpened(true);
-  }, [inSettings, service, ready, welcome.data]);
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
@@ -101,7 +95,7 @@ export function MainLayout() {
   if (!service && (!inSchedule || health.isPending)) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
-  if (ready && !welcome.data && !inSchedule && !(inSettings && settingsOpened)) return <main className="page-frame">
+  if (ready && !welcome.data && !inSchedule && !inSettings) return <main className="page-frame">
     {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
   </main>;
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;

@@ -20,3 +20,7 @@
 - 隔离的真实 macOS HTTP 快照通过。受管进程 `UP → UP`，非受管进程 `DEGRADED → UP`，两者在同地址返回新 PID。非受管旧进程退出码为 0，新的规划空间在重启时生效，旧用户文件保留。缺 CSRF、合法 MCP 令牌与交接准备失败均返回预期的 `Problem`，明确拒绝后原进程继续运行。
 - 复核打包版非受管重启。将临时 JAR 换成目录或损坏文件、移除启动参数文件，均返回 HTTP 500 `SERVICE_RESTART_FAILED`，旧 PID 继续响应。恢复参数文件后，启动器遵循 `--disable-@files`，使用字面路径 `@app.jar`，服务在原地址以新 PID 恢复。
 - `mvn verify` 通过（67 项测试），OpenAPI 通过 Redocly 和契约检查。设计与接口覆盖见 [接口对账](../../planloom-clarify/assets/api-coverage/settings-restart-local-service.md)，浏览器流程归工单 04 验证。
+
+## 最终评审复核
+
+重启 Controller 的映射沿用专用 HTTP 方法注解，通过 API 的统一媒体类型配置注册。实际 HTTP 快照确认受管和非受管进程在原地址返回新 PID，成功为 `application/json`，准备失败为 `application/problem+json`。交接进程的就绪检查与启动配置的持锁检查保持各自的异常和子进程清理方式。

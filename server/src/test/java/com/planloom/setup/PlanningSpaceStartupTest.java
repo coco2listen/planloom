@@ -9,6 +9,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -261,6 +262,7 @@ class PlanningSpaceStartupTest {
             execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
             Files.createDirectory(old.resolve("snapshot"));
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
+            Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
             Files.writeString(old.resolve("old-marker"), "用户文件");
             observed.add(running.schedule("MOVE", target, true, null));
             observed.add("重启前: " + Files.exists(old) + " " + workspaceListing(target));
@@ -269,7 +271,9 @@ class PlanningSpaceStartupTest {
             observed.add("重启后: " + restarted.status() + " " + workspaceListing(old));
             observed.add("旧文件: " + Files.readString(old.resolve("old-marker")) + " "
                 + Files.readString(old.resolve("snapshot/custom.html")));
-            observed.add("新空间中的历史文件: " + Files.readString(target.resolve("snapshot/custom.html")));
+            observed.add("旧链接保留: "
+                + Files.readSymbolicLink(old.resolve("snapshot/symlink")).equals(home.resolve("config.json")));
+            observed.add("新空间包含历史文件目录: " + Files.exists(target.resolve("snapshot")));
             observed.add("引导状态: " + query(target.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
             observed.add("新库: " + query(target.resolve(DATABASE), "PRAGMA integrity_check"));
         }
@@ -278,7 +282,8 @@ class PlanningSpaceStartupTest {
             重启前: true []
             重启后: 200 UP [old-marker, snapshot]
             旧文件: 用户文件 以前的快照
-            新空间中的历史文件: 以前的快照
+            旧链接保留: true
+            新空间包含历史文件目录: false
             引导状态: 42
             新库: ok
             """.strip());
@@ -324,7 +329,7 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
-    void rejectsNonemptyDestinationAndRollsBackCopyFailure() throws Exception {
+    void rejectsNonemptyDestinationAndRetainsWorkspaceWhenSourceDatabaseIsReplaced() throws Exception {
         Path home = home();
         Path old = root.toRealPath().resolve("rollback-source");
         Path target = Files.createDirectory(root.toRealPath().resolve("rollback-destination"));
@@ -335,24 +340,25 @@ class PlanningSpaceStartupTest {
             observed.add(running.schedule("MOVE", target, false, null) + " " + Files.readString(added));
             Files.delete(added);
             observed.add(running.schedule("MOVE", target, false, null));
-            Files.createDirectory(old.resolve("snapshot"));
-            Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
+            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
         }
+        Path replacement = Files.copy(old.resolve(DATABASE), old.resolve("replacement.db"));
+        Files.move(replacement, old.resolve(DATABASE), StandardCopyOption.REPLACE_EXISTING);
         try (Session restarted = start(home, port)) {
             JsonNode state = restarted.data(restarted.request(get(SPACE)));
             observed.add(restarted.status() + " " + Path.of(state.path("directory").asString()).getFileName());
             observed.add(state.path("relocationFailure").asString() + " " + workspaceListing(target));
             observed.add("失败目标: " + Path.of(state.path("relocationFailureTargetPath").asString()).getFileName()
                 + " 待处理: " + state.path("pendingRelocation").getNodeType());
-            observed.add("旧文件保留: " + Files.isSymbolicLink(old.resolve("snapshot/symlink")));
+            observed.add("旧库引导状态: " + query(old.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
         }
         assertThat(String.join("\n", observed)).isEqualTo("""
             422 PLANNING_SPACE_LOCATION_INVALID 其他文件
             200 MOVE rollback-destination false
             200 UP rollback-source
-            快照目录含无法安全复制的文件 []
+            当前规划空间数据库已更换 []
             失败目标: rollback-destination 待处理: MISSING
-            旧文件保留: true
+            旧库引导状态: 42
             """.strip());
     }
 

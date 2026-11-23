@@ -182,7 +182,6 @@ test('引导降级时仍可在新位置恢复，替换进程期间设置页保�
   const replacement = await service.health();
   const welcome = visitRead(page, '/api/welcome');
   replacing = false;
-  await retry.click();
   await welcome;
   await retry.waitFor({ state: 'hidden' });
   await page.getByText('~/replacement', { exact: true }).waitFor();

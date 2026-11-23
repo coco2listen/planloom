@@ -1,0 +1,42 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "region": {
+      "left": 152,
+      "right": 1288,
+      "top": 75,
+      "bottom": 380
+    },
+    "toleratedPixels": 9700,
+    "shiftPixels": 4,
+    "pixels": 9639,
+    "totalPixels": 346480,
+    "withinTolerance": true,
+    "shiftedPixels": 10155,
+    "deliberateShiftRejected": true,
+    "overflow": 0
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "region": {
+      "left": 115,
+      "right": 1251,
+      "top": 75,
+      "bottom": 380
+    },
+    "toleratedPixels": 9700,
+    "shiftPixels": 4,
+    "pixels": 9639,
+    "totalPixels": 346480,
+    "withinTolerance": true,
+    "shiftedPixels": 10155,
+    "deliberateShiftRejected": true,
+    "overflow": 0
+  }
+]
