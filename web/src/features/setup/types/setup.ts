@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 export interface LocalPath {
   path: string;
   displayPath: string;
@@ -38,26 +36,20 @@ export interface WelcomeProgressVO {
 }
 
 export const welcomeDestinations = {
-  'business-day': {
-    id: 'business-day',
-    title: '业务日期',
-    destination: { to: '/settings', search: { category: 'business-day' } },
+  settings: {
+    id: 'settings',
+    title: '设置',
+    destination: { to: '/settings', search: {} },
   },
   schedule: {
     id: 'schedule',
     title: '作息',
     destination: { to: '/schedule', search: {} },
   },
-  ai: {
-    id: 'ai',
-    title: 'AI 集成',
-    destination: { to: '/settings', search: { category: 'ai' } },
-  },
 } as const;
 
-export type WelcomeTask = (typeof welcomeDestinations)[keyof typeof welcomeDestinations] & {
+export type WelcomeTask = Omit<(typeof welcomeDestinations)[keyof typeof welcomeDestinations], 'title'> & {
+  title: string;
   value?: string;
-  // 有摘要时，行尾以摘要链接替代默认操作按钮
-  summary?: ReactNode;
-  state: 'done' | 'todo' | 'optional' | 'error';
+  state: 'done' | 'todo';
 };

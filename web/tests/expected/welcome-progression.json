@@ -1,50 +1,79 @@
 {
-  "entry": "/welcome",
-  "navDuringWelcome": 0,
-  "initial": {
-    "aria": "- main:\n  - img \"Planloom\"\n  - heading \"欢迎使用 Planloom\" [level=1]\n  - region \"作息\":\n    - heading \"作息\" [level=2]\n    - link \"去设置\":\n      - /url: /schedule\n    - img \"空白的 24 小时时间轴\"\n  - list \"引导任务\":\n    - listitem:\n      - group \"业务日期\":\n        - heading \"业务日期\" [level=2]\n        - link \"业务日期：Asia/Shanghai，00:00 换日\":\n          - /url: /settings?category=business-day\n          - text: Shanghai · 00:00 换日\n    - listitem:\n      - group \"AI 集成\":\n        - heading \"AI 集成\" [level=2]\n        - paragraph: Codex 的 MCP 状态无法确认\n        - link \"去处理\":\n          - /url: /settings?category=ai",
+  "welcome": {
+    "path": "/welcome",
+    "focus": "- region \"设置 3/4\":\n  - heading \"设置 3/4\" [level=2]\n  - link \"去设置\":\n    - /url: /settings\n  - paragraph: AI 集成未安装",
+    "nav": 0,
     "overflow": 0
   },
-  "taskDescriptions": [
-    "已完成",
-    "异常，可选"
-  ],
-  "schedule": {
-    "path": "/schedule",
-    "bar": 0,
-    "breadcrumb": "- navigation \"首次引导 › 作息\":\n  - link \"首次引导\":\n    - /url: /welcome\n  - text: 作息",
-    "nav": 1,
+  "settings": {
+    "path": "/settings",
+    "breadcrumb": "- navigation \"首次引导 › 设置 3/4\":\n  - link \"首次引导\":\n    - /url: /welcome\n  - text: 设置 3/4",
+    "categories": "- navigation \"设置分类\":\n  - link \"业务日期 通过\":\n    - /url: \"#settings-business-day\"\n    - text: 业务日期\n    - img \"通过\"\n  - link \"AI 集成 未安装\":\n    - /url: \"#settings-ai\"\n  - link \"本地服务 通过\":\n    - /url: \"#settings-local-service\"\n    - text: 本地服务\n    - img \"通过\"\n  - link \"数据 通过\":\n    - /url: \"#settings-data\"\n    - text: 数据\n    - img \"通过\"",
+    "nav": 0,
+    "relocation": 0,
+    "launchMode": 0,
     "overflow": 0
   },
-  "afterSave": "- navigation \"首次引导 › 作息\":\n  - link \"首次引导\":\n    - /url: /welcome\n  - text: 作息",
-  "readsOnReturn": {
-    "/api/schedule": 200,
-    "/api/settings/business-day": 200,
-    "/api/integrations": 200
+  "incomplete": {
+    "install": 200,
+    "settings": "- navigation \"设置分类\":\n  - link \"业务日期 通过\":\n    - /url: \"#settings-business-day\"\n    - text: 业务日期\n    - img \"通过\"\n  - link \"AI 集成 部分安装\":\n    - /url: \"#settings-ai\"\n  - link \"本地服务 通过\":\n    - /url: \"#settings-local-service\"\n    - text: 本地服务\n    - img \"通过\"\n  - link \"数据 通过\":\n    - /url: \"#settings-data\"\n    - text: 数据\n    - img \"通过\"",
+    "completion": [
+      "WELCOME_STEP_INVALID",
+      0
+    ]
+  },
+  "needsTrust": {
+    "states": [
+      [
+        "CODEX",
+        "WRITTEN_UNTRUSTED",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "NOT_INSTALLED",
+        "NOT_INSTALLED"
+      ]
+    ],
+    "completion": 0
   },
   "ready": {
-    "aria": "- main:\n  - img \"Planloom\"\n  - heading \"欢迎使用 Planloom\" [level=1]\n  - region \"开始规划\":\n    - button \"开始规划\"\n  - list \"引导任务\":\n    - listitem:\n      - group \"业务日期\":\n        - heading \"业务日期\" [level=2]\n        - link \"业务日期：Asia/Shanghai，00:00 换日\":\n          - /url: /settings?category=business-day\n          - text: Shanghai · 00:00 换日\n    - listitem:\n      - group \"作息\":\n        - heading \"作息\" [level=2]\n        - paragraph: 0 个时段\n        - link \"修改\":\n          - /url: /schedule\n    - listitem:\n      - group \"AI 集成\":\n        - heading \"AI 集成\" [level=2]\n        - paragraph: Codex 的 MCP 状态无法确认\n        - link \"去处理\":\n          - /url: /settings?category=ai",
+    "path": "/settings",
+    "progress": [
+      200,
+      {
+        "aiSkipped": null,
+        "completedAt": null
+      }
+    ],
+    "categories": "- navigation \"设置分类\":\n  - link \"业务日期 通过\":\n    - /url: \"#settings-business-day\"\n    - text: 业务日期\n    - img \"通过\"\n  - link \"AI 集成 通过\":\n    - /url: \"#settings-ai\"\n    - text: AI 集成\n    - img \"通过\"\n  - link \"本地服务 通过\":\n    - /url: \"#settings-local-service\"\n    - text: 本地服务\n    - img \"通过\"\n  - link \"数据 通过\":\n    - /url: \"#settings-data\"\n    - text: 数据\n    - img \"通过\"",
     "overflow": 0
   },
-  "duration": "0.2s",
-  "reducedDuration": "0s",
-  "destination": "/goals",
-  "completed": [
-    200,
-    {
-      "aiSkipped": true,
-      "completedAt": "2026-11-19T04:00:00Z"
-    }
-  ],
-  "reopened": "/goals",
-  "normalSchedule": {
+  "next": {
+    "path": "/welcome",
+    "focus": "- region \"作息\":\n  - heading \"作息\" [level=2]\n  - link \"去设置\":\n    - /url: /schedule\n  - img \"空白的 24 小时时间轴\""
+  },
+  "schedulePage": {
     "path": "/schedule",
-    "breadcrumb": 0,
+    "nav": 0,
+    "overflow": 0
+  },
+  "completed": {
+    "path": "/goals",
+    "progress": [
+      200,
+      {
+        "aiSkipped": false,
+        "completedAt": "2026-11-19T04:00:00Z"
+      }
+    ],
     "nav": 1
   },
-  "normalSettings": {
-    "path": "/settings?category=ai",
-    "bar": 0,
-    "nav": 1
-  }
+  "retry": [
+    200,
+    {
+      "aiSkipped": false,
+      "completedAt": "2026-11-19T04:00:00Z"
+    }
+  ]
 }

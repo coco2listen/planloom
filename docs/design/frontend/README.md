@@ -4,7 +4,7 @@
 
 [首次引导设计](features/welcome.figcraft)包含 A3 定稿、本地组件（含 `Onboarding/TaskRow` 和 `Onboarding/FocusSlot`）、`Welcome palette` 与行为说明。路由为 `/welcome`，代码模块为 `setup`。
 
-必做任务按「设置 → 作息」排列，分别进入 `/settings` 和 `/schedule`。引导未完成时，两页都通过标题旁的面包屑胶囊返回 `/welcome`。设置页的引导进度和数据库降级恢复入口见 Settings 的 P2、K1 与 D6。
+必做任务按「设置 → 作息」排列，分别进入 `/settings` 和 `/schedule`。设置页的标题胶囊显示四项进度，齐备后点击完成按钮，依据作息基础模板是否已保存进入 `/goals` 或返回 `/welcome`。作息页通过标题胶囊返回 `/welcome`。设置页的引导进度和数据库降级恢复入口见 Settings 的 P2、K1 与 D6。
 
 优化上述页面或功能时，必须复核引导页的状态推导、任务行内值、焦点卡内容和各页的返回入口。
 

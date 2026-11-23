@@ -1,10 +1,10 @@
-import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import type { IntegrationInstallResultVO, IntegrationStatusVO } from '../src/features/integration/types/integration'
 import { prepareWorkspace, test } from './isolated-server'
+import { stageInstallerFiles } from './integration-fixture'
 
 test('无需完成首次引导即可读取未知的 AI 集成状态，且安装器不可用与渠道拒绝使用正式错误', async ({ request, service }) => {
   const origin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
@@ -34,8 +34,6 @@ test('无需完成首次引导即可读取未知的 AI 集成状态，且安装�
   expect(JSON.stringify(sample, null, 2) + '\n').toMatchSnapshot('integration-http-unavailable.json')
 })
 
-const installerEntry = process.env.PLANLOOM_TEST_INSTALLER
-  ?? fileURLToPath(new URL('../../local/dist/planloom-integrations.js', import.meta.url))
 const isolatedSecret = 'isolated-client-secret'
 const getStatus = (request: APIRequestContext, url: string, directory?: string) => request.get(url + '/api/integrations', {
   params: directory === undefined ? {} : { directory },
@@ -53,16 +51,8 @@ async function stageInstaller(service: IntegrationFixture) {
   const mode = resolve(clientDirectory, 'mode')
   const entered = resolve(clientDirectory, 'entered')
   const release = resolve(clientDirectory, 'release')
-  const dist = resolve(service.home, 'local', 'dist')
-  const project = resolve(service.userHome, '项目 & 对话')
-  await mkdir(dist, { recursive: true })
+  const project = await stageInstallerFiles(service)
   await mkdir(clientDirectory)
-  await mkdir(project)
-  for (const name of ['planloom-integrations.js', 'planloom-mcp.js']) {
-    await symlink(name === 'planloom-integrations.js' ? installerEntry : resolve(dirname(installerEntry), name), resolve(dist, name))
-  }
-  await writeFile(resolve(service.home, 'local/package.json'), '{"type":"module"}')
-  await cp(new URL('../../skills', import.meta.url), resolve(service.home, 'skills'), { recursive: true })
   await writeFile(mode, 'unconfirmed')
   await writeFile(claude, `#!/usr/bin/env node
 const fs = require('node:fs');

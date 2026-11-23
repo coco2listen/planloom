@@ -4,6 +4,7 @@ import type { DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO } from '../
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
+import { codexInstall, stageCodex } from './integration-fixture'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
   const payload = await response.json()
@@ -60,7 +61,10 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await write('PUT', '/api/schedule/template', { baseSlots: [
     { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] })
-  await write('POST', '/api/welcome/complete', { aiSkipped: true })
+  const codex = await stageCodex(service)
+  await codex.trust()
+  await write('POST', '/api/integrations/install', codexInstall(codex.project))
+  await write('POST', '/api/welcome/complete', { aiSkipped: false })
   const space = await service.readWorkspace()
   await page.goto(service.url + '/schedule')
   await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()

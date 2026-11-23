@@ -26,7 +26,7 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
 });
 const timeLabel = (date: string | null) => date ? timeFormat.format(new Date(date)) : '—';
 
-export function RuntimePanel({ connected }: { connected: boolean }) {
+export function RuntimePanel({ connected, onboarding }: { connected: boolean; onboarding: boolean }) {
   const read = useGetRuntimeStatus(true);
   const [changing, setChanging] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -85,47 +85,49 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
           </summary>
           {openDetails && <RuntimeDetails data={data} />}
         </details>
-        <dl className="details-list runtime-summary">
-          <div><dt>启动方式</dt><dd className="row between">
-            <span>{verifying ? '结果待核实' : modeNames[data.launchMode]}</span>
-            {data.launchMode !== 'UNRECOGNIZED' && <button className="button-secondary" aria-expanded={changing}
-              disabled={disabled} onClick={() => setChanging(!changing)}>{changing ? '收起选项' : '更改启动方式'}</button>}
-          </dd></div>
-        </dl>
-        {changing && <fieldset className="runtime-choices" disabled={disabled}>
-          <legend className="sr-only">启动方式选项</legend>
-          {choices.map(({ mode, title, description }) => <label key={mode}>
-            <input type="radio" name="launch-mode" checked={mode === data.launchMode} onChange={() => switchTo(mode)} />
-            <span>{title}<small>{description}</small></span>
-          </label>)}
-          <p>切换只影响以后的登录，当前服务继续运行。</p>
-        </fieldset>}
-        {!verifying && data.launchMode === 'UNRECOGNIZED' && <div className="stack runtime-recovery">
-          <div className="settings-problem"><TriangleAlert size={16} aria-hidden="true" />
-            启动配置无法解析，或与 launchd 状态不符。恢复前会重新读取实际状态。
-          </div>
-          <div className="row">{choices.map(({ mode, title }) => <button key={mode} className="button-secondary"
-            disabled={disabled} onClick={() => setConfirmation(mode)}>恢复为{title}</button>)}</div>
-        </div>}
-        {verifying && <div className="settings-problem" role="status">
-          <TriangleAlert size={16} aria-hidden="true" />切换请求结束后无法确认启动方式，请先刷新状态。
-        </div>}
-        {!verifying && write.error && <div className="settings-read-failure" role="alert">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <div className="stack">
-            <strong>{problem ? '启动方式切换失败' : '已重新读取启动方式'}</strong>
-            {failure && <span>{failure.path?.displayPath} {reasons[failure.reason]}</span>}
-            {problem && !failure && <span>{problem.detail}</span>}
-            {failure && <div className="row">
-              <CopyLogDirectory status={copyStatus} report={setCopyStatus} />
-              {write.variables && data.launchMode !== 'UNRECOGNIZED' && <button className="settings-retry"
-                disabled={disabled} onClick={() => switchTo(write.variables.mode)}>重试</button>}
-            </div>}
-          </div>
-        </div>}
+        {!onboarding && <>
+          <dl className="details-list runtime-summary">
+            <div><dt>启动方式</dt><dd className="row between">
+              <span>{verifying ? '结果待核实' : modeNames[data.launchMode]}</span>
+              {data.launchMode !== 'UNRECOGNIZED' && <button className="button-secondary" aria-expanded={changing}
+                disabled={disabled} onClick={() => setChanging(!changing)}>{changing ? '收起选项' : '更改启动方式'}</button>}
+            </dd></div>
+          </dl>
+          {changing && <fieldset className="runtime-choices" disabled={disabled}>
+            <legend className="sr-only">启动方式选项</legend>
+            {choices.map(({ mode, title, description }) => <label key={mode}>
+              <input type="radio" name="launch-mode" checked={mode === data.launchMode} onChange={() => switchTo(mode)} />
+              <span>{title}<small>{description}</small></span>
+            </label>)}
+            <p>切换只影响以后的登录，当前服务继续运行。</p>
+          </fieldset>}
+          {!verifying && data.launchMode === 'UNRECOGNIZED' && <div className="stack runtime-recovery">
+            <div className="settings-problem"><TriangleAlert size={16} aria-hidden="true" />
+              启动配置无法解析，或与 launchd 状态不符。恢复前会重新读取实际状态。
+            </div>
+            <div className="row">{choices.map(({ mode, title }) => <button key={mode} className="button-secondary"
+              disabled={disabled} onClick={() => setConfirmation(mode)}>恢复为{title}</button>)}</div>
+          </div>}
+          {verifying && <div className="settings-problem" role="status">
+            <TriangleAlert size={16} aria-hidden="true" />切换请求结束后无法确认启动方式，请先刷新状态。
+          </div>}
+          {!verifying && write.error && <div className="settings-read-failure" role="alert">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <div className="stack">
+              <strong>{problem ? '启动方式切换失败' : '已重新读取启动方式'}</strong>
+              {failure && <span>{failure.path?.displayPath} {reasons[failure.reason]}</span>}
+              {problem && !failure && <span>{problem.detail}</span>}
+              {failure && <div className="row">
+                <CopyLogDirectory status={copyStatus} report={setCopyStatus} />
+                {write.variables && data.launchMode !== 'UNRECOGNIZED' && <button className="settings-retry"
+                  disabled={disabled} onClick={() => switchTo(write.variables.mode)}>重试</button>}
+              </div>}
+            </div>
+          </div>}
+        </>}
       </>}
     </section>
-    {confirmation && <Dialog title={`恢复为${modeNames[confirmation]}？`} close={() => setConfirmation(undefined)}>
+    {!onboarding && confirmation && <Dialog title={`恢复为${modeNames[confirmation]}？`} close={() => setConfirmation(undefined)}>
       <div className="runtime-confirm"><small>启动方式</small><p>{modeNames[confirmation]}</p></div>
       <p className="muted">确认后按所选方式重写系统启动配置。当前服务继续运行。</p>
       <div className="row justify-end">

@@ -47,7 +47,7 @@ export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO,
 }
 
 export function useGetBusinessDaySettings<TData = ApiResponse<BusinessDaySettingsVO>>(
-  options?: Pick<UseQueryOptions<ApiResponse<BusinessDaySettingsVO>, Error, TData>, 'select' | 'staleTime' | 'refetchInterval' | 'refetchOnMount'>,
+  options?: Pick<UseQueryOptions<ApiResponse<BusinessDaySettingsVO>, Error, TData>, 'select' | 'staleTime' | 'refetchInterval' | 'refetchOnMount' | 'enabled'>,
 ) {
   return useQuery({
     queryKey: businessDaySettingsQueryKey,

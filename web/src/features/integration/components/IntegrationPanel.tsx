@@ -1,12 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleX, Info, TriangleAlert } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Input } from '../../../components/ui/input';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import { useOnServiceRecovery } from '../../settings/api/health';
 import type { LocalPath } from '../../setup/types/setup';
-import { useMarkWelcomeDestinationSaved } from '../../setup/components/WelcomeDestinationLayout';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
 import { installIntegrations, integrationDirectoryQueryKey, integrationQueryKey, isPlanningIntegrationPartiallyInstalled, useGetIntegrationStatus } from '../api/integration';
 import { integrationClientNames as clientNames, partialIntegrationLabel } from '../types/integration';
@@ -54,10 +53,15 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const [checkedInput, setCheckedInput] = useState<string>();
   const read = useGetIntegrationStatus(checkedInput);
   const query = useQueryClient();
-  const markWelcomeDestinationSaved = useMarkWelcomeDestinationSaved();
   const [opened, setOpened] = useState<IntegrationClient[]>([]);
   const [results, setResults] = useState<IntegrationInstallItemVO[]>([]);
   const data = read.data?.data.data;
+  useEffect(() => {
+    if (checkedInput !== undefined && read.isSuccess && data?.directory &&
+      data.directory.path === data.recordedDirectory?.path) {
+      query.setQueryData(integrationQueryKey, read.data);
+    }
+  }, [checkedInput, data, query, read.data, read.isSuccess]);
   const directoryInput = draft ?? data?.recordedDirectory?.path ?? '';
   const checked = checkedInput ?? data?.recordedDirectory?.path;
   const directory = directoryInput === checked ? data?.directory?.path : undefined;
@@ -72,9 +76,6 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
       query.setQueryData(integrationQueryKey, next);
       query.setQueryData(integrationDirectoryQueryKey(checkedInput), next);
       setResults(installed.items);
-      if (installed.items.some(item => item.outcome === 'INSTALLED' || item.outcome === 'ALREADY_INSTALLED')) {
-        markWelcomeDestinationSaved();
-      }
       setOpened(current => [...new Set([
         ...current,
         ...installed.items.filter(item => ['CONFLICT', 'FAILED', 'UNCONFIRMED'].includes(item.outcome)).map(item => item.client),
@@ -92,7 +93,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
     if (!connected || busy || uncertain || !directoryInput) return;
     setResults([]);
     install.reset();
-    if (directoryInput === checkedInput) void read.refetch();
+    if (directoryInput === checkedInput) void refresh();
     else setCheckedInput(directoryInput);
   }
 

@@ -58,15 +58,17 @@ async function cachePlanningSpace(response: ApiResponse<PlanningSpaceVO>) {
   queryClient.setQueryData(planningSpaceQueryKey, response);
 }
 
-export function PlanningSpacePanel({ read, connected, degraded, restart }: {
+export function PlanningSpacePanel({ read, connected, degraded, onboarding, restart }: {
   read: ReturnType<typeof useGetPlanningSpace>;
   connected: boolean;
   degraded: boolean;
+  onboarding: boolean;
   restart: ReturnType<typeof useRestartLocalService>;
 }) {
   const data = read.data?.data.data;
   const [dialog, setDialog] = useState<'change' | 'restart'>();
   const [notice, setNotice] = useState<SpaceNotice>();
+  const canRelocate = !onboarding || degraded;
   const enabled = connected && !read.isError && !restart.busy;
   const notices = data ? spaceNotices(data, degraded) : [];
 
@@ -79,7 +81,7 @@ export function PlanningSpacePanel({ read, connected, degraded, restart }: {
   return <>
     <div className="row between settings-section-heading">
       <h2 className="section-title">数据</h2>
-      {data && <Button variant="outline" size="sm" disabled={!enabled} onClick={() => setDialog('change')}>
+      {canRelocate && data && <Button variant="outline" size="sm" disabled={!enabled} onClick={() => setDialog('change')}>
         {restart.busy && <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />}
         更换位置
       </Button>}
@@ -108,7 +110,7 @@ export function PlanningSpacePanel({ read, connected, degraded, restart }: {
         </DetailList>
       </>}
     </div>
-    {dialog === 'change' && data && <RelocationDialog data={data} enabled={enabled}
+    {canRelocate && dialog === 'change' && data && <RelocationDialog data={data} enabled={enabled}
       degraded={degraded || data.status !== 'AVAILABLE'}
       close={() => setDialog(undefined)} scheduled={() => setDialog('restart')} restart={startRestart} />}
     {dialog === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-restart-dialog" design showDesignClose={false}
@@ -120,7 +122,7 @@ export function PlanningSpacePanel({ read, connected, degraded, restart }: {
     </Dialog>}
     {notice && <DesignAlert kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
       objects={notice.path ? <li>{notice.path}</li> : undefined}
-      action={notice.changeLocation && enabled ? '更换位置' : undefined}
+      action={notice.changeLocation && canRelocate && enabled ? '更换位置' : undefined}
       confirm={() => { setNotice(undefined); setDialog('change'); }} />}
     {restart.state === 'failed' && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissFailure}
       action={enabled ? '重试' : undefined} confirm={startRestart} />}
