@@ -193,8 +193,6 @@ test('模板读回检测其他更新，并保留不同时间格的改动', async
   await page.goto(service.url + '/schedule');
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   const wednesday = page.getByRole('group', { name: '星期三' });
-  await wednesday.hover();
-  await wednesday.getByRole('button', { name: '周三单独设置' }).click();
   await wednesday.getByRole('button', { name: '星期三 10:00 – 11:00 未安排' }).click();
   await editor.getByRole('button', { name: '学习', exact: true }).click();
   await editor.getByRole('button', { name: '完成' }).click();

@@ -91,7 +91,7 @@ export function SchedulePage() {
       </header>
       <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
         suggestions={suggestions} disabled={disabled} highlighted={highlighted} removedOverrides={current.removed}
-        onChange={template.change} addOverride={weekday => template.change(setGridColumn(current.grid, weekday, current.grid.base))}
+        onChange={template.change} addOverride={template.addOverride}
         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
       {(shouldGuard || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
         <div className="schedule-save-info">
