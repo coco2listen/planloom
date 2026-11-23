@@ -20,6 +20,15 @@ const sections: ReadonlyArray<{ category: SettingsCategory; title: string }> = [
 
 const sectionId = (category: SettingsCategory) => `settings-${category}`;
 
+function anchorPosition(section: HTMLElement) {
+  return {
+    scrollY: window.scrollY,
+    sectionTop: Math.round(section.getBoundingClientRect().top + window.scrollY),
+    documentHeight: document.documentElement.scrollHeight,
+    viewportHeight: window.innerHeight,
+  };
+}
+
 export function SettingsPage() {
   const { category } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -32,14 +41,14 @@ export function SettingsPage() {
   const content = useRef<HTMLDivElement>(null);
   const wasDegraded = useRef(false);
   const requestedCategory = useRef<SettingsCategory | undefined>(undefined);
-  const anchor = useRef<{ category: SettingsCategory; scrollY: number } | undefined>(undefined);
+  const anchor = useRef<({ category: SettingsCategory } & ReturnType<typeof anchorPosition>) | undefined>(undefined);
 
   function jumpTo(next: SettingsCategory, focus = false) {
     const section = document.getElementById(sectionId(next));
     if (!section) return;
     if (focus) section.focus({ preventScroll: true });
     section.scrollIntoView({ block: 'start' });
-    anchor.current = { category: next, scrollY: window.scrollY };
+    anchor.current = { category: next, ...anchorPosition(section) };
     setActive(next);
   }
 
@@ -66,19 +75,27 @@ export function SettingsPage() {
     if (!main) return;
     function update() {
       const pinned = anchor.current;
-      if (pinned && pinned.scrollY === window.scrollY) return;
-      anchor.current = undefined;
+      if (pinned) {
+        const section = document.getElementById(sectionId(pinned.category));
+        if (section) {
+          const position = anchorPosition(section);
+          // 区块读回可能改变布局并让浏览器调整滚动位置，此时保留显式请求的锚点。
+          if (position.sectionTop !== pinned.sectionTop || position.documentHeight !== pinned.documentHeight ||
+            position.viewportHeight !== pinned.viewportHeight) {
+            jumpTo(pinned.category);
+            return;
+          }
+          if (position.scrollY === pinned.scrollY) return;
+        }
+        anchor.current = undefined;
+      }
       const atBottom = window.scrollY > 0 &&
         Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
       const current = sections.findLast(({ category }) =>
         (document.getElementById(sectionId(category))?.getBoundingClientRect().top ?? Infinity) <= 32);
       setActive(atBottom ? 'data' : current?.category ?? 'business-day');
     }
-    const resize = new ResizeObserver(() => {
-      const pinned = anchor.current;
-      if (pinned) jumpTo(pinned.category);
-      else update();
-    });
+    const resize = new ResizeObserver(update);
     for (const section of main.children) resize.observe(section);
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
