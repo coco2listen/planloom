@@ -66,9 +66,10 @@ export function DesignConnectionBanner({ state }: { state?: DesignBannerState })
   return <aside className="ui-connection-banner" data-kind={state.kind} role="status">
     {offline ? <Unplug size={16} aria-hidden="true" /> : <CircleCheck size={16} aria-hidden="true" />}
     {offline ? <>
-      <span>连接已断开，页面暂为只读。{readAt && <>上次读取 <time dateTime={readAt.toISOString()}>
+      <span>连接已断开，页面暂为只读。</span>
+      {readAt && <span>上次读取 <time dateTime={readAt.toISOString()}>
         {readAt.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}
-      </time></>}</span>
+      </time></span>}
       <button type="button" onClick={state.retry}>立即重试</button>
     </> : <span>连接已恢复，已重新读取。</span>}
   </aside>;

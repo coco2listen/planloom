@@ -108,6 +108,24 @@
 
 body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
 
+@media (max-width: 700px) {
+  .topbar[data-schedule] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand actions" "nav nav";
+    gap: var(--spacing-ui-1) var(--spacing-ui-2);
+    padding-inline: var(--spacing-ui-3);
+  }
+  .topbar[data-schedule] .brand-link { grid-area: brand; }
+  .topbar[data-schedule] .topbar-actions { grid-area: actions; }
+  .topbar[data-schedule] nav {
+    grid-area: nav;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: var(--radius-ui-xl);
+  }
+  .topbar[data-schedule] nav a { justify-content: center; white-space: nowrap; }
+}
+
 .ui-alert[data-slot="alert-dialog-content"] {
   width: min(400px, calc(100% - var(--spacing-ui-8)));
   max-width: none;
@@ -146,6 +164,11 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
   overflow: hidden;
   height: 3px;
   background: var(--color-ui-surface);
+}
+.schedule-page > .ui-top-progress {
+  position: absolute;
+  inset-block-start: auto;
+  margin-block-start: calc(-1 * var(--spacing-ui-4));
 }
 .ui-top-progress::after {
   content: "";

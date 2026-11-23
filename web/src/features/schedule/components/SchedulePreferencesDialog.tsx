@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { UiStatusPill } from '../../../components/common/DesignPills';
@@ -6,8 +6,9 @@ import { Button } from '../../../components/ui/button';
 import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import type { ApiResponse } from '../../../types/api';
 import { RepetitionFields, useRepetitionFields } from '../../repetition/components/RepetitionFields';
-import { updateScheduleSettings } from '../api/schedule';
+import { schedulePageQueryKey, updateScheduleSettings } from '../api/schedule';
 import type { SchedulePageVO, UpdateScheduleSettingsDTO } from '../types/schedule';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
 import './SchedulePreferencesDialog.css';
@@ -23,6 +24,7 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
 }) {
   const form = usePreferenceFields(settings);
   const repetition = useRepetitionFields(readLatest, repetitionSettings);
+  const queryClient = useQueryClient();
   const key = useIdempotencyKey();
   const recovery = useWriteReadBack(readLatest);
   const mutation = useMutation({
@@ -48,6 +50,14 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const settingsStatus = settingsSaved ? 'saved' : settingsConflict ? 'conflict' : settingsRetry ? 'uncertain' : undefined;
   const repetitionStatus = repetitionSaved ? 'saved' : repetition.conflict ? 'conflict' : repetition.retry ? 'uncertain' : undefined;
 
+  function cacheConfirmedPreferences(patch: Partial<Settings>) {
+    const queryKey = schedulePageQueryKey();
+    const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
+    queryClient.setQueryData<ApiResponse<SchedulePageVO>>(queryKey, cached => cached && ({
+      ...cached, data: { ...cached.data, data: { ...cached.data.data, ...patch } },
+    }), { updatedAt });
+  }
+
   async function submit() {
     if (blocked || inFlight.current || (!attemptedSettings && !attemptedRepetition)) return;
     inFlight.current = true;
@@ -64,11 +74,13 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
           ...Object.fromEntries(changed.map(field => [field, form.getValues(field)])),
         };
         const response = await mutation.mutateAsync(patch);
+        cacheConfirmedPreferences({ settings: response.data.data });
         form.reset(preferenceValues(response.data.data));
         setSettingsSaved(true);
       }
       if (attemptedRepetition) {
         const response = await repetition.mutation.mutateAsync(repetition.retry ?? repetition.payload());
+        cacheConfirmedPreferences({ repetitionSettings: response.data.data });
         repetition.reset(response.data.data);
         setRepetitionSaved(true);
       }

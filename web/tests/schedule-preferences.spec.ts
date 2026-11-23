@@ -24,26 +24,17 @@ test('时长与偏好显示组内校验，只保存修改过的组', async ({ pa
   const rejected = writes.length;
   await focus.fill('55');
   await round.fill('1');
+  await page.clock.install();
   await save.click();
   await dialog.waitFor({ state: 'hidden' });
-  expect({ validation, rejected, writes }).toMatchInlineSnapshot(`
-    {
-      "rejected": 0,
-      "validation": [
-        "请输入大于 0 的整数分钟。",
-        "第 1 轮请填写大于 0 的整数天数。",
-      ],
-      "writes": [
-        [
-          "/api/schedule/settings",
-          {
-            "baseVersion": 0,
-            "focusMinutes": 55,
-          },
-        ],
-      ],
-    }
-  `);
+  const saved = page.getByRole('status').filter({ hasText: '时长与偏好已保存' });
+  await saved.waitFor();
+  const visibleBeforeTimeout = await saved.isVisible();
+  await page.clock.fastForward(4001);
+  await saved.waitFor({ state: 'hidden', timeout: 2000 });
+  const successToast = { beforeTimeout: visibleBeforeTimeout, afterTimeout: await saved.isVisible() };
+  expect(JSON.stringify({ validation, rejected, writes, successToast }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preference-validation.json');
 });
 
 test('时长与偏好冲突后采用最新版本，保留自己改过的复习间隔', async ({ page, service }) => {
@@ -75,21 +66,8 @@ test('时长与偏好冲突后采用最新版本，保留自己改过的复习�
   await save.click();
   const payload = (await retry).postDataJSON();
   await dialog.waitFor({ state: 'hidden' });
-  expect({ conflict, kept, payload }).toMatchInlineSnapshot(`
-    {
-      "conflict": [
-        "复习默认间隔已在其他位置更新：第 1 轮当前为 4 天，本次修改为 2 天。",
-      ],
-      "kept": [
-        "2",
-        "5",
-      ],
-      "payload": {
-        "baseVersion": 1,
-        "round1Days": 2,
-      },
-    }
-  `);
+  expect(JSON.stringify({ conflict, kept, payload }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preference-repetition-conflict.json');
 });
 
 test('作息设置冲突要求先读回，并显示其他位置保存的时长', async ({ page, service }) => {
@@ -115,18 +93,8 @@ test('作息设置冲突要求先读回，并显示其他位置保存的时长',
   const conflict = { messages: await dialog.getByRole('alert').allTextContents(), saveDisabled: await save.isDisabled() };
   await read.click();
   await read.waitFor({ state: 'hidden' });
-  expect({ conflict, latest: await focus.inputValue(), saveDisabled: await save.isDisabled() }).toMatchInlineSnapshot(`
-    {
-      "conflict": {
-        "messages": [
-          "作息设置在其他位置有更新。读回最新设置后再保存。",
-        ],
-        "saveDisabled": true,
-      },
-      "latest": "58",
-      "saveDisabled": true,
-    }
-  `);
+  expect(JSON.stringify({ conflict, latest: await focus.inputValue(), saveDisabled: await save.isDisabled() }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preference-settings-conflict.json');
 });
 
 test('时长与偏好部分成功后，读回并使用同一请求只重试待核实的组', async ({ page, service }) => {
@@ -162,43 +130,10 @@ test('时长与偏好部分成功后，读回并使用同一请求只重试待�
   await read;
   await retry.click();
   await dialog.waitFor({ state: 'hidden' });
-  expect({
+  expect(JSON.stringify({
     partial,
     writes: writes.map(({ path, body }) => [path, body]),
     sameKey: Boolean(writes[1]?.key) && writes[1].key === writes[2]?.key,
-  }).toMatchInlineSnapshot(`
-    {
-      "partial": {
-        "disabledUntilRead": true,
-        "messages": [
-          "作息设置已保存；复习默认间隔结果待核实，读回后只重试这一组。",
-        ],
-        "saved": 1,
-      },
-      "sameKey": true,
-      "writes": [
-        [
-          "/api/schedule/settings",
-          {
-            "baseVersion": 0,
-            "focusMinutes": 55,
-          },
-        ],
-        [
-          "/api/repetition/settings",
-          {
-            "baseVersion": 0,
-            "round1Days": 2,
-          },
-        ],
-        [
-          "/api/repetition/settings",
-          {
-            "baseVersion": 0,
-            "round1Days": 2,
-          },
-        ],
-      ],
-    }
-  `);
+  }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preference-partial.json');
 });

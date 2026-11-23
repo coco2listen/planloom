@@ -1,0 +1,33 @@
+{
+  "partial": {
+    "messages": [
+      "作息设置已保存；复习默认间隔结果待核实，读回后只重试这一组。"
+    ],
+    "disabledUntilRead": true,
+    "saved": 1
+  },
+  "writes": [
+    [
+      "/api/schedule/settings",
+      {
+        "baseVersion": 0,
+        "focusMinutes": 55
+      }
+    ],
+    [
+      "/api/repetition/settings",
+      {
+        "baseVersion": 0,
+        "round1Days": 2
+      }
+    ],
+    [
+      "/api/repetition/settings",
+      {
+        "baseVersion": 0,
+        "round1Days": 2
+      }
+    ]
+  ],
+  "sameKey": true
+}
