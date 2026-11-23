@@ -1,6 +1,6 @@
 # 作息页只管模板：规格
 
-Status: ready-for-agent
+Status: resolved
 
 决策见 ADR 0017（作息页只管模板，单日调整移到日计划，保存一律从保存时刻生效），它部分取代 ADR 0016。接口以契约 1.3.0 为准，字段对照见接口覆盖记录 `schedule-template-only`。
 

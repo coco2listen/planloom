@@ -70,13 +70,14 @@ test('时长与偏好冲突后采用最新版本，保留自己改过的复习�
     .toMatchSnapshot('schedule-preference-repetition-conflict.json');
 });
 
-test('作息设置冲突要求先读回，并显示其他位置保存的时长', async ({ page, service }) => {
+test('作息设置冲突可以先保存复习间隔，读回显示其他位置保存的时长', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
   await page.goto(service.url + '/schedule');
   await page.getByRole('button', { name: '时长与偏好' }).click();
   const dialog = page.getByRole('dialog', { name: '时长与偏好' });
   const focus = dialog.getByRole('spinbutton', { name: '每段专注' });
   await focus.fill('62');
+  await dialog.getByRole('spinbutton', { name: '第 1 轮' }).fill('6');
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
   if (!csrf) throw new Error('缺少 Web CSRF Cookie');
   const url = service.url + '/api/schedule/settings';
@@ -90,7 +91,11 @@ test('作息设置冲突要求先读回，并显示其他位置保存的时长',
   await save.click();
   const read = dialog.getByRole('button', { name: '读回作息设置' });
   await read.waitFor();
-  const conflict = { messages: await dialog.getByRole('alert').allTextContents(), saveDisabled: await save.isDisabled() };
+  const saved = dialog.getByText('已保存', { exact: true });
+  await saved.waitFor();
+  const round = dialog.getByRole('spinbutton', { name: '第 1 轮' });
+  const conflict = { messages: await dialog.getByRole('alert').allTextContents(), saveDisabled: await save.isDisabled(),
+    saved: await saved.textContent(), savedRound: await round.inputValue(), savedRoundDisabled: await round.isDisabled() };
   await read.click();
   await read.waitFor({ state: 'hidden' });
   expect(JSON.stringify({ conflict, latest: await focus.inputValue(), saveDisabled: await save.isDisabled() }, null, 2) + '\n')

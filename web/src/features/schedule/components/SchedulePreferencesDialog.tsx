@@ -46,7 +46,9 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const busy = saving || readingConflict || recovery.reading || repetition.recovery.reading;
   const pendingRead = recovery.required || repetition.recovery.required;
   const blocked = suspended || busy || pendingRead || settingsConflict || !!repetition.conflict;
-  const partial = settingsSaved && !repetitionSaved && repetition.mutation.isError;
+  const repetitionFailed = settingsSaved && !repetitionSaved && repetition.mutation.isError;
+  const settingsFailed = repetitionSaved && !settingsSaved && mutation.isError;
+  const partial = repetitionFailed || settingsFailed;
   const settingsStatus = settingsSaved ? 'saved' : settingsConflict ? 'conflict' : settingsRetry ? 'uncertain' : undefined;
   const repetitionStatus = repetitionSaved ? 'saved' : repetition.conflict ? 'conflict' : repetition.retry ? 'uncertain' : undefined;
 
@@ -68,27 +70,33 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
         !attemptedRepetition || !!repetition.retry || repetition.form.trigger(),
       ]);
       if (!settingsValid || !repetitionValid) return;
+      let settingsConfirmed = !attemptedSettings;
+      let repetitionConfirmed = !attemptedRepetition;
       if (attemptedSettings) {
         const patch: UpdateScheduleSettingsDTO = settingsRetry ?? {
           baseVersion: form.getValues('baseVersion'),
           ...Object.fromEntries(changed.map(field => [field, form.getValues(field)])),
         };
-        const response = await mutation.mutateAsync(patch);
-        cacheConfirmedPreferences({ settings: response.data.data });
-        form.reset(preferenceValues(response.data.data));
-        setSettingsSaved(true);
+        const response = await mutation.mutateAsync(patch).catch(() => undefined);
+        if (response) {
+          form.reset(preferenceValues(response.data.data));
+          setSettingsSaved(true);
+          settingsConfirmed = true;
+        }
       }
       if (attemptedRepetition) {
-        const response = await repetition.mutation.mutateAsync(repetition.retry ?? repetition.payload());
-        cacheConfirmedPreferences({ repetitionSettings: response.data.data });
-        repetition.reset(response.data.data);
-        setRepetitionSaved(true);
+        const response = await repetition.mutation.mutateAsync(repetition.retry ?? repetition.payload()).catch(() => undefined);
+        if (response) {
+          repetition.reset(response.data.data);
+          setRepetitionSaved(true);
+          repetitionConfirmed = true;
+        }
       }
-      // 写入已确认，页面查询失败由页面的读取状态处理。
-      await readLatest().catch(() => {});
-      saved();
-    } catch {
-      // 组内保留本次提交和错误，读回或修正后只处理尚未成功的组。
+      if ((attemptedSettings && settingsConfirmed) || (attemptedRepetition && repetitionConfirmed)) {
+        // 已确认的组立即同步给页面，重新打开弹窗时可使用该组的新版本。
+        await readLatest().catch(() => {});
+      }
+      if (settingsConfirmed && repetitionConfirmed) saved();
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -127,12 +135,12 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
     : settingsRetry ? '作息设置结果待核实，读回后重试。' : mutation.error?.message;
   const repetitionMessage = repetition.conflict
     ? `复习默认间隔已在其他位置更新${conflictDetail ? `：${conflictDetail}` : '。'}`
-    : repetition.retry ? `${partial ? '作息设置已保存；' : ''}复习默认间隔结果待核实，读回后只重试这一组。`
-    : repetition.mutation.error?.message && (partial
+    : repetition.retry ? `${repetitionFailed ? '作息设置已保存；' : ''}复习默认间隔结果待核实，读回后只重试这一组。`
+    : repetition.mutation.error?.message && (repetitionFailed
       ? `作息设置已保存；${repetition.mutation.error.message}` : repetition.mutation.error.message);
   const saveLabel = saving ? '保存中…'
-    : partial || repetition.retry ? '重试复习间隔'
-    : settingsRetry ? '重试作息设置' : '保存';
+    : repetitionFailed || repetition.retry ? '重试复习间隔'
+    : settingsRetry || (settingsFailed && !settingsConflict) ? '重试作息设置' : '保存';
 
   return <Dialog title="时长与偏好" close={close} busy={busy} design>
     <form className="schedule-preference-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
