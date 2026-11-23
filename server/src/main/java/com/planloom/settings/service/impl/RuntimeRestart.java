@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -28,6 +31,9 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class RuntimeRestart {
+    private static final String ARGUMENT_FILE_PREFIX = "@";
+    private static final int PREPARE_TIMEOUT_SECONDS = 2;
+
     /** 交接进程先等待确认，再等待旧进程退场且无进程占用原监听地址。 */
     private static final String HANDOFF = """
         trap '' HUP
@@ -97,7 +103,7 @@ class RuntimeRestart {
         boolean ready = false;
         try {
             InputStream output = handoff.getInputStream();
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(PREPARE_TIMEOUT_SECONDS);
             while (output.available() == 0 && handoff.isAlive() && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
@@ -113,16 +119,61 @@ class RuntimeRestart {
         }
     }
 
-    private static void validateCommand(Path java, Path directory, List<String> arguments) throws IOException {
-        if (!Files.isExecutable(java) || arguments.isEmpty()) {
+    private static void validateCommand(Path java, Path directory, List<String> arguments)
+        throws IOException, InterruptedException, TimeoutException {
+        if (!Files.isRegularFile(java) || !Files.isExecutable(java) || arguments.isEmpty()) {
             throw new IOException("当前进程的启动命令无法重用");
+        }
+        if (arguments.stream().anyMatch(argument -> argument.startsWith(ARGUMENT_FILE_PREFIX))) {
+            validateLauncher(java, arguments);
         }
         int jar = arguments.indexOf("-jar");
         if (jar >= 0) {
-            boolean readable =
-                jar + 1 < arguments.size() && Files.isReadable(directory.resolve(arguments.get(jar + 1)));
-            if (!readable) {
-                throw new IOException("当前服务程序无法重新读取");
+            if (jar + 1 >= arguments.size()) {
+                throw new IOException("当前服务程序路径缺失");
+            }
+            String archive = arguments.get(jar + 1);
+            if (archive.startsWith(ARGUMENT_FILE_PREFIX)) {
+                // -jar 的参数经启动器处理后，成为 JVM 的 classpath。
+                archive = System.getProperty("java.class.path", archive);
+            }
+            validateJar(directory.resolve(archive));
+        }
+    }
+
+    private static void validateLauncher(Path java, List<String> arguments)
+        throws IOException, InterruptedException, TimeoutException {
+        // Java 启动器先处理参数文件，再执行 --full-version，此时 JVM 还未创建。
+        List<String> command = new ArrayList<>(List.of(java.toString(), "--full-version"));
+        command.addAll(arguments);
+        Process probe = new ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start();
+        try {
+            if (!probe.waitFor(PREPARE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                throw new TimeoutException("检查 Java 启动参数超时");
+            }
+            if (probe.exitValue() != 0) {
+                throw new IOException("Java 启动参数无法重新读取");
+            }
+        } finally {
+            if (probe.isAlive()) {
+                probe.destroyForcibly();
+            }
+        }
+    }
+
+    private static void validateJar(Path path) throws IOException {
+        if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
+            throw new IOException("当前服务程序无法重新读取");
+        }
+        try (JarFile archive = new JarFile(path.toFile())) {
+            Manifest manifest = archive.getManifest();
+            String mainClass =
+                manifest == null ? null : manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS);
+            if (mainClass == null || mainClass.isBlank()) {
+                throw new IOException("当前服务程序缺少 Main-Class");
             }
         }
     }
