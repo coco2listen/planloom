@@ -47,7 +47,7 @@ const installerHelp = '请运行安装包内的「安装 AI 集成.command」。
 
 type DirectoryDraft = { input: string; revision: number };
 type DialogState =
-  | { type: 'failures'; items: IntegrationInstallItemVO[] }
+  | { type: 'failures'; directory: string; items: IntegrationInstallItemVO[] }
   | { type: 'check'; title: string; objects?: string[]; error?: boolean };
 
 function itemState(client: IntegrationClientStatusVO | undefined, kind: IntegrationKind) {
@@ -114,7 +114,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const currentCheck = draft === selected;
   const read = useGetIntegrationStatus(selected?.input, connected && currentCheck, checkId);
   const query = useQueryClient();
-  const [lastRead, setLastRead] = useState<IntegrationStatusVO>();
+  const [lastRead, setLastRead] = useState<{ status: IntegrationStatusVO; updatedAt: number }>();
   const [reports, setReports] = useState<Record<string, IntegrationInstallItemVO[]>>({});
   const [activeClient, setActiveClient] = useState<IntegrationClient>();
   const [dialog, setDialog] = useState<DialogState>();
@@ -123,14 +123,14 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const { toast, showToast, dismissToast } = useDesignToast();
   const latest = !activeClient && currentCheck && read.isSuccess && !read.isFetching ? read.data.data.data : undefined;
   const confirmed = latest && (latest.directory || !selected) ? latest : undefined;
-  const data = confirmed ?? lastRead;
+  const data = confirmed ?? lastRead?.status;
   useEffect(() => {
     if (!confirmed) return;
-    setLastRead(confirmed);
+    setLastRead({ status: confirmed, updatedAt: read.dataUpdatedAt });
     if (selected && confirmed.directory && confirmed.directory.path === confirmed.recordedDirectory?.path) {
       query.setQueryData(integrationQueryKey, read.data);
     }
-  }, [confirmed, selected, query, read.data]);
+  }, [confirmed, selected, query, read.data, read.dataUpdatedAt]);
 
   const directoryInput = draft?.input ?? data?.recordedDirectory?.path ?? '';
   const directory = latest?.directory?.path;
@@ -142,9 +142,10 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const allItems = data?.clients.flatMap(client => installationSelection(client, outcomes)) ?? [];
 
   function checkDirectory() {
-    if (!connected || queueRunning.current || !draft || submitted.current === draft) return;
+    if (!connected || queueRunning.current || !draft || submitted.current === draft) return false;
     submitted.current = draft;
     setSelected(draft);
+    return true;
   }
 
   async function refresh() {
@@ -182,13 +183,14 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
 
   async function submit(items: IntegrationItemDTO[]) {
     if (!canInstall || !directory || !data || items.length === 0 || queueRunning.current) return;
+    const statusKey = integrationDirectoryQueryKey(selected?.input, checkId);
+    if (query.isFetching({ queryKey: statusKey, exact: true })) return;
     queueRunning.current = true;
     setDialog(undefined);
     dismissToast();
     const results: IntegrationInstallItemVO[] = [];
     let status = data;
     let rejection: DialogState | undefined;
-    const statusKey = integrationDirectoryQueryKey(selected?.input, checkId);
     try {
       for (const { client } of data.clients) {
         const selection = items.filter(item => item.client === client);
@@ -205,7 +207,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           recordOutcomes(directory, installed);
           if (receipt.status?.directory?.path === directory) {
             status = receipt.status;
-            setLastRead(status);
+            setLastRead({ status, updatedAt: Date.now() });
             await query.cancelQueries({ queryKey: integrationQueryKey });
             const next = { ...response, data: { ...response.data, data: status } };
             if (selected) query.setQueryData(statusKey, next);
@@ -233,7 +235,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
     if (message) showToast({ kind: 'success', message });
     const failures = results.filter(item => item.outcome === 'FAILED');
     // 保留已经收到的明确失败。没有取得回执的请求只能重新检查。
-    if (failures.length) setDialog({ type: 'failures', items: failures });
+    if (failures.length) setDialog({ type: 'failures', directory, items: failures });
     else if (rejection) setDialog(rejection);
   }
 
@@ -266,15 +268,16 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
                 aria-describedby={directoryError ? directoryId + '-error' : undefined}
                 onChange={event => setDraft({ input: event.target.value, revision: ++revision.current })}
                 onBlur={checkDirectory} onKeyDown={event => {
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) checkDirectory();
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  if (!checkDirectory() && currentCheck && directoryInput && !read.isFetching) void refresh();
                 }} />
               <div className="integration-directory-feedback" role="status">{feedback}</div>
             </div>
           </FieldRow>
         </dl>
       </div>
-      <SettingsReadState read={{ ...read, data, isPending: !data && read.isPending && !selected,
-        isError: currentCheck && read.isError && (!directoryError || !data), refetch: refresh }}
+      <SettingsReadState read={{ ...read, data, dataUpdatedAt: confirmed ? read.dataUpdatedAt : lastRead?.updatedAt ?? 0,
+        isPending: !data && read.isPending && !selected, isError: currentCheck && read.isError && (!directoryError || !data), refetch: refresh }}
         label="正在读取客户端安装状态" rows={3} lastRowHeight={79}
         failure={directoryError?.message ?? '无法读取客户端安装状态。'} stale="保留上次读取的客户端安装状态。" />
       {data?.clients.map(client => {
@@ -289,7 +292,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
       : 'AI 集成安装失败'} objects={dialog.items.map(item => <li key={item.client + item.kind}>
         {clientNames[item.client]} · {kindLabel[item.kind]}<br />
         <code>{failurePath(item)}</code>{item.failure && <span> · {item.failure.detail ?? failureLabels[item.failure.code]}</span>}
-      </li>)} onClose={() => setDialog(undefined)} action={canInstall ? '重试' : undefined}
+      </li>)} onClose={() => setDialog(undefined)} action={canInstall && dialog.directory === directory ? '重试' : undefined}
       confirm={() => void submit(dialog.items.map(({ client, kind }) => ({ client, kind })))} />}
     {dialog?.type === 'check' && <DesignAlert kind={dialog.error ? 'error' : 'warning'} title={dialog.title}
       objects={dialog.objects?.length ? dialog.objects.map(object => <li key={object}><code>{object}</code></li>) : undefined}
@@ -308,7 +311,9 @@ function clientPresentation(client: IntegrationClientStatusVO, outcomes: Integra
   const name = clientNames[client.client];
   const states = [client.mcp.state, client.skills.state];
   const failed = outcomes.filter(item => item.outcome === 'FAILED');
-  if (failed.length) return { kind: 'error', label: '部分失败', dialog: { type: 'failures', items: failed } } as const;
+  if (failed.length && status.directory) return {
+    kind: 'error', label: '部分失败', dialog: { type: 'failures', directory: status.directory.path, items: failed },
+  } as const;
   if (outcomes.some(item => item.outcome === 'UNCONFIRMED')) return {
     kind: 'uncertain', label: '结果待核实', dialog: { type: 'check', title: name + ' 安装结果待核实' },
   } as const;

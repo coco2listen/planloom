@@ -51,7 +51,7 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - status \"正在读取客户端安装状态\""
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - term: 项目目录\n  - definition:\n    - textbox \"项目目录\":\n      - /placeholder: 输入目录的绝对路径\n    - status\n  - status \"正在读取客户端安装状态\""
       },
       "controlsWhileLoading": 0,
       "failed": {
@@ -67,7 +67,7 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - text: 项目目录\n  - textbox \"项目目录\":\n    - /placeholder: 输入目录的绝对路径\n  - button \"检查目录\" [disabled]\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - term: 项目目录\n  - definition:\n    - textbox \"项目目录\":\n      - /placeholder: 输入目录的绝对路径\n    - status\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
       },
       "recovered": 200,
       "retryAfterRecovery": 0

@@ -10,7 +10,7 @@ const sections = [
   {
     category: 'AI 集成', endpoint: '/api/integrations',
     loading: '正在读取客户端安装状态', failure: '无法读取客户端安装状态。',
-    loadingBoard: 'AI 集成加载中', failureBoard: 'AI 集成读取失败', ready: '安装全部',
+    loadingBoard: 'AI 集成加载中', failureBoard: 'AI 集成读取失败', ready: '全部安装',
   },
   {
     category: '本地服务', endpoint: '/api/settings/runtime',
@@ -83,8 +83,8 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   const stale = {
     clients: await ai.getByRole('heading', { level: 3 }).allTextContents(),
     previouslyRead: await ai.getByText('保留上次读取的客户端安装状态。', { exact: true }).count(),
-    availableActions: await ai.getByRole('button', { name: '安装全部', exact: true }).count(),
-    installEnabled: await ai.getByRole('button', { name: '安装全部', exact: true }).evaluateAll(
+    availableActions: await ai.getByRole('button', { name: '全部安装', exact: true }).count(),
+    installEnabled: await ai.getByRole('button', { name: '全部安装', exact: true }).evaluateAll(
       buttons => buttons.some(button => !(button as HTMLButtonElement).disabled)),
   }
   expect(JSON.stringify({ observations, connectionStatus, stale }, null, 2) + '\n').toMatchSnapshot('settings-sections.json')
@@ -128,7 +128,7 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
 
   const integration = page.getByRole('region', { name: 'AI 集成', exact: true })
   for (const client of ['Codex', 'Claude Code']) {
-    await integration.getByRole('region', { name: client, exact: true }).getByRole('button', { name: '查看详情' }).click()
+    await integration.getByRole('region', { name: client, exact: true }).getByText('详情', { exact: true }).click()
   }
 
   const scroll = []

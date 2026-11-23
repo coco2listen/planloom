@@ -351,6 +351,25 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   const persistentFailure = await dialog.ariaSnapshot()
   await dialog.getByRole('button', { name: '关闭' }).click()
 
+  const otherProject = resolve(service.userHome, '另一个项目')
+  await mkdir(otherProject)
+  const release = Promise.withResolvers<void>()
+  await page.route(url => url.searchParams.get('directory') === otherProject, async route => {
+    await release.promise
+    await route.continue()
+  })
+  let failureAfterEdit: string
+  try {
+    await panel.getByRole('textbox', { name: '项目目录' }).fill(otherProject)
+    await claude.getByRole('button', { name: '部分失败' }).click()
+    release.resolve()
+    await page.getByText('可用', { exact: true }).waitFor()
+    failureAfterEdit = await dialog.ariaSnapshot()
+    await dialog.getByRole('button', { name: '关闭' }).click()
+  } finally {
+    release.resolve()
+  }
+
   await writeFile(resolve(fixture.project, '.mcp.json'), '{')
   await page.reload()
   await claude.getByRole('button', { name: '无法确认' }).click()
@@ -361,7 +380,7 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   expect(JSON.stringify({
     compatibility, conflict, partial, unconfirmed,
     failed: [failed.status(), summarize(JSON.parse(failedText).data as IntegrationInstallResultVO)],
-    failure, persistentFailure, unknown, details,
+    failure, persistentFailure, failureAfterEdit, unknown, details,
     projectConfigPreserved: conflictConfig === await readFile(resolve(projectCodex, 'config.toml'), 'utf8'),
     userConfigPreserved: configBefore.equals(await readFile(fixture.codexConfig)),
     disclosure: /PRIVATE_VALUE|isolated-client-secret|mcp_servers/.test(responseTexts.join('') + failedText + await panel.innerText()),
