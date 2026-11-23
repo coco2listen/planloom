@@ -12,6 +12,7 @@ import { statusLabels, type UnplannedActivityVO } from '../../execution/types/ex
 import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
+import { ExceptionEditor } from '../components/ExceptionEditor';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
@@ -57,6 +58,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const [selection, setSelection] = useState<Selection | undefined>(() => returnView
     ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
   const [showVersions, setShowVersions] = useState(false);
+  const [adjustSchedule, setAdjustSchedule] = useState(false);
   const { forms, pending: commandPending, openForm, closeForm, run, correctTimer,
     correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
       refresh, async () => (await plan.refetch({ throwOnError: true })).data,
@@ -134,6 +136,7 @@ export function DayPlanPage({ date }: { date: string }) {
   }
 
   const hasUnplannedCreate = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
+  const canAdjustSchedule = day.allowedActions.includes('ADJUST_SCHEDULE');
   const canAddPlanItem = day.allowedActions.includes('CREATE_PLAN_ITEM');
   const counts = data.statusCounts;
   const noFormalPlan = !formalPlan;
@@ -157,8 +160,8 @@ export function DayPlanPage({ date }: { date: string }) {
           <span data-status="NOT_STARTED">未开始 {counts.notStarted}</span>
         </span></> : '无正式计划'}
       controls={<>
-        {day.scheduleConfigured && <Link className="day-link" to="/schedule"
-          search={{ date, editException: day.relation !== 'PAST' }}>{day.relation === 'PAST' ? '查看当日作息' : '编辑当日作息例外'}</Link>}
+        {canAdjustSchedule && <button type="button" className="day-link" disabled={commandsDisabled}
+          onClick={() => setAdjustSchedule(true)}>调整当日作息</button>}
         {formalPlan && <button type="button" aria-expanded={showVersions} onClick={() => setShowVersions((value) => !value)}>版本历史</button>}
         {!draftCallToAction && <Link to="/day/$date/draft" params={{ date }} className="day-link">
           {pendingDraft ? '查看草稿' : '草稿历史'}
@@ -286,6 +289,9 @@ export function DayPlanPage({ date }: { date: string }) {
           reportActivityDeletion={activityDeletion.report} />}
       </DaySidebar>
     </div>
+    {adjustSchedule && <ExceptionEditor day={day} tags={enabledTags} existing={data.scheduleException}
+      suspended={commandsDisabled || !canAdjustSchedule} close={() => setAdjustSchedule(false)}
+      reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
     {activityDeletion.resultDialog}
     {forms.map((form, index) => <DayDialog key={index} action={form} close={closeForm} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}

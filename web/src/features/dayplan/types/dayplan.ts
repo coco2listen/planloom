@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
-import type { ActivityTagRefVO } from '../../schedule/types/schedule';
+import type { ActivityTagRefVO, ScheduleExceptionVO } from '../../schedule/types/schedule';
 import type {
   createDraftItemSchema, createPlanItemSchema, planItemKindSchema, publishDraftSchema, rejectDraftSchema,
   reviewRefSchema, timeRangeSchema, updateDraftItemSchema, updatePlanItemSchema,
@@ -33,7 +33,7 @@ export interface ReplaceDraftDTO {
   aiSummary: string | null;
 }
 
-type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'CONFIRM_REVIEW';
+type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'CONFIRM_REVIEW' | 'ADJUST_SCHEDULE';
 
 export interface BusinessDayVO {
   businessDate: string;
@@ -169,6 +169,7 @@ export interface DayPlanVO {
   unplannedActivities: UnplannedActivityVO[];
   statusCounts: ExecutionStatusCountsVO;
   runningTimer?: ExecutionSegmentVO;
+  scheduleException?: ScheduleExceptionVO;
 }
 
 export type DraftChangeKind = 'ADDED' | 'REMOVED' | 'MOVED' | 'FIELD_CHANGED';

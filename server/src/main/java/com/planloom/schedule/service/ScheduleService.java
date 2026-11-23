@@ -52,6 +52,15 @@ public interface ScheduleService {
     public EffectiveScheduleDayVO effectiveDay(LocalDate date);
 
     /**
+     * 读取指定业务日期未删除的作息例外。
+     *
+     * @param date 业务日期
+     * @param now 本次读取使用的时刻
+     * @return 作息例外，没有时返回 {@code null}
+     */
+    public ScheduleExceptionVO dayException(LocalDate date, Instant now);
+
+    /**
      * 读取当前全局设置中要求的任务块休息分钟数。
      *
      * @return 相邻任务类计划项之间的最短间隔

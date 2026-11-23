@@ -255,7 +255,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         boolean review = mode != ReadMode.PLAN;
         if (mode == ReadMode.REVIEW && day.relation() == DayRelation.FUTURE) {
             return new DayPlanVO(day, null, null, List.of(), null, List.of(),
-                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of());
+                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of(), null);
         }
         DayPlan plan = mapper.plan(date.toString());
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
@@ -296,15 +296,18 @@ public class DayPlanServiceImpl implements DayPlanService {
             : execution.unplannedActivities(date, days.currentDate(now), mcp);
         FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items);
         if (review) {
-            return new DayPlanVO(day, null, formalPlan, views, null, List.of(), status, unplannedActivities, List.of());
+            return new DayPlanVO(day, null, formalPlan, views, null, List.of(), status, unplannedActivities, List.of(),
+                null);
         }
 
-        List<DayAction> dayActions = mcp ? List.of() : day.allowedActions();
+        List<DayAction> dayActions = mcp ? List.of() : new ArrayList<>(day.allowedActions());
         List<DayBlockedActionVO> dayBlocked = mcp ? List.of() : day.blockedActions();
         if (!mcp && plan != null && !day.planLayerFrozen() && !dayActions.contains(DayAction.CREATE_PLAN_ITEM)) {
-            dayActions = new ArrayList<>(dayActions);
             dayActions.add(DayAction.CREATE_PLAN_ITEM);
             dayBlocked = dayBlocked.stream().filter(action -> action.action() != DayAction.CREATE_PLAN_ITEM).toList();
+        }
+        if (!mcp && day.relation() != DayRelation.PAST && effective.configured()) {
+            dayActions.add(DayAction.ADJUST_SCHEDULE);
         }
         BusinessDayVO responseDay = new BusinessDayVO(dayActions, dayBlocked, day.businessDate(), day.endAt(),
             day.planLayerFrozen(), day.relation(), effective.configured(), day.startAt(), day.zoneId());
@@ -321,7 +324,8 @@ public class DayPlanServiceImpl implements DayPlanService {
                 draftView.items().size(), draftView.latestAiRevision(), draftView.schedulingConflicts().size());
         }
         return new DayPlanVO(responseDay, draftSummary, formalPlan, views, execution.runningTimer().orElse(null),
-            track, status, unplannedActivities, freeSlots(items, effective));
+            track, status, unplannedActivities, freeSlots(items, effective),
+            mcp ? null : schedule.dayException(date, now));
     }
 
     @Override

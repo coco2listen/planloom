@@ -3,6 +3,7 @@ package com.planloom.dayplan.model.vo;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.ExecutionStatusCountsVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
+import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.settings.model.vo.BusinessDayVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -23,5 +24,6 @@ public record DayPlanVO(
     @NotNull List<@Valid ScheduleTrackSegmentVO> scheduleTrack,
     @NotNull @Valid ExecutionStatusCountsVO statusCounts,
     @NotNull List<@Valid UnplannedActivityVO> unplannedActivities,
-    @NotNull List<@Valid FreeSlotVO> freeSlots) {
+    @NotNull List<@Valid FreeSlotVO> freeSlots,
+    @Valid ScheduleExceptionVO scheduleException) {
 }

@@ -195,6 +195,12 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
+    public ScheduleExceptionVO dayException(LocalDate date, Instant now) {
+        ScheduleException row = exceptionAt(date);
+        return row == null ? null : exceptionView(row, businessDays.currentDate(now));
+    }
+
+    @Override
     public int restMinutes() {
         return preferences.selectById(1).getRestMinutes();
     }

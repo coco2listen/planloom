@@ -1194,6 +1194,55 @@ class DayPlanContractTest {
     }
 
     @Test
+    void dayPlanExposesScheduleAdjustmentsOnlyToWeb() throws Exception {
+        Reply unconfigured = read(get(DAY));
+        saveTemplate(List.of());
+        Reply emptyTemplate = read(get(DAY));
+        String exception = """
+            {"businessDate":"2026-11-20","slots":[
+             {"start":null,"end":null,"activityTagId":"%s","activityName":"全天例外","fixedOccupied":false}]}
+            """.formatted(tagId("FREE"));
+        Reply created = write(post("/api/schedule/exceptions"), "create-day-exception", exception, false);
+        String exceptionId = created.data().path("exceptionId").asString();
+        Reply futureWeb = read(get(DAY));
+        Reply futureMcp = read(get(DAY).header("Authorization", "Bearer " + bearer));
+        clock(caseHome(), "2026-11-20T12:00:00Z");
+        Reply today = read(get(DAY));
+        clock(caseHome(), "2026-11-21T12:00:00Z");
+        Reply past = read(get(DAY));
+
+        assertThat(String.join("\n",
+            "未配置 " + scheduleAdjustmentView(unconfigured, exceptionId),
+            "空模板 " + scheduleAdjustmentView(emptyTemplate, exceptionId),
+            "新建 " + created.status(),
+            "Web " + scheduleAdjustmentView(futureWeb, exceptionId),
+            "MCP " + scheduleAdjustmentView(futureMcp, exceptionId),
+            "今天 " + scheduleAdjustmentView(today, exceptionId),
+            "过去 " + scheduleAdjustmentView(past, exceptionId)) + "\n").isEqualTo("""
+                未配置 200 FUTURE false [] 省略 []
+                空模板 200 FUTURE true ["ADJUST_SCHEDULE"] 省略 []
+                新建 201
+                Web 200 FUTURE true ["ADJUST_SCHEDULE"] 匹配=true/0/true/全天例外 [全天例外]
+                MCP 200 FUTURE true [] 省略 [全天例外]
+                今天 200 TODAY true ["CREATE_UNPLANNED_ACTIVITY","ADJUST_SCHEDULE"] 匹配=true/0/true/全天例外 [全天例外]
+                过去 200 PAST true ["CREATE_UNPLANNED_ACTIVITY"] 匹配=true/0/false/全天例外 [全天例外]
+                """);
+    }
+
+    private static String scheduleAdjustmentView(Reply reply, String exceptionId) {
+        JsonNode day = reply.data().path("day");
+        JsonNode exception = reply.data().path("scheduleException");
+        String exceptionView = exception.isMissingNode() ? "省略"
+            : "匹配=" + exceptionId.equals(exception.path("exceptionId").asString())
+                + "/" + exception.path("version") + "/" + exception.path("editable")
+                + "/" + exception.path("slots").path(0).path("activityName").asString();
+        List<String> timeline = reply.data().path("scheduleTrack").valueStream()
+            .map(segment -> segment.path("activityName").asString()).toList();
+        return reply.status() + " " + day.path("relation").asString() + " " + day.path("scheduleConfigured")
+            + " " + day.path("allowedActions") + " " + exceptionView + " " + timeline;
+    }
+
+    @Test
     void freeSlotsExcludeFixedAndOccupiedRangesForDayAndDraft() throws Exception {
         String life = tagId("FREE");
         JsonNode tag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
@@ -1345,8 +1394,7 @@ class DayPlanContractTest {
     }
 
     private void saveTemplate(List<Map<String, Object>> slots) throws Exception {
-        String body = json.writeValueAsString(Map.of("baseSlots", slots, "weekdayOverrides", List.of(),
-            "todayRemaining", "USE_NEW"));
+        String body = json.writeValueAsString(Map.of("baseSlots", slots, "weekdayOverrides", List.of()));
         Reply reply = write(put("/api/schedule/template"), "template", body, false);
         if (!HttpStatus.valueOf(reply.status()).is2xxSuccessful()) {
             throw new IllegalStateException("测试作息保存失败：" + reply.body());
