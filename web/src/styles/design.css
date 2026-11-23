@@ -30,6 +30,13 @@
   padding: 0;
 }
 
+.ui-theme [data-variant][data-size="sm"] {
+  min-height: var(--spacing-ui-control-sm);
+  padding-inline: var(--spacing-ui-3);
+  font-size: var(--text-ui-label);
+  line-height: var(--leading-ui-label);
+}
+
 .ui-theme [data-variant="ghost"] {
   border-color: transparent;
   background: transparent;
@@ -214,3 +221,42 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
 .ui-toast-message { flex: 1; overflow-wrap: anywhere; }
 .ui-toast-message strong { font-weight: var(--font-weight-medium); }
 .ui-toast-message p { color: var(--color-ui-secondary); font-size: var(--text-ui-caption); line-height: var(--leading-ui-caption); }
+
+.ui-unit-field {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  gap: var(--spacing-control-gap);
+}
+.ui-unit-field[data-inline] { grid-template-columns: max-content minmax(0, 112px); column-gap: var(--spacing-ui-2); }
+.ui-unit-field label { font-size: var(--text-ui-label); line-height: var(--leading-ui-label); }
+.ui-unit-field [data-slot="input-group"] {
+  min-height: var(--spacing-ui-control);
+  border: 1px solid var(--color-ui-border-default);
+  border-radius: var(--radius-ui-md);
+  background: var(--color-ui-surface);
+}
+.ui-unit-field input[data-slot="input-group-control"] {
+  min-width: 0;
+  border: 0;
+  padding: 0 var(--spacing-ui-2);
+  background: transparent;
+  appearance: textfield;
+}
+.ui-unit-field input::-webkit-inner-spin-button, .ui-unit-field input::-webkit-outer-spin-button { appearance: none; }
+.ui-unit-field [data-slot="input-group"]:focus-within { border-color: var(--color-ui-accent-default); }
+.ui-unit-field input:focus-visible { outline: none; }
+.ui-unit-field [data-slot="input-group"]:has([aria-invalid="true"]) { border-color: var(--color-ui-danger-strong); }
+.ui-unit-field [data-slot="input-group-addon"], .ui-unit-field [data-slot="input-group-addon"] span {
+  color: var(--color-ui-tertiary);
+  white-space: nowrap;
+  font-size: var(--text-ui-caption);
+}
+.ui-unit-field [role="alert"] {
+  grid-column: 1 / -1;
+  color: var(--color-ui-danger-strong);
+  font-size: var(--text-ui-caption);
+  line-height: var(--leading-ui-caption);
+}
+.ui-theme [data-slot="switch"][data-state="unchecked"] { background: var(--color-ui-border-default); }
+.ui-theme [data-slot="switch-thumb"] { background: var(--color-ui-surface); }

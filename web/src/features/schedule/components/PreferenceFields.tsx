@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, type UseFormReturn } from 'react-hook-form';
+import { useId, type ReactNode } from 'react';
+import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
 import type { ScheduleSettingsVO, UpdateScheduleSettingsDTO } from '../types/schedule';
 import { updateScheduleSettingsSchema } from '../api/validation';
-import { ContractFormFeedback } from '../../../components/common/ContractFormFeedback';
-import { Input } from '../../../components/ui/input';
+import { NumberUnitField } from '../../../components/common/NumberUnitField';
 import { Label } from '../../../components/ui/label';
+import { Switch } from '../../../components/ui/switch';
 
 type PreferenceValues = Required<UpdateScheduleSettingsDTO>;
 const preferencesSchema = updateScheduleSettingsSchema.required();
@@ -21,25 +22,26 @@ export function usePreferenceFields(settings: ScheduleSettingsVO) {
   });
 }
 
-export function PreferenceFields({ form, disabled, onChange }: {
+export function PreferenceFields({ form, disabled, status }: {
   form: UseFormReturn<PreferenceValues>;
   disabled?: boolean;
-  onChange?: () => void;
+  status?: ReactNode;
 }) {
+  const adviceId = useId();
   const errors = form.formState.errors;
-  return <fieldset className="stack" disabled={disabled}>
-    <div className="field-pair">
-      <Label><span>默认专注时长（分钟）</span><Input type="number" min="1" required
-        aria-invalid={!!errors.focusMinutes}
-        {...form.register('focusMinutes', { valueAsNumber: true, onChange })} /></Label>
-      <Label><span>默认休息时长（分钟）</span><Input type="number" min="0" required
-        aria-invalid={!!errors.restMinutes}
-        {...form.register('restMinutes', { valueAsNumber: true, onChange })} /></Label>
+  return <fieldset className="schedule-preference-group" disabled={disabled}>
+    <legend>专注节奏{status}</legend>
+    <div className="schedule-preference-minutes">
+      <NumberUnitField label="每段专注" unit="分钟" inline min={1} {...form.register('focusMinutes', { valueAsNumber: true })}
+        error={errors.focusMinutes && '请输入大于 0 的整数分钟。'} />
+      <NumberUnitField label="休息" unit="分钟" inline min={0} {...form.register('restMinutes', { valueAsNumber: true })}
+        error={errors.restMinutes && '请输入大于或等于 0 的整数分钟。'} />
     </div>
-    <label className="row"><input type="checkbox"
-      {...form.register('researchAdviceEnabled', { onChange })} />允许 AI 参考研究建议</label>
-    <ContractFormFeedback errors={errors} labels={{
-      focusMinutes: '默认专注时长', restMinutes: '默认休息时长', researchAdviceEnabled: '研究建议',
-    }} />
+    <div className="schedule-preference-switch">
+      <Controller name="researchAdviceEnabled" control={form.control} render={({ field }) =>
+        <Switch id={adviceId} ref={field.ref} name={field.name} checked={field.value}
+          onCheckedChange={field.onChange} onBlur={field.onBlur} disabled={disabled} />} />
+      <Label htmlFor={adviceId}>深度研究建议：允许 AI 参考研究建议安排学习任务</Label>
+    </div>
   </fieldset>;
 }
