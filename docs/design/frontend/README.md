@@ -2,9 +2,9 @@
 
 ## Welcome
 
-[首次引导设计](features/welcome.figcraft)包含 A3 定稿、本地组件（含 `Onboarding/TaskRow` 的 `Trailing` 摘要变体与 `Onboarding/ClientMark`，二者随任务合并停用，待确认是否删除）、`Welcome palette` 与行为说明。路由为 `/welcome`，代码模块为 `setup`。
+[首次引导设计](features/welcome.figcraft)包含 A3 定稿、本地组件（含 `Onboarding/TaskRow` 和 `Onboarding/FocusSlot`）、`Welcome palette` 与行为说明。路由为 `/welcome`，代码模块为 `setup`。
 
-首次引导链接至作息 `/schedule` 和设置 `/settings`，「设置」任务由原来的「业务日期」「AI 集成」合并而成。引导未完成时，两页都通过标题旁的面包屑胶囊返回 `/welcome`，顶部返回引导条已删除。设置页的引导模式画板见下方 Settings。
+必做任务按「设置 → 作息」排列，分别进入 `/settings` 和 `/schedule`。引导未完成时，两页都通过标题旁的面包屑胶囊返回 `/welcome`。设置页的引导进度和数据库降级恢复入口见 Settings 的 P2、K1 与 D6。
 
 优化上述页面或功能时，必须复核引导页的状态推导、任务行内值、焦点卡内容和各页的返回入口。
 
@@ -14,13 +14,13 @@
 
 ## Settings
 
-[设置设计](features/settings.figcraft)对应 `/settings` 和 `settings` 模块，AI 集成区块来自 `integration` 模块。设置页是单页长滚动，依次为「业务日期」「AI 集成」「本地服务」「数据」四个区块，左侧是锚点目录。入口还包括 `?category=business-day`、`ai`、`local-service`、`data`，定位规则见「07 行为说明」。
+[设置设计](features/settings.figcraft)对应 `/settings` 和 `settings` 模块，AI 集成区块来自 `integration` 模块。设置页是单页长滚动，依次为「业务日期」「AI 集成」「本地服务」「数据」四个区块，左侧是锚点目录。查询参数 `category` 可取 `business-day`、`ai`、`local-service`、`data`，用于区块锚点定位。旧值 `data-snapshot` 定位「数据」。
 
-「01 设置页」包含 P1 默认态、P2 引导模式、P1@1366 密度检查和 K1 引导完成标题行。「02 区块状态」按区块分组放裁切画板：业务日期 B1–B11、AI 集成 A1–A10、本地服务 L1–L7、数据 D1–D6。「03 弹窗」包含更换规划空间位置（R1、R2）和恢复启动配置确认（R3）。「07 行为说明与旧画板对照」记录交互规则，以及[全站设计板](planloom.fig) `settings` 页 111 张画板和截图包状态到新画板的映射。规则见 `.scratch/settings-redesign/spec.md`。
+「01 设置页」包含 P1 默认态、P2 引导模式、P1@1366 密度检查和 K1 引导完成标题行。「02 区块状态」按区块分组放裁切画板：业务日期 B1、B2、B5–B8、B11、B12，AI 集成 A1–A10，本地服务 L1–L8，数据 D1、D3–D6。「03 弹窗」包含更换规划空间位置（R1、R2）、恢复启动配置（R3）、立即重启确认（R4）、等待服务恢复（R5）、已安排更换（R6）、重启失败（R7）和数据库降级时的新建入口（R8）。「07 行为说明与旧画板对照」记录交互规则，以及[全站设计板](planloom.fig) `settings` 页 111 张画板和截图包状态到新画板的映射。规则见 `.scratch/settings-redesign/spec.md`。
 
-设置页依赖[公共组件库](components.figcraft)的 `Field Row`、`Inline Notice`、`Detail List`、`Segmented`、`StatusPill`、`Button`、`Input`、`Checkbox`、`IconButton / 关闭`、`Tooltip`、`Breadcrumb / 胶囊`、`Dialog`、`AlertDialog`、`Overlay`、`Toast`、`Banner` 和 `Shell / 主导航`，本地副本在「90 本地组件 · 库副本」页。加载中、首次读取失败和服务断连直接引用公共组件库「全站公共状态」的 S1–S3。
+设置页依赖[公共组件库](components.figcraft)的 `FieldRow`、`DetailList`、`Segmented`、`StatusPill`（含 `Interactive=true`）、`Button`、`Input`、`Checkbox`、`IconButton / 关闭`、`Tooltip`、`Breadcrumb / 胶囊`、`Dialog`、`AlertDialog`（含报错和警告变体）、`Overlay`、`Toast`、`Banner` 和 `Shell / 主导航`，本地副本在「90 本地组件 · 库副本」页。加载中、首次读取失败和服务断连直接引用公共组件库「全站公共状态」的 S1–S3。
 
-首次引导的「设置」任务进入引导模式（P2、K1），来自[首次引导设计](features/welcome.figcraft)。
+首次引导的「设置」任务进入引导模式（P2、K1），来自[首次引导设计](features/welcome.figcraft)。数据库降级时「数据」保留规划空间恢复操作。
 
 ## Schedule
 
