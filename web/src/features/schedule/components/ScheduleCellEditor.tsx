@@ -6,10 +6,9 @@ import type { ActivityTagVO } from '../types/schedule';
 import { scheduleTagTone } from './schedulePresentation';
 import { clockTime, day, gridTime, offsetFromBoundary, resizeCell, type GridActivity, type GridCell } from './templateGrid';
 
-export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags, close, apply }: {
+export function ScheduleCellEditor({ selected, cells, boundary, tags, close, apply }: {
   selected: GridCell[];
   cells: GridCell[];
-  columnName: string;
   boundary: number;
   tags: ActivityTagVO[];
   close: () => void;
@@ -76,9 +75,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
 
   return <div className="schedule-cell-editor">
     <div className="schedule-editor-heading">
-      <div><strong>{multiple ? `已选 ${selected.length} 格` : `${gridTime(first.start, boundary)} – ${gridTime(last.end, boundary)}`}</strong>
-        <div className="schedule-muted">{multiple ? `${gridTime(first.start, boundary)} – ${gridTime(last.end, boundary)}` : columnName}</div>
-      </div>
+      <strong>{multiple ? `已选 ${selected.length} 格` : `${gridTime(first.start, boundary)} – ${gridTime(last.end, boundary)}`}</strong>
       <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭格子编辑" onClick={close}><X /></Button>
     </div>
     <fieldset className="schedule-chip-field">
@@ -97,7 +94,7 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
       <div className="schedule-field">
         <label className="row"><input type="checkbox" checked={tag?.category === 'TASK' && fixed} disabled={tag?.category !== 'TASK'}
           onChange={event => setFixed(event.target.checked)} />固定占用</label>
-        <span className="schedule-muted">{tag?.category === 'LIFE' ? '生活类时段始终不可分配，不排入任务' : '该时段有固定安排，不排入任务'}</span>
+        {tag?.category !== 'LIFE' && <span className="schedule-muted">该时段有固定安排，不排入任务</span>}
       </div>
       <div className="schedule-field">
         <span>时间</span>
@@ -113,14 +110,13 @@ export function ScheduleCellEditor({ selected, cells, columnName, boundary, tags
         {splitTime !== undefined && <label className="schedule-split">
           在 <Input aria-label="拆分时间" type="time" value={splitTime} onChange={event => setSplitTime(event.target.value)} /> 拆成两格，沿用当前活动
         </label>}
-        <span className="schedule-muted">改动时间只移动与相邻格的分界</span>
       </div>
     </>}
     {error && <p className="schedule-error" role="alert">{error}</p>}
     <div className="row between">
       {splitTime === undefined ? <>
-        <Button type="button" variant="ghost" size="sm" onClick={() => finish(true)}>清空为未安排</Button>
-        <Button type="button" size="sm" onClick={() => finish()}>{multiple ? `应用到 ${selected.length} 格` : '完成'}</Button>
+        <Button type="button" variant="pill-warning" onClick={() => finish(true)}>清空为未安排</Button>
+        <Button type="button" variant="pill-primary" onClick={() => finish()}>{multiple ? `应用到 ${selected.length} 格` : '完成'}</Button>
       </> : <>
         <Button type="button" variant="ghost" size="sm" onClick={() => { setSplitTime(undefined); setError(''); }}>取消</Button>
         <Button type="button" size="sm" onClick={split}>拆分</Button>

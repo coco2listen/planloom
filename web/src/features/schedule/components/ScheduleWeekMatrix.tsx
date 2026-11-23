@@ -201,7 +201,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
           if ((event.target as HTMLElement).closest('.schedule-cell')) event.preventDefault();
         }}>
         <ScheduleCellEditor key={`${active.anchor.column}:${active.anchor.start}:${active.end}`} selected={selected} cells={activeCells}
-          columnName={columnNames[active.anchor.column]} boundary={boundary} tags={tags} close={() => setSelection(undefined)}
+          boundary={boundary} tags={tags} close={() => setSelection(undefined)}
           apply={cells => { onChange(setGridColumn(grid, active.anchor.column, cells)); setSelection(undefined); }} />
       </PopoverContent>}
   </Popover>;

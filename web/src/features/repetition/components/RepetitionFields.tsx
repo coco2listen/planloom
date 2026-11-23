@@ -66,6 +66,5 @@ export function RepetitionFields({ editor, disabled, status }: {
         {...form.register(round, { valueAsNumber: true })}
         error={form.formState.errors[round] && `第 ${index + 1} 轮请填写大于 0 的整数天数。`} />)}
     </div>
-    <p className="schedule-preference-hint">第 1 轮从任务完成日算起，之后按相邻间隔推导；修改只影响以后开启的复习序列。</p>
   </fieldset>;
 }

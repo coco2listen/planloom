@@ -10,6 +10,9 @@ const buttonVariants = cva("", {
       outline: "button-secondary",
       ghost: "button-secondary",
       destructive: "button-danger",
+      "pill-primary": "button-primary button-pill",
+      "pill-neutral": "button-secondary button-pill button-pill-neutral",
+      "pill-warning": "button-secondary button-pill button-pill-neutral button-pill-warning",
     },
     size: {
       default: "",

@@ -162,7 +162,6 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         throw failure;
       }
       reset();
-      notify({ kind: 'success', message: '从保存时刻生效' });
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: schedulePageQueryKey() }),
         queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') }),
