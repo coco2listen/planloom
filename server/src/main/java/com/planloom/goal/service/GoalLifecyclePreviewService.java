@@ -5,7 +5,6 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
-import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.task.service.TaskQueryService;
@@ -34,16 +33,10 @@ public class GoalLifecyclePreviewService {
 
     /**
      * @param goalId 目标标识
-     * @return 当前进行中的阶段、未达成的里程碑与待办任务
+     * @return 当前路线与待办任务
      */
     public GoalFacts goalFacts(long goalId) {
-        return new GoalFacts(mapper.phases(goalId).stream().filter(phase -> phase.status() == Phase.Status.IN_PROGRESS)
-            .toList(),
-            mapper.milestones(goalId).stream()
-                .filter(
-                    item -> item.status() == Milestone.Status.NOT_ACHIEVED || item.status() == Milestone.Status.PAUSED)
-                .toList(),
-            tasks.lifecycleFacts(goalId, null));
+        return new GoalFacts(mapper.phases(goalId), mapper.milestones(goalId), tasks.lifecycleFacts(goalId, null));
     }
 
     /**
@@ -92,7 +85,18 @@ public class GoalLifecyclePreviewService {
      * @author silas
      * @since 2026-11-20
      */
-    public record GoalFacts(List<Phase> activePhases, List<Milestone> openMilestones,
-        List<LifecycleTaskFacts> todoTasks) {
+    public record GoalFacts(List<Phase> phases, List<Milestone> milestones, List<LifecycleTaskFacts> todoTasks) {
+        /** @return 当前进行中的阶段 */
+        public List<Phase> activePhases() {
+            return phases.stream().filter(phase -> phase.status() == Phase.Status.IN_PROGRESS).toList();
+        }
+
+        /** @return 仍未达成的里程碑 */
+        public List<Milestone> openMilestones() {
+            return milestones.stream()
+                .filter(
+                    item -> item.status() == Milestone.Status.NOT_ACHIEVED || item.status() == Milestone.Status.PAUSED)
+                .toList();
+        }
     }
 }
