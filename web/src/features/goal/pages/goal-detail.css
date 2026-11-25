@@ -257,3 +257,41 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
   .goal-milestone-overview .goal-milestone-status { grid-column: 1; grid-row: 2; margin-inline-start: 22px; }
   .goal-milestone-overview .goal-more-trigger { grid-column: 2; grid-row: 1; }
 }
+
+.goal-review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-ui-3);
+  overflow-wrap: anywhere;
+  scroll-margin-block: var(--spacing-ui-8);
+}
+.goal-review-panel:focus { outline: none; }
+.goal-review-panel:not(.goal-review-summary) { box-shadow: var(--shadow-ui-popover); }
+.goal-review-summary { border-color: var(--color-ui-accent-default); }
+.goal-review-warning { color: var(--color-ui-warning-strong); }
+.goal-review-panel button.goal-review-summary-item {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-ui-2);
+  white-space: normal;
+  text-align: start;
+  background: var(--color-ui-canvas);
+}
+.goal-review-panel button.goal-review-summary-item:hover { background: var(--color-ui-muted); }
+.goal-review-summary-item > span:last-child { color: var(--color-ui-accent-strong); }
+.goal-review-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--spacing-ui-2);
+}
+.goal-review-result {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-ui-2);
+  color: var(--color-ui-accent-strong);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

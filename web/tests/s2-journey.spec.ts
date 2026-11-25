@@ -92,6 +92,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const goalPath = '/goals/' + goalId
   const goalApi = /\/api\/goals\/\d+$/
   await page.goto(service.url + goalPath)
+  await page.getByRole('button', { name: '待确认变更 1' }).click()
   const card = page.getByRole('region', { name: '待确认变更' })
   const note = await card.getByText(phaseNote, { exact: true }).innerText()
   await badge.waitFor({ state: 'visible' })
@@ -165,7 +166,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
 
   const [goalRead] = await Promise.all([operation(page, 'GET', goalApi), page.goto(service.url + goalPath)])
   const finalGoal = (await read<GoalDetail>(goalRead)).data
-  const progress = await page.getByText('1 / 2 项已完成', { exact: true }).innerText()
+  const progress = await page.getByRole('progressbar', { name: '任务完成' }).getAttribute('aria-valuetext')
 
   await nav.getByRole('link', { name: '规则与决策' }).click()
   const ruleGroup = page.getByRole('region', { name: '临时规则', exact: true })
