@@ -582,14 +582,6 @@ class IntegrationInstaller {
     return fixedDirectory(project, [client === 'CODEX' ? '.agents' : '.claude', 'skills']);
   }
 
-  #receiptPath(item: Item, project: string, create = false) {
-    const { dev, ino } = statSync(project, { bigint: true });
-    const identity = createHash('sha256').update(JSON.stringify([project, String(dev), String(ino)])).digest('hex');
-    const directory = fixedDirectory(this.#app, ['integration-receipts']);
-    if (create) mkdirSync(directory, { recursive: true, mode: 0o700 });
-    return fixedFile(fixedDirectory(this.#app, ['integration-receipts']), identity + '-' + item.client + '-' + item.kind + '.json').path;
-  }
-
   #mcpFile(client: Client, project: string) {
     return client === 'CODEX' ? fixedFile(fixedDirectory(project, ['.codex']), 'config.toml')
       : fixedFile(fixedDirectory(project, []), '.mcp.json');
