@@ -5,6 +5,7 @@ export type WorkflowTrace = Awaited<ReturnType<CodexSession['turn']>>
 
 type Observations = {
   service: IsolatedInstance
+  evidence: string
   traces: readonly WorkflowTrace[]
 }
 
