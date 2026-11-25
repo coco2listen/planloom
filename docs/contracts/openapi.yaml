@@ -13036,7 +13036,8 @@ components:
         blockedReasons:
           type: array
           items:
-            $ref: '#/components/schemas/UnplannedActivityBlockReason'
+            type: string
+            enum: [NOT_VOIDED, TIMER_RUNNING, CARRIES_REVIEW_PASS]
         segmentCount:
           type: integer
           minimum: 0
