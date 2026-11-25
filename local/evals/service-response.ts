@@ -14,6 +14,7 @@ const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(base, '../dist/pla
 const scenarios = {
   'known-failures': knownFailures,
   'health-reload': healthReload,
+  'write-disconnect': writeDisconnect,
 }
 
 type GoalRow = { goalId: string; name: string; description: string | null }
@@ -136,6 +137,62 @@ async function knownFailures(_root: string, service: IsolatedInstance) {
             count: saved.length, descriptions: saved.map(goal => goal.description),
             history: history?.items.map(({ channel, operationType }) => ({ channel, operationType })),
           },
+        },
+      }
+    } finally {
+      await client.close()
+    }
+  } finally {
+    await close()
+  }
+}
+
+async function writeDisconnect(_root: string, service: IsolatedInstance) {
+  await service.start(jar)
+  const name = '确认丢失响应的目标'
+  const requests: { key?: string; body: string; status: number; goalId?: string; dropped: boolean }[] = []
+  const close = await interceptMcpResponses(service, ({ method, pathname, status, payload, requestBody, idempotencyKey }) => {
+    if (method !== 'POST' || pathname !== '/api/goals') return
+    const created = payload.data as { goal?: { goal?: GoalRow } } | undefined
+    const dropped = requests.length === 0
+    requests.push({ key: idempotencyKey, body: requestBody, status, goalId: created?.goal?.goal?.goalId, dropped })
+    if (dropped) return null
+  })
+  try {
+    const client = await connect(mcpEntry, service)
+    try {
+      const call = await client.callTool({
+        name: 'create_goal',
+        arguments: { name, tasks: [{ clientRef: 'checklist', name: '准备清单', attribution: {} }] },
+      })
+      const receipt = call.structuredContent as {
+        outcome?: string; data?: { goal: { goal: GoalRow }; idMappings: { clientRef: string; id: string; type: string }[] }
+      } | undefined
+      const { items: goals } = await service.data<{ items: GoalRow[] }>('/api/goals?status=ALL&includeArchived=true')
+      const saved = goals.filter(goal => goal.name === name)
+      const goalId = saved[0]?.goalId
+      const [tasks, history] = goalId ? await Promise.all([
+        service.data<{ items: { taskId: string; name: string }[] }>('/api/tasks?status=ALL&includeArchived=true'),
+        service.data<{ items: { channel: string; operationType: string }[] }>('/api/history/GOAL/' + goalId),
+      ]) : [undefined, undefined]
+      return {
+        attempts: requests.map(request => ({
+          status: request.status, dropped: request.dropped,
+          sameKey: !!request.key && request.key === requests[0].key,
+          sameBody: request.body === requests[0].body,
+          sameSavedGoal: !!goalId && request.goalId === goalId,
+        })),
+        receipt: {
+          isError: call.isError === true, outcome: receipt?.outcome,
+          matchesSavedGoal: !!goalId && receipt?.data?.goal.goal.goalId === goalId,
+          mappings: receipt?.data?.idMappings.map(({ clientRef, id, type }) => ({
+            clientRef, type, savedTask: tasks?.items.find(task => task.taskId === id)?.name,
+          })),
+        },
+        saved: {
+          goals: saved.map(goal => goal.name),
+          tasks: tasks?.items.map(task => task.name),
+          goalHistory: history?.items.map(({ channel, operationType }) => ({ channel, operationType })),
         },
       }
     } finally {
