@@ -2,6 +2,8 @@ package com.planloom.task.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
+import com.planloom.common.exception.DeletionBlockerVO.TaskDependencyDeletionReferenceVO;
+import com.planloom.common.exception.RefTargetType;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskGoalPeriodMapper;
 import com.planloom.task.mapper.TaskMapper;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import static com.planloom.goal.service.GoalChangeSupport.ref;
 
 /**
  * 目标永久删除时解除任务归属及历史区间。
@@ -43,6 +46,26 @@ public class GoalTaskAttributionServiceImpl implements GoalTaskAttributionServic
             .collect(Collectors.groupingBy(TaskGoalLink::taskId));
         return tasks.selectList(Wrappers.<Task>query().in("id", ids).orderByAsc("id")).stream()
             .map(task -> new AffectedTask(task.id(), task.name(), task.version(), all.get(task.id()))).toList();
+    }
+
+    @Override
+    public List<AffectedTask> withDescendants(List<AffectedTask> roots) {
+        return roots.stream().flatMap(root -> tasks.subtree(root.id()).stream()
+            .map(task -> new AffectedTask(task.id(), task.name(), task.version(), root.links()))).toList();
+    }
+
+    @Override
+    public List<TaskDependencyDeletionReferenceVO> externalDependencies(List<AffectedTask> exclusiveTasks) {
+        if (exclusiveTasks.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> names =
+            exclusiveTasks.stream().collect(Collectors.toMap(AffectedTask::id, AffectedTask::name));
+        return tasks.incomingDependencies(names.keySet().toString()).stream()
+            .map(row -> new TaskDependencyDeletionReferenceVO(
+                ref(RefTargetType.TASK, row.taskId(), names.get(row.taskId())),
+                ref(RefTargetType.TASK, row.dependentId(), row.dependentName())))
+            .toList();
     }
 
     @Override

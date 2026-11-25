@@ -1,10 +1,18 @@
 package com.planloom.dayplan.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.mapper.DayPlanMapper;
+import com.planloom.dayplan.mapper.DayPlanMapper.Revision;
+import com.planloom.dayplan.mapper.DraftMapper;
+import com.planloom.dayplan.mapper.DraftRevisionItemMapper;
 import com.planloom.dayplan.mapper.PlanItemMapper;
 import com.planloom.dayplan.model.entity.DayPlan;
+import com.planloom.dayplan.model.entity.Draft;
+import com.planloom.dayplan.model.entity.DraftRevisionItem;
 import com.planloom.dayplan.model.entity.PlanItem;
+import com.planloom.dayplan.model.enums.DraftStatus;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.repetition.model.vo.ReviewRoundVO.RoundPlanItemVO;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
@@ -13,6 +21,7 @@ import com.planloom.task.model.entity.Task;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +45,33 @@ import org.springframework.transaction.annotation.Transactional;
 public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     private final DayPlanMapper mapper;
     private final PlanItemMapper items;
+    private final DraftMapper drafts;
+    private final DraftRevisionItemMapper draftItems;
     private final TaskMapper tasks;
+
+    @Override
+    public List<DraftTaskReference> activeDraftTaskReferences(Set<Long> taskIds, LocalDate currentDate) {
+        if (taskIds.isEmpty()) {
+            return List.of();
+        }
+        List<Draft> active = drafts.selectList(Wrappers.<Draft>query().eq("status", DraftStatus.ACTIVE.name())
+            .ge("business_date", currentDate.toString()).orderByAsc("business_date", "id"));
+        List<DraftTaskReference> references = new ArrayList<>();
+        for (Draft draft : active) {
+            LocalDate date = LocalDate.parse(draft.getBusinessDate());
+            List<Revision> revisions = mapper.recentRevisions(draft.getId());
+            draftItems.selectList(Wrappers.<DraftRevisionItem>query()
+                .eq("draft_revision_id", revisions.getLast().id()).in("task_id", taskIds)
+                .orderByAsc("start_at", "plan_item_id"))
+                .forEach(item -> references.add(new DraftTaskReference(item.getTaskId(), draft.getId(), date,
+                    item.getPlanItemId())));
+            revisions.stream().filter(revision -> OperationChannel.MCP.name().equals(revision.channel())).findFirst()
+                .ifPresent(ai -> mapper.unscheduled(Set.of(ai.id())).stream()
+                    .map(row -> Long.parseLong(row.taskId())).filter(taskIds::contains)
+                    .forEach(id -> references.add(new DraftTaskReference(id, draft.getId(), date, null))));
+        }
+        return List.copyOf(references);
+    }
 
     @Override
     public boolean exists(long id) {
