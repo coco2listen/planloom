@@ -65,6 +65,7 @@ await isolatedRoot(async root => {
     await service.configureBusinessDay()
     await service.setClock(anchorTime)
     const studyTag = await prepareSchedule(service)
+    await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
     const { goal: original } = await service.data<{ goal: GoalDetail }>('/api/goals', {
       method: 'POST', channel: 'MCP',
       body: {
@@ -152,7 +153,7 @@ async function prepareSchedule(service: IsolatedInstance) {
   if (!activityTagId) throw new Error('初始化默认学习标签缺失')
   await service.data('/api/schedule/template', { method: 'PUT', body: {
     baseSlots: [{ startTime: '04:00', endTime: '04:00', fixedOccupied: false, activityTagId }],
-    weekdayOverrides: [], todayRemaining: 'KEEP_OLD',
+    weekdayOverrides: [],
   } })
   return activityTagId
 }
