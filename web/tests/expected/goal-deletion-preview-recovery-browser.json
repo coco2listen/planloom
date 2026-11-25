@@ -1,0 +1,18 @@
+{
+  "failed": {
+    "title": "无法读取删除预览",
+    "message": "未能获取删除预览。请重试预览。",
+    "actions": [
+      "返回",
+      "重试预览"
+    ]
+  },
+  "preview": "将删除目标「等待删除预览的目标」",
+  "retryActions": [
+    "返回",
+    "永久删除"
+  ],
+  "retained": "等待删除预览的目标",
+  "previewRequests": 2,
+  "deleteRequests": 0
+}

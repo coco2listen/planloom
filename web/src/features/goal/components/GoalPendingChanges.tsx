@@ -265,7 +265,7 @@ function GoalPendingChangeImpact({ change, phases, milestones }: {
     case 'MILESTONE_CANCEL': return <LifecycleReviewImpact data={change.milestoneCancel} action="CANCEL" />;
     case 'MILESTONE_POSTPONE': {
       return <>
-        <p className="text-lg font-semibold tabular-nums"><PostponeValues change={change} /></p>
+        <p className="text-lg font-semibold"><PostponeValues change={change} /></p>
         <p className="text-sm">保留 {change.milestonePostpone.linkedTaskCount} 项关联任务的状态与排程</p>
       </>;
     }
@@ -281,7 +281,7 @@ function GoalPendingChangeImpact({ change, phases, milestones }: {
             return <li key={item.phase.id}>
               <p className="font-medium">完成「{phase?.name ?? item.phase.name ?? '已删除的阶段'}」</p>
               <p>{phaseStatuses.IN_PROGRESS} → {phaseStatuses.COMPLETED}
-                {total > 0 && <> · 退出条件 <span className="tabular-nums">{valid}/{total}</span></>}</p>
+                {total > 0 && <> · 退出条件 {valid}/{total}</>}</p>
               {phase && <EvidenceConditions conditions={phase.exitConditions} milestones={milestones} readOnly />}
             </li>;
           })}

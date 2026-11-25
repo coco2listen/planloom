@@ -202,7 +202,11 @@ function GoalsEmptyGuide() {
 
   return <section className="goal-list-empty" aria-label="建立第一个目标">
     <h2>还没有任何目标</h2>
-    {integration.isPending && <p role="status">正在检查 AI 集成…</p>}
+    {integration.isPending && <div role="status" className="grid w-full max-w-sm justify-items-center gap-3">
+      <span className="sr-only">正在检查 AI 集成…</span>
+      <Skeleton className="h-5 w-full motion-reduce:animate-none" />
+      <Skeleton className="h-9 w-32 motion-reduce:animate-none" />
+    </div>}
     {integration.error && <Feedback error={integration.error} retry={() => void integration.refetch()} />}
     {integration.isSuccess && (installed ? <>
       <p>在 Claude 或 Codex 里说「{planningInstruction}」。</p>

@@ -4,8 +4,18 @@ import { prepareWorkspace, test } from './isolated-server';
 
 test('首次空列表显示安装入口，安装 AI 集成后可以复制规划指令', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
+  const responseGate = Promise.withResolvers<void>();
+  await page.route('**/api/integrations', async route => {
+    await responseGate.promise;
+    await route.continue();
+  }, { times: 1 });
   await page.goto(service.url + '/goals');
   const guide = page.getByRole('region', { name: '建立第一个目标' });
+  const loading = await guide.getByRole('status').evaluate(node => ({
+    announcement: node.textContent,
+    placeholders: node.querySelectorAll('[data-slot="skeleton"]').length,
+    actions: node.parentElement?.querySelectorAll('a, button').length,
+  })).finally(responseGate.resolve);
   const installLink = guide.getByRole('link', { name: '去设置页安装' });
   await installLink.waitFor();
   const beforeInstall = await guide.ariaSnapshot();
@@ -26,6 +36,7 @@ test('首次空列表显示安装入口，安装 AI 集成后可以复制规划�
   await guide.getByRole('status').filter({ hasText: '已复制规划指令' }).waitFor();
 
   const observed = {
+    loading,
     beforeInstall,
     afterInstall: await guide.ariaSnapshot(),
     clipboard: await page.evaluate(() => navigator.clipboard.readText()),

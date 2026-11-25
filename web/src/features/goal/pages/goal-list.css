@@ -23,22 +23,20 @@ body:has(.goal-list-page) { background: var(--color-ui-canvas); }
 .goal-list-tools { gap: var(--spacing-ui-3); }
 .goal-list-toolbar > .list-filter-trigger { color: var(--color-ui-accent-strong); margin-inline-end: var(--spacing-ui-4); }
 .goal-list-search {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-1);
   width: min(17.1vw, 246px);
   min-width: 156px;
 }
 
 .goal-list-search > input {
   border-color: var(--color-border-control);
-  border-radius: var(--radius-ui-md);
-  padding-inline: var(--spacing-ui-3);
 }
-
 
 .goal-list-search > input::placeholder { color: var(--color-ui-primary); }
 .goal-list-search > input::-webkit-search-cancel-button { display: none; }
-.goal-list-search:has(button) > input { padding-inline-end: var(--spacing-ui-control); }
-.goal-list-search > button { position: absolute; inset: 50% var(--spacing-ui-1) auto auto; translate: 0 -50%; }
+.goal-list-search > button { flex: none; }
 
 .ui-theme .goal-filter-trigger[data-variant] {
   background: var(--color-ui-accent-soft);
@@ -79,10 +77,10 @@ body:has(.goal-list-page) { background: var(--color-ui-canvas); }
 .goal-filter-fields > :is(label, span) { align-self: start; padding-block: var(--spacing-ui-2); font-weight: 500; }
 .goal-filter-fields :is(input:not([type="checkbox"]), .list-filter-trigger) {
   border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-ui-md);
   background: var(--color-card);
 }
 
+.goal-filter-fields .list-filter-trigger { border-radius: var(--radius-ui-md); }
 .goal-filter-fields input[aria-invalid] { border-color: var(--color-ui-danger-strong); }
 .goal-filter-priority, .goal-filter-status, .goal-filter-status fieldset, .goal-filter-date-range {
   display: flex;
@@ -153,7 +151,6 @@ body:has(.goal-list-page) { background: var(--color-ui-canvas); }
   align-items: center;
   gap: var(--spacing-ui-4);
   color: var(--color-ui-primary);
-  font-variant-numeric: tabular-nums;
 }
 .goal-card-ratio .goal-progress-bar, .goal-card-ratio progress { margin: 0; width: 100%; }
 .goal-card-ratio .goal-progress-bar > span {
@@ -172,7 +169,7 @@ body:has(.goal-list-page) { background: var(--color-ui-canvas); }
 .goal-card-ratio progress::-webkit-progress-value { background: var(--color-ui-tag-study-accent); border-radius: var(--radius-ui-pill); }
 
 .goal-card-fact svg, .goal-card-chevron { flex: none; color: var(--color-ui-secondary); }
-.goal-card-fact { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.goal-card-fact { overflow-wrap: anywhere; }
 .goal-card-overdue { color: var(--color-ui-danger-strong); }
 .goal-card-priority {
   justify-self: stretch;

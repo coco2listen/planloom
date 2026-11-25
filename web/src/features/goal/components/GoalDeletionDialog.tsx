@@ -5,7 +5,7 @@ import {
 } from '../../../components/ui/alert-dialog';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { ProblemError } from '../../../lib/http';
+import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { displayDuration } from '../../dayplan/components/DayFrame';
@@ -37,7 +37,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
   const [outdated, setOutdated] = useState(false);
-  const [error, setError] = useState<unknown>();
+  const [failure, setFailure] = useState<{ stage: 'preview' | 'delete'; error: unknown }>();
   const [exists, setExists] = useState<boolean>();
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
   const recovery = useWriteReadBack(async () => { setExists(await api.targetExists(target)); });
@@ -45,12 +45,15 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const name = preview?.name ?? target.name;
   const object = label + '「' + name + '」';
   const blocked = preview?.result.deletable === false;
-  const uncertain = isUncertainWrite(error);
+  const error = failure?.error;
+  const previewFailed = failure?.stage === 'preview';
+  const uncertain = failure?.stage === 'delete' && isUncertainWrite(error);
   const missing = error instanceof ProblemError && (error.status === 404 || error.status === 410);
-  const failed = Boolean(preview && error && !uncertain);
+  const failed = failure?.stage === 'delete' && !uncertain;
   const busy = sending || recovery.reading;
   const title = outdated ? '删除范围有变动' : uncertain ? '删除结果待核实'
-    : failed ? '删除未完成' : blocked ? '不能永久删除' + object : '永久删除' + object + '？';
+    : failed ? '删除未完成' : previewFailed ? '无法读取删除预览'
+      : blocked ? '不能永久删除' + object : '永久删除' + object + '？';
 
   async function prepare() {
     loading.current?.abort();
@@ -58,13 +61,14 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
     loading.current = controller;
     setOutdated(false);
     setPreparing(true);
-    setError(undefined);
+    setFailure(undefined);
     setPreview(undefined);
     try {
       const next = await api.preview(target, controller.signal);
       if (!controller.signal.aborted) setPreview(next);
-    } catch (failure) {
-      if (!controller.signal.aborted) setError(failure);
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure({ stage: 'preview', error: error instanceof TransportError
+        ? new Error('未能获取删除预览。请重试预览。', { cause: error }) : error });
     } finally {
       if (!controller.signal.aborted) setPreparing(false);
     }
@@ -95,17 +99,17 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       setOpen(false);
       menu?.close();
       idempotency.clear();
-    } catch (failure) {
-      if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(failure.problem.code)) {
+    } catch (error) {
+      if (error instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(error.problem.code)) {
         idempotency.clear();
         setPreview(undefined);
         setOutdated(true);
-        setError(undefined);
+        setFailure(undefined);
         recovery.clear();
       } else {
-        setError(failure);
+        setFailure({ stage: 'delete', error });
         setExists(undefined);
-        recovery.requireFor(failure);
+        recovery.requireFor(error);
       }
     } finally {
       setSending(false);
@@ -121,7 +125,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       </Button>
     </AlertDialogTrigger>}
     <AlertDialogContent className="ui-theme ui-alert goal-impact-dialog goal-route-deletion-dialog"
-      overlayClassName="ui-alert-scrim" data-stale={outdated || failed || uncertain || undefined}
+      overlayClassName="ui-alert-scrim" data-stale={outdated || failure !== undefined || undefined}
       onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
       onCloseAutoFocus={event => {
         if (deleted.current !== undefined) {
@@ -157,7 +161,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       <footer className="flex flex-wrap items-center justify-end gap-2">
         {preview?.result.deletable && !error && <p className="me-auto text-sm text-destructive">永久删除无法撤销</p>}
         <AlertDialogCancel type="button" size="sm" disabled={busy}>{blocked || missing ? '关闭' : '返回'}</AlertDialogCancel>
-        {!missing && (outdated || (!preview && error !== undefined)) && <Button type="button" size="sm" disabled={disconnected}
+        {!missing && (outdated || previewFailed) && <Button type="button" size="sm" disabled={disconnected}
           onClick={() => void prepare()}>{outdated ? '刷新预览' : '重试预览'}</Button>}
         {uncertain && recovery.required && <Button type="button" size="sm" disabled={disconnected || busy}
           onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '重新读取'}</Button>}

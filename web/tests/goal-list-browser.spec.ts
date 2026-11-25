@@ -179,6 +179,21 @@ test.describe('目标横卡的定稿画板', () => {
         card: [card.x, card.y, card.width, card.height].map(Math.round),
       });
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobilePageOverflow = await overflow();
+    const mobileListScreenshot = info.outputPath('mobile-goal-list.png');
+    await page.screenshot({ path: mobileListScreenshot, animations: 'disabled' });
+    await info.attach('390×844 目标列表', { path: mobileListScreenshot, contentType: 'image/png' });
+    await page.getByRole('button', { name: '筛选目标' }).click();
+    const mobileFilter = page.getByRole('dialog', { name: '筛选目标' });
+    const mobile = {
+      page: mobilePageOverflow,
+      openFilter: await overflow(),
+      filterContent: await mobileFilter.evaluate(node => node.scrollWidth - node.clientWidth),
+    };
+    const mobileFilterScreenshot = info.outputPath('mobile-goal-filter.png');
+    await page.screenshot({ path: mobileFilterScreenshot, animations: 'disabled' });
+    await info.attach('390×844 列表筛选', { path: mobileFilterScreenshot, contentType: 'image/png' });
     await page.setViewportSize(boards[0].viewport);
     await page.goto(service.url + '/goals?priority=high&deadline=RANGE&deadlineFrom=2026-11-20&deadlineTo=2027-03-31&includeArchived=true');
     await target.waitFor();
@@ -200,7 +215,7 @@ test.describe('目标横卡的定稿画板', () => {
     await page.getByRole('heading', { name: 'Java 后端', exact: true }).waitFor();
     const pendingURL = new URL(page.url());
 
-    expect(JSON.stringify({ layout, filter, noMatch, progress, pending: pendingURL.search }, null, 2) + '\n')
+    expect(JSON.stringify({ layout, mobile, filter, noMatch, progress, pending: pendingURL.search }, null, 2) + '\n')
       .toMatchSnapshot('goal-list-boards.json');
   });
 });

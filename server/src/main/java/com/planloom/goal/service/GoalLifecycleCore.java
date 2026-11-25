@@ -68,6 +68,11 @@ public class GoalLifecycleCore {
      * @return 当前目标状态预览及执行
      */
     public Plan<GoalStatusImpactVO> goal(Goal goal, Action action, Instant now, Long excluded) {
+        return goal(goal, action, now, excluded, null);
+    }
+
+    Plan<GoalStatusImpactVO> goal(Goal goal, Action action, Instant now, Long excluded,
+        GoalStatusImpactVO originalCancellation) {
         Goal.Status to = action.goalStatus(goal.status());
         GoalFacts current = previews.goalFacts(goal.id());
         List<Phase> activePhases = current.activePhases();
@@ -80,7 +85,9 @@ public class GoalLifecycleCore {
         GoalBasis goalBasis = new GoalBasis(goal.status(), to, activePhases.stream().map(Phase::id).sorted().toList(),
             openMilestones.stream().map(item -> new OpenMilestoneFact(item.id(), item.status())).toList(),
             taskFacts(current.todoTasks()), pendingIds(pending));
-        List<PreviewRefVO> readOnly = action == Action.CANCEL ? readOnlyObjects(current) : null;
+        // 仅提议审核可沿用旧依据。新预览即使没有只读对象，也保存空清单。
+        boolean legacyCancellation = originalCancellation != null && originalCancellation.readOnlyObjects() == null;
+        List<PreviewRefVO> readOnly = action == Action.CANCEL && !legacyCancellation ? readOnlyObjects(current) : null;
         Record facts = readOnly == null ? goalBasis : new GoalCancellationBasis(goalBasis, identities(readOnly));
         String basis = previews.basis(action.operation(true), target, facts);
         List<PendingChangeInvalidationVO> invalidations = pendingInvalidations(goal, current.milestones(), pending);

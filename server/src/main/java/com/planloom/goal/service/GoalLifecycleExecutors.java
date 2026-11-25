@@ -143,12 +143,14 @@ public class GoalLifecycleExecutors {
 
         @Override
         public Prepared<LifecycleProposalVO> prepare(Long targetId, Payload payload, Instant now) {
-            return prepareWithExclusion(targetId, now, null);
+            return prepareWithExclusion(targetId, now, null, null);
         }
 
         @Override
-        public Prepared<LifecycleProposalVO> prepare(Long targetId, Payload payload, Instant now, long pendingId) {
-            return prepareWithExclusion(targetId, now, pendingId);
+        public Prepared<LifecycleProposalVO> prepareForReview(Long targetId, Payload payload, Instant now,
+            long pendingId,
+            LifecycleProposalVO original) {
+            return prepareWithExclusion(targetId, now, pendingId, original.goalCancel());
         }
 
         @Override
@@ -168,9 +170,11 @@ public class GoalLifecycleExecutors {
             })).toList();
         }
 
-        private Prepared<LifecycleProposalVO> prepareWithExclusion(long targetId, Instant now, Long excluded) {
+        private Prepared<LifecycleProposalVO> prepareWithExclusion(long targetId, Instant now, Long excluded,
+            GoalStatusImpactVO originalCancellation) {
             if (goal) {
-                return goal(core.goal(support.existingGoal(targetId), action, now, excluded), action);
+                return goal(core.goal(support.existingGoal(targetId), action, now, excluded, originalCancellation),
+                    action);
             }
             return milestone(core.milestone(support.existingMilestone(targetId), action, now, excluded), action);
         }

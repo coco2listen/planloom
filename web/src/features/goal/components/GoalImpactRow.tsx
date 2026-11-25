@@ -1,18 +1,18 @@
 import { Minus, Plus } from 'lucide-react';
-import { Collapsible } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../components/ui/collapsible';
 import type { Reference } from '../types/goal';
 
 export function GoalImpactRow({ label, count, children }: { label: string; count?: number; children?: ReactNode }) {
   const summary = <>
     <span className="min-w-0 flex-1">{label}</span>
-    {count !== undefined && <span className="shrink-0 tabular-nums">{count} 项</span>}
+    {count !== undefined && <span className="shrink-0">{count} 项</span>}
   </>;
   if (!children) return <div className="flex items-center gap-2 bg-[var(--color-ui-muted)] px-3 py-2 text-sm">{summary}</div>;
 
-  return <Collapsible.Root className="flex min-w-0 flex-col gap-2">
-    <Collapsible.Trigger asChild>
+  return <Collapsible className="flex min-w-0 flex-col gap-2">
+    <CollapsibleTrigger asChild>
       <Button type="button" variant="outline"
         className="group flex w-full gap-2 border-transparent bg-[var(--color-ui-muted)] text-left whitespace-normal transition-colors">
         {summary}
@@ -21,11 +21,11 @@ export function GoalImpactRow({ label, count, children }: { label: string; count
           <Minus className="hidden size-3.5 group-data-[state=open]:block" />
         </span>
       </Button>
-    </Collapsible.Trigger>
-    <Collapsible.Content className="min-w-0 px-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+    </CollapsibleTrigger>
+    <CollapsibleContent className="min-w-0 px-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {children}
-    </Collapsible.Content>
-  </Collapsible.Root>;
+    </CollapsibleContent>
+  </Collapsible>;
 }
 
 export function GoalImpactReferences({ items }: { items: readonly Reference[] }) {

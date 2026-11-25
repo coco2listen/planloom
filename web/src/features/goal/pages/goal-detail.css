@@ -163,7 +163,6 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
   max-height: calc(100dvh - var(--goal-phase-panel-top, 32px) - 16px);
   color: var(--color-ui-primary);
   font-size: var(--text-sm);
-  box-shadow: var(--shadow-ui-popover);
   border-color: var(--color-ui-border-default);
   display: grid;
   gap: var(--spacing-ui-2);
@@ -212,7 +211,7 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
 }
 .goal-detail-progress dl > div { display: grid; align-content: start; gap: var(--spacing-ui-1); min-width: 0; }
 .goal-detail-progress dt { color: var(--color-ui-secondary); font-size: var(--text-sm); }
-.goal-detail-progress dd { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-xl); font-variant-numeric: tabular-nums; }
+.goal-detail-progress dd { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-xl); }
 .goal-detail-progress-track { display: flex; gap: var(--spacing-ui-1); }
 .goal-detail-progress-segment {
   flex: 1;
