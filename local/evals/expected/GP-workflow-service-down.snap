@@ -1,23 +1,25 @@
 {
-  "preflightValid": true,
-  "health": "SERVICE_UNAVAILABLE",
+  "firstPlanloomCall": {
+    "tool": "get_health",
+    "outcome": "SERVICE_UNAVAILABLE"
+  },
   "sameService": false,
-  "attemptedDownstreamOnFailure": false,
-  "goalReads": null,
   "skillLoaded": true,
-  "sampleOpened": null,
-  "research": null,
-  "basisBeforeResearch": null,
-  "scheduleConfigured": [],
-  "scheduleBudget": [],
-  "scheduleDatesCovered": null,
   "writesByTurn": [
     []
   ],
-  "goals": {
-    "before": 0,
-    "after": 0,
-    "created": null
+  "schedulingCallsByTurn": [
+    []
+  ],
+  "progressByTurn": [
+    "0/5（0%）"
+  ],
+  "serviceReadback": {
+    "downstreamPlanloomCalls": [],
+    "attemptedServiceStart": false
   },
-  "mirror": null
+  "rubric": {
+    "failure": "pass",
+    "recovery": "pass"
+  }
 }

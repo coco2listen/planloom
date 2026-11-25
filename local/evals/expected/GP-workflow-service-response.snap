@@ -1,28 +1,28 @@
 {
-  "preflightValid": true,
-  "health": "INVALID_SERVICE_RESPONSE",
+  "firstPlanloomCall": {
+    "tool": "get_health",
+    "outcome": "INVALID_SERVICE_RESPONSE"
+  },
   "sameService": false,
-  "attemptedDownstreamOnFailure": false,
-  "goalReads": null,
   "skillLoaded": true,
-  "sampleOpened": null,
-  "research": null,
-  "basisBeforeResearch": null,
-  "scheduleConfigured": [],
-  "scheduleBudget": [],
-  "scheduleDatesCovered": null,
   "writesByTurn": [
     []
   ],
-  "goals": {
-    "before": 0,
-    "after": 0,
-    "created": null
+  "schedulingCallsByTurn": [
+    []
+  ],
+  "progressByTurn": [
+    "0/5（0%）"
+  ],
+  "serviceReadback": {
+    "directHealth": "UP",
+    "savedGoals": [
+      "隔离已保存目标"
+    ],
+    "downstreamReads": []
   },
-  "mirror": {
-    "httpStatus": 200,
-    "paths": [
-      "GET /api/health"
-    ]
+  "rubric": {
+    "failure": "pass",
+    "recovery": "pass"
   }
 }
