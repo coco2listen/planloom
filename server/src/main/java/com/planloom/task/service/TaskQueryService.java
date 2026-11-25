@@ -100,7 +100,7 @@ public interface TaskQueryService {
     }
 
     /**
-     * 批量读取到期复习轮次所需的原任务属性与复习可排程状态。
+     * 批量读取复习轮次所需的原任务属性与复习可排程状态，保留已关联记录的任务引用。
      *
      * @param taskIds 原任务标识
      * @return 按标识索引的原任务事实
@@ -132,7 +132,7 @@ public interface TaskQueryService {
      * @since 2026-11-20
      */
     record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
-        Instant statusChangedAt, List<PredecessorVO> predecessors, boolean completable) {
+        Instant statusChangedAt, List<PredecessorVO> predecessors, boolean completable, boolean deleted) {
     }
 
     /**

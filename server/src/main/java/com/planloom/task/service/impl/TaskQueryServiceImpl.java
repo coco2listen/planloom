@@ -347,14 +347,14 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             if (task.deletedAt() != null) {
                 return new PlanTaskFacts(task.name(), List.of(),
                     new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()),
-                    null, List.of(), false);
+                    null, List.of(), false, true);
             }
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
                 schedulability(task, path, attributions, facts.references(), List.of()),
                 instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
-                predecessors.getOrDefault(task.id(), List.of()), task.canComplete());
+                predecessors.getOrDefault(task.id(), List.of()), task.canComplete(), false);
         }));
     }
 
@@ -397,9 +397,15 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return Map.of();
         }
         List<Task> records = tasks.selectList(Wrappers.<Task>query()
-            .isNull("deleted_at").apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
+            .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            if (task.deletedAt() != null) {
+                PreviewRefVO removed =
+                    new PreviewRefVO(RefTargetType.TASK, Long.toString(task.id()), task.name(), true);
+                return new ReviewTaskFacts(removed, task.executionScope(), task.completionCriteria(),
+                    new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()));
+            }
             HierarchyRow hierarchy = facts.hierarchy().get(task.id());
             List<NotSchedulableReason> blockers = new ArrayList<>();
             if (task.status() != TaskStatus.COMPLETED) {

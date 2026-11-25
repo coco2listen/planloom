@@ -319,3 +319,30 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
     available: available.map(status),
   }, null, 2) + '\n').toMatchSnapshot('goal-soft-deletion-current-work.json');
 });
+
+test('目标软删除后，到期复习候选只保留当前任务', async ({ page, service }) => {
+  const { createGoal, createTask, request, data, mcp, preview, complete } = await goalTestSession(page, service);
+  const goal = (await createGoal({ name: '复习目标' })).goal.goal;
+  for (const [name, attributions] of [['退出复习', [{ goalId: goal.goalId }]], ['继续复习', []]] as const) {
+    const taskId = await createTask({ name, attributions, needsReview: true });
+    const taskPath = '/tasks/' + taskId;
+    const basis = (await preview(taskPath, 0)).previewBasis;
+    const completed = await complete(taskPath, 0, basis);
+    if (completed.status !== 200) throw new Error(JSON.stringify(completed));
+  }
+  await service.setClock('2026-11-22T04:00:00Z');
+  const duePath = '/review-rounds/due?date=2026-11-22';
+  async function due(headers?: Record<string, string>) {
+    const reply = await request('GET', duePath, undefined, headers);
+    return [reply.status, reply.body.code,
+      reply.body.data?.items.map((row: { task: { name: string } }) => row.task.name).sort() ?? null];
+  }
+  const before = await due();
+  const goalPath = '/goals/' + goal.goalId;
+  const basis = (await data('POST', goalPath + '/deletion-preview')).previewBasis;
+  const deleted = await request('DELETE', goalPath + '?' + new URLSearchParams({
+    baseVersion: String(goal.version), previewBasis: basis,
+  }));
+  expect(JSON.stringify([before, [deleted.status, deleted.body.code], await due(), await due(mcp)], null, 2) + '\n')
+    .toMatchSnapshot('goal-soft-deletion-review-candidates.json');
+});
