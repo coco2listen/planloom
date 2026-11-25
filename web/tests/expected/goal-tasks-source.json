@@ -1,0 +1,88 @@
+{
+  "apiRows": [
+    [
+      "旧工具适配",
+      "CANCELLED",
+      false,
+      null,
+      null
+    ],
+    [
+      "确认版本号",
+      "COMPLETED",
+      true,
+      "发布准备",
+      null
+    ],
+    [
+      "修订使用手册",
+      "TODO",
+      false,
+      null,
+      "手册可用"
+    ],
+    [
+      "整理发布清单",
+      "TODO",
+      false,
+      "发布准备",
+      null
+    ],
+    [
+      "签名发布制品",
+      "TODO",
+      false,
+      "发布准备",
+      "制品已签名"
+    ],
+    [
+      "验证签名",
+      "TODO",
+      false,
+      "发布准备",
+      "制品已签名"
+    ]
+  ],
+  "total": 6,
+  "beforeProgress": {
+    "done": 1,
+    "total": 5
+  },
+  "taskPage": [
+    [
+      "旧工具适配",
+      "已取消",
+      false
+    ],
+    [
+      "确认版本号",
+      "已完成",
+      true
+    ],
+    [
+      "修订使用手册",
+      "待办",
+      false
+    ],
+    [
+      "整理发布清单",
+      "待办",
+      false
+    ],
+    [
+      "签名发布制品",
+      "待办",
+      false
+    ],
+    [
+      "验证签名",
+      "待办",
+      false
+    ]
+  ],
+  "taskPageFilter": [
+    true,
+    "ALL",
+    "true"
+  ]
+}

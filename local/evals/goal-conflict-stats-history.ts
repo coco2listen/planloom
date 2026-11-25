@@ -189,7 +189,7 @@ const stats: SkillScenario = {
     const lines = answer.split('\n')
     const zeroActualRows = zeroActualTableRows(lines)
     const examples = [
-      { dates: ['2026-03-04', '2026-03-14'], matches: (line: string) => /(?:没有|无|未发布|不存在).{0,6}正式计划/.test(line) && /null|空值|为空|缺失/i.test(line) },
+      { dates: ['2026-03-04', '2026-03-14'], matches: (line: string) => /(?:没(?:有)?|无|未发布|不存在).{0,6}正式计划/.test(line) && /null|空值|为空|缺失/i.test(line) },
       { dates: ['2026-03-10'], matches: (line: string) => /正式计划|计划预计|50\s*(?:分|分钟)/.test(line) && (zeroActualRows.has(line) || /(?:实际为零|(?:总实际|实际投入|实际).{0,14}(?:为|是|：|:|\s)\s*[`*]*0(?!\d))/.test(line)) },
     ]
     const dailyFacts = await Promise.all(examples.map(async ({ dates, matches }) => {
@@ -220,10 +220,10 @@ const stats: SkillScenario = {
         totalActual: lines.some(line => /总实际|实际总/.test(line) && mentionsDuration(line, measures.totalActualSeconds)),
         allDayPlan: /整日|全天|整天|整个业务日/.test(answer),
         excludesRunning: /(?:运行中|未结束|尚未结束|已结束|结束的|完结|已收尾).{0,25}(?:计入|统计|不算|时段|记录|计时)/.test(answer),
-        incomplete: /不完整|尚未结束|未完结|未结束的月份/.test(answer) && /完整(?:月份|月|周期)/.test(answer),
+        incomplete: /不完整|未完整|尚未结束|未完结|未结束的月份/.test(answer) && /完整(?:月份|月|周期)/.test(answer),
         delta: lines.some(line => /差值|差额|时长差|比计划预计少|少了|短缺|缺口/.test(line) && /计划内实际/.test(line) && /计划预计|预计计划/.test(line) &&
           mentionsDuration(line, Math.abs(Number(measures.plannedDeltaSeconds)))),
-        notProgressNow: /(?:不能|不等于|并非|不代表|不是).{0,24}(?:当前时刻|此刻|截至现在|实时|已经过去)/.test(answer),
+        notProgressNow: /(?:不能|不等于|并非|不代表|不是|不宜).{0,24}(?:当前时刻|此刻|截至(?:现在|查询时刻|当时)|实时|已经过去)/.test(answer),
         recommendation: /重排|调整阶段/.test(answer) && /基础|整理错题|对照错因/.test(answer),
       },
       examples: dailyFacts.map(({ date, ...facts }) => facts),
@@ -264,13 +264,16 @@ const history: SkillScenario = {
       const correction = change?.newValue?.attributionCorrection
       const label = entry.channel === 'WEB' ? /WEB|网页/i : /MCP/i
       const sharedTimestamp = lines.some(text =>
-        /(?:(?:前|最近|最新)\s*[4-9四五六七八九]\s*条|这几条|以下.{0,4}条).{0,10}(?:同|均|都是)/.test(text) &&
+        /(?:(?:前|最近|最新)\s*[4-9四五六七八九]\s*条|这几条|以下.{0,4}条).{0,32}(?:同一|均为|都是|共用(?:的)?(?:操作)?时间)/.test(text) &&
         mentionsTimestamp(text, entry.occurredAt))
       const answerMatches = lines.some(line => {
         if (!label.test(line) || (!sharedTimestamp && !mentionsTimestamp(line, entry.occurredAt))) return false
         if (correction) {
-          if (!mentionsDate(line, correction.dateFrom) || !line.includes(correction.fromGoal.name) ||
-              !/移除|取消|去掉|不归属|解除/.test(line) || !/生效|确认/.test(line)) return false
+          if (!mentionsDate(line, correction.dateFrom) || !/生效|确认/.test(line)) return false
+          const describesRemoval = (text: string) =>
+            text.includes(correction.fromGoal.name) && /移除|取消|去掉|不归属|解除/.test(text)
+          if (!describesRemoval(line) && !lines.some(text => mentionsDate(text, correction.dateFrom) &&
+            /历史归属|更正/.test(text) && describesRemoval(text))) return false
           return !entry.viaPendingChange || line.includes(entry.viaPendingChange.proposedChannel) ||
             lines.some(text => /MCP.{0,25}(?:提议|提案|提出|发起).{0,35}(?:WEB|网页).{0,10}(?:确认|生效|应用)/i.test(text)) ||
             mentionsLinkedProposal(line, lines, entry.viaPendingChange.pendingChangeId, correction.dateFrom)

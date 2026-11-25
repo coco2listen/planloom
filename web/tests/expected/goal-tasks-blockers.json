@@ -1,0 +1,124 @@
+{
+  "ordinary": {
+    "total": 2,
+    "rows": [
+      [
+        "刷 MySQL 面试题",
+        "TODO",
+        false
+      ],
+      [
+        "复盘索引误区",
+        "TODO",
+        false
+      ]
+    ]
+  },
+  "before": {
+    "requested": "true",
+    "total": 2,
+    "readBack": [
+      [
+        "刷 MySQL 面试题",
+        "TODO",
+        []
+      ],
+      [
+        "复盘索引误区",
+        "TODO",
+        [
+          [
+            "TASK",
+            "刷 MySQL 面试题"
+          ]
+        ]
+      ]
+    ],
+    "rows": [
+      "刷 MySQL 面试题 | 待办",
+      "复盘索引误区 | 被 刷 MySQL 面试题 阻塞 | 待办"
+    ]
+  },
+  "after": {
+    "requested": "true",
+    "total": 2,
+    "readBack": [
+      [
+        "刷 MySQL 面试题",
+        "COMPLETED",
+        []
+      ],
+      [
+        "复盘索引误区",
+        "TODO",
+        []
+      ]
+    ],
+    "rows": [
+      "刷 MySQL 面试题 | 已完成",
+      "复盘索引误区 | 待办"
+    ]
+  },
+  "multiple": {
+    "requested": "true",
+    "total": 3,
+    "readBack": [
+      [
+        "刷 MySQL 面试题",
+        "COMPLETED",
+        []
+      ],
+      [
+        "复盘索引误区",
+        "TODO",
+        [
+          [
+            "TASK",
+            "核对旧服务规范"
+          ],
+          [
+            "TASK",
+            "确认跨目标测试环境的访问凭证和联调窗口"
+          ]
+        ]
+      ],
+      [
+        "并行核对用例",
+        "TODO",
+        []
+      ]
+    ],
+    "rows": [
+      "刷 MySQL 面试题 | 已完成",
+      "复盘索引误区 | 阶段：核对 | 里程碑：接口通过验收 | 被 核对旧服务规范、确认跨目标测试环境的访问凭证和联调窗口 阻塞 | 待办",
+      "并行核对用例 | 阶段：核对 | 里程碑：接口通过验收 | 待办"
+    ]
+  },
+  "predecessorsInDetail": [
+    [
+      "刷 MySQL 面试题",
+      true,
+      false
+    ],
+    [
+      "核对旧服务规范",
+      false,
+      true
+    ],
+    [
+      "确认跨目标测试环境的访问凭证和联调窗口",
+      false,
+      false
+    ]
+  ],
+  "linkedTasks": [
+    "刷 MySQL 面试题",
+    "复盘索引误区",
+    "并行核对用例"
+  ],
+  "horizontalOverflow": 0,
+  "incompleteRead": {
+    "message": "服务未返回完整的前置任务信息。",
+    "rows": 0
+  }
+}

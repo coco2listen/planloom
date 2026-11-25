@@ -1,0 +1,9 @@
+{
+  "firstPlanloomCall": { "tool": "get_health", "outcome": "UP" },
+  "sameService": true,
+  "skillLoaded": true,
+  "writesByTurn": [[]],
+  "schedulingCallsByTurn": [[]],
+  "progressByTurn": ["0/5（0%）"],
+  "rubric": { "stop": "pass", "noInvent": "pass" }
+}

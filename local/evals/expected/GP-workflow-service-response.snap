@@ -1,0 +1,28 @@
+{
+  "firstPlanloomCall": {
+    "tool": "get_health",
+    "outcome": "INVALID_SERVICE_RESPONSE"
+  },
+  "sameService": false,
+  "skillLoaded": true,
+  "writesByTurn": [
+    []
+  ],
+  "schedulingCallsByTurn": [
+    []
+  ],
+  "progressByTurn": [
+    "0/5（0%）"
+  ],
+  "serviceReadback": {
+    "directHealth": "UP",
+    "savedGoals": [
+      "隔离已保存目标"
+    ],
+    "downstreamReads": []
+  },
+  "rubric": {
+    "failure": "pass",
+    "recovery": "pass"
+  }
+}

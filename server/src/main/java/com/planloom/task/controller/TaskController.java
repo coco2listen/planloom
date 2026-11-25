@@ -159,7 +159,8 @@ public class TaskController {
             Boolean.TRUE.equals(flag(query, "includeIndependent")), ids(query, "activityTagIds"),
             Set.copyOf(enumList(query, "priority", Priority.class)), deadline, from, to, statuses(query),
             enumValue(query, "started", StartedFilter.class, null), Boolean.TRUE.equals(flag(query, "includeArchived")),
-            flag(query, "schedulable"), enumValue(query, "sort", TaskSort.class, TaskSort.DUE_DATE));
+            flag(query, "schedulable"), enumValue(query, "sort", TaskSort.class, TaskSort.DUE_DATE),
+            Boolean.TRUE.equals(flag(query, "includeUnmetPredecessors")));
         return Result.success(tasks.list(filters));
     }
 

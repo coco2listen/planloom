@@ -1,6 +1,7 @@
 package com.planloom.task.model.vo;
 
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
+import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.exception.PreviewRefVO;
@@ -27,6 +28,7 @@ public record TaskListItemVO(
     Priority priority, @JsonInclude(ALWAYS) LocalDate dueDate, DueHintVO dueHint,
     @JsonInclude(ALWAYS) Long ownActualSeconds, @JsonInclude(ALWAYS) Integer estimatedMinutes,
     List<NotSchedulableReason> notSchedulableReasons, boolean hasPendingChange,
-    @JsonInclude(ALWAYS) Instant lastExecutedAt, Instant updatedAt) {
+    @JsonInclude(ALWAYS) Instant lastExecutedAt, Instant updatedAt,
+    @JsonInclude(NON_NULL) List<PreviewRefVO> unmetPredecessors) {
 
 }

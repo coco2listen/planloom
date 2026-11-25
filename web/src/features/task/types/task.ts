@@ -61,6 +61,7 @@ export interface TaskListItem {
   ownActualSeconds: number | null;
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
+  unmetPredecessors?: (Ref & { type: 'TASK' })[];
   hasPendingChange: boolean;
   lastExecutedAt: string | null;
   updatedAt: string;

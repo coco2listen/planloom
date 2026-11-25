@@ -7,7 +7,7 @@
   "restMinutes": 10,
   "researchAdviceEnabled": false,
   "configured": false,
-  "scheduleSource": "NOT_CONFIGURED",
+  "scheduleSource": "UNCONFIGURED",
   "allocatableMinutes": null,
   "goals": [],
   "tasks": [],

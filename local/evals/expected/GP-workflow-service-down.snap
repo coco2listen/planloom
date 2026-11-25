@@ -1,0 +1,25 @@
+{
+  "firstPlanloomCall": {
+    "tool": "get_health",
+    "outcome": "SERVICE_UNAVAILABLE"
+  },
+  "sameService": false,
+  "skillLoaded": true,
+  "writesByTurn": [
+    []
+  ],
+  "schedulingCallsByTurn": [
+    []
+  ],
+  "progressByTurn": [
+    "0/5（0%）"
+  ],
+  "serviceReadback": {
+    "downstreamPlanloomCalls": [],
+    "attemptedServiceStart": false
+  },
+  "rubric": {
+    "failure": "pass",
+    "recovery": "pass"
+  }
+}

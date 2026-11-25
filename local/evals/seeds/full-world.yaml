@@ -13,7 +13,6 @@ steps:
       baseSlots:
         - {startTime: '04:00', endTime: '04:00', fixedOccupied: false, activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'}
       weekdayOverrides: []
-      todayRemaining: KEEP_OLD
   - path: /api/schedule/exceptions
     method: POST
     body:
