@@ -15,17 +15,40 @@
 
 .goal-edit-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 
-.app-dialog.goal-edit-dialog { width: min(32rem, calc(100vw - 2rem)); }
-.goal-edit-form, .goal-edit-form fieldset, .goal-edit-field { display: grid; gap: .5rem; min-width: 0; }
-.goal-edit-form fieldset { gap: .75rem; }
-.goal-edit-form footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; }
+.app-dialog.ui-dialog.goal-edit-dialog { width: min(34.375rem, calc(100vw - 2rem)); }
+.app-dialog.ui-dialog.goal-edit-dialog[data-target="goal"] { width: min(40rem, calc(100vw - 2rem)); }
+.app-dialog.ui-dialog.goal-edit-dialog:has(.goal-edit-recovery) { width: min(30rem, calc(100vw - 2rem)); }
+.app-dialog.goal-edit-dialog, .app-dialog.goal-phase-dialog[data-state]:has(.goal-edit-form) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-ui-4);
+}
+.goal-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-ui-4);
+  min-height: 0;
+  min-width: 0;
+}
+.goal-edit-fields, .goal-edit-field, .goal-edit-recovery { display: grid; min-width: 0; }
+.goal-edit-recovery { gap: var(--spacing-ui-4); }
+.goal-edit-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+}
+.goal-edit-fields { gap: var(--spacing-ui-3); }
+.goal-edit-field { gap: var(--spacing-ui-1); }
+.goal-edit-field label { color: var(--color-muted-foreground); font-size: var(--text-xs); }
+.goal-edit-field > [data-slot="input"] { --color-border-strong: var(--color-border-control); }
+.goal-edit-field :is([data-slot="textarea"], [data-slot="native-select"]) { --color-input: var(--color-border-control); }
+.goal-edit-field [data-slot="native-select-wrapper"] { width: 100%; }
+.goal-edit-form footer, .goal-edit-recovery footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--spacing-ui-2); }
+.goal-edit-form footer { flex: none; }
 .goal-edit-form footer .muted { margin-inline-end: auto; }
-.goal-edit-field textarea, .goal-edit-field select {
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: .4rem .65rem;
-  background: var(--color-card);
+@media (min-width: 540px) {
+  .goal-edit-fields[data-target="goal"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .goal-edit-fields[data-target="goal"] > .goal-edit-field:not([data-half]) { grid-column: 1 / -1; }
 }
 
 .goal-lifecycle-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
