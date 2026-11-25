@@ -102,7 +102,7 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
   flex-wrap: wrap;
   gap: var(--spacing-ui-2);
 }
-.goal-route-heading h2, .goal-milestone-section h2 {
+.goal-route-heading h2, .goal-milestone-section h2, .goal-task-section h2 {
   font-size: var(--text-xl);
   font-weight: 600;
   line-height: var(--leading-lg);
@@ -180,7 +180,10 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
 .goal-detail-text-action:not(:disabled):hover { text-decoration: underline; }
 
 .goal-milestone-section { display: grid; min-width: 0; }
-.goal-milestone-section h2 { padding-bottom: var(--spacing-ui-1); border-bottom: 1px solid var(--color-ui-subtle); }
+.goal-milestone-section h2, .goal-task-section h2 {
+  padding-bottom: var(--spacing-ui-1);
+  border-bottom: 1px solid var(--color-ui-subtle);
+}
 .goal-milestone-overview {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, .85fr) auto;
