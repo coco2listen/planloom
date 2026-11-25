@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { phaseStatuses, type Milestone, type Phase } from '../types/goal';
+import { GoalDeletionDialog } from './GoalDeletionDialog';
 import { GoalEditForm, type GoalEditFormHandle } from './GoalEditDialog';
 import { EvidenceConditions, evidenceTriggerId, OutcomeEvidenceFlow } from './OutcomeEvidence';
-import { RouteDeletionDialog } from './RouteDeletionDialog';
 
 export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onViewMilestone, onDeleted, onApplied }: {
   goalId: string;
@@ -138,8 +138,11 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
               {phase.allowedActions.includes('UPDATE_INFO') && <Button ref={editTrigger} type="button" variant="outline"
                 onClick={() => { setEditNotice(undefined); setEditing(true); }}>编辑名称与说明</Button>}
               {(phase.allowedActions.includes('DELETE')
-                || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
-                goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={onDeleted} />}
+                || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <GoalDeletionDialog
+                goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={deleted => {
+                  setOpen(false);
+                  onDeleted(deleted);
+                }} />}
             </footer>
           </>}
     </DialogContent>

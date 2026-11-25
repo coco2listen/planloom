@@ -18,7 +18,7 @@ type Props<Kind extends DeletionTarget['kind']> = {
   onDeleted: (target: { kind: Kind; name: string }) => void;
 };
 
-const blockerLabels: Record<DeletionBlocker['kind'], string> = {
+export const deletionBlockerLabels: Record<DeletionBlocker['kind'], string> = {
   TASK_ATTRIBUTIONS: '任务归属', OUTCOME_EVIDENCE: '成果证明', PHASE_SWITCH_HISTORY: '阶段切换',
   ACHIEVEMENT_HISTORY: '验收历史', EXIT_CONDITION_REFERENCES: '退出条件引用', PENDING_CHANGES: '待确认变更',
   DEPENDENCY_REFERENCES: '依赖引用', EXECUTION_INVESTMENT: '执行投入', EXECUTION_RECORDS: '执行记录',
@@ -200,7 +200,7 @@ function DeletionImpact({ preview, label, targetId, name }: { preview: DeletionP
       </ul>
     </div> : preview.blockers.map(blocker => <div className="goal-deletion-group" key={blocker.kind}>
       <h3>{blocker.kind === 'DEPENDENCY_REFERENCES' && label === '阶段'
-        ? '归入本阶段的里程碑' : blockerLabels[blocker.kind]} <span>{blocker.count}</span></h3>
+        ? '归入本阶段的里程碑' : deletionBlockerLabels[blocker.kind]} <span>{blocker.count}</span></h3>
       <ul>
         {blocker.seconds != null && <li>累计 {displayDuration(blocker.seconds)}</li>}
         {blocker.refs.map(ref => <li key={ref.id}>{blocker.kind === 'OUTCOME_EVIDENCE'

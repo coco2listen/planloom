@@ -1,7 +1,8 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Calendar, ChevronRight, CircleHelp, Clock3, Copy } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
+import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Button } from '../../../components/ui/button';
@@ -20,6 +21,11 @@ const planningInstruction = '帮我规划一个目标';
 
 export function GoalListPage({ search, change }: { search: GoalSearch; change: (next: GoalSearch, replace?: boolean) => void }) {
   const goals = useListGoals(search);
+  const router = useRouter();
+  const deletion = useLocation({ select: location => location.state.deletedGoal });
+  const [deletedGoalId, setDeletedGoalId] = useState(deletion?.id);
+  const { toast, showToast, dismissToast } = useDesignToast();
+  const heading = useRef<HTMLHeadingElement>(null);
   const previous = readGoalListView();
   const selection = previous && sameGoalSearch(previous.search, search) ? previous : undefined;
   const empty = goals.data?.total === 0 && !goals.isPlaceholderData;
@@ -33,19 +39,31 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const restoredSelection = useRef<string | undefined>(undefined);
   const selectedId = selection?.selected;
   const selectedScroll = selection?.scroll;
+  const showDeletion = useEffectEvent((deleted: NonNullable<typeof deletion>) => {
+    setDeletedGoalId(deleted.id);
+    showToast({ kind: 'success', message: '已永久删除「' + deleted.name + '」' });
+    const location = router.state.location;
+    router.history.replace(location.href, { ...location.state, deletedGoal: undefined });
+  });
+  useEffect(() => { if (deletion) showDeletion(deletion); }, [deletion]);
+
   useLayoutEffect(() => {
-    if (!selectedId || goals.isPlaceholderData || !goals.data?.items.some(item => item.goalId === selectedId)) {
+    const restoreId = selectedId ?? deletedGoalId;
+    const selectedStillExists = goals.data?.items.some(item => item.goalId === selectedId);
+    if (!restoreId || goals.isPlaceholderData || !goals.data || (!selectedStillExists && restoreId !== deletedGoalId)) {
       restoredSelection.current = undefined;
       return;
     }
-    if (restoredSelection.current === selectedId) return;
+    if (restoredSelection.current === restoreId) return;
     const frame = requestAnimationFrame(() => {
-      restoredSelection.current = selectedId;
-      document.getElementById('goal-' + selectedId)?.focus({ preventScroll: true });
+      restoredSelection.current = restoreId;
+      const target = selectedStillExists ? document.getElementById('goal-' + selectedId) : heading.current;
+      target?.focus({ preventScroll: true });
       window.scrollTo(0, selectedScroll ?? 0);
+      if (restoreId === deletedGoalId) setDeletedGoalId(undefined);
     });
     return () => cancelAnimationFrame(frame);
-  }, [goals.data, goals.isPlaceholderData, selectedId, selectedScroll]);
+  }, [goals.data, goals.isPlaceholderData, selectedId, selectedScroll, deletedGoalId]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -64,7 +82,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   }
 
   return <main className="page-frame goal-page goal-list-page ui-theme">
-    <h1 className="page-title">目标</h1>
+    <h1 className="page-title" ref={heading} tabIndex={-1}>目标</h1>
     <ConnectionReadStatus time={goals.dataUpdatedAt} />
     <GoalListFilters search={search} change={change} disabled={goals.isError} />
     <section className="goal-list" aria-label="目标列表" aria-busy={loading}>
@@ -91,6 +109,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
           }}>{excludesArchived ? '包含已归档' : '清除筛选'}</Button>}
         </div>)}
     </section>
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </main>;
 }
 

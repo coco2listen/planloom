@@ -14504,6 +14504,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PreviewRefVO'
+        sharedTaskAttributions:
+          type: array
+          description: Retained goal attributions for each task in tasksKeepingOtherGoals, from the same deletion preview. The goal being deleted is excluded. Goal names are display labels.
+          items:
+            $ref: '#/components/schemas/SharedTaskAttributionVO'
         rulesToDisable:
           type: array
           items:
@@ -14511,6 +14516,22 @@ components:
           description: Rules that lose their last goal and are disabled with GOAL_SCOPE_EMPTIED (06 Q20).
         residue:
           $ref: '#/components/schemas/ResidualNoticeVO'
+    SharedTaskAttributionVO:
+      type: object
+      required:
+      - task
+      - remainingGoals
+      properties:
+        task:
+          allOf:
+          - $ref: '#/components/schemas/PreviewRefVO'
+          description: A reference with type TASK from tasksKeepingOtherGoals.
+        remainingGoals:
+          type: array
+          description: References with type GOAL.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
     MilestoneStatusImpactVO:
       type: object
       required:

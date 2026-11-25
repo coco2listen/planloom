@@ -161,12 +161,8 @@ body:has(.goal-evidence-alert) .app-dialog-overlay:has(+ .goal-evidence-dialog) 
 .goal-deletion-footer .button-secondary { font-weight: 400; }
 .goal-deletion-dialog:not(.goal-deletion-blocked) .goal-deletion-footer { margin-block-start: -2px; }
 .app-dialog.goal-deletion-dialog:not(.goal-deletion-blocked) { padding-block-end: 25px; }
-body:has(.goal-deletion-dialog) .goal-phase-dialog { visibility: hidden; }
-body:has(.goal-deletion-dialog) .app-dialog-overlay:has(+ .goal-phase-dialog) { opacity: 0; }
-.goal-deletion-success {
-  padding: 6px 12px; margin-block-end: 12px; border-radius: 8px;
-  color: var(--color-success-foreground); background: var(--color-muted);
-}
+body:has(.goal-route-deletion-dialog) .goal-phase-dialog { visibility: hidden; }
+body:has(.goal-route-deletion-dialog) .goal-phase-overlay { opacity: 0; }
 @media (max-width: 390px) {
   .goal-deletion-group { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }

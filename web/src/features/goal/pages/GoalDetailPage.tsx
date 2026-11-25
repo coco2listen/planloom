@@ -20,14 +20,14 @@ import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMe
 import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalPhasePanel } from '../components/GoalPhasePanel';
 import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/GoalLifecycleActions';
-import { RouteDeletionDialog } from '../components/RouteDeletionDialog';
+import { GoalDeletionDialog } from '../components/GoalDeletionDialog';
 import { GoalPendingChanges, GoalPendingReviewResult } from '../components/GoalPendingChanges';
 import { GoalProgress } from '../components/GoalProgress';
 import { EvidenceConditions } from '../components/OutcomeEvidence';
 import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
 import type { GoalPendingChange } from '../types/pending-changes';
 import {
-  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalHeader, type Milestone, type Phase,
+  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalHeader, type GoalList, type Milestone, type Phase,
 } from '../types/goal';
 import { dateLabel, deadlineHint } from './goal-display';
 import { readGoalListView } from './goal-list-state';
@@ -41,25 +41,25 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const detail = useGoalDetail(goalId);
   const cache = useQueryClient();
   const navigate = useNavigate();
-  const [goalDeleted, setGoalDeleted] = useState<string>();
   const [archivePending, setArchivePending] = useState<GoalHeader>();
-  const { toast, showToast, dismissToast } = useDesignToast(() => {
-    if (goalDeleted === goalId) void navigate({ to: '/goals', search: returnSearch, replace: true });
-  });
+  const { toast, showToast, dismissToast } = useDesignToast();
 
   function onLifecycleApplied(message: string) {
     showToast({ kind: 'success', message });
   }
 
-  function onGoalDeleted(name: string) {
-    setGoalDeleted(goalId);
-    showToast({ kind: 'success', message: '已永久删除「' + name + '」' });
+  async function onGoalDeleted(name: string) {
+    cache.setQueriesData<GoalList>({ queryKey: ['goals', 'list'] }, list => {
+      if (!list?.items.some(item => item.goalId === goalId)) return list;
+      return { items: list.items.filter(item => item.goalId !== goalId), total: list.total - 1 };
+    });
+    await navigate({ to: '/goals', search: returnSearch, replace: true, resetScroll: false,
+      state: { deletedGoal: { id: goalId, name } } });
     for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
       void cache.invalidateQueries({ queryKey: [key] });
     }
   }
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
-  const [deletionNotice, setDeletionNotice] = useState<{ goalId: string; text: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
   const reviewTrigger = useRef<HTMLButtonElement>(null);
@@ -95,18 +95,15 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
 
   function onRouteDeleted({ kind, name }: Parameters<RouteDeleted>[0]) {
     const label = kind === 'phase' ? '阶段' : '里程碑';
-    setDeletionNotice({ goalId, text: '已永久删除' + label + '「' + name + '」' });
-    window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
+    showToast({ kind: 'success', message: '已永久删除' + label + '「' + name + '」' });
+    void cache.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
+    void cache.invalidateQueries({ queryKey: ['decisions'] });
+    void cache.invalidateQueries({ queryKey: ['app-shell'] });
+    void cache.invalidateQueries({ queryKey: ['goals'] }).then(() => heading.current?.focus({ preventScroll: true }));
   }
   const previous = readGoalListView();
   const returnSearch = previous?.selected === goalId ? previous.search : {};
   const notFound = detail.error instanceof ProblemError && detail.error.status === 404;
-  if (goalDeleted === goalId) {
-    return <main className="page-frame goal-page">
-      <Link to="/goals" search={returnSearch} replace>返回目标列表</Link>
-      <DesignToast toast={toast} dismiss={dismissToast} />
-    </main>;
-  }
   if (!detail.data || notFound) {
     return <main className="page-frame goal-page goal-detail-page" aria-busy={detail.isFetching}>
       <nav aria-label="当前位置" className="goal-breadcrumb">
@@ -136,9 +133,11 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     menuEntries.unshift(goalCompletionMenuEntry({ goal, onApplied: onLifecycleApplied }));
   }
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
+    const blockedSuggestion = goal.allowedActions.includes('CANCEL') ? '可先取消目标，再归档。'
+      : goal.allowedActions.includes('ARCHIVE') ? '可归档此目标。' : undefined;
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
-      <RouteDeletionDialog goalId={goalId} target={goalTarget} menu={menu}
-        onDeleted={({ name }) => onGoalDeleted(name)} /> });
+      <GoalDeletionDialog goalId={goalId} target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
+        onDeleted={({ name }) => void onGoalDeleted(name)} /> });
   }
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;
   const initialSelection = initialReviewSelection(pending);
@@ -201,7 +200,6 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
       </div>
     </header>
     <GoalProgress progress={detail.data.progress} />
-    {deletionNotice?.goalId === goalId && <p className="goal-deletion-success" role="status">{deletionNotice.text}</p>}
     <div className="goal-detail-grid">
       <div className="goal-detail-main" role="region" aria-label="目标路线">
         <section className="goal-route-section" aria-label="阶段路线">
@@ -344,7 +342,7 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
     entries.push({ id: 'UNDO_ACHIEVEMENT', label: '纠正达成', render: menu => <MilestoneEvidenceActions milestone={milestone} phases={phases} menu={menu} onApplied={onApplied} /> });
   }
   if (milestone.allowedActions.includes('DELETE') || milestone.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) {
-    entries.push({ id: 'DELETE', label: '永久删除', render: menu => <RouteDeletionDialog goalId={goalId}
+    entries.push({ id: 'DELETE', label: '永久删除', render: menu => <GoalDeletionDialog goalId={goalId}
       target={target} onDeleted={onDeleted} menu={menu} /> });
   }
   const triggerId = milestoneTriggerId(milestone.milestoneId);
