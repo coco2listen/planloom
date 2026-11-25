@@ -135,7 +135,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       <div className="goal-detail-meta">
         <span className="goal-priority-pill">优先级 {priorities[goal.priority]}</span>
         {goal.deadlineDate && <time className="goal-deadline-meta" dateTime={goal.deadlineDate}>截止 {dateLabel(goal.deadlineDate)}</time>}
-        {goal.deadlineHint && <span className={goal.deadlineHint.kind === 'OVERDUE' ? 'goal-overdue' : 'muted'}>
+        {goal.deadlineHint && goal.deadlineHint.kind !== 'DAYS_LEFT' && <span className={goal.deadlineHint.kind === 'OVERDUE' ? 'goal-overdue' : 'muted'}>
           {deadlineHint(goal.deadlineHint)}
         </span>}
       </div>
@@ -282,7 +282,7 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
   const bodyId = triggerId + '-body';
   const phase = phases.find(item => item.phaseId === milestone.phaseId);
   const date = milestone.expectedDate?.split('-').map(Number);
-  return <div className="goal-milestone" data-open={open || undefined}>
+  return <div className="goal-milestone" role="group" aria-labelledby={triggerId} data-open={open || undefined}>
     <div className="goal-milestone-overview">
       <button type="button" className="goal-milestone-toggle" id={triggerId} aria-controls={bodyId}
         aria-expanded={open} onClick={onToggle}>
