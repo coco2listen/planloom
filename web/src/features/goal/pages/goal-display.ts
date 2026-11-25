@@ -11,8 +11,3 @@ export function deadlineHint(hint: DueHint) {
   if (hint.kind === 'DUE_TODAY') return '今天到期';
   return hint.kind === 'OVERDUE' ? `已逾期 ${hint.days} 天` : `还有 ${hint.days} 天`;
 }
-
-export function dateLabel(date: string) {
-  const [year, month, day] = date.split('-').map(Number);
-  return `${year}年${month}月${day}日`;
-}
