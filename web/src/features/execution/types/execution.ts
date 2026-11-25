@@ -105,7 +105,7 @@ export interface UnplannedActivityDeletionPreviewVO {
   unplannedActivityId: string;
   previewBasis: string;
   deletable: boolean;
-  blockedReasons: UnplannedActivityVO['blockedActions'][number]['reason'][];
+  blockedReasons: ('NOT_VOIDED' | 'TIMER_RUNNING' | 'CARRIES_REVIEW_PASS')[];
   segmentCount: number;
   dispositionCount: number;
   revokedReviewPassCount: number;
