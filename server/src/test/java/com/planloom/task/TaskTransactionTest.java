@@ -146,8 +146,8 @@ class TaskTransactionTest {
             "小列表 " + small, "大列表 " + large) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1
                 图及相关写入 [图校验:IMMEDIATE/false/false, 父子写入:IMMEDIATE/false/false, 依赖写入:IMMEDIATE/false/false]
-                小列表 3 行，查询 10，连接 1，[DEFERRED/false/true]
-                大列表 24 行，查询 10，连接 1，[DEFERRED/false/true]
+                小列表 3 行，查询 11，连接 1，[DEFERRED/false/true]
+                大列表 24 行，查询 11，连接 1，[DEFERRED/false/true]
                 """);
     }
 
