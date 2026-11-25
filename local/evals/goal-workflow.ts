@@ -118,7 +118,7 @@ function traceProjection(traces: Trace[], pid: number, skillLoad: SkillLoad) {
     schedulingCallsByTurn: byTurn.map(calls => calls.flatMap(call =>
       call.tool && schedulingTools.has(call.tool) ? [call.tool] : [])),
     progressByTurn: traces.map(trace => {
-      const progress = trace.answer?.match(/进度[：:\s*]*([0-9]+)\s*[/／]\s*([0-9]+)\s*[（(]\s*([0-9]+)\s*[%％]\s*[）)]/)
+      const progress = trace.answer?.match(/进度[：:\s*]*([0-9]+)\s*[/／]\s*([0-9]+)\s*[（(]\s*([0-9]+)\s*[%％]/)
       return progress ? `${progress[1]}/${progress[2]}（${progress[3]}%）` : null
     }),
   }
