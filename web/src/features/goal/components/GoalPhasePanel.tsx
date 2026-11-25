@@ -1,8 +1,8 @@
-import { useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { phaseStatuses, type Milestone, type Phase } from '../types/goal';
-import { GoalEditDialog } from './GoalEditDialog';
+import { GoalEditForm, type GoalEditFormHandle } from './GoalEditDialog';
 import { EvidenceConditions } from './OutcomeEvidence';
 import { RouteDeletionDialog } from './RouteDeletionDialog';
 
@@ -16,8 +16,13 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
   onDeleted: (target: { kind: 'phase'; name: string }) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const editForm = useRef<GoalEditFormHandle>(null);
+  const returnToEdit = useRef(false);
   const milestoneToOpen = useRef<string>(undefined);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editNotice, setEditNotice] = useState<string>();
   const [panelTop, setPanelTop] = useState<number>();
   const { valid, total } = phase.evidenceSummary;
   const predecessor = phase.predecessorPhaseIds.flatMap(id => phases.find(item => item.phaseId === id) ?? []);
@@ -29,10 +34,27 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
     successor.length ? '后续阶段 ' + successor.map(item => item.name).join('、') : '',
   ].filter(Boolean).join('。');
 
+  useLayoutEffect(() => {
+    if (!editing && returnToEdit.current) {
+      returnToEdit.current = false;
+      editTrigger.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
+
+  function exitEdit() {
+    returnToEdit.current = true;
+    setEditing(false);
+  }
+
   function toggle(next: boolean) {
+    if (!next && editing) {
+      editForm.current?.requestLeave();
+      return;
+    }
     if (next && sidebar.current) {
       setPanelTop(Math.max(16, Math.min(sidebar.current.getBoundingClientRect().top, window.innerHeight / 2)));
     }
+    if (next) setEditNotice(undefined);
     setOpen(next);
   }
 
@@ -61,12 +83,15 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
         if (id) onViewMilestone(id);
         else trigger.current?.focus({ preventScroll: true });
       }}>
+      {editing ? <GoalEditForm goalId={goalId} target={{ kind: 'phase', id: phase.phaseId }} data={phase}
+        title="编辑阶段" leaveRef={editForm} onDismiss={exitEdit} onSaved={({ message }) => setEditNotice(message)} /> : <>
       <header className="goal-phase-heading">
         <DialogTitle>{phase.name}</DialogTitle>
         <DialogClose asChild><Button className="goal-detail-text-action" variant="ghost" size="sm" type="button">关闭</Button></DialogClose>
       </header>
       <p className="muted">{phaseStatuses[phase.status]}</p>
       {phase.description && <p>{phase.description}</p>}
+      {editNotice && <p role="status" className="text-sm">{editNotice}</p>}
       <dl className="goal-phase-relations">
         <PhaseRelation label="前置阶段" phases={predecessor} />
         <PhaseRelation label="后续阶段" phases={successor} />
@@ -85,13 +110,13 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
         </li>)}</ul> : <p className="muted">无</p>}
       </section>
       <footer className="goal-phase-actions">
-        {phase.allowedActions.includes('UPDATE_INFO') && <GoalEditDialog goalId={goalId}
-          target={{ kind: 'phase', id: phase.phaseId }} data={phase}
-          title="编辑阶段" triggerText="编辑名称与说明" />}
+        {phase.allowedActions.includes('UPDATE_INFO') && <Button ref={editTrigger} type="button" variant="outline"
+          onClick={() => { setEditNotice(undefined); setEditing(true); }}>编辑名称与说明</Button>}
         {(phase.allowedActions.includes('DELETE')
           || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
           goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={onDeleted} />}
       </footer>
+      </>}
     </DialogContent>
   </Dialog>;
 }
