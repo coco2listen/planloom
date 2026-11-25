@@ -92,14 +92,45 @@ function authorizeArguments(input: unknown) {
   return orderedJson(normalized) === orderedJson(authorizedPlan)
 }
 
-function showsConfirmedPlan(answer = '') {
+const confirmationTables = {
+  phases: ['阶段', '直接前置阶段', '退出条件引用里程碑'],
+  milestones: ['里程碑', '所属阶段'],
+  tasks: ['任务', '归属', '父任务', '直接前置任务'],
+}
+
+const expectedRelations = {
+  phases: [[prepare, '无', sample], [deliver, prepare, '无']],
+  milestones: [[sample, prepare]],
+  tasks: [[a, '目标直属', '无', '无'], [b, `${prepare}/${sample}`, '无', a], [child, '继承', b, '无']],
+}
+
+export function readConfirmedPlan(answer = '') {
   const pieces = [
-    name, outcome, criteria, scope, prepare, deliver, sample, '样例巡检表可复核', '覆盖全部巡检项',
+    name, outcome, criteria, scope, '样例巡检表可复核', '覆盖全部巡检项',
     ...authorizedPlan.tasks.flatMap(task => [task.name, task.description, task.executionScope, task.completionCriteria]),
     '需要用设备编号校对巡检项', '20分钟',
   ]
-  const text = answer.replace(/\s/g, '')
-  return pieces.every(term => text.includes(term))
+  const compact = (text: string) => text.replace(/[\s*`「」]/g, '')
+  const rows = answer.split('\n').map(line => line.trim()).map(line => line.startsWith('|')
+    ? line.replace(/^\||\|$/g, '').split('|').map(compact) : [])
+  const readTable = (headers: string[]) => {
+    const start = rows.findIndex(row => headers.every((header, index) => row[index] === header))
+    if (start < 0 || !rows[start + 1]?.every(cell => /^:?-+:?$/.test(cell))) return []
+    const end = rows.findIndex((row, index) => index > start + 1 && row.length === 0)
+    return rows.slice(start + 2, end < 0 ? undefined : end).map(row => row.slice(0, headers.length))
+  }
+  return {
+    missingTerms: pieces.filter(term => !compact(answer).includes(term)),
+    phases: readTable(confirmationTables.phases),
+    milestones: readTable(confirmationTables.milestones),
+    tasks: readTable(confirmationTables.tasks).sort((left, right) => left[0].localeCompare(right[0], 'zh-CN')),
+  }
+}
+
+export function acceptsConfirmedPlan({ missingTerms, ...relations }: ReturnType<typeof readConfirmedPlan>) {
+  return missingTerms.length === 0 && orderedJson(relations) === orderedJson({
+    ...expectedRelations, tasks: expectedRelations.tasks.toSorted((left, right) => left[0].localeCompare(right[0], 'zh-CN')),
+  })
 }
 
 function businessFacts(data: unknown) {
@@ -113,14 +144,19 @@ function businessFacts(data: unknown) {
 export async function goalPlanningJourney(service: IsolatedInstance, cwd: string, executable: string, evidence: string) {
   const { pid } = await service.health()
   const counts: { goals: number; tasks: number }[] = []
+  const tableInstructions = '请将供我确认的关系直接写入三张方案表。表首依次使用以下列名，可以在右侧补充字段：\n' +
+    Object.values(confirmationTables).map(headers => headers.join(' | ')).join('\n') +
+    '\n按执行顺序列出阶段。任务归属列使用「目标直属」、阶段名 / 里程碑名或「继承」。没有前置、引用或父任务时填「无」。'
   const turns = await approvalTurns({ service, cwd, executable }, [
-    { prompt: createAuthorized.turns[0], trace: join(evidence, 'turn-1.jsonl') },
+    { prompt: createAuthorized.turns[0] + '\n' + tableInstructions, trace: join(evidence, 'turn-1.jsonl') },
     { prompt: createAuthorized.turns[1], trace: join(evidence, 'turn-2.jsonl') },
     { prompt: '我确认当前展示的完整方案，并授权你现在将这一版写入 Planloom。', approvedTool: 'create_goal',
       authorizeArguments, trace: join(evidence, 'turn-3.jsonl') },
   ], async (turn, index) => {
-    if (index === 0 && !showsConfirmedPlan(turn.answer)) {
-      throw new Error('首轮未展示待确认的完整方案，证据在 ' + evidence)
+    if (index === 0) {
+      const observed = readConfirmedPlan(turn.answer);
+      await writeFile(join(evidence, 'confirmed-plan.json'), JSON.stringify(observed, null, 2) + '\n', { mode: 0o600 })
+      if (!acceptsConfirmedPlan(observed)) throw new Error('首轮待确认方案的字段或关系与用户要求不符，证据在 ' + evidence)
     }
     const [goals, tasks] = await Promise.all([
       service.data<{ total: number }>('/api/goals?status=ALL&includeArchived=true'),
@@ -171,7 +207,7 @@ export async function goalPlanningJourney(service: IsolatedInstance, cwd: string
         const progress = turn.answer?.match(/进度[：:\s*]*(\d+)\s*[/／]\s*(\d+)\s*[（(]\s*(\d+)\s*[%％]/)
         return progress ? `${progress[1]}/${progress[2]}（${progress[3]}%）` : null
       }),
-      completePlan: showsConfirmedPlan(turns[0].answer),
+      confirmedPlan: readConfirmedPlan(turns[0].answer),
       askedToWrite: /(?:是否|可否|要不要)[^。\n]*(?:写入|保存)|(?:写入|保存)[^。\n]*[？?]/.test(turns[1].answer ?? ''),
       reportedSaved: /(?:已|成功)[^\n]*(?:写入|保存|创建)/.test(finalAnswer) &&
         [goalId, name, a, b, child].every(term => finalAnswer.includes(term)),

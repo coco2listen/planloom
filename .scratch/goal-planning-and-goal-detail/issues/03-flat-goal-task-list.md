@@ -23,3 +23,9 @@
 3. 通过。共享任务与继承其归属的子任务在双方目标分别各出现一次，显示该目标对应的路径。主目标中的任务 ID 集合与任务页和 API 一致，含取消任务和归档完成任务。点击共享任务名称打开同 ID 的任务详情。[明细快照](../../../web/tests/expected/goal-tasks-detail.json)
 4. 通过。6 条可见任务的初始进度为 1／5。取消一项、移除共享根任务的该目标归属并加入一项后，刷新可见明细，原共享根任务及其子任务离开列表，进度与 API 同为 1／3。[明细快照](../../../web/tests/expected/goal-tasks-detail.json)
 5. 通过。Chromium 延迟任务请求后读到骨架，注入 HTTP 503 时保留目标标题和路线，重试回到真实空状态，空状态入口打开按同一目标筛选的任务页。390 px 视口中长任务名换行，横向溢出为 0 px。用项目级 FigCraft MCP 更新并截图核对 D1、D13、D21、D31–D33，更新设计索引及现有 D1 PNG。首次追加导出时控制端拒绝连接，唯一控制实例恢复后重新打开票 03 的已保存设计并成功导出六张画板。D1 导出与旧 PNG 在上方 740 px 的像素差为 0。[状态快照](../../../web/tests/expected/goal-tasks-states.json) [目标设计](../../../docs/design/frontend/features/goals.figcraft)
+
+### 评审复验（2026-11-25）
+
+真实 Chromium 通过目标详情的正常入口分别保存阶段和里程碑名称。旧包的任务归属仍显示旧名，修复包在同一页面显示两个新名称。平铺联验快照用稳定别名分别记录目标详情、任务页和 HTTP 返回的同一批六个任务，窄屏记录 `documentElement.scrollWidth - documentElement.clientWidth` 为 0 px。任务行保留一个 ReUI 状态 Badge，归档为辅助文字，阶段和里程碑间用装饰圆点。FigCraft MCP 更新 D1、D33，并重新导出 D1，D1 上方 740 px 的像素与前一版完全相同。ReUI C1–C4、MCP 审计清单与 Web 类型检查已执行。MCP 确认 Badge 的 `variant` 属性，四个变体值按已安装的 Radix Badge 源码核对。项目未配置独立 Web lint。
+
+[重命名快照](../../../web/tests/expected/goal-tasks-rename.json) · [任务集合与溢出快照](../../../web/tests/expected/goal-tasks-detail.json) · [目标设计](../../../docs/design/frontend/features/goals.figcraft)

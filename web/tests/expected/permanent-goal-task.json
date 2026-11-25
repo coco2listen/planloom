@@ -2,6 +2,7 @@
   "goal": [
     true,
     [
+      "随目标保存的任务",
       "删除任务观察"
     ],
     [
@@ -39,6 +40,19 @@
       "RESOURCE_DELETED"
     ]
   ],
+  "bundledTask": {
+    "before": [
+      "随目标保存的任务",
+      [
+        "旧目标名称"
+      ]
+    ],
+    "after": [
+      "随目标保存的任务",
+      []
+    ],
+    "candidates": 1
+  },
   "sharedTaskAttributions": [
     [
       [

@@ -29,9 +29,14 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const goalCreateKey = randomUUID();
   const goalInput = { name: '旧目标名称', phases: [
     { clientRef: 'phase', name: '要清除的阶段', exitConditions: [{ content: '私有退出条件' }] },
-  ], milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '要清除的里程碑', expectedDate: '2026-11-21' }] };
-  const creation = (await ok(send('POST', 'goals', goalInput, mcp, goalCreateKey))).goal;
+  ], milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '要清除的里程碑', expectedDate: '2026-11-21' }],
+  tasks: [{ clientRef: 'bundled', name: '随目标保存的任务', attribution: {} }] };
+  const receipt = await ok(send('POST', 'goals', goalInput, mcp, goalCreateKey));
+  const creation = receipt.goal;
   const goal = creation.goal;
+  const bundledId = receipt.idMappings.find((item: { clientRef: string }) => item.clientRef === 'bundled').id;
+  const bundledPath = 'tasks/' + bundledId;
+  const bundledBefore = await ok(send('GET', bundledPath));
   const taskCreateKey = randomUUID();
   const taskInput = { name: '删除任务观察', attributions: [{ goalId: goal.goalId }] };
   const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
@@ -75,6 +80,10 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const repeatedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
   const goalWrite = await send('PATCH', goalPath, { baseVersion: 0, name: '已删除' }, mcp);
   const goalWriteReplay = await send('POST', 'goals', goalInput, mcp, goalCreateKey);
+  const bundledAfter = await ok(send('GET', bundledPath));
+  const bundledCandidates = await ok(send('GET', 'tasks?q=' + encodeURIComponent(goalInput.tasks[0].name)));
+  const attributeNames = (detail: { attributions: { goal: { name: string } }[] }) =>
+    detail.attributions.map(item => item.goal.name);
   const taskBasis = await preview(taskPath);
   const staleTaskVersion = await remove(taskPath, 0, taskBasis.previewBasis);
   const staleTaskPreview = await remove(taskPath, 1, firstTaskBasis.previewBasis);
@@ -114,6 +123,11 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
       basis.rulesToDisable.length, basis.phases.length, basis.milestones.length, basis.conditionCount,
       basis.residue.matches.map((match: {snippet: string}) => match.snippet),
       code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite), code(goalWriteReplay)],
+    bundledTask: {
+      before: [bundledBefore.task.name, attributeNames(bundledBefore)],
+      after: [bundledAfter.task.name, attributeNames(bundledAfter)],
+      candidates: bundledCandidates.total,
+    },
     sharedTaskAttributions: basis.sharedTaskAttributions?.map((item: {
       task: { type: string; name: string }; remainingGoals: { type: string; name: string }[];
     }) => [[item.task.type, item.task.name], item.remainingGoals.map(ref => [ref.type, ref.name])]),
