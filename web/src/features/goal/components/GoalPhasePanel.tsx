@@ -1,12 +1,12 @@
-import { useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { phaseStatuses, type Milestone, type Phase } from '../types/goal';
 import { GoalEditDialog } from './GoalEditDialog';
-import { EvidenceConditions } from './OutcomeEvidence';
+import { EvidenceConditions, evidenceTriggerId, OutcomeEvidenceFlow } from './OutcomeEvidence';
 import { RouteDeletionDialog } from './RouteDeletionDialog';
 
-export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onViewMilestone, onDeleted }: {
+export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onViewMilestone, onDeleted, onApplied }: {
   goalId: string;
   phase: Phase;
   phases: Phase[];
@@ -14,9 +14,14 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
   sidebar: RefObject<HTMLElement | null>;
   onViewMilestone: (id: string) => void;
   onDeleted: (target: { kind: 'phase'; name: string }) => void;
+  onApplied: (message: string) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const milestoneToOpen = useRef<string>(undefined);
+  const [evidenceConditionId, setEvidenceConditionId] = useState<string>();
+  const evidenceLeave = useRef<(() => void) | null>(null);
+  const evidenceFocus = useRef<string>(undefined);
+  const activeCondition = phase.exitConditions.find(item => item.conditionId === evidenceConditionId);
   const [open, setOpen] = useState(false);
   const [panelTop, setPanelTop] = useState<number>();
   const { valid, total } = phase.evidenceSummary;
@@ -29,7 +34,23 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
     successor.length ? '后续阶段 ' + successor.map(item => item.name).join('、') : '',
   ].filter(Boolean).join('。');
 
+  function returnFromEvidence() {
+    evidenceFocus.current = evidenceConditionId;
+    setEvidenceConditionId(undefined);
+  }
+
+  useLayoutEffect(() => {
+    if (evidenceConditionId) return;
+    const id = evidenceFocus.current;
+    evidenceFocus.current = undefined;
+    if (id) document.getElementById(evidenceTriggerId(id))?.focus({ preventScroll: true });
+  }, [evidenceConditionId]);
+
   function toggle(next: boolean) {
+    if (!next && activeCondition) {
+      evidenceLeave.current?.();
+      return;
+    }
     if (next && sidebar.current) {
       setPanelTop(Math.max(16, Math.min(sidebar.current.getBoundingClientRect().top, window.innerHeight / 2)));
     }
@@ -61,6 +82,8 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
         if (id) onViewMilestone(id);
         else trigger.current?.focus({ preventScroll: true });
       }}>
+      {activeCondition ? <OutcomeEvidenceFlow key={activeCondition.conditionId} condition={activeCondition}
+        phase={phase} leaveRef={evidenceLeave} onReturn={returnFromEvidence} onApplied={onApplied} /> : <>
       <header className="goal-phase-heading">
         <DialogTitle>{phase.name}</DialogTitle>
         <DialogClose asChild><Button className="goal-detail-text-action" variant="ghost" size="sm" type="button">关闭</Button></DialogClose>
@@ -72,9 +95,10 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
         <PhaseRelation label="后续阶段" phases={successor} />
       </dl>
       <section>
-        <h3>退出条件</h3>
+        <h3>{total > 0 ? '退出条件 ' + valid + '/' + total : '退出条件'}</h3>
         {phase.exitConditions.length > 0
-          ? <EvidenceConditions conditions={phase.exitConditions} milestones={milestones} onViewMilestone={viewMilestone} />
+          ? <EvidenceConditions conditions={phase.exitConditions} milestones={milestones} onViewMilestone={viewMilestone}
+            onViewEvidence={setEvidenceConditionId} />
           : <p className="muted">还没有退出条件</p>}
       </section>
       <section>
@@ -92,6 +116,7 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
           || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
           goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={onDeleted} />}
       </footer>
+      </>}
     </DialogContent>
   </Dialog>;
 }

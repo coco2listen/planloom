@@ -1,58 +1,20 @@
 {
-  "focus": "记录成果证明",
-  "restored": "整理了 JVM 内存模型笔记，能讲清对象从分配到回收的过程",
-  "incomplete": "1 条成果条件缺少证明",
+  "restoredFocus": "记录成果证明",
+  "restored": "完成实验并复现了故障",
   "invalid": "证明已失效：引用的任务「内存泄漏排查练习」已撤销完成确认",
-  "problem": "当前证明存在问题；已达成状态不会自动撤销",
-  "progress": "1 / 共 1 · 已达成",
-  "warning": "里程碑「掌握 JVM 内存模型」已达成。撤回后该条件变为缺少证明，已达成状态不会自动撤销；需要时可以「纠正达成」。",
-  "modified": "证明在达成后有修改",
+  "achieved": "已达成",
+  "invalidProof": [
+    "完成实验并复现了故障",
+    "内存泄漏排查练习（已撤销完成确认）"
+  ],
   "layout": [
     {
-      "state": "记录证明",
       "viewport": 1440,
-      "overflow": [
-        0,
-        0
-      ]
+      "overflow": 0
     },
     {
-      "state": "记录证明",
       "viewport": 1366,
-      "overflow": [
-        0,
-        0
-      ]
-    },
-    {
-      "state": "证明失效",
-      "viewport": 1440,
-      "overflow": [
-        0
-      ]
-    },
-    {
-      "state": "证明失效",
-      "viewport": 1366,
-      "overflow": [
-        0
-      ]
-    },
-    {
-      "state": "撤回证明",
-      "viewport": 1440,
-      "overflow": [
-        0,
-        0
-      ]
-    },
-    {
-      "state": "撤回证明",
-      "viewport": 1366,
-      "overflow": [
-        0,
-        0
-      ]
+      "overflow": 0
     }
   ]
 }

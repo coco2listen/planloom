@@ -23,7 +23,8 @@ import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/Go
 import { RouteDeletionDialog } from '../components/RouteDeletionDialog';
 import { GoalPendingChanges } from '../components/GoalPendingChanges';
 import { GoalProgress } from '../components/GoalProgress';
-import { EvidenceConditions, MilestoneEvidenceActions } from '../components/OutcomeEvidence';
+import { EvidenceConditions } from '../components/OutcomeEvidence';
+import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
 import {
   goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalHeader, type Milestone, type Phase,
 } from '../types/goal';
@@ -168,7 +169,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
           {phases.length === 0
             ? <p className="muted">{routeIsEmpty ? '尚未规划阶段或里程碑' : '尚未规划阶段'}</p>
             : <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
-              phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted} />} />}
+              phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted}
+              onApplied={onLifecycleApplied} />} />}
         </section>
         {!routeIsEmpty && <Milestones goalId={goalId} phases={phases} milestones={milestones}
           pending={milestonesWithChanges} expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
@@ -285,7 +287,7 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
   }
   entries.push(...goalLifecycleMenuEntries({ goalId, target, allowed: milestone.allowedActions, onApplied }));
   if (milestone.allowedActions.includes('UNDO_ACHIEVEMENT')) {
-    entries.push({ id: 'UNDO_ACHIEVEMENT', label: '纠正达成', render: menu => <MilestoneEvidenceActions milestone={milestone} menu={menu} /> });
+    entries.push({ id: 'UNDO_ACHIEVEMENT', label: '纠正达成', render: menu => <MilestoneEvidenceActions milestone={milestone} phases={phases} menu={menu} onApplied={onApplied} /> });
   }
   if (milestone.allowedActions.includes('DELETE') || milestone.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) {
     entries.push({ id: 'DELETE', label: '永久删除', render: menu => <RouteDeletionDialog goalId={goalId}
@@ -307,7 +309,7 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
           ? <span className="sr-only">{milestoneStatuses[milestone.status]}</span>
           : <Badge variant={milestone.status === 'ACHIEVED' ? 'success-light' : milestone.status === 'PAUSED' ? 'warning-light' : 'outline'}
             radius="full">{milestoneStatuses[milestone.status]}</Badge>}
-        {milestone.evidenceModifiedAfterAchievement && <Badge variant="warning-light" radius="full" className="goal-evidence-warning">证明有修改</Badge>}
+        {milestone.evidenceModifiedAfterAchievement && <Badge variant="warning-light" radius="full">证明有修改</Badge>}
         {milestone.status !== 'ACHIEVED' && date && <time className="muted goal-milestone-date" dateTime={milestone.expectedDate ?? undefined}>
           预计 {date[1]} 月 {date[2]} 日</time>}
       </div>
@@ -317,10 +319,10 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
       <p className={phase ? 'sr-only' : 'muted'}>{phase?.name ?? '未归入阶段'}</p>
       {milestone.description && <p>{milestone.description}</p>}
       {pending && <p className="sr-only">有待确认变更</p>}
-      <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} />
-      {milestone.evidenceProblem && <p className="goal-evidence-warning">当前证明存在问题；已达成状态不会自动撤销</p>}
+      <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} onApplied={onApplied} />
+      {milestone.evidenceProblem && <p><Badge variant="warning-light">当前证明存在问题；已达成状态不会自动撤销</Badge></p>}
       {!milestone.allowedActions.includes('UNDO_ACHIEVEMENT')
-        && <div className="goal-milestone-actions"><MilestoneEvidenceActions milestone={milestone} /></div>}
+        && <div className="goal-milestone-actions"><MilestoneEvidenceActions milestone={milestone} phases={phases} onApplied={onApplied} /></div>}
     </div>
   </div>;
 }
