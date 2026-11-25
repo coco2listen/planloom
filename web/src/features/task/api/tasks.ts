@@ -41,10 +41,11 @@ export function taskSearch(search: Record<string, unknown>): TaskSearch {
 }
 
 const listKeys = new Set(['status', 'priority', 'goalIds', 'activityTagIds']);
-const unmetPredecessors = z.array(z.object({
+export const taskUnmetPredecessorSchema = z.object({
   type: z.literal('TASK'), id: z.string(), name: z.string(), deleted: z.boolean(),
   status: z.enum(['TODO', 'PAUSED', 'CANCELLED']),
-}));
+});
+const unmetPredecessors = z.array(taskUnmetPredecessorSchema);
 
 export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, enabled = true, retainPrevious = !search.includeUnmetPredecessors) {
   const query = new URLSearchParams();

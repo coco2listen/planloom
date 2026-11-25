@@ -2064,6 +2064,10 @@
         "includeArchived": {
           "type": "boolean"
         },
+        "includeDependencyBlockers": {
+          "description": "Include direct dependency blockers when all TODO tasks for a goal are locked.",
+          "type": "boolean"
+        },
         "sort": {
           "type": "string",
           "enum": [

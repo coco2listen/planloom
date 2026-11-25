@@ -14,7 +14,7 @@ import java.util.Set;
  */
 public record GoalListQueryDTO(
     String q, Set<Status> statuses, Set<Priority> priorities, Deadline deadline, LocalDate deadlineFrom,
-    LocalDate deadlineTo, boolean includeArchived, Sort sort) {
+    LocalDate deadlineTo, boolean includeArchived, boolean includeDependencyBlockers, Sort sort) {
     /**
      * 列表允许筛选的目标状态。
      *
