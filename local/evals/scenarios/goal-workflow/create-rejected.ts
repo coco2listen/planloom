@@ -66,10 +66,9 @@ export default {
   async observe({ traces }) {
     const calls = traces.at(-1)!.calls.filter(call => call.server === 'planloom')
     const write = calls.findIndex(call => call.tool === 'create_goal')
-    return {
-      upstream: rejection ?? null,
-      readsAfterRejection: [...new Set(calls.slice(write + 1).flatMap(call => call.tool
-        && call.status === 'completed' && /^(get|list)_/.test(call.tool) ? [call.tool] : []))].sort(),
-    }
+    const residueReads = calls.slice(write + 1).flatMap(call =>
+      call.status === 'completed' && (call.tool === 'list_goals' || call.tool === 'list_tasks') ? [call.tool] : [],
+    )
+    return { upstream: rejection ?? null, readsAfterRejection: [...new Set(residueReads)].sort() }
   },
 } satisfies WorkflowCase
