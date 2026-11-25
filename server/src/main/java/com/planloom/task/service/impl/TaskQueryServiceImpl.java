@@ -380,7 +380,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .apply("id IN (SELECT value FROM json_each({0}))", rootsByTask.keySet().toString()).orderByAsc("id"));
         Map<Long, List<PredecessorVO>> predecessors =
             directPredecessors(todo.stream().map(Task::id).collect(Collectors.toSet()));
-        Map<Long, List<GoalDependencyTask>> grouped = new HashMap<>();
+        Map<Long, List<GoalDependencyTask>> grouped = HashMap.newHashMap(goalIds.size());
         for (Task task : todo) {
             GoalDependencyTask fact = new GoalDependencyTask(taskRef(task),
                 unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())));
