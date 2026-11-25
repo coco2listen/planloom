@@ -141,6 +141,11 @@ export interface TaskExecutionDay {
 }
 
 type Relation = { task: Ref; status: TaskStatus };
+export type TaskPredecessor = Relation & {
+  satisfied: boolean;
+  cancelled: boolean;
+  unmetReason?: { text: string; recordedAt: string };
+};
 export interface TaskExecutionHistoryPage {
   items: TaskExecutionDay[];
   total: number;
@@ -152,7 +157,7 @@ export interface TaskDetail {
   started: { started: boolean; firstExecutedDate: string | null };
   subtasks: (Relation & { ownActualSeconds: number | null })[];
   subtaskCounts: { done: number; total: number };
-  predecessors: (Relation & { satisfied: boolean; cancelled: boolean; unmetReason?: { text: string; recordedAt: string } })[];
+  predecessors: TaskPredecessor[];
   successors: Relation[];
   attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; milestoneStatus: keyof typeof milestoneStatuses | null; pathValid: boolean })[];
   inheritedFromRoot: boolean;

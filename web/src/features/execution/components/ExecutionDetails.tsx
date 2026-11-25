@@ -4,7 +4,7 @@ import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetai
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
@@ -17,7 +17,8 @@ import {
 } from '../api/validation';
 import { readTaskDetail, useListTasks, useTaskDetail } from '../../task/api/tasks';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../../task/components/TaskCompletionDialog';
-import { taskStatuses } from '../../task/types/task';
+import { describeTaskPredecessors } from '../../task/components/TaskDependencyLock';
+import { taskStatuses, type TaskPredecessor } from '../../task/types/task';
 import { reviewRefSchema } from '../../dayplan/api/validation';
 import type { DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
@@ -177,6 +178,12 @@ type TimerProps = Owner & {
   run: (form: DayForm) => void;
 };
 
+function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
+  return predecessors.length
+    ? '等待前置任务 ' + describeTaskPredecessors(predecessors.map(({ task, status }) => ({ name: task.name, status })))
+    : undefined;
+}
+
 export function TimerButtons({ item, activity, running, commandsDisabled, openForm, run }: TimerProps) {
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
@@ -185,6 +192,10 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
   const resume = item?.execution.status === 'COMPLETED' || item?.execution.status === 'INCOMPLETE';
   const startBlock = blocked.find((entry) => entry.action === 'START_TIMER');
   const resumeRequired = startBlock?.reason === 'EXECUTION_NOT_RESUMED';
+  const dependencies = item?.executionDependencies ?? activity?.executionDependencies;
+  const startBlockMessage = startBlock?.reason === 'EXECUTION_DEPENDENCY_UNMET' ? executionDependencyMessage(dependencies)
+    : startBlock?.reason === 'TASK_DELETED' ? '关联任务已删除'
+    : resumeRequired ? '确认恢复后开始计时' : startBlock?.reason;
   function start() {
     if (version == null) return;
     const form: DayForm = {
@@ -206,8 +217,8 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
   }
   if (!actions.includes('START_TIMER') && !startBlock) return null;
   return <button type="button" className="button-secondary day-icon" disabled={commandsDisabled || (!!startBlock && !resumeRequired)}
-    aria-label={resumeRequired ? '恢复执行' : '开始计时'}
-    title={resumeRequired ? '确认恢复后开始计时' : startBlock?.reason ?? '开始计时'} onClick={start}>
+    aria-label={resume ? '恢复执行' : '开始计时'}
+    title={startBlockMessage ?? '开始计时'} onClick={start}>
     <Play aria-hidden size={15} />
   </button>;
 }
@@ -239,6 +250,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const ownerName = item?.title ?? activity!.name;
   const activeRunning = running?.ownerId === id ? running : undefined;
   const status = item?.execution.status;
+  const executionRestrictionId = useId();
+  const markInProgressBlock = item?.blockedActions.find(block => block.action === 'MARK_IN_PROGRESS');
+  const timerStartBlock = (item?.blockedActions ?? activity?.blockedActions)?.find(block => block.action === 'START_TIMER');
+  const executionRestriction = markInProgressBlock?.reason === 'TASK_DELETED' || timerStartBlock?.reason === 'TASK_DELETED'
+    ? '关联任务已删除'
+    : executionDependencyMessage(item?.executionDependencies ?? activity?.executionDependencies);
   const [completion, setCompletion] = useState<TaskCompletionAction>();
   const { toast, showToast, dismissToast } = useDesignToast();
   const [dispositionPending, setDispositionPending] = useState(false);
@@ -566,8 +583,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       </p>}
       {status && <div className="day-detail-field">
         <span>执行状态</span><StatusControl status={status}
-          disabled={commandsDisabled || !actions.includes('CHANGE_STATUS')} change={changeStatus} />
+          disabled={commandsDisabled || !actions.includes('CHANGE_STATUS')} change={changeStatus}
+          inProgressBlocked={!!markInProgressBlock} describedBy={executionRestriction ? executionRestrictionId : undefined} />
       </div>}
+      {executionRestriction && <p id={executionRestrictionId} className="day-panel-note">{executionRestriction}</p>}
       <div className="day-actual-summary">
         <div>
           <span className="day-panel-note">实际耗时</span>
@@ -680,15 +699,18 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   </section>;
 }
 
-function StatusControl({ status, disabled, change }: {
+function StatusControl({ status, disabled, change, inProgressBlocked, describedBy }: {
   status: ExecutionStatus;
   disabled: boolean;
   change: (status: ExecutionStatus) => void;
+  inProgressBlocked: boolean;
+  describedBy?: string;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const pendingSelection = useRef<ExecutionStatus | undefined>(undefined);
   return <DropdownMenu.Root modal={false}>
-    <DropdownMenu.Trigger ref={trigger} className="button-secondary day-status-control" disabled={disabled} aria-label="执行状态">
+    <DropdownMenu.Trigger ref={trigger} className="button-secondary day-status-control" disabled={disabled}
+      aria-label="执行状态" aria-describedby={describedBy}>
       <span className="day-item-status" data-status={status}>{statusLabels[status]}</span>
       <ChevronDown size={14} aria-hidden />
     </DropdownMenu.Trigger>
@@ -703,7 +725,8 @@ function StatusControl({ status, disabled, change }: {
       }}>
         <DropdownMenu.RadioGroup value={status}>
           {(Object.keys(statusLabels) as ExecutionStatus[]).map(value => <DropdownMenu.RadioItem key={value} value={value}
-            className="day-item-status" data-status={value} onSelect={() => { pendingSelection.current = value; }}>
+            className="day-item-status" data-status={value} disabled={value === 'IN_PROGRESS' && inProgressBlocked}
+            onSelect={() => { pendingSelection.current = value; }}>
             {statusLabels[value]}
           </DropdownMenu.RadioItem>)}
         </DropdownMenu.RadioGroup>

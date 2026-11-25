@@ -75,6 +75,7 @@ import com.planloom.schedule.model.vo.ActivityTagVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.service.TaskExecutionAttributionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
@@ -109,6 +110,7 @@ import static com.planloom.common.exception.ProblemCode.ACTIVITY_HAS_REVIEW_PASS
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_TAG_UNAVAILABLE;
 import static com.planloom.common.exception.ProblemCode.DATE_NOT_OPEN;
 import static com.planloom.common.exception.ProblemCode.DISPOSITION_REQUIRES_TASK;
+import static com.planloom.common.exception.ProblemCode.EXECUTION_DEPENDENCY_UNMET;
 import static com.planloom.common.exception.ProblemCode.EXECUTION_NOT_RESUMED;
 import static com.planloom.common.exception.ProblemCode.EXECUTION_STATUS_INCONSISTENT;
 import static com.planloom.common.exception.ProblemCode.FIELD_NOT_APPLICABLE;
@@ -457,6 +459,12 @@ public class ExecutionServiceImpl implements ExecutionService {
             requireNoReviewPass(record);
             validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
         }
+        if (taskId != null && review == null
+            && (previousReview != null || !Objects.equals(record.getTaskId(), taskId))
+            && segments.exists(Wrappers.<ExecutionSegment>query()
+                .eq(ACTIVITY_ID_COLUMN, id).isNull("ended_at").isNull("voided_at"))) {
+            requireTaskCanStart(taskId);
+        }
         if (changes.stream().anyMatch(Change::changed)) {
             if (dispositionChange != null && dispositionChange.changed()) {
                 saveDisposition(active, (DispositionVO)dispositionChange.after(), null, id,
@@ -610,6 +618,9 @@ public class ExecutionServiceImpl implements ExecutionService {
                 if (request.status() == NOT_STARTED
                     && planSegments(id).stream().anyMatch(s -> s.getVoidedAt() == null)) {
                     throw new BusinessException(CONFLICT, EXECUTION_STATUS_INCONSISTENT, "已有有效的执行时段");
+                }
+                if (item.kind() == PlanItemKind.TASK && request.status() == IN_PROGRESS && change.changed()) {
+                    requireTaskCanStart(item.taskId());
                 }
                 stopPlanItemTimer(id, request.stopRunningSegmentId(), operation, now);
                 changeExecutionStatus(record, request.status(), operation, now);
@@ -901,6 +912,9 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (hasEnded && !Boolean.TRUE.equals(request.resumeExecution())) {
                 throw new BusinessException(CONFLICT, EXECUTION_NOT_RESUMED, "请先确认恢复执行");
             }
+            if (item.kind() == PlanItemKind.TASK) {
+                requireTaskCanStart(item.taskId());
+            }
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
             long segmentId =
                 insertSegment(id, null, item.taskId(), item.date(), new SegmentRange(now, null), operation, now);
@@ -919,9 +933,24 @@ public class ExecutionServiceImpl implements ExecutionService {
             LocalDate date = LocalDate.parse(record.getBusinessDate());
             requireCurrentDate(date, now);
             checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, List.of());
+            if (record.getTaskId() != null && reviewKey(record) == null) {
+                requireTaskCanStart(record.getTaskId());
+            }
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
             return insertSegment(null, id, record.getTaskId(), date, new SegmentRange(now, null), operation, now);
         });
+    }
+
+    private void requireTaskCanStart(long taskId) {
+        PlanTaskFacts facts = taskQueries.planFacts(Set.of(taskId)).get(taskId);
+        if (facts == null) {
+            throw BusinessException.legacyUnprocessableContent(REFERENCE_INVALID, "关联任务已删除");
+        }
+        List<PredecessorVO> unmet = facts.unmetPredecessors();
+        if (!unmet.isEmpty()) {
+            throw new BusinessException(CONFLICT, EXECUTION_DEPENDENCY_UNMET, "前置任务尚未完成，暂不能开始执行",
+                problem -> problem.setExecutionDependencies(unmet));
+        }
     }
 
     @Override
@@ -1479,6 +1508,9 @@ public class ExecutionServiceImpl implements ExecutionService {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         boolean voided = activity.getVoidedAt() != null;
         String id = Long.toString(activity.getId());
+        PlanTaskFacts linked = activity.getTaskId() == null ? null : linkedTasks.get(activity.getTaskId());
+        ReviewRoundKey review = reviewKey(activity);
+        List<PredecessorVO> executionDependencies = List.of();
         ArrayList<UnplannedActivityAction> allowed = new ArrayList<>();
         ArrayList<UnplannedActivityBlockedActionVO> blocked = new ArrayList<>();
         if (voided) {
@@ -1493,13 +1525,21 @@ public class ExecutionServiceImpl implements ExecutionService {
                 blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,
                     UnplannedActivityBlockReason.TIMER_RUNNING));
             } else {
-                if (allowNewTimer) {
-                    allowed.add(UnplannedActivityAction.START_TIMER);
+                if (allowNewTimer && !mcp) {
+                    executionDependencies = linked != null && review == null ? linked.unmetPredecessors() : List.of();
+                    UnplannedActivityBlockReason startBlock =
+                        linked != null && linked.deleted() && review == null ? UnplannedActivityBlockReason.TASK_DELETED
+                            : executionDependencies.isEmpty() ? null
+                                : UnplannedActivityBlockReason.EXECUTION_DEPENDENCY_UNMET;
+                    if (startBlock == null) {
+                        allowed.add(UnplannedActivityAction.START_TIMER);
+                    } else {
+                        blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.START_TIMER, startBlock));
+                    }
                 }
                 allowed.add(UnplannedActivityAction.VOID);
             }
         }
-        PlanTaskFacts linked = activity.getTaskId() == null ? null : linkedTasks.get(activity.getTaskId());
         if (!voided && linked != null && linked.completable()) {
             allowed.add(UnplannedActivityAction.COMPLETE_TASK);
         }
@@ -1511,7 +1551,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         TaskRefVO task = linked == null ? null
             : new TaskRefVO(text(activity.getTaskId()), linked.name(), linked.goalPath());
-        ReviewRoundKey review = reviewKey(activity);
         RoundDetails round = review == null ? null : reviewByKey.get(review);
         if (!voided && round != null && round.activeCurrent()) {
             allowed.add(UnplannedActivityAction.CONFIRM_REVIEW_PASS);
@@ -1534,7 +1573,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             blocked.removeIf(block -> block.action() != UnplannedActivityAction.EDIT_DISPOSITION);
         }
         return new UnplannedActivityVO(tag, actualSeconds(records),
-            allowed, blocked, date, disposition,
+            allowed, blocked, date, disposition, executionDependencies,
             activity.getEstimatedProgress(), activity.getExecutionPosition(), activity.getIssue(), activity.getName(),
             noteView(activity.getNote(), activity.getNoteVoidedAt()),
             round == null ? null : round.view(),

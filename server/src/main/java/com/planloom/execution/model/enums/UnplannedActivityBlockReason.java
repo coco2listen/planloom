@@ -8,6 +8,14 @@ package com.planloom.execution.model.enums;
  */
 public enum UnplannedActivityBlockReason {
     /**
+     * 关联普通任务的直接前置任务尚未完成。
+     */
+    EXECUTION_DEPENDENCY_UNMET,
+    /**
+     * 历史记录关联的任务已删除，不能开始执行。
+     */
+    TASK_DELETED,
+    /**
      * 未关联任务，无法执行该任务操作。
      */
     NOT_LINKED_TO_TASK,
