@@ -187,14 +187,14 @@ async function execute(scenario: WorkflowCase, directory: string) {
       const turnReadbacks: unknown[] = []
       for (const [index, turn] of scenario.turns.entries()) {
         traces.push(await codex.turn(turn, join(directory, 'turn-' + (index + 1) + '.jsonl')))
-        if (scenario.afterTurn) turnReadbacks.push(await scenario.afterTurn({ service, traces }))
+        if (scenario.afterTurn) turnReadbacks.push(await scenario.afterTurn({ service, traces, evidence: directory }))
       }
       const skillLoad = await loadedSkill(service.env.CODEX_HOME!, conversation, traces)
       const evidence = collectEvidence(scenario.turns, traces, skillLoad)
       const projection: Projection = {
         ...traceProjection(traces, pid, skillLoad),
         ...(scenario.afterTurn ? { turnReadbacks } : {}),
-        ...(scenario.observe ? { serviceReadback: await scenario.observe({ service, traces }) } : {}),
+        ...(scenario.observe ? { serviceReadback: await scenario.observe({ service, traces, evidence: directory }) } : {}),
       }
       await Promise.all([
         save(join(directory, 'observations.json'), evidence),

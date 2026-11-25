@@ -8,6 +8,7 @@
 
 - `simple-no-write` 核对简单目标在缺少作息时从需求澄清推进到完整方案确认，用户选择不写入后核对进度、工具轨迹及服务端状态。
 - `missing-evidence` 核对目标和成果待明确时的澄清与零写入。
+- `resume-web-confirmation` 用同一 Codex 会话核对部分生效、Web 确认前等待、确认后读回及续写。需要已安装的 Playwright Chromium。隔离实例通过正式首次引导后，在工具返回的页面点击「确认执行」，保留 `chromium-confirmation.zip`。
 - `turn-*.jsonl` 记录真实运行轨迹，`tools-and-service.json` 记录工具和读回投影，`rubric.json` 保存独立 Codex 的评分依据。`projection.json` 汇总投影和评分结论，与版本化快照对照。包含授权材料或业务响应的运行证据保留在私有运行目录。
 - 用 `node local/evals/goal-workflow.ts --score-evidence <场景名> <该场景的运行目录>` 可以从真实轨迹重新提取评分证据。重新评分保存到新的运行目录。
 
