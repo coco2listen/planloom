@@ -14361,6 +14361,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/IdMappingVO'
+    PendingChangeInvalidationVO:
+      type: object
+      required:
+      - pendingChangeId
+      - changeType
+      - target
+      properties:
+        pendingChangeId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        changeType:
+          $ref: '#/components/schemas/PendingChangeType'
+        target:
+          $ref: '#/components/schemas/PreviewRefVO'
+          description: The GOAL or MILESTONE that is the main target of this pending change.
     GoalStatusImpactVO:
       type: object
       description: Impact of pausing, resuming or cancelling a goal. Nothing below the goal changes status automatically (02 Q11.4).
@@ -14403,11 +14419,26 @@ components:
         sharedTasksStillSchedulableCount:
           type: integer
           minimum: 0
+        sharedTasksStillSchedulable:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+          description: Todo tasks that remain schedulable through another eligible goal attribution. Present in fresh previews; may be absent in stored previews created before this field was added.
+        readOnlyObjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+          description: 'Cancel only: phases, milestones and current outcome evidence that become read-only. The preview basis includes the identities of these objects. May be absent in stored previews created before this field was added.'
         pendingChangesToInvalidate:
           type: array
           items:
             $ref: '#/components/schemas/PreviewRefVO'
           description: 'Cancel only: PENDING changes of the goal and its milestones that become INVALIDATED in the cancel transaction; empty for pause and resume.'
+        pendingChangeInvalidations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingChangeInvalidationVO'
+          description: Present in fresh previews; may be absent in stored previews created before this field was added. Empty for pause and resume. Key each row by pendingChangeId, even when target references match.
     GoalCompletionPreviewVO:
       type: object
       required:
@@ -14508,6 +14539,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PreviewRefVO'
+        sharedTasksStillSchedulable:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+          description: Todo tasks that remain schedulable through another eligible attribution path. Present in fresh previews; may be absent in stored previews created before this field was added.
         exitConditionsReferencing:
           type: array
           items:
@@ -14518,6 +14554,11 @@ components:
           items:
             $ref: '#/components/schemas/PreviewRefVO'
           description: 'Cancel only: PENDING changes of this milestone that become INVALIDATED in the cancel transaction; empty for pause and resume.'
+        pendingChangeInvalidations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingChangeInvalidationVO'
+          description: Present in fresh previews; may be absent in stored previews created before this field was added. Empty for pause and resume. Key each row by pendingChangeId, even when target references match.
     MilestonePostponePreviewVO:
       type: object
       description: Clearing the expected date also counts as postponement (ticket 49 Q17).
