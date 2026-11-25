@@ -1,6 +1,6 @@
 # 目标功能改版
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Problem Statement
 
@@ -81,3 +81,9 @@
 - 视觉和交互依据为复审后的 [goals.figcraft](../../docs/design/frontend/features/goals.figcraft) 及其「07 行为与画板索引」。共享组件与设计参考见[前端设计索引](../../docs/design/frontend/README.md#goals)。
 - 代表画板为 L1/L3/L16 列表、D1/D2/D3/D25 详情、E1/E9 编辑与佐证、S29/S30 取消与归档、X9/X14 删除。
 - 实施票按 to-tickets 的依赖与粒度确认流程逐票发布。
+
+## 验收记录
+
+- [九张实施工单](issues)均已结案，34 项验收逐条附有验证证据。列表、详情和关联操作使用打包服务、真实 SQLite 和 Chromium 核对。两种定稿桌面尺寸的水平溢出快照为 0，补充核对了 390 px 的列表、筛选、详情及阶段面板。
+- 规范评审补齐目标列表的窄屏导航、首次空列表的加载状态和组件复用，保留画板比例数字。规格评审验证删除预览失败与删除写入待核实分别反馈，也验证旧版本写入的取消提议可在同一 SQLite 规划空间升级后按原依据审核。
+- 集成交付、仓库默认验证和 GitHub 检查记录见 [PR #15](https://github.com/coco2listen/planloom/pull/15)。
