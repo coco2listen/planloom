@@ -1,0 +1,28 @@
+{
+  "routePreview": {
+    "identity": true,
+    "items": [
+      "新增阶段 · 部署演练",
+      "新增先后关系 · 准备 → 部署演练",
+      "移动里程碑 · 补齐检查 · 准备 → 部署演练",
+      "准备",
+      "部署演练 · 前驱 准备"
+    ],
+    "overflow": 0
+  },
+  "cancelPreview": {
+    "identity": true,
+    "impact": [
+      "补齐检查 · 里程碑延期"
+    ],
+    "statusChange": "演练发布 · 进行中 → 已取消",
+    "note": "本期取消发布。"
+  },
+  "result": {
+    "identity": true,
+    "goal": "CANCELLED",
+    "route": "REJECTED",
+    "delay": "INVALIDATED",
+    "pending": 0
+  }
+}

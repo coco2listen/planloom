@@ -20,12 +20,12 @@ export function goalCompletionMenuEntry({ goal, onApplied }: CompletionActionPro
     <CompletionDialog goal={goal} menu={menu} onApplied={onApplied} /> };
 }
 
-export function GoalCompletionAction({ goal, onApplied }: CompletionActionProps) {
+export function GoalCompletionAction({ goal, onApplied, disabled }: CompletionActionProps & { disabled?: boolean }) {
   if (!goal.allowedActions.includes('UNDO_COMPLETION')) return null;
-  return <CompletionDialog goal={goal} onApplied={onApplied} />;
+  return <CompletionDialog goal={goal} onApplied={onApplied} disabled={disabled} />;
 }
 
-function CompletionDialog({ goal, menu, onApplied }: CompletionActionProps & { menu?: GoalMenuDialog }) {
+function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionProps & { menu?: GoalMenuDialog; disabled?: boolean }) {
   const undo = !menu;
   const api = useGoalLifecycle(goal.goalId);
   const idempotency = useIdempotencyKey();
@@ -116,7 +116,7 @@ function CompletionDialog({ goal, menu, onApplied }: CompletionActionProps & { m
   const hasImpact = preview && (preview.todoTasks.length > 0 || preview.openMilestones.length > 0 || preview.activePhases.length > 0);
 
   return <Dialog open={open} onOpenChange={toggle}>
-    {undo && <DialogTrigger asChild><Button type="button" variant="outline" size="sm">撤销完成</Button></DialogTrigger>}
+    {undo && <DialogTrigger asChild><Button type="button" variant="outline" size="sm" disabled={disabled}>撤销完成</Button></DialogTrigger>}
     <DialogContent className="ui-theme ui-dialog goal-impact-dialog" overlayClassName="ui-dialog-scrim" showCloseButton={false}
       data-compact={!hasImpact || undefined}
       onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}

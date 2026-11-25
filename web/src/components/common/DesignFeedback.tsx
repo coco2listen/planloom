@@ -115,13 +115,14 @@ export type DesignToastValue = {
   message: string;
   detail?: string;
   retry?: () => void;
+  action?: { label: string; run: () => void };
 };
 
 export function useDesignToast(onSuccessDismiss?: () => void) {
   const [toast, setToast] = useState<DesignToastValue>();
   const finish = useEffectEvent(() => onSuccessDismiss?.());
   useEffect(() => {
-    if (toast?.kind !== 'success') return;
+    if (toast?.kind !== 'success' || toast.action) return;
     const timer = window.setTimeout(() => {
       setToast(undefined);
       finish();
@@ -142,7 +143,10 @@ export function DesignToast({ toast, dismiss }: { toast?: DesignToastValue; dism
       {toast.detail && <p>{toast.detail}</p>}
     </div>
     {toast.retry && <button type="button" className="ui-feedback-action" onClick={() => { dismiss(); toast.retry?.(); }}>重试</button>}
-    {toast.kind !== 'success' &&
+    {toast.action && <Button type="button" variant="ghost" size="sm" onClick={toast.action.run}>
+      {toast.action.label}
+    </Button>}
+    {(toast.kind !== 'success' || toast.action) &&
       <Button type="button" variant="ghost" size="icon-sm" onClick={dismiss} aria-label="关闭提示">
         <X size={16} aria-hidden="true" />
       </Button>}

@@ -10,5 +10,6 @@ export const Route = createFileRoute('/goals/$goalId')({
 
 function GoalDetail() {
   const { goalId } = Route.useParams();
-  return <GoalDetailPage goalId={goalId} />;
+  const { review } = Route.useSearch();
+  return <GoalDetailPage key={goalId + (review ?? '')} goalId={goalId} openPendingReview={review === 'pending'} />;
 }
