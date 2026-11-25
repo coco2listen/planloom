@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { chmod, copyFile, cp, open, readFile, realpath, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, open, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { basename, join, relative } from 'node:path'
 import type { IsolatedInstance } from './instance.ts'
@@ -142,4 +143,38 @@ export async function readCodexTrace(trace: string, expectedSessionId?: string) 
     ? [{ index, event: event.type, tool: event.item.tool, status: event.item.status }]
     : [])
   return { sessionId, calls, callOrder, commands, events, answer: messages.at(-1) }
+}
+
+export type SkillLoad = { source: 'native-injection' | 'native-tool-output' | 'unverified'; marker?: string; sha256?: string }
+
+function stringParts(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(stringParts)
+  if (value && typeof value === 'object') return Object.values(value).flatMap(stringParts)
+  return []
+}
+
+export async function readSkillLoad(codexHome: string, skillPath: string, sessionId?: string): Promise<SkillLoad> {
+  const skill = await readFile(skillPath, 'utf8')
+  const sha256 = createHash('sha256').update(skill).digest('hex')
+  const sessions = join(codexHome, 'sessions')
+  const rolloutFiles = await readdir(sessions, { recursive: true }).catch(() => [])
+  const rollout = rolloutFiles.find(file => basename(String(file)).endsWith('-' + sessionId + '.jsonl'))
+  if (!rollout) return { source: 'unverified', sha256 }
+  const body = skill.replace(/^---\n[\s\S]*?\n---\n/u, '')
+  const markers = body.split('\n').map(line => line.trim())
+    .filter(line => !line.startsWith('#') && line.length >= 32).map(line => line.slice(0, 32))
+  const rows = (await readFile(join(sessions, String(rollout)), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line) as {
+    type: string; payload?: { type?: string; role?: string; content?: unknown; output?: unknown };
+  })
+  const bodyMarker = (value: unknown) => {
+    const parts = stringParts(value)
+    return markers.find(marker => parts.some(part => part.includes(marker)))
+  }
+  const items = rows.filter(row => row.type === 'response_item').flatMap(row => row.payload ?? [])
+  const injected = bodyMarker(items.filter(item => item.type === 'message' && item.role === 'user')
+    .flatMap(item => stringParts(item.content)).filter(part => part.startsWith('<skill>')))
+  const read = bodyMarker(items.filter(item => ['function_call_output', 'custom_tool_call_output'].includes(item.type ?? ''))
+    .map(item => item.output))
+  return { source: injected ? 'native-injection' : read ? 'native-tool-output' : 'unverified', marker: injected ?? read, sha256 }
 }

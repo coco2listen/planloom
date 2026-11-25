@@ -5,15 +5,18 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
 import { approvalTurn } from './codex-approval.ts'
+import { goalPlanningJourney } from './goal-planning-journey.ts'
 import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
 const jar = absoluteSetting('PLANLOOM_TEST_JAR', join(repo, 'server/target/planloom-0.0.1.jar'))
+const [journey = 'installed-journey'] = process.argv.slice(2)
+if (!['installed-journey', 'goal-planning-journey'].includes(journey)) throw new Error('未知安装验收场景 ' + journey)
 const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, 'installed-journey-'))
+const evidence = await mkdtemp(join(outputRoot, journey + '-'))
 console.log('评估证据 ' + evidence)
 
 await isolatedRoot(async root => {
@@ -66,6 +69,16 @@ await isolatedRoot(async root => {
     await service.setClock(anchorTime)
     const studyTag = await prepareSchedule(service)
     await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
+    if (journey === 'goal-planning-journey') {
+      const projection = await goalPlanningJourney(service, working, join(programs, 'codex'), evidence)
+      await compareSnapshot(join(evals, 'expected/goal-planning-journey.snap'), evidence, {
+        installation: installed.items.filter(item => item.client === 'CODEX').map(({ kind, outcome }) => [kind, outcome]),
+        normalApproval: await readFile(configFile, 'utf8') === userConfig,
+        ...projection,
+      })
+      console.log('Verified ' + journey)
+      return
+    }
     const { goal: original } = await service.data<{ goal: GoalDetail }>('/api/goals', {
       method: 'POST', channel: 'MCP',
       body: {
@@ -83,7 +96,7 @@ await isolatedRoot(async root => {
     const targetGoal = await service.data<GoalDetail>(goalPath)
     const plan = await approvalTurn({
       service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'replace_draft',
-      prompt: '请用 Planloom 帮我安排明天。我已经确认，明早 09:00 到 09:50 做「整理目录」，其余时间留空，今天没有需要顺延的执行，直接保存一份明日草稿给我去 Web 审核。',
+      prompt: '请用 Planloom 帮我安排明天，以 Planloom 的下一个业务日 2026-03-19（Asia/Shanghai）为准。我已经确认，09:00 到 09:50 做「整理目录」，其余时间留空，今天没有需要顺延的执行，直接保存一份明日草稿给我去 Web 审核。',
       trace: join(evidence, 'plan.jsonl'),
     })
     const draft = await service.data<{

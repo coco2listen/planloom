@@ -1,16 +1,14 @@
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod/v4'
-import { CodexSession, readCodexTrace } from './codex.ts'
+import { CodexSession, readCodexTrace, readSkillLoad, type SkillLoad } from './codex.ts'
 import type { WorkflowCase, WorkflowTrace as Trace } from './goal-workflow-cases.ts'
 import { absoluteSetting, anchorTime, isolatedRoot, IsolatedInstance } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 type Call = Trace['calls'][number]
 type Research = { method: 'fixture' | 'live'; ordinal: number; query?: unknown } | null
-type SkillLoad = { source: 'native-injection' | 'native-tool-output' | 'unverified'; marker?: string; sha256?: string }
 const base = fileURLToPath(new URL('.', import.meta.url))
 const executable = process.env.PLANLOOM_EVAL_CODEX
 const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(base, '.runs'))
@@ -63,39 +61,6 @@ function keyTraceDetails(traces: Trace[]) {
       server: call.server, tool: call.tool, status: call.status, code: outcome(call),
     })),
   }))
-}
-
-function stringParts(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(stringParts)
-  if (value && typeof value === 'object') return Object.values(value).flatMap(stringParts)
-  return []
-}
-
-async function loadedSkill(codexHome: string, conversation: string, traces: Trace[]): Promise<SkillLoad> {
-  const skill = await readFile(join(conversation, '.agents', 'skills', 'goal-planning', 'SKILL.md'), 'utf8')
-  const sha256 = createHash('sha256').update(skill).digest('hex')
-  const sessions = join(codexHome, 'sessions')
-  const rolloutFiles = await readdir(sessions, { recursive: true }).catch(() => [])
-  const sessionId = traces[0]?.sessionId
-  const rollout = rolloutFiles.find(file => basename(String(file)).endsWith('-' + sessionId + '.jsonl'))
-  if (!rollout) return { source: 'unverified', sha256 }
-  const body = skill.replace(/^---\n[\s\S]*?\n---\n/u, '')
-  const markers = body.split('\n').map(line => line.trim())
-    .filter(line => !line.startsWith('#') && line.length >= 32).map(line => line.slice(0, 32))
-  const rows = (await readFile(join(sessions, String(rollout)), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line) as {
-    type: string; payload?: { type?: string; role?: string; content?: unknown; output?: unknown };
-  })
-  const bodyMarker = (value: unknown) => {
-    const parts = stringParts(value)
-    return markers.find(marker => parts.some(part => part.includes(marker)))
-  }
-  const items = rows.filter(row => row.type === 'response_item').flatMap(row => row.payload ?? [])
-  const injected = bodyMarker(items.filter(item => item.type === 'message' && item.role === 'user')
-    .flatMap(item => stringParts(item.content)).filter(part => part.startsWith('<skill>')))
-  const read = bodyMarker(items.filter(item => ['function_call_output', 'custom_tool_call_output'].includes(item.type ?? ''))
-    .map(item => item.output))
-  return { source: injected ? 'native-injection' : read ? 'native-tool-output' : 'unverified', marker: injected ?? read, sha256 }
 }
 
 function collectEvidence(prompts: string[], traces: Trace[], skillLoad: SkillLoad) {
@@ -189,7 +154,7 @@ async function execute(scenario: WorkflowCase, directory: string) {
         traces.push(await codex.turn(turn, join(directory, 'turn-' + (index + 1) + '.jsonl')))
         if (scenario.afterTurn) turnReadbacks.push(await scenario.afterTurn({ service, traces, evidence: directory }))
       }
-      const skillLoad = await loadedSkill(service.env.CODEX_HOME!, conversation, traces)
+      const skillLoad = await readSkillLoad(service.env.CODEX_HOME!, join(conversation, '.agents/skills/goal-planning/SKILL.md'), traces[0]?.sessionId)
       const evidence = collectEvidence(scenario.turns, traces, skillLoad)
       const projection: Projection = {
         ...traceProjection(traces, pid, skillLoad),
