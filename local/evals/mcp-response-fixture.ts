@@ -15,8 +15,8 @@ type Reply = ForwardedRequest & { status: number; payload: Record<string, unknow
 
 export async function interceptMcpResponses(
   instance: IsolatedInstance,
-  transform: (reply: Reply) => Record<string, unknown> | undefined,
-  beforeUpstream?: (request: ForwardedRequest) => Promise<void>,
+  transform: (reply: Reply) => Record<string, unknown> | null | undefined,
+  beforeUpstream?: (request: ForwardedRequest, headers: Headers) => Promise<void>,
 ) {
   const configFile = join(instance.app, 'config.json')
   const config = await readFile(configFile, 'utf8')
@@ -37,13 +37,17 @@ export async function interceptMcpResponses(
         method, pathname: url.pathname, requestBody,
         idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
       }
-      await beforeUpstream?.(forwarded)
+      await beforeUpstream?.(forwarded, headers)
       const upstream = await fetch(instance.url + url.pathname + url.search, {
         method, headers, body: requestBody || undefined,
         signal: AbortSignal.timeout(5_000), redirect: 'error',
       })
       const payload = await upstream.json() as Record<string, unknown>
       const replacement = transform({ ...forwarded, status: upstream.status, payload })
+      if (replacement === null) {
+        response.destroy()
+        return
+      }
       response.writeHead(upstream.status, {
         'Content-Type': upstream.headers.get('content-type') ?? 'application/json',
       })
