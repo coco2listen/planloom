@@ -1,5 +1,7 @@
 package com.planloom.common.exception;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -21,7 +23,7 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
      * @author silas
      * @since 2026-11-25
      */
-    public record TaskDependencyDeletionReferenceVO(PreviewRefVO task, PreviewRefVO dependentTask) {
+    public record TaskDependencyDeletionReferenceVO(@NotNull PreviewRefVO task, @NotNull PreviewRefVO dependentTask) {
     }
 
     /**
@@ -30,8 +32,9 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
      * @author silas
      * @since 2026-11-25
      */
-    public record DraftTaskDeletionReferenceVO(PreviewRefVO task, String draftId, LocalDate businessDate,
-        String planItemId) {
+    public record DraftTaskDeletionReferenceVO(@NotNull PreviewRefVO task,
+        @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String draftId, @NotNull LocalDate businessDate,
+        @Pattern(regexp = "^[0-9]{1,19}$") String planItemId) {
     }
 
     /**
