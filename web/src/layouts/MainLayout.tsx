@@ -35,7 +35,7 @@ export function MainLayout() {
   const inWelcome = pathname === '/welcome';
   const inSchedule = pathname === '/schedule';
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
-  const compactNavigation = inSchedule || matchesSection('/goals');
+  const compactNavigation = inSchedule || ['/goals', '/tasks'].some(matchesSection);
   const admitted = Boolean(welcome.data?.completedAt);
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;

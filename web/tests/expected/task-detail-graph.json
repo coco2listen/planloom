@@ -69,7 +69,9 @@
     "GRAPH_INVALID"
   ],
   "schedulabilityWithUnmet": {
-    "result": "SCHEDULABLE",
-    "reasons": []
+    "result": "NOT_SCHEDULABLE",
+    "reasons": [
+      "DEPENDENCY_UNMET"
+    ]
   }
 }
