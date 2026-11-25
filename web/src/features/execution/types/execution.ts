@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { TaskPredecessor } from '../../task/types/task';
 import type { ResidualTextMatch } from '../../goal/api/route-deletion';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
@@ -93,9 +94,10 @@ export interface UnplannedActivityVO extends ExecutionDetailsVO {
   review?: ReviewRoundVO;
   voided: boolean;
   allowedActions: UnplannedActivityAction[];
+  executionDependencies?: TaskPredecessor[];
   blockedActions: {
     action: UnplannedActivityAction;
-    reason: 'NOT_LINKED_TO_TASK' | 'CARRIES_REVIEW_PASS' | 'NOT_VOIDED' | 'TIMER_RUNNING' | 'LATER_ROUND_PASSED';
+    reason: 'NOT_LINKED_TO_TASK' | 'CARRIES_REVIEW_PASS' | 'NOT_VOIDED' | 'TIMER_RUNNING' | 'LATER_ROUND_PASSED' | 'EXECUTION_DEPENDENCY_UNMET' | 'TASK_DELETED';
   }[];
 }
 
@@ -103,7 +105,7 @@ export interface UnplannedActivityDeletionPreviewVO {
   unplannedActivityId: string;
   previewBasis: string;
   deletable: boolean;
-  blockedReasons: UnplannedActivityVO['blockedActions'][number]['reason'][];
+  blockedReasons: ('NOT_VOIDED' | 'TIMER_RUNNING' | 'CARRIES_REVIEW_PASS')[];
   segmentCount: number;
   dispositionCount: number;
   revokedReviewPassCount: number;

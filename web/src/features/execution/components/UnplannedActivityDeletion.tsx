@@ -15,8 +15,6 @@ const blockers: Record<UnplannedActivityDeletionPreviewVO['blockedReasons'][numb
   NOT_VOIDED: '未作废：只能永久删除已作废的计划外活动',
   CARRIES_REVIEW_PASS: '请先撤销有效的复习达标。',
   TIMER_RUNNING: '请先结束正在运行的计时。',
-  NOT_LINKED_TO_TASK: '该活动尚未关联任务。',
-  LATER_ROUND_PASSED: '后续轮次已达标。',
 };
 
 export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refresh }: {

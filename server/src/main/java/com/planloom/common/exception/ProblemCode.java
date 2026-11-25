@@ -61,6 +61,8 @@ public enum ProblemCode {
     EXECUTION_STATUS_INCONSISTENT,
     /** 计划项须先确认恢复执行，才能开始计时。 */
     EXECUTION_NOT_RESUMED,
+    /** 普通任务仍有尚未完成的直接前置任务，当前无法开始执行。 */
+    EXECUTION_DEPENDENCY_UNMET,
     /** 记录已作废，当前操作要求记录有效。 */
     RECORD_VOIDED,
     /** 记录仍然有效，当前操作要求记录已作废。 */

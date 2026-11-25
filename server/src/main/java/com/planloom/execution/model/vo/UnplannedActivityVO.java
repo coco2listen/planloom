@@ -5,6 +5,7 @@ import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.execution.model.enums.UnplannedActivityAction;
 import com.planloom.repetition.model.vo.ReviewRoundVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -26,6 +27,7 @@ public record UnplannedActivityVO(
     @NotNull List<@Valid UnplannedActivityBlockedActionVO> blockedActions,
     @NotNull @Valid LocalDate businessDate,
     @Valid DispositionVO disposition,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid PredecessorVO> executionDependencies,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(0) @Max(100) Integer estimatedProgress,
     @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
     @JsonInclude(JsonInclude.Include.ALWAYS) String issue,

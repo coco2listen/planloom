@@ -133,6 +133,9 @@ public interface TaskQueryService {
      */
     record PlanTaskFacts(String name, List<String> goalPath, SchedulabilityVO schedulability,
         Instant statusChangedAt, List<PredecessorVO> predecessors, boolean completable, boolean deleted) {
+        public List<PredecessorVO> unmetPredecessors() {
+            return predecessors.stream().filter(predecessor -> !predecessor.satisfied()).toList();
+        }
     }
 
     /**
