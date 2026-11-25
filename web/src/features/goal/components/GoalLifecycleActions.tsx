@@ -1,6 +1,5 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useServiceUnavailable } from '../../settings/api/health';
-import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import {
@@ -14,19 +13,15 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useGoalLifecycle } from '../api/lifecycle';
 import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
 import { useGoalMenuDialog, type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
-import { goalPendingChangeLabels, lifecycleActions, type ArchiveAction, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
+import { goalPendingChangeLabels, lifecycleActions, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
 
 type Props = { goalId: string; target: LifecycleTarget; allowed: readonly string[]; onApplied?: (message: string) => void };
-const actions = ['PAUSE', 'RESUME', 'CANCEL', 'ARCHIVE', 'UNARCHIVE'] as const;
-
-function actionVerb(action: LifecycleAction | ArchiveAction) {
-  return action === 'ARCHIVE' ? '归档' : action === 'UNARCHIVE' ? '取消归档' : lifecycleActions[action];
-}
+const actions = ['PAUSE', 'RESUME', 'CANCEL'] as const;
 
 export function goalLifecycleMenuEntries({ goalId, target, allowed, onApplied }: Props): GoalMenuEntry[] {
   const object = target.kind === 'goal' ? '目标' : '里程碑';
   return actions.filter(action => allowed.includes(action)).map(action => ({
-    id: action, label: action === 'UNARCHIVE' ? '取消归档' : actionVerb(action) + object,
+    id: action, label: lifecycleActions[action] + object,
     render: menu => <LifecycleActionButton goalId={goalId} target={target} action={action} menu={menu} onApplied={onApplied} />,
   }));
 }
@@ -41,7 +36,7 @@ export function GoalLifecycleActions({ goalId, target, allowed, onApplied }: Pro
   </div>;
 }
 
-function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit<Props, 'allowed'> & { action: LifecycleAction | ArchiveAction; menu?: GoalMenuDialog }) {
+function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit<Props, 'allowed'> & { action: LifecycleAction; menu?: GoalMenuDialog }) {
   const api = useGoalLifecycle(goalId);
   const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
@@ -54,14 +49,12 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
   const recovery = useWriteReadBack(api.currentDetail);
   const original = useRef<{ version: number; basis: string | undefined }>(undefined);
   const uncertain = isUncertainWrite(error);
-  const archive = action === 'ARCHIVE' || action === 'UNARCHIVE';
   const destructive = action === 'CANCEL';
-  const verb = actionVerb(action);
+  const verb = lifecycleActions[action];
   const object = target.kind === 'goal' ? '目标' : '里程碑';
   const name = preview && ('goal' in preview.data ? preview.data.goal.name : preview.data.milestone.name) || target.name;
 
   async function prepare(latest = false) {
-    if (archive) return;
     setRefreshing(true);
     setError(undefined);
     setPreview(undefined);
@@ -84,7 +77,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
   }
 
   async function confirm() {
-    if (disconnected || recovery.required || (!archive && !preview)) return;
+    if (disconnected || recovery.required || !preview) return;
     setError(undefined);
     setBusy(true);
     const { version, basis } = original.current ?? { version: preview?.version ?? target.version, basis: preview?.data.previewBasis };
@@ -93,10 +86,8 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       setOpen(false);
       menu?.close();
       idempotency.clear();
-      if (!archive) {
-        const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
-        onApplied?.('已' + verb + label + '「' + name + '」');
-      }
+      const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
+      onApplied?.('已' + verb + label + '「' + name + '」');
     } catch (failure) {
       original.current = isUncertainWrite(failure) ? { version, basis } : undefined;
       recovery.requireFor(failure);
@@ -134,7 +125,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
   const trigger = !menu && <Button type="button" data-action={action.toLowerCase()}
     variant={destructive ? 'destructive' : action === 'PAUSE' ? 'ghost' : 'outline'}
     aria-label={target.kind === 'milestone' ? `${verb}${object}「${target.name}」` : undefined}>
-    {action === 'UNARCHIVE' ? verb : verb + object}
+    {verb + object}
   </Button>;
   function restoreMenuFocus(event: Event) {
     if (menu) {
@@ -142,16 +133,13 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       menu.trigger.current?.focus({ preventScroll: true });
     }
   }
-  const needsPreview = !archive && !preview && (outdated || error !== undefined);
+  const needsPreview = !preview && (outdated || error !== undefined);
   const content = <>
     <div className="goal-lifecycle-dialog-heading">
       <Title className={destructive ? 'ui-alert-title' : undefined}>{verb}{object}「{name}」？</Title>
-      {archive && <DialogClose className="list-plain-button" aria-label="关闭" disabled={busy}>
-        <X size={16} aria-hidden="true" />
-      </DialogClose>}
     </div>
-    <Description className="sr-only">{archive ? '确认目标归档状态' : '确认本次操作的影响'}</Description>
-    <div className={archive ? undefined : 'min-h-0 overflow-auto flex flex-col gap-3'}>
+    <Description className="sr-only">确认本次操作的影响</Description>
+    <div className="min-h-0 overflow-auto flex flex-col gap-3">
       {outdated && <div role="alert" className="text-sm text-[var(--color-ui-warning-strong)]">
         {preview ? '请核对更新后的影响并再次确认。' : '影响预览已过期。'}
       </div>}
@@ -162,8 +150,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       </div>}
       {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
       <Feedback error={recovery.error} />
-      {archive && <p>{action === 'ARCHIVE' ? '归档后可通过「包含已归档」在目标列表查看。' : '取消归档后可在目标列表按状态查看。'}</p>}
-      {!archive && preview && <LifecycleImpactContent data={preview.data} action={action} />}
+      {preview && <LifecycleImpactContent data={preview.data} action={action} />}
     </div>
     <footer className="goal-lifecycle-footer">
       {destructive
@@ -174,7 +161,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
           {outdated ? '刷新预览' : '重新预览'}
         </Button>
         : <Button type="button" variant={destructive ? 'destructive' : 'default'}
-          disabled={disconnected || recovery.required || busy || refreshing || (!archive && !preview)}
+          disabled={disconnected || recovery.required || busy || refreshing || !preview}
           onClick={() => void confirm()}>{uncertain ? '按原请求重试' : '确认' + verb}</Button>}
     </footer>
   </>;
@@ -188,8 +175,8 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
 
   return <Dialog open={open} onOpenChange={onToggle}>
     {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-    <DialogContent className={archive ? 'goal-lifecycle-dialog' : 'ui-theme ui-dialog goal-impact-dialog'}
-      overlayClassName={archive ? undefined : 'ui-dialog-scrim'} showCloseButton={false}
+    <DialogContent className="ui-theme ui-dialog goal-impact-dialog"
+      overlayClassName="ui-dialog-scrim" showCloseButton={false}
       data-stale={outdated && !preview || undefined} onCloseAutoFocus={restoreMenuFocus}>
       {content}
     </DialogContent>

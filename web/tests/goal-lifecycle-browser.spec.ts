@@ -9,7 +9,7 @@ const formalPixelLimit = 7_000
 
 test.use({ initialClock: '2026-10-29T13:30:00Z' })
 
-test('目标详情预览暂停和取消，过期后重新核对，归档列表和导航读回', async ({ page, service }, info) => {
+test('目标详情预览暂停和取消，过期后重新核对并更新导航', async ({ page, service }, info) => {
   const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service, true)
   const add = (name: string) => createTask({ name, attributions: [{ goalId }] })
   await page.goto(service.url + goalPath)
@@ -127,24 +127,9 @@ test('目标详情预览暂停和取消，过期后重新核对，归档列表�
   await header.getByText('已取消', { exact: true }).waitFor()
   await navBadge.waitFor({ state: 'hidden' })
   const cancelled = await header.getByText('已取消', { exact: true }).textContent()
-  await openAction('归档目标')
-  await page.getByRole('dialog', { name: '归档目标「Java 后端」？' }).getByRole('button', { name: '确认归档' }).click()
-  await header.getByText('已归档', { exact: true }).waitFor()
-  const archived = await header.getByText('已归档', { exact: true }).textContent()
-  await page.goto(service.url + '/goals?status=all')
-  await page.getByText('数据库专项', { exact: true }).waitFor()
-  const list = page.getByRole('region', { name: '目标列表' })
-  const row = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Java 后端', exact: true }) })
-  const hidden = await row.count()
-  await page.getByRole('button', { name: '筛选目标', exact: true }).click()
-  const filters = page.getByRole('dialog', { name: '筛选目标' })
-  await filters.getByRole('checkbox', { name: '包含已归档' }).check()
-  await filters.getByRole('button', { name: '应用筛选' }).click()
-  await row.waitFor()
-  const listed = await row.getByText('已归档', { exact: true }).textContent()
 
   await expect(JSON.stringify({ layout, focusAfterEscape, additional, collapsed, shared, stale, refreshed, duplicateTarget, readOnlyEvidence, announced, compactDialogOverflow, paused, goalFeedback, milestoneTask,
-    milestonePaused, milestoneFeedback, cancelled, archived, hidden, listed,
+    milestonePaused, milestoneFeedback, cancelled,
     navPending: await navBadge.count() }, null, 2)).toMatchSnapshot('goal-lifecycle-browser.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     await expect(JSON.stringify(formal, null, 2)).toMatchSnapshot('goal-lifecycle-formal.json')
