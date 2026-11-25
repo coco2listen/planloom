@@ -5,6 +5,14 @@ import { test } from './isolated-server'
 const toast = (page: Page) => page.locator('.ui-toast')
 const details = (page: Page) => page.locator('.goal-detail-heading')
 
+async function loseWriteResponse(page: Page, path: string) {
+  await page.route('**/api' + path, async route => {
+    const committed = await route.fetch()
+    if (!committed.ok()) throw new Error(await committed.text())
+    await route.fulfill({ response: committed, contentType: 'text/plain', body: '响应丢失' })
+  }, { times: 1 })
+}
+
 async function seedTerminalGoals(page: Page, service: Parameters<typeof goalTestSession>[1]) {
   const session = await goalTestSession(page, service)
   const { createGoal, data, preview } = session
@@ -31,7 +39,9 @@ test('已取消和已完成目标直接改变归档范围，并可从成功反�
     return toast(page).getByText(message, { exact: true }).textContent()
   }
   async function capture(name: string) {
-    await info.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    const path = info.outputPath(name + '.png')
+    await page.screenshot({ path, animations: 'disabled' })
+    await info.attach(name, { path, contentType: 'image/png' })
     return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   }
   const archive = details(page).getByRole('button', { name: '归档', exact: true })
@@ -96,11 +106,7 @@ test('撤销的响应丢失时先读回，再以原版本与幂等键重试', as
     attempts.push({ action: request.url().split('/').at(-1)!, baseVersion: request.postDataJSON().baseVersion,
       key: request.headers()['idempotency-key'] })
   })
-  await page.route('**/api' + completed + '/archive', async route => {
-    const committed = await route.fetch()
-    if (!committed.ok()) throw new Error(await committed.text())
-    await route.fulfill({ response: committed, contentType: 'text/plain', body: '响应丢失' })
-  }, { times: 1 })
+  await loseWriteResponse(page, completed + '/archive')
 
   await details(page).getByRole('button', { name: '取消归档', exact: true }).click()
   await undoCompletion.waitFor()
@@ -184,4 +190,23 @@ test('撤销遇到更新版本时读回，保留另一端写入的归档状态',
   await expect(JSON.stringify({ conflict: [conflict.status(), conflictMessage, rejectedBase, versionRejected],
     afterConflict, fresh: [fresh.status(), fresh.request().postDataJSON().baseVersion],
     updated }, null, 2) + '\n').toMatchSnapshot('goal-archive-conflict.json')
+})
+
+test('幂等重放读取到后续版本时不提供旧操作的撤销', async ({ page, service }) => {
+  const { completed, data } = await seedTerminalGoals(page, service)
+  await page.goto(service.url + completed)
+  const archive = details(page).getByRole('button', { name: '归档', exact: true })
+  await loseWriteResponse(page, completed + '/archive')
+  await archive.click()
+  const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
+  await retry.waitFor()
+  await data('POST', completed + '/unarchive', { baseVersion: 2 })
+  await data('POST', completed + '/archive', { baseVersion: 3 })
+  await details(page).getByRole('button', { name: '重新读取', exact: true }).click()
+  await retry.click()
+  const feedback = await toast(page).getByText('「完成的方案」已有后续变更', { exact: true }).textContent({ timeout: 4_000 })
+  const header = (await data('GET', completed)).goal
+  await expect(JSON.stringify({ feedback, undo: await toast(page).getByRole('button', { name: '撤销', exact: true }).count(),
+    available: await details(page).getByRole('button', { name: '取消归档', exact: true }).textContent(),
+    version: header.version }, null, 2) + '\n').toMatchSnapshot('goal-archive-superseded.json')
 })

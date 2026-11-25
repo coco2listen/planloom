@@ -11,13 +11,13 @@ import { useGoalLifecycle } from '../api/lifecycle';
 import type { GoalHeader } from '../types/goal';
 import type { GoalCompletionPreview, LifecycleTarget } from '../types/lifecycle';
 
-export function GoalCompletionAction({ goal }: { goal: GoalHeader }) {
-  if (goal.allowedActions.includes('COMPLETE')) return <CompletionDialog key="complete" goal={goal} undo={false} />;
-  if (goal.allowedActions.includes('UNDO_COMPLETION')) return <CompletionDialog key="undo" goal={goal} undo />;
+export function GoalCompletionAction({ goal, disabled }: { goal: GoalHeader; disabled?: boolean }) {
+  if (goal.allowedActions.includes('COMPLETE')) return <CompletionDialog key="complete" goal={goal} disabled={disabled} undo={false} />;
+  if (goal.allowedActions.includes('UNDO_COMPLETION')) return <CompletionDialog key="undo" goal={goal} disabled={disabled} undo />;
   return null;
 }
 
-function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
+function CompletionDialog({ goal, undo, disabled }: { goal: GoalHeader; undo: boolean; disabled?: boolean }) {
   const api = useGoalLifecycle(goal.goalId);
   const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
@@ -100,7 +100,7 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
   }
 
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild><Button type="button" variant="outline">{undo ? '撤销完成' : '确认目标完成'}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" variant="outline" disabled={disabled}>{undo ? '撤销完成' : '确认目标完成'}</Button></DialogTrigger>
     <DialogContent className="goal-lifecycle-dialog goal-completion-dialog" showCloseButton={false}
       onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}>
       <div className="goal-completion-heading">

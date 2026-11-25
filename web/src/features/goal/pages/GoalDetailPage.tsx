@@ -101,13 +101,13 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     </main>;
   }
   const { goal: currentGoal, phases, milestones, pendingChanges } = detail.data;
-  const archivedWritePending = archivePending?.goalId === goalId;
-  const goal = archivedWritePending ? archivePending : currentGoal;
+  const archiveWritePending = archivePending?.goalId === goalId;
+  const goal = archiveWritePending ? archivePending : currentGoal;
   const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.status === 'PENDING' && item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
   const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
   const primaryActions = goal.allowedActions.filter(action => action === 'RESUME');
-  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'ARCHIVE' && action !== 'UNARCHIVE');
+  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME');
   const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions, onApplied: onLifecycleApplied });
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
@@ -134,9 +134,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
           <GoalArchiveAction key={goalId} goal={goal} onPending={setArchivePending}
             showToast={showToast} dismissToast={dismissToast} />
-          <fieldset disabled={archivedWritePending} className="contents">
-            <GoalCompletionAction key={goalId} goal={goal} />
-          </fieldset>
+          <GoalCompletionAction key={goalId} goal={goal} disabled={archiveWritePending} />
           <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         </div>
       </div>
