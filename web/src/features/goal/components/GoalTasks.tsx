@@ -16,7 +16,7 @@ const rowLayout = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2
 
 export function GoalTasks({ goalId }: { goalId: string }) {
   const search = { goalIds: goalId, status: 'all', includeArchived: true } as const;
-  const tasks = useListTasks(search);
+  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true });
   const items = tasks.data?.items ?? [];
   const distinctTasks = new Map(items.map(item => [item.taskId, item]));
 
@@ -47,12 +47,14 @@ function GoalTaskRow({ task, goalId }: { task: TaskListItem; goalId: string }) {
     attribution?.phase && `阶段：${attribution.phase.name}`,
     attribution?.milestone && `里程碑：${attribution.milestone.name}`,
   ].filter(Boolean).join(' · ');
+  const blockerNames = task.unmetPredecessors?.map(item => item.name).join('、');
 
   return <li className={rowLayout}>
     <div className="grid min-w-0 gap-1 wrap-anywhere">
       <Link className="w-fit text-sm font-medium text-[var(--color-ui-accent-strong)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
       {path && <p className="text-xs text-muted-foreground">{path}</p>}
+      {blockerNames && <p className="text-xs text-muted-foreground">被 {blockerNames} 阻塞</p>}
     </div>
     <div className="flex items-center gap-1">
       <Badge variant={statusVariants[task.status]}>{taskStatuses[task.status]}</Badge>

@@ -41,8 +41,9 @@ export function taskSearch(search: Record<string, unknown>): TaskSearch {
 }
 
 const listKeys = new Set(['status', 'priority', 'goalIds', 'activityTagIds']);
+const unmetPredecessors = z.array(z.object({ type: z.literal('TASK'), id: z.string(), name: z.string() }));
 
-export function useListTasks(search: TaskSearch, enabled = true) {
+export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, enabled = true) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
     if (value === undefined) continue;
@@ -51,8 +52,14 @@ export function useListTasks(search: TaskSearch, enabled = true) {
   }
   return useQuery<TaskList>({
     queryKey: ['tasks', 'list', search],
-    queryFn: ({ signal }) => request<TaskList>('/api/tasks?' + query, { signal }).then(result => result.data.data),
-    placeholderData: previous => previous,
+    queryFn: async ({ signal }) => {
+      const { data: { data } } = await request<TaskList>('/api/tasks?' + query, { signal });
+      if (search.includeUnmetPredecessors && data.items.some(item => !unmetPredecessors.safeParse(item.unmetPredecessors).success)) {
+        throw new Error('服务未返回完整的前置任务信息。');
+      }
+      return data;
+    },
+    placeholderData: search.includeUnmetPredecessors ? undefined : previous => previous,
     enabled,
   });
 }

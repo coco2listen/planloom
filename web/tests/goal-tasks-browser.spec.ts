@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse } from '@playwright/test'
 import type { GoalDetail } from '../src/features/goal/types/goal'
-import type { TaskCompletionPreview, TaskList } from '../src/features/task/types/task'
+import type { TaskCompletionPreview, TaskDetail, TaskList } from '../src/features/task/types/task'
 import { prepareWorkspace, test } from './isolated-server'
 
-async function data<T>(response: APIResponse): Promise<T> {
+async function data<T>(response: Pick<APIResponse, 'ok' | 'status' | 'text' | 'json'>): Promise<T> {
   if (!response.ok()) throw new Error(`HTTP ${response.status()} ${await response.text()}`)
   return (await response.json()).data as T
 }
@@ -136,6 +136,100 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
   })).toMatchSnapshot('goal-tasks-detail.json')
 })
 
+test('目标关联任务仅在受阻行显示当前未满足的直接前置任务', async ({ page, service }, info) => {
+  await prepareWorkspace(page, service.url)
+  const api = service.url + '/api/'
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!
+  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) }
+  const write = <T>(method: 'post' | 'patch', path: string, input: object, headers = mcp as Record<string, string>) =>
+    page.request[method](api + path, { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data: input }).then(data<T>)
+  const createGoal = (input: object) => write<{
+    goal: GoalDetail; idMappings: { clientRef: string; id: string }[];
+  }>('post', 'goals', input)
+  const main = await createGoal({
+    name: '发布接口',
+    phases: [{ clientRef: 'build', name: '开发' }, { clientRef: 'check', name: '核对', predecessorRefs: ['build'] }],
+    milestones: [{ clientRef: 'release', phaseRef: 'check', name: '接口通过验收' }],
+  })
+  const mainId = main.goal.goal.goalId
+  const refs = new Map(main.idMappings.map(item => [item.clientRef, item.id]))
+  const externalId = (await createGoal({ name: '外部协作' })).goal.goal.goalId
+  const createTask = async (input: object) => (await write<{ taskId: string }>('post', 'tasks', input)).taskId
+  const a = await createTask({ name: '实现订单接口', attributions: [{ goalId: mainId, phaseId: refs.get('build') }] })
+  const checkPath = [{ goalId: mainId, phaseId: refs.get('check'), milestoneId: refs.get('release') }]
+  const b = await createTask({ name: '验证订单接口', attributions: checkPath, dependencies: [{ dependsOnTaskId: a }] })
+  const listUrl = `${api}tasks?goalIds=${mainId}&status=ALL&includeArchived=true`
+  const ordinary = await page.request.get(listUrl, { headers: web }).then(data<TaskList>)
+  const area = page.getByRole('region', { name: '关联任务', exact: true })
+  const listRequest = (url: URL) => url.pathname === '/api/tasks' && url.searchParams.get('goalIds') === mainId
+  const browserRead = async (navigate: () => Promise<unknown>) => {
+    const response = page.waitForResponse(response => listRequest(new URL(response.url())))
+    await navigate()
+    const result = await response
+    const list = await data<TaskList>(result)
+    await area.getByRole('list').waitFor({ timeout: 3000 })
+    return {
+      requested: new URL(result.url()).searchParams.get('includeUnmetPredecessors'),
+      total: list.total,
+      readBack: list.items.map(item => [item.name, item.status,
+        item.unmetPredecessors?.map(ref => [ref.type, ref.name]) ?? '<未提供>']),
+      rows: (await area.getByRole('listitem').allInnerTexts()).map(row => row.replace(/\n+/g, ' | ')),
+    }
+  }
+  const screenshot = (name: string) => area.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
+
+  const before = await browserRead(() => page.goto(service.url + '/goals/' + mainId))
+  await screenshot('前置任务未完成')
+  const preview = await write<TaskCompletionPreview>('post', 'tasks/' + a + '/complete/preview', { baseVersion: 0 }, web)
+  await write('post', 'tasks/' + a + '/complete', { baseVersion: 0, previewBasis: preview.previewBasis }, web)
+  const after = await browserRead(() => page.reload())
+  await screenshot('前置任务完成后刷新')
+
+  await createTask({ name: '并行核对用例', attributions: checkPath })
+  const outsidePath = [{ goalId: externalId }]
+  const indirect = await createTask({ name: '整理外部原始材料', attributions: outsidePath })
+  const cancelled = await createTask({ name: '核对旧服务规范', attributions: outsidePath })
+  const external = await createTask({
+    name: '确认跨目标测试环境的访问凭证和联调窗口',
+    attributions: outsidePath, dependencies: [{ dependsOnTaskId: indirect }],
+  })
+  await write('patch', 'tasks/' + b, {
+    baseVersion: 0, dependencies: [a, cancelled, external].map(dependsOnTaskId => ({ dependsOnTaskId })),
+  })
+  await write('post', 'tasks/' + cancelled + '/cancel', { baseVersion: 0 })
+  await write('post', 'tasks/' + cancelled + '/archive', { baseVersion: 1 }, web)
+  const detail = await page.request.get(api + 'tasks/' + b, { headers: web }).then(data<TaskDetail>)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const multiple = await browserRead(() => page.reload())
+  const linkedTasks = await area.getByRole('link').allTextContents()
+  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  await screenshot('多项前置任务窄屏')
+
+  const unexpanded = await page.request.get(listUrl, { headers: web })
+  if (!unexpanded.ok()) throw new Error(`HTTP ${unexpanded.status()} ${await unexpanded.text()}`)
+  await page.route(listRequest, route => route.fulfill({ response: unexpanded }))
+  await page.reload()
+  const warning = area.getByRole('alert')
+  await warning.waitFor({ timeout: 3000 })
+  const incompleteRead = {
+    message: await warning.getByText('服务未返回完整的前置任务信息。', { exact: true }).textContent(),
+    rows: await area.getByRole('listitem').count(),
+  }
+  await page.unroute(listRequest)
+  await area.getByRole('button', { name: '重新读取' }).click()
+  await area.getByRole('list').waitFor({ timeout: 3000 })
+  const retryRows = await area.getByRole('listitem').count()
+
+  expect(snapshot({
+    ordinary: { total: ordinary.total, rows: ordinary.items.map(item =>
+      [item.name, item.status, Object.hasOwn(item, 'unmetPredecessors')]) },
+    before, after, multiple,
+    predecessorsInDetail: detail.predecessors.map(item => [item.task.name, item.satisfied, item.cancelled]),
+    linkedTasks, horizontalOverflow, incompleteRead, retryRows,
+  })).toMatchSnapshot('goal-tasks-blockers.json')
+})
+
 test('目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
   const created = await data<{ goal: GoalDetail }>(await page.request.post(service.url + '/api/goals', {
@@ -166,10 +260,12 @@ test('目标内容保留，关联任务区显示加载、读取失败和重试�
   const goToTasks = area.getByRole('link', { name: '查看任务页' })
   await goToTasks.waitFor()
   const empty = [await area.textContent(), await error.isVisible()]
+  const filtered = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return listRequest(url) && !url.searchParams.has('includeUnmetPredecessors')
+  })
   await goToTasks.click()
   await page.getByRole('heading', { name: '任务', exact: true }).waitFor()
-  const filtered = page.waitForResponse(response => new URL(response.url()).pathname === '/api/tasks')
-  await page.reload()
   const destination = new URL((await filtered).url()).searchParams
 
   expect(snapshot({ busy, failed, empty, destination: [new URL(page.url()).pathname,
