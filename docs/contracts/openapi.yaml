@@ -9694,7 +9694,7 @@ paths:
       - integration
       operationId: getIntegrationStatus
       summary: 读取 AI 集成状态
-      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable installation is UNKNOWN. Never returns credentials or whole client configurations. Available before initialization.'
+      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable integration status is UNKNOWN. Includes the effective local release version independently of client status. Never returns credentials or whole client configurations. Available before initialization.'
       parameters:
       - name: directory
         in: query
@@ -10648,7 +10648,7 @@ components:
           $ref: '#/components/schemas/SkillIntegrationStatusVO'
     IntegrationStatusVO:
       type: object
-      required: [clients, checkedAt, directory, recordedDirectory]
+      required: [clients, checkedAt, directory, recordedDirectory, releaseVersion]
       properties:
         directory:
           anyOf:
@@ -10658,6 +10658,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalPath'
           - type: 'null'
+        releaseVersion:
+          type: [string, 'null']
+          pattern: '^[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$'
+          description: Implementation-Version from the effective local release server.jar manifest; null when unavailable.
         clients:
           type: array
           items:

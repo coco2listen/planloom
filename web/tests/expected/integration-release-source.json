@@ -1,0 +1,16 @@
+{
+  "unavailable": "无法确认",
+  "initial": {
+    "display": "Planloom 0.0.1-local.old",
+    "receipt": "0.0.1-local.old",
+    "reference": "旧发行包参考"
+  },
+  "withWorktree": {
+    "display": "Planloom 0.0.1-local.old",
+    "reference": "旧发行包参考"
+  },
+  "switched": {
+    "display": "Planloom 0.0.1-local.new",
+    "reference": "新发行包参考"
+  }
+}
