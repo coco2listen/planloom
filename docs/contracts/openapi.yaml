@@ -5758,6 +5758,13 @@ paths:
         schema:
           type: boolean
         description: Only tasks the backend judges schedulable (true) or not (false).
+      - name: includeUnmetPredecessors
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Include the current unmet direct task predecessors of each returned task. Does not affect filtering, sorting or total.
       - name: sort
         in: query
         required: false
@@ -15911,6 +15918,11 @@ components:
           items:
             $ref: '#/components/schemas/NotSchedulableReason'
           description: Only for todo tasks the backend judges not schedulable; unmet dependencies are scheduling conflicts and are not listed (05 Q15).
+        unmetPredecessors:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+          description: Present only when includeUnmetPredecessors=true. Direct TASK references ordered by task id, including cancelled and cross-goal predecessors. Only COMPLETED satisfies a dependency. An empty array means no direct predecessors are unmet.
         hasPendingChange:
           type: boolean
         lastExecutedAt:
