@@ -9,7 +9,31 @@ import java.util.List;
  * @author silas
  * @since 2026-11-20
  */
-public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalDate> dates, List<PreviewRefVO> refs) {
+public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalDate> dates, List<PreviewRefVO> refs,
+    List<TaskDependencyDeletionReferenceVO> taskDependencies, List<DraftTaskDeletionReferenceVO> draftTaskReferences) {
+    public DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalDate> dates, List<PreviewRefVO> refs) {
+        this(kind, count, seconds, dates, refs, null, null);
+    }
+
+    /**
+     * 外部任务对待删专属任务的强制依赖。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    public record TaskDependencyDeletionReferenceVO(PreviewRefVO task, PreviewRefVO dependentTask) {
+    }
+
+    /**
+     * 草稿引用的待删专属任务，未安排的任务没有计划项标识。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    public record DraftTaskDeletionReferenceVO(PreviewRefVO task, String draftId, LocalDate businessDate,
+        String planItemId) {
+    }
+
     /**
      * 阻断引用的类型。
      *
@@ -46,6 +70,10 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
         /** 引用里程碑的退出条件。 */
         EXIT_CONDITION_REFERENCES,
         /** 未处理的提议。 */
-        PENDING_CHANGES
+        PENDING_CHANGES,
+        /** 专属任务仍被删除范围外的任务强制依赖。 */
+        EXTERNAL_TASK_DEPENDENCIES,
+        /** 专属任务仍被未过期的待审核草稿引用。 */
+        ACTIVE_DRAFT_REFERENCES
     }
 }

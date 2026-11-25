@@ -6,6 +6,13 @@
       null,
       [],
       []
+    ],
+    [
+      "EXTERNAL_TASK_DEPENDENCIES",
+      1,
+      null,
+      [],
+      []
     ]
   ],
   "goal": [
@@ -42,6 +49,20 @@
         [
           "2026-11-19"
         ],
+        []
+      ],
+      [
+        "EXTERNAL_TASK_DEPENDENCIES",
+        1,
+        null,
+        [],
+        []
+      ],
+      [
+        "ACTIVE_DRAFT_REFERENCES",
+        1,
+        null,
+        [],
         []
       ]
     ],
@@ -80,6 +101,20 @@
         [
           "2026-11-19"
         ],
+        []
+      ],
+      [
+        "EXTERNAL_TASK_DEPENDENCIES",
+        1,
+        null,
+        [],
+        []
+      ],
+      [
+        "ACTIVE_DRAFT_REFERENCES",
+        1,
+        null,
+        [],
         []
       ]
     ]

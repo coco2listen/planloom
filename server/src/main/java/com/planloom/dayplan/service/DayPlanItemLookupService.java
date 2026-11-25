@@ -27,6 +27,24 @@ public interface DayPlanItemLookupService {
     }
 
     /**
+     * 草稿中的任务引用，未安排的任务没有对应的计划项。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    public record DraftTaskReference(long taskId, long draftId, LocalDate date, Long planItemId) {
+    }
+
+    /**
+     * 在当前草稿内容和当前 AI 取舍理由中查找任务引用。
+     *
+     * @param taskIds 待查找的任务标识
+     * @param currentDate 当前业务日期，排除不可操作的过期草稿
+     * @return 当前仍可审核的草稿中对应的任务引用
+     */
+    public List<DraftTaskReference> activeDraftTaskReferences(Set<Long> taskIds, LocalDate currentDate);
+
+    /**
      * 检查计划项的稳定标识是否存在于身份记录。
      *
      * @param id 计划项标识

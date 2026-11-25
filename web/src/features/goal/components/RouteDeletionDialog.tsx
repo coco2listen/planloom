@@ -24,6 +24,7 @@ export const deletionBlockerLabels: Record<DeletionBlocker['kind'], string> = {
   DEPENDENCY_REFERENCES: '依赖引用', EXECUTION_INVESTMENT: '执行投入', EXECUTION_RECORDS: '执行记录',
   PLAN_OR_DRAFT_REFERENCES: '计划与草稿引用', SUBTASKS: '子任务', EVIDENCE_REFERENCES: '成果证明引用',
   REVIEW_SEQUENCE: '复习序列', ATTRIBUTION_CORRECTIONS: '历史归属更正', COMPLETION_HISTORY: '完成确认历史',
+  EXTERNAL_TASK_DEPENDENCIES: '外部任务的强制依赖', ACTIVE_DRAFT_REFERENCES: '待执行草稿引用',
 };
 const residueEntities: Record<string, string> = {
   GOAL: '目标', PHASE: '阶段', MILESTONE: '里程碑', TASK: '任务', DECISION: '决策', DRAFT: '草稿',
