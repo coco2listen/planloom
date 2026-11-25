@@ -1,149 +1,112 @@
-import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
+import { goalTestSession } from './goal-detail-fixture'
 import { prepareWorkspace, test } from './isolated-server'
-import { componentEvidence, variantEvidence } from './visual-evidence'
 
 test.use({ initialClock: '2026-11-15T13:40:00Z' })
 
-test('目标详情就地审核并显示实际结果，导航在待确认清空后隐藏徽标', async ({ page, request, service }, info) => {
-  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
-
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const call = async (method: string, path: string, key: string, data: object) => {
-    const response = await request.fetch(service.url + '/api' + path, { method, data, headers: { ...mcp, 'Idempotency-Key': key } })
-    if (!response.ok()) throw new Error(await response.text())
-    return (await response.json()).data
-  }
-  const created = await call('POST', '/goals', 'preview-goal', {
-    name: 'Java 后端', priority: 'HIGH', deadlineDate: '2027-03-31',
-    phases: [{ clientRef: 'foundation', name: '基础' }, { clientRef: 'practice', name: '项目实践', predecessorRefs: ['foundation'] }],
-    milestones: [{ clientRef: 'service', name: '完成订单服务', phaseRef: 'practice', expectedDate: '2026-11-30' }],
-    tasks: ['编写接口', '编写单元测试', '准备压测'].map((name, index) => ({
-      clientRef: 'task' + index, name, attribution: { phaseRef: 'practice', milestoneRef: 'service' },
-    })),
+test('目标变动后重新校验，失效保留原值，待核实经读回恢复或确认实际结果', async ({ page, service }, info) => {
+  const { createGoal, data, mcp } = await goalTestSession(page, service, '2026-11-15', '04:00')
+  const { goal: { goal, milestones: [milestone] } } = await createGoal({
+    name: 'Java 后端',
+    milestones: [{ clientRef: 'service', name: '完成订单服务', expectedDate: '2026-11-30' }],
   })
-  const goalId = created.goal.goal.goalId
-  const milestoneId = created.idMappings[2].id
-  const milestonePath = '/milestones/' + milestoneId
-  const explanation = '单元测试进度落后约一周，按当前每周投入估算需要多两周。'
-  const propose = (key: string, baseVersion: number) => call('PATCH', milestonePath, key,
-    { baseVersion, expectedDate: '2026-12-15', aiNote: explanation })
-  const first = await propose('first', 0)
-  await page.goto(service.url + '/goals/' + goalId)
-  const card = page.getByRole('region', { name: '待确认变更' })
+  const path = '/goals/' + goal.goalId
+  const milestonePath = '/milestones/' + milestone.milestoneId
+  const propose = async (baseVersion: number) => (await data('PATCH', milestonePath, {
+    baseVersion, expectedDate: '2026-12-15', aiNote: '单元测试进度落后约一周。',
+  }, mcp)).pendingChange
+  const initial = await propose(0)
+  await data('PATCH', milestonePath + '/info', { baseVersion: 0, description: '准备压测' })
+  await page.goto(service.url + path + '?review=pending')
+  const card = page.getByRole('region', { name: '待确认变更', exact: true })
   const badge = page.getByRole('navigation', { name: '主导航' }).locator('.pending-change-nav-badge')
-  const confirm = card.getByRole('button', { name: '确认执行' })
-  const reject = card.getByRole('button', { name: '拒绝', exact: true })
-  await confirm.waitFor()
-  await badge.waitFor()
-
-  const overflow: Record<string, number> = {}
-  const pixels: { label: string; differingPixels: number }[] = []
-  const localBoard = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/ticket57/goal-detail_局部状态.png', import.meta.url))
-  async function captureLocal(label: string, left: number, top: number, height: number, offset = 0) {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.evaluate(() => window.scrollTo(0, 0))
-    overflow[label] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    const screen = await page.screenshot({ animations: 'disabled' })
-    const measurement = await componentEvidence(info, label, screen, localBoard,
-      { left: 32, right: 944, top: 176 + offset, bottom: 176 + offset + height },
-      { left, right: left + 912, top, bottom: top + height })
-    pixels.push({ label, differingPixels: measurement.differingPixels })
-  }
-  async function capture(label: string, file: string, width: number, region: { left: number; right: number; top: number; bottom: number }) {
-    await page.setViewportSize({ width, height: width === 1440 ? 900 : 768 })
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    overflow[label] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    const folder = width === 1366 && file.includes('变体') ? 'narrow-candidate' : 'ticket57'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + file + '.png', import.meta.url))
-    const measurement = await variantEvidence(info, label, await page.screenshot({ animations: 'disabled' }), reference, region)
-    pixels.push({ label, differingPixels: measurement.differingPixels })
-  }
-
-  await capture('待确认-1440', 'goal-detail_1440×900', 1440, { left: 32, right: 944, top: 176, bottom: 408 })
-  await capture('待确认-1366', 'goal-detail_1366×768', 1366, { left: 32, right: 880, top: 176, bottom: 408 })
-  const before = { badge: await badge.allTextContents(), value: await card.locator('time').allTextContents(), note: await card.locator('.pending-change-note p').textContent() }
-
-  await reject.click()
-  await card.getByLabel('拒绝理由（选填）').fill('先补齐单元测试再看是否需要延期')
-  const rejectForm = await card.getByLabel('拒绝理由（选填）').inputValue()
-  await captureLocal('拒绝理由选填', 992, 661, 131, 215)
-  await card.getByRole('button', { name: '返回' }).click()
-
-  let releaseRevalidate!: () => void
-  const revalidateGate = new Promise<void>(done => { releaseRevalidate = done })
-  const firstRevalidate = '**/api/pending-changes/' + first.pendingChange.pendingChangeId + '/revalidate'
-  await page.route(firstRevalidate, async handler => { await revalidateGate; await handler.continue() })
-  await card.getByRole('button', { name: '重新校验' }).click()
-  await card.getByRole('button', { name: '校验中…' }).waitFor()
-  await captureLocal('重新校验中', 40, 70, 232)
-  releaseRevalidate()
-  await card.getByRole('button', { name: '重新校验', exact: true }).waitFor()
-  await page.unroute(firstRevalidate)
-
-  await page.getByRole('button', { name: '里程碑「完成订单服务」更多操作' }).click()
-  await page.getByRole('menuitem', { name: '编辑名称与说明' }).click()
-  await page.getByLabel('说明', { exact: true }).fill('准备压测')
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await card.getByText(/可能已失效/).waitFor()
-  const stale = await card.getByText(/可能已失效/).textContent()
-  await captureLocal('可能已失效', 1944, 285, 36, 215)
-  await confirm.click()
-  await card.getByRole('alert').waitFor()
-  await badge.waitFor({ state: 'hidden' })
-  const invalidated = {
-    text: await card.getByRole('alert').textContent(),
-    badge: await badge.allTextContents(),
-    success: await page.locator('.pending-change-toast').allTextContents(),
+  const confirm = card.getByRole('button', { name: '确认执行', exact: true })
+  const revalidate = card.getByRole('button', { name: '重新校验', exact: true })
+  await revalidate.waitFor()
+  const stale = {
+    status: await card.getByText('需要重新校验', { exact: true }).textContent(),
     actions: await card.getByRole('button').allTextContents(),
   }
-  await capture('确认后已失效-1366', 'goal-detail_变体_确认后已失效', 1366, { left: 32, right: 880, top: 176, bottom: 451 })
-  await capture('确认后已失效-1440', 'goal-detail_变体_确认后已失效', 1440, { left: 32, right: 944, top: 176, bottom: 451 })
-  await card.getByRole('button', { name: '知道了' }).click()
+  await revalidate.click()
+  const invalid = card.getByRole('alert')
+  await invalid.waitFor()
+  await badge.waitFor({ state: 'hidden' })
+  const initialAfter = await data('GET', '/pending-changes/' + initial.pendingChangeId)
+  const invalidated = {
+    identity: await card.getAttribute('data-pending-change-id') === initial.pendingChangeId,
+    text: await invalid.innerText(),
+    date: await card.getByText('当前日期', { exact: true }).locator('..').innerText(),
+    serverStatus: initialAfter.status,
+    actualDate: (await data('GET', path)).milestones[0].expectedDate,
+  }
+  await page.screenshot({ path: info.outputPath('审核失效-1440.png') })
+  await card.getByRole('button', { name: '关闭', exact: true }).click()
 
-  const second = await propose('second', 1)
+  const second = await propose(1)
+  const secondPath = '/pending-changes/' + second.pendingChangeId
+  const api = '**/api' + secondPath
   await page.reload()
   await confirm.waitFor()
-  await page.route('**/api/pending-changes/' + second.pendingChange.pendingChangeId + '/revalidate', handler => handler.abort())
-  await card.getByRole('button', { name: '重新校验' }).click()
-  await card.getByRole('alert').waitFor()
-  const uncertain = await card.getByRole('alert').innerText()
-  await captureLocal('结果待核实', 1944, 705, 36, 215)
-  await card.getByRole('button', { name: '重新读取' }).click()
-  await card.getByRole('alert').waitFor({ state: 'hidden' })
-  await page.route('**/api/pending-changes/' + second.pendingChange.pendingChangeId + '/confirm',
-    handler => handler.fulfill({ status: 500, contentType: 'application/problem+json',
-      json: { title: '服务内部错误', detail: '服务返回错误，变更没有执行。', status: 500, code: 'INTERNAL_ERROR' },
-    }), { times: 1 })
+  await revalidate.click()
+  await card.getByText('可以执行', { exact: true }).waitFor()
+  await page.route(api + '/confirm', handler => handler.fulfill({
+    status: 500,
+    contentType: 'application/problem+json',
+    json: { title: '服务内部错误', detail: '服务返回错误，变更没有执行。', status: 500, code: 'INTERNAL_ERROR' },
+  }), { times: 1 })
   await confirm.click()
   const failed = await card.getByRole('alert').innerText()
-  await captureLocal('保存失败', 1944, 661, 36, 215)
 
-  let release!: () => void
-  const gate = new Promise<void>(done => { release = done })
-  const confirmUrl = '**/api/pending-changes/' + second.pendingChange.pendingChangeId + '/confirm'
-  await page.route(confirmUrl, async handler => { await gate; await handler.continue() })
+  const sentKeys: string[] = []
+  let finishFirst!: () => void
+  const sendFirst = new Promise<void>(resolve => { finishFirst = resolve })
+  await page.route(api + '/confirm', async handler => {
+    sentKeys.push(handler.request().headers()['idempotency-key'])
+    await sendFirst
+    await handler.abort()
+  }, { times: 1 })
   await confirm.click()
-  await card.getByRole('button', { name: '执行中…' }).waitFor()
-  const inFlight = await card.getByRole('button', { name: '执行中…' }).isDisabled()
-  await captureLocal('执行中', 992, 70, 232)
-  release()
-  await page.locator('.pending-change-toast').waitFor()
-  await page.getByText('项目实践 · 预计 12月15日', { exact: true }).waitFor()
+  const executing = card.getByRole('button', { name: '执行中…', exact: true })
+  await executing.waitFor()
+  const inFlight = await executing.isDisabled()
+  finishFirst()
+  const reread = card.getByRole('button', { name: '重新读取', exact: true })
+  await reread.waitFor()
+  const uncertain = [await confirm.isDisabled(), await card.getByRole('alert').innerText()]
+  await page.route(api, handler => handler.abort(), { times: 1 })
+  await reread.click()
+  await card.getByText('重新读取失败', { exact: true }).waitFor()
+  const readFailed = await confirm.isDisabled()
+  await reread.click()
+  await card.getByText('待确认变更仍待处理，可以重试。', { exact: true }).waitFor()
+  const pendingAfterRead = (await data('GET', secondPath)).status
+
+  await page.route(api + '/confirm', async handler => {
+    sentKeys.push(handler.request().headers()['idempotency-key'])
+    const response = await handler.fetch()
+    if (!response.ok()) throw new Error(await response.text())
+    await handler.abort()
+  }, { times: 1 })
+  await confirm.click()
+  await reread.waitFor()
+  await reread.click()
+  const success = page.getByRole('status').filter({ hasText: /已执行.*完成订单服务/ })
+  await success.waitFor()
   await badge.waitFor({ state: 'hidden' })
-  await capture('确认执行成功-1440', 'goal-detail_变体_确认执行成功', 1440,
-    { left: 500, right: 940, top: 60, bottom: 108 })
-  const success = {
-    notice: await page.locator('.pending-change-toast').textContent(),
-    badge: await badge.allTextContents(), pendingCards: await card.count(),
-  }
-  const board = Object.fromEntries(pixels.map(({ label, differingPixels }) => [label, differingPixels <= 7_000]))
-  expect(JSON.stringify({ before, stale, rejectForm, inFlight, invalidated, uncertain, failed, success, overflow }, null, 2) + '\n')
-    .toMatchSnapshot('pending-change-browser.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(board, null, 2) + '\n').toMatchSnapshot('pending-change-formal.json')
-  }
-  await info.attach('审核卡片像素差异', { body: JSON.stringify(pixels), contentType: 'application/json' })
+  const actual = await data('GET', path)
+  const history = await data('GET', '/history/GOAL/' + goal.goalId)
+  const executions = history.items.filter((item: { viaPendingChange?: { pendingChangeId: string } }) =>
+    item.viaPendingChange?.pendingChangeId === second.pendingChangeId)
+  expect(JSON.stringify({
+    stale, invalidated, failed, inFlight, uncertain, readFailed, pendingAfterRead,
+    recorded: {
+      identity: await success.getAttribute('data-pending-change-id') === second.pendingChangeId,
+      keyReused: sentKeys.length === 2 && Boolean(sentKeys[0]) && sentKeys[0] === sentKeys[1],
+      executions: executions.length,
+      result: await success.innerText(),
+      date: actual.milestones[0].expectedDate,
+    },
+  }, null, 2) + '\n').toMatchSnapshot('pending-change-browser.json')
 })
 
 test('阶段切换审核显示每条当前退出条件，补齐证明后可以确认', async ({ page, service }) => {
@@ -177,7 +140,7 @@ test('阶段切换审核显示每条当前退出条件，补齐证明后可以�
   await call('POST', switchPath, 'finish-proof-phase', {
     baseVersion: started.goal.version, startPhaseIds: [], completePhaseIds: [phase.phaseId],
   }, mcp)
-  await page.goto(service.url + goalPath)
+  await page.goto(service.url + goalPath + '?review=pending')
   const card = page.getByRole('region', { name: '待确认变更' })
   const confirm = card.getByRole('button', { name: '确认执行' })
   const lines = card.locator('.goal-conditions .goal-condition-body')
@@ -189,7 +152,7 @@ test('阶段切换审核显示每条当前退出条件，补齐证明后可以�
   await card.getByText('新版验收报告', { exact: true }).waitFor()
   const after = { conditions: await lines.allInnerTexts(), confirmBlocked: await confirm.isDisabled() }
   await confirm.click()
-  await page.getByRole('status').filter({ hasText: '已执行：阶段切换' }).waitFor()
+  await page.getByRole('status').filter({ hasText: '已执行「发布流程」的阶段切换' }).waitFor()
   const finished = await call('GET', goalPath, 'read-finished')
   expect(JSON.stringify({ before, after, phase: finished.phases[0].status }, null, 2) + '\n')
     .toMatchSnapshot('pending-phase-evidence.json')
