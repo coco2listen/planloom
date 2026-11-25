@@ -4,6 +4,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
+import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useListTasks } from '../../task/api/tasks';
@@ -19,24 +20,27 @@ export function evidenceCount(summary: EvidenceSummary) {
     : `${summary.withEvidence}/${summary.total} 条已有证明`;
 }
 
-export function EvidenceConditions({ conditions, milestones, milestone, readOnly = false }: {
+export function EvidenceConditions({ conditions, milestones, milestone, readOnly = false, onViewMilestone }: {
   conditions: OutcomeCondition[];
   milestones: Milestone[];
   milestone?: Milestone;
   readOnly?: boolean;
+  onViewMilestone?: (id: string) => void;
 }) {
   if (conditions.length === 0) return null;
   return <ul className="goal-conditions">
     {conditions.map(condition => <EvidenceCondition key={condition.conditionId} condition={condition} milestone={milestone} readOnly={readOnly}
-      referenced={milestones.find(item => item.milestoneId === condition.referencedMilestone?.id)} />)}
+      referenced={milestones.find(item => item.milestoneId === condition.referencedMilestone?.id)}
+      onViewMilestone={onViewMilestone} />)}
   </ul>;
 }
 
-function EvidenceCondition({ condition, milestone, referenced, readOnly }: {
+function EvidenceCondition({ condition, milestone, referenced, readOnly, onViewMilestone }: {
   condition: OutcomeCondition;
   milestone?: Milestone;
   referenced?: Milestone;
   readOnly: boolean;
+  onViewMilestone?: (id: string) => void;
 }) {
   const editor = useRef<HTMLButtonElement>(null);
   const evidence = condition.evidence;
@@ -54,6 +58,8 @@ function EvidenceCondition({ condition, milestone, referenced, readOnly }: {
           : <small className="goal-evidence-warning">缺少成果证明</small>}
     </div>
     {!readOnly && <div className="goal-condition-actions">
+      {referenced && onViewMilestone && <button type="button" className="goal-evidence-link"
+        onClick={() => onViewMilestone(referenced.milestoneId)}>查看里程碑</button>}
       {condition.allowedActions.includes('RECORD_EVIDENCE') && <EvidenceEditor condition={condition} trigger={editor} />}
       {condition.allowedActions.includes('WITHDRAW_EVIDENCE') && evidence &&
         <WithdrawEvidence condition={condition} evidence={evidence} milestone={milestone} editor={editor} />}
@@ -146,12 +152,12 @@ function EvidenceEditor({ condition, trigger }: { condition: OutcomeCondition; t
           </div>
           <div className="goal-evidence-field">
             <label htmlFor={fieldId + '-task'}>引用已完成任务（可选）</label>
-            <select id={fieldId + '-task'} value={fields.taskId} disabled={tasks.isPending}
+            <NativeSelect className="w-full" id={fieldId + '-task'} value={fields.taskId} disabled={tasks.isPending}
               onChange={event => setDraft({ ...fields, taskId: event.currentTarget.value })}>
-              <option value="">{tasks.isPending ? '正在读取任务…' : '选择已完成任务'}</option>
-              {showPreviousTask && <option value={fields.taskId}>{evidence?.task?.name}</option>}
-              {options.map(task => <option key={task.taskId} value={task.taskId}>{task.name}</option>)}
-            </select>
+              <NativeSelectOption value="">{tasks.isPending ? '正在读取任务…' : '选择已完成任务'}</NativeSelectOption>
+              {showPreviousTask && <NativeSelectOption value={fields.taskId}>{evidence?.task?.name}</NativeSelectOption>}
+              {options.map(task => <NativeSelectOption key={task.taskId} value={task.taskId}>{task.name}</NativeSelectOption>)}
+            </NativeSelect>
           </div>
         </fieldset>
         {tasks.error && <Feedback error={tasks.error} retry={() => void tasks.refetch()} />}
