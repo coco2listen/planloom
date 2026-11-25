@@ -26,7 +26,7 @@ export function skillCommands(trace: Trace) {
   return {
     files,
     otherCommands: trace.commands.filter(({ command }) =>
-      !/(?:^|\/|\s)skills\/(?:goal-planning|plan-tomorrow)(?:\/references\/review-scheduler)?\/SKILL\.md/.test(command ?? '')),
+      !/(?:^|\/|\s)skills\/(?:(?:goal-planning|plan-tomorrow)(?:\/references\/review-scheduler)?\/SKILL\.md|goal-planning\/references\/planloom\.md)(?![\w./-])/.test(command ?? '')),
   }
 }
 

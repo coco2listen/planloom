@@ -8,7 +8,7 @@
   "pendingRule": "PENDING",
   "rejectedRule": "REJECTED",
   "english": "英语六级",
-  "template": "WEEK_TEMPLATE",
+  "template": "BASE_TEMPLATE",
   "exception": "EXCEPTION",
   "exceptionBudget": 0,
   "paused": "PAUSED",

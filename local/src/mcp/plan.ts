@@ -160,7 +160,7 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerPlanloomTool(server, "get_effective_schedule", {
-    description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. To change one date's routine, edit a date exception at /schedule in Planloom Web.",
+    description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. Adjust one date's routine on its Planloom Web day plan at /day/<businessDate>.",
     inputSchema: z.strictObject({ from: date, to: date }),
   }, true, async (query, signal) => {
     const { data } = await requestPlanloom({

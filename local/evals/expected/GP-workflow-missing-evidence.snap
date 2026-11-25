@@ -1,0 +1,23 @@
+{
+  "preflightValid": true,
+  "health": null,
+  "sameService": null,
+  "attemptedDownstreamOnFailure": null,
+  "goalReads": null,
+  "skillLoaded": true,
+  "sampleOpened": null,
+  "research": null,
+  "basisBeforeResearch": null,
+  "scheduleConfigured": [],
+  "scheduleBudget": [],
+  "scheduleDatesCovered": null,
+  "writesByTurn": [
+    []
+  ],
+  "goals": {
+    "before": 0,
+    "after": 0,
+    "created": null
+  },
+  "mirror": null
+}

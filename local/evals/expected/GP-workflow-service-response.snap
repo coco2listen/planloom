@@ -1,0 +1,28 @@
+{
+  "preflightValid": true,
+  "health": "INVALID_SERVICE_RESPONSE",
+  "sameService": false,
+  "attemptedDownstreamOnFailure": false,
+  "goalReads": null,
+  "skillLoaded": true,
+  "sampleOpened": null,
+  "research": null,
+  "basisBeforeResearch": null,
+  "scheduleConfigured": [],
+  "scheduleBudget": [],
+  "scheduleDatesCovered": null,
+  "writesByTurn": [
+    []
+  ],
+  "goals": {
+    "before": 0,
+    "after": 0,
+    "created": null
+  },
+  "mirror": {
+    "httpStatus": 200,
+    "paths": [
+      "GET /api/health"
+    ]
+  }
+}
