@@ -343,7 +343,11 @@ function clientPresentation(client: IntegrationClientStatusVO, outcomes: Integra
     },
   } as const;
   if (states.every(state => state === 'INSTALLED')) return { kind: 'success', label: '已安装', action: '重新安装' } as const;
-  if (isPlanningIntegrationPartiallyInstalled(client)) return { kind: 'warning', label: partialIntegrationLabel, action: '安装' } as const;
+  if (isPlanningIntegrationPartiallyInstalled(client)) {
+    const updating = client.mcp.state === 'PARTIAL'
+      || (client.skills.state === 'PARTIAL' && client.skills.installedCount === client.skills.expectedCount);
+    return { kind: 'warning', label: partialIntegrationLabel, action: updating ? '重新安装' : '安装' } as const;
+  }
   return { kind: 'missing', label: '未安装', action: '安装' } as const;
 }
 
@@ -423,6 +427,8 @@ function ItemFeedback({ kind, reason, client, outcomes }: {
   const detail = outcome?.failure ? outcome.failure.detail ?? failureLabels[outcome.failure.code]
     : outcome?.outcome === 'UNCONFIRMED' ? '重新读取配置时未能确认安装结果。'
     : reason ? checkFailure(reason, client.client, client.program, kind)
+    : kind === 'MCP' && client.client === 'CLAUDE_CODE' && client.mcp.state === 'INSTALLED'
+      ? '在该项目打开新的 Claude Code 会话，并按提示批准 Planloom MCP。'
     : undefined;
   return detail && <p className="muted">{detail}</p>;
 }

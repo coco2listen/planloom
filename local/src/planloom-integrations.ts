@@ -8,10 +8,12 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { lockLocalFile } from './local-file-lock.js';
 import { fileDigest, integrationManifest, isSkillName, releaseSkills, skillTree } from './integration-release.js';
 import { parse, stringify, TomlError } from 'smol-toml';
 import { type AST, getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
+import { isMap, isNode, parseDocument } from 'yaml';
 
 const clients = ['CODEX', 'CLAUDE_CODE'] as const;
 const legacySkillCount = 2;
@@ -296,6 +298,40 @@ function configData(bytes: Buffer, codex: boolean) {
   const config = record(codex ? parse(content, { integersAsBigInt: true }) : JSON.parse(content));
   if (!config) throw new InstallerError('INVALID_PROJECT_CONFIG');
   return config;
+}
+
+function claudeRegistration(found: unknown, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
+  const config = record(found);
+  const environment = config?.env === undefined ? {} : record(config.env);
+  if (!config || Object.keys(config).some(key => !['command', 'args', 'type', 'env'].includes(key)) ||
+      !environment || Object.keys(environment).length !== (isolatedHome === undefined ? 0 : 1)) {
+    return { state: 'CONFLICT', conflict: conflict(serverName, config?.command) };
+  }
+  return registration(config, node, entry, isolatedHome);
+}
+
+function writeClaudeRegistration(previous: Buffer | undefined, entry: unknown) {
+  const value = JSON.stringify(entry);
+  const property = JSON.stringify(serverName) + ': ' + value;
+  if (!previous) return Buffer.from('{\n  "mcpServers": {\n    ' + property + '\n  }\n}\n');
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  // JSON 的 CR 只能出现在空白中。替换成空格后用 YAML 的 JSON schema 定位，保持字符偏移。
+  const { contents: root, errors } = parseDocument(source.replaceAll('\r', ' '), { schema: 'json', prettyErrors: false });
+  if (errors.length || !isMap(root)) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const servers = root.get('mcpServers', true);
+  if (servers !== undefined && !isMap(servers)) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const parent = servers ?? root;
+  const existing = servers?.get(serverName, true);
+  const last = parent.items.at(-1);
+  const anchor = existing ?? last?.value ?? parent;
+  if (!isNode(anchor) || !anchor.range) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const [start, end] = anchor.range;
+  const offset = existing ? start : last ? end : start + 1;
+  const insertion = existing ? value : (last ? ', ' : '') + (servers ? property : '"mcpServers": {' + property + '}');
+  const bom = previous.length - Buffer.byteLength(source);
+  const byteOffset = Buffer.byteLength(source.slice(0, offset)) + bom;
+  const byteEnd = existing ? Buffer.byteLength(source.slice(0, end)) + bom : byteOffset;
+  return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteEnd)]);
 }
 
 function insertInlineRegistration(previous: Buffer, command: string, entry: string, isolatedHome?: string) {
@@ -635,12 +671,12 @@ class IntegrationInstaller {
       if (!entries) return { state: 'CONFLICT', conflict: conflict(serverName, undefined) };
       if (!Object.hasOwn(entries, serverName)) return { state: 'NOT_INSTALLED' };
       const value = entries[serverName];
-      const status = registration(value, this.#programs.node, this.#entry, this.#isolation);
-      if (client === 'CODEX' && status.state === 'CONFLICT'
-          && this.#codexOwnedCommand({ client, kind: 'MCP' }, project, value)) {
-        return { ...status, outdated: true };
-      }
-      return status;
+      const verify = client === 'CODEX' ? registration : claudeRegistration;
+      const status = verify(value, this.#programs.node, this.#entry, this.#isolation);
+      if (status.state !== 'CONFLICT') return status;
+      const owned = client === 'CODEX' ? this.#codexOwnedCommand({ client, kind: 'MCP' }, project, value)
+        : this.#ownsClaudeRegistration(project, value);
+      return owned ? { ...status, outdated: true } : status;
     } catch (error) {
       return { state: 'UNKNOWN', checkFailure:
         error instanceof SyntaxError || error instanceof TomlError || error instanceof InstallerError && error.code === 'INVALID_PROJECT_CONFIG'
@@ -720,13 +756,7 @@ class IntegrationInstaller {
       if (item.client === 'CODEX') {
         written = this.#writeCodex(item, project, node);
       } else {
-        this.#mcpFile('CLAUDE_CODE', project);
-        const environment = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
-        const result = this.#callClaude(program.programPath,
-          ['mcp', 'add', '--scope', 'project', '--transport', 'stdio', serverName, ...environment, '--', node, this.#entry],
-          project);
-        written = result.status === 0;
-        timedOut = errorCode(result.error) === 'ETIMEDOUT';
+        ({ written, timedOut } = this.#writeClaude(project, program.programPath, node));
       }
     } catch {
       // 写入返回失败时仍读回可观察结果。
@@ -747,6 +777,43 @@ class IntegrationInstaller {
     if (actual.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
     if (written) return { ...item, outcome: 'UNCONFIRMED' };
     return failure(item, timedOut ? 'TIMEOUT' : 'EXECUTION_FAILED');
+  }
+
+  #ownsClaudeRegistration(project: string, registration: unknown) {
+    const receipt = readOptionalFile(this.#receiptPath({ client: 'CLAUDE_CODE', kind: 'MCP' }, project));
+    const owned = receipt && json(receipt.toString('utf-8'));
+    return Array.isArray(owned) && owned.some(entry => isDeepStrictEqual(entry, registration));
+  }
+
+  #writeClaude(project: string, program: string, node: string) {
+    const { path, info } = this.#mcpFile('CLAUDE_CODE', project);
+    const previous = readOptionalFile(path);
+    const existing = previous && record(configData(previous, false).mcpServers)?.[serverName];
+    if (existing !== undefined && !this.#ownsClaudeRegistration(project, existing)) return { written: false, timedOut: false };
+    // 官方 CLI 会重排 .mcp.json，并移除 mcpServers 之外的字段。只取其生成的 Planloom 注册。
+    const staging = mkdtempSync(join(this.#app, '.integration-claude-project-'));
+    try {
+      const environment = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
+      const result = this.#callClaude(program,
+        ['mcp', 'add', '--scope', 'project', '--transport', 'stdio', serverName, ...environment, '--', node, this.#entry],
+        staging);
+      const outcome = { written: result.status === 0, timedOut: errorCode(result.error) === 'ETIMEDOUT' };
+      const generated = readOptionalFile(fixedFile(staging, '.mcp.json').path);
+      if (!generated) return outcome;
+      const entry = record(configData(generated, false).mcpServers)?.[serverName];
+      if (claudeRegistration(entry, node, this.#entry, this.#isolation).state !== 'INSTALLED') return outcome;
+      const content = writeClaudeRegistration(previous, entry);
+      configData(content, false);
+      this.#mcpFile('CLAUDE_CODE', project);
+      // 在写入前记录两个精确版本。更新中断时，仍可核实原注册归属并重试。
+      const receipt = this.#receiptPath({ client: 'CLAUDE_CODE', kind: 'MCP' }, project, true);
+      saveRecord(receipt, existing === undefined ? [entry] : [existing, entry]);
+      saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+      saveRecord(receipt, [entry]);
+      return outcome;
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
   }
 
   #codexOwnedCommand(item: Item, project: string, value: unknown) {

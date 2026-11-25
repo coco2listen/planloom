@@ -1,0 +1,126 @@
+{
+  "first": {
+    "selection": [
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "MCP"
+      },
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "SKILL"
+      }
+    ],
+    "result": [
+      [
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "SKILL",
+        "INSTALLED"
+      ]
+    ],
+    "release": "0.0.1-local.old",
+    "entry": "# 旧入口",
+    "reference": "旧参考"
+  },
+  "reinstall": {
+    "selection": [
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "MCP"
+      },
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "SKILL"
+      }
+    ],
+    "result": [
+      [
+        "MCP",
+        "ALREADY_INSTALLED"
+      ],
+      [
+        "SKILL",
+        "INSTALLED"
+      ]
+    ],
+    "release": "0.0.1-local.new",
+    "entry": "# 新入口",
+    "reference": "新参考"
+  },
+  "repeated": {
+    "selection": [
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "MCP"
+      },
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "SKILL"
+      }
+    ],
+    "result": [
+      [
+        "MCP",
+        "ALREADY_INSTALLED"
+      ],
+      [
+        "SKILL",
+        "ALREADY_INSTALLED"
+      ]
+    ],
+    "release": "0.0.1-local.new",
+    "entry": "# 新入口",
+    "reference": "新参考"
+  },
+  "status": [
+    [
+      "已安装"
+    ],
+    [
+      "未验证"
+    ]
+  ],
+  "approvalHint": [
+    "在该项目打开新的 Claude Code 会话，并按提示批准 Planloom MCP。"
+  ],
+  "registered": [
+    "planloom"
+  ],
+  "stableRegistration": true,
+  "stableSkill": true,
+  "skills": {
+    "before": [
+      "archived-planloom",
+      "goal-planning",
+      "plan-tomorrow"
+    ],
+    "after": [
+      "goal-planning",
+      "plan-tomorrow"
+    ]
+  },
+  "newReference": "新版新增参考",
+  "retiredReference": "ENOENT",
+  "codex": [
+    "# keep original Codex project config\n",
+    false
+  ],
+  "views": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0
+    }
+  ]
+}
