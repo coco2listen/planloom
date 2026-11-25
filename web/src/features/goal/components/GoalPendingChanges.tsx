@@ -193,7 +193,7 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
     {pending && <GoalPendingChangeImpact change={current} phases={phases} milestones={milestones} />}
     {current.status === 'INVALIDATED' && <>
       <div className="flex flex-col items-start gap-2" role="alert">
-        <Badge variant="warning-light">提议已失效</Badge>
+        <Badge variant="warning-light" className="goal-review-warning">提议已失效</Badge>
         {current.invalidReason && <p>{current.invalidReason}</p>}
       </div>
       {currentMilestone && <p><span>当前日期</span>{' '}
@@ -204,7 +204,7 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
         {clientLabel && ' · ' + clientLabel}{' · '}<time dateTime={changedAt}>{historyDate(changedAt)}</time></p>
       {change.aiNote && <p>{change.aiNote}</p>}
     </div>
-    {mustRevalidate && <p role="status"><Badge variant="warning-light">需要重新校验</Badge></p>}
+    {mustRevalidate && <p role="status"><Badge variant="warning-light" className="goal-review-warning">需要重新校验</Badge></p>}
     {pending && !mustRevalidate && confirmBlock && <p role="status">
       {confirmBlock === 'GOAL_NOT_ACTIVE' ? '目标恢复进行中后可以确认。' : '成果证明补齐后可以确认。'}
     </p>}
@@ -213,7 +213,7 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
     {fresh?.from === 'READ' && pending && !needsRead && <p role="status">待确认变更仍待处理，可以重试。</p>}
     {error instanceof Error && !needsRead && <p role="alert" className="text-destructive">保存失败。{error.message}</p>}
     {needsRead && <div className="flex flex-col items-start gap-2" role="alert">
-      <Badge variant="warning-light">{readback ? '结果待核实' : '待确认变更已更新'}</Badge>
+      <Badge variant="warning-light" className="goal-review-warning">{readback ? '结果待核实' : '待确认变更已更新'}</Badge>
       {readback && <p>请求可能已被处理，请重新读取这条待确认变更。</p>}
       {readback === 'failed' && <p>重新读取失败</p>}
       <Button type="button" size="sm" variant="outline" disabled={disconnected || Boolean(busy)}

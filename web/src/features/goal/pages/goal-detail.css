@@ -268,7 +268,8 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
 .goal-review-panel:focus { outline: none; }
 .goal-review-panel:not(.goal-review-summary) { box-shadow: var(--shadow-ui-popover); }
 .goal-review-summary { border-color: var(--color-ui-accent-default); }
-.goal-review-panel .goal-review-summary-item {
+.goal-review-warning { color: var(--color-ui-warning-strong); }
+.goal-review-panel button.goal-review-summary-item {
   width: 100%;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -277,7 +278,7 @@ body:has(.goal-detail-page) { background: var(--color-ui-canvas); }
   text-align: start;
   background: var(--color-ui-canvas);
 }
-.goal-review-panel .goal-review-summary-item:hover { background: var(--color-ui-muted); }
+.goal-review-panel button.goal-review-summary-item:hover { background: var(--color-ui-muted); }
 .goal-review-summary-item > span:last-child { color: var(--color-ui-accent-strong); }
 .goal-review-actions {
   display: flex;
