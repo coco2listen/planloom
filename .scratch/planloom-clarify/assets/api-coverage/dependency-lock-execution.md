@@ -10,6 +10,6 @@
 | `createUnplannedActivity`、时段补录与恢复 | 新建活动可以先保存再计时。新建时可提交的完整时段和其他时段补录、恢复都只记录已结束的执行事实，沿用历史更正规则。 |
 | `getDayPlan`、`getDayReview` | Web 当前聚合为受限的计时操作投影 `START_TIMER` 阻塞原因，及可展示的 `executionDependencies`。计划项其他状态仍可更正。原计划和历史版本、既有时段不随依赖状态变化改写。 |
 
-历史记录仍关联已删除任务时，`START_TIMER` 与 `MARK_IN_PROGRESS` 提示 `TASK_DELETED`；相应写入返回 422 `REFERENCE_INVALID`。其他状态更正、已结束时段及冻结版本仍按既有权限处理。
+历史记录仍关联已删除任务时，`START_TIMER` 与 `MARK_IN_PROGRESS` 提示 `TASK_DELETED`。相应写入返回 422 `REFERENCE_INVALID`。其他状态更正、已结束时段及冻结版本仍按既有权限处理。
 
 错误和读模型复用 `PredecessorVO`。依赖锁仅影响上述执行入口，MCP 工具权限维持既有规定。

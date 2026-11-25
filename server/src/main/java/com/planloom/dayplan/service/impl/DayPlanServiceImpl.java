@@ -1267,7 +1267,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         PlanItemHintsVO hints =
             new PlanItemHintsVO(elapsedMillis > item.endAt() - item.startAt(), now.toEpochMilli() >= item.startAt());
         boolean canStartTimer = !reviewPage && day.relation() == DayRelation.TODAY && running.isEmpty();
-        boolean canMarkInProgress = day.relation() != DayRelation.FUTURE && state.status() != ExecutionStatus.IN_PROGRESS;
+        boolean canMarkInProgress =
+            day.relation() != DayRelation.FUTURE && state.status() != ExecutionStatus.IN_PROGRESS;
         PlanTaskFacts linked = item.kind() == PlanItemKind.TASK ? taskFacts.get(item.taskId()) : null;
         List<PredecessorVO> executionDependencies = !mcp && linked != null && (canStartTimer || canMarkInProgress)
             ? linked.unmetPredecessors() : List.of();

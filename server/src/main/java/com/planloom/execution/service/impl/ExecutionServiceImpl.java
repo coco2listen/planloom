@@ -137,6 +137,7 @@ import static com.planloom.execution.model.enums.ExecutionStatus.NOT_STARTED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.GONE;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
 /**
  * 维护执行层与计划外活动，并在写事务中校验全局计时及执行时段冲突。
@@ -458,12 +459,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (!Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId)) {
             requireNoReviewPass(record);
             validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
-        }
-        if (taskId != null && review == null
-            && (previousReview != null || !Objects.equals(record.getTaskId(), taskId))
-            && segments.exists(Wrappers.<ExecutionSegment>query()
-                .eq(ACTIVITY_ID_COLUMN, id).isNull("ended_at").isNull("voided_at"))) {
-            requireTaskCanStart(taskId);
+            requireRunningActivityTaskCanStart(id, taskId, review);
         }
         if (changes.stream().anyMatch(Change::changed)) {
             if (dispositionChange != null && dispositionChange.changed()) {
@@ -941,10 +937,17 @@ public class ExecutionServiceImpl implements ExecutionService {
         });
     }
 
+    private void requireRunningActivityTaskCanStart(long activityId, Long taskId, ReviewRoundKey review) {
+        if (taskId != null && review == null && segments.exists(Wrappers.<ExecutionSegment>query()
+            .eq(ACTIVITY_ID_COLUMN, activityId).isNull("ended_at").isNull("voided_at"))) {
+            requireTaskCanStart(taskId);
+        }
+    }
+
     private void requireTaskCanStart(long taskId) {
         PlanTaskFacts facts = taskQueries.planFacts(Set.of(taskId)).get(taskId);
         if (facts == null) {
-            throw BusinessException.legacyUnprocessableContent(REFERENCE_INVALID, "关联任务已删除");
+            throw new BusinessException(UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
         }
         List<PredecessorVO> unmet = facts.unmetPredecessors();
         if (!unmet.isEmpty()) {
@@ -1534,7 +1537,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                     if (startBlock == null) {
                         allowed.add(UnplannedActivityAction.START_TIMER);
                     } else {
-                        blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.START_TIMER, startBlock));
+                        blocked
+                            .add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.START_TIMER, startBlock));
                     }
                 }
                 allowed.add(UnplannedActivityAction.VOID);
