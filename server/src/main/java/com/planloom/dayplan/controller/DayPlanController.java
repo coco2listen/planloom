@@ -192,9 +192,9 @@ public class DayPlanController {
      */
     @Operation(
         summary = "新增草稿计划项",
-        description = "Web adds an item; a new whole-draft Web revision is written. Saved even with scheduling "
-            + "conflicts (including NOT_SCHEDULABLE), which are reported in the returned draft (03 Q8, "
-            + "05 Q15.6).")
+        description = "Web adds an item and writes a whole-draft revision. An ordinary task with an"
+            + " unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS and specific"
+            + " dependency details. Other scheduling conflicts retain their existing save policy.")
     @PostMapping("/drafts/{draftId}/items")
     public Result<DraftVO> createDraftItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
@@ -217,9 +217,10 @@ public class DayPlanController {
      */
     @Operation(
         summary = "修改草稿计划项",
-        description = "Changed fields since baseDraftVersion are computed by comparing revisions by planItemId "
-            + "and intersected with the submitted fields (timeRange is one field). An item removed "
-            + "since the base reports the field \"item\". Draft not active or replaced: DRAFT_CHANGED.")
+        description = "Changed fields since baseDraftVersion are computed by planItemId and intersected"
+            + " with submitted fields. An item removed since the base reports the field \"item\"."
+            + " An ordinary task move or relink with an unfinished direct predecessor is rejected"
+            + " with SCHEDULING_CONFLICTS. Draft not active or replaced: DRAFT_CHANGED.")
     @PatchMapping("/drafts/{draftId}/items/{planItemId}")
     public Result<DraftVO> updateDraftItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
@@ -317,8 +318,9 @@ public class DayPlanController {
      */
     @Operation(
         summary = "新增正式计划项",
-        description = "Creates a new plan version (whole snapshot) with the item and its execution layer. Saved"
-            + " even with scheduling conflicts.")
+        description = "Creates a plan version with the item and its execution layer. An ordinary task with"
+            + " an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other"
+            + " scheduling conflicts retain their existing save policy.")
     @PostMapping("/days/{businessDate}/plan-items")
     public Result<DayPlanItemVO> createPlanItem(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -340,8 +342,9 @@ public class DayPlanController {
      */
     @Operation(
         summary = "修改正式计划项时段",
-        description = "Plan-layer local adjustment; creates a new plan version. Conflicts are computed by "
-            + "comparing versions by planItemId.")
+        description = "Plan-layer local adjustment with version checks by planItemId. A move of an"
+            + " ordinary task with an unfinished direct predecessor is rejected with"
+            + " SCHEDULING_CONFLICTS.")
     @PatchMapping("/plan-items/{planItemId}")
     public Result<DayPlanItemVO> updatePlanItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,

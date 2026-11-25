@@ -356,7 +356,7 @@ paths:
       - dayplan
       operationId: createDraftItem
       summary: 新增草稿计划项
-      description: Web adds an item; a new whole-draft Web revision is written. Saved even with scheduling conflicts (including NOT_SCHEDULABLE), which are reported in the returned draft (03 Q8, 05 Q15.6).
+      description: Web adds an item and writes a whole-draft revision. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS and specific dependency details. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -406,6 +406,7 @@ paths:
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
+        - SCHEDULING_CONFLICTS
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -421,7 +422,7 @@ paths:
       - dayplan
       operationId: updateDraftItem
       summary: 修改草稿计划项
-      description: 'Changed fields since baseDraftVersion are computed by comparing revisions by planItemId and intersected with the submitted fields (timeRange is one field). An item removed since the base reports the field "item". Draft not active or replaced: DRAFT_CHANGED.'
+      description: 'Changed fields since baseDraftVersion are computed by planItemId and intersected with submitted fields. An item removed since the base reports the field "item". An ordinary task move or relink with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Draft not active or replaced: DRAFT_CHANGED.'
       security:
       - csrfHeader: []
       parameters:
@@ -473,6 +474,7 @@ paths:
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
+        - SCHEDULING_CONFLICTS
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -670,7 +672,7 @@ paths:
       - dayplan
       operationId: createPlanItem
       summary: 新增正式计划项
-      description: Creates a new plan version (whole snapshot) with the item and its execution layer. Saved even with scheduling conflicts.
+      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -716,6 +718,7 @@ paths:
         - NO_FORMAL_PLAN
         - PLAN_LAYER_FROZEN
         '422':
+        - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
@@ -732,7 +735,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment; creates a new plan version. Conflicts are computed by comparing versions by planItemId.
+      description: Plan-layer local adjustment with version checks by planItemId. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS.
       security:
       - csrfHeader: []
       parameters:
@@ -783,6 +786,7 @@ paths:
         - PLAN_LAYER_FROZEN
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
