@@ -3,12 +3,15 @@ package com.planloom.goal.service.impl;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.DeletionBlockerVO;
+import com.planloom.common.exception.DeletionBlockerVO.DraftTaskDeletionReferenceVO;
 import com.planloom.common.exception.DeletionBlockerVO.Kind;
+import com.planloom.common.exception.DeletionBlockerVO.TaskDependencyDeletionReferenceVO;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.common.model.dto.PreviewedActionDTO;
+import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.decision.model.enums.LinkTargetType;
 import com.planloom.decision.service.DecisionService;
 import com.planloom.decision.service.DecisionService.DeletedTarget;
@@ -64,6 +67,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     private final RouteDeletionMapper route;
     private final GoalDeletionMapper facts;
     private final GoalTaskAttributionService tasks;
+    private final DayPlanItemLookupService dayPlans;
     private final RuleCoreService rules;
     private final DecisionService decisions;
     private final PendingChangeDeletionService pending;
@@ -91,7 +95,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     @Override
     @Transactional(readOnly = true)
     public GoalDeletionPreviewVO preview(long id) {
-        return inspect(require(id, false)).preview();
+        return inspect(require(id, false), clock.instant()).preview();
     }
 
     @Override
@@ -106,7 +110,8 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
                 problem -> problem.setVersionConflict(
                     new VersionConflict(goal.version(), VersionConflict.OperationEnum.DELETE, List.of())));
         }
-        Impact impact = inspect(goal);
+        Instant now = clock.instant();
+        Impact impact = inspect(goal, now);
         GoalDeletionPreviewVO preview = impact.preview();
         if (!preview.previewBasis().equals(input.previewBasis())) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "删除影响已变化，请重新预览");
@@ -116,7 +121,6 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
                 problem -> problem.setDeletionBlockers(preview.blockers()));
         }
 
-        Instant now = clock.instant();
         long operation = audit.operation(OPERATION, false, now);
         tasks.detach(id, operation, now);
         rules.unlinkDeletedGoal(id, operation, now);
@@ -143,7 +147,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         audit.recordDeletion(operation, type.name(), target, goal, now);
     }
 
-    private Impact inspect(Goal goal) {
+    private Impact inspect(Goal goal, Instant now) {
         long id = goal.id();
         List<Phase> phases = goals.phases(id);
         List<Milestone> milestones = goals.milestones(id);
@@ -153,8 +157,10 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         List<Long> conditionIds = conditions.stream().map(Condition::id).toList();
         List<Long> pendingIds = relatedProposals(id, phaseIds, milestoneIds, false);
         List<Long> terminal = relatedProposals(id, phaseIds, milestoneIds, true);
-        Blockers blockers = blockers(goal, conditionIds, phaseIds, milestoneIds, pendingIds);
         List<AffectedTask> affectedTasks = tasks.affected(id);
+        List<AffectedTask> exclusiveTasks = tasks.withDescendants(
+            affectedTasks.stream().filter(task -> task.links().size() == 1).toList());
+        Blockers blockers = blockers(goal, conditionIds, phaseIds, milestoneIds, pendingIds, exclusiveTasks, now);
         List<GoalScopeChange> affectedRules = rules.affectedByGoalDeletion(id);
         Matches mentions =
             residue.find(RefTargetType.GOAL, id, goal.name(), conditionIds, terminal, phaseIds, milestoneIds);
@@ -165,7 +171,8 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         List<List<Long>> decisionReferences = decisionTargets.stream()
             .map(target -> decisions.linkedDecisions(target.type(), target.id())).toList();
         String basis = audit.previewBasis(OPERATION, List.of(goal.id(), goal.version(), phases, milestones, conditions,
-            goals.precedences(id), pendingIds, terminal, blockers, affectedTasks, tasks.periodsForGoal(id),
+            goals.precedences(id), pendingIds, terminal, blockers, affectedTasks, exclusiveTasks,
+            tasks.periodsForGoal(id),
             affectedRules,
             decisionReferences,
             mentions.facts()));
@@ -181,7 +188,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     }
 
     private Blockers blockers(Goal goal, List<Long> conditions, List<Long> phases, List<Long> milestones,
-        List<Long> pendingIds) {
+        List<Long> pendingIds, List<AffectedTask> exclusiveTasks, Instant now) {
         List<Investment> investment = facts.investments(goal.id());
         List<Long> corrections = facts.corrections(goal.id());
         List<Long> proofs = facts.proofs(conditions.toString());
@@ -201,7 +208,30 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         addHistory(items, Kind.PHASE_SWITCH_HISTORY, switches);
         addHistory(items, Kind.ACHIEVEMENT_HISTORY, achievements);
         addCount(items, Kind.PENDING_CHANGES, pendingIds.size());
+        List<TaskDependencyDeletionReferenceVO> dependencies = tasks.externalDependencies(exclusiveTasks);
+        if (!dependencies.isEmpty()) {
+            items.add(new DeletionBlockerVO(Kind.EXTERNAL_TASK_DEPENDENCIES, dependencies.size(), null,
+                List.of(), List.of(), dependencies, null));
+        }
+        List<DraftTaskDeletionReferenceVO> drafts = activeDraftReferences(exclusiveTasks, now);
+        if (!drafts.isEmpty()) {
+            items.add(new DeletionBlockerVO(Kind.ACTIVE_DRAFT_REFERENCES, drafts.size(), null,
+                List.of(), List.of(), null, drafts));
+        }
         return new Blockers(items, investment, corrections, proofs, completion, switches, achievements);
+    }
+
+    private List<DraftTaskDeletionReferenceVO> activeDraftReferences(List<AffectedTask> exclusiveTasks, Instant now) {
+        if (exclusiveTasks.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> names = exclusiveTasks.stream()
+            .collect(Collectors.toMap(AffectedTask::id, AffectedTask::name));
+        return dayPlans.activeDraftTaskReferences(names.keySet(), days.currentDate(now)).stream()
+            .map(row -> new DraftTaskDeletionReferenceVO(ref(RefTargetType.TASK, row.taskId(), names.get(row.taskId())),
+                Long.toString(row.draftId()), row.date(),
+                row.planItemId() == null ? null : row.planItemId().toString()))
+            .toList();
     }
 
     private void addHistory(List<DeletionBlockerVO> items, Kind kind, List<Acceptance> history) {

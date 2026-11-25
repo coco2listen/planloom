@@ -207,6 +207,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           recordOutcomes(directory, installed);
           if (receipt.status?.directory?.path === directory) {
             status = receipt.status;
+            // 安装回执在事件中收到，用接收时间标记保留的状态。
             setLastRead({ status, updatedAt: Date.now() });
             await query.cancelQueries({ queryKey: integrationQueryKey });
             const next = { ...response, data: { ...response.data, data: status } };
@@ -274,11 +275,18 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
               <div className="integration-directory-feedback" role="status">{feedback}</div>
             </div>
           </FieldRow>
+          {data && <FieldRow label="安装来源" action={!data.releaseVersion && <Button type="button" variant="outline"
+            size="sm" disabled={!connected || read.isFetching || Boolean(activeClient)} aria-label="重新检查安装来源"
+            onClick={() => void refresh()}>重新检查</Button>}>
+            <span className="wrap-anywhere tabular-nums" role="status" aria-label="安装来源">
+              {data.releaseVersion ? 'Planloom ' + data.releaseVersion : '无法确认'}
+            </span>
+          </FieldRow>}
         </dl>
       </div>
       <SettingsReadState read={{ ...read, data, dataUpdatedAt: confirmed ? read.dataUpdatedAt : lastRead?.updatedAt ?? 0,
         isPending: !data && read.isPending && !selected, isError: currentCheck && read.isError && (!directoryError || !data), refetch: refresh }}
-        label="正在读取客户端安装状态" rows={3} lastRowHeight={79}
+        label="正在读取客户端安装状态" rows={4} lastRowHeight={79}
         failure={directoryError?.message ?? '无法读取客户端安装状态。'} stale="保留上次读取的客户端安装状态。" />
       {data?.clients.map(client => {
         const rowItems = outcomes.filter(item => item.client === client.client);

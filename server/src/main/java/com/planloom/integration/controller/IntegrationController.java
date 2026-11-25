@@ -31,14 +31,14 @@ public class IntegrationController {
      * 读取客户端 MCP 与 Skill 的实时安装状态。
      *
      * @param directory 待校验目录，省略时使用已记录目录
-     * @return 双客户端的状态或检查失败原因
+     * @return 双客户端的状态或检查失败原因，以及当前安装源版本
      */
     @Operation(
         summary = "读取 AI 集成状态",
         description = "Web only. Checks the supplied project directory, or the single recorded directory when omitted, "
             + "and reads live project installation status. With no directory selected, the response has null paths. "
-            + "An unreadable installation is UNKNOWN. Never returns credentials or whole client configurations. "
-            + "Available before initialization.")
+            + "An unreadable integration status is UNKNOWN. Includes the effective local release version independently "
+            + "of client status. Never returns credentials or whole client configurations. Available before initialization.")
     @GetMapping("/integrations")
     public Result<IntegrationStatusVO> getIntegrationStatus(
         @RequestParam(name = "directory", required = false) String directory) {

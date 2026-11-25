@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { Fragment, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import {
@@ -45,6 +46,9 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const name = preview?.name ?? target.name;
   const object = label + '「' + name + '」';
   const blocked = preview?.result.deletable === false;
+  const blockers = preview?.result.blockers ?? [];
+  const hasActiveReferences = blockers.some(blocker => blocker.taskDependencies || blocker.draftTaskReferences);
+  const showBlockedSuggestion = blocked && blockers.some(blocker => !blocker.taskDependencies && !blocker.draftTaskReferences);
   const error = failure?.error;
   const previewFailed = failure?.stage === 'preview';
   const uncertain = failure?.stage === 'delete' && isUncertainWrite(error);
@@ -156,13 +160,13 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
           : '当前已找不到对象。请按原请求重试以核实删除结果。'}</p>}
         {preview && !failed && !uncertain &&
           <DeletionImpact preview={preview.result} kind={target.kind} targetId={target.id} object={object} />}
-        {blocked && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
+        {showBlockedSuggestion && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2">
         {preview?.result.deletable && !error && <p className="me-auto text-sm text-destructive">永久删除无法撤销</p>}
         <AlertDialogCancel type="button" size="sm" disabled={busy}>{blocked || missing ? '关闭' : '返回'}</AlertDialogCancel>
-        {!missing && (outdated || previewFailed) && <Button type="button" size="sm" disabled={disconnected}
-          onClick={() => void prepare()}>{outdated ? '刷新预览' : '重试预览'}</Button>}
+        {!missing && (outdated || previewFailed || hasActiveReferences) && <Button type="button" size="sm" disabled={disconnected}
+          onClick={() => void prepare()}>{previewFailed ? '重试预览' : '刷新预览'}</Button>}
         {uncertain && recovery.required && <Button type="button" size="sm" disabled={disconnected || busy}
           onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '重新读取'}</Button>}
         {preview?.result.deletable && !missing && !recovery.required && <Button type="button" size="sm" variant="destructive"
@@ -223,6 +227,35 @@ function DeletionImpact({ preview, kind, targetId, object }: {
       {preview.blockers.map(blocker => {
         const label = blocker.kind === 'DEPENDENCY_REFERENCES' && kind === 'phase'
           ? '归入本阶段的里程碑' : deletionBlockerLabels[blocker.kind];
+        if (blocker.taskDependencies) {
+          return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
+            <div className="flex flex-col gap-2">
+              <ul role="list" className="flex flex-col gap-1">
+                {blocker.taskDependencies.map(({ task, dependentTask }) => <li key={task.id + '-' + dependentTask.id}>
+                  <Link to="/tasks/$taskId" params={{ taskId: dependentTask.id }} target="_blank" rel="noopener noreferrer"
+                    className="text-primary underline underline-offset-2">{dependentTask.name}</Link> 强制依赖「{task.name}」。
+                </li>)}
+              </ul>
+              <p>在 Goal Planning 处理这些依赖，再刷新预览。</p>
+            </div>
+          </GoalImpactRow>;
+        }
+        if (blocker.draftTaskReferences) {
+          return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
+            <div className="flex flex-col gap-2">
+              <ul role="list" className="flex flex-col gap-1">
+                {blocker.draftTaskReferences.map(({ task, draftId, businessDate, planItemId }) =>
+                  <li key={draftId + '-' + (planItemId ?? task.id)}>
+                    <Link to="/day/$date/draft" params={{ date: businessDate }} target="_blank" rel="noopener noreferrer"
+                      className="text-primary underline underline-offset-2">{businessDate} 草稿</Link>
+                    {planItemId ? '已安排' : '列出了未安排任务'}「{task.name}」。
+                    {planItemId ? '移除相关计划项或拒绝草稿。' : '更新或拒绝草稿。'}
+                  </li>)}
+              </ul>
+              <p>处理后刷新预览。</p>
+            </div>
+          </GoalImpactRow>;
+        }
         return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
           {(blocker.seconds != null || blocker.refs.length > 0 || blocker.dates.length > 0) && <>
             {blocker.seconds != null && <p>累计 {displayDuration(blocker.seconds)}</p>}

@@ -1,4 +1,5 @@
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { cp, mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -400,6 +401,63 @@ async function checkDirectory(page: Page, directory: string) {
   await input.press('Enter')
   await page.getByText('可用', { exact: true }).waitFor()
 }
+
+test('安装来源跟随生效发行包，工作树变更不影响页面和项目实际使用的文件', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
+  const app = service.home
+  const source = resolve(app, 'current')
+  const reference = 'goal-planning/references/planloom.md'
+  const first = resolve(app, '.program-old')
+  const next = resolve(app, '.program-new')
+  await mkdir(first)
+  await mkdir(next)
+  await rename(resolve(app, 'skills'), resolve(first, 'skills'))
+  await cp(resolve(first, 'skills'), resolve(next, 'skills'), { recursive: true })
+  for (const [directory, version, content] of [
+    [first, '0.0.1-local.old', '旧发行包参考'], [next, '0.0.1-local.new', '新发行包参考'],
+  ]) {
+    const manifest = resolve(directory, 'MANIFEST.MF')
+    await writeFile(manifest, `Manifest-Version: 1.0\nImplementation-Version: ${version}\n`)
+    const jar = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/jar') : 'jar'
+    execFileSync(jar, ['--create', '--file', resolve(directory, 'server.jar'), '--manifest', manifest])
+    await writeFile(resolve(directory, 'skills', reference), content)
+  }
+  await symlink('current/server.jar', resolve(app, 'server.jar'))
+  await symlink('current/skills', resolve(app, 'skills'))
+
+  await openIntegration(page, service.url)
+  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
+  const version = panel.getByRole('status', { name: '安装来源' })
+  const shown = async () => (await version.allTextContents())[0] ?? null
+  const unavailable = await shown()
+  await symlink('.program-old', source)
+  await panel.getByRole('button', { name: '重新检查安装来源' }).click()
+  await version.filter({ hasText: 'Planloom 0.0.1-local.old' }).waitFor()
+  await checkDirectory(page, fixture.project)
+  const codex = panel.getByRole('region', { name: 'Codex', exact: true })
+  const install = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
+  await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
+  const reply = (await (await install).json()).data as IntegrationInstallResultVO
+  const installedReference = resolve(fixture.project, '.agents/skills', reference)
+  const initial = { display: await shown(), receipt: reply.status.releaseVersion, reference: await readFile(installedReference, 'utf8') }
+
+  const worktree = resolve(service.userHome, 'working-tree')
+  await mkdir(resolve(worktree, 'skills/goal-planning/references'), { recursive: true })
+  await writeFile(resolve(worktree, 'skills', reference), '工作树参考')
+  await page.reload()
+  await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
+  const withWorktree = { display: await shown(), reference: await readFile(installedReference, 'utf8') }
+
+  const pending = resolve(app, 'pending')
+  await symlink('.program-new', pending)
+  await rename(pending, source)
+  await page.reload()
+  await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
+  const switched = { display: await shown(), reference: await readFile(installedReference, 'utf8') }
+  expect(JSON.stringify({ unavailable, initial, withWorktree, switched }, null, 2) + '\n')
+    .toMatchSnapshot('integration-release-source.json')
+})
 
 test('Codex 写入后显示待信任，重新检查已信任目录，两个视口无横向溢出', async ({ page, service }, info) => {
   const fixture = await stageInstaller(service)
