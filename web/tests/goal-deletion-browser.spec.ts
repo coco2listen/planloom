@@ -230,3 +230,41 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
     uncertaintyActions, readBack, beforeReplay, feedback, destination, replay, competingResult }, null, 2) + '\n')
     .toMatchSnapshot('goal-deletion-recovery-browser.json');
 });
+
+test('预览响应丢失时只提示重试预览，重新取得范围后才可确认删除', async ({ page, service }, info) => {
+  const { createGoal, data } = await goalTestSession(page, service);
+  const goal = (await createGoal({ name: '等待删除预览的目标' })).goal.goal;
+  const path = '/goals/' + goal.goalId;
+  await page.goto(service.url + path);
+
+  let previewRequests = 0;
+  let deleteRequests = 0;
+  page.on('request', request => {
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname === '/api' + path) deleteRequests++;
+  });
+  await page.route('**/api' + path + '/deletion-preview', async route => {
+    if (++previewRequests === 1) {
+      const received = await route.fetch();
+      if (!received.ok()) throw new Error(await received.text());
+      await route.abort('connectionreset');
+    } else {
+      await route.continue();
+    }
+  });
+
+  const dialog = await openGoalDeletion(page);
+  const message = await dialog.getByRole('alert').textContent();
+  const failed = {
+    title: await dialog.locator('[data-slot="alert-dialog-title"]').textContent(),
+    message,
+    actions: await dialog.getByRole('button').allTextContents(),
+  };
+  await capture(page, dialog, '预览响应丢失', info);
+  await dialog.getByRole('button', { name: '重试预览' }).click();
+  const preview = await dialog.getByRole('region', { name: '将删除' }).textContent();
+  const retryActions = await dialog.getByRole('button').allTextContents();
+  const retained = (await data('GET', path)).goal.name;
+
+  expect(JSON.stringify({ failed, preview, retryActions, retained, previewRequests, deleteRequests }, null, 2) + '\n')
+    .toMatchSnapshot('goal-deletion-preview-recovery-browser.json');
+});

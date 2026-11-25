@@ -39,6 +39,11 @@
       ]
     }
   ],
+  "mobile": {
+    "page": 0,
+    "openFilter": 0,
+    "filterContent": 0
+  },
   "filter": {
     "comparison": {
       "withinBoardTolerance": true,

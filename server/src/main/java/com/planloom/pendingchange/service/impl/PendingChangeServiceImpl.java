@@ -338,12 +338,13 @@ public class PendingChangeServiceImpl implements PendingChangeService {
         PendingChangeExecutor<P, V> executor,
         PendingChangePreviewVO original, Instant now) {
         P payload = json.readValue(change.payload(), executor.payloadType());
+        V stored = executor.previewType().cast(original);
         try {
-            Prepared<V> prepared = executor.prepare(change.targetId(), payload, now, change.id());
-            boolean changed = !original.previewBasis().equals(prepared.preview().previewBasis())
+            Prepared<V> prepared = executor.prepareForReview(change.targetId(), payload, now, change.id(), stored);
+            boolean changed = !stored.previewBasis().equals(prepared.preview().previewBasis())
                 || !change.boundVersions().equals(json.writeValueAsString(prepared.boundVersions()));
             return new Assessment(prepared,
-                changed ? executor.invalidReason(executor.previewType().cast(original), prepared.preview()) : null);
+                changed ? executor.invalidReason(stored, prepared.preview()) : null);
         } catch (BusinessException error) {
             return switch (error.problem().getCode()) {
                 case NOT_FOUND, RESOURCE_DELETED, REFERENCE_INVALID, GOAL_STATUS_CONFLICT, INVALID_STATUS_TRANSITION,

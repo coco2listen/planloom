@@ -80,7 +80,8 @@ public class AttributionCorrectionExecutor
     }
 
     @Override
-    public Prepared<ProposalVO> prepare(Long targetId, Scope payload, Instant now, long pendingId) {
+    public Prepared<ProposalVO> prepareForReview(Long targetId, Scope payload, Instant now, long pendingId,
+        ProposalVO original) {
         try {
             return prepare(targetId, payload, now);
         } catch (BusinessException e) {
