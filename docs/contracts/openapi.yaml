@@ -10600,7 +10600,7 @@ components:
           type: string
     McpIntegrationStatusVO:
       type: object
-      description: conflict is present for CONFLICT, checkFailure for UNKNOWN. Installed at project scope.
+      description: Project-scoped registration status. PARTIAL indicates an installer-owned entry that can be updated by reinstalling. WRITTEN_UNTRUSTED indicates a written Codex entry that requires project trust to be loaded. An installed configuration does not guarantee runtime connectivity. The conflict is present for CONFLICT and checkFailure for UNKNOWN.
       required: [state]
       properties:
         state:
@@ -10611,7 +10611,7 @@ components:
           $ref: '#/components/schemas/IntegrationCheckFailureReason'
     SkillIntegrationStatusVO:
       type: object
-      description: conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
+      description: Counts refer to the effective release. PARTIAL can indicate an installer-owned obsolete link pending cleanup. Conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
       required: [state, installedCount, expectedCount, conflicts]
       properties:
         state:

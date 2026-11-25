@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { integrationRelease } from '../dist/integration-release.js';
 import { once } from 'node:events';
 import {
   chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
@@ -190,6 +191,84 @@ test('报告缺失或失效的稳定入口，并保持已有注册', (t) => {
   rmSync(f.mcp);
   const missingEntry = f.call('install', f.project, 'CODEX', 'MCP').output.items;
   f.snapshot({ missing, stale, missingEntry, preserved: before.equals(readFileSync(f.projectConfig)) });
+});
+
+test('发行包更替后核对 Skill 树并仅清理本次客户端已记录的废弃链接', (t) => {
+  const f = fixture(t);
+  const source = join(f.app, 'skills');
+  const codex = join(f.project, '.agents/skills');
+  const claude = join(f.project, '.claude/skills');
+  const otherProject = join(f.root, 'previous');
+  const legacy = join(source, 'retired');
+  const userLookalike = join(source, 'user-lookalike');
+  const makeSkill = (path, text) => {
+    mkdirSync(join(path, 'references'), { recursive: true });
+    writeFileSync(join(path, 'SKILL.md'), text);
+    writeFileSync(join(path, 'references/release.md'), text + ' reference');
+  };
+  makeSkill(legacy, 'old managed');
+  makeSkill(join(source, 'goal-planning'), 'old');
+  f.pathRecord({ claude: '/usr/bin/true' });
+  mkdirSync(otherProject);
+  f.call('install', otherProject, 'CODEX', 'SKILL');
+  const first = f.call('install', f.project, 'CODEX', 'SKILL', 'CLAUDE_CODE', 'SKILL');
+  makeSkill(userLookalike, 'user-provided');
+  symlinkSync(userLookalike, join(codex, 'user-lookalike'));
+  rmSync(legacy, { recursive: true });
+  rmSync(userLookalike, { recursive: true });
+  makeSkill(join(source, 'goal-planning'), 'new');
+  makeSkill(join(source, 'new-skill'), 'newly shipped');
+  const reinstalled = f.call('install', f.project, 'CODEX', 'SKILL');
+  const repeated = f.call('install', f.project, 'CODEX', 'SKILL');
+  const observeClient = output => output.output.status.clients.map(client => client.skills);
+  const retired = path => lstatSync(join(path, 'retired'), { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+  f.snapshot({
+    first: observeClient(first),
+    reinstalled: [reinstalled.output.items, observeClient(reinstalled)],
+    repeated: repeated.output.items,
+    files: ['goal-planning/SKILL.md', 'goal-planning/references/release.md', 'new-skill/references/release.md']
+      .map(path => [path, existsSync(join(codex, path)) ? readFileSync(join(codex, path), 'utf-8') : null]),
+    retiredLinks: { codex: retired(codex), claude: retired(claude), oldProject: retired(join(otherProject, '.agents/skills')) },
+    userLookalikeIntact: readlinkSync(join(codex, 'user-lookalike')) === userLookalike,
+  });
+});
+
+test('仅修复本应用已写入的 Codex MCP 旧 Node 入口并保留 TOML 其他字节', (t) => {
+  const f = fixture(t);
+  const prefix = '# fixture中\r\n"mcp_servers" = { other = { command = "/usr/bin/false" }';
+  const suffix = ' } # unrelated config\r\nmodel = "fixture"\r\n';
+  f.setupToml(prefix + suffix);
+  f.call('install', f.project, 'CODEX', 'MCP');
+  const prior = readFileSync(f.projectConfig, 'utf-8');
+  const replacement = '/usr/bin/true';
+  f.pathRecord({ node: replacement });
+  const stale = f.call('status').output.clients[0].mcp;
+  const repair = f.call('install', f.project, 'CODEX', 'MCP');
+  const repaired = readFileSync(f.projectConfig, 'utf-8');
+  const userModified = repaired.replace('planloom = { command', 'planloom = { enabled = true, command');
+  writeFileSync(f.projectConfig, userModified);
+  f.pathRecord({ node: '/usr/bin/false' });
+  const conflict = f.call('install', f.project, 'CODEX', 'MCP');
+  f.snapshot({ stale, repair: repair.output.items,
+    onlyCommandChanged: repaired === prior.replace(JSON.stringify(join(f.bin, 'node')), JSON.stringify(replacement)),
+    conflict: conflict.output.items, userModifiedPreserved: userModified === readFileSync(f.projectConfig, 'utf-8'),
+  });
+});
+
+test('正式发行包摘要无法核对时不回报安装成功', (t) => {
+  const f = fixture(t);
+  const reference = join(f.app, 'skills/goal-planning/references');
+  mkdirSync(reference);
+  writeFileSync(join(reference, 'release.md'), 'release reference');
+  writeFileSync(join(f.app, 'local/dist/integration-release.json'), JSON.stringify(integrationRelease(f.app)));
+  f.call('install', f.project, ...codexItems);
+  rmSync(join(reference, 'release.md'));
+  writeFileSync(f.mcp, '// changed');
+  const observed = f.call('install', f.project, ...codexItems);
+  f.snapshot({ items: observed.output.items, skills: observed.output.status.clients[0].skills.state,
+    mcp: observed.output.status.clients[0].mcp,
+    configRetained: existsSync(f.projectConfig),
+  });
 });
 
 test('先检查安装项与目录，在确认前不写入项目', (t) => {
