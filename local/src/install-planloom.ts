@@ -190,6 +190,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     }
     if (previous) rmSync(join(app, previous), { recursive: true, force: true });
     console.log('已安装 Planloom 到 ' + app + '。');
+    if (previous) console.log('若 Codex 仍打开，请重启 Codex，再在原项目调用 Planloom 的 get_health。');
     const cli = join(app, 'local/bin/planloom');
     if (statSync(cli, { throwIfNoEntry: false })?.isFile()) {
       const bin = join(home, '.local/bin');

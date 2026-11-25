@@ -1,0 +1,29 @@
+{
+  "server": {
+    "status": 200,
+    "code": "SUCCESS",
+    "fields": [
+      "pid",
+      "service",
+      "status"
+    ],
+    "health": "UP"
+  },
+  "retained": {
+    "toolDescription": "Check whether the local Planloom service is healthy and the planning space is initialized. Object IDs are decimal strings.",
+    "isError": true,
+    "data": {
+      "type": "urn:planloom:problem:invalid-service-response",
+      "title": "Planloom 服务响应无效",
+      "status": 502,
+      "code": "INVALID_SERVICE_RESPONSE",
+      "detail": "服务返回 HTTP 200，响应不符合 Planloom API 约定。"
+    }
+  },
+  "restarted": {
+    "toolDescription": "Check whether the local Planloom service is healthy. Object IDs are decimal strings.",
+    "isError": false,
+    "status": "UP",
+    "sameServerPid": true
+  }
+}

@@ -10,8 +10,11 @@
 | `tasks.ts` | 隔离空白空间创建两目标的共享任务，经 Web 记录一次历史投入，再核对生命周期和历史归属提议 | `MCP-directed-task-tools` |
 | `rules.ts` | 完整世界维护规则和决策，区分即时写与待确认 | `MCP-directed-rule-tools` |
 | `read-context.ts` | 完整世界读取复盘、复习轮次、统计及历史。逐例核对最终回答 | `MCP-directed-read-context`、`MCP-qa-01..10` |
-| `adapter-errors.ts` | 隔离服务的业务拒绝和版本冲突，以及代理注入的丢失响应、重放和结果待核实 | `MCP-error-*` |
+| `adapter-errors.ts` | 隔离服务的参数、认证和版本冲突等明确拒绝 | `MCP-error-*` |
+| `service-response.ts` | 真实 MCP stdio 与隔离服务的三种响应异常，以及升级后保留旧进程和重启后的健康结果 | `MCP-response-*` |
 | `discovery.ts`、`context-cost.ts` | 从客户端原生状态查询工具发现。衡量大草稿和大任务结果的实际大小与会话开销 | `MCP-discovery`、`context-cost-*` |
 | `resume.ts`、`world-check.ts`、`installed-journey.ts` | 验证会话续接、真实 API 种子与独立克隆，以及脚本安装与正常审批下的目标和首稿 | `resume-*`、`world-*`、`installed-journey` |
 
 运行各入口需 Node 24、Java 25、Codex 0.169.0、已构建的 MCP 和后端 JAR。支持按入口选择场景。发布入口与正式客户端审批在独立目录联验。
+
+从仓库根目录运行 `node local/evals/service-response.ts known-failures` 验证通用读取失败、旧版作息字段缺失与写入结果待核实。此入口直接使用 MCP stdio，Java 服务独立读回，无需 Codex 凭据。`health-reload` 另外需要将 `PLANLOOM_EVAL_LEGACY_MCP` 指向 `898a70ad^` 构建的 `local/dist/planloom-mcp.js`，在隔离目录用同一入口模拟产品升级。历史重放的命令和证据见 [目标规划工单 02](../../../.scratch/goal-planning-and-goal-detail/issues/02-diagnose-invalid-service-response.md#comments)。
