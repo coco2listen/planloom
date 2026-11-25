@@ -128,7 +128,7 @@ function CompletionDialog({ goal, menu, onApplied }: CompletionActionProps & { m
       <DialogTitle className="[overflow-wrap:anywhere]">
         {undo ? `撤销「${target.name}」的完成确认？` : `确认完成「${target.name}」？`}
       </DialogTitle>
-      <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto">
+      <div className="-m-1 flex min-h-0 min-w-0 flex-col gap-3 overflow-auto p-1">
         <DialogDescription className="flex flex-col gap-0.5 text-foreground [overflow-wrap:anywhere]">
           <strong className="font-semibold">{undo ? '目标恢复进行中' : '完成标准'}</strong>
           <span>{undo ? '原完成记录保留在变更历史' : target.completionCriteria || '未填写完成标准'}</span>

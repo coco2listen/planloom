@@ -1,9 +1,7 @@
-import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
-import { expect } from '@playwright/test'
+import { expect, type Page, type TestInfo } from '@playwright/test'
 import { test } from './isolated-server'
 import { goalTestSession, seedGoalDetailBoard } from './goal-detail-fixture'
-import { designEvidence, variantEvidence } from './visual-evidence'
 
 test.use({ initialClock: '2026-10-29T13:30:00Z' })
 
@@ -70,10 +68,14 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
   const estimatedMinutes = (await data('GET', task(retained))).task.estimatedMinutes
   const confirmed = await complete(path, current, valid.previewBasis, 'confirm-goal')
   const completed = await readGoal()
+  const lockedCriteria = await request('PATCH', path, {
+    baseVersion: completed.goal.version, completionCriteria: '录用通知已书面确认',
+  })
   const archived = await data('POST', path + '/archive', { baseVersion: completed.goal.version })
   const blocked = await request('POST', path + '/undo-completion', { baseVersion: archived.version })
   const unarchived = await data('POST', path + '/unarchive', { baseVersion: archived.version })
   const undone = await data('POST', path + '/undo-completion', { baseVersion: unarchived.version })
+  const corrected = await data('PATCH', path, { baseVersion: undone.version, completionCriteria: '录用通知已书面确认' })
   const replay = await complete(path, current, valid.previewBasis, 'confirm-goal')
   const revisions = db.prepare(`SELECT o.operation_type AS operation, f.old_value AS before, f.new_value AS after
     FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
@@ -90,6 +92,10 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
     stale: { completed: staleCompleted, cancelled: staleCancelled, added: staleAdded, removed: staleRemoved,
       target: staleTarget, targetWithCurrentVersion: staleTargetWithCurrentVersion },
     complete: { estimatedMinutes, response: outcome(confirmed) },
+    criteria: {
+      locked: [lockedCriteria.status, lockedCriteria.body.code, lockedCriteria.body.lockedFields],
+      afterUndo: corrected.goal.completionCriteria,
+    },
     lowerStates: [completed.phases[0].status, completed.milestones[0].status,
       completed.milestones[0].evidenceSummary,
       (await data('GET', task(retained))).task.status, (await data('GET', task(child))).task.status,
@@ -127,9 +133,24 @@ test('完成、预览与撤销入口仅接收 Web 凭据', async ({ page, servic
 })
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
-const formalPixelLimit = 7_000
 
-test('没有未结束的关联对象时只需核对完成标准', async ({ page, service }) => {
+async function captureCompletionState(page: Page, info: TestInfo, state: string) {
+  const measurements = []
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const overflow = await page.evaluate(() => [
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ...Array.from(document.querySelectorAll('[role="dialog"]')).map(node => node.scrollWidth - node.clientWidth),
+    ])
+    measurements.push({ state, width: viewport.width, overflow })
+    const image = await page.screenshot({ animations: 'disabled', path: info.outputPath(state + '-' + viewport.width + '.png') })
+    await info.attach(state + '-' + viewport.width, { body: image, contentType: 'image/png' })
+  }
+  return measurements
+}
+
+test('没有未结束的关联对象时只需核对完成标准', async ({ page, service }, info) => {
   const { createGoal } = await goalTestSession(page, service)
   const { goalId } = (await createGoal({ name: '值班交接', completionCriteria: '交接清单逐项复核' })).goal.goal
   await page.goto(service.url + '/goals/' + goalId)
@@ -137,99 +158,90 @@ test('没有未结束的关联对象时只需核对完成标准', async ({ page,
   await page.getByRole('menuitem', { name: '确认目标完成' }).click()
   const dialog = page.getByRole('dialog', { name: '确认完成「值班交接」？' })
   await dialog.getByRole('button', { name: '确认完成' }).click({ trial: true })
-  await expect((await dialog.innerText()).replace(/\n+/g, '\n') + '\n').toMatchSnapshot('goal-completion-compact.txt')
+  const content = (await dialog.innerText()).replace(/\n+/g, '\n')
+  const layout = await captureCompletionState(page, info, 'S20')
+  await expect(JSON.stringify({ content, layout }, null, 2) + '\n').toMatchSnapshot('goal-completion-compact.json')
 })
 
-test('目标详情展开完成预览、提示过期、重新确认并撤销', async ({ page, service }, info) => {
-  const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service)
-
+test('从目标详情核对影响、刷新过期预览、确认完成并撤销', async ({ page, service }, info) => {
+  const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service, true)
   await page.goto(service.url + goalPath)
-  const header = page.locator('.goal-detail-heading')
-  const trigger = header.getByRole('button', { name: '确认目标完成', exact: true })
-  await trigger.waitFor()
+  const header = page.getByRole('heading', { name: 'Java 后端', exact: true })
+  const menu = page.getByRole('button', { name: '目标更多操作', exact: true })
   const dialog = page.getByRole('dialog', { name: '确认完成「Java 后端」？' })
-  const layout: { variant: string; width: number; overflow: number[] }[] = []
-  const formal: { variant: string; width: number; withinTolerance: boolean }[] = []
-  async function measure(variant: string) {
-    for (const viewport of viewports) {
-      await page.setViewportSize(viewport)
-      await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      const overflow = await page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        ...Array.from(document.querySelectorAll('[role="dialog"]')).map(node => node.scrollWidth - node.clientWidth)])
-      layout.push({ variant, width: viewport.width, overflow })
-      const screenshot = await page.screenshot({ animations: 'disabled' })
-      const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal'
-      const reference = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/goal-detail_变体_' + variant + '.png', import.meta.url)
-      const result = variant === '默认' ? await designEvidence(info, 'goal-detail', viewport.width, screenshot, 56)
-        : await variantEvidence(info, variant + '-' + viewport.width, screenshot, await readFile(reference), { top: 56 })
-      formal.push({ variant, width: viewport.width, withinTolerance: result.differingPixels <= formalPixelLimit })
-      if (variant !== '默认' && process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-        const milestones = page.locator('.goal-milestone-section')
-        await milestones.evaluate(node => node.style.order = '1')
-        try {
-          await variantEvidence(info, variant + '-' + viewport.width + '-按画板顺序',
-            await page.screenshot({ animations: 'disabled' }), await readFile(reference), { top: 56 })
-        } finally {
-          await milestones.evaluate(node => node.style.removeProperty('order'))
-        }
-      }
-    }
+  const taskRow = (count: number) => dialog.getByRole('button', { name: '保留待办状态的任务 ' + count + ' 项' })
+  const openConfirmation = async () => {
+    await menu.click()
+    await page.getByRole('menuitem', { name: '确认目标完成' }).click()
+    await taskRow(9).waitFor()
   }
-  const sections = () => page.getByRole('region', { name: '目标路线' }).getByRole('heading', { level: 2 }).allTextContents()
-  const sectionOrder = { active: await sections(), completed: [] as string[] }
-  const route = page.getByRole('heading', { name: '阶段路线' }).locator('..')
-  const phaseButtons = route.getByRole('button')
-  const phasesByColumn = await phaseButtons.evaluateAll(nodes => {
-    const columns = new Map<number, string[]>()
-    for (const node of nodes) {
-      const x = node.getBoundingClientRect().x
-      const phases = columns.get(x) ?? []
-      phases.push(node.querySelector('strong')?.textContent ?? '')
-      columns.set(x, phases)
-    }
-    return [...columns.values()]
-  })
-  const investment = page.locator('.goal-investment-pair').locator('dd').allTextContents()
-  await phaseButtons.filter({ hasText: '项目实践' }).click()
-  const phaseDetail = page.getByRole('dialog', { name: '项目实践' })
-  const relatedPhases = await phaseDetail.locator('section').filter({ has: page.getByRole('heading', { name: /前驱阶段|后继阶段/ }) }).allTextContents()
-  await phaseDetail.getByRole('button', { name: '关闭', exact: true }).click()
-  await phaseDetail.waitFor({ state: 'hidden' })
-  await measure('默认')
-  await trigger.click()
-  await dialog.locator('.goal-lifecycle-summary').getByText('待办任务 7', { exact: true }).waitFor()
-  await measure('补充A_目标完成确认')
-  const collapsed = await dialog.getByRole('list').last().getByRole('listitem').allTextContents()
-  await dialog.getByRole('button', { name: '查看另外 4 个任务' }).click()
-  const expanded = await dialog.getByRole('list').last().getByRole('listitem').allTextContents()
-  await measure('补充A_待办任务展开')
-  await dialog.getByRole('button', { name: '确认完成', exact: true }).click()
-  const completed = await header.getByText('已完成', { exact: true }).textContent()
-  const banner = await page.getByRole('status').filter({ hasText: '确认完成' }).textContent()
-  sectionOrder.completed = await sections()
-  const completedControls = await header.getByRole('button').evaluateAll(buttons =>
-    buttons.map(button => button.getAttribute('aria-label') ?? button.textContent))
-  await measure('已完成与撤销入口')
-  const undo = header.getByRole('button', { name: '撤销完成', exact: true })
-  await undo.click()
-  await page.getByRole('dialog', { name: '撤销「Java 后端」的完成确认？' })
-    .getByRole('button', { name: '撤销完成', exact: true }).click()
-  const active = await header.getByText('进行中', { exact: true }).textContent()
+  const focusedControl = () => page.evaluate(() =>
+    document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)
+  await openConfirmation()
+  const initialFocus = await focusedControl()
+  const collapsed = {
+    rows: await dialog.getByRole('button', { name: /^保留/ }).allTextContents(),
+    lists: await dialog.getByRole('list').count(),
+  }
+  const summaryLayout = await captureCompletionState(page, info, 'S18')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await menu.and(page.locator(':focus')).waitFor()
+  const returnedFocus = await focusedControl()
+  await openConfirmation()
 
-  await trigger.click()
-  await dialog.locator('.goal-lifecycle-summary').getByText('待办任务 7', { exact: true }).waitFor()
+  const details = () => dialog.getByRole('listitem').allTextContents()
+  await taskRow(9).press('Enter')
+  const tasks = await details()
+  const taskLayout = await captureCompletionState(page, info, 'S19')
+  await taskRow(9).press('Space')
+  const milestones = dialog.getByRole('button', { name: /^保留尚未达成的里程碑状态/ })
+  await milestones.click()
+  const milestoneNames = await details()
+  await milestones.click()
+  await dialog.getByRole('button', { name: /^保留进行中状态的阶段/ }).click()
+  const phaseNames = await details()
+
   await createTask({ name: '新到的待办', attributions: [{ goalId }] })
   await dialog.getByRole('button', { name: '确认完成', exact: true }).click()
-  const message = await dialog.getByRole('alert').textContent()
-  const remainingActive = await header.getByText('进行中', { exact: true }).textContent()
-  const falseSuccessCount = await page.locator('.goal-completion-banner').count()
-  await dialog.getByRole('button', { name: '重新预览' }).click()
-  const refreshed = await dialog.locator('.goal-lifecycle-summary').getByText('待办任务 8', { exact: true }).textContent()
-  await dialog.getByRole('button', { name: '确认完成', exact: true }).click()
-  const retried = await header.getByText('已完成', { exact: true }).textContent()
-  await expect(JSON.stringify({ layout, sectionOrder, phasesByColumn, relatedPhases, investment: await investment, completedControls, collapsed, expanded, completed, banner, active, message, remainingActive, falseSuccessCount,
-    refreshed, retried }, null, 2) + '\n').toMatchSnapshot('goal-completion-browser.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    await expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('goal-completion-formal.json')
+  const stale = {
+    message: await dialog.getByRole('alert').textContent(),
+    targetStatus: await page.locator('main[data-goal-status]').getAttribute('data-goal-status'),
+    successCount: await page.getByRole('status').filter({ hasText: '已确认「Java 后端」完成' }).count(),
   }
+  await dialog.getByRole('button', { name: '重新预览' }).click()
+  const refreshed = await taskRow(10).textContent()
+  await dialog.getByRole('button', { name: '确认完成', exact: true }).click()
+  const completion = await page.getByRole('status').filter({ hasText: '已确认「Java 后端」完成' }).textContent()
+  const completed = await page.locator('main[data-goal-status]').getAttribute('data-goal-status')
+  const completedLayout = await captureCompletionState(page, info, 'S21')
+
+  const attributes = page.getByRole('button', { name: '目标属性', exact: true })
+  await attributes.click()
+  const criterion = page.locator('.goal-attributes > div').filter({ hasText: '完成标准' }).locator('dd')
+  const locked = await criterion.textContent()
+  await attributes.click()
+
+  const undo = page.getByRole('button', { name: '撤销完成', exact: true })
+  await undo.click()
+  const undoDialog = page.getByRole('dialog', { name: '撤销「Java 后端」的完成确认？' })
+  const undoDescription = await undoDialog.locator('[data-slot="dialog-description"]').innerText()
+  const undoLayout = await captureCompletionState(page, info, 'S22')
+  await undoDialog.getByRole('button', { name: '撤销完成', exact: true }).click()
+  const undone = await page.getByRole('status').filter({ hasText: '已撤销「Java 后端」的完成确认' }).textContent()
+  const active = await page.locator('main[data-goal-status]').getAttribute('data-goal-status')
+  await header.and(page.locator(':focus')).waitFor()
+  const focusedAfterUndo = await focusedControl()
+  const undoneLayout = await captureCompletionState(page, info, 'S23')
+  await attributes.click()
+  const unlocked = await criterion.textContent()
+
+  await page.getByRole('button', { name: '变更历史', exact: true }).click()
+  const history = page.getByRole('dialog', { name: '变更历史' })
+  await history.getByText('撤销目标完成「Java 后端」', { exact: true }).waitFor()
+  const events = await history.getByText(/^(确认|撤销)目标完成「Java 后端」$/).allTextContents()
+  const layout = [...summaryLayout, ...taskLayout, ...completedLayout, ...undoLayout, ...undoneLayout]
+  await expect(JSON.stringify({ layout, initialFocus, returnedFocus, collapsed, tasks, milestoneNames, phaseNames, stale,
+    refreshed, completed, completion, locked, undoDescription, active, undone, focusedAfterUndo, unlocked, events },
+    null, 2) + '\n').toMatchSnapshot('goal-completion-browser.json')
 })

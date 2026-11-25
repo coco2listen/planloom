@@ -1,21 +1,7 @@
 {
   "layout": [
     {
-      "variant": "默认",
-      "width": 1440,
-      "overflow": [
-        0
-      ]
-    },
-    {
-      "variant": "默认",
-      "width": 1366,
-      "overflow": [
-        0
-      ]
-    },
-    {
-      "variant": "补充A_目标完成确认",
+      "state": "S18",
       "width": 1440,
       "overflow": [
         0,
@@ -23,7 +9,7 @@
       ]
     },
     {
-      "variant": "补充A_目标完成确认",
+      "state": "S18",
       "width": 1366,
       "overflow": [
         0,
@@ -31,7 +17,7 @@
       ]
     },
     {
-      "variant": "补充A_待办任务展开",
+      "state": "S19",
       "width": 1440,
       "overflow": [
         0,
@@ -39,7 +25,7 @@
       ]
     },
     {
-      "variant": "补充A_待办任务展开",
+      "state": "S19",
       "width": 1366,
       "overflow": [
         0,
@@ -47,76 +33,95 @@
       ]
     },
     {
-      "variant": "已完成与撤销入口",
+      "state": "S21",
       "width": 1440,
       "overflow": [
         0
       ]
     },
     {
-      "variant": "已完成与撤销入口",
+      "state": "S21",
+      "width": 1366,
+      "overflow": [
+        0
+      ]
+    },
+    {
+      "state": "S22",
+      "width": 1440,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "state": "S22",
+      "width": 1366,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "state": "S23",
+      "width": 1440,
+      "overflow": [
+        0
+      ]
+    },
+    {
+      "state": "S23",
       "width": 1366,
       "overflow": [
         0
       ]
     }
   ],
-  "sectionOrder": {
-    "active": [
-      "待确认变更",
-      "里程碑",
-      "阶段路线"
+  "initialFocus": "取消",
+  "returnedFocus": "目标更多操作",
+  "collapsed": {
+    "rows": [
+      "保留待办状态的任务9 项",
+      "保留尚未达成的里程碑状态2 项",
+      "保留进行中状态的阶段2 项"
     ],
-    "completed": [
-      "待确认变更",
-      "里程碑",
-      "阶段路线"
-    ]
+    "lists": 0
   },
-  "phasesByColumn": [
-    [
-      "基础"
-    ],
-    [
-      "项目实践",
-      "面试准备"
-    ],
-    [
-      "求职冲刺"
-    ]
-  ],
-  "relatedPhases": [
-    "前驱阶段基础（已完成）",
-    "后继阶段求职冲刺（未开始）"
-  ],
-  "investment": [
-    "46 小时 30 分",
-    "12 小时 10 分"
-  ],
-  "completedControls": [
-    "撤销完成",
-    "目标更多操作"
-  ],
-  "collapsed": [
+  "tasks": [
     "编写订单服务单元测试",
+    "订单服务接口文档",
     "整理面试笔记",
-    "算法练习：二叉树遍历"
+    "补充异常场景",
+    "编写数据库迁移",
+    "制定复习计划",
+    "练习接口测试",
+    "MySQL 分析",
+    "数据库专项笔记"
   ],
-  "expanded": [
-    "编写订单服务单元测试",
-    "整理面试笔记",
-    "算法练习：二叉树遍历",
-    "补充订单服务异常场景测试",
-    "梳理 Spring 事务传播与回滚机制",
-    "复习 MySQL MVCC 底层原理",
-    "完成一次 Java 后端模拟面试"
+  "milestoneNames": [
+    "完成订单服务",
+    "完成 50 道 MySQL 面试题"
   ],
-  "completed": "已完成",
-  "banner": "已于 11月20日 确认完成。完成标准不能直接修改，需要先撤销完成。",
-  "active": "进行中",
-  "message": "预览已过期，请重新预览。",
-  "remainingActive": "进行中",
-  "falseSuccessCount": 0,
-  "refreshed": "待办任务 8",
-  "retried": "已完成"
+  "phaseNames": [
+    "项目实践",
+    "面试准备"
+  ],
+  "stale": {
+    "message": "预览已过期，请重新预览。",
+    "targetStatus": "ACTIVE",
+    "successCount": 0
+  },
+  "refreshed": "保留待办状态的任务10 项",
+  "completed": "COMPLETED",
+  "completion": "已确认「Java 后端」完成",
+  "locked": "拿到至少一个 Java 后端岗位录用通知 · 已锁定",
+  "undoDescription": "目标恢复进行中\n原完成记录保留在变更历史",
+  "active": "ACTIVE",
+  "undone": "已撤销「Java 后端」的完成确认",
+  "focusedAfterUndo": "Java 后端",
+  "unlocked": "拿到至少一个 Java 后端岗位录用通知",
+  "events": [
+    "撤销目标完成「Java 后端」",
+    "确认目标完成「Java 后端」"
+  ]
 }
