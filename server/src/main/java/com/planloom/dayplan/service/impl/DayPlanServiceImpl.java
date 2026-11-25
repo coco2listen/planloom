@@ -155,7 +155,6 @@ import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import com.planloom.task.model.enums.NotSchedulableReason;
-import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
 import org.springframework.transaction.annotation.Transactional;
@@ -562,6 +561,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             taskId,
             review);
         rejectFixedOverlaps(List.of(item), effective);
+        rejectUnmetDependencies(item);
         items.add(item);
         return saveDraftEdit(active, items, key, operation, request, draft, 201, now);
     }
@@ -625,6 +625,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Item verified = draftItemTag(proposed, reference);
         rejectFixedOverlaps(List.of(verified), effective);
+        if (!Objects.equals(verified.taskId(), reference.taskId())
+            || verified.startAt() != reference.startAt() || verified.endAt() != reference.endAt()) {
+            rejectUnmetDependencies(verified);
+        }
         List<Item> changed = currentItems.stream().map(item -> item.planItemId() == id ? verified : item).toList();
         return saveDraftEdit(active, changed, key, operation, request, scope, 200, clock.instant());
     }
@@ -804,6 +808,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             taskId,
             review);
         rejectFixedOverlaps(List.of(item), effective);
+        rejectUnmetDependencies(item);
         List<Item> items = new ArrayList<>(currentItems(plan));
         items.add(item);
         long operationId = audit.operation(operation, false, now);
@@ -845,9 +850,12 @@ public class DayPlanServiceImpl implements DayPlanService {
             old.review());
         checkPlanFields(plan, id, request.basePlanVersion(), old, changed, false);
         rejectFixedOverlaps(List.of(changed), schedule.effectiveDay(day.date()));
+        boolean applied = !old.equals(changed);
+        if (applied) {
+            rejectUnmetDependencies(changed);
+        }
         Instant now = clock.instant();
         long operationId = audit.operation(operation, false, now);
-        boolean applied = !old.equals(changed);
         if (applied) {
             advancePlan(
                 plan,
@@ -1858,15 +1866,33 @@ public class DayPlanServiceImpl implements DayPlanService {
                     ownStatus ? facts.statusChangedAt() : null),
                 null));
         }
-        for (PredecessorVO predecessor : facts.predecessors()) {
-            if (!predecessor.satisfied()) {
-                conflicts
-                    .add(new SchedulingConflictVO(start, null, null, itemIds, SchedulingConflictType.DEPENDENCY_UNMET,
-                        new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),
-                            predecessor.cancelled()),
-                        null, null));
-            }
+        conflicts.addAll(dependencyConflicts(item, facts));
+    }
+
+    private void rejectUnmetDependencies(Item item) {
+        if (item.kind() != PlanItemKind.TASK) {
+            return;
         }
+        PlanTaskFacts facts = taskQuery.planFacts(Set.of(item.taskId())).get(item.taskId());
+        if (facts == null) {
+            throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务不存在");
+        }
+        List<SchedulingConflictVO> unmet = dependencyConflicts(item, facts);
+        if (!unmet.isEmpty()) {
+            throw conflicts(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS, unmet);
+        }
+    }
+
+    private static List<SchedulingConflictVO> dependencyConflicts(Item item, PlanTaskFacts facts) {
+        List<String> itemIds = List.of(text(item.planItemId()));
+        OffsetDateTime start = at(item.startAt());
+        return facts.predecessors().stream().filter(predecessor -> !predecessor.satisfied())
+            .map(predecessor -> new SchedulingConflictVO(start, null, null, itemIds,
+                SchedulingConflictType.DEPENDENCY_UNMET,
+                new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),
+                    predecessor.cancelled()),
+                null, null))
+            .toList();
     }
 
     private Map<Long, PlanTaskFacts> draftTaskFacts(List<Item> items) {

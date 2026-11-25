@@ -1,5 +1,8 @@
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, DraftVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
@@ -97,20 +100,49 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
     const rejectedStatus = await replace([item(id)], draft)
     rejected.push([rejectedStatus.status, rejectedStatus.body.code, conflicts(rejectedStatus.body.schedulingConflicts)])
   }
-  const dependent = await replace([item(prerequisite), item(downstream, '11:10', '12:00')], draft)
+  const mcpReplace = async (entries: ReturnType<typeof item>[], current: DraftVO) => {
+    const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' })
+    try {
+      await client.connect(new StdioClientTransport({
+        command: process.execPath,
+        args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
+        env: { PLANLOOM_HOME: service.home },
+      }))
+      const result = await client.callTool({ name: 'replace_draft', arguments: {
+        businessDate: date, draftId: current.draftId, baseDraftVersion: current.draftVersion,
+        aiSummary: null, items: entries, unscheduledTasks: [],
+      } })
+      return result.structuredContent as { status?: number; code?: string; outcome?: string;
+        schedulingConflicts?: SchedulingConflictVO[]; data?: DraftVO }
+    } finally {
+      await client.close()
+    }
+  }
+  const sameDay = await mcpReplace([item(prerequisite), item(downstream, '11:10', '12:00')], draft)
+  const lockedFromMcp = await mcpReplace([item(downstream)], draft)
+  const original = await read<DraftVO>('GET', draftPath)
   const shortBreak = await replace([item(prerequisite), item(independent, '11:05', '12:00')], draft)
   const itemsPath = '/drafts/' + draft.draftId + '/items'
   const { aiReason: _reason, ...downstreamItem } = item(downstream)
-  const added = await send('POST', itemsPath, { ...downstreamItem, timeRange: range('11:10', '12:00'), baseDraftVersion: draft.draftVersion })
+  const placement = { ...downstreamItem, timeRange: range('11:10', '12:00'), baseDraftVersion: draft.draftVersion }
+  const lockedAdd = await send('POST', itemsPath, placement)
+  expect(JSON.stringify([lockedAdd.status, lockedAdd.body.code,
+    (lockedAdd.body.schedulingConflicts ?? []).map((row: SchedulingConflictVO) => row.dependency?.taskName),
+  ], null, 2) + '\n').toMatchSnapshot('draft-task-locked-add.json')
+  await completeTask(read, prerequisite, 0)
+  const added = await send('POST', itemsPath, placement)
   const saved = added.body.data as DraftVO
   const downstreamPath = itemsPath + '/' + saved.items.find(row => row.task?.taskId === downstream)!.planItemId
-  const cancelledPrerequisite = await send('POST', '/tasks/' + prerequisite + '/cancel', { baseVersion: 0 }, true)
+  const undo = '/tasks/' + prerequisite + '/undo-completion'
+  const undoPreview = await read<{ previewBasis: string }>('POST', undo + '/preview', { baseVersion: 1 })
+  await read('POST', undo, { baseVersion: 1, previewBasis: undoPreview.previewBasis })
+  const cancelledPrerequisite = await send('POST', '/tasks/' + prerequisite + '/cancel', { baseVersion: 2 }, true)
   const edited = await send('PATCH', downstreamPath, { baseDraftVersion: saved.draftVersion, timeRange: range('11:20', '12:00') })
   const cancelledRead = await read<DraftVO>('GET', draftPath, undefined, true)
   await page.goto(service.url + '/day/' + date + '/draft')
   const dependencyLabel = await page.getByText('排程冲突：依赖不满足（前置已取消）', { exact: true }).textContent()
-  await read('POST', '/tasks/' + prerequisite + '/restore', { baseVersion: 1 }, true)
-  await completeTask(read, prerequisite, 2)
+  await read('POST', '/tasks/' + prerequisite + '/restore', { baseVersion: 3 }, true)
+  await completeTask(read, prerequisite, 4)
   const satisfied = await read<DraftVO>('GET', draftPath, undefined, true)
   const pausedEdit = await send('PATCH', downstreamPath, {
     baseDraftVersion: satisfied.draftVersion, taskId: paused,
@@ -125,16 +157,23 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
   await edit.getByRole('button', { name: '保存', exact: true }).click()
   await edit.waitFor({ state: 'hidden' })
   const updated = await read<DraftVO>('GET', draftPath, undefined, true)
-  const accepted = await replace([item(downstream)], updated)
+  const accepted = await mcpReplace([item(downstream)], updated)
+  const acceptedRead = await read<DraftVO>('GET', draftPath)
   expect(JSON.stringify({
     initial: [initial.status, repeated.status, initialRead.items[0].kind, initialRead.items[0].title,
       initialRead.items[0].task?.goalPath, conflicts(initialRead.schedulingConflicts)],
     rejected,
-    dependent: [dependent.status, dependent.body.code, conflicts(dependent.body.schedulingConflicts)],
+    dependent: [sameDay.status, sameDay.code, conflicts(sameDay.schedulingConflicts ?? [])],
+    fromMcp: {
+      blocked: [lockedFromMcp.status, lockedFromMcp.code, conflicts(lockedFromMcp.schedulingConflicts ?? [])],
+      unchanged: [original.draftVersion === draft.draftVersion, original.items.map(row => row.title)],
+      accepted: [accepted.outcome, accepted.data?.items.map(row => row.title), acceptedRead.items.map(row => row.title)],
+    },
     shortBreak: [shortBreak.status, shortBreak.body.code, shortBreak.body.schedulingConflicts[0].missingBreak],
     webSaved: [added.status, conflicts(saved.schedulingConflicts)],
-    webEdited: [cancelledPrerequisite.status, edited.status, cancelledRead.draftVersion, conflicts(cancelledRead.schedulingConflicts), dependencyLabel],
-    completedPrerequisite: [conflicts(satisfied.schedulingConflicts), accepted.status],
+    webEdited: [cancelledPrerequisite.status, edited.status, edited.body.code, cancelledRead.draftVersion === saved.draftVersion,
+      conflicts(edited.body.schedulingConflicts), conflicts(cancelledRead.schedulingConflicts), dependencyLabel],
+    completedPrerequisite: conflicts(satisfied.schedulingConflicts),
     relinked: [pausedEdit.status, conflicts(pausedDraft.schedulingConflicts), reason, updated.items[1].title],
   }, null, 2) + '\n').toMatchSnapshot('draft-task-http.json')
 })
@@ -147,11 +186,15 @@ test('发布按当前任务状态和实际前置完成重新校验，并保留�
   const added = await replace([])
   const base = added.body.data as DraftVO
   const { aiReason: _reason, ...fields } = item(first)
+  await completeTask(read, prerequisite, 0)
   const draft = await read<DraftVO>('POST', '/drafts/' + base.draftId + '/items', {
     ...fields, baseDraftVersion: base.draftVersion,
   })
   const plan = '/days/' + date
   const history = plan + '/plan-versions'
+  const undo = '/tasks/' + prerequisite + '/undo-completion'
+  const preview = await read<{ previewBasis: string }>('POST', undo + '/preview', { baseVersion: 1 })
+  await read('POST', undo, { baseVersion: 1, previewBasis: preview.previewBasis })
   const publish = () => send('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
   const attempts = []
   for (const [action, baseVersion] of [['pause', 0], ['cancel', 2]] as const) {
@@ -165,7 +208,7 @@ test('发布按当前任务状态和实际前置完成重新校验，并保留�
     await read('POST', '/tasks/' + first + (action === 'pause' ? '/resume' : '/restore'), { baseVersion: baseVersion + 1 }, true)
   }
   const unmet = await publish()
-  await completeTask(read, prerequisite, 0)
+  await completeTask(read, prerequisite, 2)
   const published = await publish()
   const current = await read<DayPlanVO>('GET', plan)
   const versions = await read<PlanVersionPageVO>('GET', history)
@@ -214,6 +257,61 @@ test('正式计划新增并移动任务，保留各版任务身份、排程冲�
       changes: version.changes.map(row => [row.kind, row.title, row.planItemId === added?.planItemId, start(row.before), start(row.after)]),
     })),
   }, null, 2) + '\n').toMatchSnapshot('formal-task-http.json')
+})
+
+test('正式计划拒绝新增和改排锁定任务，保留已发布的原安排', async ({ page, service }, info) => {
+  const { read, send, task, item, replace, configureSchedule } = await session(page, service)
+  await configureSchedule()
+  const prerequisite = await task('准备简历')
+  const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite }] })
+  const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite }] })
+  await completeTask(read, prerequisite, 0)
+  const draft = (await replace([item(placed)])).body.data as DraftVO
+  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  const plan = '/days/' + date
+  const original = await read<DayPlanVO>('GET', plan)
+  const undo = '/tasks/' + prerequisite + '/undo-completion'
+  const preview = await read<{ previewBasis: string }>('POST', undo + '/preview', { baseVersion: 1 })
+  await read('POST', undo, { baseVersion: 1, previewBasis: preview.previewBasis })
+
+  await page.goto(service.url + '/day/' + date)
+  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '新增计划项' })
+  const select = dialog.getByRole('combobox', { name: '任务', exact: true })
+  await select.locator('option[value="' + candidate + '"]').waitFor({ state: 'attached' })
+  await select.selectOption(candidate)
+  const selected = await dialog.getByText(/依赖锁定，等待前置任务/).innerText()
+  await dialog.getByLabel('开始时刻').fill(date + 'T11:10')
+  await dialog.getByLabel('结束时刻').fill(date + 'T12:00')
+  const addedResult = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/plan-items')
+    && response.request().method() === 'POST')
+  await dialog.getByRole('button', { name: '新增', exact: true }).click()
+  const added = await addedResult
+  const browserError = await dialog.getByRole('alert').innerText()
+  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  const screenshot = info.outputPath('locked-plan-item.png')
+  await dialog.screenshot({ path: screenshot })
+  await info.attach('正式计划拒绝锁定任务', { path: screenshot, contentType: 'image/png' })
+
+  const originalItem = original.items[0]
+  const moved = await send('PATCH', '/plan-items/' + originalItem.planItemId, {
+    basePlanVersion: originalItem.planVersion, timeRange: range('11:10', '12:00'),
+  })
+  const after = await read<DayPlanVO>('GET', plan)
+  await service.setClock('2026-11-18T00:00:00Z')
+  const frozen = await read<DayPlanVO>('GET', plan)
+  const history = await read<PlanVersionPageVO>('GET', plan + '/plan-versions')
+  const addProblem = await added.json()
+  expect(JSON.stringify({
+    selected, browserError, horizontalOverflow,
+    added: [added.status(), addProblem.code, conflicts(addProblem.schedulingConflicts)],
+    moved: [moved.status, moved.body.code, conflicts(moved.body.schedulingConflicts)],
+    retained: [after.formalPlan?.planVersion === original.formalPlan?.planVersion,
+      after.items.map(value => [value.title, value.planItemId === originalItem.planItemId,
+        value.timeRange.startAt === originalItem.timeRange.startAt, conflicts(value.schedulingConflicts)])],
+    frozen: [frozen.day.planLayerFrozen, history.items.map(version => [version.versionNo,
+      version.items.map(value => [value.title, value.timeRange.startAt === originalItem.timeRange.startAt])])],
+  }, null, 2) + '\n').toMatchSnapshot('formal-plan-dependency-lock.json')
 })
 
 async function publishTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string,
