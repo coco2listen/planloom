@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
+import type { DeletionBlocker } from '../src/features/goal/api/route-deletion';
+import { goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server'
 
 test('预览与永久删除使用同一依据并清理关联结构、保留无内容历史', async ({ page, service }) => {
@@ -140,4 +142,106 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
     ],
     storage,
   }, null, 2) + '\n').toMatchSnapshot('goal-deletion.json');
+});
+
+test('专属子任务的外部强制依赖阻断删除，处理后重新预览，共享任务仍可被依赖', async ({ page, service }) => {
+  const { createGoal, createTask, data, mcp, request } = await goalTestSession(page, service);
+  const target = (await createGoal({ name: '待删目标' })).goal.goal;
+  const other = (await createGoal({ name: '继续工作的目标' })).goal.goal;
+  const path = '/goals/' + target.goalId;
+  const preview = () => data('POST', path + '/deletion-preview');
+  const operation = (basis: string) => path + '?' + new URLSearchParams({ baseVersion: String(target.version), previewBasis: basis });
+  const root = await createTask({ name: '专属根任务', attributions: [{ goalId: target.goalId }] });
+  const child = await createTask({ name: '专属子任务', parentTaskId: root });
+  const shared = await createTask({ name: '共享根任务', attributions: [{ goalId: target.goalId }, { goalId: other.goalId }] });
+  const sharedChild = await createTask({ name: '共享子任务', parentTaskId: shared });
+  const dependent = await createTask({ name: '外部后续任务', attributions: [{ goalId: other.goalId }],
+    dependencies: [{ dependsOnTaskId: sharedChild }] });
+  const clean = await preview();
+  await data('PATCH', '/tasks/' + dependent, { baseVersion: 0,
+    dependencies: [{ dependsOnTaskId: child }, { dependsOnTaskId: sharedChild }] }, mcp);
+  const readCurrent = () => Promise.all([request('GET', path), request('GET', '/tasks/' + root), request('GET', '/tasks/' + child),
+    request('GET', '/tasks/' + dependent), request('GET', '/tasks/' + sharedChild)]);
+  const before = await readCurrent();
+  const stale = await request('DELETE', operation(clean.previewBasis));
+  const blocked = await preview();
+  const blockedDelete = await request('DELETE', operation(blocked.previewBasis));
+  const status = (result: Awaited<ReturnType<typeof request>>) => [result.status, result.body.code];
+  const after = await readCurrent();
+  const mcpPreview = await request('POST', path + '/deletion-preview', undefined, mcp);
+  const mcpDelete = await request('DELETE', operation(blocked.previewBasis), undefined, mcp);
+  await data('PATCH', '/tasks/' + dependent, { baseVersion: 1,
+    dependencies: [{ dependsOnTaskId: sharedChild }] }, mcp);
+  const refreshed = await preview();
+  const blockers = (rows: DeletionBlocker[] = []) => rows.map(row => [row.kind, row.count,
+    row.taskDependencies?.map(({ task, dependentTask }) => [task.name, dependentTask.name])]);
+  expect(JSON.stringify({ clean: clean.deletable, stale: status(stale),
+    blocked: [blocked.deletable, blockers(blocked.blockers), status(blockedDelete), blockers(blockedDelete.body.deletionBlockers)],
+    unchanged: after.map((result, index) => [result.status, (result.body.data?.goal ?? result.body.data?.task)?.name,
+      JSON.stringify(result.body.data) === JSON.stringify(before[index].body.data)]),
+    remainingDependencies: after[3].body.data?.predecessors.map((row: { task: { name: string } }) => row.task.name).sort(),
+    mcp: [status(mcpPreview), status(mcpDelete)], refreshed: [refreshed.deletable, blockers(refreshed.blockers)],
+  }, null, 2) + '\n').toMatchSnapshot('goal-deletion-external-reference.json');
+});
+
+test('只阻断仍可审核的草稿引用，区分被移除计划项、续留的共享计划项和历史正式计划', async ({ page, service }) => {
+  const { createGoal, createTask, data, mcp, request } = await goalTestSession(page, service);
+  const target = (await createGoal({ name: '草稿引用的目标' })).goal.goal;
+  const other = (await createGoal({ name: '共享目标' })).goal.goal;
+  const path = '/goals/' + target.goalId;
+  const preview = () => data('POST', path + '/deletion-preview');
+  const remove = (basis: string) => request('DELETE', path + '?' + new URLSearchParams({
+    baseVersion: String(target.version), previewBasis: basis,
+  }));
+  const tags = (await data('GET', '/activity-tags')).items;
+  const study = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: study, fixedOccupied: false }], weekdayOverrides: [],
+  });
+  const planned = await createTask({ name: '草稿专属任务', attributions: [{ goalId: target.goalId }], activityTagId: study });
+  const omitted = await createTask({ name: '草稿未安排专属任务', attributions: [{ goalId: target.goalId }], activityTagId: study });
+  const shared = await createTask({ name: '草稿共享任务', attributions: [{ goalId: target.goalId }, { goalId: other.goalId }], activityTagId: study });
+  const before = await preview();
+  const date = '2026-11-20';
+  const item = (taskId: string, start: string, end: string, businessDate = date) => ({ kind: 'TASK', taskId, activityTagId: study, aiReason: null,
+    timeRange: { start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end } } });
+  const draftPath = '/days/' + date + '/draft';
+  const draft = await data('PUT', draftPath, { draftId: null, baseDraftVersion: null, aiSummary: null, items: [item(planned, '09:00', '10:00'), item(shared, '10:30', '11:00')],
+    unscheduledTasks: [{ taskId: omitted, reason: '下次安排' }] }, mcp);
+  const blocked = await preview();
+  const stale = await remove(before.previewBasis);
+  const refused = await remove(blocked.previewBasis);
+  const readback = await data('GET', draftPath);
+  const unchanged = [
+    (await data('GET', path)).goal.name, (await data('GET', '/tasks/' + planned)).task.name,
+    readback.items.map((row: { title: string }) => row.title), readback.aiRationale.unscheduledTasks.map((row: { name: string }) => row.name),
+  ];
+  const scheduledItem = draft.items.find((row: { task: { taskId: string } }) => row.task.taskId === planned);
+  const updated = await data('DELETE', '/drafts/' + draft.draftId + '/items/' + scheduledItem.planItemId
+    + '?baseDraftVersion=' + draft.draftVersion);
+  const afterItemRemoved = await preview();
+  const replaced = await data('PUT', draftPath, { draftId: draft.draftId, baseDraftVersion: updated.draftVersion,
+    aiSummary: null, items: [item(planned, '09:00', '10:00')], unscheduledTasks: [] }, mcp);
+  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: replaced.draftVersion });
+  await service.setClock('2026-11-22T04:00:00Z');
+  const afterPublication = await preview();
+  const formal = await data('GET', '/days/' + date);
+  const later = '2026-11-23';
+  const laterDraftPath = '/days/' + later + '/draft';
+  await data('PUT', laterDraftPath, { draftId: null, baseDraftVersion: null, aiSummary: null,
+    items: [item(planned, '09:00', '10:00', later)], unscheduledTasks: [] }, mcp);
+  const activeLater = await preview();
+  await service.setClock('2026-11-24T04:00:00Z');
+  const expired = await data('GET', laterDraftPath);
+  const afterExpiration = await preview();
+  const blockerDetails = (rows: DeletionBlocker[] = []) => rows.map(row => [row.kind, row.count,
+    row.draftTaskReferences?.map(reference => [reference.task.name, reference.businessDate,
+      reference.draftId === draft.draftId, reference.planItemId === scheduledItem.planItemId])]);
+  expect(JSON.stringify({ before: before.deletable, stale: [stale.status, stale.body.code],
+    blocked: [blocked.deletable, blockerDetails(blocked.blockers), refused.status, refused.body.code,
+      blockerDetails(refused.body.deletionBlockers)], unchanged,
+    afterItemRemoved: [afterItemRemoved.deletable, blockerDetails(afterItemRemoved.blockers)],
+    afterPublication: [afterPublication.deletable, blockerDetails(afterPublication.blockers), formal.items.map((row: { title: string }) => row.title)],
+    afterExpiration: [activeLater.deletable, expired.expired, afterExpiration.deletable, blockerDetails(afterExpiration.blockers)],
+  }, null, 2) + '\n').toMatchSnapshot('goal-deletion-active-draft-reference.json');
 });

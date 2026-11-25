@@ -135,6 +135,14 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<DependencyRow> related(long taskId);
 
     /**
+     * 批量读取由范围以外的任务指向范围内任务的强制依赖，以同时定位前置任务和后续任务。
+     *
+     * @param taskIds JSON 数组形式的范围内任务标识
+     * @return 按前置任务、后续任务标识排序的依赖
+     */
+    List<IncomingDependency> incomingDependencies(String taskIds);
+
+    /**
      * 读取指定任务当前持有的直接依赖边。
      *
      * @param taskId 任务标识
@@ -216,6 +224,15 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 是否存在整行删除记录
      */
     boolean wasDeleted(long taskId);
+
+    /**
+     * 任务树之外的强制依赖关系与来源任务名称。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    record IncomingDependency(long taskId, long dependentId, String dependentName) {
+    }
 
     /**
      * 任务直接依赖关系的读取行。

@@ -86,6 +86,34 @@
       ]
     ]
   ],
+  "fromMcp": {
+    "blocked": [
+      422,
+      "SCHEDULING_CONFLICTS",
+      [
+        [
+          "DEPENDENCY_UNMET",
+          "前置",
+          false
+        ]
+      ]
+    ],
+    "unchanged": [
+      true,
+      [
+        "可排程任务"
+      ]
+    ],
+    "accepted": [
+      "APPLIED",
+      [
+        "后续"
+      ],
+      [
+        "后续"
+      ]
+    ]
+  },
   "shortBreak": [
     422,
     "SCHEDULING_CONFLICTS",
@@ -96,18 +124,20 @@
   ],
   "webSaved": [
     201,
+    []
+  ],
+  "webEdited": [
+    200,
+    422,
+    "SCHEDULING_CONFLICTS",
+    true,
     [
       [
         "DEPENDENCY_UNMET",
         "前置",
-        false
+        true
       ]
-    ]
-  ],
-  "webEdited": [
-    200,
-    200,
-    3,
+    ],
     [
       [
         "DEPENDENCY_UNMET",
@@ -117,10 +147,7 @@
     ],
     "排程冲突：依赖不满足（前置已取消）"
   ],
-  "completedPrerequisite": [
-    [],
-    200
-  ],
+  "completedPrerequisite": [],
   "relinked": [
     200,
     [

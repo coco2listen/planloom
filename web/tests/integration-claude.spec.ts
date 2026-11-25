@@ -97,7 +97,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
     await info.attach('Claude Code 安装详情 ' + viewport.width, {
       body: await client.screenshot({ animations: 'disabled', path: info.outputPath('claude-' + viewport.width + '.png') }), contentType: 'image/png',
     })
-    views.push({ viewport, overflow: await panel.evaluate(element => element.scrollWidth - element.clientWidth) })
+    views.push({ viewport, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) })
   }
   const sample = {
     first, reinstall, repeated,
