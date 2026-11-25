@@ -1,0 +1,13 @@
+{
+  "zeroTasks": 0,
+  "route": "阶段路线与里程碑",
+  "empty": "尚未规划阶段或里程碑",
+  "taskBars": [
+    {
+      "label": "任务完成",
+      "value": "0 / 2",
+      "percent": 0
+    }
+  ],
+  "properties": "目标属性"
+}

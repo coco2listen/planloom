@@ -87,7 +87,7 @@ test('目标详情预览暂停和取消，过期后重新核对并更新导航',
   dialog = page.getByRole('dialog', { name: '恢复目标「Java 后端」？' })
   await dialog.getByRole('button', { name: '确认恢复' }).click()
   await header.getByText('进行中', { exact: true }).waitFor()
-  const milestone = page.locator('details.goal-milestone').filter({ hasText: '完成订单服务' })
+  const milestone = page.getByRole('group', { name: '完成订单服务', exact: true })
   const milestoneMenu = milestone.getByRole('button', { name: '里程碑「完成订单服务」更多操作' })
   await milestoneMenu.click()
   await page.getByRole('menuitem', { name: '暂停里程碑' }).click()

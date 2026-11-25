@@ -14,7 +14,7 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   const detailUrl = service.url + '/goals/' + id
   const api = service.url + '/api/goals/' + id
   await page.goto(detailUrl)
-  await page.getByRole('button', { name: '查看全部属性' }).click()
+  await page.getByRole('button', { name: '目标属性', exact: true }).click()
   const goalEdit = page.getByRole('button', { name: '编辑目标属性' })
   await goalEdit.click()
   const goalDialog = page.getByRole('dialog', { name: '编辑目标属性' })
