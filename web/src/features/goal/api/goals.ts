@@ -51,9 +51,11 @@ export function useListGoals(search: GoalSearch, enabled = true) {
   });
 }
 
+export const goalDetailKey = (id: string) => ['goals', 'detail', id] as const;
+
 export function useGoalDetail(id: string) {
   return useQuery({
-    queryKey: ['goals', 'detail', id],
+    queryKey: goalDetailKey(id),
     queryFn: ({ signal }) => request<GoalDetail>('/api/goals/' + encodeURIComponent(id), { signal })
       .then(response => response.data.data),
   });
@@ -82,7 +84,7 @@ export type GoalEditTarget =
 
 export function useSaveGoalEdit(goalId: string) {
   const query = useQueryClient();
-  const detailKey = ['goals', 'detail', goalId];
+  const detailKey = goalDetailKey(goalId);
   const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
   async function save(target: GoalEditTarget, values: Record<string, unknown>, headers: HeadersInit) {
     const proposals = target.kind === 'milestone' ? query.getQueryData<GoalDetail>(detailKey)?.pendingChanges
@@ -111,6 +113,7 @@ export function useSaveGoalEdit(goalId: string) {
       return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId ? result : item) };
     });
     const refreshing = refresh();
+    if (typeof values.name === 'string') void query.invalidateQueries({ queryKey: ['tasks'] });
     if ('goal' in updated) return { name: updated.goal.name, impact: updated.impact };
     if (proposals.length === 0) return { name: updated.name };
 

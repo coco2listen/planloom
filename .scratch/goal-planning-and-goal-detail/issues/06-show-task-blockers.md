@@ -31,3 +31,9 @@ ReUI 方案沿用操作型记录详情的平铺分区和紧凑密度。每行保
 3. 加载、空状态、失败重试、未阻塞、单项阻塞和多项阻塞均验证通过。
 4. ReUI 审计清单和 C1–C4 无需修复。FigCraft D33–D35 与 Chromium 截图已核对，390 px 视口横向溢出为 0 px。Web 构建、类型检查和 Vitest 通过。仓库没有 Web lint 配置。后端 `mvn verify` 72 项通过，PMD 仍输出基线已有的工具告警。 [设计索引](../../../docs/design/frontend/README.md#goals)
 5. 无设计偏差。
+
+### 评审复验（2026-11-25）
+
+首轮阻塞用例采用 D34 画板上的任务名称与直接依赖方向，同时保留同阶段、同里程碑而无依赖、跨目标、多项直接前置和窄屏覆盖。目标任务区的 Chromium 截图与 FigCraft MCP 直接导出的 D34 PNG 做 `pixelmatch` 比对。在 98,880 个像素中，正常差异 1,182 px，向右偏移任务行 8 px 的差异为 2,699 px，容差定为 1,600 px。同一测试记录窄屏 `documentElement.scrollWidth - documentElement.clientWidth` 为 0 px。恢复失败的任务读取前，由另一渠道完成并行任务。旧包重试时任务行已更新、目标进度仍是 1 / 3，修复包同页重试后读到任务完成状态和 2 / 3 进度。
+
+[D34 正式导出](../../../docs/design/frontend/exports/goal-detail-D34-1440.png) · [像素容差快照](../../../web/tests/expected/goal-tasks-D34-pixels.json) · [重试快照](../../../web/tests/expected/goal-tasks-retry.json)

@@ -1,15 +1,17 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Badge, type BadgeProps } from '../../../components/reui/badge';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useListTasks } from '../../task/api/tasks';
 import { taskStatuses, type TaskListItem, type TaskStatus } from '../../task/types/task';
+import { goalDetailKey } from '../api/goals';
 
 const statusVariants: Record<TaskStatus, BadgeProps['variant']> = {
   TODO: 'info-light',
   PAUSED: 'warning-light',
   COMPLETED: 'success-light',
-  CANCELLED: 'secondary',
+  CANCELLED: 'destructive-light',
 };
 
 const rowLayout = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-b border-border py-2';
@@ -17,6 +19,11 @@ const rowLayout = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2
 export function GoalTasks({ goalId }: { goalId: string }) {
   const search = { goalIds: goalId, status: 'all', includeArchived: true } as const;
   const tasks = useListTasks({ ...search, includeUnmetPredecessors: true });
+  const query = useQueryClient();
+  const retry = () => {
+    void tasks.refetch();
+    void query.invalidateQueries({ queryKey: goalDetailKey(goalId) });
+  };
   const items = tasks.data?.items ?? [];
   const distinctTasks = new Map(items.map(item => [item.taskId, item]));
 
@@ -29,7 +36,7 @@ export function GoalTasks({ goalId }: { goalId: string }) {
           <p className="text-muted-foreground">{tasks.error.message}</p>
         </div>
         <Button variant="outline" size="sm" type="button" disabled={tasks.isFetching}
-          onClick={() => void tasks.refetch()}>重新读取</Button>
+          onClick={retry}>重新读取</Button>
       </div> : distinctTasks.size === 0 ? <div className="grid justify-items-start gap-2 py-3 text-sm">
         <p className="text-muted-foreground" role="status">暂无关联任务</p>
         <Button variant="outline" size="sm" asChild>
@@ -43,22 +50,24 @@ export function GoalTasks({ goalId }: { goalId: string }) {
 
 function GoalTaskRow({ task, goalId }: { task: TaskListItem; goalId: string }) {
   const attribution = task.attributions.find(item => item.goal.id === goalId);
-  const path = [
-    attribution?.phase && `阶段：${attribution.phase.name}`,
-    attribution?.milestone && `里程碑：${attribution.milestone.name}`,
-  ].filter(Boolean).join(' · ');
+  const phase = attribution?.phase;
+  const milestone = attribution?.milestone;
   const blockerNames = task.unmetPredecessors?.map(item => item.name).join('、');
 
   return <li className={rowLayout}>
     <div className="grid min-w-0 gap-1 wrap-anywhere">
       <Link className="w-fit text-sm font-medium text-[var(--color-ui-accent-strong)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
-      {path && <p className="text-xs text-muted-foreground">{path}</p>}
+      {(phase || milestone) && <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
+        {phase && <span>阶段：{phase.name}</span>}
+        {phase && milestone && <span aria-hidden className="bg-muted-foreground/40 size-1 shrink-0 rounded-full" />}
+        {milestone && <span>里程碑：{milestone.name}</span>}
+      </p>}
       {blockerNames && <p className="text-xs text-muted-foreground">被 {blockerNames} 阻塞</p>}
     </div>
     <div className="flex items-center gap-1">
       <Badge variant={statusVariants[task.status]}>{taskStatuses[task.status]}</Badge>
-      {task.archived && <Badge variant="secondary">已归档</Badge>}
+      {task.archived && <span className="text-xs text-muted-foreground">已归档</span>}
     </div>
   </li>;
 }

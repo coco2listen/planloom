@@ -34,3 +34,9 @@ MCP 的本地套件 6 个文件共 18 项通过。对话轨迹、HTTP 读回投�
 node local/evals/service-response.ts write-disconnect known-failures
 node local/evals/goal-workflow.ts write-recovery-reuse write-recovery-retry-rejected write-recovery-unverified
 ```
+
+### 评审复验（2026-11-25）
+
+打包服务的 HTTP 回归通过原创建回执取得整组任务 ID，随后永久删除目标并用完全相同的创建请求和幂等键重放。重放返回 `410 RESOURCE_DELETED`，通过原任务 ID 仍能读到同一任务，目标归属已解除，同名搜索仅返回一项。Goal Planning 据此将该结果按原操作继续核实，并明确该错误、空目标读回和原保存授权不能作为重建或再提交的依据。
+
+[HTTP 观察快照](../../../web/tests/expected/permanent-goal-task.json) · [整组创建与读回](../../../skills/goal-planning/references/planloom.md#整组创建与读回)

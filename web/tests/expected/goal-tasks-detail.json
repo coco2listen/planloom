@@ -4,11 +4,11 @@
     "确认版本号 | 阶段：发布准备 | 已完成 | 已归档",
     "修订使用手册 | 里程碑：手册可用 | 待办",
     "整理发布清单 | 阶段：发布准备 | 待办",
-    "签名发布制品 | 阶段：发布准备 · 里程碑：制品已签名 | 待办",
-    "验证签名 | 阶段：发布准备 · 里程碑：制品已签名 | 待办"
+    "签名发布制品 | 阶段：发布准备 | 里程碑：制品已签名 | 待办",
+    "验证签名 | 阶段：发布准备 | 里程碑：制品已签名 | 待办"
   ],
   "firstProgress": "1 / 5",
-  "openedTask": true,
+  "openedTask": "shared",
   "plainRows": [
     "签名发布制品 | 待办",
     "验证签名 | 待办",
@@ -33,5 +33,30 @@
     "total": 3
   },
   "horizontalOverflow": 0,
-  "sameTaskIds": true
+  "taskIds": {
+    "goalTasks": [
+      "archived",
+      "cancelled",
+      "child",
+      "guide",
+      "phase-only",
+      "shared"
+    ],
+    "tasksPage": [
+      "archived",
+      "cancelled",
+      "child",
+      "guide",
+      "phase-only",
+      "shared"
+    ],
+    "api": [
+      "archived",
+      "cancelled",
+      "child",
+      "guide",
+      "phase-only",
+      "shared"
+    ]
+  }
 }
