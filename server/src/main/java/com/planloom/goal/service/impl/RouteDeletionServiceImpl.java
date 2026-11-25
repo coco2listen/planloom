@@ -233,7 +233,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
 
     private Target phase(long id) {
         Phase phase = phaseRows.selectById(id);
-        if (phase == null) {
+        if (phase == null || goals.selectActiveById(phase.goalId()) == null) {
             throw audit.deleted("PHASE", id)
                 ? new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该阶段已永久删除")
                 : new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到阶段");

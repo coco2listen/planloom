@@ -27,7 +27,7 @@ export type DeletionPreview = {
   conditionCount?: number;
   phases?: Reference[];
   milestones?: Reference[];
-  tasksBecomingIndependent?: Reference[];
+  exclusiveTasksToDelete?: Reference[];
   tasksKeepingOtherGoals?: Reference[];
   sharedTaskAttributions?: { task: Reference; remainingGoals: Reference[] }[];
   rulesToDisable?: Reference[];

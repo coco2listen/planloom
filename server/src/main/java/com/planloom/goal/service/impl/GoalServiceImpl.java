@@ -118,7 +118,7 @@ public class GoalServiceImpl implements GoalService {
         Goal goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
             Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
-            time);
+            time, null);
         mapper.insertGoal(goal);
         long operation = audit.operation(CREATE, true, now);
         recordGoalFields(operation, goal);
@@ -243,7 +243,7 @@ public class GoalServiceImpl implements GoalService {
     }
 
     private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today) {
-        Goal goal = mapper.selectById(id);
+        Goal goal = mapper.selectActiveById(id);
         if (goal == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
         }

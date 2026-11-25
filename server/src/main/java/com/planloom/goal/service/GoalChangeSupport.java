@@ -60,7 +60,7 @@ public class GoalChangeSupport {
      * @return 存在且可读取的目标
      */
     public Goal existingGoal(long id) {
-        Goal goal = mapper.selectById(id);
+        Goal goal = mapper.selectActiveById(id);
         if (goal == null) {
             throw missing("GOAL", id);
         }
@@ -73,7 +73,7 @@ public class GoalChangeSupport {
      */
     public Milestone existingMilestone(long id) {
         Milestone milestone = milestoneRows.selectById(id);
-        if (milestone == null) {
+        if (milestone == null || mapper.selectActiveById(milestone.goalId()) == null) {
             throw missing("MILESTONE", id);
         }
         return milestone;

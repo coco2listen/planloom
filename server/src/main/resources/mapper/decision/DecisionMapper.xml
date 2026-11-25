@@ -31,13 +31,14 @@
 
   <select id="linkNames" resultType="com.planloom.decision.mapper.DecisionMapper$LinkName">
     <choose>
-      <when test="type.name() == 'GOAL'">SELECT id, name FROM goal</when>
-      <when test="type.name() == 'PHASE'">SELECT id, name FROM phase</when>
-      <when test="type.name() == 'MILESTONE'">SELECT id, name FROM milestone</when>
-      <when test="type.name() == 'TASK'">SELECT id, name FROM task</when>
-      <when test="type.name() == 'RULE'">SELECT id, body AS name FROM rule</when>
+      <when test="type.name() == 'GOAL'">SELECT id, name FROM goal WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))</when>
+      <when test="type.name() == 'PHASE'">SELECT target.id, target.name FROM phase target JOIN goal g ON g.id = target.goal_id
+        WHERE g.deleted_at IS NULL AND target.id IN (SELECT value FROM json_each(#{ids}))</when>
+      <when test="type.name() == 'MILESTONE'">SELECT target.id, target.name FROM milestone target JOIN goal g ON g.id = target.goal_id
+        WHERE g.deleted_at IS NULL AND target.id IN (SELECT value FROM json_each(#{ids}))</when>
+      <when test="type.name() == 'TASK'">SELECT id, name FROM task WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))</when>
+      <when test="type.name() == 'RULE'">SELECT id, body AS name FROM rule WHERE id IN (SELECT value FROM json_each(#{ids}))</when>
     </choose>
-    WHERE id IN (SELECT value FROM json_each(#{ids}))
   </select>
 
   <!-- 以完整的新出边集合为起点。遍历到自身即确定成环，此时无需读取被替换的旧出边。 -->

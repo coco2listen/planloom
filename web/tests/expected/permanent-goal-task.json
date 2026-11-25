@@ -2,8 +2,7 @@
   "goal": [
     true,
     [
-      "随目标保存的任务",
-      "删除任务观察"
+      "随目标保存的任务"
     ],
     [
       "共享任务"
@@ -48,10 +47,10 @@
       ]
     ],
     "after": [
-      "随目标保存的任务",
-      []
+      404,
+      "NOT_FOUND"
     ],
-    "candidates": 1
+    "candidates": 0
   },
   "sharedTaskAttributions": [
     [
@@ -137,7 +136,7 @@
       },
       {
         "entity_type": "OUTCOME_CONDITION",
-        "owner_entity_type": null
+        "owner_entity_type": "GOAL"
       },
       {
         "entity_type": "PENDING_CHANGE",
@@ -150,6 +149,10 @@
       {
         "entity_type": "TASK",
         "owner_entity_type": null
+      },
+      {
+        "entity_type": "TASK",
+        "owner_entity_type": "GOAL"
       },
       {
         "entity_type": "TASK",
@@ -170,12 +173,29 @@
     ],
     "periods": [
       {
-        "count": 2
+        "goal": "删除目标观察",
+        "task": "随目标保存的任务",
+        "closed": 1
+      },
+      {
+        "goal": "删除目标观察",
+        "task": "共享任务",
+        "closed": 1
+      },
+      {
+        "goal": "保留目标",
+        "task": "共享任务",
+        "closed": 0
+      },
+      {
+        "goal": "新增保留目标",
+        "task": "共享任务",
+        "closed": 0
       }
     ],
     "deletedRevisions": [
       {
-        "count": 0
+        "count": 18
       }
     ],
     "decision": [

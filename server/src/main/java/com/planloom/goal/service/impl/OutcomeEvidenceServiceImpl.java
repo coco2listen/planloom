@@ -165,7 +165,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
 
     private ConditionRow requireCondition(long id) {
         ConditionRow condition = mapper.outcomeCondition(id);
-        if (condition != null) {
+        if (condition != null && !mapper.deleted(CONDITION, id)) {
             return condition;
         }
         if (mapper.deleted(CONDITION, id)) {
@@ -181,7 +181,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
 
     private long completedTask(String value) {
         long id = GoalChangeSupport.id(value);
-        Task task = tasks.selectById(id);
+        Task task = tasks.selectActiveById(id);
         if (task != null && task.status() == TaskStatus.COMPLETED) {
             return id;
         }
