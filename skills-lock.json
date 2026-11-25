@@ -103,6 +103,14 @@
       "skillPath": "skills/engineering/prototype/SKILL.md",
       "computedHash": "1e3ba2202a5b77b8aa50bc4447432331d6e42590e53ec0935689662cfed199ca"
     },
+    "refactoring-ui": {
+      "source": "edisonmbli/refactoring-ui-skill",
+      "ref": "main",
+      "commit": "6a699669ce391c7901ca74a9935bc3641eceb496",
+      "sourceType": "github",
+      "skillPath": "skills/refactoring-ui/SKILL.md",
+      "computedHash": "7e953c00c7ff6e5e24671948e27818e9908b564b03a6ad74488a755d38efc256"
+    },
     "research": {
       "source": "mattpocock/skills",
       "sourceType": "github",
