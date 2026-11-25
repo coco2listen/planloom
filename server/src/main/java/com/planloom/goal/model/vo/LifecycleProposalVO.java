@@ -61,7 +61,10 @@ public record LifecycleProposalVO(@JsonSetter(nulls = Nulls.SET) GoalStatusImpac
         return new GoalStatusImpactVO(preview.previewBasis(), mapper.apply(preview.goal()), preview.fromStatus(),
             preview.toStatus(), refs(preview.activePhases(), mapper), refs(preview.openMilestones(), mapper),
             refs(preview.tasksLosingSchedulability(), mapper), refs(preview.tasksRegainingSchedulability(), mapper),
-            preview.sharedTasksStillSchedulableCount(), refs(preview.pendingChangesToInvalidate(), mapper));
+            preview.sharedTasksStillSchedulableCount(), refs(preview.pendingChangesToInvalidate(), mapper),
+            refs(preview.sharedTasksStillSchedulable(), mapper),
+            invalidations(preview.pendingChangeInvalidations(), mapper),
+            refs(preview.readOnlyObjects(), mapper));
     }
 
     private static MilestoneStatusImpactVO milestone(MilestoneStatusImpactVO preview,
@@ -73,10 +76,17 @@ public record LifecycleProposalVO(@JsonSetter(nulls = Nulls.SET) GoalStatusImpac
             preview.fromStatus(),
             preview.toStatus(), refs(preview.tasksLosingSchedulability(), mapper),
             refs(preview.tasksRegainingSchedulability(), mapper), refs(preview.exitConditionsReferencing(), mapper),
-            refs(preview.pendingChangesToInvalidate(), mapper));
+            refs(preview.pendingChangesToInvalidate(), mapper), refs(preview.sharedTasksStillSchedulable(), mapper),
+            invalidations(preview.pendingChangeInvalidations(), mapper));
+    }
+
+    private static List<PendingChangeInvalidationVO> invalidations(List<PendingChangeInvalidationVO> items,
+        UnaryOperator<PreviewRefVO> mapper) {
+        return items == null ? null : items.stream().map(row -> new PendingChangeInvalidationVO(row.pendingChangeId(),
+            row.changeType(), mapper.apply(row.target()))).toList();
     }
 
     private static List<PreviewRefVO> refs(List<PreviewRefVO> refs, UnaryOperator<PreviewRefVO> mapper) {
-        return refs.stream().map(mapper).toList();
+        return refs == null ? null : refs.stream().map(mapper).toList();
     }
 }

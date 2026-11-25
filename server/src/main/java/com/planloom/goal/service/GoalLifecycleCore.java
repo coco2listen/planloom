@@ -14,6 +14,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.vo.GoalStatusImpactVO;
 import com.planloom.goal.model.vo.MilestoneStatusImpactVO;
+import com.planloom.goal.model.vo.PendingChangeInvalidationVO;
 import com.planloom.goal.service.GoalLifecyclePreviewService.GoalFacts;
 import com.planloom.goal.service.GoalLifecyclePreviewService.VersionedTarget;
 import com.planloom.pendingchange.model.entity.PendingChange;
@@ -26,6 +27,7 @@ import com.planloom.task.service.TaskQueryService.AttributionPath;
 import com.planloom.task.service.TaskQueryService.LifecycleTaskFacts;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -68,21 +70,24 @@ public class GoalLifecycleCore {
     public Plan<GoalStatusImpactVO> goal(Goal goal, Action action, Instant now, Long excluded) {
         Goal.Status to = action.goalStatus(goal.status());
         GoalFacts current = previews.goalFacts(goal.id());
-        List<Milestone> milestones = current.openMilestones();
+        List<Phase> activePhases = current.activePhases();
+        List<Milestone> openMilestones = current.openMilestones();
         List<PendingChange> pending =
             action == Action.CANCEL ? invalidation.affected(goal.id(), null, excluded) : List.of();
         Impact impact = impact(current.todoTasks(), path -> path.goalId() == goal.id(),
             path -> path.eligible(path.goalId() == goal.id() ? to : path.goalStatus(), path.milestoneStatus()));
         VersionedTarget target = new VersionedTarget(RefTargetType.GOAL, goal.id(), goal.version());
-        String basis = previews.basis(action.operation(true), target, new GoalBasis(goal.status(), to,
-            current.activePhases().stream().map(Phase::id).sorted().toList(),
-            milestones.stream().map(item -> new OpenMilestoneFact(item.id(), item.status())).toList(),
-            taskFacts(current.todoTasks()), pendingIds(pending)));
+        GoalBasis goalBasis = new GoalBasis(goal.status(), to, activePhases.stream().map(Phase::id).sorted().toList(),
+            openMilestones.stream().map(item -> new OpenMilestoneFact(item.id(), item.status())).toList(),
+            taskFacts(current.todoTasks()), pendingIds(pending));
+        List<PreviewRefVO> readOnly = action == Action.CANCEL ? readOnlyObjects(current) : null;
+        Record facts = readOnly == null ? goalBasis : new GoalCancellationBasis(goalBasis, identities(readOnly));
+        String basis = previews.basis(action.operation(true), target, facts);
+        List<PendingChangeInvalidationVO> invalidations = pendingInvalidations(goal, current.milestones(), pending);
         GoalStatusImpactVO view = new GoalStatusImpactVO(basis, ref(RefTargetType.GOAL, goal.id(), goal.name()),
-            goal.status(), to,
-            current.activePhases().stream().map(phase -> ref(RefTargetType.PHASE, phase.id(), phase.name())).toList(),
-            milestones.stream().map(item -> ref(RefTargetType.MILESTONE, item.id(), item.name())).toList(),
-            impact.losing(), impact.regaining(), impact.shared(), pendingRefs(goal, pending));
+            goal.status(), to, phaseRefs(activePhases), milestoneRefs(openMilestones),
+            impact.losing(), impact.regaining(), impact.shared().size(), pendingRefs(invalidations),
+            impact.shared(), invalidations, readOnly);
         return new Plan<>(view, target, operation -> {
             setGoalStatus(goal, to, operation, now);
             invalidation.invalidate(pending, "目标已取消", operation, now);
@@ -112,11 +117,12 @@ public class GoalLifecycleCore {
         VersionedTarget target = new VersionedTarget(RefTargetType.MILESTONE, milestone.id(), milestone.version());
         String basis = previews.basis(action.operation(false), target, new MilestoneBasis(milestone.status(), to,
             conditions.stream().map(ConditionRow::id).sorted().toList(), taskFacts(related), pendingIds(pending)));
+        List<PendingChangeInvalidationVO> invalidations = pendingInvalidations(goal, List.of(milestone), pending);
         MilestoneStatusImpactVO view = new MilestoneStatusImpactVO(basis,
             ref(RefTargetType.MILESTONE, milestone.id(), milestone.name()), milestone.status(), to,
             impact.losing(), impact.regaining(), conditions.stream().map(row -> ref(RefTargetType.OUTCOME_CONDITION,
                 row.id(), row.content() == null ? phaseRows.selectById(row.phaseId()).name() : row.content())).toList(),
-            pendingRefs(goal, pending));
+            pendingRefs(invalidations), impact.shared(), invalidations);
         return new Plan<>(view, target, operation -> {
             setMilestoneStatus(milestone, to, operation, now);
             invalidation.invalidate(pending, "里程碑已取消", operation, now);
@@ -171,17 +177,50 @@ public class GoalLifecycleCore {
                 List.of())));
     }
 
-    private List<PreviewRefVO> pendingRefs(Goal goal, List<PendingChange> pending) {
+    private List<PreviewRefVO> readOnlyObjects(GoalFacts facts) {
+        List<PreviewRefVO> objects = new ArrayList<>();
+        objects.addAll(phaseRefs(facts.phases()));
+        objects.addAll(milestoneRefs(facts.milestones()));
+        List<Long> phaseIds = facts.phases().stream().map(Phase::id).toList();
+        List<Long> milestoneIds = facts.milestones().stream().map(Milestone::id).toList();
+        if (!phaseIds.isEmpty() || !milestoneIds.isEmpty()) {
+            mapper.conditions(phaseIds, milestoneIds).stream().filter(row -> row.evidenceId() != null)
+                .map(row -> ref(RefTargetType.OUTCOME_EVIDENCE, row.evidenceId(), row.content())).forEach(objects::add);
+        }
+        return objects;
+    }
+
+    private static List<ReferenceIdentity> identities(List<PreviewRefVO> refs) {
+        return refs.stream().map(ref -> new ReferenceIdentity(ref.type(), ref.id()))
+            .sorted(Comparator.comparing(ReferenceIdentity::type).thenComparing(ReferenceIdentity::id)).toList();
+    }
+
+    private static List<PreviewRefVO> phaseRefs(List<Phase> phases) {
+        return phases.stream().map(phase -> ref(RefTargetType.PHASE, phase.id(), phase.name())).toList();
+    }
+
+    private static List<PreviewRefVO> milestoneRefs(List<Milestone> milestones) {
+        return milestones.stream().map(item -> ref(RefTargetType.MILESTONE, item.id(), item.name())).toList();
+    }
+
+    private static List<PendingChangeInvalidationVO> pendingInvalidations(Goal goal, List<Milestone> milestones,
+        List<PendingChange> pending) {
         if (pending.isEmpty()) {
             return List.of();
         }
-        var milestones = mapper.milestones(goal.id()).stream()
-            .collect(Collectors.toMap(Milestone::id, item -> ref(RefTargetType.MILESTONE, item.id(), item.name())));
-        return pending.stream().map(row -> row.targetType() == PendingChangeTargetType.GOAL
-            ? ref(RefTargetType.GOAL, goal.id(), goal.name())
-            : milestones.getOrDefault(row.targetId(), new PreviewRefVO(RefTargetType.MILESTONE,
-                row.targetId().toString(), null, true)))
-            .toList();
+        var milestoneRefs =
+            milestoneRefs(milestones).stream().collect(Collectors.toMap(PreviewRefVO::id, item -> item));
+        return pending.stream().map(row -> {
+            PreviewRefVO target = row.targetType() == PendingChangeTargetType.GOAL
+                ? ref(RefTargetType.GOAL, row.targetId(), goal.name())
+                : milestoneRefs.getOrDefault(row.targetId().toString(),
+                    new PreviewRefVO(RefTargetType.MILESTONE, row.targetId().toString(), null, true));
+            return new PendingChangeInvalidationVO(Long.toString(row.id()), row.changeType(), target);
+        }).toList();
+    }
+
+    private static List<PreviewRefVO> pendingRefs(List<PendingChangeInvalidationVO> invalidations) {
+        return invalidations.stream().map(PendingChangeInvalidationVO::target).toList();
     }
 
     private static List<Long> pendingIds(List<PendingChange> pending) {
@@ -197,7 +236,7 @@ public class GoalLifecycleCore {
         Predicate<AttributionPath> afterwards) {
         List<PreviewRefVO> losing = new ArrayList<>();
         List<PreviewRefVO> regaining = new ArrayList<>();
-        long shared = 0;
+        List<PreviewRefVO> shared = new ArrayList<>();
         for (LifecycleTaskFacts task : tasks) {
             if (task.blockedAncestor()) {
                 continue;
@@ -209,9 +248,9 @@ public class GoalLifecycleCore {
             } else if (!before && after) {
                 regaining.add(task.task());
             }
-            boolean anotherGoal = task.paths().stream().anyMatch(path -> !affected.test(path) && path.active());
-            if (anotherGoal) {
-                shared++;
+            boolean anotherPath = task.paths().stream().anyMatch(path -> !affected.test(path) && path.active());
+            if (anotherPath) {
+                shared.add(task.task());
             }
         }
         return new Impact(losing, regaining, shared);
@@ -295,11 +334,17 @@ public class GoalLifecycleCore {
         }
     }
 
-    private record Impact(List<PreviewRefVO> losing, List<PreviewRefVO> regaining, long shared) {
+    private record Impact(List<PreviewRefVO> losing, List<PreviewRefVO> regaining, List<PreviewRefVO> shared) {
     }
 
     private record GoalBasis(Goal.Status from, Goal.Status to, List<Long> activePhases,
         List<OpenMilestoneFact> openMilestones, List<TaskFact> tasks, List<Long> pending) {
+    }
+
+    private record GoalCancellationBasis(GoalBasis goal, List<ReferenceIdentity> readOnlyObjects) {
+    }
+
+    private record ReferenceIdentity(RefTargetType type, String id) {
     }
 
     private record MilestoneBasis(Milestone.Status from, Milestone.Status to, List<Long> conditions,

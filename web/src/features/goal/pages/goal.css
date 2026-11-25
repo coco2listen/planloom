@@ -480,3 +480,16 @@ body:has(.goal-deletion-dialog) .app-dialog-overlay:has(+ .goal-phase-dialog) { 
 .goal-detail-empty-route .entity-history-card { padding-bottom: 7px; }
 .goal-detail-empty-route .entity-history-line { gap: 2px; padding: 6px 0 6px 22px; }
 .goal-detail-empty-route .entity-history-meta { font-size: var(--text-sm); }
+
+.app-dialog.ui-dialog.goal-impact-dialog, .ui-alert.goal-impact-dialog[data-slot="alert-dialog-content"] {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100% - var(--spacing-ui-8)));
+  gap: var(--spacing-ui-4);
+}
+
+.app-dialog.ui-dialog.goal-impact-dialog[data-stale], .ui-alert.goal-impact-dialog[data-slot="alert-dialog-content"][data-stale] {
+  width: min(490px, calc(100% - var(--spacing-ui-8)));
+}
+
+.goal-impact-dialog .goal-lifecycle-dialog-heading { overflow-wrap: anywhere; }

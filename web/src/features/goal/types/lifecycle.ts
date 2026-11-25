@@ -2,6 +2,12 @@ import type { GoalStatus, Reference, milestoneStatuses } from './goal';
 
 export const lifecycleActions = { PAUSE: '暂停', RESUME: '恢复', CANCEL: '取消' } as const;
 
+export const goalPendingChangeLabels = {
+  MILESTONE_POSTPONE: '里程碑延期', ROUTE_CHANGE: '重大路线变更', PHASE_SWITCH: '阶段切换',
+  GOAL_PAUSE: '暂停目标', GOAL_RESUME: '恢复目标', GOAL_CANCEL: '取消目标',
+  MILESTONE_PAUSE: '暂停里程碑', MILESTONE_RESUME: '恢复里程碑', MILESTONE_CANCEL: '取消里程碑',
+} as const;
+
 export type LifecycleAction = keyof typeof lifecycleActions;
 export type ArchiveAction = 'ARCHIVE' | 'UNARCHIVE';
 export type CompletionAction = 'COMPLETE' | 'UNDO_COMPLETION';
@@ -20,11 +26,19 @@ export interface LifecycleTarget {
   version: number;
 }
 
+interface PendingChangeInvalidation {
+  pendingChangeId: string;
+  changeType: keyof typeof goalPendingChangeLabels;
+  target: Reference & { type: 'GOAL' | 'MILESTONE'; deleted: boolean };
+}
+
 interface StatusImpact {
   previewBasis: string;
   tasksLosingSchedulability: Reference[];
   tasksRegainingSchedulability: Reference[];
   pendingChangesToInvalidate: Reference[];
+  pendingChangeInvalidations?: PendingChangeInvalidation[];
+  sharedTasksStillSchedulable?: Reference[];
 }
 
 export interface GoalStatusImpact extends StatusImpact {
@@ -34,6 +48,7 @@ export interface GoalStatusImpact extends StatusImpact {
   activePhases: Reference[];
   openMilestones: Reference[];
   sharedTasksStillSchedulableCount: number;
+  readOnlyObjects?: (Reference & { type: 'PHASE' | 'MILESTONE' | 'OUTCOME_EVIDENCE'; deleted: boolean })[];
 }
 
 export interface MilestoneStatusImpact extends StatusImpact {

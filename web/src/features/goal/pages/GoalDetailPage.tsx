@@ -34,8 +34,12 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const navigate = useNavigate();
   const [goalDeleted, setGoalDeleted] = useState<string>();
   const { toast, showToast, dismissToast } = useDesignToast(() => {
-    void navigate({ to: '/goals', search: returnSearch, replace: true });
+    if (goalDeleted === goalId) void navigate({ to: '/goals', search: returnSearch, replace: true });
   });
+
+  function onLifecycleApplied(message: string) {
+    showToast({ kind: 'success', message });
+  }
 
   function onGoalDeleted(name: string) {
     setGoalDeleted(goalId);
@@ -73,7 +77,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
   const primaryActions = goal.allowedActions.filter(action => action === 'RESUME' || action === 'UNARCHIVE');
   const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'UNARCHIVE');
-  const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions });
+  const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions, onApplied: onLifecycleApplied });
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
       <RouteDeletionDialog goalId={goalId} target={goalTarget} menu={menu}
@@ -95,7 +99,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
           {goal.archivedAt && <StatusBadge className="goal-badge" status="ARCHIVED" detail>已归档</StatusBadge>}
         </div>
         <div className="goal-lifecycle-controls">
-          <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} />
+          <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
           <GoalCompletionAction key={goalId} goal={goal} />
           <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         </div>
@@ -113,7 +117,8 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       <div className="goal-detail-main" role="region" aria-label="目标路线">
         {goal.status === 'COMPLETED' && <GoalCompletionBanner changedAt={goal.statusChangedAt} />}
         <GoalPendingChanges key={goalId} changes={pendingChanges} phases={phases} milestones={milestones} />
-        <Milestones goalId={goalId} phases={phases} milestones={milestones} pending={milestonesWithChanges} onDeleted={onRouteDeleted} />
+        <Milestones goalId={goalId} phases={phases} milestones={milestones} pending={milestonesWithChanges}
+          onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />
         <section className="goal-section panel">
           <h2>阶段路线</h2>
           {phases.length === 0
@@ -128,6 +133,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         <HistoryCard key={goalId} type="GOAL" id={goalId} entries={detail.data.recentHistory} />
       </StickySidebar>
     </div>
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </main>;
 }
 
@@ -222,8 +228,9 @@ function Attribute({ label, value }: { label: string; value: string | null }) {
   return <div><dt>{label}</dt><dd className={value ? undefined : 'muted'}>{value || '未填写'}</dd></div>;
 }
 
-function Milestones({ goalId, phases, milestones, pending, onDeleted }: {
+function Milestones({ goalId, phases, milestones, pending, onDeleted, onApplied }: {
   goalId: string; phases: Phase[]; milestones: Milestone[]; pending: Set<string>; onDeleted: RouteDeleted;
+  onApplied: (message: string) => void;
 }) {
   return <section className="goal-section panel goal-milestone-section">
     <div className="goal-milestone-title"><h2>里程碑</h2>
@@ -233,16 +240,17 @@ function Milestones({ goalId, phases, milestones, pending, onDeleted }: {
     {milestones.length === 0 && <p className="muted goal-empty-section">还没有里程碑</p>}
     {milestones.map((milestone, index) => <MilestoneDetails key={milestone.milestoneId}
       goalId={goalId} phases={phases} milestones={milestones} milestone={milestone}
-      pending={pending.has(milestone.milestoneId)} initiallyOpen={index === 0} onDeleted={onDeleted} />)}
+      pending={pending.has(milestone.milestoneId)} initiallyOpen={index === 0} onDeleted={onDeleted} onApplied={onApplied} />)}
   </section>;
 }
 
-function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, milestone, initiallyOpen }: {
+function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onApplied, milestone, initiallyOpen }: {
   goalId: string;
   phases: Phase[];
   milestones: Milestone[];
   pending: boolean;
   onDeleted: RouteDeleted;
+  onApplied: (message: string) => void;
   milestone: Milestone;
   initiallyOpen: boolean;
 }) {
@@ -252,7 +260,7 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, mile
     entries.push({ id: 'UPDATE_INFO', label: '编辑名称与说明', render: menu =>
       <GoalEditDialog goalId={goalId} target={target} data={milestone} title="编辑里程碑" triggerText="编辑名称与说明" menu={menu} /> });
   }
-  entries.push(...goalLifecycleMenuEntries({ goalId, target, allowed: milestone.allowedActions }));
+  entries.push(...goalLifecycleMenuEntries({ goalId, target, allowed: milestone.allowedActions, onApplied }));
   if (milestone.allowedActions.includes('UNDO_ACHIEVEMENT')) {
     entries.push({ id: 'UNDO_ACHIEVEMENT', label: '纠正达成', render: menu => <MilestoneEvidenceActions milestone={milestone} menu={menu} /> });
   }

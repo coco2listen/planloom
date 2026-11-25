@@ -143,6 +143,11 @@ export const updatedGoalResponse = z.looseObject({
 });
 
 const previewBasis = z.string().regex(/^pv1:[0-9a-f]{64}$/);
+const pendingChangeInvalidation = z.looseObject({
+  pendingChangeId: id,
+  changeType: pendingChangeResponse.shape.changeType,
+  target: ref.extend({ type: z.enum(["GOAL", "MILESTONE"]) }),
+});
 const goalImpact = z.looseObject({
   previewBasis,
   goal: ref,
@@ -153,7 +158,10 @@ const goalImpact = z.looseObject({
   tasksLosingSchedulability: z.array(ref),
   tasksRegainingSchedulability: z.array(ref),
   sharedTasksStillSchedulableCount: count,
+  readOnlyObjects: z.array(ref.extend({ type: z.enum(["PHASE", "MILESTONE", "OUTCOME_EVIDENCE"]) })).optional(),
   pendingChangesToInvalidate: z.array(ref),
+  pendingChangeInvalidations: z.array(pendingChangeInvalidation).optional(),
+  sharedTasksStillSchedulable: z.array(ref).optional(),
 });
 const milestoneImpact = z.looseObject({
   previewBasis,
@@ -164,6 +172,8 @@ const milestoneImpact = z.looseObject({
   tasksRegainingSchedulability: z.array(ref),
   exitConditionsReferencing: z.array(ref),
   pendingChangesToInvalidate: z.array(ref),
+  pendingChangeInvalidations: z.array(pendingChangeInvalidation).optional(),
+  sharedTasksStillSchedulable: z.array(ref).optional(),
 });
 export const goalPauseResponse = pendingChangeResponse.extend({ changeType: z.literal("GOAL_PAUSE"), goalPause: goalImpact });
 export const goalResumeResponse = pendingChangeResponse.extend({ changeType: z.literal("GOAL_RESUME"), goalResume: goalImpact });
