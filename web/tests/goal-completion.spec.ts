@@ -129,6 +129,17 @@ test('完成、预览与撤销入口仅接收 Web 凭据', async ({ page, servic
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const formalPixelLimit = 7_000
 
+test('没有未结束的关联对象时只需核对完成标准', async ({ page, service }) => {
+  const { createGoal } = await goalTestSession(page, service)
+  const { goalId } = (await createGoal({ name: '值班交接', completionCriteria: '交接清单逐项复核' })).goal.goal
+  await page.goto(service.url + '/goals/' + goalId)
+  await page.getByRole('button', { name: '目标更多操作' }).click()
+  await page.getByRole('menuitem', { name: '确认目标完成' }).click()
+  const dialog = page.getByRole('dialog', { name: '确认完成「值班交接」？' })
+  await dialog.getByRole('button', { name: '确认完成' }).click({ trial: true })
+  await expect((await dialog.innerText()).replace(/\n+/g, '\n') + '\n').toMatchSnapshot('goal-completion-compact.txt')
+})
+
 test('目标详情展开完成预览、提示过期、重新确认并撤销', async ({ page, service }, info) => {
   const { goalPath, createTask, goalId } = await seedGoalDetailBoard(page, service)
 
