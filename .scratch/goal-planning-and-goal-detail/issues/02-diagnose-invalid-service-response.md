@@ -4,12 +4,12 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 尽可能取得失败工具、脱敏响应、实际 MCP 入口及服务版本，在隔离实例建立可重复的复现。
-- [ ] 根据证据区分通用响应校验失败、作息字段兼容性和写入响应不明。对已确认的根因修复后复跑原场景及相应回归。
-- [ ] MCP stdio 和服务端证据表明，失败读取不会被解释为对象不存在或已核实。涉及写入时按能确认的结果准确反馈。
-- [ ] 若原始证据不足，记录缺失项、影响及恢复条件。将原始事件的根因标为未验证，并分别记录可复现的同名错误及其回归结果。
+- [x] 尽可能取得失败工具、脱敏响应、实际 MCP 入口及服务版本，在隔离实例建立可重复的复现。
+- [x] 根据证据区分通用响应校验失败、作息字段兼容性和写入响应不明。对已确认的根因修复后复跑原场景及相应回归。
+- [x] MCP stdio 和服务端证据表明，失败读取不会被解释为对象不存在或已核实。涉及写入时按能确认的结果准确反馈。
+- [x] 若原始证据不足，记录缺失项、影响及恢复条件。将原始事件的根因标为未验证，并分别记录可复现的同名错误及其回归结果。
 
 原始需求 10。 [规格](../spec.md)
 
@@ -44,3 +44,7 @@ PLANLOOM_EVAL_LEGACY_MCP="$legacy_dir/local/dist/planloom-mcp.js" \
   node local/evals/service-response.ts health-reload known-failures
 node local/evals/goal-workflow.ts service-response service-down
 ```
+
+### 集成复验
+
+合入五阶段流程后，真实响应异常用例捕获到故障答复漏报进度。明确五阶段流程在读取失败时也报告进度与阶段状态后，`service-response` 和 `service-down` 均重新通过版本化快照与语义评分。本机复验投影和脱敏工具轨迹在 `/private/tmp/planloom-goal-planning-evidence.6KZ2oR/02/integration/goal-workflow-yzE16t/`。
