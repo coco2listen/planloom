@@ -134,5 +134,37 @@
   ],
   "milestoneHistory": "永久删除里程碑「已删除的里程碑」",
   "stayedOnDetail": true,
-  "deletedFocus": "Java 后端"
+  "deletedFocus": "Java 后端",
+  "goalBlockLayout": [
+    {
+      "viewport": 1440,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "viewport": 1366,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "viewport": 390,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  ],
+  "blockedSuggestions": [
+    [
+      "可先取消目标，再归档。"
+    ],
+    [
+      "可归档此目标。"
+    ],
+    []
+  ]
 }

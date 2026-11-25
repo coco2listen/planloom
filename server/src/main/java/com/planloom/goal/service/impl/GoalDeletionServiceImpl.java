@@ -247,7 +247,8 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         return shared.stream().map(task -> new SharedTaskAttributionVO(
             ref(RefTargetType.TASK, task.id(), task.name()),
             task.links().stream().map(TaskGoalLink::goalId).filter(id -> id != goalId)
-                .map(id -> ref(RefTargetType.GOAL, id, names.get(id))).toList())).toList();
+                .map(id -> ref(RefTargetType.GOAL, id, names.get(id))).toList()))
+            .toList();
     }
 
     private Goal require(long id, boolean writing) {

@@ -73,5 +73,13 @@
       "sameKey": true,
       "sameParameters": true
     }
-  ]
+  ],
+  "competingResult": {
+    "message": "该目标已永久删除",
+    "actions": [
+      "关闭"
+    ],
+    "stayedOnDetail": true,
+    "successAnnouncements": 0
+  }
 }

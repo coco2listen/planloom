@@ -21,10 +21,13 @@ type Props<Kind extends GoalDeletionKind> = {
   goalId: string;
   target: DeletionTarget & { kind: Kind };
   onDeleted: (target: { kind: Kind; name: string }) => void;
+  blockedSuggestion?: string;
   menu?: GoalMenuDialog;
 };
 
-export function GoalDeletionDialog<Kind extends GoalDeletionKind>({ goalId, target, onDeleted, menu }: Props<Kind>) {
+export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
+  goalId, target, onDeleted, blockedSuggestion, menu,
+}: Props<Kind>) {
   const api = useRouteDeletion(goalId);
   const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
@@ -134,7 +137,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({ goalId, targ
       <AlertDialogDescription className="sr-only">
         {blocked ? '核对阻断删除的业务记录与引用。' : '核对' + object + '及其关联数据。'}
       </AlertDialogDescription>
-      <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto text-sm [overflow-wrap:anywhere]">
+      <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto text-sm [overflow-wrap:anywhere]" aria-busy={preparing}>
         {outdated && <p role="alert">影响预览已过期。请刷新预览，核对后再次确认。</p>}
         {preparing && <div role="status" className="flex flex-col gap-2">
           <span className="sr-only">正在预览…</span>
@@ -149,7 +152,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({ goalId, targ
           : '当前已找不到对象。请按原请求重试以核实删除结果。'}</p>}
         {preview && !failed && !uncertain &&
           <DeletionImpact preview={preview.result} kind={target.kind} targetId={target.id} object={object} />}
-        {blocked && target.kind === 'goal' && <p className="text-muted-foreground">可先取消目标，再归档。</p>}
+        {blocked && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2">
         {preview?.result.deletable && !error && <p className="me-auto text-sm text-destructive">永久删除无法撤销</p>}

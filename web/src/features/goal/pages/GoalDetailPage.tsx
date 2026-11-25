@@ -133,8 +133,10 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     menuEntries.unshift(goalCompletionMenuEntry({ goal, onApplied: onLifecycleApplied }));
   }
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
+    const blockedSuggestion = goal.allowedActions.includes('CANCEL') ? '可先取消目标，再归档。'
+      : goal.allowedActions.includes('ARCHIVE') ? '可归档此目标。' : undefined;
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
-      <GoalDeletionDialog goalId={goalId} target={goalTarget} menu={menu}
+      <GoalDeletionDialog goalId={goalId} target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
         onDeleted={({ name }) => void onGoalDeleted(name)} /> });
   }
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;

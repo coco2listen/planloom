@@ -60,6 +60,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       const target = selectedStillExists ? document.getElementById('goal-' + selectedId) : heading.current;
       target?.focus({ preventScroll: true });
       window.scrollTo(0, selectedScroll ?? 0);
+      if (restoreId === deletedGoalId) setDeletedGoalId(undefined);
     });
     return () => cancelAnimationFrame(frame);
   }, [goals.data, goals.isPlaceholderData, selectedId, selectedScroll, deletedGoalId]);

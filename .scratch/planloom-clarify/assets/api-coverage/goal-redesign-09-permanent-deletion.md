@@ -1,6 +1,6 @@
 # Goals 复审 09 永久删除覆盖
 
-依据为 [复审规格](../../../goal-redesign/spec.md)、[工单 09](../../../goal-redesign/issues/09-permanent-deletion.md)、[Goals 画板索引](../../../../docs/design/frontend/README.md#goals)、[目标与任务模型 Q14、Q20](../../issues/05-goal-task-model.md#answer)、[数据库设计 §4.8](../../../../docs/design/database/schema.md#48-永久删除与操作记录)、[最终交互 G10、G21](../../issues/54-design-gap-fill.md#answer)、[API 草案 Q27](../../issues/15-api-draft.md#answer)和[目标与任务契约](../../issues/49-contract-goal-task.md#answer)。
+依据为 [复审规格](../../../goal-redesign/spec.md)、[工单 09](../../../goal-redesign/issues/09-permanent-deletion.md)、[Goals 画板索引](../../../../docs/design/frontend/README.md#goals)、[目标与任务模型 Q14、Q20](../../issues/05-goal-task-model.md#answer)、[数据库设计 §4.8](../../../../docs/design/database/schema.md#48-永久删除)、[最终交互 G10、G21](../../issues/54-design-gap-fill.md#answer)、[API 草案 Q27](../../issues/15-api-draft.md#answer)和[目标与任务契约](../../issues/49-contract-goal-task.md#answer)。
 
 | 画板与行为 | 契约覆盖 |
 | --- | --- |
@@ -12,3 +12,7 @@
 三个预览及执行继续只允许 Web 访问。变更为目标预览响应的加法扩展，无需数据库迁移。
 
 OpenAPI 差异于 2026-11-24 由主代理复审通过，先于各端实现。
+
+## 验证
+
+真实 SQLite HTTP 查看共享任务在删除目标后保留的两个目标名称。增加一项任务归属后，旧依据返回 `409 PREVIEW_OUTDATED`。重新预览并确认后，共享任务的剩余归属和独立任务按现有事务保留。渠道矩阵分别覆盖三个预览和执行接口的 Web、MCP 及来源防护。浏览器独立核对归属展示、成功回到原查询、下级对象删除后留在详情和结果待核实后的原请求重放。[HTTP 快照](../../../../web/tests/expected/permanent-goal-task.json) [浏览器快照](../../../../web/tests/expected/goal-deletion-recovery-browser.json)

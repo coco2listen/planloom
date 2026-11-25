@@ -40,7 +40,7 @@ async function openGoalDeletion(page: Page) {
 }
 
 test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史', async ({ page, service }, info) => {
-  const { createGoal, createTask, data, mcp } = await goalTestSession(page, service);
+  const { createGoal, createTask, data, mcp, preview } = await goalTestSession(page, service);
   const { goal, phases } = (await createGoal({
     name: 'Java 后端',
     phases: [
@@ -128,9 +128,31 @@ test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后�
   const milestoneHistory = await readHistory(/永久删除里程碑「已删除的里程碑」/);
   const stayedOnDetail = new URL(page.url()).pathname === path;
 
+  const goalBlocked = page.getByRole('alertdialog', { name: '不能永久删除目标「Java 后端」' });
+  let goalBlockLayout: Awaited<ReturnType<typeof capture>> | undefined;
+  async function readBlockedSuggestion(visual = false) {
+    await openGoalDeletion(page);
+    await goalBlocked.waitFor();
+    const suggestion = await goalBlocked.getByText(/^可(先取消目标，再归档|归档此目标)。$/).allTextContents();
+    if (visual) goalBlockLayout = await capture(page, goalBlocked, 'X6 目标删除受阻', info);
+    await goalBlocked.getByRole('button', { name: '关闭', exact: true }).click();
+    return suggestion;
+  }
+  const activeSuggestion = await readBlockedSuggestion(true);
+  const version = (await data('GET', path)).goal.version;
+  const completion = await preview(path, version);
+  await data('POST', path + '/complete', { baseVersion: version, previewBasis: completion.previewBasis });
+  await page.reload();
+  const completedSuggestion = await readBlockedSuggestion();
+  const completedVersion = (await data('GET', path)).goal.version;
+  await data('POST', path + '/archive', { baseVersion: completedVersion });
+  await page.reload();
+  const archivedSuggestion = await readBlockedSuggestion();
+
   expect(JSON.stringify({ blockerDetails, blockedActions, blockedLayout, phaseRestored,
     phaseLayout, phaseResult, phaseResultLayout, phaseHistory, beforeExpand, match, note, milestoneLayout, milestoneRestored,
-    milestoneResult, milestoneResultLayout, progress: [before, after], milestoneHistory, stayedOnDetail, deletedFocus },
+    milestoneResult, milestoneResultLayout, progress: [before, after], milestoneHistory, stayedOnDetail, deletedFocus,
+    goalBlockLayout, blockedSuggestions: [activeSuggestion, completedSuggestion, archivedSuggestion] },
     null, 2) + '\n').toMatchSnapshot('goal-deletion-browser.json');
 });
 
@@ -187,7 +209,24 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
     sameParameters: item.search === original[0]?.search,
   }));
 
+  const removedElsewhere = (await createGoal({ name: '另一窗口删除的目标' })).goal.goal;
+  const removedPath = '/goals/' + removedElsewhere.goalId;
+  await page.goto(service.url + removedPath);
+  const competingDialog = await openGoalDeletion(page);
+  const competingConfirm = competingDialog.getByRole('button', { name: '永久删除', exact: true });
+  await competingConfirm.waitFor();
+  const basis = await data('POST', removedPath + '/deletion-preview');
+  await data('DELETE', removedPath + '?' + new URLSearchParams({ baseVersion: '0', previewBasis: basis.previewBasis }));
+  await competingConfirm.click();
+  const competingFailure = page.getByRole('alertdialog', { name: '删除未完成' });
+  const competingResult = {
+    message: await competingFailure.getByRole('alert').textContent(),
+    actions: await competingFailure.getByRole('button').allTextContents(),
+    stayedOnDetail: new URL(page.url()).pathname === removedPath,
+    successAnnouncements: await page.getByRole('status').filter({ hasText: '已永久删除' }).count(),
+  };
+
   expect(JSON.stringify({ staleActions, staleLayout, newImpact, error, retained, failedLayout,
-    uncertaintyActions, readBack, beforeReplay, feedback, destination, replay }, null, 2) + '\n')
+    uncertaintyActions, readBack, beforeReplay, feedback, destination, replay, competingResult }, null, 2) + '\n')
     .toMatchSnapshot('goal-deletion-recovery-browser.json');
 });
