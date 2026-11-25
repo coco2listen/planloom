@@ -10,5 +10,5 @@ export const Route = createFileRoute('/goals/$goalId')({
 
 function GoalDetail() {
   const { goalId } = Route.useParams();
-  return <GoalDetailPage goalId={goalId} />;
+  return <GoalDetailPage key={goalId} goalId={goalId} />;
 }

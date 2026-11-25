@@ -15,6 +15,7 @@ import { EntityHistory } from '../../audit/components/EntityHistory';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
+import { GoalArchiveAction } from '../components/GoalArchiveAction';
 import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMenu';
 import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalPhasePanel } from '../components/GoalPhasePanel';
@@ -24,7 +25,7 @@ import { GoalPendingChanges } from '../components/GoalPendingChanges';
 import { GoalProgress } from '../components/GoalProgress';
 import { EvidenceConditions, MilestoneEvidenceActions } from '../components/OutcomeEvidence';
 import {
-  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type Milestone, type Phase,
+  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalHeader, type Milestone, type Phase,
 } from '../types/goal';
 import { dateLabel, deadlineHint } from './goal-display';
 import { readGoalListView } from './goal-list-state';
@@ -38,6 +39,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [goalDeleted, setGoalDeleted] = useState<string>();
+  const [archivePending, setArchivePending] = useState<GoalHeader>();
   const { toast, showToast, dismissToast } = useDesignToast(() => {
     if (goalDeleted === goalId) void navigate({ to: '/goals', search: returnSearch, replace: true });
   });
@@ -98,12 +100,14 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       </section> : detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <GoalDetailLoading />}
     </main>;
   }
-  const { goal, phases, milestones, pendingChanges } = detail.data;
+  const { goal: currentGoal, phases, milestones, pendingChanges } = detail.data;
+  const archiveWritePending = archivePending?.goalId === goalId;
+  const goal = archiveWritePending ? archivePending : currentGoal;
   const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.status === 'PENDING' && item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
   const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
-  const primaryActions = goal.allowedActions.filter(action => action === 'RESUME' || action === 'UNARCHIVE');
-  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'UNARCHIVE');
+  const primaryActions = goal.allowedActions.filter(action => action === 'RESUME');
+  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME');
   const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions, onApplied: onLifecycleApplied });
   if (goal.allowedActions.includes('COMPLETE')) {
     menuEntries.unshift(goalCompletionMenuEntry({ goal, onApplied: onLifecycleApplied }));
@@ -131,7 +135,9 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         </div>
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
-          <GoalCompletionAction key={goalId} goal={goal} onApplied={message => {
+          <GoalArchiveAction key={goalId} goal={goal} onPending={setArchivePending}
+            showToast={showToast} dismissToast={dismissToast} />
+          <GoalCompletionAction key={goalId} goal={goal} disabled={archiveWritePending} onApplied={message => {
             onLifecycleApplied(message);
             window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
           }} />
