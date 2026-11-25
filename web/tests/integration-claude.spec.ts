@@ -47,6 +47,9 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
     await writeFile(resolve(directory, 'skills/goal-planning/references/planloom.md'), reference + '\n')
   }
   const retired = 'goal-planning/references/retired.md'
+  const archived = 'archived-planloom'
+  await mkdir(resolve(oldRelease, 'skills', archived))
+  await writeFile(resolve(oldRelease, 'skills', archived, 'SKILL.md'), '旧版废弃 Skill')
   await writeFile(resolve(oldRelease, 'skills', retired), '旧版废弃参考')
   await writeFile(resolve(newRelease, 'skills/goal-planning/references/added.md'), '新版新增参考')
   await symlink('.program-old', active)
@@ -81,6 +84,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   }
   const first = await install('安装')
   const before = await readFile(registrationPath, 'utf8')
+  const skillsBefore = (await readdir(resolve(project, '.claude/skills'))).sort()
   const pending = resolve(service.home, 'pending')
   await symlink('.program-new', pending)
   await rename(pending, active)
@@ -107,6 +111,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
     registered: Object.keys(JSON.parse(after).mcpServers),
     stableRegistration: after === before,
     stableSkill: (await readlink(skill)) === resolve(service.home, 'skills/goal-planning'),
+    skills: { before: skillsBefore, after: (await readdir(resolve(project, '.claude/skills'))).sort() },
     newReference: await readFile(resolve(skill, 'references/added.md'), 'utf8'),
     retiredReference: await readFile(resolve(project, '.claude/skills', retired), 'utf8')
       .catch((error: NodeJS.ErrnoException) => error.code),

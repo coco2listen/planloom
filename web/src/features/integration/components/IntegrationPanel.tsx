@@ -343,7 +343,11 @@ function clientPresentation(client: IntegrationClientStatusVO, outcomes: Integra
     },
   } as const;
   if (states.every(state => state === 'INSTALLED')) return { kind: 'success', label: '已安装', action: '重新安装' } as const;
-  if (isPlanningIntegrationPartiallyInstalled(client)) return { kind: 'warning', label: partialIntegrationLabel, action: '安装' } as const;
+  if (isPlanningIntegrationPartiallyInstalled(client)) {
+    const updating = client.mcp.state === 'PARTIAL'
+      || (client.skills.state === 'PARTIAL' && client.skills.installedCount === client.skills.expectedCount);
+    return { kind: 'warning', label: partialIntegrationLabel, action: updating ? '重新安装' : '安装' } as const;
+  }
   return { kind: 'missing', label: '未安装', action: '安装' } as const;
 }
 

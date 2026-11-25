@@ -42,7 +42,7 @@
       ],
       [
         "SKILL",
-        "ALREADY_INSTALLED"
+        "INSTALLED"
       ]
     ],
     "release": "0.0.1-local.new",
@@ -90,6 +90,17 @@
   ],
   "stableRegistration": true,
   "stableSkill": true,
+  "skills": {
+    "before": [
+      "archived-planloom",
+      "goal-planning",
+      "plan-tomorrow"
+    ],
+    "after": [
+      "goal-planning",
+      "plan-tomorrow"
+    ]
+  },
   "newReference": "新版新增参考",
   "retiredReference": "ENOENT",
   "codex": [

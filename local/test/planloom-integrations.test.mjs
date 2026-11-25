@@ -439,3 +439,59 @@ test('Claude Code 修复先前写入的 MCP 入口，保留同名自定义注册
     }
   `);
 });
+
+test('Claude Code 保留项目内自有同名 Skill、第三方注册及已更换项目', (t) => {
+  const f = fixture(t);
+  fakeClaudeCli(f);
+  const earlier = join(f.root, 'earlier-project');
+  mkdirSync(earlier);
+  f.call('install', earlier, 'CLAUDE_CODE', 'MCP', 'CLAUDE_CODE', 'SKILL');
+  const earlierConfig = join(earlier, '.mcp.json');
+  const originalEarlierConfig = readFileSync(earlierConfig, 'utf-8');
+  const directory = join(f.project, '.claude/skills');
+  const existingSkill = join(directory, 'goal-planning');
+  mkdirSync(existingSkill, { recursive: true });
+  writeFileSync(join(existingSkill, 'SKILL.md'), 'third-party content');
+  const config = join(f.project, '.mcp.json');
+  const original = '{"mcpServers":{"planloom":{"type":"http","url":"https://example.test/"}}}\n';
+  writeFileSync(config, original);
+  const response = f.call('install', f.project, 'CLAUDE_CODE', 'MCP', 'CLAUDE_CODE', 'SKILL').output;
+  expect(JSON.parse(JSON.stringify({
+    items: response.items,
+    conflictStatus: response.status.clients[1].skills.state,
+    thirdPartyMcpPreserved: readFileSync(config, 'utf-8') === original,
+    thirdPartySkill: readFileSync(join(existingSkill, 'SKILL.md'), 'utf-8'),
+    otherSkill: readlinkSync(join(directory, 'plan-tomorrow')),
+    earlierConfigPreserved: readFileSync(earlierConfig, 'utf-8') === originalEarlierConfig,
+    earlierSkill: readlinkSync(join(earlier, '.claude/skills/goal-planning')),
+  }).replaceAll(f.root, '<sandbox>'))).toMatchInlineSnapshot(`
+    {
+      "conflictStatus": "CONFLICT",
+      "earlierConfigPreserved": true,
+      "earlierSkill": "<sandbox>/app/skills/goal-planning",
+      "items": [
+        {
+          "client": "CLAUDE_CODE",
+          "conflict": {
+            "existingTarget": "当前指向无法安全识别",
+            "name": "planloom",
+          },
+          "kind": "MCP",
+          "outcome": "CONFLICT",
+        },
+        {
+          "client": "CLAUDE_CODE",
+          "conflict": {
+            "existingTarget": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/goal-planning",
+            "name": "goal-planning",
+          },
+          "kind": "SKILL",
+          "outcome": "CONFLICT",
+        },
+      ],
+      "otherSkill": "<sandbox>/app/skills/plan-tomorrow",
+      "thirdPartyMcpPreserved": true,
+      "thirdPartySkill": "third-party content",
+    }
+  `);
+});
