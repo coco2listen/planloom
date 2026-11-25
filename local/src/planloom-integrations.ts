@@ -482,10 +482,6 @@ class IntegrationInstaller {
     }
     writableDirectory(project);
 
-    for (const client of clients) {
-      this.#mcpFile(client, project);
-      this.#skillsDirectory(client, project);
-    }
     return project;
   }
 
@@ -719,8 +715,7 @@ class IntegrationInstaller {
         this.#programs = { ...readPrograms(this.#programsPath), ...discovered };
         if (discovered) saveRecord(this.#programsPath, this.#programs);
         saveRecord(this.#recordedPath, project);
-        const results = items.map(item => item.kind === 'SKILL' ? this.#installSkills(item, project)
-          : this.#installMcp(item, project));
+        const results = items.map(item => this.#installItem(item, project));
         return { items: results, status: this.status(project) };
       } finally {
         await releaseProject();
@@ -728,6 +723,17 @@ class IntegrationInstaller {
     } finally {
       await releaseApp();
     }
+  }
+
+  #installItem(item: Item, project: string): Result {
+    try {
+      if (item.kind === 'SKILL') this.#skillsDirectory(item.client, project);
+      else this.#mcpFile(item.client, project);
+    } catch {
+      return failure(item, 'EXECUTION_FAILED', item.kind === 'SKILL'
+        ? '项目中的 Skill 目录不可用。' : '项目中的 MCP 配置路径不可用。');
+    }
+    return item.kind === 'SKILL' ? this.#installSkills(item, project) : this.#installMcp(item, project);
   }
 
   #installMcp(item: Item, project: string): Result {
@@ -765,16 +771,9 @@ class IntegrationInstaller {
     if (actual.state === 'INSTALLED') {
       const pathFailure = this.#mcpPathFailure();
       if (pathFailure) return failure(item, pathFailure);
-      if (written && item.client === 'CODEX') {
-        try {
-          saveRecord(this.#receiptPath(item, project, true), { command: node });
-        } catch {
-          return { ...item, outcome: 'UNCONFIRMED' };
-        }
-      }
       return { ...item, outcome: 'INSTALLED' };
     }
-    if (actual.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
+    if (actual.state === 'CONFLICT' && !actual.outdated) return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
     if (written) return { ...item, outcome: 'UNCONFIRMED' };
     return failure(item, timedOut ? 'TIMEOUT' : 'EXECUTION_FAILED');
   }
@@ -820,14 +819,16 @@ class IntegrationInstaller {
     const bytes = readOptionalFile(this.#receiptPath(item, project));
     const receipt = bytes && record(json(bytes.toString('utf-8')));
     const configured = record(value);
-    if (!receipt || !absolute(receipt.command) || !configured) return;
+    if (!receipt || !configured) return;
+    const commands = Array.isArray(receipt.commands) ? receipt.commands : [receipt.command];
+    if (!absolute(configured.command) || !commands.includes(configured.command)) return;
     const expectedKeys = this.#isolation === undefined ? ['command', 'args'] : ['command', 'args', 'env'];
     const env = record(configured.env);
     if (Object.keys(configured).length === expectedKeys.length && expectedKeys.every(key => Object.hasOwn(configured, key))
-        && configured.command === receipt.command && Array.isArray(configured.args) && configured.args.length === 1
+        && Array.isArray(configured.args) && configured.args.length === 1
         && configured.args[0] === this.#entry
         && (this.#isolation === undefined || env && Object.keys(env).length === 1 && env.PLANLOOM_HOME === this.#isolation)) {
-      return receipt.command;
+      return configured.command;
     }
   }
 
@@ -836,35 +837,41 @@ class IntegrationInstaller {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const { path, info } = this.#mcpFile('CODEX', project);
     const previous = readOptionalFile(path);
-    if (previous) {
-      const servers = configData(previous, true).mcp_servers;
-      const registrations = record(servers);
-      if (servers !== undefined && !registrations) return false;
-      if (registrations && Object.hasOwn(registrations, serverName)) {
-        if (!this.#codexOwnedCommand(item, project, registrations[serverName])) return false;
-        const updated = replaceCodexCommand(previous, command);
-        const actual = record(configData(updated, true).mcp_servers)?.[serverName];
-        if (registration(actual, command, this.#entry, this.#isolation).state !== 'INSTALLED') return false;
-        saveAtomically(path, updated, previous, info ? info.mode & 0o777 : 0o600);
-        return true;
+    const servers = previous && configData(previous, true).mcp_servers;
+    const registrations = record(servers);
+    if (servers !== undefined && !registrations) return false;
+    const existing = registrations && Object.hasOwn(registrations, serverName);
+    const oldCommand = existing ? this.#codexOwnedCommand(item, project, registrations[serverName]) : undefined;
+    if (existing && !oldCommand) return false;
+
+    let content: Buffer;
+    if (previous && oldCommand) {
+      content = replaceCodexCommand(previous, command);
+      const actual = record(configData(content, true).mcp_servers)?.[serverName];
+      if (registration(actual, command, this.#entry, this.#isolation).state !== 'INSTALLED') return false;
+    } else {
+      const entry = {
+        command,
+        args: [this.#entry],
+        ...(this.#isolation === undefined ? {} : { env: { PLANLOOM_HOME: this.#isolation } }),
+      };
+      const addition = stringify({ mcp_servers: { [serverName]: entry } });
+      content = Buffer.concat([previous ?? Buffer.alloc(0), Buffer.from('\n' + addition + '\n')]);
+      try {
+        configData(content, true);
+      } catch (error) {
+        if (!previous || !(error instanceof TomlError)) throw error;
+        // 内联表必须在原位置扩展。通过语法节点定位插入点，不重排配置。
+        content = insertInlineRegistration(previous, command, this.#entry, this.#isolation);
+        configData(content, true);
       }
     }
-    const entry = {
-      command,
-      args: [this.#entry],
-      ...(this.#isolation === undefined ? {} : { env: { PLANLOOM_HOME: this.#isolation } }),
-    };
-    const addition = stringify({ mcp_servers: { [serverName]: entry } });
-    let content = Buffer.concat([previous ?? Buffer.alloc(0), Buffer.from('\n' + addition + '\n')]);
-    try {
-      configData(content, true);
-    } catch (error) {
-      if (!previous || !(error instanceof TomlError)) throw error;
-      // 内联表必须在原位置扩展。通过语法节点定位插入点，不重排配置。
-      content = insertInlineRegistration(previous, command, this.#entry, this.#isolation);
-      configData(content, true);
-    }
+    // 配置原子替换的前后两种状态都能核实归属并重试。
+    const receipt = this.#receiptPath(item, project, true);
+    saveRecord(receipt, { commands: oldCommand ? [oldCommand, command] : [command] });
+    this.#mcpFile('CODEX', project);
     saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+    saveRecord(receipt, { command });
     return true;
   }
 

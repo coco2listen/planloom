@@ -31,6 +31,7 @@ export type DeletionPreview = {
   tasksKeepingOtherGoals?: Reference[];
   sharedTaskAttributions?: { task: Reference; remainingGoals: Reference[] }[];
   rulesToDisable?: Reference[];
+  rulesWithReducedScope?: Reference[];
   attributionGoals?: Reference[];
   removedPrecedences?: { predecessor: Reference; successor: Reference }[];
   residue: { matches: ResidualTextMatch[] };

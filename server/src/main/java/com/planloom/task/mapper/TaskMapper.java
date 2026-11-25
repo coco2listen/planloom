@@ -137,6 +137,23 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<Task> subtree(long taskId);
 
     /**
+     * 批量读取多个根任务及其现存后代。
+     *
+     * @param rootIds JSON 数组形式的根任务标识
+     * @return 按根任务及后代标识排序的任务
+     */
+    List<RootedTask> rootedTasks(String rootIds);
+
+    /**
+     * 删除影响中的根任务及后代。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    record RootedTask(long rootId, long id, String name, long version) {
+    }
+
+    /**
      * 批量读取一项任务的全部直接前置与后续。
      *
      * @param taskId 任务标识

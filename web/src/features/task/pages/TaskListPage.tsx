@@ -34,9 +34,9 @@ export function TaskListPage({ search, change }: {
   search: TaskSearch;
   change: (next: TaskSearch, replace?: boolean) => void;
 }) {
-  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true }, true, true);
+  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true }, { retainPrevious: true, live: true });
   const empty = tasks.isSuccess && !tasks.isPlaceholderData && tasks.data.total === 0;
-  const allTasks = useListTasks(unrestricted, empty);
+  const allTasks = useListTasks(unrestricted, { enabled: empty });
   const goals = useListGoals(allGoals);
   const tagOptions = useListActivityTags(tagParams).data?.data.data.items ?? [];
   const tags = Object.fromEntries(tagOptions.map(item => [item.activityTagId, item.name]));

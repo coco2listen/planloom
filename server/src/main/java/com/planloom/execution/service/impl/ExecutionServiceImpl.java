@@ -615,8 +615,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                     && planSegments(id).stream().anyMatch(s -> s.getVoidedAt() == null)) {
                     throw new BusinessException(CONFLICT, EXECUTION_STATUS_INCONSISTENT, "已有有效的执行时段");
                 }
-                if (item.kind() == PlanItemKind.TASK && request.status() == IN_PROGRESS && change.changed()) {
-                    requireTaskCanStart(item.taskId());
+                if (request.status() == IN_PROGRESS && change.changed()) {
+                    requireTaskCanStart(item.taskId(), item.kind() == PlanItemKind.TASK);
                 }
                 stopPlanItemTimer(id, request.stopRunningSegmentId(), operation, now);
                 changeExecutionStatus(record, request.status(), operation, now);
@@ -848,6 +848,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (taskId == null) {
             throw BusinessException.legacyUnprocessableContent(NOT_LINKED_TO_TASK, "标记为复习前需要关联任务");
         }
+        requireLiveTask(taskId);
         reviewRounds.validateActivityRound(taskId, key, date);
     }
 
@@ -908,9 +909,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (hasEnded && !Boolean.TRUE.equals(request.resumeExecution())) {
                 throw new BusinessException(CONFLICT, EXECUTION_NOT_RESUMED, "请先确认恢复执行");
             }
-            if (item.kind() == PlanItemKind.TASK) {
-                requireTaskCanStart(item.taskId());
-            }
+            requireTaskCanStart(item.taskId(), item.kind() == PlanItemKind.TASK);
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
             long segmentId =
                 insertSegment(id, null, item.taskId(), item.date(), new SegmentRange(now, null), operation, now);
@@ -929,9 +928,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             LocalDate date = LocalDate.parse(record.getBusinessDate());
             requireCurrentDate(date, now);
             checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, List.of());
-            if (record.getTaskId() != null && reviewKey(record) == null) {
-                requireTaskCanStart(record.getTaskId());
-            }
+            requireTaskCanStart(record.getTaskId(), reviewKey(record) == null);
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
             return insertSegment(null, id, record.getTaskId(), date, new SegmentRange(now, null), operation, now);
         });
@@ -940,14 +937,31 @@ public class ExecutionServiceImpl implements ExecutionService {
     private void requireRunningActivityTaskCanStart(long activityId, Long taskId, ReviewRoundKey review) {
         if (taskId != null && review == null && segments.exists(Wrappers.<ExecutionSegment>query()
             .eq(ACTIVITY_ID_COLUMN, activityId).isNull("ended_at").isNull("voided_at"))) {
-            requireTaskCanStart(taskId);
+            requireTaskCanStart(taskId, true);
         }
     }
 
-    private void requireTaskCanStart(long taskId) {
+    private void requireLiveTask(long taskId) {
+        if (!taskQueries.referencesExist(Set.of(taskId))) {
+            throw deletedTaskReference();
+        }
+    }
+
+    private static BusinessException deletedTaskReference() {
+        return new BusinessException(UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
+    }
+
+    private void requireTaskCanStart(Long taskId, boolean ordinary) {
+        if (taskId == null) {
+            return;
+        }
+        if (!ordinary) {
+            requireLiveTask(taskId);
+            return;
+        }
         PlanTaskFacts facts = taskQueries.planFacts(Set.of(taskId)).get(taskId);
         if (facts == null) {
-            throw new BusinessException(UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
+            throw deletedTaskReference();
         }
         List<PredecessorVO> unmet = facts.unmetPredecessors();
         if (!unmet.isEmpty()) {
@@ -1531,7 +1545,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 if (allowNewTimer && !mcp) {
                     executionDependencies = linked != null && review == null ? linked.unmetPredecessors() : List.of();
                     UnplannedActivityBlockReason startBlock =
-                        linked != null && linked.deleted() && review == null ? UnplannedActivityBlockReason.TASK_DELETED
+                        linked != null && linked.deleted() ? UnplannedActivityBlockReason.TASK_DELETED
                             : executionDependencies.isEmpty() ? null
                                 : UnplannedActivityBlockReason.EXECUTION_DEPENDENCY_UNMET;
                     if (startBlock == null) {

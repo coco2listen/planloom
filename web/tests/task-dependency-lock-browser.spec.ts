@@ -129,3 +129,32 @@ test('完成与撤销前置会刷新任务行并保留独立的不可排程原�
   expect(JSON.stringify({ before, after, restored }, null, 2) + '\n')
     .toMatchSnapshot('task-dependency-lock-refresh.json')
 })
+
+test('正在查看的任务列表自动反映另一客户端完成和撤销前置', async ({ page, service }) => {
+  const { createGoal, createTask, data, preview } = await goalTestSession(page, service)
+  const goal = (await createGoal({ name: '面试准备' })).goal.goal
+  const sourceId = await createTask({ name: '整理简历' })
+  const source = '/tasks/' + sourceId
+  await createTask({ name: '模拟面试', attributions: [{ goalId: goal.goalId }],
+    dependencies: [{ dependsOnTaskId: sourceId }] })
+  const { previewBasis } = await preview(source, 0)
+  await page.goto(service.url + '/tasks')
+  const taskLock = page.locator('.task-row-link').filter({ hasText: '模拟面试' }).locator('[data-dependency-lock]')
+  await taskLock.waitFor({ state: 'visible' })
+  const taskBefore = await taskLock.count()
+  await data('POST', source + '/complete', { baseVersion: 0, previewBasis })
+  await taskLock.waitFor({ state: 'hidden' })
+  const taskAfter = await taskLock.count()
+
+  await page.goto(service.url + '/goals/' + goal.goalId)
+  const goalRow = page.getByRole('region', { name: '关联任务', exact: true })
+    .getByRole('listitem').filter({ hasText: '模拟面试' })
+  await goalRow.waitFor()
+  const goalLock = goalRow.getByRole('button', { name: '查看依赖锁定原因' })
+  const goalBefore = await goalLock.count()
+  const undo = await data('POST', source + '/undo-completion/preview', { baseVersion: 1 })
+  await data('POST', source + '/undo-completion', { baseVersion: 1, previewBasis: undo.previewBasis })
+  await goalLock.waitFor({ state: 'visible' })
+  expect(JSON.stringify({ taskList: [taskBefore, taskAfter], goalTasks: [goalBefore, await goalLock.count()] }, null, 2) + '\n')
+    .toMatchSnapshot('task-dependency-lock-live.json')
+})

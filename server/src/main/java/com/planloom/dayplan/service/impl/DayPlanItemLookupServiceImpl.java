@@ -5,6 +5,7 @@ import com.planloom.audit.model.enums.OperationChannel;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.mapper.DayPlanMapper;
 import com.planloom.dayplan.mapper.DayPlanMapper.Revision;
+import com.planloom.dayplan.mapper.DayPlanMapper.UnscheduledRow;
 import com.planloom.dayplan.mapper.DraftMapper;
 import com.planloom.dayplan.mapper.DraftRevisionItemMapper;
 import com.planloom.dayplan.mapper.PlanItemMapper;
@@ -56,19 +57,38 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
         }
         List<Draft> active = drafts.selectList(Wrappers.<Draft>query().eq("status", DraftStatus.ACTIVE.name())
             .ge("business_date", currentDate.toString()).orderByAsc("business_date", "id"));
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        List<Revision> revisions = mapper.latestDraftRevisions(active.stream().map(Draft::getId).toList().toString());
+        Map<Long, Long> current = HashMap.newHashMap(active.size());
+        Map<Long, Long> ai = HashMap.newHashMap(active.size());
+        for (Revision revision : revisions) {
+            current.put(revision.draftId(), revision.id());
+            if (OperationChannel.MCP.name().equals(revision.channel())) {
+                ai.put(revision.draftId(), revision.id());
+            }
+        }
+        Map<Long, List<DraftRevisionItem>> itemsByRevision = draftItems.selectList(Wrappers.<DraftRevisionItem>query()
+            .apply("draft_revision_id IN (SELECT value FROM json_each({0}))", current.values().toString())
+            .apply("task_id IN (SELECT value FROM json_each({0}))", taskIds.toString())
+            .orderByAsc("draft_revision_id", "start_at", "plan_item_id")).stream()
+            .collect(Collectors.groupingBy(DraftRevisionItem::getDraftRevisionId));
+        Map<Long, List<UnscheduledRow>> unscheduledByRevision = ai.isEmpty() ? Map.of()
+            : mapper.unscheduled(Set.copyOf(ai.values())).stream()
+                .collect(Collectors.groupingBy(UnscheduledRow::revisionId));
         List<DraftTaskReference> references = new ArrayList<>();
         for (Draft draft : active) {
             LocalDate date = LocalDate.parse(draft.getBusinessDate());
-            List<Revision> revisions = mapper.recentRevisions(draft.getId());
-            draftItems.selectList(Wrappers.<DraftRevisionItem>query()
-                .eq("draft_revision_id", revisions.getLast().id()).in("task_id", taskIds)
-                .orderByAsc("start_at", "plan_item_id"))
+            itemsByRevision.getOrDefault(current.get(draft.getId()), List.of())
                 .forEach(item -> references.add(new DraftTaskReference(item.getTaskId(), draft.getId(), date,
                     item.getPlanItemId())));
-            revisions.stream().filter(revision -> OperationChannel.MCP.name().equals(revision.channel())).findFirst()
-                .ifPresent(ai -> mapper.unscheduled(Set.of(ai.id())).stream()
+            Long aiRevision = ai.get(draft.getId());
+            if (aiRevision != null) {
+                unscheduledByRevision.getOrDefault(aiRevision, List.of()).stream()
                     .map(row -> Long.parseLong(row.taskId())).filter(taskIds::contains)
-                    .forEach(id -> references.add(new DraftTaskReference(id, draft.getId(), date, null))));
+                    .forEach(id -> references.add(new DraftTaskReference(id, draft.getId(), date, null)));
+            }
         }
         return List.copyOf(references);
     }

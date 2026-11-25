@@ -644,21 +644,144 @@ exports[`禁用的注册保留原配置并报告重新启用方法 1`] = `
 }
 `;
 
+exports[`隔离各客户端安装路径的问题，继续安装其他请求项 1`] = `
+{
+  "claudeOnly": {
+    "exit": 0,
+    "items": [
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "MCP",
+        "outcome": "INSTALLED",
+      },
+      {
+        "client": "CLAUDE_CODE",
+        "kind": "SKILL",
+        "outcome": "INSTALLED",
+      },
+    ],
+    "states": [
+      [
+        "UNKNOWN",
+        "UNKNOWN",
+      ],
+      [
+        "INSTALLED",
+        "INSTALLED",
+      ],
+    ],
+  },
+  "codexOnly": {
+    "exit": 0,
+    "items": [
+      {
+        "client": "CODEX",
+        "kind": "MCP",
+        "outcome": "INSTALLED",
+      },
+      {
+        "client": "CODEX",
+        "kind": "SKILL",
+        "outcome": "INSTALLED",
+      },
+    ],
+    "states": [
+      [
+        "WRITTEN_UNTRUSTED",
+        "INSTALLED",
+      ],
+      [
+        "UNKNOWN",
+        "UNKNOWN",
+      ],
+    ],
+  },
+  "mixed": {
+    "exit": 0,
+    "items": [
+      {
+        "client": "CLAUDE_CODE",
+        "failure": {
+          "code": "EXECUTION_FAILED",
+          "detail": "项目中的 MCP 配置路径不可用。",
+        },
+        "kind": "MCP",
+        "outcome": "FAILED",
+      },
+      {
+        "client": "CODEX",
+        "kind": "MCP",
+        "outcome": "ALREADY_INSTALLED",
+      },
+      {
+        "client": "CLAUDE_CODE",
+        "failure": {
+          "code": "EXECUTION_FAILED",
+          "detail": "项目中的 Skill 目录不可用。",
+        },
+        "kind": "SKILL",
+        "outcome": "FAILED",
+      },
+      {
+        "client": "CODEX",
+        "kind": "SKILL",
+        "outcome": "ALREADY_INSTALLED",
+      },
+    ],
+    "states": [
+      [
+        "WRITTEN_UNTRUSTED",
+        "INSTALLED",
+      ],
+      [
+        "UNKNOWN",
+        "UNKNOWN",
+      ],
+    ],
+  },
+  "userConfigUnchanged": true,
+  "userSkillsUnchanged": true,
+}
+`;
+
 exports[`隔离项目的安装目标不能经符号链接落到用户配置 1`] = `
 {
   "directorySymlinks": {
-    "exit": 1,
-    "output": {
-      "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
-    },
-    "stderr": "",
+    "exit": 0,
+    "items": [
+      {
+        "client": "CODEX",
+        "failure": {
+          "code": "EXECUTION_FAILED",
+          "detail": "项目中的 MCP 配置路径不可用。",
+        },
+        "kind": "MCP",
+        "outcome": "FAILED",
+      },
+      {
+        "client": "CODEX",
+        "failure": {
+          "code": "EXECUTION_FAILED",
+          "detail": "项目中的 Skill 目录不可用。",
+        },
+        "kind": "SKILL",
+        "outcome": "FAILED",
+      },
+    ],
   },
   "fileSymlink": {
-    "exit": 1,
-    "output": {
-      "error": "INTEGRATION_DIRECTORY_FORBIDDEN",
-    },
-    "stderr": "",
+    "exit": 0,
+    "items": [
+      {
+        "client": "CODEX",
+        "failure": {
+          "code": "EXECUTION_FAILED",
+          "detail": "项目中的 MCP 配置路径不可用。",
+        },
+        "kind": "MCP",
+        "outcome": "FAILED",
+      },
+    ],
   },
   "userConfigUnchanged": true,
   "userSkillCreated": false,

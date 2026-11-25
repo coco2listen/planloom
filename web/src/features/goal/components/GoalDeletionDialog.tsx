@@ -190,6 +190,7 @@ function DeletionImpact({ preview, kind, targetId, object }: {
   const exclusive = preview.exclusiveTasksToDelete ?? [];
   const leaving = kind === 'goal' ? '移出当前工作' : '将删除';
   const rules = preview.rulesToDisable ?? [];
+  const reducedScope = preview.rulesWithReducedScope ?? [];
   const matches = preview.residue.matches;
 
   return <>
@@ -226,6 +227,9 @@ function DeletionImpact({ preview, kind, targetId, object }: {
       </section>}
       {rules.length > 0 && <GoalImpactRow label="将自动停用的规则" count={rules.length}>
         <GoalImpactReferences items={rules} />
+      </GoalImpactRow>}
+      {reducedScope.length > 0 && <GoalImpactRow label="适用范围将缩小的规则" count={reducedScope.length}>
+        <GoalImpactReferences items={reducedScope} />
       </GoalImpactRow>}
       {kind === 'goal' && <p className="text-muted-foreground">保留已有的日计划、执行记录和投入，仍可按原名称查看。</p>}
     </>}

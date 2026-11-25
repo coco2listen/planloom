@@ -20,6 +20,14 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface DayPlanMapper extends BaseMapper<DayPlan> {
     /**
+     * 批量读取每份草稿的最新修订及最新 AI 修订。
+     *
+     * @param draftIds JSON 数组形式的草稿标识
+     * @return 按草稿与修订号排序的最新修订
+     */
+    public List<Revision> latestDraftRevisions(String draftIds);
+
+    /**
      * 含操作来源与容量快照的草稿修订查询结果。
      *
      * @author silas

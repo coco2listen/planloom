@@ -104,7 +104,8 @@ public class ExecutionController {
         description = "Name, tag, linked task, review marking and execution feedback. Disposition requires a "
             + "linked task; unlinking the task while a valid disposition exists is rejected. "
             + "Reassigning a running activity to a different ordinary task, or removing its review marking "
-            + "while it runs, requires all of that task’s direct predecessors to be completed.")
+            + "while it runs, requires all of that task’s direct predecessors to be completed. "
+            + "Creating or changing a review association requires an active reference to its source task.")
     @PatchMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<UnplannedActivityVO> updateUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -278,7 +279,9 @@ public class ExecutionController {
         description = "Status is a field of the execution layer. With a running timer on this item, "
             + "stopRunningSegmentId must name it; stopping uses the server time in the same "
             + "transaction. NOT_STARTED is rejected while valid segments exist. "
-            + "A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed.")
+            + "A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. "
+            + "Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work,"
+            + " including a review item.")
     @PostMapping("/plan-items/{planItemId}/execution/status")
     public Result<DayPlanItemVO> updatePlanItemExecutionStatus(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -357,7 +360,8 @@ public class ExecutionController {
             + "same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires "
             + "resumeExecution true. status takes part in the field conflict check only when it "
             + "changes. All in one transaction. "
-            + "Ordinary task items require all direct predecessors to be completed before any timer is stopped.")
+            + "Ordinary task items require all direct predecessors to be completed before any timer is stopped. "
+            + "Any linked task must still exist in current work, including for review items.")
     @PostMapping("/plan-items/{planItemId}/timer")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startPlanItemTimer(
@@ -381,7 +385,8 @@ public class ExecutionController {
         summary = "开始计划外活动计时",
         description = "Same as startPlanItemTimer without any status change (unplanned activities have no "
             + "execution status). An activity linked to an ordinary task requires all direct predecessors "
-            + "to be completed before any timer is stopped. Review activities keep their independent rules.")
+            + "to be completed before any timer is stopped. Review activities keep their independent rules. "
+            + "Any linked task must still exist in current work.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/timer")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startUnplannedActivityTimer(

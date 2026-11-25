@@ -853,6 +853,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         rejectFixedOverlaps(List.of(changed), schedule.effectiveDay(day.date()));
         boolean applied = !old.equals(changed);
         if (applied) {
+            if (changed.kind() == PlanItemKind.REVIEW && !taskQuery.referencesExist(Set.of(changed.taskId()))) {
+                throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
+            }
             rejectUnmetDependencies(changed);
         }
         Instant now = clock.instant();
@@ -1269,9 +1272,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         boolean canStartTimer = !reviewPage && day.relation() == DayRelation.TODAY && running.isEmpty();
         boolean canMarkInProgress =
             day.relation() != DayRelation.FUTURE && state.status() != ExecutionStatus.IN_PROGRESS;
-        PlanTaskFacts linked = item.kind() == PlanItemKind.TASK ? taskFacts.get(item.taskId()) : null;
-        List<PredecessorVO> executionDependencies = !mcp && linked != null && (canStartTimer || canMarkInProgress)
-            ? linked.unmetPredecessors() : List.of();
+        PlanTaskFacts linked = item.taskId() == null ? null : taskFacts.get(item.taskId());
+        List<PredecessorVO> executionDependencies = !mcp && item.kind() == PlanItemKind.TASK && linked != null
+            && (canStartTimer || canMarkInProgress) ? linked.unmetPredecessors() : List.of();
         PlanItemBlockReason startBlock = linked != null && linked.deleted() ? PlanItemBlockReason.TASK_DELETED
             : executionDependencies.isEmpty() ? null : PlanItemBlockReason.EXECUTION_DEPENDENCY_UNMET;
         ArrayList<PlanItemAction> allowed = new ArrayList<>();
@@ -1280,21 +1283,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             if (item.kind() == PlanItemKind.LIFE) {
                 allowed.add(PlanItemAction.EDIT_NOTE);
             }
-            if (day.planLayerFrozen()) {
-                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.EDIT_TIME_RANGE, null,
-                    PlanItemBlockReason.PLAN_LAYER_FROZEN));
-                blocked.add(
-                    new PlanItemBlockedActionVO(PlanItemAction.DELETE, null, PlanItemBlockReason.PLAN_LAYER_FROZEN));
-            } else {
-                allowed.add(PlanItemAction.EDIT_TIME_RANGE);
-                List<ExecutionFact> facts = executionFacts(state);
-                if (facts.isEmpty() && carried == null) {
-                    allowed.add(PlanItemAction.DELETE);
-                } else {
-                    blocked.add(new PlanItemBlockedActionVO(PlanItemAction.DELETE, facts.isEmpty() ? null : facts,
-                        PlanItemBlockReason.HAS_EXECUTION_FACTS));
-                }
-            }
+            planLayerActions(day, state, linked, carried, allowed, blocked);
             executionActions(day, state.status(), running.isPresent(), startBlock, allowed, blocked);
             if (canMarkInProgress && startBlock != null) {
                 blocked.add(new PlanItemBlockedActionVO(PlanItemAction.MARK_IN_PROGRESS, null, startBlock));
@@ -1379,6 +1368,30 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static boolean hiddenInReview(PlanItemAction action) {
         return action == PlanItemAction.START_TIMER || action == PlanItemAction.EDIT_TIME_RANGE
             || action == PlanItemAction.DELETE;
+    }
+
+    private static void planLayerActions(BusinessDayVO day, PlanItemExecutionVO state, PlanTaskFacts linked,
+        CarrierPass carried, List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
+        if (day.planLayerFrozen()) {
+            blocked.add(new PlanItemBlockedActionVO(PlanItemAction.EDIT_TIME_RANGE, null,
+                PlanItemBlockReason.PLAN_LAYER_FROZEN));
+            blocked.add(
+                new PlanItemBlockedActionVO(PlanItemAction.DELETE, null, PlanItemBlockReason.PLAN_LAYER_FROZEN));
+        } else {
+            if (linked != null && linked.deleted()) {
+                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.EDIT_TIME_RANGE, null,
+                    PlanItemBlockReason.TASK_DELETED));
+            } else {
+                allowed.add(PlanItemAction.EDIT_TIME_RANGE);
+            }
+            List<ExecutionFact> facts = executionFacts(state);
+            if (facts.isEmpty() && carried == null) {
+                allowed.add(PlanItemAction.DELETE);
+            } else {
+                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.DELETE, facts.isEmpty() ? null : facts,
+                    PlanItemBlockReason.HAS_EXECUTION_FACTS));
+            }
+        }
     }
 
     private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,

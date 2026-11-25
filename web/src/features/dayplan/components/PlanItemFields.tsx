@@ -23,7 +23,7 @@ export function PlanItemFields({ item, freeSlot, tags, zone, nextPlanVersion, du
   const taskMode = kind === 'TASK';
   const reviewMode = kind === 'REVIEW';
   const availableTags = tags.filter(tag => tag.category === (kind === 'LIFE' ? 'LIFE' : 'TASK'));
-  const taskList = useListTasks({ status: 'all', includeArchived: true, includeUnmetPredecessors: true }, taskMode);
+  const taskList = useListTasks({ status: 'all', includeArchived: true, includeUnmetPredecessors: true }, { enabled: taskMode });
   const initialRange = item?.timeRange ?? freeSlot;
   const selectedTask = item?.task;
   const selectedTaskId = useWatch({ control, name: 'taskId', defaultValue: selectedTask?.taskId ?? '' });

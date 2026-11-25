@@ -50,8 +50,14 @@ public class GoalTaskAttributionServiceImpl implements GoalTaskAttributionServic
 
     @Override
     public List<AffectedTask> withDescendants(List<AffectedTask> roots) {
-        return roots.stream().flatMap(root -> tasks.subtree(root.id()).stream()
-            .map(task -> new AffectedTask(task.id(), task.name(), task.version(), root.links()))).toList();
+        if (roots.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<TaskGoalLink>> linksByRoot =
+            roots.stream().collect(Collectors.toMap(AffectedTask::id, AffectedTask::links));
+        return tasks.rootedTasks(linksByRoot.keySet().toString()).stream()
+            .map(task -> new AffectedTask(task.id(), task.name(), task.version(), linksByRoot.get(task.rootId())))
+            .toList();
     }
 
     @Override
