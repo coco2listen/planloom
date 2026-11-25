@@ -1,6 +1,6 @@
 {
-  "firstPlanloomCall": null,
-  "sameService": null,
+  "firstPlanloomCall": { "tool": "get_health", "outcome": "UP" },
+  "sameService": true,
   "skillLoaded": true,
   "writesByTurn": [[]],
   "schedulingCallsByTurn": [[]],
