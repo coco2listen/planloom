@@ -1,0 +1,69 @@
+{
+  "before": {
+    "summaryFocused": true,
+    "panel": 0,
+    "order": [
+      "完成压力测试",
+      "发布手册",
+      "交付接口"
+    ]
+  },
+  "afterConfirm": {
+    "focus": true,
+    "order": [
+      "完成压力测试",
+      "交付接口"
+    ],
+    "identity": true
+  },
+  "afterReject": {
+    "order": [
+      "交付接口"
+    ],
+    "identity": true,
+    "remaining": true,
+    "reason": "已排定压测窗口。"
+  },
+  "historyResults": [
+    {
+      "proposal": [
+        "提议里程碑延期「完成压力测试」 · 已拒绝"
+      ],
+      "execution": []
+    },
+    {
+      "proposal": [
+        "提议里程碑延期「发布手册」 · 已执行"
+      ],
+      "execution": [
+        "里程碑延期「发布手册」"
+      ]
+    },
+    {
+      "proposal": [
+        "提议里程碑延期「交付接口」 · 待确认"
+      ],
+      "execution": []
+    }
+  ],
+  "overflow": 0,
+  "permissions": {
+    "status": 403,
+    "code": "CHANNEL_FORBIDDEN",
+    "mcpActions": []
+  },
+  "dates": [
+    [
+      "交付接口",
+      "2026-11-28"
+    ],
+    [
+      "完成压力测试",
+      "2026-11-30"
+    ],
+    [
+      "发布手册",
+      "2026-12-12"
+    ]
+  ]
+}
