@@ -13,7 +13,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
 import { EntityHistory } from '../../audit/components/EntityHistory';
 import { useGoalDetail } from '../api/goals';
-import { GoalCompletionAction, GoalCompletionBanner } from '../components/GoalCompletionAction';
+import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
 import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMenu';
 import { PhaseRoute } from '../components/PhaseRoute';
@@ -105,6 +105,9 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const primaryActions = goal.allowedActions.filter(action => action === 'RESUME' || action === 'UNARCHIVE');
   const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'UNARCHIVE');
   const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions, onApplied: onLifecycleApplied });
+  if (goal.allowedActions.includes('COMPLETE')) {
+    menuEntries.unshift(goalCompletionMenuEntry({ goal, onApplied: onLifecycleApplied }));
+  }
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
       <RouteDeletionDialog goalId={goalId} target={goalTarget} menu={menu}
@@ -128,7 +131,10 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         </div>
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
-          <GoalCompletionAction key={goalId} goal={goal} />
+          <GoalCompletionAction key={goalId} goal={goal} onApplied={message => {
+            onLifecycleApplied(message);
+            window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
+          }} />
           <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         </div>
       </div>
@@ -144,7 +150,6 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
     {deletionNotice?.goalId === goalId && <p className="goal-deletion-success" role="status">{deletionNotice.text}</p>}
     <div className="goal-detail-grid">
       <div className="goal-detail-main" role="region" aria-label="目标路线">
-        {goal.status === 'COMPLETED' && <GoalCompletionBanner changedAt={goal.statusChangedAt} />}
         <section className="goal-route-section" aria-label="阶段路线">
           <header className="goal-route-heading ui-theme">
             <h2>{routeIsEmpty ? '阶段路线与里程碑' : '阶段路线'}</h2>
@@ -209,7 +214,7 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
       <dl className="goal-attributes">
         <Attribute label="说明" value={data.description} />
         <Attribute label="期望成果" value={data.expectedOutcome} />
-        <Attribute label="完成标准" value={data.completionCriteria} />
+        <Attribute label="完成标准" value={data.completionCriteria} locked={data.status === 'COMPLETED'} />
         <Attribute label="当前水平" value={data.currentLevel} />
         <Attribute label="资源限制" value={data.resourceLimits} />
         <Attribute label="优先级" value={priorities[data.priority]} />
@@ -224,8 +229,10 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
   </section>;
 }
 
-function Attribute({ label, value }: { label: string; value: string | null }) {
-  return <div><dt>{label}</dt><dd className={value ? undefined : 'muted'}>{value || '未填写'}</dd></div>;
+function Attribute({ label, value, locked }: { label: string; value: string | null; locked?: boolean }) {
+  return <div><dt>{label}</dt><dd className={value ? undefined : 'muted'}>
+    {value || '未填写'}{locked && <span className="text-muted-foreground"> · 已锁定</span>}
+  </dd></div>;
 }
 
 function milestoneTriggerId(id: string) {

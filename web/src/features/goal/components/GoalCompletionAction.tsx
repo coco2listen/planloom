@@ -1,23 +1,32 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useServiceUnavailable } from '../../settings/api/health';
-import { ChevronDown, CircleCheck, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useGoalLifecycle } from '../api/lifecycle';
 import type { GoalHeader } from '../types/goal';
 import type { GoalCompletionPreview, LifecycleTarget } from '../types/lifecycle';
+import { useGoalMenuDialog, type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
+import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
 
-export function GoalCompletionAction({ goal }: { goal: GoalHeader }) {
-  if (goal.allowedActions.includes('COMPLETE')) return <CompletionDialog key="complete" goal={goal} undo={false} />;
-  if (goal.allowedActions.includes('UNDO_COMPLETION')) return <CompletionDialog key="undo" goal={goal} undo />;
-  return null;
+type CompletionActionProps = { goal: GoalHeader; onApplied: (message: string) => void };
+
+export function goalCompletionMenuEntry({ goal, onApplied }: CompletionActionProps): GoalMenuEntry {
+  return { id: 'COMPLETE', label: '确认目标完成', render: menu =>
+    <CompletionDialog goal={goal} menu={menu} onApplied={onApplied} /> };
 }
 
-function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
+export function GoalCompletionAction({ goal, onApplied }: CompletionActionProps) {
+  if (!goal.allowedActions.includes('UNDO_COMPLETION')) return null;
+  return <CompletionDialog goal={goal} onApplied={onApplied} />;
+}
+
+function CompletionDialog({ goal, menu, onApplied }: CompletionActionProps & { menu?: GoalMenuDialog }) {
+  const undo = !menu;
   const api = useGoalLifecycle(goal.goalId);
   const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
@@ -31,7 +40,7 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
   const [error, setError] = useState<unknown>();
   const recovery = useWriteReadBack(api.currentDetail);
   const uncertain = isUncertainWrite(error);
-  const busy = loading || saving;
+  const busy = loading || saving || recovery.reading;
 
   function reference(header: GoalHeader): LifecycleTarget {
     return { kind: 'goal', id: header.goalId, name: header.name, version: header.version };
@@ -69,7 +78,9 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
       await api.apply(reference(target), action, baseVersion,
         idempotency.headers({ action, baseVersion, previewBasis }).headers, previewBasis);
       setOpen(false);
+      menu?.close();
       idempotency.clear();
+      onApplied(undo ? `已撤销「${target.name}」的完成确认` : `已确认「${target.name}」完成`);
     } catch (failure) {
       recovery.requireFor(failure);
       if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
@@ -94,34 +105,49 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
       setError(undefined);
       if (!undo) void prepare();
     } else {
+      menu?.close();
       setPreview(undefined);
       idempotency.clear();
     }
   }
 
+  useGoalMenuDialog(menu, () => toggle(true));
+  const needsPreview = !undo && !preview && (stale || error !== undefined);
+  const hasImpact = preview && (preview.todoTasks.length > 0 || preview.openMilestones.length > 0 || preview.activePhases.length > 0);
+
   return <Dialog open={open} onOpenChange={toggle}>
-    <DialogTrigger asChild><Button type="button" variant="outline">{undo ? '撤销完成' : '确认目标完成'}</Button></DialogTrigger>
-    <DialogContent className="goal-lifecycle-dialog goal-completion-dialog" showCloseButton={false}
-      onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}>
-      <div className="goal-completion-heading">
-        <div>
-          <DialogTitle>{undo ? `撤销「${target.name}」的完成确认？` : `确认完成「${target.name}」？`}</DialogTitle>
-          <DialogDescription>{undo ? '目标将恢复进行中，保留原有完成记录。' : '请确认已满足目标完成标准'}</DialogDescription>
-        </div>
-        <DialogClose className="list-plain-button" aria-label="关闭" disabled={busy}><X size={16} aria-hidden /></DialogClose>
+    {undo && <DialogTrigger asChild><Button type="button" variant="outline" size="sm">撤销完成</Button></DialogTrigger>}
+    <DialogContent className="ui-theme ui-dialog goal-impact-dialog" overlayClassName="ui-dialog-scrim" showCloseButton={false}
+      data-compact={!hasImpact || undefined}
+      onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}
+      onCloseAutoFocus={event => {
+        if (!menu) return;
+        event.preventDefault();
+        menu.trigger.current?.focus({ preventScroll: true });
+      }}>
+      <DialogTitle className="[overflow-wrap:anywhere]">
+        {undo ? `撤销「${target.name}」的完成确认？` : `确认完成「${target.name}」？`}
+      </DialogTitle>
+      <div className="-m-1 flex min-h-0 min-w-0 flex-col gap-3 overflow-auto p-1">
+        <DialogDescription className="flex flex-col gap-0.5 text-foreground [overflow-wrap:anywhere]">
+          <strong className="font-semibold">{undo ? '目标恢复进行中' : '完成标准'}</strong>
+          <span>{undo ? '原完成记录保留在变更历史' : target.completionCriteria || '未填写完成标准'}</span>
+        </DialogDescription>
+        {loading && <div role="status" className="flex flex-col gap-2">
+          <span className="sr-only">正在预览…</span>
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>}
+        {stale && <p role="alert" className="text-sm text-[var(--color-ui-warning-strong)]">预览已过期，请重新预览。</p>}
+        {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+        <Feedback error={recovery.error} />
+        {preview && hasImpact && <CompletionImpact preview={preview} />}
       </div>
-      {!undo && <p className="goal-completion-criteria">{target.completionCriteria || '未填写完成标准'}</p>}
-      {loading && <p role="status">正在预览…</p>}
-      {stale && <div className="goal-lifecycle-outdated" role="alert">预览已过期，请重新预览。</div>}
-      {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
-      <Feedback error={recovery.error} />
-      {preview && <CompletionImpact preview={preview} />}
-      <footer className="goal-lifecycle-footer">
-        {!undo && <small>确认后可以撤销</small>}
-        <DialogClose asChild><Button ref={cancel} type="button" variant="outline" disabled={saving}>取消</Button></DialogClose>
-        {!undo && !preview && (stale || error)
-          ? <Button type="button" disabled={busy} onClick={() => void prepare(true)}>重新预览</Button>
-          : <Button type="button" disabled={disconnected || recovery.required || busy || (!undo && !preview)} onClick={() => void confirm()}>
+      <footer className="flex shrink-0 flex-wrap justify-end gap-2">
+        <DialogClose asChild><Button ref={cancel} type="button" variant="outline" size="sm" disabled={saving}>取消</Button></DialogClose>
+        {needsPreview
+          ? <Button type="button" size="sm" disabled={busy || disconnected} onClick={() => void prepare(true)}>重新预览</Button>
+          : <Button type="button" size="sm" disabled={disconnected || recovery.required || busy || (!undo && !preview)} onClick={() => void confirm()}>
             {saving ? '正在提交…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : '确认完成'}
           </Button>}
       </footer>
@@ -130,39 +156,14 @@ function CompletionDialog({ goal, undo }: { goal: GoalHeader; undo: boolean }) {
 }
 
 function CompletionImpact({ preview }: { preview: GoalCompletionPreview }) {
-  const [expanded, setExpanded] = useState(false);
   const groups = [
-    { label: '未达成里程碑', items: preview.openMilestones },
-    { label: '进行中阶段', items: preview.activePhases },
-    { label: '待办任务', items: preview.todoTasks, collapsible: preview.todoTasks.length > 3 },
+    { label: '保留待办状态的任务', items: preview.todoTasks },
+    { label: '保留尚未达成的里程碑状态', items: preview.openMilestones },
+    { label: '保留进行中状态的阶段', items: preview.activePhases },
   ].filter(group => group.items.length > 0);
-  if (groups.length === 0) return <p className="goal-lifecycle-context">当前没有未结束的关联事项。</p>;
-
-  return <div className="goal-lifecycle-preview">
-    <div className="goal-lifecycle-summary">
-      <strong>仍有以下关联事项未结束</strong>
-      <div>{groups.map(group => <span key={group.label}>{group.label} {group.items.length}</span>)}</div>
-    </div>
-    <p className="goal-lifecycle-context">确认后，不会自动改变这些对象的状态。</p>
-    <div className="goal-lifecycle-impact">
-      {groups.map(({ label, items, collapsible }) => <section key={label}>
-        <h3>{label} <span>{items.length}</span></h3>
-        <div>
-          <ul>{(collapsible && !expanded ? items.slice(0, 3) : items).map(item =>
-            <li key={item.id}>{item.name ?? '已删除'}</li>)}</ul>
-          {collapsible && <button type="button" className="list-plain-button goal-completion-disclosure" aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}>
-            {expanded ? '收起' : `查看另外 ${items.length - 3} 个任务`} <ChevronDown size={12} aria-hidden />
-          </button>}
-        </div>
-      </section>)}
-    </div>
+  return <div className="flex flex-col gap-2">
+    {groups.map(({ label, items }) => <GoalImpactRow key={label} label={label} count={items.length}>
+      <GoalImpactReferences items={items} />
+    </GoalImpactRow>)}
   </div>;
-}
-
-export function GoalCompletionBanner({ changedAt }: { changedAt: string | null }) {
-  const date = changedAt && new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date(changedAt));
-  return <p className="goal-completion-banner" role="status"><CircleCheck size={16} aria-hidden />
-    {date ? `已于 ${date} 确认完成。` : '目标已完成。'}完成标准不能直接修改，需要先撤销完成。
-  </p>;
 }

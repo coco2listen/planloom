@@ -73,6 +73,19 @@
       "COMPLETED"
     ]
   },
+  "criteria": {
+    "locked": [
+      409,
+      "FIELD_LOCKED",
+      [
+        {
+          "field": "completionCriteria",
+          "message": "须先撤销完成"
+        }
+      ]
+    ],
+    "afterUndo": "录用通知已书面确认"
+  },
   "lowerStates": [
     "IN_PROGRESS",
     "NOT_ACHIEVED",
