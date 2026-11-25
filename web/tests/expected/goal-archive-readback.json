@@ -1,0 +1,34 @@
+{
+  "uncertain": "结果待核实，请刷新读回后再重试。",
+  "beforeReading": {
+    "archiveDisabled": true,
+    "undoCompletionDisabled": true,
+    "retryDisabled": true,
+    "archivedBadge": 0,
+    "success": 0
+  },
+  "afterReading": {
+    "undoCompletionDisabled": true,
+    "archivedBadge": 0,
+    "attempts": 2
+  },
+  "result": "已重新归档「完成的方案」",
+  "attempts": [
+    [
+      "unarchive",
+      2
+    ],
+    [
+      "archive",
+      3
+    ],
+    [
+      "archive",
+      3
+    ]
+  ],
+  "newKeyForUndo": true,
+  "originalKeyOnRetry": true,
+  "finalVersion": 4,
+  "finalActions": 0
+}

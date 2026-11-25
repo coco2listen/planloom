@@ -1,0 +1,25 @@
+{
+  "archived": "已归档「淘汰的方案」",
+  "cancelledStatus": "已取消",
+  "hidden": "共 0 个",
+  "included": [
+    "已取消",
+    "已归档"
+  ],
+  "differentStatus": "共 1 个",
+  "completionOnly": "完成的方案",
+  "undoArchive": "已撤销归档「淘汰的方案」",
+  "visible": "共 1 个",
+  "undoArchiveStatus": "已取消",
+  "undoArchiveBadge": 0,
+  "archivedActions": 0,
+  "unarchived": "已取消归档「完成的方案」",
+  "availableAgain": "撤销完成",
+  "completedVisible": "共 1 个",
+  "undoUnarchive": "已重新归档「完成的方案」",
+  "completedStatus": "已完成",
+  "completedHidden": "共 0 个",
+  "overflow1440": 0,
+  "overflow1366": 0,
+  "dialogs": 0
+}

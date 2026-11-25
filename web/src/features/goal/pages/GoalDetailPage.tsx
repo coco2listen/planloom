@@ -12,6 +12,7 @@ import { HistoryCard } from '../../audit/components/EntityHistory';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, GoalCompletionBanner } from '../components/GoalCompletionAction';
 import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
+import { GoalArchiveAction } from '../components/GoalArchiveAction';
 import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMenu';
 import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/GoalLifecycleActions';
@@ -19,7 +20,7 @@ import { RouteDeletionDialog } from '../components/RouteDeletionDialog';
 import { GoalPendingChanges } from '../components/GoalPendingChanges';
 import { evidenceCount, EvidenceConditions, MilestoneEvidenceActions } from '../components/OutcomeEvidence';
 import {
-  goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type Milestone, type Phase,
+  goalStatuses, milestoneStatuses, phaseStatuses, priorities, type GoalDetail, type GoalHeader, type Milestone, type Phase,
 } from '../types/goal';
 import { deadlineHint, investment } from './goal-display';
 import { readGoalListView } from './goal-list-state';
@@ -33,6 +34,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [goalDeleted, setGoalDeleted] = useState<string>();
+  const [archivePending, setArchivePending] = useState<GoalHeader>();
   const { toast, showToast, dismissToast } = useDesignToast(() => {
     if (goalDeleted === goalId) void navigate({ to: '/goals', search: returnSearch, replace: true });
   });
@@ -71,12 +73,14 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       {detail.error ? <Feedback error={detail.error} retry={() => void detail.refetch()} /> : <p role="status">正在读取目标…</p>}
     </main>;
   }
-  const { goal, phases, milestones, pendingChanges } = detail.data;
+  const { goal: currentGoal, phases, milestones, pendingChanges } = detail.data;
+  const archivedWritePending = archivePending?.goalId === goalId;
+  const goal = archivedWritePending ? archivePending : currentGoal;
   const milestonesWithChanges = new Set(pendingChanges.flatMap(item => item.status === 'PENDING' && item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
   const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
-  const primaryActions = goal.allowedActions.filter(action => action === 'RESUME' || action === 'UNARCHIVE');
-  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'UNARCHIVE');
+  const primaryActions = goal.allowedActions.filter(action => action === 'RESUME');
+  const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME' && action !== 'ARCHIVE' && action !== 'UNARCHIVE');
   const menuEntries = goalLifecycleMenuEntries({ goalId, target: goalTarget, allowed: secondaryActions, onApplied: onLifecycleApplied });
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
@@ -100,7 +104,11 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         </div>
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
-          <GoalCompletionAction key={goalId} goal={goal} />
+          <GoalArchiveAction key={goalId} goal={goal} onPending={setArchivePending}
+            showToast={showToast} dismissToast={dismissToast} />
+          <fieldset disabled={archivedWritePending} className="contents">
+            <GoalCompletionAction key={goalId} goal={goal} />
+          </fieldset>
           <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         </div>
       </div>
