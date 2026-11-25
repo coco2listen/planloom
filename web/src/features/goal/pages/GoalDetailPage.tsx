@@ -23,6 +23,7 @@ import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/Go
 import { GoalDeletionDialog } from '../components/GoalDeletionDialog';
 import { GoalPendingChanges, GoalPendingReviewResult } from '../components/GoalPendingChanges';
 import { GoalProgress } from '../components/GoalProgress';
+import { GoalTasks } from '../components/GoalTasks';
 import { EvidenceConditions } from '../components/OutcomeEvidence';
 import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
 import type { GoalPendingChange } from '../types/pending-changes';
@@ -201,25 +202,28 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     </header>
     <GoalProgress progress={detail.data.progress} />
     <div className="goal-detail-grid">
-      <div className="goal-detail-main" role="region" aria-label="目标路线">
-        <section className="goal-route-section" aria-label="阶段路线">
-          <header className="goal-route-heading ui-theme">
-            <h2>{routeIsEmpty ? '阶段路线与里程碑' : '阶段路线'}</h2>
-            {pending.length > 0 && <Button type="button" size="sm" variant="pill-neutral" ref={reviewTrigger}
-              className="goal-review-trigger" aria-expanded={activeReview} aria-controls="goal-pending-review"
-              disabled={reviewLocked}
-              onClick={() => activeReview ? closeReview() : setReviewSelection(initialSelection)}>
-              待确认变更 {pending.length}
-            </Button>}
-          </header>
-          {phases.length === 0
-            ? <p className="muted">{routeIsEmpty ? '尚未规划阶段或里程碑' : '尚未规划阶段'}</p>
-            : <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
-              phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted}
-              onApplied={onLifecycleApplied} />} />}
-        </section>
-        {!routeIsEmpty && <Milestones goalId={goalId} phases={phases} milestones={milestones}
-          pending={milestonesWithChanges} expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
+      <div className="goal-detail-main">
+        <div className="goal-detail-main" role="region" aria-label="目标路线">
+          <section className="goal-route-section" aria-label="阶段路线">
+            <header className="goal-route-heading ui-theme">
+              <h2>{routeIsEmpty ? '阶段路线与里程碑' : '阶段路线'}</h2>
+              {pending.length > 0 && <Button type="button" size="sm" variant="pill-neutral" ref={reviewTrigger}
+                className="goal-review-trigger" aria-expanded={activeReview} aria-controls="goal-pending-review"
+                disabled={reviewLocked}
+                onClick={() => activeReview ? closeReview() : setReviewSelection(initialSelection)}>
+                待确认变更 {pending.length}
+              </Button>}
+            </header>
+            {phases.length === 0
+              ? <p className="muted">{routeIsEmpty ? '尚未规划阶段或里程碑' : '尚未规划阶段'}</p>
+              : <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
+                phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted}
+                onApplied={onLifecycleApplied} />} />}
+          </section>
+          {!routeIsEmpty && <Milestones goalId={goalId} phases={phases} milestones={milestones}
+            pending={milestonesWithChanges} expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
+        </div>
+        <GoalTasks goalId={goalId} />
       </div>
       <StickySidebar className="goal-detail-sidebar" label="目标属性与变更历史">
         <div className="goal-detail-side-content" ref={sidebar}>
