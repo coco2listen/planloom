@@ -4,18 +4,19 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import type { IsolatedInstance } from './instance.ts'
 
-type Reply = {
+type ForwardedRequest = {
   method: string
   pathname: string
-  status: number
-  payload: Record<string, unknown>
   requestBody: string
   idempotencyKey?: string
 }
 
+type Reply = ForwardedRequest & { status: number; payload: Record<string, unknown> }
+
 export async function interceptMcpResponses(
   instance: IsolatedInstance,
   transform: (reply: Reply) => Record<string, unknown> | undefined,
+  beforeUpstream?: (request: ForwardedRequest) => Promise<void>,
 ) {
   const configFile = join(instance.app, 'config.json')
   const config = await readFile(configFile, 'utf8')
@@ -32,15 +33,17 @@ export async function interceptMcpResponses(
       const chunks: Buffer[] = []
       for await (const chunk of request) chunks.push(chunk)
       const requestBody = Buffer.concat(chunks).toString('utf8')
+      const forwarded = {
+        method, pathname: url.pathname, requestBody,
+        idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
+      }
+      await beforeUpstream?.(forwarded)
       const upstream = await fetch(instance.url + url.pathname + url.search, {
         method, headers, body: requestBody || undefined,
         signal: AbortSignal.timeout(5_000), redirect: 'error',
       })
       const payload = await upstream.json() as Record<string, unknown>
-      const replacement = transform({
-        method, pathname: url.pathname, status: upstream.status, payload, requestBody,
-        idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
-      })
+      const replacement = transform({ ...forwarded, status: upstream.status, payload })
       response.writeHead(upstream.status, {
         'Content-Type': upstream.headers.get('content-type') ?? 'application/json',
       })
