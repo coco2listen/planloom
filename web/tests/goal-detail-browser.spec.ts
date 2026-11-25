@@ -34,7 +34,8 @@ test('目标详情先显示实际进展和本月投入占比', async ({ page, se
   expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('goal-detail-overflow.json')
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: /^求职冲刺，/ }).focus()
+  const phaseTrigger = page.getByRole('button', { name: /^求职冲刺，/ })
+  await phaseTrigger.focus()
   await page.keyboard.press('Enter')
   const panel = page.getByRole('dialog', { name: '求职冲刺' })
   const mobile = await panel.evaluate(node => ({
@@ -44,6 +45,7 @@ test('目标详情先显示实际进展和本月投入占比', async ({ page, se
   }))
   await page.keyboard.press('Escape')
   await panel.waitFor({ state: 'hidden' })
+  await phaseTrigger.and(page.locator(':focus')).waitFor()
   const navigation = page.getByRole('navigation', { name: '主导航' })
   await navigation.getByRole('link', { name: '统计' }).focus()
   const navigationFocus = await page.evaluate(() => document.activeElement?.textContent)
