@@ -106,6 +106,14 @@
     WHERE dep.depends_on_task_id = #{taskId}
     ORDER BY id
   </select>
+  <select id="incomingDependencies" resultType="com.planloom.task.mapper.TaskMapper$IncomingDependency">
+    WITH scope AS (SELECT value AS id FROM json_each(#{taskIds}))
+    SELECT dep.depends_on_task_id AS task_id, dep.task_id AS dependent_id, source.name AS dependent_name
+    FROM task_dependency dep JOIN task source ON source.id = dep.task_id
+    WHERE dep.depends_on_task_id IN (SELECT id FROM scope)
+      AND dep.task_id NOT IN (SELECT id FROM scope)
+    ORDER BY dep.depends_on_task_id, dep.task_id
+  </select>
   <select id="dependencies" resultType="com.planloom.task.model.entity.TaskDependency">
     SELECT task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at
     FROM task_dependency WHERE task_id = #{taskId} ORDER BY depends_on_task_id

@@ -39,7 +39,9 @@ public class GoalDeletionController {
      * @return 永久删除预览
      */
     @Operation(summary = "预览永久删除目标",
-        description = "Web-only preview of \"删除对象及其关联数据\": blockers, deletion scope, task attribution changes, rules to disable and free-text residue.")
+        description = "Web-only preview of \"删除对象及其关联数据\": blockers, deletion scope, "
+            + "task attribution changes, rules to disable and free-text residue. Active blockers identify tasks "
+            + "depending on an exclusive task and unexpired active drafts referencing one.")
     @PostMapping("/goals/{id}/deletion-preview")
     public Result<GoalDeletionPreviewVO> previewGoalDeletion(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
@@ -58,7 +60,9 @@ public class GoalDeletionController {
         description = "Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; "
             + "detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule "
             + "Service (rules losing all goals are disabled), removes decision links through the decision "
-            + "Service; writes deletion records; recomputes the preview basis. A replay returns the original 200.")
+            + "Service; writes deletion records. Rechecks the preview basis and active blocker references in the same "
+            + "write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns "
+            + "DELETION_BLOCKED with those references. A replay returns the original 200.")
     @DeleteMapping("/goals/{id}")
     public Result<Void> deleteGoal(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,

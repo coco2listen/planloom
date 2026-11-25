@@ -3081,7 +3081,7 @@ paths:
       - goal
       operationId: deleteGoal
       summary: 永久删除目标及其关联数据
-      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records; recomputes the preview basis. A replay returns the original 200.
+      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records. Rechecks the preview basis and active blocker references in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED with those references. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -4008,7 +4008,7 @@ paths:
       - goal
       operationId: previewGoalDeletion
       summary: 预览永久删除目标
-      description: 'Web-only preview of "删除对象及其关联数据": blockers, deletion scope, task attribution changes, rules to disable and free-text residue.'
+      description: 'Web-only preview of "删除对象及其关联数据": blockers, deletion scope, task attribution changes, rules to disable and free-text residue. Active blockers identify tasks depending on an exclusive task and unexpired active drafts referencing one.'
       security:
       - csrfHeader: []
       parameters:
@@ -13623,6 +13623,8 @@ components:
       - TASK_ATTRIBUTIONS
       - EXIT_CONDITION_REFERENCES
       - PENDING_CHANGES
+      - EXTERNAL_TASK_DEPENDENCIES
+      - ACTIVE_DRAFT_REFERENCES
       description: schema.md 4.8 blocking conditions. EXECUTION_INVESTMENT includes voided segments, whose materialized attribution is kept.
     GraphRelation:
       type: string
@@ -13810,6 +13812,43 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PreviewRefVO'
+        taskDependencies:
+          type: array
+          description: Present only for EXTERNAL_TASK_DEPENDENCIES, with one entry per dependency edge.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskDependencyDeletionReferenceVO'
+        draftTaskReferences:
+          type: array
+          description: Present only for ACTIVE_DRAFT_REFERENCES, with one entry per current plan item or latest AI unscheduled entry referencing an exclusive task in an unexpired active draft.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/DraftTaskDeletionReferenceVO'
+    TaskDependencyDeletionReferenceVO:
+      type: object
+      required: [task, dependentTask]
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        dependentTask:
+          $ref: '#/components/schemas/PreviewRefVO'
+          description: The task outside the exclusive task trees that requires task as a prerequisite.
+    DraftTaskDeletionReferenceVO:
+      type: object
+      required: [task, draftId, businessDate]
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        draftId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate:
+          type: string
+          format: date
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: The current draft plan item identity. Omitted for an unscheduled AI rationale entry.
     ResidualNoticeVO:
       type: object
       description: Free-text residue matches; included in the preview basis (ticket 49 Q3.4). Name substring matching may miss abbreviations, old names or indirect references; no match does not mean no residue; some history is read-only and may still show the text after deletion.
@@ -14476,7 +14515,7 @@ components:
           description: All todo tasks, for "查看另外 N 个任务".
     GoalDeletionPreviewVO:
       type: object
-      description: '"删除对象及其关联数据". Tasks are never deleted with the goal (05 Q20.3).'
+      description: '"删除对象及其关联数据". This revision retains tasks and protects business history. Active reference blockers apply only to tasks whose root currently belongs exclusively to this goal; shared task trees are excluded. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.'
       required:
       - previewBasis
       - deletable
