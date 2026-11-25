@@ -1,6 +1,6 @@
 # Goal Planning 流程与目标详情关联任务
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
