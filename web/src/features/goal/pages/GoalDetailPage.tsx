@@ -14,7 +14,7 @@ import { ProblemError } from '../../../lib/http';
 import { EntityHistory } from '../../audit/components/EntityHistory';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
-import { GoalEditDialog, goalImpactMessage } from '../components/GoalEditDialog';
+import { GoalEditDialog } from '../components/GoalEditDialog';
 import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMenu';
 import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalPhasePanel } from '../components/GoalPhasePanel';
@@ -205,9 +205,9 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
         aria-controls={attributesId} onClick={() => setExpanded(!expanded)}>目标属性</button></h2>
       {expanded && data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
         target={{ kind: 'goal', id: data.goalId }} data={data} goalId={data.goalId}
-        onSaved={(counts, fields) => {
-          setImpact(counts ? goalImpactMessage(counts, fields) : undefined);
-          if (counts) setExpanded(true);
+        onSaved={({ impact }) => {
+          setImpact(impact);
+          if (impact) setExpanded(true);
         }} />}
     </div>
     <div className="goal-attribute-content" id={attributesId} hidden={!expanded}>

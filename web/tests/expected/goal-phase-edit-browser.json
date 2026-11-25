@@ -1,0 +1,10 @@
+{
+  "samePanel": true,
+  "saved": "准备演讲提纲",
+  "focusReturned": true,
+  "cancelled": {
+    "samePanel": true,
+    "name": "排练准备",
+    "focusReturned": true
+  }
+}

@@ -1,9 +1,24 @@
-.field-conflict > div { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; }
 .field-conflict {
+  display: grid;
+  min-width: 0;
+  gap: var(--spacing-ui-1);
   margin-block-start: .4rem;
   padding: .6rem .75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
   overflow-wrap: anywhere;
 }
-.field-conflict button { white-space: normal; text-align: start; }
+.field-conflict-values { display: grid; gap: var(--spacing-ui-2); margin: 0; }
+.field-conflict-values > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-ui-1) var(--spacing-ui-2);
+}
+.field-conflict-values dt { grid-column: 1 / -1; }
+.field-conflict-values dd { min-width: 0; margin: 0; }
+@media (min-width: 640px) {
+  .field-conflict-values > div { grid-template-columns: minmax(4rem, auto) minmax(0, 1fr) auto; }
+  .field-conflict-values dt { grid-column: auto; }
+}

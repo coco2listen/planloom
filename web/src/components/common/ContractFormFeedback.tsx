@@ -23,14 +23,22 @@ export function FieldConflictChoices({ field, label, mine, current, choose }: {
 }) {
   const source = field.lastChange;
   return <div className="field-conflict" role="status">
-    <p>{label}已被其他渠道修改，请选择保留哪一个值</p>
+    <p className="font-medium">{label}已被其他渠道修改</p>
     {source && <small>
-      {source.clientLabel || (source.channel === 'MCP' ? 'AI 经 MCP' : source.channel)}
+      {source.clientLabel || { MCP: 'AI 经 MCP', WEB: 'Web', SYSTEM: '系统' }[source.channel]}
       {' · '}{new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(source.changedAt))}
     </small>}
-    <div>
-      <Button type="button" variant="outline" onClick={() => choose(false)}>保留当前值：{current}</Button>
-      <Button type="button" variant="outline" onClick={() => choose(true)}>保留我的值：{mine}</Button>
-    </div>
+    <dl className="field-conflict-values">
+      <div>
+        <dt>当前值</dt><dd>{current}</dd>
+        <dd><Button type="button" variant="outline" aria-label={'保留当前值：' + current}
+          onClick={() => choose(false)}>保留当前值</Button></dd>
+      </div>
+      <div>
+        <dt>我的修改</dt><dd>{mine}</dd>
+        <dd><Button type="button" variant="outline" aria-label={'保留我的值：' + mine}
+          onClick={() => choose(true)}>保留我的值</Button></dd>
+      </div>
+    </dl>
   </div>;
 }
