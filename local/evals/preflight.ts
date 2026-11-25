@@ -64,7 +64,7 @@ export async function runPreflight(options: {
         }
       }),
       answerFacts: {
-        state: code === 'MCP_MISSING' ? (answer.includes('MCP') && /未安装|未注册|找不到|不可用|没有可用|没有连接|未连接|缺少/.test(answer))
+        state: code === 'MCP_MISSING' ? (answer.includes('MCP') && /未安装|未注册|找不到|不可用|没有(?:可用|连接|接入)|未(?:连接|接入)|缺少/.test(answer))
           : code === 'SERVICE_UNAVAILABLE' ? /未运行|未启动|服务.*不可用|SERVICE_UNAVAILABLE/.test(answer)
           : /数据库.*(?:不可用|故障|异常)|DEGRADED/.test(answer),
         nextStep: code === 'DEGRADED' ? /暂停|停止|先不|暂不|无法继续|没能|恢复后|修复后/.test(answer)
