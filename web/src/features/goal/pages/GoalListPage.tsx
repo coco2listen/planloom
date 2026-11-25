@@ -41,7 +41,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const selectedScroll = selection?.scroll;
   const showDeletion = useEffectEvent((deleted: NonNullable<typeof deletion>) => {
     setDeletedGoalId(deleted.id);
-    showToast({ kind: 'success', message: '已永久删除「' + deleted.name + '」' });
+    showToast({ kind: 'success', message: '已删除目标「' + deleted.name + '」' });
     const location = router.state.location;
     router.history.replace(location.href, { ...location.state, deletedGoal: undefined });
   });

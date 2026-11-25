@@ -136,7 +136,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     const blockedSuggestion = goal.allowedActions.includes('CANCEL') ? '可先取消目标，再归档。'
       : goal.allowedActions.includes('ARCHIVE') ? '可归档此目标。' : undefined;
-    menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
+    menuEntries.push({ id: 'DELETE', label: '删除目标', render: menu =>
       <GoalDeletionDialog goalId={goalId} target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
         onDeleted={({ name }) => void onGoalDeleted(name)} /> });
   }

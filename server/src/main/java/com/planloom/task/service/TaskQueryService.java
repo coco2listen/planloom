@@ -74,6 +74,14 @@ public interface TaskQueryService {
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
 
     /**
+     * 为正式计划与执行事实补全任务名称，包含因目标删除而退出当前工作的任务。
+     *
+     * @param taskIds 已绑定在历史记录上的任务标识
+     * @return 按标识索引的任务事实，已删任务没有当前路径和可执行操作
+     */
+    public Map<Long, PlanTaskFacts> historicalPlanFacts(Set<Long> taskIds);
+
+    /**
      * 批量读取到期复习轮次所需的原任务属性与复习可排程状态。
      *
      * @param taskIds 原任务标识

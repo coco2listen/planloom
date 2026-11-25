@@ -3,12 +3,12 @@
 <mapper namespace="com.planloom.goal.mapper.GoalMapper">
   <sql id="goalColumns">
     id, name, description, current_level, expected_outcome, completion_criteria, deadline_date, resource_limits,
-    priority, status, archived_at, version, created_at, updated_at
+    priority, status, archived_at, version, created_at, updated_at, deleted_at
   </sql>
   <insert id="insertGoal">
     INSERT INTO goal (<include refid="goalColumns"/>)
     VALUES (#{id}, #{name}, #{description}, #{currentLevel}, #{expectedOutcome}, #{completionCriteria},
-      #{deadlineDate}, #{resourceLimits}, #{priority}, #{status}, #{archivedAt}, #{version}, #{createdAt}, #{updatedAt})
+      #{deadlineDate}, #{resourceLimits}, #{priority}, #{status}, #{archivedAt}, #{version}, #{createdAt}, #{updatedAt}, #{deletedAt})
   </insert>
   <insert id="insertPhase">
     INSERT INTO phase (id, goal_id, name, description, status, completed_at, skip_confirmed_at, display_order,
@@ -274,6 +274,7 @@
   <select id="list" resultType="com.planloom.goal.model.entity.Goal">
     SELECT <include refid="goalColumns"/> FROM goal
     <where>
+      deleted_at IS NULL
       <if test="!filters.includeArchived">AND archived_at IS NULL</if>
       <if test="!filters.statuses.isEmpty()">
         AND status IN <foreach collection="filters.statuses" item="status" open="(" close=")" separator=",">#{status}</foreach>

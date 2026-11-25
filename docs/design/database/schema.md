@@ -930,6 +930,7 @@ GROUP BY p.business_date;
 | `priority` | TEXT | 是 | `'MEDIUM'` | `CHECK priority IN ('HIGH', 'MEDIUM', 'LOW')` | `HIGH`/`MEDIUM`/`LOW` |
 | `status` | TEXT | 是 | `'ACTIVE'` | `CHECK status IN ('ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED')` |  |
 | `archived_at` | INTEGER |  |  |  |  |
+| `deleted_at` | INTEGER |  |  |  | V9 软删除时刻（UTC 毫秒），为空时属于当前工作 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `created_at` | INTEGER | 是 |  |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
@@ -1085,6 +1086,7 @@ GROUP BY p.business_date;
 | `completed_at` | INTEGER |  |  |  |  |
 | `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，复习第一轮基准 |
 | `archived_at` | INTEGER |  |  |  |  |
+| `deleted_at` | INTEGER |  |  |  | V9 软删除时刻（UTC 毫秒），为空时属于当前工作 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `created_at` | INTEGER | 是 |  |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |

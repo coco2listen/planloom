@@ -313,7 +313,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .eq("task_id", hierarchy.rootId()).orderByAsc("id"));
         References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
             ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
-        List<DependencyRow> related = tasks.related(task.id());
+        List<DependencyRow> related = tasks.related(task.id(), false);
         List<PredecessorVO> predecessors =
             related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList();
         return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs, predecessors),
@@ -324,16 +324,31 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     @Override
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds) {
+        return planFacts(taskIds, false);
+    }
+
+    @Override
+    public Map<Long, PlanTaskFacts> historicalPlanFacts(Set<Long> taskIds) {
+        return planFacts(taskIds, true);
+    }
+
+    private Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds, boolean includeDeleted) {
         if (taskIds.isEmpty()) {
             return Map.of();
         }
         List<Task> records = tasks.selectList(Wrappers.<Task>query()
+            .isNull(!includeDeleted, "deleted_at")
             .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
         Map<Long, List<PredecessorVO>> predecessors = directPredecessors(taskIds);
         Map<Long, Long> changes = tasks.planStatusChanges(taskIds.toString()).stream()
             .collect(Collectors.toMap(StatusChangeRow::taskId, StatusChangeRow::occurredAt));
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            if (task.deletedAt() != null) {
+                return new PlanTaskFacts(task.name(), List.of(),
+                    new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()),
+                    null, List.of(), false);
+            }
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
@@ -349,7 +364,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return Map.of();
         }
         List<Task> records = tasks.selectList(Wrappers.<Task>query()
-            .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
+            .isNull("deleted_at").apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
             HierarchyRow hierarchy = facts.hierarchy().get(task.id());
@@ -485,7 +500,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     @Override
     public TaskListVO list(TaskListQueryDTO filters) {
         LocalDate today = businessDays.today();
-        Map<Long, Task> records = tasks.selectList(null).stream()
+        Map<Long, Task> records = tasks.selectList(Wrappers.<Task>query().isNull("deleted_at")).stream()
             .collect(Collectors.toMap(Task::id, Function.identity()));
         List<Task> candidates = records.values().stream().filter(task -> matchesLocal(task, filters, today)).toList();
         if (candidates.isEmpty()) {
@@ -499,6 +514,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
         Map<Long, Actual> actual = HashMap.newHashMap(records.size());
         Stream.of(tasks.plannedSegments(), tasks.unplannedSegments(), tasks.plannedStates()).flatMap(List::stream)
+            .filter(row -> records.containsKey(row.taskId()))
             .forEach(row -> actual.merge(row.taskId(), new Actual(row.durationMillis(), row.lastExecutedAt()),
                 TaskQueryServiceImpl::mergeActual));
         Set<Long> started = startedTasks(actual.keySet(), records);

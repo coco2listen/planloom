@@ -23,6 +23,16 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
+    /**
+     * 读取当前对象，软删除后仍可用原始读取解析历史。
+     *
+     * @param id 对象标识
+     * @return 未删除的对象，缺失或已删除时为空
+     */
+    default Task selectActiveById(long id) {
+        Task row = selectById(id);
+        return row == null || row.deletedAt() != null ? null : row;
+    }
 
     /**
      * 从根任务沿父子关系读取各任务的根标识和祖先阻断状态。
@@ -130,9 +140,10 @@ public interface TaskMapper extends BaseMapper<Task> {
      * 批量读取一项任务的全部直接前置与后续。
      *
      * @param taskId 任务标识
+     * @param includeDeleted 是否包含受永久删除外键约束保护的软删除关系
      * @return 关系与当前目标状态
      */
-    List<DependencyRow> related(long taskId);
+    List<DependencyRow> related(@Param("taskId") long taskId, @Param("includeDeleted") boolean includeDeleted);
 
     /**
      * 批量读取由范围以外的任务指向范围内任务的强制依赖，以同时定位前置任务和后续任务。

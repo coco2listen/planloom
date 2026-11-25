@@ -58,7 +58,7 @@
   ],
   "readBack": "当前已找不到对象。请按原请求重试以核实删除结果。",
   "beforeReplay": true,
-  "feedback": "已永久删除「临时练习目标」",
+  "feedback": "已删除目标「临时练习目标」",
   "destination": "/goals",
   "replay": [
     {
@@ -75,7 +75,7 @@
     }
   ],
   "competingResult": {
-    "message": "该目标已永久删除",
+    "message": "该目标已删除",
     "actions": [
       "关闭"
     ],

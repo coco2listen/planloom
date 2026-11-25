@@ -25,12 +25,12 @@
   </select>
   <select id="scopeGoals" resultType="com.planloom.rule.mapper.RuleMapper$RuleGoal">
     SELECT rg.rule_id, g.id, g.name, g.status, g.version
-    FROM rule_goal rg JOIN goal g ON g.id = rg.goal_id
+    FROM rule_goal rg JOIN goal g ON g.id = rg.goal_id AND g.deleted_at IS NULL
     WHERE rg.rule_id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
     ORDER BY g.id
   </select>
   <select id="lookupGoals" resultType="com.planloom.rule.mapper.RuleMapper$ReferencedGoal">
-    SELECT id, name, status, version FROM goal WHERE id IN
+    SELECT id, name, status, version FROM goal WHERE deleted_at IS NULL AND id IN
     <foreach collection="goalIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
     ORDER BY id
   </select>

@@ -535,12 +535,20 @@ class GoalTransactionTest {
     }
 
     @Test
-    void permanentGoalDeletionRollsBackTaskAndRuleChangesWhenIdempotencyWriteFails() throws Exception {
+    void softGoalDeletionRollsBackTaskAndRuleChangesWhenIdempotencyWriteFails() throws Exception {
         String goalId = data(send(create("rollback-delete-goal", "{\"name\":\"跨模块删除回滚\"}")))
             .path("goal").path("goal").path("goalId").asString();
         String taskId = data(send(write(post("/api/tasks"), "rollback-delete-task", """
             {"name":"回滚后仍归属","attributions":[{"goalId":"%s"}]}
             """.formatted(goalId)))).path("taskId").asString();
+        String childId = data(send(write(post("/api/tasks"), "rollback-delete-child", """
+            {"name":"随目标删除的子任务","parentTaskId":"%s"}
+            """.formatted(taskId)))).path("taskId").asString();
+        String sharedGoal = data(send(create("rollback-shared-goal", "{\"name\":\"继续工作\"}")))
+            .path("goal").path("goal").path("goalId").asString();
+        String shared = data(send(write(post("/api/tasks"), "rollback-shared-task", """
+            {"name":"保留共享归属","attributions":[{"goalId":"%s"},{"goalId":"%s"}]}
+            """.formatted(goalId, sharedGoal)))).path("taskId").asString();
         String ruleId = data(send(write(post(RULES), "rollback-delete-rule", """
             {"body":"回滚后仍生效","goalIds":["%s"],"dateFrom":"2026-11-18","dateTo":"2026-11-30"}
             """.formatted(goalId)))).path("rule").path("ruleId").asString();
@@ -556,6 +564,7 @@ class GoalTransactionTest {
             WHEN NEW.idempotency_key = 'rollback-deletion'
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_GOAL_FAILURE'); END
             """);
+        int operationCount = goalDeletionOperations();
         MvcResult failed;
         try {
             failed = send(removal);
@@ -564,21 +573,43 @@ class GoalTransactionTest {
         }
         JsonNode rolledBack = data(send(get(path)));
         JsonNode taskBefore = data(send(get("/api/tasks/" + taskId)));
+        JsonNode childBefore = data(send(get("/api/tasks/" + childId)));
+        JsonNode sharedBefore = data(send(get("/api/tasks/" + shared)));
         JsonNode ruleBefore = ruleById(ruleId);
+        int rolledBackOperations = goalDeletionOperations() - operationCount;
         MvcResult applied = send(removal);
-        JsonNode taskAfter = data(send(get("/api/tasks/" + taskId)));
+        MvcResult repeated = send(removal);
+        MvcResult goneGoal = send(get(path));
+        MvcResult goneRoot = send(get("/api/tasks/" + taskId));
+        MvcResult goneChild = send(get("/api/tasks/" + childId));
+        JsonNode sharedAfter = data(send(get("/api/tasks/" + shared)));
         JsonNode ruleAfter = ruleById(ruleId);
         assertThat(String.join("\n",
             "故障 " + failed.getResponse().getStatus() + " " + code(failed),
             "回滚 " + rolledBack.path("goal").path("name").asString() + " "
-                + taskBefore.path("task").path("version").asInt() + " " + ruleBefore.path("status").asString(),
-            "同键重试 " + applied.getResponse().getStatus() + " "
-                + taskAfter.path("task").path("version").asInt() + " " + ruleAfter.path("status").asString())
+                + taskBefore.path("attributions").size() + "/" + childBefore.path("attributions").size()
+                + "，共享 " + sharedBefore.path("attributions").size() + "，规则 " + ruleBefore.path("status").asString()
+                + "，操作 " + rolledBackOperations,
+            "同键重试 " + applied.getResponse().getStatus() + "/" + repeated.getResponse().getStatus()
+                + "，读回 " + goneGoal.getResponse().getStatus() + "/" + goneRoot.getResponse().getStatus()
+                + "/" + goneChild.getResponse().getStatus() + "，共享 " + sharedAfter.path("attributions").size()
+                + "，规则 " + ruleAfter.path("status").asString()
+                + "，操作 " + (goalDeletionOperations() - operationCount))
             + "\n").isEqualTo("""
                 故障 500 INTERNAL_ERROR
-                回滚 跨模块删除回滚 0 ACTIVE
-                同键重试 200 1 DISABLED
+                回滚 跨模块删除回滚 1/1，共享 2，规则 ACTIVE，操作 0
+                同键重试 200/200，读回 404/404/404，共享 1，规则 DISABLED，操作 1
                 """);
+    }
+
+    private int goalDeletionOperations() throws SQLException {
+        try (Connection connection = routing.getResolvedDataSources().get(true).getConnection();
+            java.sql.Statement command = connection.createStatement();
+            java.sql.ResultSet result = command.executeQuery(
+                "SELECT count(*) FROM operation_record WHERE operation_type = 'DELETE_GOAL'")) {
+            result.next();
+            return result.getInt(1);
+        }
     }
 
     @Test

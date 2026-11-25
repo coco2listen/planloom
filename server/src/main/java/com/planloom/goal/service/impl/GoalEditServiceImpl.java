@@ -120,7 +120,8 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.submitNullable(DEADLINE_DATE, current.deadlineDate(), input.deadlineDate()),
             edits.submitNullable("resourceLimits", current.resourceLimits(), input.resourceLimits()),
             edits.submit(PRIORITY, current.priority(), input.priority()),
-            current.status(), current.archivedAt(), current.version() + 1, current.createdAt(), now.toEpochMilli());
+            current.status(), current.archivedAt(), current.version() + 1, current.createdAt(), now.toEpochMilli(),
+            null);
         edits.check(audit, GOAL, goalId, current.version(), input.baseVersion());
         if (current.status() == Goal.Status.COMPLETED && edits.changed(COMPLETION_CRITERIA)) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "已完成目标的完成标准已锁定",
@@ -442,7 +443,7 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     private Phase requirePhase(long id) {
         Phase phase = phaseRows.selectById(id);
-        if (phase == null) {
+        if (phase == null || mapper.selectActiveById(phase.goalId()) == null) {
             throw missing(PHASE, id, "未找到阶段");
         }
         return phase;
@@ -450,7 +451,7 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     private Milestone requireMilestone(long id) {
         Milestone milestone = milestoneRows.selectById(id);
-        if (milestone == null) {
+        if (milestone == null || mapper.selectActiveById(milestone.goalId()) == null) {
             throw missing(MILESTONE, id, "未找到里程碑");
         }
         return milestone;
@@ -525,7 +526,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     private Goal requireGoal(long goalId) {
-        Goal goal = mapper.selectById(goalId);
+        Goal goal = mapper.selectActiveById(goalId);
         if (goal == null) {
             throw missing(GOAL, goalId, "未找到目标");
         }
