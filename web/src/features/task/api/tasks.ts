@@ -41,9 +41,12 @@ export function taskSearch(search: Record<string, unknown>): TaskSearch {
 }
 
 const listKeys = new Set(['status', 'priority', 'goalIds', 'activityTagIds']);
-const unmetPredecessors = z.array(z.object({ type: z.literal('TASK'), id: z.string(), name: z.string() }));
+const unmetPredecessors = z.array(z.object({
+  type: z.literal('TASK'), id: z.string(), name: z.string(), deleted: z.boolean(),
+  status: z.enum(['TODO', 'PAUSED', 'CANCELLED']),
+}));
 
-export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, enabled = true) {
+export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, enabled = true, retainPrevious = !search.includeUnmetPredecessors) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
     if (value === undefined) continue;
@@ -59,7 +62,7 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
       }
       return data;
     },
-    placeholderData: search.includeUnmetPredecessors ? undefined : previous => previous,
+    placeholderData: retainPrevious ? previous => previous : undefined,
     enabled,
   });
 }

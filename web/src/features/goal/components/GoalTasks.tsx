@@ -4,6 +4,7 @@ import { Badge, type BadgeProps } from '../../../components/reui/badge';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useListTasks } from '../../task/api/tasks';
+import { describeTaskPredecessors, TaskDependencyLock } from '../../task/components/TaskDependencyLock';
 import { taskStatuses, type TaskListItem, type TaskStatus } from '../../task/types/task';
 import { goalDetailKey } from '../api/goals';
 
@@ -56,8 +57,11 @@ function GoalTaskRow({ task, goalId }: { task: TaskListItem; goalId: string }) {
 
   return <li className={rowLayout}>
     <div className="grid min-w-0 gap-1 wrap-anywhere">
-      <Link className="w-fit text-sm font-medium text-[var(--color-ui-accent-strong)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
+      <div className="flex min-w-0 items-center gap-1">
+        <Link className="min-w-0 w-fit text-sm font-medium text-[var(--color-ui-accent-strong)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
+        <TaskDependencyLock predecessorNames={describeTaskPredecessors(task.unmetPredecessors ?? [])} />
+      </div>
       {(phase || milestone) && <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
         {phase && <span>阶段：{phase.name}</span>}
         {phase && milestone && <span aria-hidden className="bg-muted-foreground/40 size-1 shrink-0 rounded-full" />}

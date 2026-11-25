@@ -43,6 +43,7 @@ export const notSchedulableReasons = {
   TASK_COMPLETED: '任务已完成',
   ANCESTOR_PAUSED_OR_CANCELLED: '上级任务已暂停或已取消',
   NO_ACTIVE_ATTRIBUTION_PATH: '没有完整有效的目标归属路径',
+  DEPENDENCY_UNMET: '前置任务尚未完成',
   REVIEW_NOT_SCHEDULABLE: '复习不可排程',
 } as const;
 
@@ -61,7 +62,7 @@ export interface TaskListItem {
   ownActualSeconds: number | null;
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
-  unmetPredecessors?: (Ref & { type: 'TASK' })[];
+  unmetPredecessors?: (Ref & { type: 'TASK'; deleted: boolean; status: Exclude<TaskStatus, 'COMPLETED'> })[];
   hasPendingChange: boolean;
   lastExecutedAt: string | null;
   updatedAt: string;

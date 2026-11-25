@@ -101,6 +101,7 @@ export function registerTaskTools(server: McpServer) {
       started: z.enum(["STARTED", "NOT_STARTED"]).optional(),
       includeArchived: z.boolean().optional(),
       schedulable: z.boolean().optional(),
+      includeUnmetPredecessors: z.boolean().optional().describe("Include direct predecessors that are not completed."),
       sort: z.enum(["DUE_DATE", "PRIORITY", "LAST_EXECUTED", "UPDATED_AT", "NAME"]).optional(),
     }),
     request: args => ({

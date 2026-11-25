@@ -1,0 +1,35 @@
+import { Lock } from 'lucide-react';
+import { Tooltip } from 'radix-ui';
+import type { ReactElement } from 'react';
+import { taskStatuses, type TaskStatus } from '../types/task';
+
+export function describeTaskPredecessors(predecessors: { name: string; status: TaskStatus }[]) {
+  return predecessors.map(({ name, status }) => `「${name}」（${taskStatuses[status]}）`).join('、');
+}
+
+export function TaskDependencyLockIcon() {
+  return <Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden data-dependency-lock />;
+}
+
+export function TaskDependencyLock({ predecessorNames, children }: {
+  predecessorNames: string;
+  children?: ReactElement;
+}) {
+  if (!predecessorNames) return children ?? null;
+
+  return <Tooltip.Provider delayDuration={150}>
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        {children ?? <button type="button" aria-label="查看依赖锁定原因"
+          className="inline-flex shrink-0 items-center focus-visible:outline-2 focus-visible:outline-ring">
+          <TaskDependencyLockIcon />
+        </button>}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content sideOffset={6} className="panel z-30 max-w-[min(20rem,calc(100vw-2rem))] px-2 py-1 text-xs wrap-anywhere">
+          等待前置任务 {predecessorNames}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  </Tooltip.Provider>;
+}

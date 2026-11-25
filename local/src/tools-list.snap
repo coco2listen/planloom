@@ -2270,6 +2270,10 @@
         "schedulable": {
           "type": "boolean"
         },
+        "includeUnmetPredecessors": {
+          "description": "Include direct predecessors that are not completed.",
+          "type": "boolean"
+        },
         "sort": {
           "type": "string",
           "enum": [

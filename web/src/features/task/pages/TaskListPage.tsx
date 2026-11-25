@@ -13,6 +13,7 @@ import { useListActivityTags } from '../../schedule/api/schedule';
 import { duration, tagColor } from '../../schedule/components/schedulePresentation';
 import { useListTasks } from '../api/tasks';
 import { CreateIndependentTaskDialog } from '../components/CreateIndependentTaskDialog';
+import { describeTaskPredecessors, TaskDependencyLock, TaskDependencyLockIcon } from '../components/TaskDependencyLock';
 import {
   notSchedulableReasons, startedOptions, taskDeadlines, taskSorts, taskStatuses,
   type Started, type TaskListItem, type TaskSearch, type TaskSort,
@@ -33,7 +34,7 @@ export function TaskListPage({ search, change }: {
   search: TaskSearch;
   change: (next: TaskSearch, replace?: boolean) => void;
 }) {
-  const tasks = useListTasks(search);
+  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true }, true, true);
   const empty = tasks.isSuccess && !tasks.isPlaceholderData && tasks.data.total === 0;
   const allTasks = useListTasks(unrestricted, empty);
   const goals = useListGoals(allGoals);
@@ -205,14 +206,17 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
   const [first, ...others] = item.attributions;
   const tag = item.activityTag;
   const path = first ? [first.goal.name, first.phase?.name, first.milestone?.name].filter(Boolean).join(' · ') : '独立任务';
-  const reasons = item.notSchedulableReasons.map(reason => notSchedulableReasons[reason]).join('、');
+  const reasons = item.notSchedulableReasons.filter(reason => reason !== 'DEPENDENCY_UNMET')
+    .map(reason => notSchedulableReasons[reason]).join('、');
+  const predecessorNames = describeTaskPredecessors(item.unmetPredecessors ?? []);
   const date = item.dueDate?.split('-').map(Number);
-  return <Link className="task-row task-row-link" id={'task-' + item.taskId} to="/tasks/$taskId"
+  return <TaskDependencyLock predecessorNames={predecessorNames}><Link className="task-row task-row-link" id={'task-' + item.taskId} to="/tasks/$taskId"
     params={{ taskId: item.taskId }} onClick={onOpen} data-selected={selected || undefined}
     data-highlighted={highlighted || undefined} aria-description={reasons || undefined}>
     <div>
       <div className="task-row-name">
         <strong>{item.name}</strong>
+        {predecessorNames && <TaskDependencyLockIcon />}
         {!!reasons && <span className="task-badge task-warning task-schedulability">不可排程
           <span className="panel task-schedulability-tip" aria-hidden="true">{reasons}</span>
         </span>}
@@ -237,5 +241,5 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
       : duration(Math.floor(item.ownActualSeconds / 60), '分')}
       <small>{item.estimatedMinutes === null ? '未填写预计' : duration(item.estimatedMinutes, item.estimatedMinutes >= 60 ? '分' : '分钟')}</small>
     </div>
-  </Link>;
+  </Link></TaskDependencyLock>;
 }
