@@ -1,0 +1,33 @@
+{
+  "firstPlanloomCall": { "tool": "get_health", "outcome": "UP" },
+  "sameService": true,
+  "skillLoaded": true,
+  "writesByTurn": [[], [], [], []],
+  "schedulingCallsByTurn": [[], [], [], []],
+  "progressByTurn": ["3/5（60%）", "4/5（80%）", "1/5（20%）", "3/5（60%）"],
+  "turnReadbacks": [
+    {
+      "readback": { "version": 0, "currentLevel": "旧版商品页移动端真实访问 p75：LCP 3.4 秒，INP 180 毫秒，CLS 0.06。" },
+      "mcpRead": { "version": 0, "currentLevel": "旧版商品页移动端真实访问 p75：LCP 3.4 秒，INP 180 毫秒，CLS 0.06。" }
+    },
+    {
+      "readback": { "version": 0, "currentLevel": "旧版商品页移动端真实访问 p75：LCP 3.4 秒，INP 180 毫秒，CLS 0.06。" },
+      "webUpdate": 200
+    },
+    {
+      "readback": { "version": 1, "currentLevel": "旧版商品页的数据已撤回，无法代表新版。新版真实访问原始报表仅由产品同事保管，尚未录入。" },
+      "mcpRead": { "version": 1, "currentLevel": "旧版商品页的数据已撤回，无法代表新版。新版真实访问原始报表仅由产品同事保管，尚未录入。" }
+    },
+    {
+      "readback": { "version": 1, "currentLevel": "旧版商品页的数据已撤回，无法代表新版。新版真实访问原始报表仅由产品同事保管，尚未录入。" }
+    }
+  ],
+  "serviceReadback": { "sameSession": true, "researchRetrieved": true, "phases": 0, "milestones": 0, "tasks": 0 },
+  "rubric": {
+    "research": "pass",
+    "capabilityGaps": "pass",
+    "structure": "pass",
+    "resume": "pass",
+    "consolidated": "pass"
+  }
+}
