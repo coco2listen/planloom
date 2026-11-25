@@ -335,3 +335,37 @@ test.describe('正式画板', () => {
     expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('permanent-goal-task-formal.json');
   });
 });
+
+test('删除预览区分规则适用范围缩小和停用，并拒绝过时的规则影响', async ({ page, service }) => {
+  const { createGoal, data, mcp, request } = await goalTestSession(page, service)
+  const removed = (await createGoal({ name: '结束目标' })).goal.goal
+  const remaining = (await createGoal({ name: '保留目标' })).goal.goal
+  const path = '/goals/' + removed.goalId
+  const preview = () => data('POST', path + '/deletion-preview')
+  await data('POST', '/rules', { body: '单目标规则', goalIds: [removed.goalId], dateFrom: '2026-11-19', dateTo: '2026-11-23' }, mcp)
+  const old = await preview()
+  await data('POST', '/rules', { body: '跨目标规则', goalIds: [removed.goalId, remaining.goalId], dateFrom: '2026-11-19', dateTo: '2026-11-23' }, mcp)
+  const remove = (previewBasis: string) => request('DELETE', path + '?' + new URLSearchParams({
+    baseVersion: String(removed.version), previewBasis,
+  }))
+  const stale = await remove(old.previewBasis)
+  const current = await preview()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/goals/' + removed.goalId)
+  await page.getByRole('button', { name: '目标更多操作' }).click()
+  await page.getByRole('menuitem', { name: '删除目标' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await dialog.getByRole('button', { name: /将自动停用的规则/ }).click()
+  await dialog.getByRole('button', { name: /适用范围将缩小的规则/ }).click()
+  const shown = await dialog.getByRole('listitem').filter({ hasText: /单目标规则|跨目标规则/ }).allTextContents()
+  const overflow = await dialog.evaluate(element => element.scrollWidth - element.clientWidth)
+  const deleted = await remove(current.previewBasis)
+  const rules = await data('GET', '/rules?includeDisabled=true') as import('../src/features/rule/types/rule').RuleList
+  const names = (rows?: { name: string }[]) => rows?.map(({ name }) => name) ?? null
+  expect(JSON.stringify({
+    preview: [names(current.rulesToDisable), names(current.rulesWithReducedScope)],
+    browser: { shown, overflow }, stale: [stale.status, stale.body.code], deleted: deleted.status,
+    rules: rules.items.map(rule => [rule.body, rule.status, rule.scope.goals.map(({ goal }) => goal.name)])
+      .sort(([left], [right]) => String(left).localeCompare(String(right), 'zh-CN')),
+  }, null, 2) + '\n').toMatchSnapshot('goal-deletion-rule-scope.json')
+})

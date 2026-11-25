@@ -344,7 +344,8 @@ public class DayPlanController {
         summary = "修改正式计划项时段",
         description = "Plan-layer local adjustment with version checks by planItemId. A move of an"
             + " ordinary task with an unfinished direct predecessor is rejected with"
-            + " SCHEDULING_CONFLICTS.")
+            + " SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID,"
+            + " including a review item.")
     @PatchMapping("/plan-items/{planItemId}")
     public Result<DayPlanItemVO> updatePlanItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,

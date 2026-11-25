@@ -29,6 +29,23 @@
         ORDER BY r.revision_no
     </select>
 
+    <select id="latestDraftRevisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
+        WITH revisions AS (
+            <include refid="revisionWithSource"/>
+            WHERE r.draft_id IN (SELECT value FROM json_each(#{draftIds}))
+        ), ranked AS (
+            SELECT revisions.*,
+                   row_number() OVER (PARTITION BY draft_id ORDER BY revision_no DESC) AS latest,
+                   row_number() OVER (PARTITION BY draft_id, channel ORDER BY revision_no DESC) AS latest_by_channel
+            FROM revisions
+        )
+        SELECT id, draft_id, revision_no, ai_summary, capacity_status, capacity_allocatable_minutes,
+               capacity_scheduled_minutes, operation_id, channel, client_label, created_at
+        FROM ranked
+        WHERE latest = 1 OR (channel = 'MCP' AND latest_by_channel = 1)
+        ORDER BY draft_id, revision_no
+    </select>
+
     <select id="draftOrigin" resultType="com.planloom.dayplan.mapper.DayPlanMapper$DraftOrigin">
         SELECT coalesce(max(o.channel = 'MCP'), 0) AS ai_generated,
                coalesce(max(o.channel = 'WEB'), 0) AS web_edited_before_publish

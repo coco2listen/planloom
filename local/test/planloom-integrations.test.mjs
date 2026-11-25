@@ -154,8 +154,31 @@ test('隔离项目的安装目标不能经符号链接落到用户配置', (t) =
   mkdirSync(join(f.project, '.codex'));
   symlinkSync(f.config, f.projectConfig);
   const fileSymlink = f.call('install', f.project, 'CODEX', 'MCP');
-  f.snapshot({ directorySymlinks, fileSymlink, userConfigUnchanged: before.equals(readFileSync(f.config)),
+  const report = result => ({ exit: result.exit, items: result.output.items });
+  f.snapshot({ directorySymlinks: report(directorySymlinks), fileSymlink: report(fileSymlink),
+    userConfigUnchanged: before.equals(readFileSync(f.config)),
     userSkillCreated: existsSync(join(f.globalSkills, 'goal-planning')) });
+});
+
+test('隔离各客户端安装路径的问题，继续安装其他请求项', (t) => {
+  const f = fixture(t);
+  fakeClaudeCli(f);
+  symlinkSync(f.config, join(f.project, '.mcp.json'));
+  symlinkSync(join(f.home, '.agents'), join(f.project, '.claude'));
+  const before = readFileSync(f.config);
+  const codexOnly = f.call('install', f.project, ...codexItems);
+  const mixed = f.call('install', f.project, 'CLAUDE_CODE', 'MCP', 'CODEX', 'MCP',
+    'CLAUDE_CODE', 'SKILL', 'CODEX', 'SKILL');
+
+  const other = join(f.root, '第二个项目');
+  mkdirSync(other);
+  writeFileSync(join(other, '.codex'), '不可用的 Codex 目录');
+  symlinkSync(join(f.home, '.agents'), join(other, '.agents'));
+  const claudeOnly = f.call('install', other, 'CLAUDE_CODE', 'MCP', 'CLAUDE_CODE', 'SKILL');
+  const observe = result => ({ exit: result.exit, items: result.output?.items,
+    states: result.output?.status?.clients.map(client => [client.mcp.state, client.skills.state]) });
+  f.snapshot({ codexOnly: observe(codexOnly), mixed: observe(mixed), claudeOnly: observe(claudeOnly),
+    userConfigUnchanged: before.equals(readFileSync(f.config)), userSkillsUnchanged: !existsSync(join(f.globalSkills, 'goal-planning')) });
 });
 
 test('快捷入口提示输入目录，回车使用已记录目录', (t) => {
@@ -253,6 +276,53 @@ test('仅修复本应用已写入的 Codex MCP 旧 Node 入口并保留 TOML 其
     onlyCommandChanged: repaired === prior.replace(JSON.stringify(join(f.bin, 'node')), JSON.stringify(replacement)),
     conflict: conflict.output.items, userModifiedPreserved: userModified === readFileSync(f.projectConfig, 'utf-8'),
   });
+});
+
+test('Codex MCP 更新在配置写入前后中断时都能重试', (t) => {
+  const f = fixture(t);
+  const original = '# preserved\nmodel = "fixture"\n';
+  f.setupToml(original);
+  f.call('install', f.project, 'CODEX', 'MCP');
+  f.pathRecord({ node: '/usr/bin/true' });
+  function interrupt(afterRename) {
+    const hook = `import fs from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      const rename = fs.renameSync;
+      fs.renameSync = (source, target) => {
+        if (target !== ${JSON.stringify(f.projectConfig)}) return rename(source, target);
+        if (${afterRename}) rename(source, target);
+        throw new Error('interrupted config write');
+      };
+      syncBuiltinESMExports();`;
+    f.env.NODE_OPTIONS = '--import=data:text/javascript,' + encodeURIComponent(hook);
+    try {
+      f.call('install', f.project, 'CODEX', 'MCP');
+    } finally {
+      delete f.env.NODE_OPTIONS;
+    }
+    return f.call('status').output.clients[0].mcp.state;
+  }
+  const interruptedBefore = interrupt(false);
+  const interruptedAfter = interrupt(true);
+  f.pathRecord({ node: '/usr/bin/false' });
+  const staleAfter = f.call('status').output.clients[0].mcp.state;
+  const retry = f.call('install', f.project, 'CODEX', 'MCP');
+  expect({ interruptedBefore, interruptedAfter, staleAfter, retry: retry.output.items,
+    prefixPreserved: readFileSync(f.projectConfig, 'utf-8').startsWith(original) }).toMatchInlineSnapshot(`
+    {
+      "interruptedAfter": "WRITTEN_UNTRUSTED",
+      "interruptedBefore": "PARTIAL",
+      "prefixPreserved": true,
+      "retry": [
+        {
+          "client": "CODEX",
+          "kind": "MCP",
+          "outcome": "INSTALLED",
+        },
+      ],
+      "staleAfter": "PARTIAL",
+    }
+  `);
 });
 
 test('正式发行包摘要无法核对时不回报安装成功', (t) => {

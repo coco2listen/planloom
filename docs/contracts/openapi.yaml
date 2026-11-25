@@ -735,7 +735,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment with version checks by planItemId. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS.
+      description: Plan-layer local adjustment with version checks by planItemId. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item.
       security:
       - csrfHeader: []
       parameters:
@@ -786,6 +786,7 @@ paths:
         - PLAN_LAYER_FROZEN
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - REFERENCE_INVALID
         - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
@@ -1029,7 +1030,7 @@ paths:
       - execution
       operationId: updatePlanItemExecutionStatus
       summary: 修改计划项执行状态
-      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed.
+      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work, including a review item.
       security:
       - csrfHeader: []
       parameters:
@@ -1164,7 +1165,7 @@ paths:
       - execution
       operationId: startPlanItemTimer
       summary: 开始计划项计时
-      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped.
+      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
       security:
       - csrfHeader: []
       parameters:
@@ -1236,7 +1237,7 @@ paths:
       - execution
       operationId: startUnplannedActivityTimer
       summary: 开始计划外活动计时
-      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules.
+      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work.
       security:
       - csrfHeader: []
       parameters:
@@ -1836,7 +1837,7 @@ paths:
       - execution
       operationId: updateUnplannedActivity
       summary: 修改计划外活动（Web）
-      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed.
+      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task.
       security:
       - csrfHeader: []
       parameters:
@@ -14589,6 +14590,7 @@ components:
       - tasksKeepingOtherGoals
       - sharedTaskAttributions
       - rulesToDisable
+      - rulesWithReducedScope
       - residue
       properties:
         previewBasis:
@@ -14629,6 +14631,11 @@ components:
           items:
             $ref: '#/components/schemas/PreviewRefVO'
           description: Rules that lose their last goal and are disabled with GOAL_SCOPE_EMPTIED (06 Q20).
+        rulesWithReducedScope:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+          description: Rules that lose this goal and retain their other goals, date range and status.
         residue:
           $ref: '#/components/schemas/ResidualNoticeVO'
     SharedTaskAttributionVO:

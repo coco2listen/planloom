@@ -19,7 +19,7 @@ const rowLayout = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2
 
 export function GoalTasks({ goalId }: { goalId: string }) {
   const search = { goalIds: goalId, status: 'all', includeArchived: true } as const;
-  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true });
+  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true }, { live: true });
   const query = useQueryClient();
   const retry = () => {
     void tasks.refetch();

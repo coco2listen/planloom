@@ -87,6 +87,16 @@
     )
     SELECT task.* FROM task JOIN descendants ON task.id = descendants.id ORDER BY task.id
   </select>
+  <select id="rootedTasks" resultType="com.planloom.task.mapper.TaskMapper$RootedTask">
+    WITH RECURSIVE descendants(root_id, id, name, version) AS (
+      SELECT id, id, name, version FROM task
+      WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{rootIds}))
+      UNION ALL
+      SELECT descendants.root_id, child.id, child.name, child.version FROM task child
+      JOIN descendants ON child.parent_id = descendants.id AND child.deleted_at IS NULL
+    )
+    SELECT root_id, id, name, version FROM descendants ORDER BY root_id, id
+  </select>
   <select id="ancestors" resultType="com.planloom.task.model.entity.Task">
     WITH RECURSIVE ancestors(id, parent_id, depth) AS (
       SELECT id, parent_id, 0 FROM task WHERE id = #{taskId} AND deleted_at IS NULL

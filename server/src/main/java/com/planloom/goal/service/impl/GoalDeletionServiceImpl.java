@@ -177,6 +177,8 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
             conditions.size(), taskRefs(exclusiveTasks), taskRefs(sharedTasks), sharedAttributions,
             affectedRules.stream().filter(change -> change.remaining().goalIds().isEmpty())
                 .map(GoalScopeChange::ref).toList(),
+            affectedRules.stream().filter(change -> !change.remaining().goalIds().isEmpty())
+                .map(GoalScopeChange::ref).toList(),
             mentions.notice());
         return new Impact(preview, phaseIds, milestoneIds, conditionIds, terminal, Set.copyOf(decisionTargets),
             exclusiveTasks, sharedRoots);

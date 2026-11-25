@@ -47,7 +47,9 @@ export const taskUnmetPredecessorSchema = z.object({
 });
 const unmetPredecessors = z.array(taskUnmetPredecessorSchema);
 
-export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, enabled = true, retainPrevious = !search.includeUnmetPredecessors) {
+export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, {
+  enabled = true, retainPrevious = !search.includeUnmetPredecessors, live = false,
+}: { enabled?: boolean; retainPrevious?: boolean; live?: boolean } = {}) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
     if (value === undefined) continue;
@@ -63,6 +65,8 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
       }
       return data;
     },
+    refetchInterval: live ? 5_000 : false,
+    refetchOnWindowFocus: live ? 'always' : true,
     placeholderData: retainPrevious ? previous => previous : undefined,
     enabled,
   });
