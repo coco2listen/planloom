@@ -1,0 +1,45 @@
+{
+  "initial": {
+    "buttonDisabled": true,
+    "reason": "1 条成果条件缺少证明"
+  },
+  "beforeAchieve": {
+    "buttonEnabled": true,
+    "progress": "0 / 1",
+    "route": "项目实践，进行中，退出条件 0 / 2"
+  },
+  "prefilled": {
+    "description": "覆盖率报告 86%。",
+    "link": "https://ci.example.com/order/coverage",
+    "path": "coverage/index.html",
+    "task": "编写订单服务单元测试"
+  },
+  "achieveImpact": "项目实践 · 满足的退出条件 0/2 → 1/2",
+  "afterWithdraw": {
+    "status": "已达成",
+    "problem": "当前证明存在问题；已达成状态不会自动撤销",
+    "progress": "1 / 1",
+    "route": "项目实践，进行中，退出条件 1 / 2"
+  },
+  "correctImpact": "项目实践 · 满足的退出条件 1/2 → 0/2",
+  "afterCorrection": {
+    "status": "未达成",
+    "progress": "0 / 1",
+    "route": "项目实践，进行中，退出条件 0 / 2"
+  },
+  "retained": "补记新的覆盖率报告。",
+  "events": [
+    {
+      "title": "纠正里程碑达成「完成订单服务」",
+      "source": "Web"
+    },
+    {
+      "title": "确认里程碑达成「完成订单服务」",
+      "source": "Web"
+    },
+    {
+      "title": "撤回成果证明「核心路径单元测试覆盖率不低于 80%」",
+      "source": "Web"
+    }
+  ]
+}

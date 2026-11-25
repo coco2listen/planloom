@@ -1,0 +1,15 @@
+{
+  "retryBeforeReading": 0,
+  "missedWrite": [
+    "练习演讲",
+    0
+  ],
+  "replayedSameRequest": true,
+  "retried": "每周演讲练习",
+  "finishedWrite": [
+    "周末演讲练习",
+    2
+  ],
+  "verified": "读回的当前值与本次提交一致。",
+  "patchRequests": 3
+}

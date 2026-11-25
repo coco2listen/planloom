@@ -82,8 +82,12 @@ export type GoalEditTarget =
 
 export function useSaveGoalEdit(goalId: string) {
   const query = useQueryClient();
-  const refresh = () => void query.invalidateQueries({ queryKey: ['goals'] });
+  const detailKey = ['goals', 'detail', goalId];
+  const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
   async function save(target: GoalEditTarget, values: Record<string, unknown>, headers: HeadersInit) {
+    const proposals = target.kind === 'milestone' ? query.getQueryData<GoalDetail>(detailKey)?.pendingChanges
+      .filter(item => item.target.type === 'MILESTONE' && item.target.id === target.id
+        && item.status === 'PENDING' && !item.possiblyStale) ?? [] : [];
     let updated: GoalUpdateResult | Phase | Milestone;
     const options = { method: 'PATCH', headers };
     const id = encodeURIComponent(target.id);
@@ -98,7 +102,7 @@ export function useSaveGoalEdit(goalId: string) {
         updated = (await request<Milestone>('/api/milestones/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
         break;
     }
-    query.setQueryData<GoalDetail>(['goals', 'detail', goalId], detail => {
+    query.setQueryData<GoalDetail>(detailKey, detail => {
       if (!detail) return detail;
       const result = updated;
       if ('goal' in result) return { ...detail, goal: result.goal };
@@ -106,10 +110,24 @@ export function useSaveGoalEdit(goalId: string) {
         milestones: detail.milestones.map(item => item.milestoneId === result.milestoneId ? result : item) };
       return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId ? result : item) };
     });
-    refresh();
-    return 'goal' in updated ? updated.impact : undefined;
+    const refreshing = refresh();
+    if ('goal' in updated) return { name: updated.goal.name, impact: updated.impact };
+    if (proposals.length === 0) return { name: updated.name };
+
+    await refreshing;
+    const proposalIds = new Set(proposals.map(item => item.pendingChangeId));
+    const stale = query.getQueryData<GoalDetail>(detailKey)?.pendingChanges.filter(item =>
+      proposalIds.has(item.pendingChangeId) && item.status === 'PENDING' && item.possiblyStale).length;
+    return { name: updated.name, stale };
   }
-  const readLatest = () => query.refetchQueries({ queryKey: ['goals', 'detail', goalId] },
-    { throwOnError: true, cancelRefetch: false });
+  async function readLatest(target: GoalEditTarget) {
+    await query.refetchQueries({ queryKey: detailKey, exact: true }, { throwOnError: true, cancelRefetch: false });
+    const detail = query.getQueryData<GoalDetail>(detailKey);
+    const current = target.kind === 'goal' ? detail?.goal
+      : target.kind === 'phase' ? detail?.phases.find(phase => phase.phaseId === target.id)
+        : detail?.milestones.find(milestone => milestone.milestoneId === target.id);
+    if (!current) throw new Error('找不到要核实的对象。');
+    return current;
+  }
   return { save, refresh, readLatest };
 }
