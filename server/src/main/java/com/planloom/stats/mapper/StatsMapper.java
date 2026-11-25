@@ -34,7 +34,7 @@ public interface StatsMapper {
     }
 
     /** 用于回显或筛选的分类引用。 */
-    record CategoryRow(long id, String name, String colorKey) {
+    record CategoryRow(long id, String name, String colorKey, boolean deleted) {
     }
 
     /**

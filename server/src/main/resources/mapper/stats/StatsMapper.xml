@@ -45,11 +45,11 @@
         ) WHERE rank = 1
     </select>
     <select id="goals" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
-        SELECT id, name, NULL AS color_key FROM goal WHERE id IN
+        SELECT id, name, NULL AS color_key, deleted_at IS NOT NULL AS deleted FROM goal WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <select id="tags" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
-        SELECT id, name, coalesce(color_key, lower(builtin_code)) AS color_key FROM activity_tag WHERE id IN
+        SELECT id, name, coalesce(color_key, lower(builtin_code)) AS color_key, 0 AS deleted FROM activity_tag WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 </mapper>

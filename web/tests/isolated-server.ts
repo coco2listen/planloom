@@ -51,9 +51,11 @@ async function stop(child: ChildProcess) {
 export const test = base.extend<{
   service: Service;
   initialClock: string;
+  initialJar?: string;
 }>({
   initialClock: ['2026-11-19T04:00:00Z', { option: true }],
-  service: async ({ request, initialClock }, use, info) => {
+  initialJar: [undefined, { option: true }],
+  service: async ({ request, initialClock, initialJar }, use, info) => {
     const jar = process.env.PLANLOOM_TEST_JAR
     if (!jar || !(await stat(resolve(jar))).isFile()) {
       throw new Error('请将 PLANLOOM_TEST_JAR 指向打包后的服务 JAR')
@@ -110,7 +112,7 @@ export const test = base.extend<{
       const health = () => read<HealthVO>('/api/health')
       const children: ChildProcess[] = []
 
-      async function launch(appHome: string) {
+      async function launch(appHome: string, serverJar = jarPath) {
         const descriptor = openSync(log, 'a', 0o600)
         let child: ChildProcess
         try {
@@ -119,7 +121,7 @@ export const test = base.extend<{
             '--enable-native-access=ALL-UNNAMED',
             '-Duser.home=' + directory,
             '-Duser.timezone=Asia/Shanghai',
-            '-jar', jarPath,
+            '-jar', serverJar,
             '--spring.profiles.active=test',
           ], {
             env: {
@@ -150,7 +152,7 @@ export const test = base.extend<{
       }
 
       try {
-        let child = await launch(home)
+        let child = await launch(home, initialJar ? resolve(initialJar) : jarPath)
         await use({
           url, pid: child.pid!, home, userHome: directory, codexHome, workspace, health, setClock,
           stopProcess: () => stop(child),

@@ -239,7 +239,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
         Function<Long, ActivityTagRefVO> tags = references(activityTags);
-        Map<Long, PlanTaskFacts> taskFacts = formalTaskFacts(items);
+        Map<Long, PlanTaskFacts> taskFacts = historicalTaskFacts(items);
         EffectiveScheduleDayVO effective = review ? null : schedule.effectiveDay(date);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         List<SchedulingConflictVO> conflicts =
@@ -319,7 +319,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         LocalDate date = LocalDate.parse(plan.getBusinessDate());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
-        Map<Long, PlanTaskFacts> taskFacts = formalTaskFacts(items);
+        Map<Long, PlanTaskFacts> taskFacts = historicalTaskFacts(items);
         BusinessDayVO day = days.businessDay(date, now);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         CarrierPass carried = mcp || item.review() == null ? null : reviewPasses.planItems(Set.of(id)).get(id);
@@ -923,7 +923,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, List<Item>> snapshots = ids.isEmpty() ? Map.of() : draftSnapshots(ids, 1);
         List<Item> allItems = snapshots.values().stream().flatMap(List::stream).toList();
         Function<Long, ActivityTagRefVO> tags = references(lookupTags(allItems));
-        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(allItems);
+        Map<Long, PlanTaskFacts> taskFacts = historicalTaskFacts(allItems);
         Map<Long, List<Revision>> revisionsByDraft = ids.isEmpty() ? Map.of() : mapper.revisions(ids).stream()
             .collect(Collectors.groupingBy(Revision::draftId));
         Set<Long> aiRevisions = revisionsByDraft.values().stream().flatMap(List::stream)
@@ -971,7 +971,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, Item> current = byId(snapshots.getOrDefault(currentVersion.getId(), List.of()));
         List<Item> allItems = snapshots.values().stream().flatMap(List::stream).toList();
         Function<Long, ActivityTagRefVO> tags = references(lookupTags(allItems));
-        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(allItems);
+        Map<Long, PlanTaskFacts> taskFacts = historicalTaskFacts(allItems);
         Map<ReviewRoundKey, PlanningRoundFacts> reviews = planningFacts(allItems, date);
         boolean frozen = !clock.instant().isBefore(days.day(date).end());
         ArrayList<PlanVersionVO> history = new ArrayList<>();
@@ -1041,11 +1041,11 @@ public class DayPlanServiceImpl implements DayPlanService {
         Revision latest = recent.getLast();
         List<Item> items = draftItems(latest.id());
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
-        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
-        Map<ReviewRoundKey, PlanningRoundFacts> reviews = planningFacts(items, effective.businessDate());
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts, reviews);
         boolean active = DraftStatus.ACTIVE.name().equals(draft.getStatus());
         boolean expired = active && !now.isBefore(effective.endAt().toInstant());
+        Map<Long, PlanTaskFacts> taskFacts = active && !expired ? draftTaskFacts(items) : historicalTaskFacts(items);
+        Map<ReviewRoundKey, PlanningRoundFacts> reviews = planningFacts(items, effective.businessDate());
+        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts, reviews);
         ArrayList<DraftAction> allowed = new ArrayList<>();
         ArrayList<DraftBlockedActionVO> blocked = new ArrayList<>();
         if (!mcp && active) {
@@ -1108,7 +1108,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         Set<Long> oldTaskIds = stored.values().stream().flatMap(List::stream).map(Item::taskId)
             .filter(Objects::nonNull).filter(id -> !taskFacts.containsKey(id)).collect(Collectors.toSet());
         Map<Long, PlanTaskFacts> allTasks = new HashMap<>(taskFacts);
-        allTasks.putAll(taskQuery.planFacts(oldTaskIds));
+        allTasks.putAll(taskQuery.historicalPlanFacts(oldTaskIds));
         List<Map<Long, Item>> history = revisions.subList(beforeAi, revisions.size()).stream()
             .map(revision -> byId(stored.getOrDefault(revision.id(), List.of()))).toList();
         int prior = input - beforeAi;
@@ -1910,7 +1910,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             .toList();
     }
 
-    private Map<Long, PlanTaskFacts> formalTaskFacts(List<Item> items) {
+    private Map<Long, PlanTaskFacts> historicalTaskFacts(List<Item> items) {
         return taskQuery.historicalPlanFacts(
             items.stream().map(Item::taskId).filter(Objects::nonNull).collect(Collectors.toSet()));
     }

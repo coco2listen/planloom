@@ -3092,7 +3092,7 @@ paths:
       - goal
       operationId: deleteGoal
       summary: 删除目标及其专属任务
-      description: Web only. Soft-deletes the goal and its exclusive task trees, removes its current task attributions and rule scopes, and hides its route from current work. Shared task trees retain their remaining goals. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED. A replay returns the original 200.
+      description: Web only. Soft-deletes the goal and its exclusive task trees, removes its current task attributions and rule scopes, and hides its route from current work. Shared task trees retain their remaining goals. Formal plan versions, execution records and historical goal attribution are retained. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -3263,7 +3263,7 @@ paths:
       - goal
       operationId: createGoal
       summary: 创建目标及其规划结构
-      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings.
+      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.
       x-mcp-tool: create_goal
       security:
       - mcpBearer: []
@@ -3288,6 +3288,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -3303,6 +3305,8 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
@@ -4026,7 +4030,7 @@ paths:
       - goal
       operationId: previewGoalDeletion
       summary: 预览删除目标及其专属任务
-      description: Web-only preview of the goal and exclusive task trees leaving current work, shared task trees and their remaining goals, route and rule effects, blockers and retained free text.
+      description: Web-only preview of the goal and exclusive task trees leaving current work, shared task trees and their remaining goals, route and rule effects, blockers and retained free text. Existing plan versions, execution records and historical goal attribution are retained.
       security:
       - csrfHeader: []
       parameters:
@@ -5823,7 +5827,7 @@ paths:
       - task
       operationId: createTask
       summary: 创建任务
-      description: MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs.
+      description: MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.
       x-mcp-tool: create_task
       security:
       - mcpBearer: []
@@ -5850,6 +5854,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -5867,6 +5873,8 @@ paths:
         - REQUEST_REJECTED
         '409':
         - GOAL_STATUS_CONFLICT
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
@@ -9205,7 +9213,7 @@ paths:
       - name: filter
         in: query
         required: false
-        description: ALL (default), UNASSIGNED (GOAL dimension only; with ACTIVITY_TAG it is 400 VALIDATION_FAILED) or the id of a goal or activity tag matching dimension. An unknown id, an id of another type or a permanently deleted object is 422 REFERENCE_INVALID. Archived goals and disabled tags are allowed (Q23).
+        description: ALL (default), UNASSIGNED (GOAL dimension only; with ACTIVITY_TAG it is 400 VALIDATION_FAILED) or the id of a goal or activity tag matching dimension. An unknown id, an id of another type or a permanently deleted object is 422 REFERENCE_INVALID. Archived goals, soft-deleted goals and disabled tags are allowed (Q23). Soft-deleted goals retain their names and carry deleted=true in statistics references.
         schema:
           type: string
           pattern: '^(ALL|UNASSIGNED|[0-9]{1,19})$'
@@ -13713,10 +13721,10 @@ components:
           type:
           - string
           - 'null'
-          description: Resolved when read; null only when the object was permanently deleted (deleted is true). Never a stored name snapshot.
+          description: Resolved when read. An unavailable name for a deleted object is null. Historical statistics may return the retained name of a soft-deleted goal. Never a stored name snapshot.
         deleted:
           type: boolean
-          description: True only when a deletion record proves the object was permanently deleted; missing objects without such a record are a data error, not reported as deleted.
+          description: True when deletion is confirmed. Missing objects without a deletion record or soft-deletion marker are a data error.
     DueHintVO:
       type: object
       description: Computed by the current business date; absent when there is no deadline or the object is completed or cancelled.
@@ -14569,7 +14577,7 @@ components:
           description: All todo tasks, for "查看另外 N 个任务".
     GoalDeletionPreviewVO:
       type: object
-      description: The current goal, route and exclusive task trees leave current work. Shared task trees retain their remaining goals. Existing business-history blockers continue to apply. Active reference blockers apply only to exclusive task trees. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.
+      description: The current goal, route and exclusive task trees leave current work. Shared task trees retain their remaining goals. Formal plan versions, execution records, historical investment and confirmed attribution corrections remain readable and do not block goal deletion. Completion confirmation, outcome evidence, phase switch and milestone achievement history and pending changes retain their existing protections. Active reference blockers apply only to exclusive task trees. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.
       required:
       - previewBasis
       - deletable

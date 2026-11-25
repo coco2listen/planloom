@@ -112,7 +112,7 @@ function ScopePicker({ data, change, disabled }: { data: StatsVO; change: (filte
       <button type="button" aria-pressed={selected === 'ALL'} onClick={() => choose()}>{all}</button>
       {goal ? <>
         <button type="button" aria-pressed={selected === 'UNASSIGNED'} onClick={() => choose('UNASSIGNED')}>未归属</button>
-        <GoalOptions change={choose} selected={selected} />
+        <GoalOptions breakdown={data.breakdown} change={choose} selected={selected} />
       </> : <TagOptions change={choose} selected={selected} />}
     </PopoverContent>
   </Popover>;
@@ -125,10 +125,16 @@ function ScopeOptions({ choices, selected, change }: {
     onClick={() => change(choice.id)}>{choice.name}</button>)}</>;
 }
 
-function GoalOptions({ selected, change }: { selected: string; change: (id: string) => void }) {
+function GoalOptions({ breakdown, selected, change }: {
+  breakdown: StatsVO['breakdown']; selected: string; change: (id: string) => void;
+}) {
   const goals = useListGoals({ status: 'all', includeArchived: true });
-  const choices = goals.data?.items.map(goal => ({ id: goal.goalId, name: goal.name })) ?? [];
-  return <ScopeOptions choices={choices} selected={selected} change={change} />;
+  const historical = breakdown.items.flatMap(({ category: { ref } }) =>
+    ref?.deleted && ref.name ? [{ id: ref.id, name: ref.name + '（已删除）' }] : []);
+  const historicalIds = new Set(historical.map(goal => goal.id));
+  const choices = goals.data?.items.filter(goal => !historicalIds.has(goal.goalId))
+    .map(goal => ({ id: goal.goalId, name: goal.name })) ?? [];
+  return <ScopeOptions choices={[...choices, ...historical]} selected={selected} change={change} />;
 }
 
 function TagOptions({ selected, change }: { selected: string; change: (id: string) => void }) {

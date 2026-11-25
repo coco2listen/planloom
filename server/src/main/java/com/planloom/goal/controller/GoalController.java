@@ -69,7 +69,7 @@ public class GoalController {
      */
     @McpTool(value = "create_goal", mcpOnly = true)
     @Operation(summary = "创建目标及其规划结构",
-        description = "MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings.")
+        description = "MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.")
     @PostMapping("/goals")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<GoalCreatedVO> createGoal(

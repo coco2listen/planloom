@@ -195,7 +195,7 @@ public class StatsServiceImpl implements StatsService {
 
     private static PreviewRefVO reference(CategoryRow row, StatsDimension dimension) {
         RefTargetType type = dimension == StatsDimension.GOAL ? RefTargetType.GOAL : RefTargetType.ACTIVITY_TAG;
-        return new PreviewRefVO(type, Long.toString(row.id()), row.name(), false);
+        return new PreviewRefVO(type, Long.toString(row.id()), row.name(), row.deleted());
     }
 
     private static List<StatsRangeVO> periods(StatsPeriod period, LocalDate anchor, LocalDate today) {
