@@ -420,6 +420,8 @@ function ItemFeedback({ kind, reason, client, outcomes }: {
   const detail = outcome?.failure ? outcome.failure.detail ?? failureLabels[outcome.failure.code]
     : outcome?.outcome === 'UNCONFIRMED' ? '重新读取配置时未能确认安装结果。'
     : reason ? checkFailure(reason, client.client, client.program)
+    : kind === 'MCP' && client.client === 'CLAUDE_CODE' && client.mcp.state === 'INSTALLED'
+      ? '在该项目打开新的 Claude Code 会话，并按提示批准 Planloom MCP。'
     : undefined;
   return detail && <p className="muted">{detail}</p>;
 }
