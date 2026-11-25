@@ -4,13 +4,8 @@ import { PendingChangeCard } from '../../pendingchange/components/PendingChangeC
 import type { Milestone, Phase } from '../types/goal';
 import { EvidenceConditions } from './OutcomeEvidence';
 import { LifecycleImpactContent } from './GoalLifecycleActions';
+import { goalPendingChangeLabels as labels } from '../types/lifecycle';
 import type { GoalPendingChange, RouteEditPreview } from '../types/pending-changes';
-
-const labels = {
-  MILESTONE_POSTPONE: '里程碑延期', ROUTE_CHANGE: '重大路线变更', PHASE_SWITCH: '阶段切换',
-  GOAL_PAUSE: '暂停目标', GOAL_RESUME: '恢复目标', GOAL_CANCEL: '取消目标',
-  MILESTONE_PAUSE: '暂停里程碑', MILESTONE_RESUME: '恢复里程碑', MILESTONE_CANCEL: '取消里程碑',
-};
 
 export function GoalPendingChanges({ changes, phases, milestones }: {
   changes: GoalPendingChange[];

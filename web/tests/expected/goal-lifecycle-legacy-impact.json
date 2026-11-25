@@ -1,0 +1,29 @@
+{
+  "legacy": [
+    200,
+    "SUCCESS",
+    "PENDING"
+  ],
+  "legacyReadOnly": null,
+  "reassessed": [
+    200,
+    "SUCCESS",
+    "INVALIDATED"
+  ],
+  "replacement": [
+    202,
+    "PENDING_CHANGE_CREATED",
+    "PENDING"
+  ],
+  "currentReadOnly": [
+    [
+      "PHASE",
+      "完善文档"
+    ],
+    [
+      "OUTCOME_EVIDENCE",
+      "发布接口文档"
+    ]
+  ],
+  "currentGoal": "ACTIVE"
+}
