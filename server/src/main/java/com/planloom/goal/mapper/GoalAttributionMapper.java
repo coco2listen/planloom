@@ -21,7 +21,7 @@ public interface GoalAttributionMapper {
      * @param ids 目标标识 JSON 列表
      * @return 目标摘要
      */
-    @Select("SELECT id, name, status FROM goal WHERE id IN (SELECT value FROM json_each(#{ids}))")
+    @Select("SELECT id, name, status FROM goal WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))")
     List<GoalRow> goals(String ids);
 
     /**

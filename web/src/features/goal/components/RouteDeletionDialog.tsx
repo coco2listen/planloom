@@ -181,7 +181,7 @@ function DeletionImpact({ preview, label, targetId, name }: { preview: DeletionP
   const phases = preview.phases ?? [];
   const milestones = preview.milestones ?? [];
   const consequences = [
-    { label: '将成为独立任务', refs: preview.tasksBecomingIndependent ?? [] },
+    { label: '将移出的专属任务', refs: preview.exclusiveTasksToDelete ?? [] },
     { label: '仍保留其他目标归属的任务', refs: preview.tasksKeepingOtherGoals ?? [] },
     { label: '将自动停用的规则', refs: preview.rulesToDisable ?? [] },
     { label: '将解除的目标归属', refs: preview.attributionGoals ?? [] },

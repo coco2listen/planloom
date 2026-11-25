@@ -1,4 +1,5 @@
 import type { HistoryEntry } from '../../audit/types/history';
+import type { TaskUnmetPredecessor } from '../../task/types/task';
 import type { GoalPendingChange } from './pending-changes';
 
 export const goalStatuses = {
@@ -50,6 +51,7 @@ export interface GoalListItem {
   deadlineHint?: DueHint;
   milestones: ProgressRatio;
   tasks: ProgressRatio;
+  dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[] }[];
   totalInvestmentSeconds: number | null;
   monthInvestmentSeconds: number | null;
   updatedAt: string;

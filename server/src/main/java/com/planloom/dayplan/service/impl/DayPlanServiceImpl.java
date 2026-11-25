@@ -239,7 +239,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
         Map<Long, ActivityTagVO> activityTags = lookupTags(items);
         Function<Long, ActivityTagRefVO> tags = references(activityTags);
-        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
+        Map<Long, PlanTaskFacts> taskFacts = formalTaskFacts(items);
         EffectiveScheduleDayVO effective = review ? null : schedule.effectiveDay(date);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         List<SchedulingConflictVO> conflicts =
@@ -319,7 +319,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         LocalDate date = LocalDate.parse(plan.getBusinessDate());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
-        Map<Long, PlanTaskFacts> taskFacts = draftTaskFacts(items);
+        Map<Long, PlanTaskFacts> taskFacts = formalTaskFacts(items);
         BusinessDayVO day = days.businessDay(date, now);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         CarrierPass carried = mcp || item.review() == null ? null : reviewPasses.planItems(Set.of(id)).get(id);
@@ -1907,6 +1907,11 @@ public class DayPlanServiceImpl implements DayPlanService {
                     predecessor.cancelled()),
                 null, null))
             .toList();
+    }
+
+    private Map<Long, PlanTaskFacts> formalTaskFacts(List<Item> items) {
+        return taskQuery.historicalPlanFacts(
+            items.stream().map(Item::taskId).filter(Objects::nonNull).collect(Collectors.toSet()));
     }
 
     private Map<Long, PlanTaskFacts> draftTaskFacts(List<Item> items) {

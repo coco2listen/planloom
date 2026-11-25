@@ -171,6 +171,11 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
+    public void recordSoftDeletion(long operation, String type, long id, Long goalId, Instant now) {
+        insertDeletion(operation, type, id, goalId == null ? null : "GOAL", goalId, now);
+    }
+
+    @Override
     public void recordTaskDeletion(long operation, long id, Long parentId, Instant now) {
         recordOwnedDeletion(operation, "TASK", id, parentId == null ? null : "TASK", parentId, now);
     }
@@ -178,6 +183,10 @@ public class AuditServiceImpl implements AuditService {
     private void recordOwnedDeletion(long operation, String type, long id, String ownerType, Long ownerId,
         Instant now) {
         revisions.delete(Wrappers.<FieldRevision>query().eq("entity_type", type).eq("entity_id", id));
+        insertDeletion(operation, type, id, ownerType, ownerId, now);
+    }
+
+    private void insertDeletion(long operation, String type, long id, String ownerType, Long ownerId, Instant now) {
         deletions.insert(new DeletionRecord(identifiers.nextId(type).longValue(), type, id, null, operation,
             now.toEpochMilli(), ownerType, ownerId));
     }

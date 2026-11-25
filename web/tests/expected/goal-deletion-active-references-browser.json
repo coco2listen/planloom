@@ -63,7 +63,7 @@
   "afterDraftEdit": "草稿还没有计划项。",
   "afterDraft": {
     "blockers": 0,
-    "confirm": "永久删除",
+    "confirm": "确认删除",
     "goalStillPresent": "移除实验目标"
   }
 }

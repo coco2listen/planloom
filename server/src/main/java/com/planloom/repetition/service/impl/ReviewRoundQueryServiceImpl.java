@@ -66,13 +66,15 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
         }
         Set<Long> taskIds = due.stream().map(row -> row.sequence().taskId()).collect(Collectors.toSet());
         Map<Long, ReviewTaskFacts> taskFacts = tasks.reviewFacts(taskIds);
-        List<DueReviewRoundVO> items = due.stream().map(row -> {
-            ReviewTaskFacts task = taskFacts.get(row.sequence().taskId());
-            ReviewRoundStateVO state = row.state();
-            return new DueReviewRoundVO(Long.toString(row.sequence().id()), task.task(), state.round(), state.dueDate(),
-                state.overdueDays(), state.intervalDays(), task.schedulability(), task.lockedScope(),
-                task.completionCriteria());
-        }).sorted(Comparator.comparing(DueReviewRoundVO::dueDate)).toList();
+        List<DueReviewRoundVO> items = due.stream()
+            .filter(row -> !taskFacts.get(row.sequence().taskId()).task().deleted())
+            .map(row -> {
+                ReviewTaskFacts task = taskFacts.get(row.sequence().taskId());
+                ReviewRoundStateVO state = row.state();
+                return new DueReviewRoundVO(Long.toString(row.sequence().id()), task.task(), state.round(),
+                    state.dueDate(), state.overdueDays(), state.intervalDays(), task.schedulability(),
+                    task.lockedScope(), task.completionCriteria());
+            }).sorted(Comparator.comparing(DueReviewRoundVO::dueDate)).toList();
         return new DueReviewRoundListVO(items, items.size());
     }
 
@@ -97,7 +99,7 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
             List<ReviewRoundStateVO> rounds = ReviewSequenceConverter.rounds(row, date, activePasses);
             ReviewTaskFacts task = allFacts.get(row.taskId());
             SchedulabilityVO schedulability = task.schedulability();
-            boolean active = row.status() == ReviewSequenceStatus.ACTIVE;
+            boolean active = row.status() == ReviewSequenceStatus.ACTIVE && !task.task().deleted();
             for (ReviewRoundStateVO round : rounds) {
                 ReviewRoundKey key = new ReviewRoundKey(row.id(), round.round());
                 if (keys.contains(key)) {
@@ -145,7 +147,7 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
                     task.task().name(), Objects.toString(task.lockedScope(), ""),
                     Objects.toString(task.completionCriteria(), ""), state.passConfirmedAt(),
                     sameDay.getOrDefault(key, List.of()));
-                boolean activeCurrent = sequence.status() == ReviewSequenceStatus.ACTIVE
+                boolean activeCurrent = sequence.status() == ReviewSequenceStatus.ACTIVE && !task.task().deleted()
                     && state.dueDate() != null && state.passBusinessDate() == null;
                 result.put(key, new RoundDetails(view, activeCurrent));
             }

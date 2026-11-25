@@ -3091,8 +3091,8 @@ paths:
       tags:
       - goal
       operationId: deleteGoal
-      summary: 永久删除目标及其关联数据
-      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records. Rechecks the preview basis and active blocker references in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED with those references. A replay returns the original 200.
+      summary: 删除目标及其专属任务
+      description: Web only. Soft-deletes the goal and its exclusive task trees, removes its current task attributions and rule scopes, and hides its route from current work. Shared task trees retain their remaining goals. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -3216,6 +3216,13 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: includeDependencyBlockers
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Include the current aggregate of direct dependency blockers per goal. Does not affect filters or order.
       - name: sort
         in: query
         required: false
@@ -4018,8 +4025,8 @@ paths:
       tags:
       - goal
       operationId: previewGoalDeletion
-      summary: 预览永久删除目标
-      description: 'Web-only preview of "删除对象及其关联数据": blockers, deletion scope, task attribution changes, rules to disable and free-text residue. Active blockers identify tasks depending on an exclusive task and unexpired active drafts referencing one.'
+      summary: 预览删除目标及其专属任务
+      description: Web-only preview of the goal and exclusive task trees leaving current work, shared task trees and their remaining goals, route and rule effects, blockers and retained free text.
       security:
       - csrfHeader: []
       parameters:
@@ -14384,6 +14391,11 @@ components:
           $ref: '#/components/schemas/ProgressRatioVO'
         tasks:
           $ref: '#/components/schemas/ProgressRatioVO'
+        dependencyBlockers:
+          type: array
+          description: Present only when includeDependencyBlockers=true. Contains each distinct TODO task with its unfinished direct predecessors when all TODO tasks for this goal are dependency-locked. An empty array means there are no TODO tasks or at least one is not dependency-locked.
+          items:
+            $ref: '#/components/schemas/GoalTaskDependencyVO'
         totalInvestmentSeconds:
           type:
           - integer
@@ -14399,6 +14411,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+    GoalTaskDependencyVO:
+      type: object
+      required:
+      - task
+      - unmetPredecessors
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        unmetPredecessors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskUnmetPredecessorVO'
     GoalListVO:
       type: object
       required:
@@ -14543,7 +14568,7 @@ components:
           description: All todo tasks, for "查看另外 N 个任务".
     GoalDeletionPreviewVO:
       type: object
-      description: '"删除对象及其关联数据". This revision retains tasks and protects business history. Active reference blockers apply only to tasks whose root currently belongs exclusively to this goal; shared task trees are excluded. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.'
+      description: The current goal, route and exclusive task trees leave current work. Shared task trees retain their remaining goals. Existing business-history blockers continue to apply. Active reference blockers apply only to exclusive task trees. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.
       required:
       - previewBasis
       - deletable
@@ -14551,8 +14576,9 @@ components:
       - phases
       - milestones
       - conditionCount
-      - tasksBecomingIndependent
+      - exclusiveTasksToDelete
       - tasksKeepingOtherGoals
+      - sharedTaskAttributions
       - rulesToDisable
       - residue
       properties:
@@ -14575,8 +14601,9 @@ components:
         conditionCount:
           type: integer
           minimum: 0
-        tasksBecomingIndependent:
+        exclusiveTasksToDelete:
           type: array
+          description: Exclusive root tasks and all descendants leaving current work.
           items:
             $ref: '#/components/schemas/PreviewRefVO'
         tasksKeepingOtherGoals:

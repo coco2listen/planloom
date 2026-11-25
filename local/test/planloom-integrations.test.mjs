@@ -321,3 +321,177 @@ const timer = setInterval(() => {
     await closed;
   }
 });
+
+function fakeClaudeCli(f) {
+  const cli = join(f.bin, 'claude');
+  writeFileSync(cli, `#!/usr/bin/env node
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+const command = args.indexOf('--')
+const environment = args[args.indexOf('--env') + 1].split('=')
+if (args.slice(0, 7).join(' ') !== 'mcp add --scope project --transport stdio planloom') process.exit(3)
+const servers = fs.existsSync('.mcp.json') ? JSON.parse(fs.readFileSync('.mcp.json', 'utf8')).mcpServers : {}
+fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{...servers,planloom:{
+  type:'stdio',command:args[command+1],args:args.slice(command+2),env:{[environment.shift()]:environment.join('=')},
+}}}))
+`, { mode: 0o700 });
+  f.pathRecord({ claude: cli });
+  return cli;
+}
+
+test('Claude Code 仅写入项目级 Planloom 注册，保留其他 JSON 内容并可重复执行', (t) => {
+  const f = fixture(t);
+  fakeClaudeCli(f);
+  const projectConfig = join(f.project, '.mcp.json');
+  const userConfig = join(f.env.CLAUDE_CONFIG_DIR, '.claude.json');
+  mkdirSync(f.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(userConfig, '{"mcpServers":{"planloom":{"type":"http","url":"https://example.test/"}}}\n');
+  const prefix = '{ "mcpServers": {"其他":{"type":"stdio","command":"true"}';
+  const suffix = '}, "extension": {"integer":9007199254740993}}\r\n';
+  writeFileSync(projectConfig, prefix + suffix, { mode: 0o640 });
+  const first = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
+  const installed = readFileSync(projectConfig, 'utf-8');
+  const repeated = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
+  const registration = JSON.parse(installed).mcpServers.planloom;
+  expect({
+    first: first.output.items,
+    readBack: first.output.status.clients.map(client => client.mcp.state),
+    repeated: repeated.output.items,
+    unchangedOnRepeat: readFileSync(projectConfig, 'utf-8') === installed,
+    untouchedPrefix: installed.startsWith(prefix),
+    untouchedSuffix: installed.endsWith(suffix),
+    fileMode: (lstatSync(projectConfig).mode & 0o777).toString(8),
+    userConfig: readFileSync(userConfig, 'utf-8').trim(),
+    registration: JSON.stringify(registration).replaceAll(f.root, '<sandbox>'),
+  }).toMatchInlineSnapshot(`
+    {
+      "fileMode": "640",
+      "first": [
+        {
+          "client": "CLAUDE_CODE",
+          "kind": "MCP",
+          "outcome": "INSTALLED",
+        },
+      ],
+      "readBack": [
+        "NOT_INSTALLED",
+        "INSTALLED",
+      ],
+      "registration": "{\"type\":\"stdio\",\"command\":\"<sandbox>/bin/node\",\"args\":[\"<sandbox>/app/local/dist/planloom-mcp.js\"],\"env\":{\"PLANLOOM_HOME\":\"<sandbox>/app\"}}",
+      "repeated": [
+        {
+          "client": "CLAUDE_CODE",
+          "kind": "MCP",
+          "outcome": "ALREADY_INSTALLED",
+        },
+      ],
+      "unchangedOnRepeat": true,
+      "untouchedPrefix": true,
+      "untouchedSuffix": true,
+      "userConfig": "{\"mcpServers\":{\"planloom\":{\"type\":\"http\",\"url\":\"https://example.test/\"}}}",
+    }
+  `);
+});
+
+test('Claude Code 修复先前写入的 MCP 入口，保留同名自定义注册', (t) => {
+  const f = fixture(t);
+  const claude = fakeClaudeCli(f);
+  const config = join(f.project, '.mcp.json');
+  f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
+  const nextNode = join(f.bin, 'new-node');
+  symlinkSync('/usr/bin/true', nextNode);
+  f.pathRecord({ node: nextNode, claude });
+  const repair = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
+  const after = JSON.parse(readFileSync(config, 'utf-8'));
+  const sameName = { ...after.mcpServers.planloom, env: { PLANLOOM_HOME: f.app, ADDON: 'SYNTHETIC_CONFIG_VALUE' } };
+  const modified = JSON.stringify({ mcpServers: { planloom: sameName, other: { command: 'true' } } });
+  writeFileSync(config, modified);
+  const conflict = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
+  expect(JSON.parse(JSON.stringify({
+    repair: repair.output.items,
+    effectiveCommand: after.mcpServers.planloom.command,
+    conflict: conflict.output.items,
+    preserved: readFileSync(config, 'utf-8') === modified,
+    exposedEnvironment: JSON.stringify(conflict).includes('SYNTHETIC_CONFIG_VALUE'),
+  }).replaceAll(f.root, '<sandbox>'))).toMatchInlineSnapshot(`
+    {
+      "conflict": [
+        {
+          "client": "CLAUDE_CODE",
+          "conflict": {
+            "existingTarget": "<sandbox>/bin/new-node",
+            "name": "planloom",
+          },
+          "kind": "MCP",
+          "outcome": "CONFLICT",
+        },
+      ],
+      "effectiveCommand": "<sandbox>/bin/new-node",
+      "exposedEnvironment": false,
+      "preserved": true,
+      "repair": [
+        {
+          "client": "CLAUDE_CODE",
+          "kind": "MCP",
+          "outcome": "INSTALLED",
+        },
+      ],
+    }
+  `);
+});
+
+test('Claude Code 保留项目内自有同名 Skill、第三方注册及已更换项目', (t) => {
+  const f = fixture(t);
+  fakeClaudeCli(f);
+  const earlier = join(f.root, 'earlier-project');
+  mkdirSync(earlier);
+  f.call('install', earlier, 'CLAUDE_CODE', 'MCP', 'CLAUDE_CODE', 'SKILL');
+  const earlierConfig = join(earlier, '.mcp.json');
+  const originalEarlierConfig = readFileSync(earlierConfig, 'utf-8');
+  const directory = join(f.project, '.claude/skills');
+  const existingSkill = join(directory, 'goal-planning');
+  mkdirSync(existingSkill, { recursive: true });
+  writeFileSync(join(existingSkill, 'SKILL.md'), 'third-party content');
+  const config = join(f.project, '.mcp.json');
+  const original = '{"mcpServers":{"planloom":{"type":"http","url":"https://example.test/"}}}\n';
+  writeFileSync(config, original);
+  const response = f.call('install', f.project, 'CLAUDE_CODE', 'MCP', 'CLAUDE_CODE', 'SKILL').output;
+  expect(JSON.parse(JSON.stringify({
+    items: response.items,
+    conflictStatus: response.status.clients[1].skills.state,
+    thirdPartyMcpPreserved: readFileSync(config, 'utf-8') === original,
+    thirdPartySkill: readFileSync(join(existingSkill, 'SKILL.md'), 'utf-8'),
+    otherSkill: readlinkSync(join(directory, 'plan-tomorrow')),
+    earlierConfigPreserved: readFileSync(earlierConfig, 'utf-8') === originalEarlierConfig,
+    earlierSkill: readlinkSync(join(earlier, '.claude/skills/goal-planning')),
+  }).replaceAll(f.root, '<sandbox>'))).toMatchInlineSnapshot(`
+    {
+      "conflictStatus": "CONFLICT",
+      "earlierConfigPreserved": true,
+      "earlierSkill": "<sandbox>/app/skills/goal-planning",
+      "items": [
+        {
+          "client": "CLAUDE_CODE",
+          "conflict": {
+            "existingTarget": "当前指向无法安全识别",
+            "name": "planloom",
+          },
+          "kind": "MCP",
+          "outcome": "CONFLICT",
+        },
+        {
+          "client": "CLAUDE_CODE",
+          "conflict": {
+            "existingTarget": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/goal-planning",
+            "name": "goal-planning",
+          },
+          "kind": "SKILL",
+          "outcome": "CONFLICT",
+        },
+      ],
+      "otherSkill": "<sandbox>/app/skills/plan-tomorrow",
+      "thirdPartyMcpPreserved": true,
+      "thirdPartySkill": "third-party content",
+    }
+  `);
+});

@@ -306,7 +306,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             .collect(Collectors.groupingBy(ExecutionSegment::getUnplannedActivityId));
         Map<Long, ActivityTagRefVO> tags = schedule.tagReferences(records.stream()
             .map(UnplannedActivity::getActivityTagId).collect(Collectors.toSet()));
-        Map<Long, PlanTaskFacts> linkedTasks = taskQueries.planFacts(records.stream()
+        Map<Long, PlanTaskFacts> linkedTasks = taskQueries.historicalPlanFacts(records.stream()
             .map(UnplannedActivity::getTaskId).filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<ReviewRoundKey, RoundDetails> reviewByKey = reviewRounds.rounds(records.stream()
             .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
@@ -1498,7 +1498,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             mcp || key == null ? null : reviewPasses.activities(Set.of(activity.getId())).get(activity.getId());
         return activityView(activity, date.equals(today), schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
-            activity.getTaskId() == null ? Map.of() : taskQueries.planFacts(Set.of(activity.getTaskId())),
+            activity.getTaskId() == null ? Map.of() : taskQueries.historicalPlanFacts(Set.of(activity.getTaskId())),
             reviewByKey, dispositionView(activeDisposition(ACTIVITY_ID_COLUMN, activity.getId())), carried, mcp);
     }
 

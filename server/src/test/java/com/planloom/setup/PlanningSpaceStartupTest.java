@@ -131,16 +131,38 @@ class PlanningSpaceStartupTest {
         int port = config(home, workspace);
         Path database = workspace.resolve(DATABASE);
         migrate(database, "1");
-        execute(database, "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '旧目标', 1, 1)");
-        String status;
+        execute(database, """
+            INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '旧目标', 1, 1), (12, '共享目标', 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO task (id, name, created_at, updated_at)
+            VALUES (21, '原有独立', 1, 1), (22, '已解除归属', 1, 1), (23, '共享任务', 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO task_goal_link (id, task_id, goal_id, created_at, updated_at)
+            VALUES (31, 23, 11, 1, 1), (32, 23, 12, 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO task_goal_period (id, task_id, goal_id, valid_from_at, valid_to_at)
+            VALUES (41, 22, 11, 1, 2), (42, 23, 11, 1, NULL), (43, 23, 12, 1, NULL)
+            """);
+        String currentWork;
         try (Session running = start(home, port)) {
-            status = running.status();
+            JsonNode goals = running.data(running.request(get("/api/goals"))).path("items");
+            JsonNode tasks = running.data(running.request(get("/api/tasks"))).path("items");
+            currentWork = String.join("\n", running.status(),
+                "目标: " + goals.valueStream().map(row -> row.path("name").asString()).toList(),
+                "任务: " + tasks.valueStream().map(row -> row.path("name").asString()).sorted().toList(),
+                "共享: " + tasks.valueStream().filter(row -> "共享任务".equals(row.path("name").asString())).findFirst()
+                    .orElseThrow().path("attributions").size());
         }
-        assertThat(status + "\n" + query(database, "SELECT name FROM goal WHERE id=11") + "\n"
-            + query(database, "SELECT count(*) FROM pragma_table_info('planning_space') WHERE name='name'")
-            + "\n" + workspaceListing(workspace)).isEqualTo("""
+        assertThat(String.join("\n", currentWork,
+            query(database, "SELECT count(*) FROM pragma_table_info('planning_space') WHERE name='name'"),
+            workspaceListing(workspace))).isEqualTo("""
                 200 UP
-                旧目标
+                目标: [旧目标, 共享目标]
+                任务: [共享任务, 原有独立, 已解除归属]
+                共享: 2
                 0
                 [planloom.db]
                 """.strip());

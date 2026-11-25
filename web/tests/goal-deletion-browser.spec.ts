@@ -35,7 +35,7 @@ async function activeLabel(page: Page) {
 
 async function openGoalDeletion(page: Page) {
   await page.getByRole('button', { name: '目标更多操作' }).click();
-  await page.getByRole('menuitem', { name: '永久删除' }).click();
+  await page.getByRole('menuitem', { name: '删除目标' }).click();
   return page.getByRole('alertdialog');
 }
 
@@ -128,7 +128,7 @@ test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后�
   const milestoneHistory = await readHistory(/永久删除里程碑「已删除的里程碑」/);
   const stayedOnDetail = new URL(page.url()).pathname === path;
 
-  const goalBlocked = page.getByRole('alertdialog', { name: '不能永久删除目标「Java 后端」' });
+  const goalBlocked = page.getByRole('alertdialog', { name: '不能删除目标「Java 后端」' });
   let goalBlockLayout: Awaited<ReturnType<typeof capture>> | undefined;
   async function readBlockedSuggestion(visual = false) {
     await openGoalDeletion(page);
@@ -162,7 +162,7 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
   const path = '/goals/' + goal.goalId;
   await page.goto(service.url + path);
   const dialog = await openGoalDeletion(page);
-  const confirm = dialog.getByRole('button', { name: '永久删除', exact: true });
+  const confirm = dialog.getByRole('button', { name: '确认删除', exact: true });
   await confirm.waitFor({ timeout: actionTimeout });
   await createTask({ name: '浏览器打开预览后关联的任务', attributions: [{ goalId: goal.goalId }] });
   await confirm.click();
@@ -202,7 +202,7 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
   const readBack = await uncertain.getByRole('status').filter({ hasText: '当前已找不到对象' }).textContent();
   const beforeReplay = new URL(page.url()).pathname === path;
   await uncertain.getByRole('button', { name: '按原请求重试' }).click();
-  const feedback = await page.getByRole('status').filter({ hasText: '已永久删除「临时练习目标」' }).textContent();
+  const feedback = await page.getByRole('status').filter({ hasText: '已删除目标「临时练习目标」' }).textContent();
   const destination = new URL(page.url()).pathname;
   const replay = original.map(item => ({
     sameKey: item.key === original[0]?.key,
@@ -213,7 +213,7 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
   const removedPath = '/goals/' + removedElsewhere.goalId;
   await page.goto(service.url + removedPath);
   const competingDialog = await openGoalDeletion(page);
-  const competingConfirm = competingDialog.getByRole('button', { name: '永久删除', exact: true });
+  const competingConfirm = competingDialog.getByRole('button', { name: '确认删除', exact: true });
   await competingConfirm.waitFor();
   const basis = await data('POST', removedPath + '/deletion-preview');
   await data('DELETE', removedPath + '?' + new URLSearchParams({ baseVersion: '0', previewBasis: basis.previewBasis }));
@@ -223,7 +223,7 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
     message: await competingFailure.getByRole('alert').textContent(),
     actions: await competingFailure.getByRole('button').allTextContents(),
     stayedOnDetail: new URL(page.url()).pathname === removedPath,
-    successAnnouncements: await page.getByRole('status').filter({ hasText: '已永久删除' }).count(),
+    successAnnouncements: await page.getByRole('status').filter({ hasText: '已删除目标' }).count(),
   };
 
   expect(JSON.stringify({ staleActions, staleLayout, newImpact, error, retained, failedLayout,
@@ -261,7 +261,7 @@ test('预览响应丢失时只提示重试预览，重新取得范围后才可�
   };
   await capture(page, dialog, '预览响应丢失', info);
   await dialog.getByRole('button', { name: '重试预览' }).click();
-  const preview = await dialog.getByRole('region', { name: '将删除' }).textContent();
+  const preview = await dialog.getByRole('region', { name: '移出当前工作' }).textContent();
   const retryActions = await dialog.getByRole('button').allTextContents();
   const retained = (await data('GET', path)).goal.name;
 
@@ -286,7 +286,7 @@ test('删除预览定位外部依赖与待执行草稿，处理引用后刷新�
   const dialog = await openGoalDeletion(page);
   const blocked = dialog.getByRole('region', { name: '阻断删除' });
   const refresh = dialog.getByRole('button', { name: '刷新预览', exact: true });
-  const confirm = dialog.getByRole('button', { name: '永久删除', exact: true });
+  const confirm = dialog.getByRole('button', { name: '确认删除', exact: true });
   await blocked.getByRole('button', { name: /外部任务的强制依赖/ }).click({ timeout: actionTimeout });
   const dependency = await blocked.innerText();
   const dependencyActions = await dialog.locator('footer').getByRole('button').allTextContents();

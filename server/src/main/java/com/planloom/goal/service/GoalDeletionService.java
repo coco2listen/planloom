@@ -6,7 +6,7 @@ import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
 import java.util.List;
 
 /**
- * 预览并永久删除目标。
+ * 预览并软删除目标及专属任务。
  *
  * @author silas
  * @since 2026-11-21

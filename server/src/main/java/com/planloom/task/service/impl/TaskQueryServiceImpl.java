@@ -313,7 +313,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .eq("task_id", hierarchy.rootId()).orderByAsc("id"));
         References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
             ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
-        List<DependencyRow> related = tasks.related(task.id());
+        List<DependencyRow> related = tasks.related(task.id(), false);
         List<PredecessorVO> predecessors =
             related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList();
         return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs, predecessors),
@@ -324,23 +324,71 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     @Override
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds) {
+        return planFacts(taskIds, false);
+    }
+
+    @Override
+    public Map<Long, PlanTaskFacts> historicalPlanFacts(Set<Long> taskIds) {
+        return planFacts(taskIds, true);
+    }
+
+    private Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds, boolean includeDeleted) {
         if (taskIds.isEmpty()) {
             return Map.of();
         }
         List<Task> records = tasks.selectList(Wrappers.<Task>query()
+            .isNull(!includeDeleted, "deleted_at")
             .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
         Map<Long, List<PredecessorVO>> predecessors = directPredecessors(taskIds);
         Map<Long, Long> changes = tasks.planStatusChanges(taskIds.toString()).stream()
             .collect(Collectors.toMap(StatusChangeRow::taskId, StatusChangeRow::occurredAt));
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            if (task.deletedAt() != null) {
+                return new PlanTaskFacts(task.name(), List.of(),
+                    new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()),
+                    null, List.of(), false, true);
+            }
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
                 schedulability(task, path, attributions, facts.references(), List.of()),
                 instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
-                predecessors.getOrDefault(task.id(), List.of()), task.canComplete());
+                predecessors.getOrDefault(task.id(), List.of()), task.canComplete(), false);
         }));
+    }
+
+    @Override
+    public Map<Long, List<GoalDependencyTask>> goalDependencyTasks(Set<Long> goalIds) {
+        if (goalIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Set<Long>> goalsByRoot = links.selectList(Wrappers.<TaskGoalLink>query()
+            .apply("goal_id IN (SELECT value FROM json_each({0}))", goalIds.toString())).stream()
+            .collect(Collectors.groupingBy(TaskGoalLink::taskId,
+                Collectors.mapping(TaskGoalLink::goalId, Collectors.toSet())));
+        if (goalsByRoot.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> rootsByTask = tasks.hierarchy().stream()
+            .filter(row -> goalsByRoot.containsKey(row.rootId()))
+            .collect(Collectors.toMap(HierarchyRow::taskId, HierarchyRow::rootId));
+        if (rootsByTask.isEmpty()) {
+            return Map.of();
+        }
+        List<Task> todo = tasks.selectList(Wrappers.<Task>query().eq("status", TaskStatus.TODO.name())
+            .apply("id IN (SELECT value FROM json_each({0}))", rootsByTask.keySet().toString()).orderByAsc("id"));
+        Map<Long, List<PredecessorVO>> predecessors =
+            directPredecessors(todo.stream().map(Task::id).collect(Collectors.toSet()));
+        Map<Long, List<GoalDependencyTask>> grouped = HashMap.newHashMap(goalIds.size());
+        for (Task task : todo) {
+            GoalDependencyTask fact = new GoalDependencyTask(taskRef(task),
+                unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())));
+            for (long goalId : goalsByRoot.get(rootsByTask.get(task.id()))) {
+                grouped.computeIfAbsent(goalId, ignored -> new ArrayList<>()).add(fact);
+            }
+        }
+        return grouped;
     }
 
     @Override
@@ -352,6 +400,12 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
+            if (task.deletedAt() != null) {
+                PreviewRefVO removed =
+                    new PreviewRefVO(RefTargetType.TASK, Long.toString(task.id()), task.name(), true);
+                return new ReviewTaskFacts(removed, task.executionScope(), task.completionCriteria(),
+                    new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()));
+            }
             HierarchyRow hierarchy = facts.hierarchy().get(task.id());
             List<NotSchedulableReason> blockers = new ArrayList<>();
             if (task.status() != TaskStatus.COMPLETED) {
@@ -460,6 +514,13 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 Collectors.toList())));
     }
 
+    private static List<TaskUnmetPredecessorVO> unmetPredecessors(List<PredecessorVO> predecessors) {
+        return predecessors.stream().filter(previous -> !previous.satisfied())
+            .map(previous -> new TaskUnmetPredecessorVO(RefTargetType.TASK, previous.task().id(),
+                previous.task().name(), previous.task().deleted(), previous.status()))
+            .toList();
+    }
+
     private static TaskAttributionVO detailAttribution(TaskGoalLink link, References refs) {
         TaskListAttributionVO path = attribution(link, refs);
         return new TaskAttributionVO(path.goal(), refs.goals().get(link.goalId()).status(),
@@ -485,7 +546,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     @Override
     public TaskListVO list(TaskListQueryDTO filters) {
         LocalDate today = businessDays.today();
-        Map<Long, Task> records = tasks.selectList(null).stream()
+        Map<Long, Task> records = tasks.selectList(Wrappers.<Task>query().isNull("deleted_at")).stream()
             .collect(Collectors.toMap(Task::id, Function.identity()));
         List<Task> candidates = records.values().stream().filter(task -> matchesLocal(task, filters, today)).toList();
         if (candidates.isEmpty()) {
@@ -499,6 +560,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
         Map<Long, Actual> actual = HashMap.newHashMap(records.size());
         Stream.of(tasks.plannedSegments(), tasks.unplannedSegments(), tasks.plannedStates()).flatMap(List::stream)
+            .filter(row -> records.containsKey(row.taskId()))
             .forEach(row -> actual.merge(row.taskId(), new Actual(row.durationMillis(), row.lastExecutedAt()),
                 TaskQueryServiceImpl::mergeActual));
         Set<Long> started = startedTasks(actual.keySet(), records);
@@ -524,12 +586,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             Task task = row.task();
             Actual fact = actual.get(task.id());
             List<TaskUnmetPredecessorVO> unmet = filters.includeUnmetPredecessors()
-                ? predecessors.getOrDefault(task.id(), List.of()).stream()
-                    .filter(previous -> !previous.satisfied())
-                    .map(previous -> new TaskUnmetPredecessorVO(RefTargetType.TASK, previous.task().id(),
-                        previous.task().name(), previous.task().deleted(), previous.status()))
-                    .toList()
-                : null;
+                ? unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())) : null;
             rows.add(new TaskListItemVO(Long.toString(task.id()), task.name(),
                 task.parentId() == null ? null : taskRef(records.get(task.parentId())),
                 task.status(), task.archivedAt() != null, row.started(),

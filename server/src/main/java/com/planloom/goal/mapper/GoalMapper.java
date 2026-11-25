@@ -21,6 +21,17 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface GoalMapper extends BaseMapper<Goal> {
     /**
+     * 读取当前对象，软删除后仍可用原始读取解析历史。
+     *
+     * @param id 对象标识
+     * @return 未删除的对象，缺失或已删除时为空
+     */
+    default Goal selectActiveById(long id) {
+        Goal row = selectById(id);
+        return row == null || row.deletedAt() != null ? null : row;
+    }
+
+    /**
      * 保存目标。
      *
      * @param goal 目标记录

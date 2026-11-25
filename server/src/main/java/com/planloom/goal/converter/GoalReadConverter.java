@@ -23,6 +23,7 @@ import com.planloom.goal.model.vo.GoalProgressVO;
 import com.planloom.goal.model.vo.GoalProgressVO.MilestoneCountsVO;
 import com.planloom.goal.model.vo.GoalProgressVO.ProgressRatioVO;
 import com.planloom.goal.model.vo.GoalProgressVO.StatusCountsVO;
+import com.planloom.goal.model.vo.GoalTaskDependencyVO;
 import com.planloom.goal.model.vo.MilestoneVO;
 import com.planloom.goal.model.vo.OutcomeConditionVO;
 import com.planloom.goal.model.vo.OutcomeConditionVO.EvidenceInvalidReason;
@@ -57,13 +58,14 @@ import org.springframework.stereotype.Component;
 public class GoalReadConverter {
     private final GoalDeletionService goalDeletion;
 
-    public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today) {
+    public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today,
+        List<GoalTaskDependencyVO> dependencyBlockers) {
         return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), goal.status(),
             goal.archivedAt() != null, stats.pending(), goal.priority(), goal.deadlineDate(), deadlineHint(goal, today),
             new ProgressRatioVO(stats.milestonesDone(), stats.milestonesTotal()),
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
             stats.monthInvestment(),
-            instant(goal.updatedAt()));
+            instant(goal.updatedAt()), dependencyBlockers);
     }
 
     public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, List<Phase> phases,

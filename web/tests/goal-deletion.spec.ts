@@ -245,3 +245,104 @@ test('只阻断仍可审核的草稿引用，区分被移除计划项、续留�
     afterExpiration: [activeLater.deletable, expired.expired, afterExpiration.deletable, blockerDetails(afterExpiration.blockers)],
   }, null, 2) + '\n').toMatchSnapshot('goal-deletion-active-draft-reference.json');
 });
+
+test('目标与专属任务树退出当前工作，共享树及既有独立任务继续排程', async ({ page, service }) => {
+  const { createGoal, createTask, request, data, mcp, web } = await goalTestSession(page, service);
+  const route = (await createGoal({ name: '退出目标', phases: [{ clientRef: 'phase', name: '旧路线' }],
+    milestones: [{ clientRef: 'milestone', name: '旧里程碑', phaseRef: 'phase', conditions: [{ content: '核对旧结果' }] }],
+  })).goal;
+  const target = route.goal;
+  const other = (await createGoal({ name: '保留目标' })).goal.goal;
+  const tags = (await data('GET', '/activity-tags')).items;
+  const study = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  const task = (name: string, extra: object = {}) => createTask({ name, activityTagId: study, ...extra });
+  const exclusive = await task('A 专属根', { attributions: [{ goalId: target.goalId, phaseId: route.phases[0].phaseId }] });
+  const exclusiveChild = await task('B 专属子', { parentTaskId: exclusive });
+  const shared = await task('C 共享根', { attributions: [{ goalId: target.goalId }] });
+  const sharedChild = await task('D 共享子', { parentTaskId: shared });
+  const unrelated = await task('E 无关', { attributions: [{ goalId: other.goalId }] });
+  const formerlyAttributed = await task('F 既有独立', { attributions: [{ goalId: target.goalId }] });
+  await data('PUT', '/tasks/' + formerlyAttributed + '/attributions', { baseVersion: 0, attributions: [] }, mcp);
+  const originalIndependent = await task('G 合法独立');
+  const path = '/goals/' + target.goalId;
+  const preview = () => data('POST', path + '/deletion-preview');
+  const remove = (basis: string, headers = web, key?: string) =>
+    request('DELETE', path + '?' + new URLSearchParams({ baseVersion: String(target.version), previewBasis: basis }),
+      undefined, headers, key);
+  const before = await preview();
+  await data('PUT', '/tasks/' + shared + '/attributions', {
+    baseVersion: 0, attributions: [{ goalId: target.goalId }, { goalId: other.goalId }],
+  }, mcp);
+  const stale = await remove(before.previewBasis);
+  const fresh = await preview();
+  const confirmed = await remove(fresh.previewBasis, web, 'soft-delete-confirm');
+  const replay = await remove(fresh.previewBasis, web, 'soft-delete-confirm');
+  const status = (result: Awaited<ReturnType<typeof request>>) => [result.status, result.body.code];
+  const after = async (headers = web) => {
+    const goals = (await data('GET', '/goals?includeArchived=true', undefined, headers)).items;
+    const tasks = (await data('GET', '/tasks?includeArchived=true', undefined, headers)).items;
+    const candidates = (await data('GET', '/tasks?schedulable=true', undefined, headers)).items;
+    const filtered = (await data('GET', '/tasks?goalIds=' + other.goalId, undefined, headers)).items;
+    const removed = await data('GET', '/tasks?goalIds=' + target.goalId, undefined, headers);
+    const retainedGoal = (await data('GET', '/goals/' + other.goalId, undefined, headers)).goal.name;
+    const detail = await data('GET', '/tasks/' + sharedChild, undefined, headers);
+    return {
+      goals: goals.map((item: { name: string }) => item.name),
+      tasks: tasks.map((item: { name: string }) => item.name).sort(),
+      candidates: candidates.map((item: { name: string }) => item.name).sort(),
+      filtered: filtered.map((item: { name: string }) => item.name).sort(),
+      removedGoalMatches: removed.total,
+      retainedGoal,
+      remaining: detail.attributions.map((row: { goal: { name: string } }) => row.goal.name),
+    };
+  };
+  const gone = await Promise.all([request('GET', path), request('GET', '/tasks/' + exclusive),
+    request('GET', '/tasks/' + exclusiveChild, undefined, mcp),
+    request('PATCH', path, { baseVersion: 0, name: '改旧目标' }, mcp),
+    request('PATCH', '/tasks/' + exclusive, { baseVersion: 0, name: '改旧任务' }, mcp),
+    request('PATCH', '/milestones/' + route.milestones[0].milestoneId, { baseVersion: 0, name: '改旧节点' }, mcp)]);
+  const rejected = await request('PUT', '/days/2026-11-20/draft', {
+    draftId: null, baseDraftVersion: null, aiSummary: null, items: [],
+    unscheduledTasks: [{ taskId: exclusiveChild, reason: '不能再次使用' }],
+  }, mcp);
+  const currentIds = [shared, sharedChild, unrelated, formerlyAttributed, originalIndependent];
+  const available = await Promise.all(currentIds.map(taskId => request('GET', '/tasks/' + taskId, undefined, mcp)));
+  expect(JSON.stringify({
+    stale: status(stale), confirmed: status(confirmed), replay: status(replay),
+    scope: {
+      exclusive: fresh.exclusiveTasksToDelete.map((item: { name: string }) => item.name),
+      shared: fresh.sharedTaskAttributions.map((item: { task: { name: string }; remainingGoals: { name: string }[] }) =>
+        [item.task.name, item.remainingGoals.map(goal => goal.name)]),
+      route: [fresh.phases.length, fresh.milestones.length, fresh.conditionCount],
+    },
+    current: [await after(), await after(mcp)], gone: gone.map(status), rejected: status(rejected),
+    available: available.map(status),
+  }, null, 2) + '\n').toMatchSnapshot('goal-soft-deletion-current-work.json');
+});
+
+test('目标软删除后，到期复习候选只保留当前任务', async ({ page, service }) => {
+  const { createGoal, createTask, request, data, mcp, preview, complete } = await goalTestSession(page, service);
+  const goal = (await createGoal({ name: '复习目标' })).goal.goal;
+  for (const [name, attributions] of [['退出复习', [{ goalId: goal.goalId }]], ['继续复习', []]] as const) {
+    const taskId = await createTask({ name, attributions, needsReview: true });
+    const taskPath = '/tasks/' + taskId;
+    const basis = (await preview(taskPath, 0)).previewBasis;
+    const completed = await complete(taskPath, 0, basis);
+    if (completed.status !== 200) throw new Error(JSON.stringify(completed));
+  }
+  await service.setClock('2026-11-22T04:00:00Z');
+  const duePath = '/review-rounds/due?date=2026-11-22';
+  async function due(headers?: Record<string, string>) {
+    const reply = await request('GET', duePath, undefined, headers);
+    return [reply.status, reply.body.code,
+      reply.body.data?.items.map((row: { task: { name: string } }) => row.task.name).sort() ?? null];
+  }
+  const before = await due();
+  const goalPath = '/goals/' + goal.goalId;
+  const basis = (await data('POST', goalPath + '/deletion-preview')).previewBasis;
+  const deleted = await request('DELETE', goalPath + '?' + new URLSearchParams({
+    baseVersion: String(goal.version), previewBasis: basis,
+  }));
+  expect(JSON.stringify([before, [deleted.status, deleted.body.code], await due(), await due(mcp)], null, 2) + '\n')
+    .toMatchSnapshot('goal-soft-deletion-review-candidates.json');
+});

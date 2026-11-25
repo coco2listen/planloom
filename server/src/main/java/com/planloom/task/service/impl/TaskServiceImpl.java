@@ -360,7 +360,7 @@ public class TaskServiceImpl implements TaskService {
         List<TaskGoalLink> cleared = List.of();
         if (present(request.parentTaskId())) {
             Long proposed = refId(request.parentTaskId().get());
-            if (proposed != null && tasks.selectById(proposed) == null) {
+            if (proposed != null && tasks.selectActiveById(proposed) == null) {
                 throw invalid(ProblemCode.REFERENCE_INVALID, "父任务不存在");
             }
             parent = edits.submitNullable("parent", parent, JsonNullable.of(proposed),
@@ -509,7 +509,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private PreviewRefVO taskReference(long id) {
-        Task task = tasks.selectById(id);
+        Task task = tasks.selectActiveById(id);
         return new PreviewRefVO(RefTargetType.TASK, Long.toString(id), task == null ? null : task.name(), task == null);
     }
 
@@ -520,7 +520,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private Task requireTask(long id) {
-        Task task = tasks.selectById(id);
+        Task task = tasks.selectActiveById(id);
         if (task == null) {
             if (tasks.wasDeleted(id)) {
                 throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已永久删除");
@@ -566,7 +566,7 @@ public class TaskServiceImpl implements TaskService {
             input.activityTagId() == null ? null : id(input.activityTagId(), ProblemCode.ACTIVITY_TAG_UNAVAILABLE),
             Objects.requireNonNullElse(input.priority(), Priority.MEDIUM), input.dueDate(), input.estimatedMinutes(),
             input.completionCriteria(), input.executionScope(), input.materials(), input.steps(), input.needsReview(),
-            TaskStatus.TODO, null, null, null, 0, time, time);
+            TaskStatus.TODO, null, null, null, 0, time, time, null);
     }
 
     private void validateActivityTags(Set<Long> ids) {

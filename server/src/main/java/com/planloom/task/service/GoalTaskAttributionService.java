@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 目标永久删除时解除任务归属及历史区间。
+ * 目标软删除时处理专属任务与共享归属。
  *
  * @author silas
  * @since 2026-11-21
@@ -41,18 +41,21 @@ public interface GoalTaskAttributionService {
      * 读取当前或历史上归属于指定目标的区间。
      *
      * @param goalId 待删除的目标
-     * @return 随目标永久删除的归属区间
+     * @return 预览所依据的归属区间
      */
     public List<TaskGoalPeriod> periodsForGoal(long goalId);
 
     /**
-     * 在调用方的删除事务中解除目标归属并记录修订。
+     * 在目标删除事务中标记专属任务，解除共享任务的当前归属，关闭归属区间。
      *
      * @param goalId 待删除的目标
+     * @param exclusive 要标记删除的专属任务及其后代
+     * @param shared 仅需更新当前归属的共享根任务
      * @param operation 删除操作
      * @param now 操作时刻
      */
-    public void detach(long goalId, long operation, Instant now);
+    public void deleteForGoal(long goalId, List<AffectedTask> exclusive, List<AffectedTask> shared,
+        long operation, Instant now);
 
     /** 删除目标会改变当前归属的任务。 */
     public record AffectedTask(long id, String name, long version, List<TaskGoalLink> links) {
