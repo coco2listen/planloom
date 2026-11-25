@@ -34,6 +34,7 @@ export function MainLayout() {
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
   const inSchedule = pathname === '/schedule';
+  const compactNavigation = inSchedule || pathname.startsWith('/goals/');
   const admitted = Boolean(welcome.data?.completedAt);
   const shell = useAppShell(ready && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
@@ -109,7 +110,7 @@ export function MainLayout() {
 
   return (
     <>
-      {admitted && <header className="topbar" data-schedule={inSchedule || undefined}>
+      {admitted && <header className="topbar" data-schedule={inSchedule || undefined} data-compact-navigation={compactNavigation || undefined}>
         <Link className="brand-link" to="/day" aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
           <Link to="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</Link>

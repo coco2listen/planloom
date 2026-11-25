@@ -153,7 +153,7 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
   const ruleId = rule.rule?.ruleId ?? (await data('POST', '/pending-changes/' + rule.pendingChange.pendingChangeId + '/confirm')).target.id
   await data('PATCH', '/rules/' + ruleId, { baseVersion: 0, body: '数据库专项本周只安排复习。' })
   const scenarios = [
-    { route: '/goals/' + goalId, trigger: '查看全部', board: 'goal-detail_变体_变更历史浮层', label: '更新目标' },
+    { route: '/goals/' + goalId, trigger: '变更历史', board: null, label: '更新目标' },
     { route: '/tasks/' + task, trigger: '查看全部', board: null, label: '更新任务' },
     { route: '/rules', trigger: '变更历史', board: 'rules_变体_变更历史', label: '修改正文' },
   ];
