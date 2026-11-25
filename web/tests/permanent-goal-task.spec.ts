@@ -58,12 +58,18 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
       { targetType: 'PHASE', targetId: creation.phases[0].phaseId },
     ],
   }, mcp));
+  const beforeRetentionChange = await preview(goalPath);
+  const newGoal = (await ok(send('POST', 'goals', { name: '新增保留目标' }, mcp))).goal.goal;
+  await ok(send('PUT', 'tasks/' + shared.taskId + '/attributions', { baseVersion: 0, attributions: [
+    { goalId: goal.goalId }, { goalId: secondGoal.goalId }, { goalId: newGoal.goalId },
+  ] }, mcp));
   const basis = await preview(goalPath);
   const remove = (path: string, version: number, token: string, key = randomUUID()) =>
     send('DELETE', path + '?' + new URLSearchParams({ baseVersion: String(version), previewBasis: token }), undefined, web, key);
   const code = (r: {status: number; body: {code: string}}) => [r.status, r.body.code];
   const staleVersion = await remove(goalPath, 100, basis.previewBasis);
   const stalePreview = await remove(goalPath, 1, staleBasis.previewBasis);
+  const staleAttribution = await remove(goalPath, 1, beforeRetentionChange.previewBasis);
   const goalKey = randomUUID();
   const removedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
   const repeatedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
@@ -75,7 +81,8 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const child = await ok(send('POST', 'tasks', { name: '将保留的子任务', parentTaskId: shared.taskId }, mcp));
   const sharedPath = 'tasks/' + shared.taskId;
   const blocked = await preview(sharedPath);
-  const refused = await remove(sharedPath, 1, blocked.previewBasis);
+  const sharedVersion = (await ok(send('GET', sharedPath))).task.version;
+  const refused = await remove(sharedPath, sharedVersion, blocked.previewBasis);
   const childPath = 'tasks/' + child.taskId;
   const childBasis = await preview(childPath);
   await ok(remove(childPath, 0, childBasis.previewBasis));
@@ -107,6 +114,10 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
       basis.rulesToDisable.length, basis.phases.length, basis.milestones.length, basis.conditionCount,
       basis.residue.matches.map((match: {snippet: string}) => match.snippet),
       code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite), code(goalWriteReplay)],
+    sharedTaskAttributions: basis.sharedTaskAttributions?.map((item: {
+      task: { type: string; name: string }; remainingGoals: { type: string; name: string }[];
+    }) => [[item.task.type, item.task.name], item.remainingGoals.map(ref => [ref.type, ref.name])]),
+    staleAttribution: code(staleAttribution),
     task: [taskBasis.deletable, taskBasis.attributionGoals, code(staleTaskVersion), code(staleTaskPreview),
       code(removedTask), code(repeatedTask), code(taskWrite), code(taskWriteReplay)],
     blocked: [blocked.deletable, blocked.blockers.map((row: { kind: string }) => row.kind), code(refused)],
@@ -202,8 +213,10 @@ test('目标与任务从详情页预览、确认，并在永久删除后报告�
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
       await page.evaluate(() => document.fonts.ready);
+      const path = info.outputPath(name + '-' + viewport.width + '.png');
+      await page.screenshot({ path, animations: 'disabled' });
       await info.attach(name + '-' + viewport.width, {
-        body: await dialog.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+        path, contentType: 'image/png',
       });
       const overflow = await dialog.evaluate(element => [
         document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -211,20 +224,40 @@ test('目标与任务从详情页预览、确认，并在永久删除后报告�
       ]);
       layout.push({ name, width: viewport.width, overflow });
     }
+    await page.setViewportSize(viewports[0]);
   }
-  const goal = (await create('goals', { name: '待删除目标' })).goal.goal;
+  for (let index = 1; index <= 7; index++) await create('goals', { name: '数据库案例 ' + index });
+  const goal = (await create('goals', { name: '数据库专项' })).goal.goal;
+  const other = (await create('goals', { name: '数据库进阶' })).goal.goal;
+  for (let index = 8; index <= 14; index++) await create('goals', { name: '数据库案例 ' + index });
+  await create('tasks', { name: '数据库专项笔记', attributions: [{ goalId: goal.goalId }, { goalId: other.goalId }] });
   const task = await create('tasks', { name: '待删除任务', attributions: [{ goalId: goal.goalId }] });
-  await page.goto(service.url + '/goals/' + goal.goalId);
+  await page.goto(service.url + '/goals?q=数据库&status=active');
+  const deletedLink = page.getByRole('link', { name: /^数据库专项/ });
+  await deletedLink.waitFor();
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await deletedLink.scrollIntoViewIfNeeded();
+  const savedScroll = await page.evaluate(() => window.scrollY);
+  await deletedLink.click();
   await page.getByRole('button', { name: '目标更多操作' }).click();
   await page.getByRole('menuitem', { name: '永久删除' }).click();
-  const goalDialog = page.getByRole('dialog', { name: '永久删除目标「待删除目标」？' });
-  await goalDialog.getByText('将成为独立任务').waitFor();
+  const goalDialog = page.getByRole('alertdialog', { name: '永久删除目标「数据库专项」？' });
+  await goalDialog.getByText('数据库进阶', { exact: true }).waitFor({ timeout: 4_000 });
   const goalPreview = await goalDialog.ariaSnapshot();
   await capture(goalDialog, 'goal-preview');
+  await goalDialog.getByRole('button', { name: /1 处可能残留的文字/ }).click();
+  await capture(goalDialog, 'goal-preview-expanded');
   await goalDialog.getByRole('button', { name: '永久删除' }).click();
-  const goalResult = page.getByRole('status').filter({ hasText: '已永久删除「待删除目标」' });
+  const goalResult = page.getByRole('status').filter({ hasText: '已永久删除「数据库专项」' });
   await goalResult.waitFor();
   const goalResultText = await goalResult.textContent();
+  const returned = new URL(page.url());
+  const goalReturn = [returned.pathname, returned.searchParams.get('q'), returned.searchParams.get('status')];
+  await deletedLink.waitFor({ state: 'hidden' });
+  const remaining = await page.getByRole('region', { name: '目标列表' }).getByRole('link', { name: '数据库进阶' }).textContent();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  const returnScroll = await page.evaluate(() => window.scrollY);
+  await capture(page.getByRole('main'), 'goal-return');
 
   await page.goto(service.url + '/tasks/' + task.taskId);
   await page.getByRole('button', { name: '更多操作' }).click();
@@ -238,16 +271,16 @@ test('目标与任务从详情页预览、确认，并在永久删除后报告�
   await taskResult.waitFor();
   const taskResultText = await taskResult.textContent();
   await page.waitForURL('**/tasks');
-  expect(JSON.stringify({ goalPreview, goalResultText, taskPreview, taskResultText, taskReturn: new URL(page.url()).pathname, layout },
+  expect(JSON.stringify({ goalPreview, goalResultText, goalReturn, remaining, scroll: [savedScroll, returnScroll],
+    taskPreview, taskResultText, taskReturn: new URL(page.url()).pathname, layout },
     null, 2) + '\n').toMatchSnapshot('permanent-goal-task-browser.json');
 });
 
 test.describe('正式画板', () => {
   test.skip(process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL !== '1', '只在严格视觉门禁核对正式画板');
 
-  test('目标与任务删除弹窗对照双视口正式画板', async ({ page, service }, info) => {
-    const { createGoal, createTask } = await goalTestSession(page, service);
-    const goal = (await createGoal({ name: '测试' })).goal.goal;
+  test('任务删除弹窗对照双视口正式画板', async ({ page, service }, info) => {
+    const { createTask } = await goalTestSession(page, service);
     const taskId = await createTask({ name: '整理电脑文件' });
     const visual = [];
 
@@ -272,13 +305,6 @@ test.describe('正式画板', () => {
           withinTolerance: differingPixels <= formalTolerance });
       }
     }
-
-    await page.goto(service.url + '/goals/' + goal.goalId);
-    await page.getByRole('button', { name: '目标更多操作' }).click();
-    await page.getByRole('menuitem', { name: '永久删除' }).click();
-    const goalDialog = page.getByRole('dialog', { name: '永久删除目标「测试」？' });
-    await goalDialog.getByRole('button', { name: '永久删除' }).waitFor();
-    await compare(goalDialog, 'goal-preview', 'goal-detail_变体_空目标_永久删除预览', 235);
 
     await page.goto(service.url + '/tasks/' + taskId);
     await page.getByRole('button', { name: '更多操作' }).click();

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { request } from '../../../lib/http';
+import { ProblemError, request } from '../../../lib/http';
 import type { TaskDetail } from '../../task/types/task';
 import type { GoalDetail, Reference } from '../types/goal';
 
@@ -27,6 +27,7 @@ export type DeletionPreview = {
   milestones?: Reference[];
   tasksBecomingIndependent?: Reference[];
   tasksKeepingOtherGoals?: Reference[];
+  sharedTaskAttributions?: { task: Reference; remainingGoals: Reference[] }[];
   rulesToDisable?: Reference[];
   attributionGoals?: Reference[];
   removedPrecedences?: { predecessor: Reference; successor: Reference }[];
@@ -48,13 +49,22 @@ export function useRouteDeletion(goalId?: string) {
     return { result, version: row.version, name: row.name };
   }
 
-  async function readTarget(target: DeletionTarget, signal: AbortSignal) {
+  async function readTarget(target: DeletionTarget, signal?: AbortSignal) {
     if (target.kind === 'task') return (await request<TaskDetail>(path(target), { signal })).data.data.task;
     const detail = (await request<GoalDetail>('/api/goals/' + encodeURIComponent(goalId ?? target.id), { signal })).data.data;
     if (target.kind === 'goal') return detail.goal;
     return target.kind === 'phase'
       ? detail.phases.find(phase => phase.phaseId === target.id)
       : detail.milestones.find(milestone => milestone.milestoneId === target.id);
+  }
+
+  async function targetExists(target: DeletionTarget) {
+    try {
+      return Boolean(await readTarget(target));
+    } catch (error) {
+      if (error instanceof ProblemError && (error.status === 404 || error.status === 410)) return false;
+      throw error;
+    }
   }
 
   async function remove(target: DeletionTarget, version: number, basis: string, headers: HeadersInit) {
@@ -68,5 +78,5 @@ export function useRouteDeletion(goalId?: string) {
     void cache.invalidateQueries({ queryKey: ['app-shell'] });
   }
 
-  return { preview, remove, reload };
+  return { preview, remove, reload, targetExists };
 }

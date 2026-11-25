@@ -7,7 +7,7 @@
         0,
         0
       ],
-      "dialogWidth": 518
+      "dialogWidth": 560
     },
     {
       "variant": "暂停目标预览",
@@ -16,7 +16,7 @@
         0,
         0
       ],
-      "dialogWidth": 518
+      "dialogWidth": 560
     },
     {
       "variant": "暂停目标_预览已过期",
@@ -25,7 +25,7 @@
         0,
         0
       ],
-      "dialogWidth": 518
+      "dialogWidth": 490
     },
     {
       "variant": "暂停目标_预览已过期",
@@ -34,7 +34,7 @@
         0,
         0
       ],
-      "dialogWidth": 518
+      "dialogWidth": 490
     },
     {
       "variant": "取消目标确认",
@@ -43,7 +43,7 @@
         0,
         0
       ],
-      "dialogWidth": 518
+      "dialogWidth": 560
     },
     {
       "variant": "取消目标确认",
@@ -52,17 +52,27 @@
         0,
         0
       ],
-      "dialogWidth": 518
+      "dialogWidth": 560
     }
   ],
   "focusAfterEscape": "目标更多操作",
   "additional": "练习接口测试",
-  "refreshed": "预览已过期。请核对重新生成的预览后再确认。",
-  "announced": "完成订单服务 · 确认取消时转为已失效",
+  "collapsed": false,
+  "shared": "数据库专项笔记",
+  "stale": "影响预览已过期。",
+  "refreshed": "请核对更新后的影响并再次确认。",
+  "duplicateTarget": [
+    "完成订单服务 · 里程碑延期",
+    "完成订单服务 · 暂停里程碑"
+  ],
+  "readOnlyEvidence": "订单创建、查询、取消接口全部实现并通过接口测试",
+  "announced": "完成订单服务 · 里程碑延期",
+  "compactDialogOverflow": 0,
   "paused": "已暂停",
+  "goalFeedback": "已暂停目标「Java 后端」",
+  "milestoneTask": "编写订单服务单元测试",
+  "milestonePaused": "已暂停",
+  "milestoneFeedback": "已暂停里程碑「完成订单服务」",
   "cancelled": "已取消",
-  "archived": "已归档",
-  "hidden": 0,
-  "listed": "已归档",
   "navPending": 0
 }

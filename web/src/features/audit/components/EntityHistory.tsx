@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
+import { Button } from '../../../components/ui/button';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { useEntityHistory } from '../api/history';
 import type { HistoryEntityType, HistoryEntry } from '../types/history';
 import { historyChangeText, historyDate, historySource, historyTitle, proposalStatuses } from './history-display';
@@ -26,18 +28,25 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
   const history = useEntityHistory(type, id, open);
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
   const rule = type === 'RULE';
-  return <Dialog modal={false} open={open} onOpenChange={setOpen}>
+  const goal = type === 'GOAL';
+  return <Dialog modal={goal} open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">{trigger}</button>
     </DialogTrigger>
-    <DialogContent className="entity-history-dialog" data-entity={type} aria-describedby={undefined} showCloseButton={false}>
+    <DialogContent className="entity-history-dialog" data-entity={type} aria-describedby={undefined} showCloseButton={false}
+      overlayClassName={goal ? 'ui-dialog-scrim' : undefined}>
       <header>
         <DialogTitle>变更历史</DialogTitle>
-        <DialogClose type="button" aria-label="关闭" className="entity-history-close"><X size={16} aria-hidden="true" /></DialogClose>
+        {goal ? <DialogClose asChild>
+          <Button type="button" className="goal-detail-text-action" variant="ghost" size="sm">关闭</Button>
+        </DialogClose> : <DialogClose type="button" aria-label="关闭" className="entity-history-close"><X size={16} aria-hidden="true" /></DialogClose>}
       </header>
       <div className="entity-history-scroll">
         {rule && <p className="muted entity-history-help">「当前」标记现在生效的正文与适用范围。AI 提议按提议时间列出，并显示处理结果。历史规划按当时的版本解释。</p>}
-        {history.isPending && <p role="status" className="muted">正在读取变更历史…</p>}
+        {history.isPending && <div role="status">
+          <p className={goal ? 'sr-only' : 'muted'}>正在读取变更历史…</p>
+          {goal && <Skeleton className="h-12 w-full" />}
+        </div>}
         {history.data && items.length === 0 && <p className="muted">暂无变更历史</p>}
         <ol className="entity-history-list">
           {items.map(entry => <HistoryLine key={entry.operationId} entry={entry} expanded rule={rule} />)}
@@ -56,7 +65,8 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
 
 function HistoryLine({ entry, expanded = false, rule = false }: { entry: HistoryEntry; expanded?: boolean; rule?: boolean }) {
   return <li className="entity-history-line" data-proposal={entry.proposal ? true : undefined}
-    data-executed={entry.viaPendingChange ? true : undefined} data-current={entry.contentVersion === 'CURRENT' || undefined}>
+    data-executed={entry.viaPendingChange ? true : undefined} data-current={entry.contentVersion === 'CURRENT' || undefined}
+    data-pending-change-id={entry.proposal?.pendingChangeId ?? entry.viaPendingChange?.pendingChangeId}>
     <div className="entity-history-meta muted">
       <time dateTime={entry.occurredAt}>{historyDate(entry.occurredAt)}</time>
       {!rule && <span aria-hidden="true">·</span>}

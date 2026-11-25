@@ -1,121 +1,270 @@
-import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { expect, type Locator } from '@playwright/test';
-import { prepareWorkspace, test } from './isolated-server';
-import { componentEvidence } from './visual-evidence';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { goalTestSession } from './goal-detail-fixture';
+import { test } from './isolated-server';
 
-const formalPixelLimit = 7_000;
-const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
-const captures = {
-  phase: { name: '阶段永久删除被拒绝', width: 440, height: 288 },
-  milestone: { name: '里程碑永久删除预览', width: 520, height: 338 },
-};
+const actionTimeout = 4_000;
+const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 390, height: 768 }];
 
-test.use({ initialClock: '2026-11-03T12:00:00Z' });
-
-test('目标详情读回删除阻断和文字残留，显式确认且关闭恢复焦点', async ({ page, service }, info) => {
-  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
-  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!;
-  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
-  async function write(path: string, data?: object, headers: Record<string, string> = mcp, method = 'POST') {
-    const response = await page.request.fetch(service.url + '/api/' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': randomUUID() }, data,
+async function capture(page: Page, element: Locator, label: string, info: TestInfo) {
+  const layouts = [];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => document.fonts.ready);
+    const path = info.outputPath(label + '-' + viewport.width + '.png');
+    await page.screenshot({ path, animations: 'disabled' });
+    await info.attach(label + '-' + viewport.width, {
+      path, contentType: 'image/png',
     });
-    if (!response.ok()) throw new Error(await response.text());
-    return (await response.json()).data;
+    layouts.push(await element.evaluate(node => ({
+      viewport: window.innerWidth,
+      overflow: [document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        node.scrollWidth - node.clientWidth],
+    })));
   }
-  const target = await write('goals', {
+  await page.setViewportSize(viewports[0]);
+  return layouts;
+}
+
+async function activeLabel(page: Page) {
+  return page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent;
+  });
+}
+
+async function openGoalDeletion(page: Page) {
+  await page.getByRole('button', { name: '目标更多操作' }).click();
+  await page.getByRole('menuitem', { name: '永久删除' }).click();
+  return page.getByRole('alertdialog');
+}
+
+test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史', async ({ page, service }, info) => {
+  const { createGoal, createTask, data, mcp, preview } = await goalTestSession(page, service);
+  const { goal, phases } = (await createGoal({
     name: 'Java 后端',
-    phases: [{ clientRef: 'project', name: '项目实践', exitConditions: [{ content: '接口实现' }] }],
-    milestones: [{ clientRef: 'mysql', name: '完成 50 道 MySQL 面试题', conditions: [{ content: '完成练习' }] }],
-  });
-  const goalId = target.goal.goal.goalId;
-  const phase = target.goal.phases[0];
+    phases: [
+      { clientRef: 'project', name: '项目实践', exitConditions: [{ content: '接口实现' }] },
+      { clientRef: 'interview', name: '求职冲刺', predecessorRefs: ['project'] },
+    ],
+    milestones: [
+      { clientRef: 'mysql', name: '完成 MySQL 面试题', conditions: [{ content: '完成练习' }] },
+      { clientRef: 'java', name: '通过 Java 面试' },
+    ],
+  })).goal;
+  const { goalId } = goal;
   for (const name of ['实现订单接口', '编写订单服务单元测试', '订单服务接口文档']) {
-    await write('tasks', { name, attributions: [{ goalId, phaseId: phase.phaseId }] });
+    await createTask({ name, attributions: [{ goalId, phaseId: phases[0].phaseId }] });
   }
-  const start = await write('goals/' + goalId + '/phase-switches', {
-    baseVersion: 0, startPhaseIds: [phase.phaseId], completePhaseIds: [],
-  });
-  await write('pending-changes/' + start.pendingChangeId + '/confirm', undefined, web);
-  await write('outcome-conditions/' + phase.exitConditions[0].conditionId + '/evidence',
-    { baseVersion: 0, content: '接口已验证' }, web, 'PUT');
-  await write('decisions', {
-    question: '何时投递简历', status: 'CONFIRMED', conclusion: '……完成 50 道 MySQL 面试题后再开始投递简历。',
-  });
+  await data('PUT', '/outcome-conditions/' + phases[0].exitConditions[0].conditionId + '/evidence',
+    { baseVersion: 0, content: '接口已验证' });
+  await data('POST', '/decisions', {
+    question: '何时投递简历', status: 'CONFIRMED', conclusion: '完成 MySQL 面试题后再开始投递简历。',
+  }, mcp);
 
-  const layout = [];
-  const formal = [];
-  async function measure(kind: keyof typeof captures, dialog: Locator) {
-    const variant = captures[kind];
-    for (const viewport of viewports) {
-      await page.setViewportSize(viewport);
-      await page.evaluate(() => document.fonts.ready);
-      const bounds = await dialog.boundingBox();
-      if (!bounds) throw new Error('浮层未打开');
-      const left = Math.round(bounds.x);
-      const top = Math.round(bounds.y);
-      const designLeft = (viewport.width - variant.width) / 2;
-      const designTop = (viewport.height - variant.height) / 2;
-      const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal';
-      const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
-        + '/goal-detail_变体_' + variant.name + '.png', import.meta.url);
-      const result = await componentEvidence(info, variant.name + '-' + viewport.width,
-        await page.screenshot({ animations: 'disabled' }), await readFile(path),
-        { left, top, right: left + variant.width, bottom: top + variant.height },
-        { left: designLeft, top: designTop, right: designLeft + variant.width, bottom: designTop + variant.height });
-      const overflow = await dialog.evaluate(node => [document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        node.scrollWidth - node.clientWidth]);
-      layout.push({ kind, viewport: viewport.width, width: Math.round(bounds.width), overflow });
-      formal.push({ kind, viewport: viewport.width, withinTolerance: result.differingPixels <= formalPixelLimit });
-    }
+  const path = '/goals/' + goalId;
+  await page.goto(service.url + path);
+  async function readHistory(pattern: RegExp) {
+    await page.getByRole('button', { name: '变更历史', exact: true }).click();
+    const history = page.getByRole('dialog', { name: '变更历史' });
+    const line = await history.getByText(pattern).first().textContent();
+    await history.getByRole('button', { name: '关闭', exact: true }).click();
+    return line;
   }
-  function activeLabel() {
-    return page.evaluate(async () => {
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-      return document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent;
-    });
+  async function openPhaseDeletion(name: string) {
+    await page.getByRole('button', { name: new RegExp(name) }).click();
+    await page.getByRole('button', { name: '永久删除阶段「' + name + '」' }).click();
+    return page.getByRole('alertdialog');
   }
 
-  await page.goto(service.url + '/goals/' + goalId);
-  await page.getByRole('button', { name: /项目实践/ }).click();
-  const phaseEntry = page.getByRole('button', { name: '永久删除阶段「项目实践」' });
-  await phaseEntry.click();
-  const blocked = page.getByRole('dialog', { name: '不能永久删除阶段「项目实践」' });
-  await blocked.getByText('阶段切换', { exact: false }).first().waitFor();
-  await measure('phase', blocked);
-  const blockerGroups = await blocked.locator('.goal-deletion-group h3').allTextContents();
-  const blockedButtons = await blocked.locator('footer').getByRole('button').allTextContents();
-  await blocked.getByRole('button', { name: '知道了' }).click();
+  const blocked = await openPhaseDeletion('项目实践');
+  const blockers = blocked.getByRole('region', { name: '阻断删除' });
+  await blockers.waitFor({ timeout: actionTimeout });
+  await blockers.getByRole('button', { name: /任务归属/ }).click();
+  const blockerDetails = await blockers.textContent();
+  const blockedActions = await blocked.getByRole('button').allTextContents();
+  const blockedLayout = await capture(page, blocked, 'X1 阶段删除受阻', info);
+  await blocked.getByRole('button', { name: '关闭', exact: true }).click();
   await blocked.waitFor({ state: 'hidden' });
-  const phaseRestored = await activeLabel();
+  const phaseRestored = await activeLabel(page);
   await page.getByRole('dialog', { name: '项目实践' }).getByRole('button', { name: '关闭' }).click();
 
-  const milestoneEntry = page.getByRole('button', { name: '里程碑「完成 50 道 MySQL 面试题」更多操作' });
-  const menuItem = page.getByRole('menuitem', { name: '永久删除' });
-  await milestoneEntry.click();
-  await menuItem.click();
-  const dialog = page.getByRole('dialog', { name: '永久删除里程碑「完成 50 道 MySQL 面试题」？' });
-  const snippet = dialog.getByText('「……完成 50 道 MySQL 面试题后再开始投递简历。」', { exact: true });
-  await snippet.waitFor();
-  await measure('milestone', dialog);
-  const previewText = await snippet.textContent();
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden' });
-  const milestoneRestored = await activeLabel();
-  await milestoneEntry.click();
-  await menuItem.click();
-  await dialog.getByRole('button', { name: '永久删除', exact: true }).click();
-  const notice = page.getByRole('status').filter({ hasText: '已永久删除里程碑' });
-  await notice.waitFor();
-  await milestoneEntry.waitFor({ state: 'hidden' });
-  const deletedFocus = await activeLabel();
+  const phase = await openPhaseDeletion('求职冲刺');
+  await phase.getByRole('button', { name: /将删除 1 条先后关系/ }).click();
+  await phase.getByText('项目实践 → 求职冲刺').waitFor();
+  const phaseLayout = await capture(page, phase, 'X2 阶段删除范围', info);
+  await phase.getByRole('button', { name: '永久删除', exact: true }).click();
+  const phaseNotice = page.getByRole('status').filter({ hasText: '已永久删除阶段' });
+  const phaseResult = await phaseNotice.textContent();
+  await page.getByRole('button', { name: /求职冲刺/ }).waitFor({ state: 'hidden' });
+  const phaseResultLayout = await capture(page, page.getByRole('main'), 'X3 阶段删除结果', info);
+  const phaseHistory = await readHistory(/永久删除阶段「已删除的阶段」/);
 
-  expect(JSON.stringify({ layout, blockerGroups, blockedButtons, phaseRestored, previewText, milestoneRestored,
-    status: await notice.textContent(), deletedFocus }, null, 2) + '\n').toMatchSnapshot('goal-deletion-browser.json');
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('goal-deletion-formal.json');
+  const progress = page.getByRole('progressbar', { name: '里程碑达成' });
+  const before = await progress.getAttribute('aria-valuetext');
+  const milestoneEntry = page.getByRole('button', { name: '里程碑「完成 MySQL 面试题」更多操作' });
+  await milestoneEntry.click();
+  await page.getByRole('menuitem', { name: '永久删除' }).click();
+  const milestone = page.getByRole('alertdialog', { name: '永久删除里程碑「完成 MySQL 面试题」？' });
+  const disclosure = milestone.getByRole('button', { name: /1 处可能残留的文字/ });
+  await disclosure.waitFor();
+  const snippet = milestone.getByText('「完成 MySQL 面试题后再开始投递简历。」', { exact: true });
+  const beforeExpand = await snippet.count();
+  await disclosure.click();
+  const match = await snippet.textContent();
+  const note = await milestone.getByText(/按名称匹配/).textContent();
+  const milestoneLayout = await capture(page, milestone, 'X5 里程碑删除范围', info);
+  await page.keyboard.press('Escape');
+  await milestone.waitFor({ state: 'hidden' });
+  const milestoneRestored = await activeLabel(page);
+  await milestoneEntry.click();
+  await page.getByRole('menuitem', { name: '永久删除' }).click();
+  await milestone.getByRole('button', { name: '永久删除', exact: true }).click();
+  const milestoneResult = await page.getByRole('status').filter({ hasText: '已永久删除里程碑' }).textContent();
+  await milestoneEntry.waitFor({ state: 'hidden' });
+  const after = await progress.getAttribute('aria-valuetext');
+  const deletedFocus = await activeLabel(page);
+  const milestoneResultLayout = await capture(page, page.getByRole('main'), 'X13 里程碑删除结果', info);
+  const milestoneHistory = await readHistory(/永久删除里程碑「已删除的里程碑」/);
+  const stayedOnDetail = new URL(page.url()).pathname === path;
+
+  const goalBlocked = page.getByRole('alertdialog', { name: '不能永久删除目标「Java 后端」' });
+  let goalBlockLayout: Awaited<ReturnType<typeof capture>> | undefined;
+  async function readBlockedSuggestion(visual = false) {
+    await openGoalDeletion(page);
+    await goalBlocked.waitFor();
+    const suggestion = await goalBlocked.getByText(/^可(先取消目标，再归档|归档此目标)。$/).allTextContents();
+    if (visual) goalBlockLayout = await capture(page, goalBlocked, 'X6 目标删除受阻', info);
+    await goalBlocked.getByRole('button', { name: '关闭', exact: true }).click();
+    return suggestion;
   }
+  const activeSuggestion = await readBlockedSuggestion(true);
+  const version = (await data('GET', path)).goal.version;
+  const completion = await preview(path, version);
+  await data('POST', path + '/complete', { baseVersion: version, previewBasis: completion.previewBasis });
+  await page.reload();
+  const completedSuggestion = await readBlockedSuggestion();
+  const completedVersion = (await data('GET', path)).goal.version;
+  await data('POST', path + '/archive', { baseVersion: completedVersion });
+  await page.reload();
+  const archivedSuggestion = await readBlockedSuggestion();
+
+  expect(JSON.stringify({ blockerDetails, blockedActions, blockedLayout, phaseRestored,
+    phaseLayout, phaseResult, phaseResultLayout, phaseHistory, beforeExpand, match, note, milestoneLayout, milestoneRestored,
+    milestoneResult, milestoneResultLayout, progress: [before, after], milestoneHistory, stayedOnDetail, deletedFocus,
+    goalBlockLayout, blockedSuggestions: [activeSuggestion, completedSuggestion, archivedSuggestion] },
+    null, 2) + '\n').toMatchSnapshot('goal-deletion-browser.json');
+});
+
+test('删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求', async ({ page, service }, info) => {
+  const { createGoal, createTask, data } = await goalTestSession(page, service);
+  const goal = (await createGoal({ name: '临时练习目标' })).goal.goal;
+  const path = '/goals/' + goal.goalId;
+  await page.goto(service.url + path);
+  const dialog = await openGoalDeletion(page);
+  const confirm = dialog.getByRole('button', { name: '永久删除', exact: true });
+  await confirm.waitFor({ timeout: actionTimeout });
+  await createTask({ name: '浏览器打开预览后关联的任务', attributions: [{ goalId: goal.goalId }] });
+  await confirm.click();
+  const expired = page.getByRole('alertdialog', { name: '删除范围有变动' });
+  await expired.waitFor();
+  const staleActions = await expired.getByRole('button').allTextContents();
+  const staleLayout = await capture(page, expired, 'X10 预览过期', info);
+  await expired.getByRole('button', { name: '刷新预览' }).click();
+  const newImpact = await dialog.getByText('浏览器打开预览后关联的任务', { exact: true }).textContent();
+
+  const original: { key: string | undefined; search: string }[] = [];
+  await page.route('**/api' + path + '?*', async route => {
+    const req = route.request();
+    original.push({ key: req.headers()['idempotency-key'], search: new URL(req.url()).search });
+    if (original.length === 1) {
+      await route.fulfill({ status: 503, contentType: 'application/problem+json', json: {
+        code: 'SQLITE_BUSY', title: '暂时无法删除', detail: '业务数据正在写入，请稍后重试。',
+      } });
+    } else if (original.length === 2) {
+      const committed = await route.fetch();
+      if (!committed.ok()) throw new Error(await committed.text());
+      await route.fulfill({ response: committed, contentType: 'text/plain', body: '响应丢失' });
+    } else {
+      await route.continue();
+    }
+  });
+  await confirm.click();
+  const failure = page.getByRole('alertdialog', { name: '删除未完成' });
+  const error = await failure.getByRole('alert').textContent();
+  const retained = (await data('GET', path)).goal.name;
+  const failedLayout = await capture(page, failure, 'X11 删除失败', info);
+  await failure.getByRole('button', { name: '重试' }).click();
+  const uncertain = page.getByRole('alertdialog', { name: '删除结果待核实' });
+  await uncertain.waitFor();
+  const uncertaintyActions = await uncertain.getByRole('button').allTextContents();
+  await uncertain.getByRole('button', { name: '重新读取' }).click();
+  const readBack = await uncertain.getByRole('status').filter({ hasText: '当前已找不到对象' }).textContent();
+  const beforeReplay = new URL(page.url()).pathname === path;
+  await uncertain.getByRole('button', { name: '按原请求重试' }).click();
+  const feedback = await page.getByRole('status').filter({ hasText: '已永久删除「临时练习目标」' }).textContent();
+  const destination = new URL(page.url()).pathname;
+  const replay = original.map(item => ({
+    sameKey: item.key === original[0]?.key,
+    sameParameters: item.search === original[0]?.search,
+  }));
+
+  const removedElsewhere = (await createGoal({ name: '另一窗口删除的目标' })).goal.goal;
+  const removedPath = '/goals/' + removedElsewhere.goalId;
+  await page.goto(service.url + removedPath);
+  const competingDialog = await openGoalDeletion(page);
+  const competingConfirm = competingDialog.getByRole('button', { name: '永久删除', exact: true });
+  await competingConfirm.waitFor();
+  const basis = await data('POST', removedPath + '/deletion-preview');
+  await data('DELETE', removedPath + '?' + new URLSearchParams({ baseVersion: '0', previewBasis: basis.previewBasis }));
+  await competingConfirm.click();
+  const competingFailure = page.getByRole('alertdialog', { name: '删除未完成' });
+  const competingResult = {
+    message: await competingFailure.getByRole('alert').textContent(),
+    actions: await competingFailure.getByRole('button').allTextContents(),
+    stayedOnDetail: new URL(page.url()).pathname === removedPath,
+    successAnnouncements: await page.getByRole('status').filter({ hasText: '已永久删除' }).count(),
+  };
+
+  expect(JSON.stringify({ staleActions, staleLayout, newImpact, error, retained, failedLayout,
+    uncertaintyActions, readBack, beforeReplay, feedback, destination, replay, competingResult }, null, 2) + '\n')
+    .toMatchSnapshot('goal-deletion-recovery-browser.json');
+});
+
+test('预览响应丢失时只提示重试预览，重新取得范围后才可确认删除', async ({ page, service }, info) => {
+  const { createGoal, data } = await goalTestSession(page, service);
+  const goal = (await createGoal({ name: '等待删除预览的目标' })).goal.goal;
+  const path = '/goals/' + goal.goalId;
+  await page.goto(service.url + path);
+
+  let previewRequests = 0;
+  let deleteRequests = 0;
+  page.on('request', request => {
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname === '/api' + path) deleteRequests++;
+  });
+  await page.route('**/api' + path + '/deletion-preview', async route => {
+    if (++previewRequests === 1) {
+      const received = await route.fetch();
+      if (!received.ok()) throw new Error(await received.text());
+      await route.abort('connectionreset');
+    } else {
+      await route.continue();
+    }
+  });
+
+  const dialog = await openGoalDeletion(page);
+  const message = await dialog.getByRole('alert').textContent();
+  const failed = {
+    title: await dialog.locator('[data-slot="alert-dialog-title"]').textContent(),
+    message,
+    actions: await dialog.getByRole('button').allTextContents(),
+  };
+  await capture(page, dialog, '预览响应丢失', info);
+  await dialog.getByRole('button', { name: '重试预览' }).click();
+  const preview = await dialog.getByRole('region', { name: '将删除' }).textContent();
+  const retryActions = await dialog.getByRole('button').allTextContents();
+  const retained = (await data('GET', path)).goal.name;
+
+  expect(JSON.stringify({ failed, preview, retryActions, retained, previewRequests, deleteRequests }, null, 2) + '\n')
+    .toMatchSnapshot('goal-deletion-preview-recovery-browser.json');
 });

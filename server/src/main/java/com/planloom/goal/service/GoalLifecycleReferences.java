@@ -8,10 +8,12 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.MilestoneMapper;
 import com.planloom.goal.mapper.OutcomeConditionMapper;
+import com.planloom.goal.mapper.OutcomeEvidenceMapper;
 import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
+import com.planloom.goal.model.entity.OutcomeEvidence;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.model.entity.Task;
@@ -39,6 +41,7 @@ public class GoalLifecycleReferences {
     private final MilestoneMapper milestones;
     private final TaskMapper tasks;
     private final OutcomeConditionMapper conditions;
+    private final OutcomeEvidenceMapper evidence;
     private final DeletionRecordMapper deletions;
 
     /**
@@ -48,7 +51,11 @@ public class GoalLifecycleReferences {
     public List<PreviewRefVO> read(List<PreviewRefVO> refs) {
         Map<RefTargetType, Set<Long>> ids = refs.stream().collect(Collectors.groupingBy(PreviewRefVO::type,
             Collectors.mapping(ref -> Long.valueOf(ref.id()), Collectors.toCollection(HashSet::new))));
-        Map<RefTargetType, Map<Long, String>> names = HashMap.newHashMap(5);
+        Map<RefTargetType, Map<Long, String>> names = HashMap.newHashMap(6);
+        Map<Long, Long> evidenceOwners = load(ids, RefTargetType.OUTCOME_EVIDENCE, evidence::selectByIds,
+            OutcomeEvidence::id, OutcomeEvidence::outcomeConditionId);
+        ids.computeIfAbsent(RefTargetType.OUTCOME_CONDITION, ignored -> new HashSet<>())
+            .addAll(evidenceOwners.values());
         Map<Long, OutcomeCondition> conditionRows = load(ids, RefTargetType.OUTCOME_CONDITION,
             conditions::selectByIds, OutcomeCondition::id, Function.identity());
         Set<Long> phaseIds = ids.computeIfAbsent(RefTargetType.PHASE, ignored -> new HashSet<>());
@@ -64,6 +71,9 @@ public class GoalLifecycleReferences {
         conditionRows.forEach((id, row) -> conditionNames.put(id, row.content() != null ? row.content()
             : row.phaseId() == null ? null : phaseNames.get(row.phaseId())));
         names.put(RefTargetType.OUTCOME_CONDITION, conditionNames);
+        Map<Long, String> evidenceNames = HashMap.newHashMap(evidenceOwners.size());
+        evidenceOwners.forEach((id, owner) -> evidenceNames.put(id, conditionNames.getOrDefault(owner, "成果证明")));
+        names.put(RefTargetType.OUTCOME_EVIDENCE, evidenceNames);
         Set<Long> all = refs.stream().map(ref -> Long.valueOf(ref.id())).collect(Collectors.toSet());
         Set<String> removed = all.isEmpty() ? Set.of()
             : deletions.selectList(Wrappers.<DeletionRecord>query().in("entity_id", all).isNull("field_name")).stream()

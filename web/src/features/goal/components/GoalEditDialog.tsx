@@ -1,9 +1,12 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FieldConflictChoices } from '../../../components/common/ContractFormFeedback';
+import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
+import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
+import { Textarea } from '../../../components/ui/textarea';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
@@ -27,6 +30,12 @@ const labels = {
 type Field = keyof typeof labels;
 type Draft = Partial<Record<Field, string>>;
 type Conflict = NonNullable<Problem['versionConflict']>;
+type EditAttempt = {
+  payload: { baseVersion: number } & Partial<Record<Field, string | null>>;
+  headers: HeadersInit;
+  fields: Field[];
+};
+type EditFeedback = { message: string; impact?: string };
 type Props = {
   target: GoalEditTarget;
   data: GoalHeader | Milestone | Phase;
@@ -34,8 +43,14 @@ type Props = {
   title: string;
   triggerText: string;
   menu?: GoalMenuDialog;
-  onSaved?: (impact: GoalImpact | undefined, changed: Field[]) => void;
+  onSaved?: (feedback: EditFeedback) => void;
 };
+type EditFormProps = Omit<Props, 'triggerText' | 'menu'> & {
+  leaveRef: RefObject<GoalEditFormHandle | null>;
+  onDismiss: () => void;
+};
+
+export type GoalEditFormHandle = { requestLeave: () => void };
 
 const impactFields: Field[] = ['deadlineDate', 'priority', 'completionCriteria'];
 
@@ -47,8 +62,8 @@ function initialValues(data: Props['data']): Draft {
     currentLevel: data.currentLevel ?? '',
     expectedOutcome: data.expectedOutcome ?? '',
     ...(data.status === 'COMPLETED' ? {} : { completionCriteria: data.completionCriteria ?? '' }),
-    deadlineDate: data.deadlineDate ?? '',
     resourceLimits: data.resourceLimits ?? '',
+    deadlineDate: data.deadlineDate ?? '',
     priority: data.priority,
   };
 }
@@ -68,9 +83,45 @@ function fieldValue(value: unknown): string {
   return '';
 }
 
-export function GoalEditDialog({ target, data, goalId, title, triggerText, onSaved, menu }: Props) {
-  const formId = useId();
+export function GoalEditDialog({ triggerText, menu, onSaved, ...editor }: Props) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const form = useRef<GoalEditFormHandle>(null);
+  const { toast, showToast, dismissToast } = useDesignToast();
+  function dismiss() {
+    setOpen(false);
+    menu?.close();
+  }
+  function openEditor() {
+    dismissToast();
+    setOpen(true);
+  }
+
+  useGoalMenuDialog(menu, openEditor);
+  return <>
+    <Dialog open={open} onOpenChange={next => {
+      if (next) openEditor();
+      else form.current?.requestLeave();
+    }}>
+      {!menu && <DialogTrigger asChild><Button ref={trigger} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>}
+      <DialogContent className="ui-theme ui-dialog goal-edit-dialog" overlayClassName="ui-dialog-scrim"
+        data-target={editor.target.kind} aria-describedby={undefined} showCloseButton={false}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          (menu?.trigger ?? trigger).current?.focus({ preventScroll: true });
+        }}>
+        {open && <GoalEditForm {...editor} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
+          showToast({ kind: 'success', message: feedback.message, detail: onSaved ? undefined : feedback.impact });
+          onSaved?.(feedback);
+        }} />}
+      </DialogContent>
+    </Dialog>
+    <DesignToast toast={toast} dismiss={dismissToast} />
+  </>;
+}
+
+export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, onDismiss }: EditFormProps) {
+  const formId = useId();
   const [baseline, setBaseline] = useState<Draft>(() => initialValues(data));
   const [draft, setDraft] = useState<Draft>(() => initialValues(data));
   const [baseVersion, setBaseVersion] = useState(data.version);
@@ -78,34 +129,32 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
   const [retryFields, setRetryFields] = useState<Field[]>();
   const [error, setError] = useState<unknown>();
   const [pending, setPending] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [unverified, setUnverified] = useState<EditAttempt>();
+  const [readBackVersion, setReadBackVersion] = useState<number>();
   const writing = useRef(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const recoveryAction = useRef<HTMLButtonElement>(null);
   const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
   const { save, refresh, readLatest } = useSaveGoalEdit(goalId);
-  const recovery = useWriteReadBack(readLatest);
-  const uncertain = isUncertainWrite(error);
+  const recovery = useWriteReadBack(async () => {
+    if (!unverified) return;
+    const current = await readLatest(target);
+    const values: Partial<Record<Field, string | null>> = current;
+    if (unverified.fields.every(field => values[field] === unverified.payload[field])) {
+      onSaved?.({ message: '读回的当前值与本次提交一致。' });
+      onDismiss();
+    } else setReadBackVersion(current.version);
+  });
   const fields = Object.keys(baseline) as Field[];
   const changed = fields.filter(field => draft[field] !== baseline[field]);
 
-  function reset() {
-    const values = initialValues(data);
-    setBaseline(values);
-    setDraft(values);
-    setBaseVersion(data.version);
-    setConflict(undefined);
-    setRetryFields(undefined);
-    setError(undefined);
-    idempotency.clear();
-    recovery.clear();
+  function requestLeave() {
+    if (writing.current || recovery.reading || confirmLeave) return;
+    if (changed.length > 0) setConfirmLeave(true);
+    else onDismiss();
   }
-
-  function changeOpen(next: boolean) {
-    if (writing.current) return;
-    if (next && changed.length === 0 && !conflict) reset();
-    setOpen(next);
-    if (!next) menu?.close();
-  }
+  useImperativeHandle(leaveRef, () => ({ requestLeave }));
 
   function resolve(field: Field, current: string, keepMine: boolean) {
     if (!conflict) return;
@@ -120,90 +169,120 @@ export function GoalEditDialog({ target, data, goalId, title, triggerText, onSav
       setBaseVersion(conflict.currentVersion);
       setConflict(undefined);
       if (fields.every(field => nextBaseline[field] === nextDraft[field])) {
-        setOpen(false);
-        menu?.close();
+        onDismiss();
       }
     }
   }
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (disconnected || recovery.required || writing.current || conflict || !changed.length) return;
+    if (unverified || conflict || !changed.length) return;
     const payload = { baseVersion, ...Object.fromEntries(changed.map(field => [field, draft[field] || null])) };
+    void saveEdit({ payload, headers: idempotency.headers(payload).headers, fields: changed });
+  }
+
+  async function saveEdit(attempt: EditAttempt) {
+    if (disconnected || recovery.required || writing.current) return;
     writing.current = true;
     setPending(true);
     setError(undefined);
     try {
-      const impact = await save(target, payload, idempotency.headers(payload).headers);
-      onSaved?.(impact, changed);
-      setConflict(undefined);
-      setRetryFields(undefined);
-      setBaseline(draft);
-      setOpen(false);
-      menu?.close();
-      idempotency.clear();
+      const { name, impact, stale } = await save(target, attempt.payload, attempt.headers);
+      const detail = impact ? goalImpactMessage(impact, attempt.fields)
+        : stale ? `${stale} 条待确认变更需重新校验。` : undefined;
+      onSaved?.({ message: `已保存「${name}」`, impact: detail });
+      onDismiss();
     } catch (cause) {
-      if (cause instanceof ProblemError && cause.problem.code === 'VERSION_CONFLICT' && cause.problem.versionConflict?.fields.length) {
-        setConflict(cause.problem.versionConflict);
-        // 只有这批提交过的字段经过冲突检查，可以基于新版本重试。
-        setRetryFields(changed);
-      } else {
-        setError(cause);
+      if (isUncertainWrite(cause)) {
+        setUnverified(attempt);
+        setReadBackVersion(undefined);
         recovery.requireFor(cause);
+      } else {
+        setUnverified(undefined);
+        if (cause instanceof ProblemError && cause.problem.code === 'VERSION_CONFLICT' && cause.problem.versionConflict?.fields.length) {
+          setConflict(cause.problem.versionConflict);
+          // 只有这批提交过的字段经过冲突检查，可以基于新版本重试。
+          setRetryFields(attempt.fields);
+        } else setError(cause);
+        if (cause instanceof ProblemError && cause.problem.status === 409) void refresh();
       }
-      if (cause instanceof ProblemError && cause.problem.status === 409) refresh();
     } finally {
       writing.current = false;
       setPending(false);
     }
   }
 
-  useGoalMenuDialog(menu, () => changeOpen(true));
-  return <Dialog open={open} onOpenChange={changeOpen}>
-    {!menu && <DialogTrigger asChild><Button ref={trigger} type="button" variant="outline" className="goal-edit-trigger">{triggerText}</Button></DialogTrigger>}
-    <DialogContent className="goal-edit-dialog" aria-describedby={undefined} showCloseButton={false}
-      onCloseAutoFocus={event => {
-        event.preventDefault();
-        (menu?.trigger ?? trigger).current?.focus({ preventScroll: true });
-      }}>
-      <DialogTitle>{title}</DialogTitle>
-      <form className="goal-edit-form" onSubmit={event => void submit(event)} aria-busy={pending}>
-        <Feedback error={error} />
+  const leaveConfirmation = confirmLeave && <DesignAlert title="放弃未保存的修改？" action="放弃修改" confirm={onDismiss}
+    danger cancel="继续编辑" onCancel={() => setConfirmLeave(false)}
+    fallbackFocus={() => (recoveryAction.current ?? document.getElementById(formId + 'name'))?.focus({ preventScroll: true })}>
+    {title}
+  </DesignAlert>;
+
+  if (unverified) {
+    const unchanged = readBackVersion === unverified.payload.baseVersion;
+    const verificationTitle = recovery.required ? '保存结果待核实'
+      : unchanged ? '改动尚未保存' : '当前值与本次修改不一致';
+    return <>
+      <DialogTitle>{verificationTitle}</DialogTitle>
+      <div className="goal-edit-recovery" aria-busy={recovery.reading || pending}>
+        <p role="status">{recovery.required ? '读取当前值后核对是否已保存。'
+          : unchanged ? '你的修改已保留。' : '你的修改已保留。重试时会校验版本与字段冲突。'}</p>
         <Feedback error={recovery.error} />
-        {recovery.required && <Button type="button" variant="outline" disabled={recovery.reading}
-          onClick={() => void recovery.read()}>读取最新结果</Button>}
-        <fieldset disabled={pending || uncertain}>
+        <footer>
+          <Button type="button" variant="outline" disabled={recovery.reading || pending} onClick={requestLeave}>关闭</Button>
+          {recovery.required ? <Button key="read" ref={recoveryAction} type="button" autoFocus disabled={recovery.reading}
+            onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '读取最新结果'}</Button>
+            : <Button key="retry" ref={recoveryAction} type="button" autoFocus disabled={disconnected || pending}
+              onClick={() => void saveEdit(unverified)}>{pending ? '正在保存…' : '按原请求重试'}</Button>}
+        </footer>
+      </div>
+      {leaveConfirmation}
+    </>;
+  }
+
+  return <>
+    <DialogTitle>{title}</DialogTitle>
+    <form className="goal-edit-form" onSubmit={submit} aria-busy={pending}>
+      <Feedback error={error} />
+      <div className="goal-edit-scroll">
+        <fieldset className="goal-edit-fields" data-target={target.kind} disabled={pending}>
           {fields.map(field => {
             const changedByOther = conflict?.fields.find(item => item.field === field);
             const current = fieldValue(changedByOther?.currentValue);
             const label = labels[field];
             const id = formId + field;
             const disabled = retryFields != null && !retryFields.includes(field);
-            return <div className="goal-edit-field" key={field}>
+            const shortField = field === 'deadlineDate' || field === 'priority';
+            return <div className="goal-edit-field" key={field} data-half={shortField && !changedByOther || undefined}>
               <label htmlFor={id}>{label}</label>
-              {field === 'priority' ? <select id={id} disabled={disabled} value={draft[field]} onChange={event => setDraft({ ...draft, [field]: event.target.value })}>
-                {Object.entries(priorities).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-              </select> : field === 'name' || field === 'deadlineDate'
+              {field === 'priority' ? <NativeSelect id={id} disabled={disabled} value={draft[field]} onChange={event => setDraft({ ...draft, [field]: event.target.value })}>
+                {Object.entries(priorities).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
+              </NativeSelect> : field === 'name' || field === 'deadlineDate'
                 ? <Input id={id} disabled={disabled} value={draft[field]} type={field === 'deadlineDate' ? 'date' : 'text'} required={field === 'name'}
+                  autoFocus={field === 'name'}
                   maxLength={field === 'name' ? 200 : undefined} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />
-                : <textarea id={id} disabled={disabled} value={draft[field]} rows={2} maxLength={4000} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />}
+                : <Textarea id={id} disabled={disabled} value={draft[field]} rows={target.kind === 'goal' ? 1 : 3}
+                  maxLength={4000} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />}
               {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
                 current={displayValue(field, current)} mine={displayValue(field, draft[field] ?? '')}
                 choose={keepMine => resolve(field, current, keepMine)} />}
             </div>;
           })}
         </fieldset>
-        <footer>
-          {changed.length > 0 && <small className="muted">有未保存的修改</small>}
-          <Button type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>取消</Button>
-          <Button type="submit" disabled={disconnected || recovery.required || pending || !changed.length || !!conflict}>{pending ? '正在保存…' : uncertain ? '按原请求重试' : '保存'}</Button>
-        </footer>
-      </form>
-    </DialogContent>
-  </Dialog>;
+      </div>
+      <footer>
+        {changed.length > 0 && <small className="muted">
+          {conflict ? `${conflict.fields.length} 个字段待处理` : '有未保存的修改'}
+        </small>}
+        <Button type="button" variant="outline" disabled={pending} onClick={requestLeave}>取消</Button>
+        <Button type="submit" disabled={disconnected || pending || !changed.length || !!conflict}>{pending ? '正在保存…' : '保存'}</Button>
+      </footer>
+    </form>
+    {leaveConfirmation}
+  </>;
 }
 
-export function goalImpactMessage(impact: GoalImpact, fields: Field[]): string {
+function goalImpactMessage(impact: GoalImpact, fields: Field[]): string {
   const edited = impactFields.filter(field => fields.includes(field)).map(field => labels[field]).join('、');
   return `已保存。${edited}变更可能影响未达成的里程碑 ${impact.openMilestoneCount} 个、待办任务 ${impact.todoTaskCount} 个。`;
 }

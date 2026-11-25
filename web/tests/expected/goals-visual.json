@@ -1,170 +1,10 @@
 {
-  "overflow": {
-    "list": {
-      "1366": 0,
-      "1440": 0
-    },
-    "detail": {
-      "1366": 0,
-      "1440": 0
-    }
-  },
-  "listVisual": [
-    {
-      "width": 1440,
-      "aria": "- region \"建立第一个目标\":\n  - heading \"还没有任何目标\" [level=2]\n  - paragraph: 先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。\n  - link \"去设置页安装\":\n    - /url: /settings?category=ai\n  - paragraph:\n    - text: 也可以在\n    - link \"任务页\":\n      - /url: /tasks\n    - text: 手动新建单个任务。"
-    },
-    {
-      "width": 1366,
-      "aria": "- region \"建立第一个目标\":\n  - heading \"还没有任何目标\" [level=2]\n  - paragraph: 先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。\n  - link \"去设置页安装\":\n    - /url: /settings?category=ai\n  - paragraph:\n    - text: 也可以在\n    - link \"任务页\":\n      - /url: /tasks\n    - text: 手动新建单个任务。"
-    }
-  ],
-  "detailVisual": [
-    {
-      "width": 1440,
-      "withinBoardTolerance": true,
-      "repeatedPixels": 0,
-      "deliberateShiftRejected": true
-    },
-    {
-      "width": 1366,
-      "withinBoardTolerance": true,
-      "repeatedPixels": 0,
-      "deliberateShiftRejected": true
-    }
-  ],
-  "emptyInvestment": [
-    "未记录耗时",
-    "未记录耗时"
-  ],
   "list": {
     "path": "/goals?q=java&priority=high&sort=DEADLINE",
     "first": "Java 目标 01",
-    "filterFocus": "优先级：高",
+    "searchFocus": true,
+    "filterFocus": "筛选目标",
     "scrolled": true
-  },
-  "phase": {
-    "predecessor": "前驱阶段\n\n无",
-    "successors": 20,
-    "conditions": "退出条件\n提交基础测验\n里程碑：基础测验 · 缺少达成确认",
-    "milestones": "归入本阶段的里程碑\n基础测验\n未达成",
-    "focusRestored": true
-  },
-  "sidebar": {
-    "1366": {
-      "short": {
-        "short": true,
-        "moved": true,
-        "atPageEdge": true,
-        "atStartAligned": true,
-        "topPinned": true,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "down": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": true,
-        "atStartAligned": null,
-        "topPinned": true,
-        "bottomPinned": true,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "reverse": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": false,
-        "atStartAligned": null,
-        "topPinned": false,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "forward": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": false,
-        "atStartAligned": null,
-        "topPinned": false,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "up": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": true,
-        "atStartAligned": null,
-        "topPinned": true,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      }
-    },
-    "1440": {
-      "short": {
-        "short": true,
-        "moved": true,
-        "atPageEdge": true,
-        "atStartAligned": true,
-        "topPinned": true,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "down": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": true,
-        "atStartAligned": null,
-        "topPinned": true,
-        "bottomPinned": true,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "reverse": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": false,
-        "atStartAligned": null,
-        "topPinned": false,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "forward": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": false,
-        "atStartAligned": null,
-        "topPinned": false,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      },
-      "up": {
-        "short": false,
-        "moved": true,
-        "atPageEdge": true,
-        "atStartAligned": null,
-        "topPinned": true,
-        "bottomPinned": false,
-        "internalScroll": 0,
-        "overflow": 0,
-        "violations": []
-      }
-    }
   },
   "return": {
     "sameUrl": true,
@@ -172,6 +12,11 @@
     "selected": true
   },
   "refresh": {
+    "sameUrl": true,
+    "scrollDelta": 0,
+    "selected": true
+  },
+  "back": {
     "sameUrl": true,
     "scrollDelta": 0,
     "selected": true

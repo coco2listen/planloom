@@ -39,6 +39,28 @@
       "RESOURCE_DELETED"
     ]
   ],
+  "sharedTaskAttributions": [
+    [
+      [
+        "TASK",
+        "共享任务"
+      ],
+      [
+        [
+          "GOAL",
+          "保留目标"
+        ],
+        [
+          "GOAL",
+          "新增保留目标"
+        ]
+      ]
+    ]
+  ],
+  "staleAttribution": [
+    409,
+    "PREVIEW_OUTDATED"
+  ],
   "task": [
     true,
     [],
@@ -123,13 +145,18 @@
     "versions": [
       {
         "name": "共享任务",
-        "version": 1,
+        "version": 2,
         "goal": "保留目标"
+      },
+      {
+        "name": "共享任务",
+        "version": 2,
+        "goal": "新增保留目标"
       }
     ],
     "periods": [
       {
-        "count": 1
+        "count": 2
       }
     ],
     "deletedRevisions": [

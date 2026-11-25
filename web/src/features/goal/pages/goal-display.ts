@@ -14,5 +14,5 @@ export function deadlineHint(hint: DueHint) {
 
 export function dateLabel(date: string) {
   const [year, month, day] = date.split('-').map(Number);
-  return `${year}年${month}月${day}日`;
+  return year + ' 年 ' + month + ' 月 ' + day + ' 日';
 }

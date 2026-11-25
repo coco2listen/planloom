@@ -1,0 +1,23 @@
+{
+  "related": "完成订单服务\n里程碑 完成订单服务 · 缺少达成确认\n查看里程碑",
+  "samePanel": true,
+  "starting": 1,
+  "optionalInitially": 0,
+  "formOverflow": {
+    "page": 0,
+    "panel": 0
+  },
+  "afterSave": "退出条件 1/2",
+  "proof": "https://docs.example.com/order",
+  "withdrawal": "项目实践 · 退出条件 1/2 → 0/2",
+  "afterWithdraw": {
+    "heading": "项目实践",
+    "stageStatus": "进行中",
+    "missing": "缺少成果证明",
+    "focus": "记录成果证明",
+    "overflow": {
+      "page": 0,
+      "panel": 0
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "staleActions": [
+    "返回",
+    "刷新预览"
+  ],
+  "staleLayout": [
+    {
+      "viewport": 1440,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "viewport": 1366,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "viewport": 390,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  ],
+  "newImpact": "浏览器打开预览后关联的任务",
+  "error": "业务数据正在写入，请稍后重试。",
+  "retained": "临时练习目标",
+  "failedLayout": [
+    {
+      "viewport": 1440,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "viewport": 1366,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    {
+      "viewport": 390,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  ],
+  "uncertaintyActions": [
+    "返回",
+    "重新读取"
+  ],
+  "readBack": "当前已找不到对象。请按原请求重试以核实删除结果。",
+  "beforeReplay": true,
+  "feedback": "已永久删除「临时练习目标」",
+  "destination": "/goals",
+  "replay": [
+    {
+      "sameKey": true,
+      "sameParameters": true
+    },
+    {
+      "sameKey": true,
+      "sameParameters": true
+    },
+    {
+      "sameKey": true,
+      "sameParameters": true
+    }
+  ],
+  "competingResult": {
+    "message": "该目标已永久删除",
+    "actions": [
+      "关闭"
+    ],
+    "stayedOnDetail": true,
+    "successAnnouncements": 0
+  }
+}

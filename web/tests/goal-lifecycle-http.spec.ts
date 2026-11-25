@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
@@ -227,9 +228,11 @@ test('预览按完整排程路径计算差值，仅绑定间接对象的业务�
   const apply = (path: string, action: string, version: number, previewBasis: string) =>
     send('POST', path + '/' + action, { ...body(version), previewBasis })
   const summarize = (data: { tasksLosingSchedulability: { name: string }[]; tasksRegainingSchedulability: { name: string }[];
-    exitConditionsReferencing?: { name: string }[]; sharedTasksStillSchedulableCount?: number }) => [
+    exitConditionsReferencing?: { name: string }[]; sharedTasksStillSchedulableCount?: number;
+    sharedTasksStillSchedulable?: { name: string }[] }) => [
     data.tasksLosingSchedulability.map(row => row.name), data.tasksRegainingSchedulability.map(row => row.name),
     data.exitConditionsReferencing?.map(row => row.name) ?? null, data.sharedTasksStillSchedulableCount ?? null,
+    data.sharedTasksStillSchedulable?.map(row => row.name) ?? null,
   ]
   const schedulability = async () => Promise.all([blocked, child, shared].map(async id => (await read('/tasks/' + id)).schedulability.result))
 
@@ -249,4 +252,120 @@ test('预览按完整排程路径计算差值，仅绑定间接对象的业务�
   await expect(JSON.stringify({ goal: summarize(goalPreview), milestone: summarize(milestonePreview),
     resume: [summarize(resumePreview), summarize(fresh)], responses: [unrelated, paused, staleFacts, resumed].map(state),
     schedulability: [a, b, c] }, null, 2)).toMatchSnapshot('goal-lifecycle-paths.json')
+})
+
+test('取消预览按提议标识和实际只读对象核对影响范围', async ({ page, service }) => {
+  const { send, mcp } = await session(page, service)
+  const created = (await send('POST', '/goals', {
+    name: '接口交付',
+    phases: [{ clientRef: 'delivery', name: '交付阶段' }],
+    milestones: [
+      { clientRef: 'release', name: '发布接口', expectedDate: '2026-12-01', conditions: [{ content: '通过回归测试' }] },
+      { clientRef: 'review', name: '完成评审' },
+    ],
+  }, mcp)).body.data.goal
+  const goalPath = '/goals/' + created.goal.goalId
+  const release = created.milestones.find((row: { name: string }) => row.name === '发布接口')
+  const review = created.milestones.find((row: { name: string }) => row.name === '完成评审')
+  const releasesPath = '/milestones/' + release.milestoneId
+  const reviewsPath = '/milestones/' + review.milestoneId
+  const readProposal = async (id: string) => (await send('GET', '/pending-changes/' + id)).body.data
+  const baseVersion = created.goal.version
+  const preview = (path: string, headers?: Record<string, string>) =>
+    send('POST', path + '/cancel/preview', { baseVersion }, headers, '')
+  const execute = (previewBasis: string) => send('POST', goalPath + '/cancel', { baseVersion, previewBasis })
+  const delay = (await send('PATCH', releasesPath,
+    { baseVersion: release.version, expectedDate: '2026-12-08' }, mcp)).body.data.pendingChange
+  const pause = (await send('POST', reviewsPath + '/pause', { baseVersion: review.version }, mcp)).body.data.pendingChange
+  const initial = await preview(goalPath)
+  const forbidden = await preview(goalPath, mcp)
+  await send('PUT', '/outcome-conditions/' + release.conditions[0].conditionId + '/evidence',
+    { baseVersion: 0, content: '已通过回归测试' })
+  const outdated = await execute(initial.body.data.previewBasis)
+  const fresh = await preview(goalPath)
+  const milestone = await preview(releasesPath)
+
+  const identities = new Map([[delay.pendingChangeId, '延期提议'], [pause.pendingChangeId, '暂停提议']])
+  const targets = new Map([[release.milestoneId, '发布里程碑'], [review.milestoneId, '评审里程碑']])
+  const detail = (response: Awaited<ReturnType<typeof preview>>) =>
+    response.body.data?.pendingChangeInvalidations?.map((row: {
+      pendingChangeId: string; changeType: string; target: { type: string; name: string; id: string }
+    }) => [identities.get(row.pendingChangeId) ?? '未知变更', row.changeType, row.target.type, row.target.name,
+      targets.get(row.target.id) ?? '未知对象'])
+  const cancelled = fresh.body.data && await execute(fresh.body.data.previewBasis)
+  const results = await Promise.all([readProposal(delay.pendingChangeId), readProposal(pause.pendingChangeId)])
+  expect(JSON.stringify({
+    goalDetails: detail(fresh),
+    milestoneDetails: detail(milestone),
+    readOnly: fresh.body.data?.readOnlyObjects?.map((ref: { type: string; name: string }) => [ref.type, ref.name]),
+    responses: [forbidden, outdated, fresh, milestone].map(state).concat(cancelled ? [state(cancelled)] : []),
+    results: results.map(change => [change.status, change.invalidReason]),
+  }, null, 2)).toMatchSnapshot('goal-lifecycle-impact.json')
+})
+
+test('升级前的目标取消提议按原事实重新校验和确认', async ({ page, service }) => {
+  const { send, mcp } = await session(page, service)
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+
+  async function createProposal(name: string, fromLegacy: boolean) {
+    const { goal, phases, milestones } = (await send('POST', '/goals', {
+      name,
+      phases: [{ clientRef: 'docs', name: '完善文档', exitConditions: [{ content: '发布接口文档' }] }],
+      milestones: [{ clientRef: 'release', name: '发布接口' }],
+    }, mcp)).body.data.goal
+    const goalPath = '/goals/' + goal.goalId
+    const evidencePath = '/outcome-conditions/' + phases[0].exitConditions[0].conditionId + '/evidence'
+    const propose = () => send('POST', goalPath + '/cancel', { baseVersion: goal.version }, mcp)
+    const proposal = (await propose()).body.data.pendingChange
+    const changePath = '/pending-changes/' + proposal.pendingChangeId
+    // 2686fe04 的 GoalBasis 序列化材料。标识以十进制整数写入，以保留 Snowflake 标识的精度。
+    const material = `["cancelGoal",null,[{"type":"GOAL","id":${goal.goalId},"version":${goal.version}},`
+      + `{"from":"ACTIVE","to":"CANCELLED","activePhases":[],"openMilestones":[{"id":${milestones[0].milestoneId},`
+      + '"status":"NOT_ACHIEVED"}],"tasks":[],"pending":[]}]]'
+    const basis = 'pv1:' + createHash('sha256').update(material).digest('hex')
+    if (fromLegacy) {
+      db.prepare(`UPDATE pending_change SET preview = json_set(json_remove(preview, '$.goalCancel.readOnlyObjects',
+        '$.goalCancel.sharedTasksStillSchedulable', '$.goalCancel.pendingChangeInvalidations'), '$.goalCancel.previewBasis', ?)
+        WHERE id = ?`).run(basis, proposal.pendingChangeId)
+    }
+    return { goal, goalPath, evidencePath, milestonePath: '/milestones/' + milestones[0].milestoneId,
+      changePath, propose }
+  }
+
+  try {
+    const unchanged = await createProposal('原有事实一致', true)
+    const original = await send('GET', unchanged.changePath, undefined, mcp)
+    const stillPending = await send('POST', unchanged.changePath + '/revalidate')
+    const applied = await send('POST', unchanged.changePath + '/confirm')
+    const cancelled = await send('GET', unchanged.goalPath)
+
+    const changed = await createProposal('里程碑状态有变动', true)
+    const pausePreview = await send('POST', changed.milestonePath + '/pause/preview', { baseVersion: 0 })
+    const pause = await send('POST', changed.milestonePath + '/pause',
+      { baseVersion: 0, previewBasis: pausePreview.body.data.previewBasis })
+    const invalidated = await send('POST', changed.changePath + '/revalidate')
+    const active = await send('GET', changed.goalPath)
+    const replacement = await changed.propose()
+
+    const current = await createProposal('新版依据绑定证明', false)
+    const proof = await send('PUT', current.evidencePath, { baseVersion: 0, content: '文档已发布' })
+    const stale = await send('POST', current.changePath + '/confirm')
+    const kept = await send('GET', current.goalPath)
+
+    expect(JSON.stringify({
+      unchanged: {
+        original: state(original),
+        readOnly: original.body.data?.goalCancel.readOnlyObjects ?? null,
+        reviewed: [stillPending, applied, cancelled].map(state),
+      },
+      changed: {
+        milestone: state(pause),
+        reviewed: [invalidated, active, replacement].map(state),
+        unchangedGoalVersion: active.body.data.goal.version === changed.goal.version,
+      },
+      freshMcp: { proof: proof.status, reviewed: [stale, kept].map(state) },
+    }, null, 2)).toMatchSnapshot('goal-lifecycle-legacy-impact.json')
+  } finally {
+    db.close()
+  }
 })

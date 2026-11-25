@@ -6,6 +6,7 @@ export const router = createRouter({ routeTree });
 declare module '@tanstack/react-router' {
   interface HistoryState {
     fromDayPlan?: string;
+    deletedGoal?: { id: string; name: string };
   }
 
   interface Register {
