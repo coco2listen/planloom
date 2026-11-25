@@ -1,12 +1,6 @@
-[
-  {
-    "state": "NOT_INSTALLED",
-    "aria": "- region \"建立第一个目标\":\n  - heading \"还没有任何目标\" [level=2]\n  - paragraph: 先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。\n  - link \"去设置页安装\":\n    - /url: /settings?category=ai\n  - paragraph:\n    - text: 也可以在\n    - link \"任务页\":\n      - /url: /tasks\n    - text: 手动新建单个任务。",
-    "overflow": 0
-  },
-  {
-    "state": "INSTALLED",
-    "aria": "- region \"建立第一个目标\":\n  - heading \"还没有任何目标\" [level=2]\n  - paragraph: 在 Claude 或 Codex 里说「帮我规划一个目标」，建立后会出现在这里。\n  - paragraph:\n    - text: 也可以在\n    - link \"任务页\":\n      - /url: /tasks\n    - text: 手动新建单个任务。",
-    "overflow": 0
-  }
-]
+{
+  "beforeInstall": "- region \"建立第一个目标\":\n  - heading \"还没有任何目标\" [level=2]\n  - paragraph: 先为 Claude 或 Codex 安装 AI 集成，就可以在对话中建立目标。\n  - link \"去设置页安装\":\n    - /url: /settings?category=ai",
+  "afterInstall": "- region \"建立第一个目标\":\n  - heading \"还没有任何目标\" [level=2]\n  - paragraph: 在 Claude 或 Codex 里说「帮我规划一个目标」。\n  - button \"复制规划指令\"\n  - status: 已复制规划指令",
+  "clipboard": "帮我规划一个目标",
+  "overflow": 0
+}
