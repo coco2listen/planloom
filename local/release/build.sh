@@ -37,6 +37,14 @@ cp "server/target/planloom-$version.jar" "$staging/server.jar"
 cp local/package.json "$staging/local/"
 cp -R local/dist local/bin "$staging/local/"
 cp -R skills "$staging/"
+node --input-type=module - "$staging" <<'NODE'
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { integrationManifest, integrationRelease } from './local/dist/integration-release.js';
+
+const staging = process.argv[2];
+writeFileSync(join(staging, integrationManifest), JSON.stringify(integrationRelease(staging)) + '\n');
+NODE
 cp '安装 Planloom.command' '安装 AI 集成.command' "$staging/"
 cp local/release/RELEASE-NOTES.md "$staging/"
 mv "$staging" "$output"

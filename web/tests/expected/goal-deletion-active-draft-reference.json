@@ -1,0 +1,99 @@
+{
+  "before": true,
+  "stale": [
+    409,
+    "PREVIEW_OUTDATED"
+  ],
+  "blocked": [
+    false,
+    [
+      [
+        "ACTIVE_DRAFT_REFERENCES",
+        2,
+        [
+          [
+            "草稿专属任务",
+            "2026-11-20",
+            true,
+            true
+          ],
+          [
+            "草稿未安排专属任务",
+            "2026-11-20",
+            true,
+            false
+          ]
+        ]
+      ]
+    ],
+    409,
+    "DELETION_BLOCKED",
+    [
+      [
+        "ACTIVE_DRAFT_REFERENCES",
+        2,
+        [
+          [
+            "草稿专属任务",
+            "2026-11-20",
+            true,
+            true
+          ],
+          [
+            "草稿未安排专属任务",
+            "2026-11-20",
+            true,
+            false
+          ]
+        ]
+      ]
+    ]
+  ],
+  "unchanged": [
+    "草稿引用的目标",
+    "草稿专属任务",
+    [
+      "草稿专属任务",
+      "草稿共享任务"
+    ],
+    [
+      "草稿未安排专属任务"
+    ]
+  ],
+  "afterItemRemoved": [
+    false,
+    [
+      [
+        "ACTIVE_DRAFT_REFERENCES",
+        1,
+        [
+          [
+            "草稿未安排专属任务",
+            "2026-11-20",
+            true,
+            false
+          ]
+        ]
+      ]
+    ]
+  ],
+  "afterPublication": [
+    true,
+    [],
+    [
+      "草稿专属任务"
+    ]
+  ],
+  "afterExpiration": [
+    false,
+    true,
+    true,
+    [],
+    200,
+    "SUCCESS",
+    true,
+    [
+      "草稿专属任务"
+    ]
+  ]
+}

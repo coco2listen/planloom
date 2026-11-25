@@ -273,7 +273,7 @@ function EvidenceFields({ draft, attachments, onAttachments, onChange, descripti
   descriptionRef: (node: HTMLTextAreaElement | null) => void;
 }) {
   const fieldId = useId();
-  const tasks = useListTasks({ status: 'COMPLETED', includeArchived: true, sort: 'NAME' }, attachments);
+  const tasks = useListTasks({ status: 'COMPLETED', includeArchived: true, sort: 'NAME' }, { enabled: attachments });
   const options = tasks.data?.items ?? [];
   const priorTask = draft.base.evidence?.task;
   const showPriorTask = priorTask?.id === draft.taskId && !options.some(task => task.taskId === draft.taskId);

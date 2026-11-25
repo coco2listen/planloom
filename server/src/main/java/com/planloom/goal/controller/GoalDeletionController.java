@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 目标的 Web 永久删除入口。
+ * 目标的 Web 删除入口。
  *
  * @author silas
  * @since 2026-11-21
@@ -36,10 +36,12 @@ public class GoalDeletionController {
 
     /**
      * @param id 目标标识
-     * @return 永久删除预览
+     * @return 删除预览
      */
-    @Operation(summary = "预览永久删除目标",
-        description = "Web-only preview of \"删除对象及其关联数据\": blockers, deletion scope, task attribution changes, rules to disable and free-text residue.")
+    @Operation(summary = "预览删除目标及其专属任务",
+        description = "Web-only preview of the goal and exclusive task trees leaving current work, "
+            + "shared task trees and their remaining goals, route and rule effects, blockers and retained free text. "
+            + "Existing plan versions, execution records and historical goal attribution are retained.")
     @PostMapping("/goals/{id}/deletion-preview")
     public Result<GoalDeletionPreviewVO> previewGoalDeletion(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
@@ -54,11 +56,13 @@ public class GoalDeletionController {
      * @param key 幂等键
      * @return 删除结果
      */
-    @Operation(summary = "永久删除目标及其关联数据",
-        description = "Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; "
-            + "detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule "
-            + "Service (rules losing all goals are disabled), removes decision links through the decision "
-            + "Service; writes deletion records; recomputes the preview basis. A replay returns the original 200.")
+    @Operation(summary = "删除目标及其专属任务",
+        description = "Web only. Soft-deletes the goal and its exclusive task trees, removes its current task "
+            + "attributions and rule scopes, and hides its route from current work. Shared task trees retain their "
+            + "remaining goals. Formal plan versions, execution records and historical goal attribution are retained. "
+            + "Rules losing all goals are disabled. Rechecks the preview basis and blockers in the "
+            + "same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns "
+            + "DELETION_BLOCKED. A replay returns the original 200.")
     @DeleteMapping("/goals/{id}")
     public Result<Void> deleteGoal(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,

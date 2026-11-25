@@ -250,7 +250,7 @@ public class RuleCoreService {
 
     /** 删除目标会改变适用范围的规则及其删除前后的范围。 */
     public record GoalScopeChange(Rule rule, Scope original, Scope remaining) {
-        /** @return 会自动停用的规则引用 */
+        /** @return 适用范围将变化的规则引用 */
         public PreviewRefVO ref() {
             return ruleRef(rule);
         }

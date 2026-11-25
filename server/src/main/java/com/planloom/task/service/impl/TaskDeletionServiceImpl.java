@@ -133,7 +133,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         List<Execution> execution = Stream.concat(facts.plannedSegments(planItems.toString()).stream(),
             facts.unplannedSegments(id).stream()).toList();
         List<Task> children = tasks.selectList(Wrappers.<Task>query().eq("parent_id", id).orderByAsc("id"));
-        List<DependencyRow> dependencies = tasks.related(id);
+        List<DependencyRow> dependencies = tasks.related(id, true);
         List<Long> evidence = facts.evidence(id);
         List<Long> sequences = facts.sequences(id);
         List<Long> corrections = facts.corrections(id);
@@ -182,7 +182,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
     }
 
     private Task require(long id, boolean writing) {
-        Task task = tasks.selectById(id);
+        Task task = tasks.selectActiveById(id);
         if (task != null) {
             return task;
         }

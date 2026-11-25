@@ -1,0 +1,20 @@
+{
+  "deletable": true,
+  "blockers": [],
+  "exclusive": [
+    "专属任务的原名称"
+  ],
+  "shared": [
+    "共享任务的原名称"
+  ],
+  "mcp": [
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ]
+}

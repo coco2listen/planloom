@@ -356,7 +356,7 @@ paths:
       - dayplan
       operationId: createDraftItem
       summary: 新增草稿计划项
-      description: Web adds an item; a new whole-draft Web revision is written. Saved even with scheduling conflicts (including NOT_SCHEDULABLE), which are reported in the returned draft (03 Q8, 05 Q15.6).
+      description: Web adds an item and writes a whole-draft revision. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS and specific dependency details. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -406,6 +406,7 @@ paths:
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
+        - SCHEDULING_CONFLICTS
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -421,7 +422,7 @@ paths:
       - dayplan
       operationId: updateDraftItem
       summary: 修改草稿计划项
-      description: 'Changed fields since baseDraftVersion are computed by comparing revisions by planItemId and intersected with the submitted fields (timeRange is one field). An item removed since the base reports the field "item". Draft not active or replaced: DRAFT_CHANGED.'
+      description: 'Changed fields since baseDraftVersion are computed by planItemId and intersected with submitted fields. An item removed since the base reports the field "item". An ordinary task move or relink with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Draft not active or replaced: DRAFT_CHANGED.'
       security:
       - csrfHeader: []
       parameters:
@@ -473,6 +474,7 @@ paths:
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
+        - SCHEDULING_CONFLICTS
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -670,7 +672,7 @@ paths:
       - dayplan
       operationId: createPlanItem
       summary: 新增正式计划项
-      description: Creates a new plan version (whole snapshot) with the item and its execution layer. Saved even with scheduling conflicts.
+      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -716,6 +718,7 @@ paths:
         - NO_FORMAL_PLAN
         - PLAN_LAYER_FROZEN
         '422':
+        - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
@@ -732,7 +735,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment; creates a new plan version. Conflicts are computed by comparing versions by planItemId.
+      description: Plan-layer local adjustment with version checks by planItemId. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item.
       security:
       - csrfHeader: []
       parameters:
@@ -783,6 +786,8 @@ paths:
         - PLAN_LAYER_FROZEN
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - REFERENCE_INVALID
+        - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
@@ -1025,7 +1030,7 @@ paths:
       - execution
       operationId: updatePlanItemExecutionStatus
       summary: 修改计划项执行状态
-      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist.
+      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work, including a review item.
       security:
       - csrfHeader: []
       parameters:
@@ -1072,12 +1077,14 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - TIMER_RUNNING
         - RUNNING_TIMER_CHANGED
         - EXECUTION_STATUS_INCONSISTENT
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         '500':
@@ -1158,7 +1165,7 @@ paths:
       - execution
       operationId: startPlanItemTimer
       summary: 开始计划项计时
-      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction.
+      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
       security:
       - csrfHeader: []
       parameters:
@@ -1207,6 +1214,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - EXECUTION_NOT_RESUMED
@@ -1215,6 +1223,7 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
+        - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         - FIELD_NOT_APPLICABLE
@@ -1228,7 +1237,7 @@ paths:
       - execution
       operationId: startUnplannedActivityTimer
       summary: 开始计划外活动计时
-      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status).
+      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work.
       security:
       - csrfHeader: []
       parameters:
@@ -1277,6 +1286,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - RECORD_VOIDED
@@ -1284,6 +1294,7 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
+        - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         '500':
@@ -1826,7 +1837,7 @@ paths:
       - execution
       operationId: updateUnplannedActivity
       summary: 修改计划外活动（Web）
-      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected.
+      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task.
       security:
       - csrfHeader: []
       parameters:
@@ -1875,6 +1886,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - VERSION_CONFLICT
         - RECORD_VOIDED
         - ACTIVITY_HAS_REVIEW_PASS
@@ -3080,8 +3092,8 @@ paths:
       tags:
       - goal
       operationId: deleteGoal
-      summary: 永久删除目标及其关联数据
-      description: Web only. Deletes phases, precedences, milestones, conditions and terminal pending changes; detaches tasks through the task Service (tasks are kept), removes rule scopes through the rule Service (rules losing all goals are disabled), removes decision links through the decision Service; writes deletion records; recomputes the preview basis. A replay returns the original 200.
+      summary: 删除目标及其专属任务
+      description: Web only. Soft-deletes the goal and its exclusive task trees, removes its current task attributions and rule scopes, and hides its route from current work. Shared task trees retain their remaining goals. Formal plan versions, execution records and historical goal attribution are retained. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -3205,6 +3217,13 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: includeDependencyBlockers
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Include the current aggregate of direct dependency blockers per goal. Does not affect filters or order.
       - name: sort
         in: query
         required: false
@@ -3245,7 +3264,7 @@ paths:
       - goal
       operationId: createGoal
       summary: 创建目标及其规划结构
-      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings.
+      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.
       x-mcp-tool: create_goal
       security:
       - mcpBearer: []
@@ -3270,6 +3289,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -3285,6 +3306,8 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
@@ -4007,8 +4030,8 @@ paths:
       tags:
       - goal
       operationId: previewGoalDeletion
-      summary: 预览永久删除目标
-      description: 'Web-only preview of "删除对象及其关联数据": blockers, deletion scope, task attribution changes, rules to disable and free-text residue.'
+      summary: 预览删除目标及其专属任务
+      description: Web-only preview of the goal and exclusive task trees leaving current work, shared task trees and their remaining goals, route and rule effects, blockers and retained free text. Existing plan versions, execution records and historical goal attribution are retained.
       security:
       - csrfHeader: []
       parameters:
@@ -5757,7 +5780,7 @@ paths:
         required: false
         schema:
           type: boolean
-        description: Only tasks the backend judges schedulable (true) or not (false).
+        description: Only tasks the backend judges ordinarily schedulable (true) or not (false). Every direct predecessor must be COMPLETED.
       - name: includeUnmetPredecessors
         in: query
         required: false
@@ -5805,7 +5828,7 @@ paths:
       - task
       operationId: createTask
       summary: 创建任务
-      description: MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs.
+      description: MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.
       x-mcp-tool: create_task
       security:
       - mcpBearer: []
@@ -5832,6 +5855,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -5849,6 +5874,8 @@ paths:
         - REQUEST_REJECTED
         '409':
         - GOAL_STATUS_CONFLICT
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
@@ -9187,7 +9214,7 @@ paths:
       - name: filter
         in: query
         required: false
-        description: ALL (default), UNASSIGNED (GOAL dimension only; with ACTIVITY_TAG it is 400 VALIDATION_FAILED) or the id of a goal or activity tag matching dimension. An unknown id, an id of another type or a permanently deleted object is 422 REFERENCE_INVALID. Archived goals and disabled tags are allowed (Q23).
+        description: ALL (default), UNASSIGNED (GOAL dimension only; with ACTIVITY_TAG it is 400 VALIDATION_FAILED) or the id of a goal or activity tag matching dimension. An unknown id, an id of another type or a permanently deleted object is 422 REFERENCE_INVALID. Archived goals, soft-deleted goals and disabled tags are allowed (Q23). Soft-deleted goals retain their names and carry deleted=true in statistics references.
         schema:
           type: string
           pattern: '^(ALL|UNASSIGNED|[0-9]{1,19})$'
@@ -9694,7 +9721,7 @@ paths:
       - integration
       operationId: getIntegrationStatus
       summary: 读取 AI 集成状态
-      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable installation is UNKNOWN. Never returns credentials or whole client configurations. Available before initialization.'
+      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable integration status is UNKNOWN. Includes the effective local release version independently of client status. Never returns credentials or whole client configurations. Available before initialization.'
       parameters:
       - name: directory
         in: query
@@ -10600,7 +10627,7 @@ components:
           type: string
     McpIntegrationStatusVO:
       type: object
-      description: conflict is present for CONFLICT, checkFailure for UNKNOWN. Installed at project scope.
+      description: Project-scoped registration status. PARTIAL indicates an installer-owned entry that can be updated by reinstalling. WRITTEN_UNTRUSTED indicates a written Codex entry that requires project trust to be loaded. An installed configuration does not guarantee runtime connectivity. The conflict is present for CONFLICT and checkFailure for UNKNOWN.
       required: [state]
       properties:
         state:
@@ -10611,7 +10638,7 @@ components:
           $ref: '#/components/schemas/IntegrationCheckFailureReason'
     SkillIntegrationStatusVO:
       type: object
-      description: conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
+      description: Counts refer to the effective release. PARTIAL can indicate an installer-owned obsolete link pending cleanup. Conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
       required: [state, installedCount, expectedCount, conflicts]
       properties:
         state:
@@ -10648,7 +10675,7 @@ components:
           $ref: '#/components/schemas/SkillIntegrationStatusVO'
     IntegrationStatusVO:
       type: object
-      required: [clients, checkedAt, directory, recordedDirectory]
+      required: [clients, checkedAt, directory, recordedDirectory, releaseVersion]
       properties:
         directory:
           anyOf:
@@ -10658,6 +10685,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalPath'
           - type: 'null'
+        releaseVersion:
+          type: [string, 'null']
+          pattern: '^[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$'
+          description: Implementation-Version from the effective local release server.jar manifest; null when unavailable.
         clients:
           type: array
           items:
@@ -10942,6 +10973,7 @@ components:
       - TASK_COMPLETED
       - ANCESTOR_PAUSED_OR_CANCELLED
       - NO_ACTIVE_ATTRIBUTION_PATH
+      - DEPENDENCY_UNMET
       - REVIEW_NOT_SCHEDULABLE
       description: Why a linked task or review round is not schedulable (05 Q15, 06 Q19, Q22). Shared with the task module, which may append values.
     PlanVersionOrigin:
@@ -10995,6 +11027,7 @@ components:
       - START_TIMER
       - STOP_TIMER
       - CHANGE_STATUS
+      - MARK_IN_PROGRESS
       - COMPLETE_WITH_TASK
       - ADD_SEGMENT
       - EDIT_EXECUTION
@@ -11002,10 +11035,12 @@ components:
       - ADD_QUICK_FEEDBACK
       - CONFIRM_REVIEW_PASS
       - UNDO_REVIEW_PASS
-      description: Review pass actions are executed by repetition operations (ticket 50).
+      description: MARK_IN_PROGRESS is reported only as a blocked transition within CHANGE_STATUS. Review pass actions are executed by repetition operations (ticket 50).
     PlanItemBlockReason:
       type: string
       enum:
+      - EXECUTION_DEPENDENCY_UNMET
+      - TASK_DELETED
       - HAS_EXECUTION_FACTS
       - PLAN_LAYER_FROZEN
       - FUTURE_DATE_NOTE_ONLY
@@ -11030,6 +11065,8 @@ components:
     UnplannedActivityBlockReason:
       type: string
       enum:
+      - EXECUTION_DEPENDENCY_UNMET
+      - TASK_DELETED
       - NOT_LINKED_TO_TASK
       - CARRIES_REVIEW_PASS
       - NOT_VOIDED
@@ -12267,6 +12304,12 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        executionDependencies:
+          type: array
+          minItems: 1
+          description: Current unfinished direct predecessors that prevent a new timer or a manual change to IN_PROGRESS for an ordinary task. Web only. Omitted when neither operation is blocked by a dependency.
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
         planItemId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -12330,6 +12373,12 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        executionDependencies:
+          type: array
+          minItems: 1
+          description: Current unfinished direct predecessors that prevent starting a new timer for a linked ordinary task. Web only. Omitted when a new timer is not blocked by a dependency.
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
         unplannedActivityId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -12996,7 +13045,8 @@ components:
         blockedReasons:
           type: array
           items:
-            $ref: '#/components/schemas/UnplannedActivityBlockReason'
+            type: string
+            enum: [NOT_VOIDED, TIMER_RUNNING, CARRIES_REVIEW_PASS]
         segmentCount:
           type: integer
           minimum: 0
@@ -13618,6 +13668,8 @@ components:
       - TASK_ATTRIBUTIONS
       - EXIT_CONDITION_REFERENCES
       - PENDING_CHANGES
+      - EXTERNAL_TASK_DEPENDENCIES
+      - ACTIVE_DRAFT_REFERENCES
       description: schema.md 4.8 blocking conditions. EXECUTION_INVESTMENT includes voided segments, whose materialized attribution is kept.
     GraphRelation:
       type: string
@@ -13670,10 +13722,10 @@ components:
           type:
           - string
           - 'null'
-          description: Resolved when read; null only when the object was permanently deleted (deleted is true). Never a stored name snapshot.
+          description: Resolved when read. An unavailable name for a deleted object is null. Historical statistics may return the retained name of a soft-deleted goal. Never a stored name snapshot.
         deleted:
           type: boolean
-          description: True only when a deletion record proves the object was permanently deleted; missing objects without such a record are a data error, not reported as deleted.
+          description: True when deletion is confirmed. Missing objects without a deletion record or soft-deletion marker are a data error.
     DueHintVO:
       type: object
       description: Computed by the current business date; absent when there is no deadline or the object is completed or cancelled.
@@ -13805,6 +13857,43 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PreviewRefVO'
+        taskDependencies:
+          type: array
+          description: Present only for EXTERNAL_TASK_DEPENDENCIES, with one entry per dependency edge.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskDependencyDeletionReferenceVO'
+        draftTaskReferences:
+          type: array
+          description: Present only for ACTIVE_DRAFT_REFERENCES, with one entry per current plan item or latest AI unscheduled entry referencing an exclusive task in an unexpired active draft.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/DraftTaskDeletionReferenceVO'
+    TaskDependencyDeletionReferenceVO:
+      type: object
+      required: [task, dependentTask]
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        dependentTask:
+          $ref: '#/components/schemas/PreviewRefVO'
+          description: The task outside the exclusive task trees that requires task as a prerequisite.
+    DraftTaskDeletionReferenceVO:
+      type: object
+      required: [task, draftId, businessDate]
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        draftId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate:
+          type: string
+          format: date
+        planItemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: The current draft plan item identity. Omitted for an unscheduled AI rationale entry.
     ResidualNoticeVO:
       type: object
       description: Free-text residue matches; included in the preview basis (ticket 49 Q3.4). Name substring matching may miss abbreviations, old names or indirect references; no match does not mean no residue; some history is read-only and may still show the text after deletion.
@@ -14312,6 +14401,11 @@ components:
           $ref: '#/components/schemas/ProgressRatioVO'
         tasks:
           $ref: '#/components/schemas/ProgressRatioVO'
+        dependencyBlockers:
+          type: array
+          description: Present only when includeDependencyBlockers=true. Contains each distinct TODO task with its unfinished direct predecessors when all TODO tasks for this goal are dependency-locked. An empty array means there are no TODO tasks or at least one is not dependency-locked.
+          items:
+            $ref: '#/components/schemas/GoalTaskDependencyVO'
         totalInvestmentSeconds:
           type:
           - integer
@@ -14327,6 +14421,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+    GoalTaskDependencyVO:
+      type: object
+      required:
+      - task
+      - unmetPredecessors
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        unmetPredecessors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskUnmetPredecessorVO'
     GoalListVO:
       type: object
       required:
@@ -14471,7 +14578,7 @@ components:
           description: All todo tasks, for "查看另外 N 个任务".
     GoalDeletionPreviewVO:
       type: object
-      description: '"删除对象及其关联数据". Tasks are never deleted with the goal (05 Q20.3).'
+      description: The current goal, route and exclusive task trees leave current work. Shared task trees retain their remaining goals. Formal plan versions, execution records, historical investment and confirmed attribution corrections remain readable and do not block goal deletion. Completion confirmation, outcome evidence, phase switch and milestone achievement history and pending changes retain their existing protections. Active reference blockers apply only to exclusive task trees. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.
       required:
       - previewBasis
       - deletable
@@ -14479,9 +14586,11 @@ components:
       - phases
       - milestones
       - conditionCount
-      - tasksBecomingIndependent
+      - exclusiveTasksToDelete
       - tasksKeepingOtherGoals
+      - sharedTaskAttributions
       - rulesToDisable
+      - rulesWithReducedScope
       - residue
       properties:
         previewBasis:
@@ -14503,8 +14612,9 @@ components:
         conditionCount:
           type: integer
           minimum: 0
-        tasksBecomingIndependent:
+        exclusiveTasksToDelete:
           type: array
+          description: Exclusive root tasks and all descendants leaving current work.
           items:
             $ref: '#/components/schemas/PreviewRefVO'
         tasksKeepingOtherGoals:
@@ -14521,6 +14631,11 @@ components:
           items:
             $ref: '#/components/schemas/PreviewRefVO'
           description: Rules that lose their last goal and are disabled with GOAL_SCOPE_EMPTIED (06 Q20).
+        rulesWithReducedScope:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+          description: Rules that lose this goal and retain their other goals, date range and status.
         residue:
           $ref: '#/components/schemas/ResidualNoticeVO'
     SharedTaskAttributionVO:
@@ -15849,6 +15964,27 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PreviewRefVO'
           - type: 'null'
+    TaskUnmetPredecessorVO:
+      type: object
+      required:
+      - type
+      - id
+      - name
+      - deleted
+      - status
+      properties:
+        type:
+          const: TASK
+        id:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+        deleted:
+          type: boolean
+        status:
+          type: string
+          enum: [TODO, PAUSED, CANCELLED]
     TaskListItemVO:
       type: object
       required:
@@ -15917,11 +16053,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotSchedulableReason'
-          description: Only for todo tasks the backend judges not schedulable; unmet dependencies are scheduling conflicts and are not listed (05 Q15).
+          description: Reasons a todo task cannot be scheduled. Includes DEPENDENCY_UNMET if any direct predecessor is not COMPLETED.
         unmetPredecessors:
           type: array
           items:
-            $ref: '#/components/schemas/PreviewRefVO'
+            $ref: '#/components/schemas/TaskUnmetPredecessorVO'
           description: Present only when includeUnmetPredecessors=true. Direct TASK references ordered by task id, including cancelled and cross-goal predecessors. Only COMPLETED satisfies a dependency. An empty array means no direct predecessors are unmet.
         hasPendingChange:
           type: boolean
@@ -19455,6 +19591,7 @@ components:
       type: string
       description: Stable business error code. Module contract tickets append codes here; x-status gives the only HTTP status each backend code is used with (ticket 48 Q12); SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced by the MCP process and have no backend status.
       enum:
+      - EXECUTION_DEPENDENCY_UNMET
       - FIXED_OCCUPATION_OVERLAP
       - PLANNING_SPACE_LOCATION_INVALID
       - WELCOME_STEP_INVALID
@@ -19542,6 +19679,7 @@ components:
       - INTEGRATION_INSTALL_IN_PROGRESS
       - INTEGRATION_INSTALLER_UNAVAILABLE
       x-status:
+        EXECUTION_DEPENDENCY_UNMET: 409
         FIXED_OCCUPATION_OVERLAP: 422
         PLANNING_SPACE_LOCATION_INVALID: 422
         SERVICE_UNAVAILABLE: 503
@@ -19642,6 +19780,12 @@ components:
       - status
       - code
       properties:
+        executionDependencies:
+          type: array
+          minItems: 1
+          description: Present for EXECUTION_DEPENDENCY_UNMET. Current unfinished direct predecessors of the ordinary task.
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
         type:
           type: string
           format: uri

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { Fragment, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import {
@@ -42,9 +43,14 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
   const recovery = useWriteReadBack(async () => { setExists(await api.targetExists(target)); });
   const label = labels[target.kind];
+  const deletingGoal = target.kind === 'goal';
+  const action = deletingGoal ? '删除' : '永久删除';
   const name = preview?.name ?? target.name;
   const object = label + '「' + name + '」';
   const blocked = preview?.result.deletable === false;
+  const blockers = preview?.result.blockers ?? [];
+  const hasActiveReferences = blockers.some(blocker => blocker.taskDependencies || blocker.draftTaskReferences);
+  const showBlockedSuggestion = blocked && blockers.some(blocker => !blocker.taskDependencies && !blocker.draftTaskReferences);
   const error = failure?.error;
   const previewFailed = failure?.stage === 'preview';
   const uncertain = failure?.stage === 'delete' && isUncertainWrite(error);
@@ -53,7 +59,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const busy = sending || recovery.reading;
   const title = outdated ? '删除范围有变动' : uncertain ? '删除结果待核实'
     : failed ? '删除未完成' : previewFailed ? '无法读取删除预览'
-      : blocked ? '不能永久删除' + object : '永久删除' + object + '？';
+      : blocked ? '不能' + action + object : action + object + '？';
 
   async function prepare() {
     loading.current?.abort();
@@ -120,8 +126,8 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
 
   return <AlertDialog open={open} onOpenChange={toggle}>
     {!menu && <AlertDialogTrigger asChild>
-      <Button type="button" variant="ghost" size="sm" className="goal-delete-trigger" aria-label={'永久删除' + object}>
-        永久删除
+      <Button type="button" variant="ghost" size="sm" className="goal-delete-trigger" aria-label={action + object}>
+        {action}
       </Button>
     </AlertDialogTrigger>}
     <AlertDialogContent className="ui-theme ui-alert goal-impact-dialog goal-route-deletion-dialog"
@@ -139,7 +145,8 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       }}>
       <AlertDialogTitle className="ui-alert-title [overflow-wrap:anywhere]">{title}</AlertDialogTitle>
       <AlertDialogDescription className="sr-only">
-        {blocked ? '核对阻断删除的业务记录与引用。' : '核对' + object + '及其关联数据。'}
+        {deletingGoal ? '核对目标删除对当前工作、共享归属和规则的影响。'
+          : blocked ? '核对阻断删除的业务记录与引用。' : '核对' + object + '及其关联数据。'}
       </AlertDialogDescription>
       <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto text-sm [overflow-wrap:anywhere]" aria-busy={preparing}>
         {outdated && <p role="alert">影响预览已过期。请刷新预览，核对后再次确认。</p>}
@@ -156,18 +163,18 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
           : '当前已找不到对象。请按原请求重试以核实删除结果。'}</p>}
         {preview && !failed && !uncertain &&
           <DeletionImpact preview={preview.result} kind={target.kind} targetId={target.id} object={object} />}
-        {blocked && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
+        {showBlockedSuggestion && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2">
-        {preview?.result.deletable && !error && <p className="me-auto text-sm text-destructive">永久删除无法撤销</p>}
+        {preview?.result.deletable && !error && <p className="me-auto text-destructive">删除后无法撤销</p>}
         <AlertDialogCancel type="button" size="sm" disabled={busy}>{blocked || missing ? '关闭' : '返回'}</AlertDialogCancel>
-        {!missing && (outdated || previewFailed) && <Button type="button" size="sm" disabled={disconnected}
-          onClick={() => void prepare()}>{outdated ? '刷新预览' : '重试预览'}</Button>}
+        {!missing && (outdated || previewFailed || hasActiveReferences) && <Button type="button" size="sm" disabled={disconnected}
+          onClick={() => void prepare()}>{previewFailed ? '重试预览' : '刷新预览'}</Button>}
         {uncertain && recovery.required && <Button type="button" size="sm" disabled={disconnected || busy}
           onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '重新读取'}</Button>}
         {preview?.result.deletable && !missing && !recovery.required && <Button type="button" size="sm" variant="destructive"
           disabled={disconnected || busy} onClick={() => void confirm()}>
-          {sending ? '正在删除…' : uncertain ? '按原请求重试' : failed ? '重试' : '永久删除'}
+          {sending ? '正在删除…' : uncertain ? '按原请求重试' : failed ? '重试' : deletingGoal ? '确认删除' : action}
         </Button>}
       </footer>
     </AlertDialogContent>
@@ -180,14 +187,16 @@ function DeletionImpact({ preview, kind, targetId, object }: {
   const conditions = preview.conditionCount ?? 0;
   const edges = preview.removedPrecedences ?? [];
   const shared = preview.tasksKeepingOtherGoals ?? [];
-  const independent = preview.tasksBecomingIndependent ?? [];
+  const exclusive = preview.exclusiveTasksToDelete ?? [];
+  const leaving = kind === 'goal' ? '移出当前工作' : '将删除';
   const rules = preview.rulesToDisable ?? [];
+  const reducedScope = preview.rulesWithReducedScope ?? [];
   const matches = preview.residue.matches;
 
   return <>
-    {preview.deletable ? <>
-      <section className="flex flex-col gap-1" aria-label="将删除">
-        <h3 className="font-medium">将删除</h3>
+    {(kind === 'goal' || preview.deletable) && <>
+      <section className="flex flex-col gap-1" aria-label={leaving}>
+        <h3 className="font-medium">{leaving}</h3>
         <ul role="list" className="flex flex-col gap-1">
           <li>{object}</li>
           {preview.phases?.map(phase => <li key={phase.id}>阶段「{phase.name}」</li>)}
@@ -203,6 +212,10 @@ function DeletionImpact({ preview, kind, targetId, object }: {
           {edges.some(edge => edge.predecessor.id === targetId) && <p>相关后继阶段的前置要求将减少。</p>}
         </GoalImpactRow>}
       </section>
+      {exclusive.length > 0 && <section className="flex flex-col gap-1" aria-label="专属任务及子任务">
+        <h3 className="font-medium">专属任务及子任务</h3>
+        <GoalImpactReferences items={exclusive} />
+      </section>}
       {shared.length > 0 && <section className="flex flex-col gap-1" aria-label="保留的共享任务">
         <h3 className="font-medium">保留的共享任务</h3>
         {preview.sharedTaskAttributions ? <ul role="list" className="flex flex-col gap-1">
@@ -212,17 +225,47 @@ function DeletionImpact({ preview, kind, targetId, object }: {
           </li>)}
         </ul> : <><p className="text-muted-foreground">任务仍归属其他目标。</p><GoalImpactReferences items={shared} /></>}
       </section>}
-      {independent.length > 0 && <section className="flex flex-col gap-1" aria-label="将成为独立任务">
-        <h3 className="font-medium">将成为独立任务</h3>
-        <GoalImpactReferences items={independent} />
-      </section>}
       {rules.length > 0 && <GoalImpactRow label="将自动停用的规则" count={rules.length}>
         <GoalImpactReferences items={rules} />
       </GoalImpactRow>}
-    </> : <section className="flex flex-col gap-2" aria-label="阻断删除">
+      {reducedScope.length > 0 && <GoalImpactRow label="适用范围将缩小的规则" count={reducedScope.length}>
+        <GoalImpactReferences items={reducedScope} />
+      </GoalImpactRow>}
+      {kind === 'goal' && <p className="text-muted-foreground">保留已有的日计划、执行记录和投入，仍可按原名称查看。</p>}
+    </>}
+    {!preview.deletable && <section className="flex flex-col gap-2" aria-label="阻断删除">
       {preview.blockers.map(blocker => {
         const label = blocker.kind === 'DEPENDENCY_REFERENCES' && kind === 'phase'
           ? '归入本阶段的里程碑' : deletionBlockerLabels[blocker.kind];
+        if (blocker.taskDependencies) {
+          return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
+            <div className="flex flex-col gap-2">
+              <ul role="list" className="flex flex-col gap-1">
+                {blocker.taskDependencies.map(({ task, dependentTask }) => <li key={task.id + '-' + dependentTask.id}>
+                  <Link to="/tasks/$taskId" params={{ taskId: dependentTask.id }} target="_blank" rel="noopener noreferrer"
+                    className="text-primary underline underline-offset-2">{dependentTask.name}</Link> 强制依赖「{task.name}」。
+                </li>)}
+              </ul>
+              <p>在 Goal Planning 处理这些依赖，再刷新预览。</p>
+            </div>
+          </GoalImpactRow>;
+        }
+        if (blocker.draftTaskReferences) {
+          return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
+            <div className="flex flex-col gap-2">
+              <ul role="list" className="flex flex-col gap-1">
+                {blocker.draftTaskReferences.map(({ task, draftId, businessDate, planItemId }) =>
+                  <li key={draftId + '-' + (planItemId ?? task.id)}>
+                    <Link to="/day/$date/draft" params={{ date: businessDate }} target="_blank" rel="noopener noreferrer"
+                      className="text-primary underline underline-offset-2">{businessDate} 草稿</Link>
+                    {planItemId ? '已安排' : '列出了未安排任务'}「{task.name}」。
+                    {planItemId ? '移除相关计划项或拒绝草稿。' : '更新或拒绝草稿。'}
+                  </li>)}
+              </ul>
+              <p>处理后刷新预览。</p>
+            </div>
+          </GoalImpactRow>;
+        }
         return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
           {(blocker.seconds != null || blocker.refs.length > 0 || blocker.dates.length > 0) && <>
             {blocker.seconds != null && <p>累计 {displayDuration(blocker.seconds)}</p>}

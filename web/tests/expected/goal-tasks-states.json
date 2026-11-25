@@ -15,7 +15,7 @@
   "destination": [
     "/tasks",
     true,
-    "ALL",
+    "all",
     "true"
   ]
 }

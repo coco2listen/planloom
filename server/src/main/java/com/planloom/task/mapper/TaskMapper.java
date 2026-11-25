@@ -23,6 +23,16 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
+    /**
+     * 读取当前对象，软删除后仍可用原始读取解析历史。
+     *
+     * @param id 对象标识
+     * @return 未删除的对象，缺失或已删除时为空
+     */
+    default Task selectActiveById(long id) {
+        Task row = selectById(id);
+        return row == null || row.deletedAt() != null ? null : row;
+    }
 
     /**
      * 从根任务沿父子关系读取各任务的根标识和祖先阻断状态。
@@ -127,12 +137,38 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<Task> subtree(long taskId);
 
     /**
+     * 批量读取多个根任务及其现存后代。
+     *
+     * @param rootIds JSON 数组形式的根任务标识
+     * @return 按根任务及后代标识排序的任务
+     */
+    List<RootedTask> rootedTasks(String rootIds);
+
+    /**
+     * 删除影响中的根任务及后代。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    record RootedTask(long rootId, long id, String name, long version) {
+    }
+
+    /**
      * 批量读取一项任务的全部直接前置与后续。
      *
      * @param taskId 任务标识
+     * @param includeDeleted 是否包含受永久删除外键约束保护的软删除关系
      * @return 关系与当前目标状态
      */
-    List<DependencyRow> related(long taskId);
+    List<DependencyRow> related(@Param("taskId") long taskId, @Param("includeDeleted") boolean includeDeleted);
+
+    /**
+     * 批量读取由范围以外的任务指向范围内任务的强制依赖，以同时定位前置任务和后续任务。
+     *
+     * @param taskIds JSON 数组形式的范围内任务标识
+     * @return 按前置任务、后续任务标识排序的依赖
+     */
+    List<IncomingDependency> incomingDependencies(String taskIds);
 
     /**
      * 读取指定任务当前持有的直接依赖边。
@@ -216,6 +252,15 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 是否存在整行删除记录
      */
     boolean wasDeleted(long taskId);
+
+    /**
+     * 任务树之外的强制依赖关系与来源任务名称。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    record IncomingDependency(long taskId, long dependentId, String dependentName) {
+    }
 
     /**
      * 任务直接依赖关系的读取行。

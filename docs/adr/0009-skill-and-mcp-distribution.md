@@ -34,6 +34,12 @@ Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒�
 - **Verified · Skill 发现**：隔离 `HOME`、`CODEX_HOME` 下，真实 Codex 0.169.0 的 `app-server --stdio` 在一次会话中用 `skills/list` 重新扫描三个独立项目。目录信任分别为 `trusted`、`untrusted` 和未设置。三者均从项目内的 `.agents/skills` 发现两个主 Skill，`enabled = true`。未发送用户消息。MCP 提示等待目录信任，Skill 状态按链接的写入和读回结果显示。见 [S5 15 号票证据](../../.scratch/planloom-s5-local-release/issues/15-project-scoped-ai-integration.md#comments)。
 - **Unverified**：Claude Code 项目级安装的兼容性、从 launchd 启动的正式安装版经 Web 入口的真实 Codex 联验，以及 Finder 双击 AI 集成脚本的实际环境。历史用户级 `codex mcp add/get` 的验证范围已被项目级安装修订取代。
 
+## 2026-11-25 修订 · 项目级重新安装的版本基准
+
+「重新安装」以本机当前已安装的 Planloom 发行包为准。设置页应能辨认当前安装源版本。应用升级后重新安装，需核对项目中的 Skill 正文与引用文件、MCP 配置及其入口，并通过客户端新会话验证实际加载的版本。这样可以区分应用仍是旧发行版、项目文件过期和已有会话仍在使用旧内容。
+
+清理限于当前项目中可辨认的 Planloom 受管废弃项。同名用户目录或其他无法确定归属的文件按冲突提示，保留原内容。
+
 ## Considered Options
 
 - Streamable HTTP 传输：探针证明 stdio 在 Codex 沙箱下可访问本机服务，HTTP 传输要额外管理端口与认证，没有收益。

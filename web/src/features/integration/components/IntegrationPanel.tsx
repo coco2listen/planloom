@@ -60,12 +60,12 @@ function directoryProblem(error: unknown) {
   if (label) return { label, message: error.message };
 }
 
-function checkFailure(reason: IntegrationCheckFailureReason, client: IntegrationClient, program: ProgramState) {
+function checkFailure(reason: IntegrationCheckFailureReason, client: IntegrationClient, program: ProgramState, kind: IntegrationKind) {
   return {
     INSTALLER_UNAVAILABLE: '无法运行共用安装器。' + installerHelp,
     PROGRAM_UNAVAILABLE: programLabels[program] + '。' + installerHelp,
     TIMEOUT: '读取 ' + clientNames[client] + ' 配置超时。',
-    EXECUTION_FAILED: client === 'CODEX'
+    EXECUTION_FAILED: kind === 'SKILL' ? '无法核对发行包或已安装的 Skill 文件。' : client === 'CODEX'
       ? '无法确认 Codex MCP 是否可用。请检查 Codex 中的 Planloom MCP 是否已启用。'
       : '无法执行 Claude Code 配置检查。',
     UNPARSEABLE_OUTPUT: '无法识别安装状态检查的结果。',
@@ -80,7 +80,7 @@ function installationSelection(client: IntegrationClientStatusVO, outcomes: Inte
   if (outcomes.some(item => item.client === client.client && ['FAILED', 'UNCONFIRMED'].includes(item.outcome))) return [];
   return kinds.filter(kind => {
     const state = itemState(client, kind);
-    return state !== 'CONFLICT' && state !== 'UNKNOWN' && state !== 'WRITTEN_UNTRUSTED';
+    return (state !== 'CONFLICT' || kind === 'SKILL') && state !== 'UNKNOWN';
   })
     .map(kind => ({ client: client.client, kind }));
 }
@@ -207,6 +207,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           recordOutcomes(directory, installed);
           if (receipt.status?.directory?.path === directory) {
             status = receipt.status;
+            // 安装回执在事件中收到，用接收时间标记保留的状态。
             setLastRead({ status, updatedAt: Date.now() });
             await query.cancelQueries({ queryKey: integrationQueryKey });
             const next = { ...response, data: { ...response.data, data: status } };
@@ -274,11 +275,18 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
               <div className="integration-directory-feedback" role="status">{feedback}</div>
             </div>
           </FieldRow>
+          {data && <FieldRow label="安装来源" action={!data.releaseVersion && <Button type="button" variant="outline"
+            size="sm" disabled={!connected || read.isFetching || Boolean(activeClient)} aria-label="重新检查安装来源"
+            onClick={() => void refresh()}>重新检查</Button>}>
+            <span className="wrap-anywhere tabular-nums" role="status" aria-label="安装来源">
+              {data.releaseVersion ? 'Planloom ' + data.releaseVersion : '无法确认'}
+            </span>
+          </FieldRow>}
         </dl>
       </div>
       <SettingsReadState read={{ ...read, data, dataUpdatedAt: confirmed ? read.dataUpdatedAt : lastRead?.updatedAt ?? 0,
         isPending: !data && read.isPending && !selected, isError: currentCheck && read.isError && (!directoryError || !data), refetch: refresh }}
-        label="正在读取客户端安装状态" rows={3} lastRowHeight={79}
+        label="正在读取客户端安装状态" rows={4} lastRowHeight={79}
         failure={directoryError?.message ?? '无法读取客户端安装状态。'} stale="保留上次读取的客户端安装状态。" />
       {data?.clients.map(client => {
         const rowItems = outcomes.filter(item => item.client === client.client);
@@ -335,7 +343,11 @@ function clientPresentation(client: IntegrationClientStatusVO, outcomes: Integra
     },
   } as const;
   if (states.every(state => state === 'INSTALLED')) return { kind: 'success', label: '已安装', action: '重新安装' } as const;
-  if (isPlanningIntegrationPartiallyInstalled(client)) return { kind: 'warning', label: partialIntegrationLabel, action: '安装' } as const;
+  if (isPlanningIntegrationPartiallyInstalled(client)) {
+    const updating = client.mcp.state === 'PARTIAL'
+      || (client.skills.state === 'PARTIAL' && client.skills.installedCount === client.skills.expectedCount);
+    return { kind: 'warning', label: partialIntegrationLabel, action: updating ? '重新安装' : '安装' } as const;
+  }
   return { kind: 'missing', label: '未安装', action: '安装' } as const;
 }
 
@@ -360,7 +372,10 @@ function ClientRow({ client, status, outcomes, active, canInstall, install, show
   const name = clientNames[client.client];
   const presentation = clientPresentation(client, outcomes, status);
   const dialog = 'dialog' in presentation ? presentation.dialog : undefined;
-  const action = 'action' in presentation ? presentation.action : undefined;
+  const action = 'action' in presentation ? presentation.action
+    : canInstall && presentation.kind === 'conflict' ? '安装'
+    : canInstall && client.mcp.state === 'WRITTEN_UNTRUSTED' ? '重新安装'
+    : undefined;
   return <section className="integration-group integration-client" aria-label={name} data-action={Boolean(action || active)}>
     <dl className="details-list integration-client-row">
       <FieldRow label={<h3>{name}</h3>} action={(action || active) && <Button type="button" variant="outline" size="sm"
@@ -386,7 +401,7 @@ function ClientDetails({ client, checkedAt, outcomes }: {
   client: IntegrationClientStatusVO; checkedAt: string; outcomes: IntegrationInstallItemVO[];
 }) {
   const mcpText = { INSTALLED: '已注册', WRITTEN_UNTRUSTED: '已写入，目录尚未受信任', NOT_INSTALLED: '未注册',
-    CONFLICT: '名称冲突', UNKNOWN: '无法确认', PARTIAL: '无法确认' };
+    CONFLICT: '名称冲突', UNKNOWN: '无法确认', PARTIAL: '需更新' };
   const count = client.skills.installedCount;
   const skillCount = count === null ? '无法确认' : '已安装 ' + count + ' / ' + client.skills.expectedCount + ' 个';
   return <DetailList expandLabel="详情" collapseLabel="收起">
@@ -411,7 +426,9 @@ function ItemFeedback({ kind, reason, client, outcomes }: {
   const outcome = outcomes.find(item => item.kind === kind);
   const detail = outcome?.failure ? outcome.failure.detail ?? failureLabels[outcome.failure.code]
     : outcome?.outcome === 'UNCONFIRMED' ? '重新读取配置时未能确认安装结果。'
-    : reason ? checkFailure(reason, client.client, client.program)
+    : reason ? checkFailure(reason, client.client, client.program, kind)
+    : kind === 'MCP' && client.client === 'CLAUDE_CODE' && client.mcp.state === 'INSTALLED'
+      ? '在该项目打开新的 Claude Code 会话，并按提示批准 Planloom MCP。'
     : undefined;
   return detail && <p className="muted">{detail}</p>;
 }

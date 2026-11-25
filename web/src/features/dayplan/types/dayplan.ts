@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { TaskPredecessor } from '../../task/types/task';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
 import type { ActivityTagRefVO, ScheduleExceptionVO } from '../../schedule/types/schedule';
@@ -101,7 +102,7 @@ export interface SchedulingConflictVO {
   };
 }
 
-type PlanItemAction = 'EDIT_TIME_RANGE' | 'DELETE' | 'START_TIMER' | 'STOP_TIMER' | 'CHANGE_STATUS'
+type PlanItemAction = 'EDIT_TIME_RANGE' | 'DELETE' | 'START_TIMER' | 'STOP_TIMER' | 'CHANGE_STATUS' | 'MARK_IN_PROGRESS'
   | 'COMPLETE_WITH_TASK' | 'ADD_SEGMENT' | 'EDIT_EXECUTION' | 'EDIT_NOTE' | 'ADD_QUICK_FEEDBACK'
   | 'CONFIRM_REVIEW_PASS' | 'UNDO_REVIEW_PASS';
 
@@ -123,11 +124,12 @@ export interface DayPlanItemVO extends PlanItemSummaryVO {
   schedulingConflicts: SchedulingConflictVO[];
   hints: { reachedPlannedTime: boolean; overPlannedDuration: boolean };
   execution: PlanItemExecutionVO;
+  executionDependencies?: TaskPredecessor[];
   allowedActions: PlanItemAction[];
   blockedActions: {
     action: PlanItemAction;
     reason: 'HAS_EXECUTION_FACTS' | 'PLAN_LAYER_FROZEN' | 'FUTURE_DATE_NOTE_ONLY'
-      | 'EXECUTION_NOT_RESUMED' | 'NOT_LINKED_TO_TASK' | 'LATER_ROUND_PASSED';
+      | 'EXECUTION_NOT_RESUMED' | 'NOT_LINKED_TO_TASK' | 'LATER_ROUND_PASSED' | 'EXECUTION_DEPENDENCY_UNMET' | 'TASK_DELETED';
     facts?: ExecutionFact[];
   }[];
 }

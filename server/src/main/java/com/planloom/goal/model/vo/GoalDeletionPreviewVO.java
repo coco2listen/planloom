@@ -12,7 +12,7 @@ import java.util.List;
  */
 public record GoalDeletionPreviewVO(String previewBasis, boolean deletable, List<DeletionBlockerVO> blockers,
     List<PreviewRefVO> phases, List<PreviewRefVO> milestones, int conditionCount,
-    List<PreviewRefVO> tasksBecomingIndependent, List<PreviewRefVO> tasksKeepingOtherGoals,
+    List<PreviewRefVO> exclusiveTasksToDelete, List<PreviewRefVO> tasksKeepingOtherGoals,
     List<SharedTaskAttributionVO> sharedTaskAttributions, List<PreviewRefVO> rulesToDisable,
-    ResidualNoticeVO residue) {
+    List<PreviewRefVO> rulesWithReducedScope, ResidualNoticeVO residue) {
 }

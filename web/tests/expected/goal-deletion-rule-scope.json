@@ -1,0 +1,36 @@
+{
+  "preview": [
+    [
+      "单目标规则"
+    ],
+    [
+      "跨目标规则"
+    ]
+  ],
+  "browser": {
+    "shown": [
+      "单目标规则",
+      "跨目标规则"
+    ],
+    "overflow": 0
+  },
+  "stale": [
+    409,
+    "PREVIEW_OUTDATED"
+  ],
+  "deleted": 200,
+  "rules": [
+    [
+      "单目标规则",
+      "DISABLED",
+      []
+    ],
+    [
+      "跨目标规则",
+      "ACTIVE",
+      [
+        "保留目标"
+      ]
+    ]
+  ]
+}

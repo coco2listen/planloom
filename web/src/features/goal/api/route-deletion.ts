@@ -9,11 +9,13 @@ export type DeletionBlocker = {
   kind: 'DEPENDENCY_REFERENCES' | 'OUTCOME_EVIDENCE' | 'PHASE_SWITCH_HISTORY' | 'ACHIEVEMENT_HISTORY'
     | 'TASK_ATTRIBUTIONS' | 'EXIT_CONDITION_REFERENCES' | 'PENDING_CHANGES' | 'EXECUTION_INVESTMENT'
     | 'EXECUTION_RECORDS' | 'PLAN_OR_DRAFT_REFERENCES' | 'SUBTASKS' | 'EVIDENCE_REFERENCES' | 'REVIEW_SEQUENCE'
-    | 'ATTRIBUTION_CORRECTIONS' | 'COMPLETION_HISTORY';
+    | 'ATTRIBUTION_CORRECTIONS' | 'COMPLETION_HISTORY' | 'EXTERNAL_TASK_DEPENDENCIES' | 'ACTIVE_DRAFT_REFERENCES';
   count: number;
   seconds?: number | null;
   dates: string[];
   refs: Reference[];
+  taskDependencies?: { task: Reference; dependentTask: Reference }[];
+  draftTaskReferences?: { task: Reference; draftId: string; businessDate: string; planItemId?: string }[];
 };
 
 export type ResidualTextMatch = { entityType: string; entityId: string; field: string; snippet: string };
@@ -25,10 +27,11 @@ export type DeletionPreview = {
   conditionCount?: number;
   phases?: Reference[];
   milestones?: Reference[];
-  tasksBecomingIndependent?: Reference[];
+  exclusiveTasksToDelete?: Reference[];
   tasksKeepingOtherGoals?: Reference[];
   sharedTaskAttributions?: { task: Reference; remainingGoals: Reference[] }[];
   rulesToDisable?: Reference[];
+  rulesWithReducedScope?: Reference[];
   attributionGoals?: Reference[];
   removedPrecedences?: { predecessor: Reference; successor: Reference }[];
   residue: { matches: ResidualTextMatch[] };

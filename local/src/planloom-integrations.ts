@@ -4,16 +4,19 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   accessSync, constants, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
-  realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
+  realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { lockLocalFile } from './local-file-lock.js';
+import { fileDigest, integrationManifest, isSkillName, releaseSkills, skillTree } from './integration-release.js';
 import { parse, stringify, TomlError } from 'smol-toml';
-import { getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
+import { type AST, getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
+import { isMap, isNode, parseDocument } from 'yaml';
 
 const clients = ['CODEX', 'CLAUDE_CODE'] as const;
-const skillNames = ['goal-planning', 'plan-tomorrow'] as const;
+const legacySkillCount = 2;
 const programNames = ['node', 'codex', 'claude'] as const;
 const serverName = 'planloom';
 const unknownTarget = '当前指向无法安全识别';
@@ -30,8 +33,8 @@ type Check =
   | { state: 'CONFLICT'; conflict: Conflict }
   | { state: 'UNKNOWN'; checkFailure: CheckFailure };
 type McpCheck = Check &
-  { disabled?: true };
-type McpStatus = Check | { state: 'WRITTEN_UNTRUSTED' };
+  { disabled?: true; outdated?: true };
+type McpStatus = Check | { state: 'WRITTEN_UNTRUSTED' | 'PARTIAL' };
 type FailureCode = 'PROGRAM_NOT_INSTALLED' | 'PATH_INVALID' | 'EXECUTION_FAILED' | 'TIMEOUT' | 'VERIFICATION_FAILED';
 type Result = Item & (
   | { outcome: 'INSTALLED' | 'ALREADY_INSTALLED' | 'UNCONFIRMED' }
@@ -234,38 +237,33 @@ function allItems(): Item[] {
   return clients.flatMap((client) => [{ client, kind: 'MCP' }, { client, kind: 'SKILL' }]);
 }
 
-function skillStates(directory: string, app: string): Check[] {
-  return skillNames.map((name) => {
-    const path = join(directory, name);
-    const source = join(app, 'skills', name);
-    let target = path;
-    try {
-      const entry = lstatSync(path, { throwIfNoEntry: false });
-      if (!entry) return { state: 'NOT_INSTALLED' };
-      if (!entry.isSymbolicLink()) return { state: 'CONFLICT', conflict: conflict(name, path) };
-      target = resolve(directory, readlinkSync(path));
-      // 本地应用目录本身可能经符号链接访问。
-      if ((target === source || realpathSync(path) === realpathSync(source)) &&
-        statSync(join(source, 'SKILL.md'), { throwIfNoEntry: false })?.isFile()) {
-        return { state: 'INSTALLED' };
-      }
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
-    }
-    return { state: 'CONFLICT', conflict: conflict(name, target) };
-  });
-}
-
-function skillStatus(directory: LocalPath | undefined, checks: Check[]): SkillStatus {
-  const conflicts = checks.flatMap((check) => check.state === 'CONFLICT' ? [check.conflict] : []);
-  const failed = checks.find((check) => check.state === 'UNKNOWN');
-  const expectedCount = skillNames.length;
-  const installedCount = checks.filter((check) => check.state === 'INSTALLED').length;
+function skillStatus(directory: LocalPath | undefined, expectedCount: number, checks: Check[], obsolete: Check[] = []): SkillStatus {
+  const conflicts = [...checks, ...obsolete].flatMap(check => check.state === 'CONFLICT' ? [check.conflict] : []);
+  const failed = [...checks, ...obsolete].find(check => check.state === 'UNKNOWN');
+  const installedCount = checks.filter(check => check.state === 'INSTALLED').length;
   const counts = { directory, conflicts, expectedCount, installedCount };
   if (failed) return { ...counts, state: 'UNKNOWN', installedCount: null, checkFailure: failed.checkFailure };
   if (conflicts.length) return { ...counts, state: 'CONFLICT' };
+  if (obsolete.some(check => check.state === 'INSTALLED')) return { ...counts, state: 'PARTIAL' };
   if (installedCount === expectedCount) return { ...counts, state: 'INSTALLED' };
   return { ...counts, state: installedCount === 0 ? 'NOT_INSTALLED' : 'PARTIAL' };
+}
+
+function linkIdentity(path: string) {
+  const info = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  return info?.isSymbolicLink() ? [info.dev, info.ino, info.birthtimeNs].join(':') : undefined;
+}
+
+function linkState(directory: string, name: string, source: string): Check {
+  const path = join(directory, name);
+  try {
+    const info = lstatSync(path, { throwIfNoEntry: false });
+    if (!info) return { state: 'NOT_INSTALLED' };
+    const target = info.isSymbolicLink() ? resolve(directory, readlinkSync(path)) : path;
+    return target === source ? { state: 'INSTALLED' } : { state: 'CONFLICT', conflict: conflict(name, target) };
+  } catch {
+    return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
+  }
 }
 
 function sameProgram(value: unknown, recorded: string | undefined) {
@@ -302,6 +300,40 @@ function configData(bytes: Buffer, codex: boolean) {
   return config;
 }
 
+function claudeRegistration(found: unknown, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
+  const config = record(found);
+  const environment = config?.env === undefined ? {} : record(config.env);
+  if (!config || Object.keys(config).some(key => !['command', 'args', 'type', 'env'].includes(key)) ||
+      !environment || Object.keys(environment).length !== (isolatedHome === undefined ? 0 : 1)) {
+    return { state: 'CONFLICT', conflict: conflict(serverName, config?.command) };
+  }
+  return registration(config, node, entry, isolatedHome);
+}
+
+function writeClaudeRegistration(previous: Buffer | undefined, entry: unknown) {
+  const value = JSON.stringify(entry);
+  const property = JSON.stringify(serverName) + ': ' + value;
+  if (!previous) return Buffer.from('{\n  "mcpServers": {\n    ' + property + '\n  }\n}\n');
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  // JSON 的 CR 只能出现在空白中。替换成空格后用 YAML 的 JSON schema 定位，保持字符偏移。
+  const { contents: root, errors } = parseDocument(source.replaceAll('\r', ' '), { schema: 'json', prettyErrors: false });
+  if (errors.length || !isMap(root)) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const servers = root.get('mcpServers', true);
+  if (servers !== undefined && !isMap(servers)) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const parent = servers ?? root;
+  const existing = servers?.get(serverName, true);
+  const last = parent.items.at(-1);
+  const anchor = existing ?? last?.value ?? parent;
+  if (!isNode(anchor) || !anchor.range) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const [start, end] = anchor.range;
+  const offset = existing ? start : last ? end : start + 1;
+  const insertion = existing ? value : (last ? ', ' : '') + (servers ? property : '"mcpServers": {' + property + '}');
+  const bom = previous.length - Buffer.byteLength(source);
+  const byteOffset = Buffer.byteLength(source.slice(0, offset)) + bom;
+  const byteEnd = existing ? Buffer.byteLength(source.slice(0, end)) + bom : byteOffset;
+  return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteEnd)]);
+}
+
 function insertInlineRegistration(previous: Buffer, command: string, entry: string, isolatedHome?: string) {
   const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
   const ast = parseTOML(source);
@@ -318,6 +350,32 @@ function insertInlineRegistration(previous: Buffer, command: string, entry: stri
     return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteOffset)]);
   }
   throw new InstallerError('INVALID_PROJECT_CONFIG');
+}
+
+function codexCommandValue(statements: (AST.TOMLKeyValue | AST.TOMLTable)[], parents: string[] = []): AST.TOMLContentNode | undefined {
+  for (const statement of statements) {
+    const keys = [...parents, ...getStaticTOMLValue(statement.key)];
+    if (keys.some((key, index) => key !== ['mcp_servers', serverName, 'command'][index])) continue;
+    if (statement.type === 'TOMLTable') {
+      const found = codexCommandValue(statement.body, keys);
+      if (found) return found;
+    } else if (keys.length === 3) {
+      return statement.value;
+    } else if (statement.value.type === 'TOMLInlineTable') {
+      const found = codexCommandValue(statement.value.body, keys);
+      if (found) return found;
+    }
+  }
+}
+
+function replaceCodexCommand(previous: Buffer, command: string) {
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  const old = codexCommandValue(parseTOML(source).body[0].body);
+  if (!old) throw new InstallerError('INVALID_PROJECT_CONFIG');
+  const bomLength = previous.length - Buffer.byteLength(source);
+  const start = Buffer.byteLength(source.slice(0, old.range[0])) + bomLength;
+  const end = Buffer.byteLength(source.slice(0, old.range[1])) + bomLength;
+  return Buffer.concat([previous.subarray(0, start), Buffer.from(JSON.stringify(command)), previous.subarray(end)]);
 }
 
 async function acquireInstallLock(path: string) {
@@ -424,11 +482,96 @@ class IntegrationInstaller {
     }
     writableDirectory(project);
 
-    for (const client of clients) {
-      this.#mcpFile(client, project);
-      this.#skillsDirectory(client, project);
-    }
     return project;
+  }
+
+  #receiptPath(item: Item, project: string, create = false) {
+    const { dev, ino } = statSync(project, { bigint: true });
+    const identity = createHash('sha256').update(JSON.stringify([project, String(dev), String(ino)])).digest('hex');
+    const directory = fixedDirectory(this.#app, ['integration-receipts']);
+    if (create) mkdirSync(directory, { recursive: true, mode: 0o700 });
+    return fixedFile(fixedDirectory(this.#app, ['integration-receipts']), identity + '-' + item.client + '-' + item.kind + '.json').path;
+  }
+
+  #releaseManifest() {
+    const bytes = readOptionalFile(join(this.#app, integrationManifest));
+    if (!bytes) {
+      if (isFile(join(this.#app, 'local/dist/integration-release.js'))) {
+        throw new InstallerError('INVALID_INTEGRATION_RELEASE');
+      }
+      return undefined;
+    }
+    const manifest = record(JSON.parse(bytes.toString('utf-8')));
+    if (!manifest || !record(manifest.skills) || typeof manifest.mcp !== 'string') {
+      throw new InstallerError('INVALID_INTEGRATION_RELEASE');
+    }
+    return manifest;
+  }
+
+  #skillRelease() {
+    const skills = releaseSkills(this.#app);
+    const manifest = this.#releaseManifest();
+    const serialized = JSON.stringify(skills);
+    if (!Object.keys(skills).length || manifest && JSON.stringify(manifest.skills) !== serialized) {
+      throw new InstallerError('INVALID_INTEGRATION_RELEASE');
+    }
+    return { skills, digest: createHash('sha256').update(serialized).digest('hex') };
+  }
+
+  #skillReceipt(item: Item, project: string) {
+    const bytes = readOptionalFile(this.#receiptPath(item, project));
+    if (!bytes) return { digest: undefined, owned: new Map<string, string>() };
+    const receipt = record(JSON.parse(bytes.toString('utf-8')));
+    const owned = Object.entries(record(receipt?.owned) ?? {});
+    if (!receipt || typeof receipt.digest !== 'string' || !record(receipt.owned)
+        || owned.some(([name, identity]) => !isSkillName(name) || typeof identity !== 'string')) {
+      throw new InstallerError('INVALID_INTEGRATION_RECEIPT');
+    }
+    return { digest: receipt.digest, owned: new Map(owned as [string, string][]) };
+  }
+
+  #obsoleteSkill(directory: string, name: string, identity: string) {
+    const source = join(this.#app, 'skills', name);
+    const check = linkState(directory, name, source);
+    if (check.state === 'INSTALLED' && linkIdentity(join(directory, name)) !== identity) {
+      return { state: 'CONFLICT', conflict: conflict(name, source) } as const;
+    }
+    return check;
+  }
+
+  #skillChecks(directory: string, skills: ReturnType<typeof releaseSkills>, owned: Map<string, string>) {
+    const checks = Object.keys(skills).map(name => {
+      const source = join(this.#app, 'skills', name);
+      const check = linkState(directory, name, source);
+      if (check.state !== 'INSTALLED') return { name, check };
+      try {
+        if (JSON.stringify(skillTree(join(directory, name))) === JSON.stringify(skills[name])) return { name, check };
+      } catch {
+        // 已有链接的内容无法完整读回。
+      }
+      return { name, check: { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' } as const };
+    });
+    const obsolete = [...owned].filter(([name]) => !Object.hasOwn(skills, name)).map(([name, identity]) => ({
+      name, identity, check: this.#obsoleteSkill(directory, name, identity),
+    }));
+    return { checks, obsolete };
+  }
+
+  #skillStatus(client: Client, project: string | null) {
+    let path: LocalPath | undefined;
+    let expectedCount = legacySkillCount;
+    try {
+      const { skills } = this.#skillRelease();
+      expectedCount = Object.keys(skills).length;
+      if (!project) return skillStatus(undefined, expectedCount, []);
+      const directory = this.#skillsDirectory(client, project);
+      path = this.#localPath(directory, true);
+      const { owned } = this.#skillReceipt({ client, kind: 'SKILL' }, project);
+      const { checks, obsolete } = this.#skillChecks(directory, skills, owned);
+      return skillStatus(path, expectedCount, checks.map(entry => entry.check), obsolete.map(entry => entry.check));
+    } catch {
+      return skillStatus(path, expectedCount, [{ state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' }]);
+    }
   }
 
   #skillsDirectory(client: Client, project: string) {
@@ -488,13 +631,22 @@ class IntegrationInstaller {
     const node = this.#programs.node;
     if (!node) return 'PROGRAM_NOT_INSTALLED';
     if (!executable(node) || !isFile(this.#entry)) return 'PATH_INVALID';
+    try {
+      const manifest = this.#releaseManifest();
+      if (manifest && manifest.mcp !== fileDigest(this.#entry)) return 'VERIFICATION_FAILED';
+    } catch {
+      return 'VERIFICATION_FAILED';
+    }
     return undefined;
   }
 
   #mcpStatus(client: Client, project: string): McpStatus {
-    const { disabled, ...status } = this.#readMcp(client, project);
+    const { disabled, outdated, ...status } = this.#readMcp(client, project);
+    if (outdated) return { state: 'PARTIAL' };
     if (status.state !== 'INSTALLED') return status;
-    if (this.#mcpPathFailure() || this.#program(client).program !== 'AVAILABLE') {
+    const pathFailure = this.#mcpPathFailure();
+    if (pathFailure === 'VERIFICATION_FAILED') return { state: 'UNKNOWN', checkFailure: 'UNPARSEABLE_OUTPUT' };
+    if (pathFailure || this.#program(client).program !== 'AVAILABLE') {
       return { state: 'UNKNOWN', checkFailure: 'PROGRAM_UNAVAILABLE' };
     }
     if (client !== 'CODEX') return status;
@@ -514,7 +666,13 @@ class IntegrationInstaller {
       const entries = record(servers);
       if (!entries) return { state: 'CONFLICT', conflict: conflict(serverName, undefined) };
       if (!Object.hasOwn(entries, serverName)) return { state: 'NOT_INSTALLED' };
-      return registration(entries[serverName], this.#programs.node, this.#entry, this.#isolation);
+      const value = entries[serverName];
+      const verify = client === 'CODEX' ? registration : claudeRegistration;
+      const status = verify(value, this.#programs.node, this.#entry, this.#isolation);
+      if (status.state !== 'CONFLICT') return status;
+      const owned = client === 'CODEX' ? this.#codexOwnedCommand({ client, kind: 'MCP' }, project, value)
+        : this.#ownsClaudeRegistration(project, value);
+      return owned ? { ...status, outdated: true } : status;
     } catch (error) {
       return { state: 'UNKNOWN', checkFailure:
         error instanceof SyntaxError || error instanceof TomlError || error instanceof InstallerError && error.code === 'INVALID_PROJECT_CONFIG'
@@ -530,7 +688,6 @@ class IntegrationInstaller {
       directory: project ? this.#localPath(project) : null,
       recordedDirectory: recorded ? this.#localPath(recorded) : null,
       clients: clients.map((client) => {
-        const directory = project ? this.#skillsDirectory(client, project) : undefined;
         const { program, programPath } = this.#program(client);
         return {
           client,
@@ -538,8 +695,7 @@ class IntegrationInstaller {
           ...(programPath ? { programPath: this.#localPath(programPath) } : {}),
           compatibility: client === 'CODEX' ? 'VERIFIED' : 'UNVERIFIED',
           mcp: project ? this.#mcpStatus(client, project) : { state: 'NOT_INSTALLED' },
-          skills: skillStatus(directory ? this.#localPath(directory, true) : undefined,
-            directory ? skillStates(directory, this.#app) : []),
+          skills: this.#skillStatus(client, project),
         };
       }),
       checkedAt: new Date().toISOString(),
@@ -547,7 +703,8 @@ class IntegrationInstaller {
   }
 
   async install(input: string, items: Item[], discovered?: Programs) {
-    const releaseApp = await acquireInstallLock(fixedFile(this.#app, '.integration-install.lock').path);
+    // 与正式发行包切换共用应用锁，保证写入和读回使用同一发行包。
+    const releaseApp = await acquireInstallLock(fixedFile(this.#app, '.runtime.lock').path);
     try {
       const project = this.#validateDirectory(input);
       const releaseProject = await acquireProjectLock(project);
@@ -558,8 +715,7 @@ class IntegrationInstaller {
         this.#programs = { ...readPrograms(this.#programsPath), ...discovered };
         if (discovered) saveRecord(this.#programsPath, this.#programs);
         saveRecord(this.#recordedPath, project);
-        const results = items.map(item => item.kind === 'SKILL' ? this.#installSkills(item, project)
-          : this.#installMcp(item, project));
+        const results = items.map(item => this.#installItem(item, project));
         return { items: results, status: this.status(project) };
       } finally {
         await releaseProject();
@@ -567,6 +723,17 @@ class IntegrationInstaller {
     } finally {
       await releaseApp();
     }
+  }
+
+  #installItem(item: Item, project: string): Result {
+    try {
+      if (item.kind === 'SKILL') this.#skillsDirectory(item.client, project);
+      else this.#mcpFile(item.client, project);
+    } catch {
+      return failure(item, 'EXECUTION_FAILED', item.kind === 'SKILL'
+        ? '项目中的 Skill 目录不可用。' : '项目中的 MCP 配置路径不可用。');
+    }
+    return item.kind === 'SKILL' ? this.#installSkills(item, project) : this.#installMcp(item, project);
   }
 
   #installMcp(item: Item, project: string): Result {
@@ -578,10 +745,13 @@ class IntegrationInstaller {
     if (current.disabled) {
       return failure(item, 'VERIFICATION_FAILED', 'Codex 已禁用 Planloom MCP。请在 Codex 中启用后重新检查。');
     }
-    if (current.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: current.conflict };
+    if (current.state === 'CONFLICT' && !current.outdated) {
+      return { ...item, outcome: 'CONFLICT', conflict: current.conflict };
+    }
 
     const pathFailure = this.#mcpPathFailure();
     const node = this.#programs.node;
+    if (pathFailure === 'VERIFICATION_FAILED') return failure(item, pathFailure, '无法核对发行包中的 MCP 入口。');
     if (pathFailure || !node) return failure(item, pathFailure ?? 'PROGRAM_NOT_INSTALLED');
     if (current.state === 'UNKNOWN') return failure(item, 'EXECUTION_FAILED');
     if (current.state === 'INSTALLED') return { ...item, outcome: 'ALREADY_INSTALLED' };
@@ -590,15 +760,9 @@ class IntegrationInstaller {
     let timedOut = false;
     try {
       if (item.client === 'CODEX') {
-        written = this.#writeCodex(project, node);
+        written = this.#writeCodex(item, project, node);
       } else {
-        this.#mcpFile('CLAUDE_CODE', project);
-        const environment = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
-        const result = this.#callClaude(program.programPath,
-          ['mcp', 'add', '--scope', 'project', '--transport', 'stdio', serverName, ...environment, '--', node, this.#entry],
-          project);
-        written = result.status === 0;
-        timedOut = errorCode(result.error) === 'ETIMEDOUT';
+        ({ written, timedOut } = this.#writeClaude(project, program.programPath, node));
       }
     } catch {
       // 写入返回失败时仍读回可观察结果。
@@ -606,73 +770,164 @@ class IntegrationInstaller {
     const actual = this.#readMcp(item.client, project);
     if (actual.state === 'INSTALLED') {
       const pathFailure = this.#mcpPathFailure();
-      return pathFailure ? failure(item, pathFailure) : { ...item, outcome: 'INSTALLED' };
+      if (pathFailure) return failure(item, pathFailure);
+      return { ...item, outcome: 'INSTALLED' };
     }
-    if (actual.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
+    if (actual.state === 'CONFLICT' && !actual.outdated) return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
     if (written) return { ...item, outcome: 'UNCONFIRMED' };
     return failure(item, timedOut ? 'TIMEOUT' : 'EXECUTION_FAILED');
   }
 
-  #writeCodex(project: string, command: string) {
+  #ownsClaudeRegistration(project: string, registration: unknown) {
+    const receipt = readOptionalFile(this.#receiptPath({ client: 'CLAUDE_CODE', kind: 'MCP' }, project));
+    const owned = receipt && json(receipt.toString('utf-8'));
+    return Array.isArray(owned) && owned.some(entry => isDeepStrictEqual(entry, registration));
+  }
+
+  #writeClaude(project: string, program: string, node: string) {
+    const { path, info } = this.#mcpFile('CLAUDE_CODE', project);
+    const previous = readOptionalFile(path);
+    const existing = previous && record(configData(previous, false).mcpServers)?.[serverName];
+    if (existing !== undefined && !this.#ownsClaudeRegistration(project, existing)) return { written: false, timedOut: false };
+    // 官方 CLI 会重排 .mcp.json，并移除 mcpServers 之外的字段。只取其生成的 Planloom 注册。
+    const staging = mkdtempSync(join(this.#app, '.integration-claude-project-'));
+    try {
+      const environment = this.#isolation === undefined ? [] : ['--env', 'PLANLOOM_HOME=' + this.#isolation];
+      const result = this.#callClaude(program,
+        ['mcp', 'add', '--scope', 'project', '--transport', 'stdio', serverName, ...environment, '--', node, this.#entry],
+        staging);
+      const outcome = { written: result.status === 0, timedOut: errorCode(result.error) === 'ETIMEDOUT' };
+      const generated = readOptionalFile(fixedFile(staging, '.mcp.json').path);
+      if (!generated) return outcome;
+      const entry = record(configData(generated, false).mcpServers)?.[serverName];
+      if (claudeRegistration(entry, node, this.#entry, this.#isolation).state !== 'INSTALLED') return outcome;
+      const content = writeClaudeRegistration(previous, entry);
+      configData(content, false);
+      this.#mcpFile('CLAUDE_CODE', project);
+      // 在写入前记录两个精确版本。更新中断时，仍可核实原注册归属并重试。
+      const receipt = this.#receiptPath({ client: 'CLAUDE_CODE', kind: 'MCP' }, project, true);
+      saveRecord(receipt, existing === undefined ? [entry] : [existing, entry]);
+      saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+      saveRecord(receipt, [entry]);
+      return outcome;
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
+  }
+
+  #codexOwnedCommand(item: Item, project: string, value: unknown) {
+    const bytes = readOptionalFile(this.#receiptPath(item, project));
+    const receipt = bytes && record(json(bytes.toString('utf-8')));
+    const configured = record(value);
+    if (!receipt || !configured) return;
+    const commands = Array.isArray(receipt.commands) ? receipt.commands : [receipt.command];
+    if (!absolute(configured.command) || !commands.includes(configured.command)) return;
+    const expectedKeys = this.#isolation === undefined ? ['command', 'args'] : ['command', 'args', 'env'];
+    const env = record(configured.env);
+    if (Object.keys(configured).length === expectedKeys.length && expectedKeys.every(key => Object.hasOwn(configured, key))
+        && Array.isArray(configured.args) && configured.args.length === 1
+        && configured.args[0] === this.#entry
+        && (this.#isolation === undefined || env && Object.keys(env).length === 1 && env.PLANLOOM_HOME === this.#isolation)) {
+      return configured.command;
+    }
+  }
+
+  #writeCodex(item: Item, project: string, command: string) {
     const directory = fixedDirectory(project, ['.codex']);
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const { path, info } = this.#mcpFile('CODEX', project);
     const previous = readOptionalFile(path);
-    if (previous) {
-      const servers = configData(previous, true).mcp_servers;
-      const registrations = record(servers);
-      if (servers !== undefined && (!registrations || Object.hasOwn(registrations, serverName))) return false;
+    const servers = previous && configData(previous, true).mcp_servers;
+    const registrations = record(servers);
+    if (servers !== undefined && !registrations) return false;
+    const existing = registrations && Object.hasOwn(registrations, serverName);
+    const oldCommand = existing ? this.#codexOwnedCommand(item, project, registrations[serverName]) : undefined;
+    if (existing && !oldCommand) return false;
+
+    let content: Buffer;
+    if (previous && oldCommand) {
+      content = replaceCodexCommand(previous, command);
+      const actual = record(configData(content, true).mcp_servers)?.[serverName];
+      if (registration(actual, command, this.#entry, this.#isolation).state !== 'INSTALLED') return false;
+    } else {
+      const entry = {
+        command,
+        args: [this.#entry],
+        ...(this.#isolation === undefined ? {} : { env: { PLANLOOM_HOME: this.#isolation } }),
+      };
+      const addition = stringify({ mcp_servers: { [serverName]: entry } });
+      content = Buffer.concat([previous ?? Buffer.alloc(0), Buffer.from('\n' + addition + '\n')]);
+      try {
+        configData(content, true);
+      } catch (error) {
+        if (!previous || !(error instanceof TomlError)) throw error;
+        // 内联表必须在原位置扩展。通过语法节点定位插入点，不重排配置。
+        content = insertInlineRegistration(previous, command, this.#entry, this.#isolation);
+        configData(content, true);
+      }
     }
-    const entry = {
-      command,
-      args: [this.#entry],
-      ...(this.#isolation === undefined ? {} : { env: { PLANLOOM_HOME: this.#isolation } }),
-    };
-    const addition = stringify({ mcp_servers: { [serverName]: entry } });
-    let content = Buffer.concat([previous ?? Buffer.alloc(0), Buffer.from('\n' + addition + '\n')]);
-    try {
-      configData(content, true);
-    } catch (error) {
-      if (!previous || !(error instanceof TomlError)) throw error;
-      // 内联表必须在原位置扩展。通过语法节点定位插入点，不重排配置。
-      content = insertInlineRegistration(previous, command, this.#entry, this.#isolation);
-      configData(content, true);
-    }
+    // 配置原子替换的前后两种状态都能核实归属并重试。
+    const receipt = this.#receiptPath(item, project, true);
+    saveRecord(receipt, { commands: oldCommand ? [oldCommand, command] : [command] });
+    this.#mcpFile('CODEX', project);
     saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+    saveRecord(receipt, { command });
     return true;
   }
 
   #installSkills(item: Item, project: string): Result {
-    const directory = this.#skillsDirectory(item.client, project);
-    const before = skillStates(directory, this.#app);
-    if (before.every((check) => check.state === 'INSTALLED')) return { ...item, outcome: 'ALREADY_INSTALLED' };
-    const program = this.#program(item.client);
-    if (program.program !== 'AVAILABLE') {
-      const existing = before.find((check) => check.state === 'CONFLICT');
-      if (existing) return { ...item, outcome: 'CONFLICT', conflict: existing.conflict };
-      return failure(item, program.program === 'PATH_INVALID' ? 'PATH_INVALID' : 'PROGRAM_NOT_INSTALLED');
-    }
-    let failed = before.some((check) => check.state === 'UNKNOWN');
-    for (const [index, name] of skillNames.entries()) {
-      if (before[index]?.state !== 'NOT_INSTALLED') continue;
-      const source = join(this.#app, 'skills', name);
-      try {
-        if (!statSync(join(source, 'SKILL.md'), { throwIfNoEntry: false })?.isFile()) {
-          failed = true;
-          continue;
-        }
-        mkdirSync(directory, { recursive: true, mode: 0o700 });
-        this.#skillsDirectory(item.client, project);
-        symlinkSync(source, join(directory, name), 'dir');
-      } catch (error) {
-        if (errorCode(error) !== 'EEXIST') failed = true;
+    try {
+      const directory = this.#skillsDirectory(item.client, project);
+      const { skills, digest } = this.#skillRelease();
+      const receipt = this.#skillReceipt(item, project);
+      const { checks, obsolete } = this.#skillChecks(directory, skills, receipt.owned);
+      if (receipt.digest === digest && checks.every(({ check }) => check.state === 'INSTALLED') && !obsolete.length) {
+        return { ...item, outcome: 'ALREADY_INSTALLED' };
       }
+      const program = this.#program(item.client);
+      if (program.program !== 'AVAILABLE') {
+        const existing = [...checks, ...obsolete].find(({ check }) => check.state === 'CONFLICT')?.check;
+        if (existing?.state === 'CONFLICT') return { ...item, outcome: 'CONFLICT', conflict: existing.conflict };
+        return failure(item, program.program === 'PATH_INVALID' ? 'PATH_INVALID' : 'PROGRAM_NOT_INSTALLED');
+      }
+
+      const owned = receipt.owned;
+      let failed = false;
+      for (const { name, check } of checks) {
+        if (check.state !== 'NOT_INSTALLED') continue;
+        try {
+          mkdirSync(directory, { recursive: true, mode: 0o700 });
+          this.#skillsDirectory(item.client, project);
+          const installed = join(directory, name);
+          symlinkSync(join(this.#app, 'skills', name), installed, 'dir');
+          const identity = linkIdentity(installed);
+          if (identity) owned.set(name, identity);
+        } catch (error) {
+          if (errorCode(error) !== 'EEXIST') failed = true;
+        }
+      }
+      for (const { name, identity } of obsolete) {
+        try {
+          this.#skillsDirectory(item.client, project);
+          const latest = this.#obsoleteSkill(directory, name, identity);
+          if (latest.state === 'INSTALLED') unlinkSync(join(directory, name));
+          else if (latest.state === 'UNKNOWN' || latest.state === 'CONFLICT') continue;
+          owned.delete(name);
+        } catch {
+          failed = true;
+        }
+      }
+      saveRecord(this.#receiptPath(item, project, true), { digest, owned: Object.fromEntries([...owned].sort()) });
+      const after = this.#skillStatus(item.client, project);
+      if (after.conflicts[0]) return { ...item, outcome: 'CONFLICT', conflict: after.conflicts[0] };
+      if (after.state === 'INSTALLED') {
+        const changed = checks.some(({ check }) => check.state !== 'INSTALLED') || obsolete.length || receipt.digest !== digest;
+        return { ...item, outcome: changed ? 'INSTALLED' : 'ALREADY_INSTALLED' };
+      }
+      return failed ? failure(item, 'EXECUTION_FAILED') : { ...item, outcome: 'UNCONFIRMED' };
+    } catch {
+      return failure(item, 'VERIFICATION_FAILED', '无法核对发行包或已安装的 Skill 文件。');
     }
-    const after = skillStates(directory, this.#app);
-    const existing = after.find((check) => check.state === 'CONFLICT');
-    if (existing) return { ...item, outcome: 'CONFLICT', conflict: existing.conflict };
-    if (after.every((check) => check.state === 'INSTALLED')) return { ...item, outcome: 'INSTALLED' };
-    return failed ? failure(item, 'EXECUTION_FAILED') : { ...item, outcome: 'UNCONFIRMED' };
   }
 }
 

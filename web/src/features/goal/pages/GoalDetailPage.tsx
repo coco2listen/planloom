@@ -12,6 +12,7 @@ import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
 import { EntityHistory } from '../../audit/components/EntityHistory';
+import { statsQueryKey } from '../../stats/api/stats';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
 import { GoalEditDialog } from '../components/GoalEditDialog';
@@ -56,6 +57,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     });
     await navigate({ to: '/goals', search: returnSearch, replace: true, resetScroll: false,
       state: { deletedGoal: { id: goalId, name } } });
+    void cache.invalidateQueries({ queryKey: statsQueryKey });
     for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
       void cache.invalidateQueries({ queryKey: [key] });
     }
@@ -136,7 +138,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   if (goal.allowedActions.includes('DELETE') || goal.blockedActions?.some(item => item.action === 'DELETE')) {
     const blockedSuggestion = goal.allowedActions.includes('CANCEL') ? '可先取消目标，再归档。'
       : goal.allowedActions.includes('ARCHIVE') ? '可归档此目标。' : undefined;
-    menuEntries.push({ id: 'DELETE', label: '永久删除', render: menu =>
+    menuEntries.push({ id: 'DELETE', label: '删除目标', render: menu =>
       <GoalDeletionDialog goalId={goalId} target={goalTarget} menu={menu} blockedSuggestion={blockedSuggestion}
         onDeleted={({ name }) => void onGoalDeleted(name)} /> });
   }

@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import type { DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
+import type { DayPlanVO, DraftVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
+import type { ExecutionSegmentVO, UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
 import { taskDetailFixture } from './task-detail-fixture'
 import type { AppliedAttributionCorrection, AttributionCorrectionPreview, TaskAttributionProposal } from '../src/features/task/types/attribution-correction'
-import type { TaskDetail } from '../src/features/task/types/task'
+import type { TaskDetail, TaskPredecessor } from '../src/features/task/types/task'
 
 test.use({ initialClock: '2026-11-14T00:00:00Z' })
 
@@ -33,7 +34,7 @@ async function session(page: Page, service: {
       method, headers: { ...auth, 'Idempotency-Key': randomUUID() }, data,
     })
     const raw = await response.text()
-    return { status: response.status(), body: JSON.parse(raw), bytes: Buffer.byteLength(raw) }
+    return { status: response.status(), contentType: response.headers()['content-type'], body: JSON.parse(raw), bytes: Buffer.byteLength(raw) }
   }
   async function read<T>(method: string, path: string, data?: object, bearer = false): Promise<T> {
     const response = await send(method, path, data, bearer)
@@ -44,7 +45,7 @@ async function session(page: Page, service: {
   const activityTagId = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
   const task = (name: string, input: object = {}) =>
     read<{ taskId: string }>('POST', '/tasks', { name, activityTagId, ...input }, true).then(row => row.taskId)
-  async function publish(taskId: string) {
+  async function publish(taskId: string, review?: { reviewSequenceId: string; round: number }) {
     const slots = Array.from({ length: 7 }, (_, index) => ({
       start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityTagId,
     }))
@@ -53,7 +54,8 @@ async function session(page: Page, service: {
     await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
     const draft = await read<DraftVO>('PUT', '/days/' + planDate + '/draft', {
       draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-      items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(planDate, '09:00', '10:00') }],
+      items: [{ kind: review ? 'REVIEW' : 'TASK', taskId, review, activityTagId, aiReason: null,
+        timeRange: range(planDate, '09:00', '10:00') }],
     }, true)
     await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
     await service.setClock(planDate + 'T03:00:00Z')
@@ -61,6 +63,167 @@ async function session(page: Page, service: {
   }
   return { send, read, task, publish, activityTagId }
 }
+
+async function dependencyExecutionSession(page: Page, service: Parameters<typeof session>[1]) {
+  const api = await session(page, service)
+  const { read, task, publish, activityTagId } = api
+  const predecessor = await task('完成简历准备')
+  const another = await task('核对岗位要求')
+  const successor = await task('模拟面试', {
+    dependencies: [predecessor, another].map(dependsOnTaskId => ({ dependsOnTaskId })),
+  })
+  async function changeCompletion(taskId: string, action: 'complete' | 'undo-completion') {
+    const path = '/tasks/' + taskId
+    const { task: versioned } = await read<TaskDetail>('GET', path)
+    const baseVersion = versioned.version
+    const { previewBasis } = await read<{ previewBasis: string }>('POST', path + '/' + action + '/preview', { baseVersion })
+    await read('POST', path + '/' + action, { baseVersion, previewBasis })
+  }
+  await changeCompletion(predecessor, 'complete')
+  await changeCompletion(another, 'complete')
+  const id = await publish(successor)
+  const plan = '/plan-items/' + id
+  const day = (businessDate = date) => read<DayPlanVO>('GET', '/days/' + businessDate)
+  const activity = (name: string, taskId?: string, businessDate = date, timeRange?: ReturnType<typeof range>) =>
+    read<UnplannedActivityVO>('POST', '/days/' + businessDate + '/unplanned-activities', { name, activityTagId, taskId, timeRange })
+  return { ...api, predecessor, another, successor, plan, changeCompletion, day, activity }
+}
+
+function dependencyRejection(response: {
+  status: number; body: { code: string; executionDependencies?: TaskPredecessor[] };
+}) {
+  return [response.status, response.body.code,
+    dependencyNames(response.body.executionDependencies)]
+}
+
+test('过期日计划的直接计时请求按当前前置任务拒绝', async ({ page, service }) => {
+  const { send, predecessor, plan, changeCompletion, day } = await dependencyExecutionSession(page, service)
+  const before = await day()
+  await changeCompletion(predecessor, 'undo-completion')
+  const start = await send('POST', plan + '/timer', { baseVersion: before.items[0].execution.version })
+  const after = await day()
+  expect(JSON.stringify({
+    response: dependencyRejection(start),
+    contentType: start.contentType,
+    plan: [after.items[0].title, after.items[0].execution.status, after.items[0].execution.segments.length],
+  }, null, 2) + '\n').toMatchSnapshot('task-execution-dependency-start.json')
+})
+
+test('重锁事务保留无关计时与历史，最后一个前置完成后恢复执行', async ({ page, service }) => {
+  const { send, read, predecessor, another, successor, plan, changeCompletion, day, activity } = await dependencyExecutionSession(page, service)
+  const linked = await activity('临时面试练习', successor)
+  const priorDate = '2026-11-18'
+  const prior = await activity('已结束的面试练习', successor, priorDate, range(priorDate, '11:00', '11:20'))
+  const unrelated = await activity('独立阅读')
+  const active = await read<ExecutionSegmentVO>('POST', '/unplanned-activities/' + unrelated.unplannedActivityId + '/timer',
+    { baseVersion: unrelated.version })
+  await service.setClock(date + 'T03:05:00Z')
+  await changeCompletion(predecessor, 'undo-completion')
+  await changeCompletion(another, 'undo-completion')
+  const initial = (await day()).items[0]
+  const manual = await send('POST', plan + '/execution/status', { baseVersion: initial.execution.version, status: 'IN_PROGRESS' })
+  await read('POST', plan + '/execution/status', { baseVersion: initial.execution.version, status: 'INCOMPLETE' })
+  const nextVersion = (await day()).items[0].execution.version
+  const switched = await send('POST', plan + '/timer', {
+    baseVersion: nextVersion, resumeExecution: true, stopRunningSegmentId: active.segmentId,
+  })
+  const activityPath = '/unplanned-activities/' + linked.unplannedActivityId + '/timer'
+  const startLinked = await send('POST', activityPath, { baseVersion: linked.version })
+  const switchLinked = await send('POST', activityPath, {
+    baseVersion: linked.version, stopRunningSegmentId: active.segmentId,
+  })
+  const relink = await send('PATCH', '/unplanned-activities/' + unrelated.unplannedActivityId, {
+    baseVersion: unrelated.version, taskId: successor,
+  })
+  const bearer = await send('POST', plan + '/timer', { baseVersion: nextVersion, resumeExecution: true }, true)
+  const afterDenials = await day()
+  const linkedAfter = afterDenials.unplannedActivities.find(row => row.unplannedActivityId === linked.unplannedActivityId)!
+  const unrelatedAfter = afterDenials.unplannedActivities.find(row => row.unplannedActivityId === unrelated.unplannedActivityId)!
+  const historical = (await day(priorDate)).unplannedActivities.find(row => row.unplannedActivityId === prior.unplannedActivityId)!
+  const rejected = {
+    manual: dependencyRejection(manual), resumeSwitch: dependencyRejection(switched),
+    startLinked: dependencyRejection(startLinked), switchLinked: dependencyRejection(switchLinked), relink: dependencyRejection(relink),
+    bearer: [bearer.status, bearer.body.code],
+    running: [afterDenials.runningTimer?.segmentId === active.segmentId, afterDenials.runningTimer?.state,
+      afterDenials.runningTimer?.version, unrelatedAfter.task?.name ?? null],
+    plan: [afterDenials.items[0].execution.status, afterDenials.items[0].execution.segments.length,
+      afterDenials.items[0].timeRange, afterDenials.formalPlan?.versionNo],
+    linked: [linkedAfter.segments.length, linkedAfter.blockedActions.find(action => action.action === 'START_TIMER')?.reason,
+      dependencyNames(linkedAfter.executionDependencies)],
+    prior: [historical.segments[0].segmentId === prior.segments[0].segmentId, historical.segments[0].state, historical.actualSeconds],
+  }
+
+  await changeCompletion(predecessor, 'complete')
+  const stillLocked = await send('POST', plan + '/timer', {
+    baseVersion: nextVersion, resumeExecution: true, stopRunningSegmentId: active.segmentId,
+  })
+  await changeCompletion(another, 'complete')
+  const started = await send('POST', plan + '/timer', {
+    baseVersion: nextVersion, resumeExecution: true, stopRunningSegmentId: active.segmentId,
+  })
+  const startedDay = await day()
+  const newTimer = startedDay.runningTimer!
+  const unlocked = [started.status, startedDay.items[0].execution.status, newTimer.ownerName, newTimer.state,
+    afterDenials.items[0].planItemId === newTimer.ownerId]
+  await service.setClock(date + 'T03:15:00Z')
+  await read('POST', '/execution-segments/' + newTimer.segmentId + '/stop', { baseVersion: newTimer.version })
+  await service.setClock('2026-11-20T03:05:00Z')
+  await changeCompletion(another, 'undo-completion')
+  const latest = (await day()).items[0]
+  const sameStatus = await send('POST', plan + '/execution/status', { baseVersion: latest.execution.version, status: 'IN_PROGRESS' })
+  const frozen = await day()
+  const versions = await read<PlanVersionPageVO>('GET', '/days/' + date + '/plan-versions')
+  expect(JSON.stringify({
+    rejected, stillLocked: dependencyRejection(stillLocked), unlocked,
+    sameStatus: [sameStatus.status, sameStatus.body.data?.execution.status, sameStatus.body.data?.execution.version === latest.execution.version],
+    frozen: [frozen.day.planLayerFrozen, versions.items.map(version => [version.versionNo, version.isFinal,
+      version.items.map(item => [item.title, item.timeRange.startAt])]),
+      frozen.items[0].execution.segments.map(segment => [segment.segmentId === newTimer.segmentId, segment.state]),
+      frozen.unplannedActivities.find(row => row.unplannedActivityId === unrelated.unplannedActivityId)?.segments
+        .map(segment => [segment.segmentId === active.segmentId, segment.state])],
+  }, null, 2) + '\n').toMatchSnapshot('task-execution-dependency-switch.json')
+})
+
+function dependencyNames(rows: TaskPredecessor[] = []) {
+  return rows.map(row => [row.task.name, row.status]).sort()
+}
+
+test('日计划显示重新锁定的执行原因，拒绝早先打开的切换确认', async ({ page, service }, info) => {
+  const { read, activity, predecessor, changeCompletion } = await dependencyExecutionSession(page, service)
+  const unrelated = await activity('独立阅读')
+  await read('POST', '/unplanned-activities/' + unrelated.unplannedActivityId + '/timer', { baseVersion: unrelated.version })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto(service.url + '/day/' + date)
+  const title = page.getByRole('button', { name: '模拟面试', exact: true })
+  const timer = page.locator('article.day-item').filter({ has: title }).getByRole('button', { name: '开始计时', exact: true })
+  await timer.click()
+  const switchDialog = page.getByRole('dialog', { name: '停止并开始' })
+  await switchDialog.waitFor()
+  await service.setClock(date + 'T03:05:00Z')
+  await changeCompletion(predecessor, 'undo-completion')
+  await switchDialog.getByRole('button', { name: '停止并开始', exact: true }).click()
+  const failed = await switchDialog.getByRole('alert').innerText()
+  await switchDialog.getByRole('button', { name: '读取最新反馈' }).click()
+  await switchDialog.waitFor({ state: 'hidden' })
+  await title.click()
+  const details = page.getByRole('region', { name: '执行概况' })
+  const restriction = await details.getByText('等待前置任务 「完成简历准备」（待办）', { exact: true }).innerText()
+  const locked = await timer.isDisabled()
+  const status = details.getByRole('button', { name: '执行状态' })
+  await status.click()
+  const inProgress = page.getByRole('menuitemradio', { name: '进行中', exact: true })
+  const blockedState = [await inProgress.isDisabled(), await page.getByRole('menuitemradio', { name: '已完成', exact: true }).isEnabled()]
+  await page.keyboard.press('Escape')
+  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const screenshot = info.outputPath('execution-dependency-lock.png')
+  await page.screenshot({ path: screenshot })
+  await info.attach('开始执行依赖锁', { path: screenshot, contentType: 'image/png' })
+  await changeCompletion(predecessor, 'complete')
+  await timer.and(page.locator(':enabled')).waitFor()
+  const unlocked = [await timer.isEnabled(), await details.getByText(restriction, { exact: true }).count()]
+  expect(JSON.stringify({ failed, restriction, locked, blockedState, horizontalOverflow, unlocked }, null, 2) + '\n')
+    .toMatchSnapshot('task-execution-dependency-browser.json')
+})
 
 test('TASK 快捷反馈的版本及作废状态约束互斥切换', async ({ page, service }) => {
   const { send, read, task, publish } = await session(page, service)
@@ -693,4 +856,60 @@ test('保持任务页与筛选时重新读取外部计时结果', async ({ page,
   await row.getByText(/15 分/).waitFor()
   expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await row.locator('strong').textContent(),
     actual: await row.getByText(/15 分/).textContent() }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+})
+
+test('已删任务的复习记录仍可回看和补录，不能用于新的执行或安排', async ({ page, service }) => {
+  const { send, read, task, publish, activityTagId } = await session(page, service)
+  const { goal: { goal } } = await read<{ goal: { goal: { goalId: string; version: number } } }>(
+    'POST', '/goals', { name: '退出当前工作' }, true)
+  const source = await task('历史复习来源', { needsReview: true, attributions: [{ goalId: goal.goalId }] })
+  const complete = '/tasks/' + source + '/complete'
+  const { previewBasis } = await read<{ previewBasis: string }>('POST', complete + '/preview', { baseVersion: 0 })
+  const { reviewSequenceId } = await read<{ reviewSequenceId: string }>('POST', complete, { baseVersion: 0, previewBasis })
+  const review = { reviewSequenceId, round: 1 }
+  const item = '/plan-items/' + await publish(source, review)
+  const day = '/days/' + date
+  const readDay = () => read<DayPlanVO>('GET', day)
+  const activity = (name: string, taskId?: string, marking?: typeof review) => read<UnplannedActivityVO>(
+    'POST', day + '/unplanned-activities', { name, taskId, review: marking, activityTagId })
+  const linked = await activity('原有复习', source, review)
+  const ordinary = await activity('未标复习的历史活动', source)
+  const unrelated = await activity('无关活动')
+  const activityPath = (row: UnplannedActivityVO) => '/unplanned-activities/' + row.unplannedActivityId
+  await read('POST', item + '/execution/status', { baseVersion: 0, status: 'INCOMPLETE' })
+  const active = await read<ExecutionSegmentVO>('POST', activityPath(unrelated) + '/timer', { baseVersion: 0 })
+  await service.setClock(date + 'T03:01:00Z')
+  const goalPath = '/goals/' + goal.goalId
+  const deletion = await read<{ previewBasis: string }>('POST', goalPath + '/deletion-preview')
+  await read('DELETE', goalPath + '?baseVersion=' + goal.version + '&previewBasis=' + deletion.previewBasis)
+  const before = (await readDay()).items[0]
+  const timer = { stopRunningSegmentId: active.segmentId }
+  const denied = [
+    await send('POST', item + '/timer', { ...timer, resumeExecution: true, baseVersion: before.execution.version }),
+    await send('POST', item + '/execution/status', { baseVersion: before.execution.version, status: 'IN_PROGRESS' }),
+    await send('PATCH', item, { basePlanVersion: before.planVersion, timeRange: range(date, '09:10', '10:10') }),
+    await send('POST', activityPath(linked) + '/timer', { ...timer, baseVersion: 0 }),
+    await send('PATCH', activityPath(ordinary), { baseVersion: 0, review }),
+  ]
+  const observed = await readDay()
+  const linkedAfter = observed.unplannedActivities.find(row => row.unplannedActivityId === linked.unplannedActivityId)!
+  const getBlocked = (row: Pick<UnplannedActivityVO, 'blockedActions'> | Pick<DayPlanVO['items'][number], 'blockedActions'>) =>
+    row.blockedActions.filter(action => action.reason === 'TASK_DELETED').map(action => action.action).sort()
+  const recorded = [
+    await send('POST', item + '/execution-segments', { baseVersion: observed.items[0].execution.version,
+      timeRange: range(date, '09:10', '09:20') }),
+    await send('POST', activityPath(linked) + '/execution-segments', { timeRange: range(date, '10:10', '10:20') }),
+  ]
+  const after = await readDay()
+  expect(JSON.stringify({
+    denied: denied.map(response => [response.status, response.body.code]),
+    plan: [observed.items[0].title, observed.items[0].execution.status, observed.items[0].planVersion === before.planVersion,
+      getBlocked(observed.items[0])],
+    activity: [linkedAfter.task?.name, linkedAfter.review?.round, getBlocked(linkedAfter)],
+    unrelatedTimer: observed.unplannedActivities.find(row => row.unplannedActivityId === unrelated.unplannedActivityId)
+      ?.segments.map(segment => [segment.segmentId === active.segmentId, segment.state]),
+    recorded: recorded.map(response => response.status),
+    seconds: [after.items[0].execution.actualSeconds,
+      after.unplannedActivities.find(row => row.unplannedActivityId === linked.unplannedActivityId)?.actualSeconds],
+  }, null, 2) + '\n').toMatchSnapshot('goal-soft-deletion-review-execution.json')
 })

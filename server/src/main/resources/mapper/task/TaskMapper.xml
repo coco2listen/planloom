@@ -9,11 +9,11 @@
   <sql id="hierarchyChildren">
     SELECT child.id, tree.root_id, child.status,
       tree.blocked_ancestor OR tree.status IN ('PAUSED', 'CANCELLED')
-    FROM tree JOIN task child ON child.parent_id = tree.task_id
+    FROM tree JOIN task child ON child.parent_id = tree.task_id AND child.deleted_at IS NULL
   </sql>
   <select id="hierarchy" resultType="com.planloom.task.mapper.TaskMapper$HierarchyRow">
     WITH RECURSIVE tree(task_id, root_id, status, blocked_ancestor) AS (
-      SELECT id, id, status, 0 FROM task WHERE parent_id IS NULL
+      SELECT id, id, status, 0 FROM task WHERE parent_id IS NULL AND deleted_at IS NULL
       UNION ALL <include refid="hierarchyChildren"/>
     )
     SELECT task_id, root_id, blocked_ancestor FROM tree
@@ -21,7 +21,7 @@
   <select id="lifecycleTasks" resultType="com.planloom.task.mapper.TaskMapper$LifecycleTaskRow">
     WITH RECURSIVE roots(task_id) AS (<include refid="attributionRoots"/>),
     tree(task_id, root_id, status, blocked_ancestor) AS (
-      SELECT t.id, t.id, t.status, 0 FROM roots JOIN task t ON t.id = roots.task_id
+      SELECT t.id, t.id, t.status, 0 FROM roots JOIN task t ON t.id = roots.task_id AND t.deleted_at IS NULL
       UNION ALL <include refid="hierarchyChildren"/>
     )
     SELECT tree.task_id, tree.root_id, tree.blocked_ancestor, task.name
@@ -31,7 +31,7 @@
     SELECT target_id FROM pending_change WHERE target_type = 'TASK' AND status = 'PENDING'
   </select>
   <select id="countReferences" resultType="long">
-    SELECT COUNT(*) FROM task WHERE id IN (SELECT value FROM json_each(#{ids}))
+    SELECT COUNT(*) FROM task WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))
   </select>
   <!-- 计划项标识在多个正式版本重复，先按该标识去重，再与执行记录关联。 -->
   <sql id="taskItems">
@@ -60,7 +60,7 @@
   <select id="planPredecessors" resultType="com.planloom.task.mapper.TaskMapper$PlanPredecessorRow">
     SELECT dep.task_id, predecessor.id, predecessor.name, predecessor.status
     FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
-    WHERE dep.task_id IN (SELECT value FROM json_each(#{ids}))
+    WHERE predecessor.deleted_at IS NULL AND dep.task_id IN (SELECT value FROM json_each(#{ids}))
     ORDER BY dep.task_id, predecessor.id
   </select>
   <select id="planStatusChanges" resultType="com.planloom.task.mapper.TaskMapper$StatusChangeRow">
@@ -81,18 +81,28 @@
   </select>
   <select id="subtree" resultType="com.planloom.task.model.entity.Task">
     WITH RECURSIVE descendants(id) AS (
-      SELECT #{taskId}
+      SELECT id FROM task WHERE id = #{taskId} AND deleted_at IS NULL
       UNION ALL
-      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id
+      SELECT child.id FROM task child JOIN descendants ON child.parent_id = descendants.id AND child.deleted_at IS NULL
     )
     SELECT task.* FROM task JOIN descendants ON task.id = descendants.id ORDER BY task.id
   </select>
+  <select id="rootedTasks" resultType="com.planloom.task.mapper.TaskMapper$RootedTask">
+    WITH RECURSIVE descendants(root_id, id, name, version) AS (
+      SELECT id, id, name, version FROM task
+      WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{rootIds}))
+      UNION ALL
+      SELECT descendants.root_id, child.id, child.name, child.version FROM task child
+      JOIN descendants ON child.parent_id = descendants.id AND child.deleted_at IS NULL
+    )
+    SELECT root_id, id, name, version FROM descendants ORDER BY root_id, id
+  </select>
   <select id="ancestors" resultType="com.planloom.task.model.entity.Task">
     WITH RECURSIVE ancestors(id, parent_id, depth) AS (
-      SELECT id, parent_id, 0 FROM task WHERE id = #{taskId}
+      SELECT id, parent_id, 0 FROM task WHERE id = #{taskId} AND deleted_at IS NULL
       UNION ALL
       SELECT parent.id, parent.parent_id, ancestors.depth + 1
-      FROM task parent JOIN ancestors ON parent.id = ancestors.parent_id
+      FROM task parent JOIN ancestors ON parent.id = ancestors.parent_id AND parent.deleted_at IS NULL
     )
     SELECT task.* FROM ancestors JOIN task ON task.id = ancestors.id ORDER BY ancestors.depth
   </select>
@@ -100,11 +110,21 @@
     SELECT predecessor.id, predecessor.name, predecessor.status, 1 AS predecessor, dep.unmet_reason, dep.unmet_reason_at
     FROM task_dependency dep JOIN task predecessor ON predecessor.id = dep.depends_on_task_id
     WHERE dep.task_id = #{taskId}
+    <if test="!includeDeleted">AND predecessor.deleted_at IS NULL</if>
     UNION ALL
     SELECT successor.id, successor.name, successor.status, 0, NULL, NULL
     FROM task_dependency dep JOIN task successor ON successor.id = dep.task_id
     WHERE dep.depends_on_task_id = #{taskId}
+    <if test="!includeDeleted">AND successor.deleted_at IS NULL</if>
     ORDER BY id
+  </select>
+  <select id="incomingDependencies" resultType="com.planloom.task.mapper.TaskMapper$IncomingDependency">
+    WITH scope AS (SELECT value AS id FROM json_each(#{taskIds}))
+    SELECT dep.depends_on_task_id AS task_id, dep.task_id AS dependent_id, source.name AS dependent_name
+    FROM task_dependency dep JOIN task source ON source.id = dep.task_id
+    WHERE dep.depends_on_task_id IN (SELECT id FROM scope)
+      AND dep.task_id NOT IN (SELECT id FROM scope) AND source.deleted_at IS NULL
+    ORDER BY dep.depends_on_task_id, dep.task_id
   </select>
   <select id="dependencies" resultType="com.planloom.task.model.entity.TaskDependency">
     SELECT task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at

@@ -26,6 +26,7 @@ import com.planloom.goal.model.vo.GoalCreatedVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalListItemVO;
 import com.planloom.goal.model.vo.GoalListVO;
+import com.planloom.goal.model.vo.GoalTaskDependencyVO;
 import com.planloom.goal.model.vo.IdMappingVO.Type;
 import com.planloom.goal.model.vo.IdMappingVO;
 import com.planloom.goal.service.GoalService;
@@ -36,6 +37,8 @@ import com.planloom.goal.model.dto.CreateGoalTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskAttributionDTO;
 import com.planloom.task.model.dto.TaskDependencyDTO;
+import com.planloom.task.service.TaskQueryService;
+import com.planloom.task.service.TaskQueryService.GoalDependencyTask;
 import com.planloom.task.service.TaskService;
 import com.planloom.task.service.TaskService.NestedTask;
 import java.time.Clock;
@@ -84,6 +87,7 @@ public class GoalServiceImpl implements GoalService {
     private final RouteDeletionEligibility eligibility;
     private final PhaseGraphService graphs;
     private final TaskService tasks;
+    private final TaskQueryService taskQuery;
     private final AuditService audit;
     private final BusinessDayService businessDays;
     private final IdentifierGenerator identifiers;
@@ -114,7 +118,7 @@ public class GoalServiceImpl implements GoalService {
         Goal goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
             Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
-            time);
+            time, null);
         mapper.insertGoal(goal);
         long operation = audit.operation(CREATE, true, now);
         recordGoalFields(operation, goal);
@@ -221,15 +225,25 @@ public class GoalServiceImpl implements GoalService {
                 goals.subList(start, Math.min(start + STATS_BATCH_SIZE, goals.size())).stream().map(Goal::id).toList();
             stats.putAll(stats(ids, month));
         }
+        Map<Long, List<GoalDependencyTask>> taskDependencies = filters.includeDependencyBlockers()
+            ? taskQuery.goalDependencyTasks(goals.stream().map(Goal::id).collect(Collectors.toSet())) : Map.of();
         List<GoalListItemVO> items = goals.stream()
-            .map(goal -> views.item(goal, stats.get(goal.id()), today))
+            .map(goal -> views.item(goal, stats.get(goal.id()), today, filters.includeDependencyBlockers()
+                ? dependencyBlockers(taskDependencies.getOrDefault(goal.id(), List.of())) : null))
             .sorted(order(filters.sort()).thenComparingLong(item -> Long.parseLong(item.goalId())))
             .toList();
         return new GoalListVO(items, items.size());
     }
 
+    private static List<GoalTaskDependencyVO> dependencyBlockers(List<GoalDependencyTask> todo) {
+        if (todo.stream().anyMatch(task -> task.unmetPredecessors().isEmpty())) {
+            return List.of();
+        }
+        return todo.stream().map(task -> new GoalTaskDependencyVO(task.task(), task.unmetPredecessors())).toList();
+    }
+
     private GoalDetailVO detailAt(long id, boolean mcp, LocalDate today) {
-        Goal goal = mapper.selectById(id);
+        Goal goal = mapper.selectActiveById(id);
         if (goal == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
         }

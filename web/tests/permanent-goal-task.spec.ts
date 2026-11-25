@@ -10,7 +10,7 @@ import { componentEvidence } from './visual-evidence';
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const formalTolerance = 7_000;
 
-test('永久删除目标解除归属后可删除任务，重放与版本冲突通过 HTTP 返回', async ({ page, service }) => {
+test('软删除目标留下可核实结果，直接删除既有独立任务仍按原规则处理', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
@@ -38,12 +38,13 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const bundledPath = 'tasks/' + bundledId;
   const bundledBefore = await ok(send('GET', bundledPath));
   const taskCreateKey = randomUUID();
-  const taskInput = { name: '删除任务观察', attributions: [{ goalId: goal.goalId }] };
+  const taskInput = { name: '删除任务观察', attributions: [] };
   const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
   const goalPath = 'goals/' + goal.goalId;
   const taskPath = 'tasks/' + task.taskId;
   const preview = (path: string) => ok(send('POST', path + '/deletion-preview'));
   const firstTaskBasis = await preview(taskPath);
+  await ok(send('PATCH', taskPath, { baseVersion: 0, name: '独立任务新名称' }, mcp));
   const secondGoal = (await ok(send('POST', 'goals', { name: '保留目标' }, mcp))).goal.goal;
   const shared = await ok(send('POST', 'tasks', { name: '共享任务', attributions: [
     { goalId: goal.goalId }, { goalId: secondGoal.goalId },
@@ -76,11 +77,12 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const stalePreview = await remove(goalPath, 1, staleBasis.previewBasis);
   const staleAttribution = await remove(goalPath, 1, beforeRetentionChange.previewBasis);
   const goalKey = randomUUID();
+  await service.setClock('2026-11-19T04:00:01Z');
   const removedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
   const repeatedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
   const goalWrite = await send('PATCH', goalPath, { baseVersion: 0, name: '已删除' }, mcp);
   const goalWriteReplay = await send('POST', 'goals', goalInput, mcp, goalCreateKey);
-  const bundledAfter = await ok(send('GET', bundledPath));
+  const bundledAfter = await send('GET', bundledPath);
   const bundledCandidates = await ok(send('GET', 'tasks?q=' + encodeURIComponent(goalInput.tasks[0].name)));
   const attributeNames = (detail: { attributions: { goal: { name: string } }[] }) =>
     detail.attributions.map(item => item.goal.name);
@@ -109,7 +111,8 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   const dbFacts = {
     deletion: rows("select entity_type, owner_entity_type from deletion_record order by entity_type, owner_entity_type"),
     versions: rows("select t.name, t.version, g.name as goal from task t join task_goal_link l on l.task_id = t.id join goal g on g.id = l.goal_id"),
-    periods: rows("select count(*) as count from task_goal_period"),
+    periods: rows(`select g.name as goal, t.name as task, p.valid_to_at is not null as closed
+      from task_goal_period p join goal g on g.id = p.goal_id join task t on t.id = p.task_id order by p.id`),
     deletedRevisions: rows("select count(*) as count from field_revision f join deletion_record d on f.entity_type=d.entity_type and f.entity_id=d.entity_id"),
     decision: rows("select question, (select count(*) from decision_link) as links from decision"),
     decisionRevisions: rows("select count(*) as count from field_revision f join operation_record o on o.id=f.operation_id where o.operation_type='DELETE_GOAL' and f.entity_type='DECISION' and f.field_name='links'"),
@@ -118,14 +121,14 @@ test('永久删除目标解除归属后可删除任务，重放与版本冲突�
   };
   db.close();
   expect(JSON.stringify({
-    goal: [basis.deletable, basis.tasksBecomingIndependent.map((item: { name: string }) => item.name),
+    goal: [basis.deletable, basis.exclusiveTasksToDelete.map((item: { name: string }) => item.name),
       basis.tasksKeepingOtherGoals.map((item: { name: string }) => item.name),
       basis.rulesToDisable.length, basis.phases.length, basis.milestones.length, basis.conditionCount,
       basis.residue.matches.map((match: {snippet: string}) => match.snippet),
       code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite), code(goalWriteReplay)],
     bundledTask: {
       before: [bundledBefore.task.name, attributeNames(bundledBefore)],
-      after: [bundledAfter.task.name, attributeNames(bundledAfter)],
+      after: code(bundledAfter),
       candidates: bundledCandidates.total,
     },
     sharedTaskAttributions: basis.sharedTaskAttributions?.map((item: {
@@ -212,7 +215,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
     .toMatchSnapshot('permanent-goal-task-blockers.json');
 });
 
-test('目标与任务从详情页预览、确认，并在永久删除后报告成功', async ({ page, service }, info) => {
+test('目标及专属任务与独立任务均可从详情页确认删除并报告结果', async ({ page, service }, info) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function create(resource: string, payload: object) {
@@ -245,7 +248,9 @@ test('目标与任务从详情页预览、确认，并在永久删除后报告�
   const other = (await create('goals', { name: '数据库进阶' })).goal.goal;
   for (let index = 8; index <= 14; index++) await create('goals', { name: '数据库案例 ' + index });
   await create('tasks', { name: '数据库专项笔记', attributions: [{ goalId: goal.goalId }, { goalId: other.goalId }] });
-  const task = await create('tasks', { name: '待删除任务', attributions: [{ goalId: goal.goalId }] });
+  const root = await create('tasks', { name: '退出工作的专属任务', attributions: [{ goalId: goal.goalId }] });
+  await create('tasks', { name: '继承归属的子任务', parentTaskId: root.taskId });
+  const task = await create('tasks', { name: '待删除任务' });
   await page.goto(service.url + '/goals?q=数据库&status=active');
   const deletedLink = page.getByRole('link', { name: /^数据库专项/ });
   await deletedLink.waitFor();
@@ -254,15 +259,15 @@ test('目标与任务从详情页预览、确认，并在永久删除后报告�
   const savedScroll = await page.evaluate(() => window.scrollY);
   await deletedLink.click();
   await page.getByRole('button', { name: '目标更多操作' }).click();
-  await page.getByRole('menuitem', { name: '永久删除' }).click();
-  const goalDialog = page.getByRole('alertdialog', { name: '永久删除目标「数据库专项」？' });
+  await page.getByRole('menuitem', { name: '删除目标' }).click();
+  const goalDialog = page.getByRole('alertdialog', { name: '删除目标「数据库专项」？' });
   await goalDialog.getByText('数据库进阶', { exact: true }).waitFor({ timeout: 4_000 });
   const goalPreview = await goalDialog.ariaSnapshot();
   await capture(goalDialog, 'goal-preview');
   await goalDialog.getByRole('button', { name: /1 处可能残留的文字/ }).click();
   await capture(goalDialog, 'goal-preview-expanded');
-  await goalDialog.getByRole('button', { name: '永久删除' }).click();
-  const goalResult = page.getByRole('status').filter({ hasText: '已永久删除「数据库专项」' });
+  await goalDialog.getByRole('button', { name: '确认删除' }).click();
+  const goalResult = page.getByRole('status').filter({ hasText: '已删除目标「数据库专项」' });
   await goalResult.waitFor();
   const goalResultText = await goalResult.textContent();
   const returned = new URL(page.url());
@@ -330,3 +335,37 @@ test.describe('正式画板', () => {
     expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('permanent-goal-task-formal.json');
   });
 });
+
+test('删除预览区分规则适用范围缩小和停用，并拒绝过时的规则影响', async ({ page, service }) => {
+  const { createGoal, data, mcp, request } = await goalTestSession(page, service)
+  const removed = (await createGoal({ name: '结束目标' })).goal.goal
+  const remaining = (await createGoal({ name: '保留目标' })).goal.goal
+  const path = '/goals/' + removed.goalId
+  const preview = () => data('POST', path + '/deletion-preview')
+  await data('POST', '/rules', { body: '单目标规则', goalIds: [removed.goalId], dateFrom: '2026-11-19', dateTo: '2026-11-23' }, mcp)
+  const old = await preview()
+  await data('POST', '/rules', { body: '跨目标规则', goalIds: [removed.goalId, remaining.goalId], dateFrom: '2026-11-19', dateTo: '2026-11-23' }, mcp)
+  const remove = (previewBasis: string) => request('DELETE', path + '?' + new URLSearchParams({
+    baseVersion: String(removed.version), previewBasis,
+  }))
+  const stale = await remove(old.previewBasis)
+  const current = await preview()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/goals/' + removed.goalId)
+  await page.getByRole('button', { name: '目标更多操作' }).click()
+  await page.getByRole('menuitem', { name: '删除目标' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await dialog.getByRole('button', { name: /将自动停用的规则/ }).click()
+  await dialog.getByRole('button', { name: /适用范围将缩小的规则/ }).click()
+  const shown = await dialog.getByRole('listitem').filter({ hasText: /单目标规则|跨目标规则/ }).allTextContents()
+  const overflow = await dialog.evaluate(element => element.scrollWidth - element.clientWidth)
+  const deleted = await remove(current.previewBasis)
+  const rules = await data('GET', '/rules?includeDisabled=true') as import('../src/features/rule/types/rule').RuleList
+  const names = (rows?: { name: string }[]) => rows?.map(({ name }) => name) ?? null
+  expect(JSON.stringify({
+    preview: [names(current.rulesToDisable), names(current.rulesWithReducedScope)],
+    browser: { shown, overflow }, stale: [stale.status, stale.body.code], deleted: deleted.status,
+    rules: rules.items.map(rule => [rule.body, rule.status, rule.scope.goals.map(({ goal }) => goal.name)])
+      .sort(([left], [right]) => String(left).localeCompare(String(right), 'zh-CN')),
+  }, null, 2) + '\n').toMatchSnapshot('goal-deletion-rule-scope.json')
+})

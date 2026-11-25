@@ -28,6 +28,10 @@ public enum PlanItemAction {
      */
     CHANGE_STATUS,
     /**
+     * 将计划项改为进行中受限，其他执行状态仍可修改。
+     */
+    MARK_IN_PROGRESS,
+    /**
      * 同时完成计划项和关联任务。
      */
     COMPLETE_WITH_TASK,

@@ -4,6 +4,7 @@ import { Badge, type BadgeProps } from '../../../components/reui/badge';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useListTasks } from '../../task/api/tasks';
+import { taskDependencyMessage, TaskDependencyLock } from '../../task/components/TaskDependencyLock';
 import { taskStatuses, type TaskListItem, type TaskStatus } from '../../task/types/task';
 import { goalDetailKey } from '../api/goals';
 
@@ -18,7 +19,7 @@ const rowLayout = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2
 
 export function GoalTasks({ goalId }: { goalId: string }) {
   const search = { goalIds: goalId, status: 'all', includeArchived: true } as const;
-  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true });
+  const tasks = useListTasks({ ...search, includeUnmetPredecessors: true }, { live: true });
   const query = useQueryClient();
   const retry = () => {
     void tasks.refetch();
@@ -56,8 +57,11 @@ function GoalTaskRow({ task, goalId }: { task: TaskListItem; goalId: string }) {
 
   return <li className={rowLayout}>
     <div className="grid min-w-0 gap-1 wrap-anywhere">
-      <Link className="w-fit text-sm font-medium text-[var(--color-ui-accent-strong)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
+      <div className="flex min-w-0 items-center gap-1">
+        <Link className="min-w-0 w-fit text-sm font-medium text-[var(--color-ui-accent-strong)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          to="/tasks/$taskId" params={{ taskId: task.taskId }}>{task.name}</Link>
+        <TaskDependencyLock message={taskDependencyMessage(task.unmetPredecessors ?? [])} />
+      </div>
       {(phase || milestone) && <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
         {phase && <span>阶段：{phase.name}</span>}
         {phase && milestone && <span aria-hidden className="bg-muted-foreground/40 size-1 shrink-0 rounded-full" />}

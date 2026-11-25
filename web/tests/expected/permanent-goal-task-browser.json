@@ -1,6 +1,6 @@
 {
-  "goalPreview": "- alertdialog \"永久删除目标「数据库专项」？\":\n  - heading \"永久删除目标「数据库专项」？\" [level=2]\n  - paragraph: 核对目标「数据库专项」及其关联数据。\n  - region \"将删除\":\n    - heading \"将删除\" [level=3]\n    - list:\n      - listitem: 目标「数据库专项」\n  - region \"保留的共享任务\":\n    - heading \"保留的共享任务\" [level=3]\n    - list:\n      - listitem: 数据库专项笔记 · 保留归属 数据库进阶\n  - region \"将成为独立任务\":\n    - heading \"将成为独立任务\" [level=3]\n    - list:\n      - listitem: 待删除任务\n  - button \"1 处可能残留的文字\"\n  - contentinfo:\n    - paragraph: 永久删除无法撤销\n    - button \"返回\"\n    - button \"永久删除\"",
-  "goalResultText": "已永久删除「数据库专项」",
+  "goalPreview": "- alertdialog \"删除目标「数据库专项」？\":\n  - heading \"删除目标「数据库专项」？\" [level=2]\n  - paragraph: 核对目标删除对当前工作、共享归属和规则的影响。\n  - region \"移出当前工作\":\n    - heading \"移出当前工作\" [level=3]\n    - list:\n      - listitem: 目标「数据库专项」\n  - region \"专属任务及子任务\":\n    - heading \"专属任务及子任务\" [level=3]\n    - list:\n      - listitem: 退出工作的专属任务\n      - listitem: 继承归属的子任务\n  - region \"保留的共享任务\":\n    - heading \"保留的共享任务\" [level=3]\n    - list:\n      - listitem: 数据库专项笔记 · 保留归属 数据库进阶\n  - paragraph: 保留已有的日计划、执行记录和投入，仍可按原名称查看。\n  - button \"1 处可能残留的文字\"\n  - contentinfo:\n    - paragraph: 删除后无法撤销\n    - button \"返回\"\n    - button \"确认删除\"",
+  "goalResultText": "已删除目标「数据库专项」",
   "goalReturn": [
     "/goals",
     "数据库",

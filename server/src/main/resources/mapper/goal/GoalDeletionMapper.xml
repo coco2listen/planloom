@@ -7,20 +7,6 @@
            OR milestone_id IN (SELECT value FROM json_each(#{milestones}))
         ORDER BY id
     </select>
-    <select id="hasInvestmentOrCorrection" resultType="boolean">
-        SELECT EXISTS(SELECT 1 FROM execution_segment_goal WHERE goal_id = #{id})
-            OR EXISTS(SELECT 1 FROM attribution_correction WHERE from_goal_id = #{id} OR to_goal_id = #{id})
-    </select>
-    <select id="investments" resultType="com.planloom.goal.mapper.GoalDeletionMapper$Investment">
-        SELECT s.id, s.business_date, CASE WHEN s.voided_at IS NULL THEN
-          (s.ended_at - s.started_at) / 1000 END AS seconds
-        FROM execution_segment_goal g JOIN execution_segment s ON s.id = g.execution_segment_id
-        WHERE g.goal_id = #{id} ORDER BY s.id
-    </select>
-    <select id="corrections" resultType="long">
-        SELECT id FROM attribution_correction
-        WHERE from_goal_id = #{id} OR to_goal_id = #{id} ORDER BY id
-    </select>
     <select id="completions" resultType="com.planloom.goal.mapper.GoalDeletionMapper$Acceptance">
         SELECT DISTINCT o.id AS operation_id, o.occurred_at FROM field_revision f
         JOIN operation_record o ON o.id = f.operation_id

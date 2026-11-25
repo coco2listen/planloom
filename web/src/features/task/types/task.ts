@@ -43,8 +43,15 @@ export const notSchedulableReasons = {
   TASK_COMPLETED: '任务已完成',
   ANCESTOR_PAUSED_OR_CANCELLED: '上级任务已暂停或已取消',
   NO_ACTIVE_ATTRIBUTION_PATH: '没有完整有效的目标归属路径',
+  DEPENDENCY_UNMET: '前置任务尚未完成',
   REVIEW_NOT_SCHEDULABLE: '复习不可排程',
 } as const;
+
+export type TaskUnmetPredecessor = Ref & {
+  type: 'TASK';
+  deleted: boolean;
+  status: Exclude<TaskStatus, 'COMPLETED'>;
+};
 
 export interface TaskListItem {
   taskId: string;
@@ -61,7 +68,7 @@ export interface TaskListItem {
   ownActualSeconds: number | null;
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
-  unmetPredecessors?: (Ref & { type: 'TASK' })[];
+  unmetPredecessors?: TaskUnmetPredecessor[];
   hasPendingChange: boolean;
   lastExecutedAt: string | null;
   updatedAt: string;
@@ -140,6 +147,11 @@ export interface TaskExecutionDay {
 }
 
 type Relation = { task: Ref; status: TaskStatus };
+export type TaskPredecessor = Relation & {
+  satisfied: boolean;
+  cancelled: boolean;
+  unmetReason?: { text: string; recordedAt: string };
+};
 export interface TaskExecutionHistoryPage {
   items: TaskExecutionDay[];
   total: number;
@@ -151,7 +163,7 @@ export interface TaskDetail {
   started: { started: boolean; firstExecutedDate: string | null };
   subtasks: (Relation & { ownActualSeconds: number | null })[];
   subtaskCounts: { done: number; total: number };
-  predecessors: (Relation & { satisfied: boolean; cancelled: boolean; unmetReason?: { text: string; recordedAt: string } })[];
+  predecessors: TaskPredecessor[];
   successors: Relation[];
   attributions: (Attribution & { goalStatus: GoalStatus; phaseStatus: keyof typeof phaseStatuses | null; milestoneStatus: keyof typeof milestoneStatuses | null; pathValid: boolean })[];
   inheritedFromRoot: boolean;

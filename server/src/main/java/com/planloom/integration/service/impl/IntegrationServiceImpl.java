@@ -39,6 +39,9 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -75,6 +78,9 @@ public class IntegrationServiceImpl implements IntegrationService {
     /** 无法启动安装器时仍可显示的两个主 Skill 的数量。 */
     private static final int EXPECTED_SKILLS = 2;
 
+    /** 发行构建允许的版本格式。 */
+    private static final Pattern RELEASE_VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+([.-][a-zA-Z0-9.-]+)?");
+
     private final Clock clock;
     private final LocalEnvironment environment;
     private final JsonMapper mapper;
@@ -89,7 +95,9 @@ public class IntegrationServiceImpl implements IntegrationService {
         Instant checkedAt = clock.instant();
         List<String> arguments = directory == null ? List.of("status") : List.of("status", directory);
         InstallerOutput<IntegrationStatusVO> read = invoke(arguments, STATUS_SECONDS, IntegrationStatusVO.class);
-        return read.reason() == null ? checkedStatus(read.data(), checkedAt) : unknownStatus(checkedAt, read.reason());
+        String releaseVersion = releaseVersion();
+        return read.reason() == null ? checkedStatus(read.data(), checkedAt, releaseVersion)
+            : unknownStatus(checkedAt, read.reason(), releaseVersion);
     }
 
     @Override
@@ -130,7 +138,7 @@ public class IntegrationServiceImpl implements IntegrationService {
                 throw unavailable();
             }
             return new IntegrationInstallResultVO(List.copyOf(results.values()),
-                checkedStatus(install.data().status(), checkedAt));
+                checkedStatus(install.data().status(), checkedAt, releaseVersion()));
         } finally {
             installing.set(false);
         }
@@ -156,28 +164,42 @@ public class IntegrationServiceImpl implements IntegrationService {
             "无法获得安装结果。请运行安装包内的「安装 AI 集成.command」。");
     }
 
-    private IntegrationStatusVO checkedStatus(IntegrationStatusVO status, Instant checkedAt) {
+    private String releaseVersion() {
+        // 正式安装通过 current 同时切换 JAR、共用安装器和 Skill 目录。
+        try (JarFile jar = new JarFile(environment.home().resolve("server.jar").toFile(), false)) {
+            Manifest manifest = jar.getManifest();
+            String version = manifest == null ? null : manifest.getMainAttributes()
+                .getValue(Attributes.Name.IMPLEMENTATION_VERSION);
+            return version != null && RELEASE_VERSION.matcher(version).matches() ? version : null;
+        } catch (IOException unavailable) {
+            return null;
+        }
+    }
+
+    private IntegrationStatusVO checkedStatus(IntegrationStatusVO status, Instant checkedAt, String releaseVersion) {
         if (status == null || !validator.validate(status).isEmpty()) {
-            return unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT);
+            return unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT, releaseVersion);
         }
         Set<IntegrationClient> clients = EnumSet.noneOf(IntegrationClient.class);
         for (IntegrationClientStatusVO client : status.clients()) {
             clients.add(client.client());
             if (client.client() == IntegrationClient.CLAUDE_CODE
                 && client.compatibility() != IntegrationCompatibility.UNVERIFIED) {
-                return unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT);
+                return unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT, releaseVersion);
             }
         }
         return clients.size() == IntegrationClient.values().length
-            ? new IntegrationStatusVO(status.clients(), checkedAt, status.directory(), status.recordedDirectory())
-            : unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT);
+            ? new IntegrationStatusVO(status.clients(), checkedAt, status.directory(), status.recordedDirectory(),
+                releaseVersion)
+            : unknownStatus(checkedAt, IntegrationCheckFailureReason.UNPARSEABLE_OUTPUT, releaseVersion);
     }
 
-    private IntegrationStatusVO unknownStatus(Instant checkedAt, IntegrationCheckFailureReason reason) {
+    private IntegrationStatusVO unknownStatus(Instant checkedAt, IntegrationCheckFailureReason reason,
+        String releaseVersion) {
         return new IntegrationStatusVO(List.of(
             unknownClient(IntegrationClient.CODEX, IntegrationCompatibility.VERIFIED, reason),
             unknownClient(IntegrationClient.CLAUDE_CODE, IntegrationCompatibility.UNVERIFIED, reason)),
-            checkedAt, null, null);
+            checkedAt, null, null, releaseVersion);
     }
 
     private IntegrationClientStatusVO unknownClient(IntegrationClient client, IntegrationCompatibility compatibility,

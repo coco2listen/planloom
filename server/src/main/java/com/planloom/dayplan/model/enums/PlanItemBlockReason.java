@@ -8,6 +8,14 @@ package com.planloom.dayplan.model.enums;
  */
 public enum PlanItemBlockReason {
     /**
+     * 关联普通任务的直接前置任务尚未完成。
+     */
+    EXECUTION_DEPENDENCY_UNMET,
+    /**
+     * 历史记录关联的任务已删除，不能开始执行。
+     */
+    TASK_DELETED,
+    /**
      * 已存在有效执行事实，禁止更改计划层。
      */
     HAS_EXECUTION_FACTS,

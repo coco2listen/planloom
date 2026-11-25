@@ -172,6 +172,17 @@ public interface AuditService {
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
 
     /**
+     * 记录退出当前工作的对象并保留其已有修订。
+     *
+     * @param operation 操作标识
+     * @param type 资源类型
+     * @param id 资源标识
+     * @param goalId 所属目标，若无所属目标则为空
+     * @param now 当前时刻
+     */
+    public void recordSoftDeletion(long operation, String type, long id, Long goalId, Instant now);
+
+    /**
      * 清理任务修订并保留无内容删除记录，标明删除时的父任务。
      *
      * @param operation 删除操作标识

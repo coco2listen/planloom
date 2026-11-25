@@ -4,12 +4,14 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
+import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import type { TimeRangeDTO } from '../types/dayplan';
 import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
+import { taskStatuses } from '../../task/types/task';
 import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
 
 export function idempotencyHeaders(key: string): HeadersInit {
@@ -81,6 +83,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
   const fixedOverlaps = problem?.code === 'FIXED_OCCUPATION_OVERLAP'
     ? problem.schedulingConflicts?.flatMap(conflict => conflict.occupation ? [conflict.occupation] : []) ?? [] : [];
+  const dependencyConflicts = problem?.schedulingConflicts?.flatMap(conflict => conflict.dependency ? [conflict.dependency] : []) ?? [];
+  const unmetDependencies = [...new Map(dependencyConflicts.map(dependency => [dependency.taskId, dependency])).values()];
   const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
   const temporalEditor = action.variant != null;
 
@@ -177,6 +181,10 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
             : null}
         {fixedOverlaps.length > 0 && <ul>{fixedOverlaps.map(({ activityTag, timeRange }) =>
           <li key={timeRange.startAt}>「{activityTag.name}」 {displayRange(timeRange, zone)}</li>)}</ul>}
+        {unmetDependencies.length > 0 && <ul>{unmetDependencies.map(dependency =>
+          <li key={dependency.taskId}>前置任务「{dependency.taskName}」{dependency.predecessorCancelled ? '已取消' : '尚未完成'}</li>)}</ul>}
+        {!!problem?.executionDependencies?.length && <ul>{problem.executionDependencies.map(({ task, status }) =>
+          <li key={task.id}>前置任务「{task.name}」（{taskStatuses[status]}）</li>)}</ul>}
         {overlaps.length > 0 && <ul className="day-overlap-list">{overlaps.map((segment) => <li key={segment.segmentId}>
           <div className="day-overlap-text">
             <CircleX size={16} aria-hidden />
@@ -198,7 +206,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
             void action.resolveConflict?.(problem).then((resolved) => { if (resolved) setError(null); });
           }}>保留我的修改</button>
         </div> : null}
-        {action.refreshAfterConflict && problem?.status === 409 && <button type="button" className="day-link"
+        {((action.refreshAfterConflict && problem?.status === 409) || problem?.code === 'EXECUTION_DEPENDENCY_UNMET') && <button type="button" className="day-link"
           disabled={saving} onClick={() => { void readLatest().then(success => { if (success) close(); }); }}>读取最新反馈</button>}
         {uncertain && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
           {readBack ? '已读取，可手动重试' : '读取最新结果'}
@@ -232,11 +240,11 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
 export function TagField({ tags, value }: { tags: ActivityTagVO[]; value?: string }) {
   const { register, formState } = useFormContext<DayFields>();
   return <label>活动标签
-    <select aria-label="活动标签" aria-invalid={!!formState.errors.activityTagId}
+    <NativeSelect className="w-full" aria-label="活动标签" aria-invalid={!!formState.errors.activityTagId}
       {...register('activityTagId')} required defaultValue={value ?? ''}>
-      <option value="" disabled>请选择活动标签</option>
-      {tags.map((tag) => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
-    </select>
+      <NativeSelectOption value="" disabled>请选择活动标签</NativeSelectOption>
+      {tags.map(tag => <NativeSelectOption key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</NativeSelectOption>)}
+    </NativeSelect>
   </label>;
 }
 

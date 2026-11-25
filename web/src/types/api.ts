@@ -1,4 +1,5 @@
 import type { SchedulingConflictVO } from '../features/dayplan/types/dayplan';
+import type { TaskPredecessor } from '../features/task/types/task';
 
 export interface Result<T> {
   code: 'SUCCESS' | 'PENDING_CHANGE_CREATED';
@@ -31,6 +32,7 @@ export interface Problem {
     }[];
   };
   schedulingConflicts?: SchedulingConflictVO[];
+  executionDependencies?: TaskPredecessor[];
   segmentConflicts?: {
     segmentId: string;
     state: 'RUNNING' | 'ENDED';

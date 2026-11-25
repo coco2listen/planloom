@@ -1,7 +1,9 @@
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { cp, mkdir, readFile, readdir, readlink, realpath, rename, symlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { parse } from 'smol-toml'
 import type { InstallIntegrationsDTO, IntegrationInstallItemVO, IntegrationInstallResultVO, IntegrationStatusVO } from '../src/features/integration/types/integration'
 import { prepareWorkspace, test } from './isolated-server'
 import { stageInstallerFiles } from './integration-fixture'
@@ -66,6 +68,17 @@ if (mode === 'hold') {
 if (mode === 'failed') {
   console.error(${JSON.stringify(isolatedSecret)});
   process.exit(2);
+}
+if (mode === 'install') {
+  const args = process.argv.slice(2);
+  const command = args.indexOf('--');
+  if (args.slice(0, 7).join(' ') !== 'mcp add --scope project --transport stdio planloom') process.exit(3);
+  fs.writeFileSync('.mcp.json', JSON.stringify({ mcpServers: { planloom: {
+    type: 'stdio',
+    command: args[command + 1],
+    args: args.slice(command + 2),
+    env: { PLANLOOM_HOME: args[args.indexOf('--env') + 1].slice('PLANLOOM_HOME='.length) },
+  } } }));
 }
 `, { mode: 0o700 })
   await writeFile(resolve(service.home, 'integration-programs.json'), JSON.stringify({ node: process.execPath, codex, claude }))
@@ -401,6 +414,92 @@ async function checkDirectory(page: Page, directory: string) {
   await page.getByText('可用', { exact: true }).waitFor()
 }
 
+test('从设置页单独安装和重装 Codex，分别核对待信任、发行包切换与重复安装', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  const app = service.home
+  const source = resolve(app, 'current')
+  const reference = 'goal-planning/references/planloom.md'
+  const claudeConfig = resolve(fixture.project, '.mcp.json')
+  const claudeBytes = '{"mcpServers":{"personal":{"command":"other"}}}\n'
+  await writeFile(claudeConfig, claudeBytes)
+  const first = resolve(app, '.program-old')
+  const next = resolve(app, '.program-new')
+  await mkdir(first)
+  await mkdir(next)
+  await rename(resolve(app, 'skills'), resolve(first, 'skills'))
+  await cp(resolve(first, 'skills'), resolve(next, 'skills'), { recursive: true })
+  for (const [directory, version, content] of [
+    [first, '0.0.1-local.old', '旧发行包参考'], [next, '0.0.1-local.new', '新发行包参考'],
+  ]) {
+    const manifest = resolve(directory, 'MANIFEST.MF')
+    await writeFile(manifest, `Manifest-Version: 1.0\nImplementation-Version: ${version}\n`)
+    const jar = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/jar') : 'jar'
+    execFileSync(jar, ['--create', '--file', resolve(directory, 'server.jar'), '--manifest', manifest])
+    await writeFile(resolve(directory, 'skills', reference), content)
+  }
+  await symlink('current/server.jar', resolve(app, 'server.jar'))
+  await symlink('current/skills', resolve(app, 'skills'))
+
+  await openIntegration(page, service.url)
+  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
+  const version = panel.getByRole('status', { name: '安装来源' })
+  const shown = async () => (await version.allTextContents())[0] ?? null
+  const unavailable = await shown()
+  await symlink('.program-old', source)
+  await panel.getByRole('button', { name: '重新检查安装来源' }).click()
+  await version.filter({ hasText: 'Planloom 0.0.1-local.old' }).waitFor()
+  await checkDirectory(page, fixture.project)
+  const codex = panel.getByRole('region', { name: 'Codex', exact: true })
+  const install = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
+  await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
+  const reply = (await (await install).json()).data as IntegrationInstallResultVO
+  const installedReference = resolve(fixture.project, '.agents/skills', reference)
+  const trustBadge = codex.getByRole('button', { name: '待信任目录' })
+  await trustBadge.click()
+  const dialog = page.getByRole('alertdialog')
+  const waiting = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  const initial = { display: await shown(), receipt: reply.status.releaseVersion, reference: await readFile(installedReference, 'utf8'),
+    result: summarize(reply), waiting }
+  await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
+
+  const worktree = resolve(service.userHome, 'working-tree')
+  await mkdir(resolve(worktree, 'skills/goal-planning/references'), { recursive: true })
+  await writeFile(resolve(worktree, 'skills', reference), '工作树参考')
+  await page.reload()
+  await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
+  const withWorktree = { display: await shown(), reference: await readFile(installedReference, 'utf8') }
+
+  const pending = resolve(app, 'pending')
+  await symlink('.program-new', pending)
+  await rename(pending, source)
+  await page.reload()
+  await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
+  const reinstall = codex.getByRole('button', { name: '重新安装 Codex 集成' })
+  const projectMcp = resolve(fixture.project, '.codex/config.toml')
+  const configBefore = await readFile(projectMcp)
+  async function revalidate() {
+    const entry = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
+    await reinstall.click()
+    const response = await (await entry).json()
+    const result = response.data as IntegrationInstallResultVO
+    await reinstall.waitFor()
+    return { display: await shown(), reference: await readFile(installedReference, 'utf8'), result: summarize(result) }
+  }
+  const switched = await revalidate()
+  const repeated = await revalidate()
+  const layout = []
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    layout.push({ width, overflow: await panel.evaluate(node => node.scrollWidth - node.clientWidth) })
+  }
+  expect(JSON.stringify({ unavailable, initial, withWorktree, switched, repeated,
+    codexRegistrationStable: configBefore.equals(await readFile(projectMcp)), claudeConfigStable: claudeBytes === await readFile(claudeConfig, 'utf8'),
+    layout,
+  }, null, 2).replaceAll(service.userHome, '~') + '\n')
+    .toMatchSnapshot('integration-release-source.json')
+})
+
 test('Codex 写入后显示待信任，重新检查已信任目录，两个视口无横向溢出', async ({ page, service }, info) => {
   const fixture = await stageInstaller(service)
   await openIntegration(page, service.url)
@@ -439,4 +538,155 @@ test('Codex 写入后显示待信任，重新检查已信任目录，两个视�
   expect(JSON.stringify({
     before, feedback, measured, after: await codex.ariaSnapshot(), clipboard,
   }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-project-page.json')
+})
+
+async function observeIntegrationInstall(page: Page, button: Locator, clients: string[]) {
+  const replies = clients.map(client => page.waitForResponse(response => response.url().endsWith('/api/integrations/install')
+    && response.request().postDataJSON().items[0].client === client))
+  await button.click()
+  return Promise.all(replies.map(async pending => {
+    const response = await pending
+    const { data } = await response.json() as { data: IntegrationInstallResultVO }
+    return {
+      http: response.status(),
+      selection: (response.request().postDataJSON() as InstallIntegrationsDTO).items.map(item => item.client + ' ' + item.kind),
+      outcomes: summarize(data),
+      source: data.status.releaseVersion,
+    }
+  }))
+}
+
+test('全部安装经过真实安装器更新两个客户端，同一发行版重复执行保持项目文件稳定', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  await writeFile(fixture.mode, 'install')
+  const userConfig = '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n'
+  await writeFile(fixture.codexConfig, userConfig)
+  const current = resolve(service.home, 'current')
+  const skills = resolve(service.home, 'skills')
+  const old = resolve(service.home, 'old')
+  const next = resolve(service.home, 'new')
+  const reference = 'goal-planning/references'
+  await Promise.all([mkdir(old), mkdir(next)])
+  await rename(skills, resolve(old, 'skills'))
+  await cp(resolve(old, 'skills'), resolve(next, 'skills'), { recursive: true })
+  for (const [directory, version, content] of [[old, '0.0.1-local.old', '旧'], [next, '0.0.1-local.new', '新']]) {
+    const manifest = resolve(directory, 'MANIFEST.MF')
+    await writeFile(manifest, 'Manifest-Version: 1.0\nImplementation-Version: ' + version + '\n')
+    const jar = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/jar') : 'jar'
+    execFileSync(jar, ['--create', '--file', resolve(directory, 'server.jar'), '--manifest', manifest])
+    await writeFile(resolve(directory, 'skills/goal-planning/SKILL.md'), content + '入口\n')
+    await writeFile(resolve(directory, 'skills', reference, 'planloom.md'), content + '参考\n')
+  }
+  await mkdir(resolve(old, 'skills/archived-planloom'))
+  await writeFile(resolve(old, 'skills/archived-planloom/SKILL.md'), '废弃 Skill\n')
+  await writeFile(resolve(old, 'skills', reference, 'retired.md'), '废弃参考\n')
+  await writeFile(resolve(next, 'skills', reference, 'added.md'), '新增参考\n')
+  await symlink('current/skills', skills)
+  await symlink('current/server.jar', resolve(service.home, 'server.jar'))
+  await symlink('old', current)
+
+  await openIntegration(page, service.url)
+  await checkDirectory(page, fixture.project)
+  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
+  const source = panel.getByRole('status', { name: '安装来源' })
+  const all = panel.getByRole('button', { name: '全部安装' })
+  const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 MCP 与 Skill、Claude Code 的 MCP 与 Skill' })
+  const configurations = ['.codex/config.toml', '.mcp.json'].map(path => resolve(fixture.project, path))
+  const configBytes = () => Promise.all(configurations.map(path => readFile(path, 'utf8')))
+  const directories = ['.agents/skills', '.claude/skills'].map(path => resolve(fixture.project, path))
+  const note = resolve(fixture.project, 'README.md')
+  await writeFile(note, '项目文件\n')
+
+  async function install() {
+    const responses = await observeIntegrationInstall(page, all, ['CODEX', 'CLAUDE_CODE'])
+    await toast.waitFor()
+    const [codexConfig, claudeConfig] = await configBytes()
+    const registrations = [parse(codexConfig).mcp_servers, JSON.parse(claudeConfig).mcpServers].map(servers =>
+      Object.entries(servers as Record<string, { args: string[] }>).map(([name, { args }]) => [name, args[0]]))
+    const files = await Promise.all(directories.map(async directory => ({
+      skills: (await readdir(directory)).sort(),
+      entrySource: await realpath(resolve(directory, 'goal-planning/SKILL.md')),
+      entry: (await readFile(resolve(directory, 'goal-planning/SKILL.md'), 'utf8')).trim(),
+      reference: (await readFile(resolve(directory, reference, 'planloom.md'), 'utf8')).trim(),
+      releaseReferences: (await readdir(resolve(directory, reference))).filter(name => ['added.md', 'retired.md'].includes(name)).sort(),
+    })))
+    const read = await getStatus(page.request, service.url)
+    const state = { source: await source.textContent(), actual: statuses((await read.json()).data), registrations, files }
+    return { responses, state }
+  }
+
+  const clean = (await readdir(fixture.project)).sort()
+  const initial = await install()
+  const previous = await configBytes()
+  const incoming = resolve(service.home, 'incoming')
+  await symlink('new', incoming)
+  await rename(incoming, current)
+  await page.reload()
+  await source.filter({ hasText: 'Planloom 0.0.1-local.new' }).waitFor()
+  const updated = await install()
+  const updatedBytes = await configBytes()
+  const repeat = await install()
+  const repeatBytes = await configBytes()
+
+  expect(JSON.stringify({
+    clean, initial, updated, repeat: repeat.responses,
+    repeatedStateStable: JSON.stringify(repeat.state) === JSON.stringify(updated.state),
+    configStableAcrossUpgrade: previous.map((bytes, index) => bytes === updatedBytes[index]),
+    configStableAfterRepeat: updatedBytes.map((bytes, index) => bytes === repeatBytes[index]),
+    note: await readFile(note, 'utf8'),
+    userConfigPreserved: await readFile(fixture.codexConfig, 'utf8') === userConfig,
+  }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-all-install.json')
+})
+
+test('全部安装的一项明确失败后，重试只恢复这一项，成功项与冲突项保持原样', async ({ page, service }) => {
+  const fixture = await stageInstaller(service)
+  await writeFile(fixture.mode, 'failed')
+  const codexPath = resolve(fixture.project, '.codex/config.toml')
+  await mkdir(resolve(fixture.project, '.codex'))
+  const conflict = '[mcp_servers.planloom]\ncommand = "/usr/bin/false"\n'
+  await writeFile(codexPath, conflict)
+  const claudePath = resolve(fixture.project, '.mcp.json')
+  const thirdParty = '"other": { "command": "/usr/bin/false" }'
+  const preservedRoot = '"keep": "value"'
+  const initialClaude = '{ "mcpServers": { ' + thirdParty + ' }, ' + preservedRoot + ' }\n'
+  await writeFile(claudePath, initialClaude)
+  const userConfig = await readFile(fixture.codexConfig)
+
+  await openIntegration(page, service.url)
+  await checkDirectory(page, fixture.project)
+  const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
+  const codex = panel.getByRole('region', { name: 'Codex', exact: true })
+  const claude = panel.getByRole('region', { name: 'Claude Code', exact: true })
+  const dialog = page.getByRole('alertdialog')
+  const requests: string[][] = []
+  page.on('request', request => {
+    if (request.url().endsWith('/api/integrations/install')) {
+      const { items } = request.postDataJSON() as InstallIntegrationsDTO
+      requests.push(items.map(item => item.client + ' ' + item.kind))
+    }
+  })
+  const initial = await observeIntegrationInstall(page, panel.getByRole('button', { name: '全部安装' }), ['CODEX', 'CLAUDE_CODE'])
+  await dialog.waitFor()
+  const failure = await dialog.ariaSnapshot()
+  const skills = () => Promise.all(['.agents', '.claude'].map(async client => {
+    const path = resolve(fixture.project, client, 'skills')
+    return Promise.all((await readdir(path)).sort().map(async name => [name, await readlink(resolve(path, name))]))
+  }))
+  const successful = await skills()
+  const unchangedAfterFailure = await readFile(claudePath, 'utf8') === initialClaude
+  await writeFile(fixture.mode, 'install')
+  const retry = await observeIntegrationInstall(page, dialog.getByRole('button', { name: '重试' }), ['CLAUDE_CODE'])
+  await claude.getByText('已安装', { exact: true }).waitFor()
+  await codex.getByRole('button', { name: '有冲突' }).click()
+  const existingConflict = await dialog.ariaSnapshot()
+  const read = await getStatus(page.request, service.url)
+  const updatedClaude = await readFile(claudePath, 'utf8')
+  expect(JSON.stringify({
+    initial, failure, unchangedAfterFailure, existingConflict, retry, requests, actual: statuses((await read.json()).data),
+    skills: await skills(),
+    successfulSkillsPreserved: JSON.stringify(successful) === JSON.stringify(await skills()),
+    conflictingConfigPreserved: await readFile(codexPath, 'utf8') === conflict,
+    unrelatedConfigPreserved: updatedClaude.includes(thirdParty) && updatedClaude.includes(preservedRoot),
+    userConfigPreserved: userConfig.equals(await readFile(fixture.codexConfig)),
+  }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-all-retry.json')
 })
