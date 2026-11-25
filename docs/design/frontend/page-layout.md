@@ -25,7 +25,7 @@
 | `setup` | 单栏（内容列 720 水平居中，无主导航与连接状态）：logo、标题、焦点卡、任务列表 | 无（单栏页面不吸附） |
 | `day-versions` | 覆盖层（Popover/Panel），不受本规范约束 | 宿主 `day-plan` 的主栏与吸附不变 |
 
-各页主栏的决定来源：`task-detail` 见 [task-detail 设计](../../../.scratch/planloom-clarify/issues/33-task-detail-design.md)，`task-list`、`goal-list` 见各自设计 ticket，`day-versions` 见 [day-versions 设计](../../../.scratch/planloom-clarify/issues/32-day-versions-design.md)；本表于 2026-11-18 [跨页一致性收口](../../../.scratch/planloom-clarify/issues/19-full-replica.md) 补全。设置布局见[设置设计](features/settings.figcraft)和[设置规格](../../../.scratch/settings-redesign/spec.md)。作息布局见[作息设计](features/schedule.figcraft)和[作息页规格](../../../.scratch/schedule-template-only/spec.md)。
+各页主栏的决定来源：`task-detail` 见 [task-detail 设计](../../../.scratch/planloom-clarify/issues/33-task-detail-design.md)，`task-list`、`goal-list` 见各自设计 ticket，`day-versions` 见 [day-versions 设计](../../../.scratch/planloom-clarify/issues/32-day-versions-design.md)；本表于 2026-11-18 [跨页一致性收口](../../../.scratch/planloom-clarify/issues/19-full-replica.md) 补全。设置与作息的代码入口和交互规格见[前端索引](README.md)。
 
 **术语**：可用高度 = 视口高度 − 32（上下各留 16px）。侧栏高度不超过可用高度为**短侧栏**，超过为**长侧栏**；同一侧栏可能因内容变化（如切换选中计划项）在两者之间切换，按当前高度判断。
 

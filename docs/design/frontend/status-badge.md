@@ -1,6 +1,6 @@
 # 状态徽标规范
 
-适用于全部 Web 页面中表示对象状态的徽标。画板以 `docs/design/frontend/planloom.fig` 为准，组件为 Components 页的 `Badge`。决定来源：[task-list 设计](../../../.scratch/planloom-clarify/issues/34-task-list-design.md) Comments（2026-11-17 用户决定 3）。
+适用于全部 Web 页面中表示对象状态的徽标。决定见 [task-list 设计](../../../.scratch/planloom-clarify/issues/34-task-list-design.md) Comments（2026-11-17 用户决定 3）。
 
 ## 规则
 

@@ -1,13 +1,5 @@
 {
   "mcpServers": {
-    "figcraft": {
-      "command": "/Users/silas/.local/bin/figcraft-cli",
-      "args": [
-        "mcp",
-        "--attach",
-        "7979"
-      ]
-    },
     "reui": {
       "type": "http",
       "url": "https://mcp.reui.io/api/mcp"

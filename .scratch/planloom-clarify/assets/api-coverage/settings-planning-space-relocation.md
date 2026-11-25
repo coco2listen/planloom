@@ -1,6 +1,6 @@
 # 设置改版：规划空间更换位置对账
 
-依据[已确认规格](../../../settings-redesign/spec.md)「数据」、[第 6 轮评审](../../../settings-redesign/issues/02-user-review-and-confirm-design.md)、[ADR 0015](../../../../docs/adr/0015-planning-space-auto-provisioning.md)和[接口设计](../../../../docs/contracts/openapi.yaml)。已在 FigCraft 检查[设置设计](../../../../docs/design/frontend/features/settings.figcraft)的 D1、D3–D6、R1–R2、R4–R8。
+依据[已确认规格](../../../settings-redesign/spec.md)「数据」、[第 6 轮评审](../../../settings-redesign/issues/02-user-review-and-confirm-design.md)、[ADR 0015](../../../../docs/adr/0015-planning-space-auto-provisioning.md)和[接口设计](../../../../docs/contracts/openapi.yaml)。已在 FigCraft 检查[设置设计](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft)的 D1、D3–D6、R1–R2、R4–R8。
 
 | 画板 | Operation | 接口覆盖 |
 | --- | --- | --- |

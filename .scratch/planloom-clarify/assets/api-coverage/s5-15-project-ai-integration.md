@@ -1,6 +1,6 @@
 # S5 15 项目级 AI 集成安装
 
-[ADR 0009 的项目级安装修订](../../../../docs/adr/0009-skill-and-mcp-distribution.md#2026-11-21-修订--改为项目级安装)是本次接口的设计依据。设置页的布局与交互依据 [settings.figcraft](../../../../docs/design/frontend/features/settings.figcraft) 的 AI 集成画板 A1–A10。
+[ADR 0009 的项目级安装修订](../../../../docs/adr/0009-skill-and-mcp-distribution.md#2026-11-21-修订--改为项目级安装)是本次接口的设计依据。设置页的布局与交互依据 [settings.figcraft](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft) 的 AI 集成画板 A1–A10。
 
 | 交互 | Operation | 覆盖 |
 | --- | --- | --- |

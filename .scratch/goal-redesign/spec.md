@@ -78,7 +78,7 @@
 
 ## Further Notes
 
-- 视觉和交互依据为复审后的 [goals.figcraft](../../docs/design/frontend/features/goals.figcraft) 及其「07 行为与画板索引」。共享组件与设计参考见[前端设计索引](../../docs/design/frontend/README.md#goals)。
+- 视觉和交互依据为复审后的 [goals.figcraft](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/goals.figcraft) 及其「07 行为与画板索引」。共享组件与设计参考见[前端设计索引](../../docs/design/frontend/README.md#goals)。
 - 代表画板为 L1/L3/L16 列表、D1/D2/D3/D25 详情、E1/E9 编辑与佐证、S29/S30 取消与归档、X9/X14 删除。
 - 实施票按 to-tickets 的依赖与粒度确认流程逐票发布。
 

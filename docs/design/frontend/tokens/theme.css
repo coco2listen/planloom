@@ -72,7 +72,7 @@
   --color-label-free-accent: #A79B8E;
   --color-page-day-background: #FAF9F6;
   --color-page-day-border: #E5E8E7;
-  /* welcome.figcraft · Welcome palette 与 A3 组件 */
+  /* 首次引导的配色与组件令牌 */
   --color-welcome-canvas: #FAF7F2;
   --color-welcome-text: #22302F;
   --color-welcome-muted: #5B6866;
@@ -137,7 +137,7 @@
   --spacing-micro: 2px;
 }
 
-/* components.figcraft · 颜色、尺寸、文字和阴影，与旧画板令牌并存。 */
+/* 公共组件的颜色、尺寸、文字和阴影令牌。 */
 @theme static {
   --color-ui-canvas: #FAF7F2;
   --color-ui-surface: #FFFFFF;

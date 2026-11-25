@@ -13,7 +13,7 @@
 
 ## 设置重设计 #06
 
-依据 [设置重设计规格](../../../settings-redesign/spec.md)、[本地服务工单](../../../settings-redesign/issues/06-local-service-segmented-startup.md)和 [设置画板](../../../../docs/design/frontend/features/settings.figcraft) L1–L8、R3。现有 `getRuntimeStatus` 与 `updateLaunchMode` 已提供所需字段，沿用现有契约和服务端实现。
+依据 [设置重设计规格](../../../settings-redesign/spec.md)、[本地服务工单](../../../settings-redesign/issues/06-local-service-segmented-startup.md)和 [设置画板](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft) L1–L8、R3。现有 `getRuntimeStatus` 与 `updateLaunchMode` 已提供所需字段，沿用现有契约和服务端实现。
 
 | 画板 | 对应实现与验证 |
 | --- | --- |

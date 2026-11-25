@@ -1,6 +1,8 @@
 # 作息页界面合并：设计稿
 
-Status: ready-for-agent
+Status: resolved
+
+> 此处记录已结案的作息合并设计。[七张设计工单](issues/)已完成，后续产品范围以 [ADR 0017](../../docs/adr/0017-schedule-page-template-only.md) 为准。下文的设计工具与验收步骤是当时的记录。
 
 ## Problem Statement
 

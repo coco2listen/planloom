@@ -1,6 +1,6 @@
 # goal-detail 效果图提示词
 
-> **历史存档（2026-11-22）**：本提示词用于生成 goal-detail 效果图，随后由 OpenPencil `0.16.0` 复现进 `planloom.fig`。设计工具已迁移到 FigCraft `0.18.1`，文中关于 OpenPencil 的复现说明仅作历史记录；主图提示词仍可用于出图参考。
+> **历史存档（2026-11-22）**。本提示词用于生成 goal-detail 效果图，随后由 OpenPencil `0.16.0` 复现进 `planloom.fig`。主图提示词仍可用于出图参考。
 
 - 画板：`goal-detail`；路由 `/goals/:id`；核心页面，代表「目标层级、阶段、里程碑、进度、变更历史」布局。
 - 输出：`docs/design/frontend/reference/goal-detail-vN.png`（N 从 1 递增，每次重新出图加 1）。

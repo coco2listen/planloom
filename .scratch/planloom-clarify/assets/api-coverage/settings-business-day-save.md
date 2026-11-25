@@ -1,6 +1,6 @@
 # 设置改版：业务日期保存接口对账
 
-依据[设置改版规格](../../../settings-redesign/spec.md)「业务日期接口」「各区块的交互 · 业务日期」、[工单 05](../../../settings-redesign/issues/05-business-day-save-validation.md)、[日界 ADR](../../../../docs/adr/0001-business-day-boundary.md)、[作息 ADR](../../../../docs/adr/0016-schedule-base-template.md)和[数据库设计 §4.1–4.2](../../../../docs/design/database/schema.md)。对应[设置设计](../../../../docs/design/frontend/features/settings.figcraft)的业务日期区块和 B1、B2、B5–B8、B11、B12。
+依据[设置改版规格](../../../settings-redesign/spec.md)「业务日期接口」「各区块的交互 · 业务日期」、[工单 05](../../../settings-redesign/issues/05-business-day-save-validation.md)、[日界 ADR](../../../../docs/adr/0001-business-day-boundary.md)、[作息 ADR](../../../../docs/adr/0016-schedule-base-template.md)和[数据库设计 §4.1–4.2](../../../../docs/design/database/schema.md)。对应[设置设计](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft)的业务日期区块和 B1、B2、B5–B8、B11、B12。
 
 | 画板与交互 | Operation | 接口行为 |
 | --- | --- | --- |

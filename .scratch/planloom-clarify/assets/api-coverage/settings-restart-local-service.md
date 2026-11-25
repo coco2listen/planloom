@@ -1,6 +1,6 @@
 # 设置改版：重启本地服务接口对账
 
-依据 [设置改版 spec](../../../settings-redesign/spec.md)「立即重启」、[第 6 轮确认](../../../settings-redesign/issues/02-user-review-and-confirm-design.md)、[launchd ADR](../../../../docs/adr/0008-local-service-launchd-and-request-protection.md)与[规划空间启动 ADR](../../../../docs/adr/0015-planning-space-auto-provisioning.md)。在 FigCraft 中检查了 [设置设计](../../../../docs/design/frontend/features/settings.figcraft) R4、R5、R6、R7、R8、D6 和 L7。
+依据 [设置改版 spec](../../../settings-redesign/spec.md)「立即重启」、[第 6 轮确认](../../../settings-redesign/issues/02-user-review-and-confirm-design.md)、[launchd ADR](../../../../docs/adr/0008-local-service-launchd-and-request-protection.md)与[规划空间启动 ADR](../../../../docs/adr/0015-planning-space-auto-provisioning.md)。在 FigCraft 中检查了 [设置设计](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft) R4、R5、R6、R7、R8、D6 和 L7。
 
 | 画板 | Operation | 接口行为 |
 | --- | --- | --- |

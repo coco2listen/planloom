@@ -4,14 +4,14 @@
 
 - **后端**：JUnit（Boot BOM），`@TempDir` 下真实 SQLite 文件库加同一套 Flyway 迁移，不需要 Docker；使用真实 Spring 容器中的 MockMvc 发起请求，以 Expect Test 比对可观察的 HTTP 状态码、响应头和响应体。
 - **前端单元与组件**：Vitest + Testing Library + MSW（优先 `3.0.6`），测试文件放在被测源码旁（`*.test.ts(x)`，收集范围限定为 `src/**/*.test.{ts,tsx}`）。
-- **浏览器**：`@playwright/test` 精确锁版本，仅 Chromium，放在 `web/tests/`；只读加载 OpenPencil 导出的 PNG，用 `pixelmatch` 比对页面截图，容差经实测标定；同一测试将 `scrollWidth - clientWidth` 记录为预期值为 `0` 的快照；E2E 启动打包后的 jar，规划空间用临时目录。
+- **浏览器**：`@playwright/test` 精确锁版本，仅 Chromium，放在 `web/tests/`。视觉回归用 `pixelmatch` 对照仓库中的 PNG 基线，容差经实测标定。同一测试将 `scrollWidth - clientWidth` 记录为预期值为 `0` 的快照。E2E 启动打包后的 JAR，规划空间用临时目录。
 - **MCP**：Vitest + MCP Inspector `--cli` 冒烟；Skill 与 MCP 的真实评估见 [ADR 0009](0009-skill-and-mcp-distribution.md)。
 
 ## Consequences
 
 - 不写 Fake Model TDD，不用虚假数据库、虚假 Repository 替代真实验证。
 - 不做 Safari、WebKit 测试，也不宣称兼容；浏览器基线只有 macOS Chrome 与 Playwright Chromium。
-- 像素比对要求设计 PNG 与 Web 截图使用同一字体族（PingFang SC）与已验证字重，见 [ADR 0003](0003-ui-component-layer-and-token-chain.md)。
+- 像素比对要求基线 PNG 与 Web 截图使用同一字体族（PingFang SC）与已验证字重，见 [ADR 0003](0003-ui-component-layer-and-token-chain.md)。
 - 所有测试使用独立的 `PLANLOOM_HOME`、规划空间、SQLite、端口与令牌，启动前验证配置路径与服务身份，防止误连真实实例。
 - 测试 seam 在 `/to-spec` 确认，持久层的必测项（并发写、`SQLITE_BUSY` 驱逐、读池只读）见 [ADR 0005](0005-backend-runtime-and-persistence.md)。
 

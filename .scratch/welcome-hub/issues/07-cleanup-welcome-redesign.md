@@ -16,7 +16,7 @@
 ## Comments
 
 - 在独立工作树从集成提交 `ba674379` 核对。工单 01、04、05、06 均已解决。
-- 正式设计文件与 FigCraft MCP 打开的文件逐字节一致。重新打开后核对了「21 A3 · 定稿」「10 Components (local)」「30 Behavior notes」三页和 16 个变量，A3 画板 462 渲染为 1440 × 900，目视确认画板和 logo。见[正式设计](../../../docs/design/frontend/features/welcome.figcraft)、[设计索引](../../../docs/design/frontend/README.md#welcome)。
+- 正式设计文件与 FigCraft MCP 打开的文件逐字节一致。重新打开后核对了「21 A3 · 定稿」「10 Components (local)」「30 Behavior notes」三页和 16 个变量，A3 画板 462 渲染为 1440 × 900，目视确认画板和 logo。见[正式设计](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/welcome.figcraft)、[设计索引](../../../docs/design/frontend/README.md#welcome)。
 - 逐一比对 `logo-source.png`、4 张 `logo-mark-*.png` 与 2 张 `favicon-*.png`，7 张文件与设计稿原件逐字节一致。已核对 `Brand` 的图标地址及 HTML 的 favicon 地址。见[前端静态资源](../../../web/public/)。
 - 删除前已把 spec、设计与 logo 工单、API 覆盖记录中的定位切换到正式设计或静态资源。全仓搜索仅命中本工单的清理范围记录。
 

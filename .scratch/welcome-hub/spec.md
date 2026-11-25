@@ -21,7 +21,7 @@ Status: resolved
 - 点「开始规划」后进入目标列表，引导页不再出现。
 - 回看模式整体删除。
 
-决策依据包括正式设计的「21 A3 · 定稿」「10 Components (local)」「30 Behavior notes」三页，以及本轮讨论的 Q14–Q19 和后续确认。归档前的原稿可在提交 `a35bf7c4` 中查阅。见[首次引导设计归档](../../docs/design/frontend/features/welcome.figcraft)。
+决策依据包括正式设计的「21 A3 · 定稿」「10 Components (local)」「30 Behavior notes」三页，以及本轮讨论的 Q14–Q19 和后续确认。归档前的原稿可在提交 `a35bf7c4` 中查阅。见[首次引导设计归档](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/welcome.figcraft)。
 
 ## User Stories
 

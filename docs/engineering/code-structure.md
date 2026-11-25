@@ -185,7 +185,7 @@ web/
 6. **接口代码**：对照评审后的契约手写请求函数、TanStack Query hooks 与 Zod 校验，放在 feature 的 `api/`，相应模块类型放在 `types/`。改动接口代码时保留查询键、缓存失效、写入后回读与提交前校验行为。
 7. **HTTP 层**：各 feature 复用 `lib/http.ts` 的请求函数，由它统一设置 CSRF 请求头、将 `Problem` 转换为 `ProblemError`，并返回完整的 `Result` 包装。业务代码经类型访问 `data`。
 8. **全局目录**：`hooks/`、`types/`、`utils/` 只放真正跨模块复用的内容。`store/` 不预先创建：服务端状态用 TanStack Query，页面状态用路由 search params；需要全局客户端状态库时须先另行决定，不擅自引入。
-9. **样式**：`styles/` 引入 Tailwind 与设计文件导出的 `docs/design/frontend/tokens/theme.css`，设计值只以设计文件中的变量为来源，不手写第二套主题值（[ADR 0003](../adr/0003-ui-component-layer-and-token-chain.md)）。
+9. **样式**：`styles/` 引入 Tailwind 和仓库维护的 `docs/design/frontend/tokens/theme.css`。主题值统一在该文件维护，组件通过语义令牌引用（[ADR 0003](../adr/0003-ui-component-layer-and-token-chain.md)）。
 10. **命名**：页面、组件与文件名遵循 [GLOSSARY.md](../../GLOSSARY.md) 中已确认的业务术语，不引入新的产品概念。
 11. **环境文件**：Web 由 Spring Boot 同源托管，开发期经 Vite proxy 访问后端；`.env*` 按实际需要维护，不存放 MCP 令牌、密码等凭据。
 12. **测试**：

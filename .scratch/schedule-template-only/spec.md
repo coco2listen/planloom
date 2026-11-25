@@ -83,7 +83,7 @@ Status: resolved
 
 ## 修订：单页网格改版
 
-交互以 [作息设计](../../docs/design/frontend/features/schedule.figcraft)「07 行为说明」和各页画板为准，其次为[票 08](issues/08-visual-redesign.md)与[公共组件库](../../docs/design/frontend/components.figcraft)。ADR 0017 与契约 1.3.0 的业务范围继续适用。
+交互以 [作息设计](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/schedule.figcraft)「07 行为说明」和各页画板为准，其次为[票 08](issues/08-visual-redesign.md)与[公共组件库](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/components.figcraft)。ADR 0017 与契约 1.3.0 的业务范围继续适用。
 
 ### 单页
 

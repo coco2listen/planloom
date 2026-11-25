@@ -1,6 +1,6 @@
 # 设置改版 03 · HTML 只读快照移除对账
 
-依据 [工单 03](../../../settings-redesign/issues/03-remove-html-snapshot.md)、[已确认的设置设计](../../../../docs/design/frontend/features/settings.figcraft) 和 [数据库结构](../../../../docs/design/database/schema.md)。在 FigCraft 核对了 D1「数据 · 本地路径展开」和行为说明第 8 条。
+依据 [工单 03](../../../settings-redesign/issues/03-remove-html-snapshot.md)、[已确认的设置设计](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft) 和 [数据库结构](../../../../docs/design/database/schema.md)。在 FigCraft 核对了 D1「数据 · 本地路径展开」和行为说明第 8 条。
 
 | 页面或场景 | 契约变更 | 覆盖 |
 |---|---|---|

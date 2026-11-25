@@ -123,9 +123,9 @@
 
 2026-11-23，用户明确回复「确认最终稿」。第 6 轮评审后的文件作为实现依据，设置页与首次引导画板已在 FigCraft 检查。
 
-- [`settings.figcraft`](../../../docs/design/frontend/features/settings.figcraft)。包含 4 张整页及标题画板、31 张区块状态、R1–R8、行为说明和旧稿对照。 SHA-256 `515f0ed45fa56f03552cd094e9dfa0ba01db6c1a8420842b1057713451a44b63`。
-- [`welcome.figcraft`](../../../docs/design/frontend/features/welcome.figcraft)。包含 A3 定稿与行为说明，任务顺序为「设置 → 作息」。 SHA-256 `b5648b4a3145a9a0dbb95d1065980007b80738a116091267b554d25f09e3408a`。
-- [`components.figcraft`](../../../docs/design/frontend/components.figcraft)。包含已确认的公共反馈组件及其变体，设置文件中的本地副本已同步。 SHA-256 `fddf9174a56eda7570fe82ddbfedd90766b72bb1d64ae838f6592342c743c1f3`。
+- [`settings.figcraft`](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/settings.figcraft)。包含 4 张整页及标题画板、31 张区块状态、R1–R8、行为说明和旧稿对照。 SHA-256 `515f0ed45fa56f03552cd094e9dfa0ba01db6c1a8420842b1057713451a44b63`。
+- [`welcome.figcraft`](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/features/welcome.figcraft)。包含 A3 定稿与行为说明，任务顺序为「设置 → 作息」。 SHA-256 `b5648b4a3145a9a0dbb95d1065980007b80738a116091267b554d25f09e3408a`。
+- [`components.figcraft`](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/components.figcraft)。包含已确认的公共反馈组件及其变体，设置文件中的本地副本已同步。 SHA-256 `fddf9174a56eda7570fe82ddbfedd90766b72bb1d64ae838f6592342c743c1f3`。
 
 **实现阶段待验证**
 

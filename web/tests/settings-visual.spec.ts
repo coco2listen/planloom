@@ -30,7 +30,7 @@ function locationForm(page: Page) {
 test.describe('当前设置默认画板', () => {
   test.use({ initialClock: '2026-11-23T04:00:00Z' });
 
-  test('在两个视口与 FigCraft P1 比较默认布局和零横向溢出', async ({ page, service }, info) => {
+  test('在两个视口对照 PNG 基线检查默认布局和零横向溢出', async ({ page, service }, info) => {
     const codex = await stageCodex(service);
     await codex.trust();
     await writeFile(join(service.home, 'integration-programs.json'),

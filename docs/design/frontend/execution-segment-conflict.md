@@ -1,6 +1,6 @@
 # 执行时段冲突反馈规范
 
-适用于全部写入执行时段的 Web 操作，规定时段重叠被拒绝时的表达方式。画板以 `docs/design/frontend/planloom.fig` 为准，本文规定各入口共用的文案结构、操作与验收条件。决定来源：[day-review 状态变体](../../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md) Comments（2026-11-16 用户决定 1）。
+本文规定所有写入执行时段的 Web 入口在时段重叠被拒绝时共用的文案结构、操作与验收条件。决定见 [day-review 状态变体](../../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md) Comments（2026-11-16 用户决定 1）。
 
 ## 规则依据
 

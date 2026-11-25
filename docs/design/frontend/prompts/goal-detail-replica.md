@@ -1,6 +1,6 @@
 # Planloom「目标详情」OpenPencil 像素级复现与完整交互设计提示词（最终定稿）
 
-> **历史存档（2026-11-22）**：本提示词用于 OpenPencil `0.16.0` 的像素级复现，成果已归档为 `planloom.fig` 的 `goal-detail` 页。设计工具已迁移到 FigCraft `0.18.1`；文中的 OpenPencil 操作说明、CLI 命令、Behaviour/Preview 能力与锁定版本假设均已失效，只在追溯设计来源时参考，不要再执行。
+> **历史存档（2026-11-22）**。本提示词用于 OpenPencil `0.16.0` 的像素级复现，成果归档为 `planloom.fig` 的 `goal-detail` 页。文中的操作说明和命令仅供追溯设计来源。
 
 > **使用方式**：将本 Markdown 文件的全部内容作为工作指令提供给具备 OpenPencil 操作能力的 AI，并**同时附上**此前已确认的「Planloom / Java 后端目标详情」参考效果图（建议文件名：`planloom_java_后端_目标看板.png`）。请 AI 在 OpenPencil 中实际创建、保存、导出并反复比对设计，而不是仅提供文字方案。
 >
