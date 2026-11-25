@@ -17,5 +17,5 @@ import java.util.Set;
 public record TaskListQueryDTO(
     String q, Set<Long> goalIds, boolean includeIndependent, Set<Long> activityTagIds, Set<Priority> priorities,
     Deadline deadline, LocalDate deadlineFrom, LocalDate deadlineTo, Set<TaskStatus> statuses, StartedFilter started,
-    boolean includeArchived, Boolean schedulable, TaskSort sort) {
+    boolean includeArchived, Boolean schedulable, TaskSort sort, boolean includeUnmetPredecessors) {
 }

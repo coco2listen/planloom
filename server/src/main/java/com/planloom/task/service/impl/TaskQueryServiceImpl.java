@@ -328,10 +328,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         List<Task> records = tasks.selectList(Wrappers.<Task>query()
             .apply("id IN (SELECT value FROM json_each({0}))", taskIds.toString()));
         AttributionFacts facts = attributionFacts(taskIds);
-        Map<Long, List<PredecessorVO>> predecessors = tasks.planPredecessors(taskIds.toString()).stream()
-            .collect(Collectors.groupingBy(PlanPredecessorRow::taskId, Collectors.mapping(
-                row -> predecessor(new DependencyRow(row.id(), row.name(), row.status(), true, null, null)),
-                Collectors.toList())));
+        Map<Long, List<PredecessorVO>> predecessors = directPredecessors(taskIds);
         Map<Long, Long> changes = tasks.planStatusChanges(taskIds.toString()).stream()
             .collect(Collectors.toMap(StatusChangeRow::taskId, StatusChangeRow::occurredAt));
         return records.stream().collect(Collectors.toMap(Task::id, task -> {
@@ -451,6 +448,16 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             row.status() == TaskStatus.CANCELLED, unmetReason);
     }
 
+    private Map<Long, List<PredecessorVO>> directPredecessors(Set<Long> taskIds) {
+        if (taskIds.isEmpty()) {
+            return Map.of();
+        }
+        return tasks.planPredecessors(taskIds.toString()).stream()
+            .collect(Collectors.groupingBy(PlanPredecessorRow::taskId, Collectors.mapping(
+                row -> predecessor(new DependencyRow(row.id(), row.name(), row.status(), true, null, null)),
+                Collectors.toList())));
+    }
+
     private static TaskAttributionVO detailAttribution(TaskGoalLink link, References refs) {
         TaskListAttributionVO path = attribution(link, refs);
         return new TaskAttributionVO(path.goal(), refs.goals().get(link.goalId()).status(),
@@ -492,31 +499,52 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 TaskQueryServiceImpl::mergeActual));
         Set<Long> started = startedTasks(actual.keySet(), records);
         Set<Long> pending = new HashSet<>(tasks.pendingTaskIds());
-        Map<Long, ActivityTagRefVO> tags = schedule.tagReferences(candidates.stream().map(Task::activityTagId)
-            .filter(Objects::nonNull).collect(Collectors.toSet()));
-
-        List<TaskListItemVO> rows = new ArrayList<>();
+        List<MatchedTask> matched = new ArrayList<>();
         for (Task task : candidates) {
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             boolean hasStarted = started.contains(task.id());
             List<NotSchedulableReason> reasons = reasons(task, path, attributions, refs);
             boolean schedulable = task.status() == TaskStatus.TODO && reasons.isEmpty();
-            if (!matchesRelations(attributions, hasStarted, schedulable, filters)) {
-                continue;
+            if (matchesRelations(attributions, hasStarted, schedulable, filters)) {
+                matched.add(new MatchedTask(task, attributions, hasStarted, reasons));
             }
+        }
+
+        Map<Long, ActivityTagRefVO> tags =
+            schedule.tagReferences(matched.stream().map(row -> row.task().activityTagId())
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<Long, List<PredecessorVO>> predecessors = filters.includeUnmetPredecessors()
+            ? directPredecessors(matched.stream().map(row -> row.task().id()).collect(Collectors.toSet())) : Map.of();
+        List<TaskListItemVO> rows = new ArrayList<>(matched.size());
+        for (MatchedTask row : matched) {
+            Task task = row.task();
             Actual fact = actual.get(task.id());
+            List<PreviewRefVO> unmet = filters.includeUnmetPredecessors()
+                ? predecessors.getOrDefault(task.id(), List.of()).stream()
+                    .filter(previous -> !previous.satisfied()).map(PredecessorVO::task).toList()
+                : null;
             rows.add(new TaskListItemVO(Long.toString(task.id()), task.name(),
                 task.parentId() == null ? null : taskRef(records.get(task.parentId())),
-                task.status(), task.archivedAt() != null, hasStarted,
-                attributions.stream().map(link -> attribution(link, refs)).toList(),
+                task.status(), task.archivedAt() != null, row.started(),
+                row.attributions().stream().map(link -> attribution(link, refs)).toList(),
                 task.activityTagId() == null ? null : tags.get(task.activityTagId()), task.priority(),
-                task.dueDate(), dueHint(task, today), seconds(fact), task.estimatedMinutes(), reasons,
+                task.dueDate(), dueHint(task, today), seconds(fact), task.estimatedMinutes(), row.reasons(),
                 pending.contains(task.id()), fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
-                Instant.ofEpochMilli(task.updatedAt())));
+                Instant.ofEpochMilli(task.updatedAt()), unmet));
         }
         rows.sort(order(filters.sort()).thenComparingLong(row -> Long.parseLong(row.taskId())));
         return new TaskListVO(rows, rows.size());
+    }
+
+    /**
+     * 通过列表筛选的任务及其当前读取事实。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    private record MatchedTask(Task task, List<TaskGoalLink> attributions, boolean started,
+        List<NotSchedulableReason> reasons) {
     }
 
     private AttributionFacts attributionFacts(Set<Long> taskIds) {
