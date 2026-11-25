@@ -9,6 +9,7 @@ import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
 import com.planloom.task.model.vo.TaskDetailVO.SuccessorVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskAttributionVO;
 import com.planloom.task.model.vo.TaskListVO;
+import com.planloom.task.model.vo.TaskUnmetPredecessorVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.model.entity.Goal;
@@ -72,6 +73,23 @@ public interface TaskQueryService {
      * @return 按标识索引的现存任务事实
      */
     public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);
+
+    /**
+     * 批量读取目标当前归属的待办任务和未满足的直接前置。
+     *
+     * @param goalIds 目标标识
+     * @return 各目标按任务去重的待办任务
+     */
+    public Map<Long, List<GoalDependencyTask>> goalDependencyTasks(Set<Long> goalIds);
+
+    /**
+     * 归属目标的一项待办及其未满足的前置。
+     *
+     * @author silas
+     * @since 2026-11-25
+     */
+    record GoalDependencyTask(PreviewRefVO task, List<TaskUnmetPredecessorVO> unmetPredecessors) {
+    }
 
     /**
      * 批量读取到期复习轮次所需的原任务属性与复习可排程状态。

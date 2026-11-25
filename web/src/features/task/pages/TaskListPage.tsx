@@ -13,7 +13,7 @@ import { useListActivityTags } from '../../schedule/api/schedule';
 import { duration, tagColor } from '../../schedule/components/schedulePresentation';
 import { useListTasks } from '../api/tasks';
 import { CreateIndependentTaskDialog } from '../components/CreateIndependentTaskDialog';
-import { describeTaskPredecessors, TaskDependencyLock, TaskDependencyLockIcon } from '../components/TaskDependencyLock';
+import { taskDependencyMessage, TaskDependencyLock, TaskDependencyLockIcon } from '../components/TaskDependencyLock';
 import {
   notSchedulableReasons, startedOptions, taskDeadlines, taskSorts, taskStatuses,
   type Started, type TaskListItem, type TaskSearch, type TaskSort,
@@ -208,15 +208,15 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
   const path = first ? [first.goal.name, first.phase?.name, first.milestone?.name].filter(Boolean).join(' · ') : '独立任务';
   const reasons = item.notSchedulableReasons.filter(reason => reason !== 'DEPENDENCY_UNMET')
     .map(reason => notSchedulableReasons[reason]).join('、');
-  const predecessorNames = describeTaskPredecessors(item.unmetPredecessors ?? []);
+  const dependencyMessage = taskDependencyMessage(item.unmetPredecessors ?? []);
   const date = item.dueDate?.split('-').map(Number);
-  return <TaskDependencyLock predecessorNames={predecessorNames}><Link className="task-row task-row-link" id={'task-' + item.taskId} to="/tasks/$taskId"
+  return <TaskDependencyLock message={dependencyMessage}><Link className="task-row task-row-link" id={'task-' + item.taskId} to="/tasks/$taskId"
     params={{ taskId: item.taskId }} onClick={onOpen} data-selected={selected || undefined}
     data-highlighted={highlighted || undefined} aria-description={reasons || undefined}>
     <div>
       <div className="task-row-name">
         <strong>{item.name}</strong>
-        {predecessorNames && <TaskDependencyLockIcon />}
+        {dependencyMessage && <TaskDependencyLockIcon />}
         {!!reasons && <span className="task-badge task-warning task-schedulability">不可排程
           <span className="panel task-schedulability-tip" aria-hidden="true">{reasons}</span>
         </span>}

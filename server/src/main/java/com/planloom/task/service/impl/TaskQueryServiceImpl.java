@@ -344,6 +344,39 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     @Override
+    public Map<Long, List<GoalDependencyTask>> goalDependencyTasks(Set<Long> goalIds) {
+        if (goalIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Set<Long>> goalsByRoot = links.selectList(Wrappers.<TaskGoalLink>query()
+            .apply("goal_id IN (SELECT value FROM json_each({0}))", goalIds.toString())).stream()
+            .collect(Collectors.groupingBy(TaskGoalLink::taskId,
+                Collectors.mapping(TaskGoalLink::goalId, Collectors.toSet())));
+        if (goalsByRoot.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> rootsByTask = tasks.hierarchy().stream()
+            .filter(row -> goalsByRoot.containsKey(row.rootId()))
+            .collect(Collectors.toMap(HierarchyRow::taskId, HierarchyRow::rootId));
+        if (rootsByTask.isEmpty()) {
+            return Map.of();
+        }
+        List<Task> todo = tasks.selectList(Wrappers.<Task>query().eq("status", TaskStatus.TODO.name())
+            .apply("id IN (SELECT value FROM json_each({0}))", rootsByTask.keySet().toString()).orderByAsc("id"));
+        Map<Long, List<PredecessorVO>> predecessors =
+            directPredecessors(todo.stream().map(Task::id).collect(Collectors.toSet()));
+        Map<Long, List<GoalDependencyTask>> grouped = new HashMap<>();
+        for (Task task : todo) {
+            GoalDependencyTask fact = new GoalDependencyTask(taskRef(task),
+                unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())));
+            for (long goalId : goalsByRoot.get(rootsByTask.get(task.id()))) {
+                grouped.computeIfAbsent(goalId, ignored -> new ArrayList<>()).add(fact);
+            }
+        }
+        return grouped;
+    }
+
+    @Override
     public Map<Long, ReviewTaskFacts> reviewFacts(Set<Long> taskIds) {
         if (taskIds.isEmpty()) {
             return Map.of();
@@ -460,6 +493,13 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 Collectors.toList())));
     }
 
+    private static List<TaskUnmetPredecessorVO> unmetPredecessors(List<PredecessorVO> predecessors) {
+        return predecessors.stream().filter(previous -> !previous.satisfied())
+            .map(previous -> new TaskUnmetPredecessorVO(RefTargetType.TASK, previous.task().id(),
+                previous.task().name(), previous.task().deleted(), previous.status()))
+            .toList();
+    }
+
     private static TaskAttributionVO detailAttribution(TaskGoalLink link, References refs) {
         TaskListAttributionVO path = attribution(link, refs);
         return new TaskAttributionVO(path.goal(), refs.goals().get(link.goalId()).status(),
@@ -524,12 +564,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             Task task = row.task();
             Actual fact = actual.get(task.id());
             List<TaskUnmetPredecessorVO> unmet = filters.includeUnmetPredecessors()
-                ? predecessors.getOrDefault(task.id(), List.of()).stream()
-                    .filter(previous -> !previous.satisfied())
-                    .map(previous -> new TaskUnmetPredecessorVO(RefTargetType.TASK, previous.task().id(),
-                        previous.task().name(), previous.task().deleted(), previous.status()))
-                    .toList()
-                : null;
+                ? unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())) : null;
             rows.add(new TaskListItemVO(Long.toString(task.id()), task.name(),
                 task.parentId() == null ? null : taskRef(records.get(task.parentId())),
                 task.status(), task.archivedAt() != null, row.started(),
