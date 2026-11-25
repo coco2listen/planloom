@@ -1,0 +1,161 @@
+{
+  "rejected": {
+    "manual": [
+      409,
+      "EXECUTION_DEPENDENCY_UNMET",
+      [
+        [
+          "完成简历准备",
+          "TODO"
+        ],
+        [
+          "核对岗位要求",
+          "TODO"
+        ]
+      ]
+    ],
+    "resumeSwitch": [
+      409,
+      "EXECUTION_DEPENDENCY_UNMET",
+      [
+        [
+          "完成简历准备",
+          "TODO"
+        ],
+        [
+          "核对岗位要求",
+          "TODO"
+        ]
+      ]
+    ],
+    "startLinked": [
+      409,
+      "EXECUTION_DEPENDENCY_UNMET",
+      [
+        [
+          "完成简历准备",
+          "TODO"
+        ],
+        [
+          "核对岗位要求",
+          "TODO"
+        ]
+      ]
+    ],
+    "switchLinked": [
+      409,
+      "EXECUTION_DEPENDENCY_UNMET",
+      [
+        [
+          "完成简历准备",
+          "TODO"
+        ],
+        [
+          "核对岗位要求",
+          "TODO"
+        ]
+      ]
+    ],
+    "relink": [
+      409,
+      "EXECUTION_DEPENDENCY_UNMET",
+      [
+        [
+          "完成简历准备",
+          "TODO"
+        ],
+        [
+          "核对岗位要求",
+          "TODO"
+        ]
+      ]
+    ],
+    "bearer": [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ],
+    "running": [
+      true,
+      "RUNNING",
+      0,
+      null
+    ],
+    "plan": [
+      "INCOMPLETE",
+      0,
+      {
+        "endAt": "2026-11-19T02:00:00Z",
+        "startAt": "2026-11-19T01:00:00Z"
+      },
+      1
+    ],
+    "linked": [
+      0,
+      "EXECUTION_DEPENDENCY_UNMET",
+      [
+        [
+          "完成简历准备",
+          "TODO"
+        ],
+        [
+          "核对岗位要求",
+          "TODO"
+        ]
+      ]
+    ],
+    "prior": [
+      true,
+      "ENDED",
+      1200
+    ]
+  },
+  "stillLocked": [
+    409,
+    "EXECUTION_DEPENDENCY_UNMET",
+    [
+      [
+        "核对岗位要求",
+        "TODO"
+      ]
+    ]
+  ],
+  "unlocked": [
+    201,
+    "IN_PROGRESS",
+    "模拟面试",
+    "RUNNING",
+    true
+  ],
+  "sameStatus": [
+    200,
+    "IN_PROGRESS",
+    true
+  ],
+  "frozen": [
+    true,
+    [
+      [
+        1,
+        true,
+        [
+          [
+            "模拟面试",
+            "2026-11-19T01:00:00Z"
+          ]
+        ]
+      ]
+    ],
+    [
+      [
+        true,
+        "ENDED"
+      ]
+    ],
+    [
+      [
+        true,
+        "ENDED"
+      ]
+    ]
+  ]
+}

@@ -157,6 +157,7 @@ import org.springframework.stereotype.Service;
 import com.planloom.task.model.enums.NotSchedulableReason;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import org.springframework.transaction.annotation.Transactional;
 import static com.planloom.common.exception.ProblemCode.ACTIVITY_TAG_UNAVAILABLE;
 import static com.planloom.common.exception.ProblemCode.DATE_NOT_OPEN;
@@ -1265,6 +1266,14 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         PlanItemHintsVO hints =
             new PlanItemHintsVO(elapsedMillis > item.endAt() - item.startAt(), now.toEpochMilli() >= item.startAt());
+        boolean canStartTimer = !reviewPage && day.relation() == DayRelation.TODAY && running.isEmpty();
+        boolean canMarkInProgress =
+            day.relation() != DayRelation.FUTURE && state.status() != ExecutionStatus.IN_PROGRESS;
+        PlanTaskFacts linked = item.kind() == PlanItemKind.TASK ? taskFacts.get(item.taskId()) : null;
+        List<PredecessorVO> executionDependencies = !mcp && linked != null && (canStartTimer || canMarkInProgress)
+            ? linked.unmetPredecessors() : List.of();
+        PlanItemBlockReason startBlock = linked != null && linked.deleted() ? PlanItemBlockReason.TASK_DELETED
+            : executionDependencies.isEmpty() ? null : PlanItemBlockReason.EXECUTION_DEPENDENCY_UNMET;
         ArrayList<PlanItemAction> allowed = new ArrayList<>();
         ArrayList<PlanItemBlockedActionVO> blocked = new ArrayList<>();
         if (!mcp) {
@@ -1286,7 +1295,10 @@ public class DayPlanServiceImpl implements DayPlanService {
                         PlanItemBlockReason.HAS_EXECUTION_FACTS));
                 }
             }
-            executionActions(day, state.status(), running.isPresent(), allowed, blocked);
+            executionActions(day, state.status(), running.isPresent(), startBlock, allowed, blocked);
+            if (canMarkInProgress && startBlock != null) {
+                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.MARK_IN_PROGRESS, null, startBlock));
+            }
             if (canConfirmReview) {
                 allowed.add(PlanItemAction.CONFIRM_REVIEW_PASS);
             }
@@ -1313,7 +1325,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         List<SchedulingConflictVO> itemConflicts =
             conflicts.stream().filter(conflict -> conflict.planItemIds().contains(text(item.planItemId()))).toList();
-        return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state, hints,
+        return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state,
+            executionDependencies, hints,
             item.kind(), text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, range(item),
             task == null ? item.lifeTitle() : task.name(), task, review);
     }
@@ -1369,7 +1382,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,
-        List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
+        PlanItemBlockReason startBlock, List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
         if (day.relation() == DayRelation.FUTURE) {
             for (PlanItemAction action : List.of(
                 PlanItemAction.START_TIMER, PlanItemAction.ADD_SEGMENT, PlanItemAction.CHANGE_STATUS)) {
@@ -1382,7 +1395,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         if (running) {
             allowed.add(PlanItemAction.STOP_TIMER);
         } else if (day.relation() == DayRelation.TODAY) {
-            if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
+            if (startBlock != null) {
+                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null, startBlock));
+            } else if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
                 blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null,
                     PlanItemBlockReason.EXECUTION_NOT_RESUMED));
             } else {
@@ -1886,7 +1901,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static List<SchedulingConflictVO> dependencyConflicts(Item item, PlanTaskFacts facts) {
         List<String> itemIds = List.of(text(item.planItemId()));
         OffsetDateTime start = at(item.startAt());
-        return facts.predecessors().stream().filter(predecessor -> !predecessor.satisfied())
+        return facts.unmetPredecessors().stream()
             .map(predecessor -> new SchedulingConflictVO(start, null, null, itemIds,
                 SchedulingConflictType.DEPENDENCY_UNMET,
                 new DependencyConflictDetailVO(predecessor.task().id(), predecessor.task().name(),

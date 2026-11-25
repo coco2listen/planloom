@@ -5,6 +5,7 @@ import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.schedule.model.vo.CoverageIssueVO;
 import com.planloom.settings.model.enums.LaunchMode;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -35,6 +36,7 @@ public final class Problem {
     private DraftChanged draftChanged;
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
+    private List<PredecessorVO> executionDependencies;
     private QuickFeedbackVO conflictingQuickFeedback;
     private List<FieldError> lockedFields;
     private List<FieldError> routeChangeFields;

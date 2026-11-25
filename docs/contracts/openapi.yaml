@@ -1029,7 +1029,7 @@ paths:
       - execution
       operationId: updatePlanItemExecutionStatus
       summary: 修改计划项执行状态
-      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist.
+      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed.
       security:
       - csrfHeader: []
       parameters:
@@ -1076,12 +1076,14 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - TIMER_RUNNING
         - RUNNING_TIMER_CHANGED
         - EXECUTION_STATUS_INCONSISTENT
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         '500':
@@ -1162,7 +1164,7 @@ paths:
       - execution
       operationId: startPlanItemTimer
       summary: 开始计划项计时
-      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction.
+      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped.
       security:
       - csrfHeader: []
       parameters:
@@ -1211,6 +1213,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - EXECUTION_NOT_RESUMED
@@ -1219,6 +1222,7 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
+        - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         - FIELD_NOT_APPLICABLE
@@ -1232,7 +1236,7 @@ paths:
       - execution
       operationId: startUnplannedActivityTimer
       summary: 开始计划外活动计时
-      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status).
+      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules.
       security:
       - csrfHeader: []
       parameters:
@@ -1281,6 +1285,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - RECORD_VOIDED
@@ -1288,6 +1293,7 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
+        - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         '500':
@@ -1830,7 +1836,7 @@ paths:
       - execution
       operationId: updateUnplannedActivity
       summary: 修改计划外活动（Web）
-      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected.
+      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed.
       security:
       - csrfHeader: []
       parameters:
@@ -1879,6 +1885,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - EXECUTION_DEPENDENCY_UNMET
         - VERSION_CONFLICT
         - RECORD_VOIDED
         - ACTIVITY_HAS_REVIEW_PASS
@@ -11011,6 +11018,7 @@ components:
       - START_TIMER
       - STOP_TIMER
       - CHANGE_STATUS
+      - MARK_IN_PROGRESS
       - COMPLETE_WITH_TASK
       - ADD_SEGMENT
       - EDIT_EXECUTION
@@ -11018,10 +11026,12 @@ components:
       - ADD_QUICK_FEEDBACK
       - CONFIRM_REVIEW_PASS
       - UNDO_REVIEW_PASS
-      description: Review pass actions are executed by repetition operations (ticket 50).
+      description: MARK_IN_PROGRESS is reported only as a blocked transition within CHANGE_STATUS. Review pass actions are executed by repetition operations (ticket 50).
     PlanItemBlockReason:
       type: string
       enum:
+      - EXECUTION_DEPENDENCY_UNMET
+      - TASK_DELETED
       - HAS_EXECUTION_FACTS
       - PLAN_LAYER_FROZEN
       - FUTURE_DATE_NOTE_ONLY
@@ -11046,6 +11056,8 @@ components:
     UnplannedActivityBlockReason:
       type: string
       enum:
+      - EXECUTION_DEPENDENCY_UNMET
+      - TASK_DELETED
       - NOT_LINKED_TO_TASK
       - CARRIES_REVIEW_PASS
       - NOT_VOIDED
@@ -12283,6 +12295,12 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        executionDependencies:
+          type: array
+          minItems: 1
+          description: Current unfinished direct predecessors that prevent a new timer or a manual change to IN_PROGRESS for an ordinary task. Web only. Omitted when neither operation is blocked by a dependency.
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
         planItemId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -12346,6 +12364,12 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        executionDependencies:
+          type: array
+          minItems: 1
+          description: Current unfinished direct predecessors that prevent starting a new timer for a linked ordinary task. Web only. Omitted when a new timer is not blocked by a dependency.
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
         unplannedActivityId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -19551,6 +19575,7 @@ components:
       type: string
       description: Stable business error code. Module contract tickets append codes here; x-status gives the only HTTP status each backend code is used with (ticket 48 Q12); SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced by the MCP process and have no backend status.
       enum:
+      - EXECUTION_DEPENDENCY_UNMET
       - FIXED_OCCUPATION_OVERLAP
       - PLANNING_SPACE_LOCATION_INVALID
       - WELCOME_STEP_INVALID
@@ -19638,6 +19663,7 @@ components:
       - INTEGRATION_INSTALL_IN_PROGRESS
       - INTEGRATION_INSTALLER_UNAVAILABLE
       x-status:
+        EXECUTION_DEPENDENCY_UNMET: 409
         FIXED_OCCUPATION_OVERLAP: 422
         PLANNING_SPACE_LOCATION_INVALID: 422
         SERVICE_UNAVAILABLE: 503
@@ -19738,6 +19764,12 @@ components:
       - status
       - code
       properties:
+        executionDependencies:
+          type: array
+          minItems: 1
+          description: Present for EXECUTION_DEPENDENCY_UNMET. Current unfinished direct predecessors of the ordinary task.
+          items:
+            $ref: '#/components/schemas/PredecessorVO'
         type:
           type: string
           format: uri

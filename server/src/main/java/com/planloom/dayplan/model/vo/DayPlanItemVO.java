@@ -7,6 +7,7 @@ import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.repetition.model.vo.ReviewRoundVO;
+import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -25,6 +26,7 @@ public record DayPlanItemVO(
     @NotNull List<PlanItemAction> allowedActions,
     @NotNull List<@Valid PlanItemBlockedActionVO> blockedActions,
     @NotNull @Valid PlanItemExecutionVO execution,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid PredecessorVO> executionDependencies,
     @NotNull @Valid PlanItemHintsVO hints,
     @NotNull @Valid PlanItemKind kind,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
