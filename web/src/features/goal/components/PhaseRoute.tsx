@@ -58,14 +58,13 @@ export function PhaseRoute({ phases, renderPhase }: { phases: Phase[]; renderPha
           const source = nodeById.get(id)?.getBoundingClientRect();
           if (!source || source.right >= destination.left) return [];
           const x1 = source.right - origin.left;
-          const x2 = destination.left - origin.left - 3;
+          const x2 = destination.left - origin.left;
           const y1 = source.top + source.height / 2 - origin.top;
           const y2 = destination.top + destination.height / 2 - origin.top;
-          const middle = (x1 + x2) / 2;
           const skipsColumn = (ranks.get(phase.phaseId) ?? 0) - (ranks.get(id) ?? 0) > 1;
           const path = skipsColumn
             ? `M ${x1} ${y1} H ${x1 + 14} V 8 H ${x2 - 14} V ${y2} H ${x2}`
-            : `M ${x1} ${y1} C ${middle} ${y1}, ${middle} ${y2}, ${x2} ${y2}`;
+            : `M ${x1} ${y1} L ${x2} ${y2}`;
           return [{ id: id + '-' + phase.phaseId, path }];
         });
       }));
@@ -76,13 +75,13 @@ export function PhaseRoute({ phases, renderPhase }: { phases: Phase[]; renderPha
     return () => resize.disconnect();
   }, [phases, ranks]);
 
-  const tracks = columns.map(column => column.length > 1 ? 'minmax(144px, 1.15fr)' : 'minmax(144px, 1fr)').join(' ');
+  const tracks = columns.map(column => column.length > 1 ? 'minmax(144px, 1.18fr)' : 'minmax(144px, 1fr)').join(' ');
   const style = { '--goal-route-columns': columns.length, '--goal-route-tracks': tracks } as CSSProperties;
 
   return <div className="goal-phase-scroll">
     <div className="goal-phase-route" ref={graph} style={style} data-long-edge={hasLongEdge || undefined}>
       <svg className="goal-phase-edges" width="100%" height="100%" aria-hidden="true">
-        <defs><marker id={markerId} viewBox="0 0 6 8" refX="6" refY="4" markerWidth="6" markerHeight="8" orient="auto">
+        <defs><marker id={markerId} viewBox="0 0 6 8" refX="6" refY="4" markerWidth="4" markerHeight="5" orient="auto">
           <path d="M0 0 L6 4 L0 8 Z" fill="currentColor" />
         </marker></defs>
         {edges.map(edge => <path key={edge.id} d={edge.path} fill="none" stroke="currentColor" markerEnd={`url(#${markerId})`} />)}
