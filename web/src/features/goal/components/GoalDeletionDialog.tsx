@@ -227,7 +227,7 @@ function DeletionImpact({ preview, kind, targetId, object }: {
       {rules.length > 0 && <GoalImpactRow label="将自动停用的规则" count={rules.length}>
         <GoalImpactReferences items={rules} />
       </GoalImpactRow>}
-      {kind === 'goal' && <p className="text-muted-foreground">保留已有的日计划、执行记录和投入。</p>}
+      {kind === 'goal' && <p className="text-muted-foreground">保留已有的日计划、执行记录和投入，仍可按原名称查看。</p>}
     </>}
     {!preview.deletable && <section className="flex flex-col gap-2" aria-label="阻断删除">
       {preview.blockers.map(blocker => {

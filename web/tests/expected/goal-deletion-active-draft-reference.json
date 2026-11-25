@@ -88,6 +88,12 @@
     false,
     true,
     true,
-    []
+    [],
+    200,
+    "SUCCESS",
+    true,
+    [
+      "草稿专属任务"
+    ]
   ]
 }

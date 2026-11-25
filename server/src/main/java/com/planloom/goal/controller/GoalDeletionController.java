@@ -40,7 +40,8 @@ public class GoalDeletionController {
      */
     @Operation(summary = "预览删除目标及其专属任务",
         description = "Web-only preview of the goal and exclusive task trees leaving current work, "
-            + "shared task trees and their remaining goals, route and rule effects, blockers and retained free text.")
+            + "shared task trees and their remaining goals, route and rule effects, blockers and retained free text. "
+            + "Existing plan versions, execution records and historical goal attribution are retained.")
     @PostMapping("/goals/{id}/deletion-preview")
     public Result<GoalDeletionPreviewVO> previewGoalDeletion(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
@@ -58,7 +59,8 @@ public class GoalDeletionController {
     @Operation(summary = "删除目标及其专属任务",
         description = "Web only. Soft-deletes the goal and its exclusive task trees, removes its current task "
             + "attributions and rule scopes, and hides its route from current work. Shared task trees retain their "
-            + "remaining goals. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the "
+            + "remaining goals. Formal plan versions, execution records and historical goal attribution are retained. "
+            + "Rules losing all goals are disabled. Rechecks the preview basis and blockers in the "
             + "same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns "
             + "DELETION_BLOCKED. A replay returns the original 200.")
     @DeleteMapping("/goals/{id}")

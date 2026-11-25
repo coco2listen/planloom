@@ -98,7 +98,7 @@ public class TaskController {
      */
     @McpTool(value = "create_task", mcpOnly = true)
     @Operation(summary = "创建任务",
-        description = "MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs.")
+        description = "MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.")
     @PostMapping("/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createTask(

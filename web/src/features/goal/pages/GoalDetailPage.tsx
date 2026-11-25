@@ -12,6 +12,7 @@ import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
 import { EntityHistory } from '../../audit/components/EntityHistory';
+import { statsQueryKey } from '../../stats/api/stats';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
 import { GoalEditDialog } from '../components/GoalEditDialog';
@@ -56,6 +57,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     });
     await navigate({ to: '/goals', search: returnSearch, replace: true, resetScroll: false,
       state: { deletedGoal: { id: goalId, name } } });
+    void cache.invalidateQueries({ queryKey: statsQueryKey });
     for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
       void cache.invalidateQueries({ queryKey: [key] });
     }

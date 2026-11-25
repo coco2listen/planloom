@@ -234,6 +234,8 @@ test('只阻断仍可审核的草稿引用，区分被移除计划项、续留�
   await service.setClock('2026-11-24T04:00:00Z');
   const expired = await data('GET', laterDraftPath);
   const afterExpiration = await preview();
+  const deleted = await remove(afterExpiration.previewBasis);
+  const retainedDraft = await data('GET', laterDraftPath);
   const blockerDetails = (rows: DeletionBlocker[] = []) => rows.map(row => [row.kind, row.count,
     row.draftTaskReferences?.map(reference => [reference.task.name, reference.businessDate,
       reference.draftId === draft.draftId, reference.planItemId === scheduledItem.planItemId])]);
@@ -242,7 +244,8 @@ test('只阻断仍可审核的草稿引用，区分被移除计划项、续留�
       blockerDetails(refused.body.deletionBlockers)], unchanged,
     afterItemRemoved: [afterItemRemoved.deletable, blockerDetails(afterItemRemoved.blockers)],
     afterPublication: [afterPublication.deletable, blockerDetails(afterPublication.blockers), formal.items.map((row: { title: string }) => row.title)],
-    afterExpiration: [activeLater.deletable, expired.expired, afterExpiration.deletable, blockerDetails(afterExpiration.blockers)],
+    afterExpiration: [activeLater.deletable, expired.expired, afterExpiration.deletable, blockerDetails(afterExpiration.blockers),
+      deleted.status, deleted.body.code, retainedDraft.expired, retainedDraft.items.map((row: { title: string }) => row.title)],
   }, null, 2) + '\n').toMatchSnapshot('goal-deletion-active-draft-reference.json');
 });
 

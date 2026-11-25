@@ -18,7 +18,6 @@ import com.planloom.decision.service.DecisionService;
 import com.planloom.decision.service.DecisionService.DeletedTarget;
 import com.planloom.goal.mapper.GoalDeletionMapper;
 import com.planloom.goal.mapper.GoalDeletionMapper.Acceptance;
-import com.planloom.goal.mapper.GoalDeletionMapper.Investment;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.RouteDeletionMapper;
 import com.planloom.goal.mapper.RouteDeletionMapper.Condition;
@@ -43,7 +42,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -82,7 +80,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         List<Long> phases = goals.phases(id).stream().map(Phase::id).toList();
         List<Long> milestones = goals.milestones(id).stream().map(Milestone::id).toList();
         List<BlockReason> restrictions = new ArrayList<>();
-        if (facts.hasInvestmentOrCorrection(id) || !facts.completions(id).isEmpty()
+        if (!facts.completions(id).isEmpty()
             || !route.proved(phases.toString(), milestones.toString()).isEmpty()
             || !route.accepted(phases.toString(), milestones.toString()).isEmpty()) {
             restrictions.add(BlockReason.HAS_BUSINESS_HISTORY);
@@ -186,20 +184,11 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
 
     private Blockers blockers(Goal goal, List<Long> conditions, List<Long> phases, List<Long> milestones,
         List<Long> pendingIds, List<AffectedTask> exclusiveTasks, Instant now) {
-        List<Investment> investment = facts.investments(goal.id());
-        List<Long> corrections = facts.corrections(goal.id());
         List<Long> proofs = facts.proofs(conditions.toString());
         List<Acceptance> completion = facts.completions(goal.id());
         List<Acceptance> switches = facts.acceptances("PHASE", phases.toString());
         List<Acceptance> achievements = facts.acceptances("MILESTONE", milestones.toString());
         List<DeletionBlockerVO> items = new ArrayList<>();
-        if (!investment.isEmpty()) {
-            List<Long> seconds = investment.stream().map(Investment::seconds).filter(Objects::nonNull).toList();
-            Long total = seconds.isEmpty() ? null : Long.valueOf(seconds.stream().mapToLong(Long::longValue).sum());
-            items.add(new DeletionBlockerVO(Kind.EXECUTION_INVESTMENT, investment.size(), total,
-                investment.stream().map(Investment::businessDate).distinct().sorted().toList(), List.of()));
-        }
-        addCount(items, Kind.ATTRIBUTION_CORRECTIONS, corrections.size());
         addHistory(items, Kind.COMPLETION_HISTORY, completion);
         addCount(items, Kind.OUTCOME_EVIDENCE, proofs.size());
         addHistory(items, Kind.PHASE_SWITCH_HISTORY, switches);
@@ -215,7 +204,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
             items.add(new DeletionBlockerVO(Kind.ACTIVE_DRAFT_REFERENCES, drafts.size(), null,
                 List.of(), List.of(), null, drafts));
         }
-        return new Blockers(items, investment, corrections, proofs, completion, switches, achievements);
+        return new Blockers(items, proofs, completion, switches, achievements);
     }
 
     private List<DraftTaskDeletionReferenceVO> activeDraftReferences(List<AffectedTask> exclusiveTasks, Instant now) {
@@ -292,7 +281,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         List<AffectedTask> exclusiveTasks, List<AffectedTask> sharedRoots) {
     }
 
-    private record Blockers(List<DeletionBlockerVO> items, List<Investment> investments, List<Long> corrections,
-        List<Long> evidence, List<Acceptance> completion, List<Acceptance> switches, List<Acceptance> achievements) {
+    private record Blockers(List<DeletionBlockerVO> items, List<Long> evidence, List<Acceptance> completion,
+        List<Acceptance> switches, List<Acceptance> achievements) {
     }
 }
