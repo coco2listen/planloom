@@ -1,6 +1,6 @@
 # 目标与任务的依赖锁定
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

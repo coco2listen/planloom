@@ -1,6 +1,6 @@
 # Goal Planning 十阶段规划与逐目标交付（需求 01–08）
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

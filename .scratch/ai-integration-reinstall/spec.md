@@ -1,6 +1,6 @@
 # 项目级 AI 集成重新安装与版本验证
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

@@ -1,6 +1,6 @@
 # 删除目标时按归属处理任务，保留可辨认的历史
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
