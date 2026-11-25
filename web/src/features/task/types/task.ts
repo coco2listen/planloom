@@ -47,6 +47,12 @@ export const notSchedulableReasons = {
   REVIEW_NOT_SCHEDULABLE: '复习不可排程',
 } as const;
 
+export type TaskUnmetPredecessor = Ref & {
+  type: 'TASK';
+  deleted: boolean;
+  status: Exclude<TaskStatus, 'COMPLETED'>;
+};
+
 export interface TaskListItem {
   taskId: string;
   name: string;
@@ -62,7 +68,7 @@ export interface TaskListItem {
   ownActualSeconds: number | null;
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
-  unmetPredecessors?: (Ref & { type: 'TASK'; deleted: boolean; status: Exclude<TaskStatus, 'COMPLETED'> })[];
+  unmetPredecessors?: TaskUnmetPredecessor[];
   hasPendingChange: boolean;
   lastExecutedAt: string | null;
   updatedAt: string;

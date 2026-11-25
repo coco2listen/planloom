@@ -9,6 +9,7 @@ import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { hasInstalledPlanningIntegration, useGetIntegrationStatus } from '../../integration/api/integration';
 import { useListGoals } from '../api/goals';
+import { TaskDependencyLock, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
 import { goalStatuses, priorities, type GoalListItem, type GoalSearch, type ProgressRatio } from '../types/goal';
 import { deadlineHint } from './goal-display';
@@ -20,7 +21,7 @@ const unfiltered = { status: 'all', includeArchived: true } as const;
 const planningInstruction = '帮我规划一个目标';
 
 export function GoalListPage({ search, change }: { search: GoalSearch; change: (next: GoalSearch, replace?: boolean) => void }) {
-  const goals = useListGoals(search);
+  const goals = useListGoals({ ...search, includeDependencyBlockers: true });
   const router = useRouter();
   const deletion = useLocation({ select: location => location.state.deletedGoal });
   const [deletedGoalId, setDeletedGoalId] = useState(deletion?.id);
@@ -128,6 +129,11 @@ function GoalCard({ item, selected, onNavigate }: {
             {item.name}
           </Link>
         </h2>
+        {item.dependencyBlockers && item.dependencyBlockers.length > 0 && <span className="relative z-10 inline-flex shrink-0">
+          <TaskDependencyLock message={<ul className="grid gap-1">{item.dependencyBlockers.map(blocker =>
+            <li key={blocker.task.id}>{blocker.task.name} · {taskDependencyMessage(blocker.unmetPredecessors)}</li>
+          )}</ul>} />
+        </span>}
         {item.hasPendingChange && <Link className="goal-card-pending" to="/goals/$goalId" params={target} search={{ review: 'pending' }}
           aria-label={item.name + '：待确认变更'} title="待确认变更" onClick={onNavigate}>
           <CircleHelp size={24} aria-hidden="true" />

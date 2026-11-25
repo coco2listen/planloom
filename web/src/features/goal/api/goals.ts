@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
+import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
 import { deadlines, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalSearch, type GoalUpdateResult, type Milestone, type Phase } from '../types/goal';
 
 function enumValue<T extends string>(value: unknown, values: Record<T, string>): T | undefined {
@@ -34,7 +35,12 @@ export function goalSearch(search: Record<string, unknown>): GoalSearch {
   };
 }
 
-export function useListGoals(search: GoalSearch, enabled = true) {
+const goalDependencyBlockers = z.array(z.object({
+  task: z.object({ id: z.string(), name: z.string() }),
+  unmetPredecessors: z.array(taskUnmetPredecessorSchema).min(1),
+}));
+
+export function useListGoals(search: GoalSearch & { includeDependencyBlockers?: true }, enabled = true) {
   const query = new URLSearchParams();
   const { status, priority, ...fields } = search;
   for (const [name, value] of Object.entries(fields)) {
@@ -46,7 +52,15 @@ export function useListGoals(search: GoalSearch, enabled = true) {
   return useQuery<GoalList>({
     queryKey: ['goals', 'list', search],
     enabled,
-    queryFn: ({ signal }) => request<GoalList>('/api/goals?' + query, { signal }).then(response => response.data.data),
+    queryFn: async ({ signal }) => {
+      const { data: { data } } = await request<GoalList>('/api/goals?' + query, { signal });
+      if (search.includeDependencyBlockers && data.items.some(item => !goalDependencyBlockers.safeParse(item.dependencyBlockers).success)) {
+        throw new Error('服务未返回目标的依赖锁定信息。');
+      }
+      return data;
+    },
+    refetchInterval: search.includeDependencyBlockers ? 5_000 : false,
+    refetchOnWindowFocus: search.includeDependencyBlockers ? 'always' : true,
     placeholderData: (previous: GoalList | undefined) => previous,
   });
 }

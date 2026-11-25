@@ -402,12 +402,14 @@ async function checkDirectory(page: Page, directory: string) {
   await page.getByText('可用', { exact: true }).waitFor()
 }
 
-test('安装来源跟随生效发行包，工作树变更不影响页面和项目实际使用的文件', async ({ page, service }) => {
+test('从设置页单独安装和重装 Codex，分别核对待信任、发行包切换与重复安装', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
-  await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
   const app = service.home
   const source = resolve(app, 'current')
   const reference = 'goal-planning/references/planloom.md'
+  const claudeConfig = resolve(fixture.project, '.mcp.json')
+  const claudeBytes = '{"mcpServers":{"personal":{"command":"other"}}}\n'
+  await writeFile(claudeConfig, claudeBytes)
   const first = resolve(app, '.program-old')
   const next = resolve(app, '.program-new')
   await mkdir(first)
@@ -440,7 +442,14 @@ test('安装来源跟随生效发行包，工作树变更不影响页面和项�
   await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
   const reply = (await (await install).json()).data as IntegrationInstallResultVO
   const installedReference = resolve(fixture.project, '.agents/skills', reference)
-  const initial = { display: await shown(), receipt: reply.status.releaseVersion, reference: await readFile(installedReference, 'utf8') }
+  const trustBadge = codex.getByRole('button', { name: '待信任目录' })
+  await trustBadge.click()
+  const dialog = page.getByRole('alertdialog')
+  const waiting = await dialog.ariaSnapshot()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  const initial = { display: await shown(), receipt: reply.status.releaseVersion, reference: await readFile(installedReference, 'utf8'),
+    result: summarize(reply), waiting }
+  await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
 
   const worktree = resolve(service.userHome, 'working-tree')
   await mkdir(resolve(worktree, 'skills/goal-planning/references'), { recursive: true })
@@ -454,8 +463,28 @@ test('安装来源跟随生效发行包，工作树变更不影响页面和项�
   await rename(pending, source)
   await page.reload()
   await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
-  const switched = { display: await shown(), reference: await readFile(installedReference, 'utf8') }
-  expect(JSON.stringify({ unavailable, initial, withWorktree, switched }, null, 2) + '\n')
+  const reinstall = codex.getByRole('button', { name: '重新安装 Codex 集成' })
+  const projectMcp = resolve(fixture.project, '.codex/config.toml')
+  const configBefore = await readFile(projectMcp)
+  async function revalidate() {
+    const entry = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
+    await reinstall.click()
+    const response = await (await entry).json()
+    const result = response.data as IntegrationInstallResultVO
+    await reinstall.waitFor()
+    return { display: await shown(), reference: await readFile(installedReference, 'utf8'), result: summarize(result) }
+  }
+  const switched = await revalidate()
+  const repeated = await revalidate()
+  const layout = []
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    layout.push({ width, overflow: await panel.evaluate(node => node.scrollWidth - node.clientWidth) })
+  }
+  expect(JSON.stringify({ unavailable, initial, withWorktree, switched, repeated,
+    codexRegistrationStable: configBefore.equals(await readFile(projectMcp)), claudeConfigStable: claudeBytes === await readFile(claudeConfig, 'utf8'),
+    layout,
+  }, null, 2).replaceAll(service.userHome, '~') + '\n')
     .toMatchSnapshot('integration-release-source.json')
 })
 

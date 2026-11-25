@@ -136,16 +136,20 @@ public class GoalController {
         if (!range && hasDate) {
             throw invalid("deadline");
         }
-        String archived = scalar(query, "includeArchived");
-        if (archived != null && !INCLUDE_ARCHIVED.equals(archived) && !EXCLUDE_ARCHIVED.equals(archived)) {
-            throw invalid("includeArchived");
-        }
         GoalListQueryDTO filters =
             new GoalListQueryDTO(q, GoalListQueryDTO.statuses(query.containsKey("status") ? statuses : null),
                 Set.copyOf(enumList(query, "priority", Priority.class)), deadline, from, to,
-                INCLUDE_ARCHIVED.equals(archived),
+                flag(query, "includeArchived"), flag(query, "includeDependencyBlockers"),
                 enumValue(query, "sort", Sort.class, Sort.PRIORITY));
         return Result.success(goals.list(filters));
+    }
+
+    private static boolean flag(MultiValueMap<String, String> query, String key) {
+        String value = scalar(query, key);
+        if (value != null && !INCLUDE_ARCHIVED.equals(value) && !EXCLUDE_ARCHIVED.equals(value)) {
+            throw invalid(key);
+        }
+        return INCLUDE_ARCHIVED.equals(value);
     }
 
     private static String scalar(MultiValueMap<String, String> query, String key) {

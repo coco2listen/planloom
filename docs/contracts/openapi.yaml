@@ -356,7 +356,7 @@ paths:
       - dayplan
       operationId: createDraftItem
       summary: 新增草稿计划项
-      description: Web adds an item; a new whole-draft Web revision is written. Saved even with scheduling conflicts (including NOT_SCHEDULABLE), which are reported in the returned draft (03 Q8, 05 Q15.6).
+      description: Web adds an item and writes a whole-draft revision. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS and specific dependency details. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -406,6 +406,7 @@ paths:
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
+        - SCHEDULING_CONFLICTS
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -421,7 +422,7 @@ paths:
       - dayplan
       operationId: updateDraftItem
       summary: 修改草稿计划项
-      description: 'Changed fields since baseDraftVersion are computed by comparing revisions by planItemId and intersected with the submitted fields (timeRange is one field). An item removed since the base reports the field "item". Draft not active or replaced: DRAFT_CHANGED.'
+      description: 'Changed fields since baseDraftVersion are computed by planItemId and intersected with submitted fields. An item removed since the base reports the field "item". An ordinary task move or relink with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Draft not active or replaced: DRAFT_CHANGED.'
       security:
       - csrfHeader: []
       parameters:
@@ -473,6 +474,7 @@ paths:
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
         '422':
+        - SCHEDULING_CONFLICTS
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -670,7 +672,7 @@ paths:
       - dayplan
       operationId: createPlanItem
       summary: 新增正式计划项
-      description: Creates a new plan version (whole snapshot) with the item and its execution layer. Saved even with scheduling conflicts.
+      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -716,6 +718,7 @@ paths:
         - NO_FORMAL_PLAN
         - PLAN_LAYER_FROZEN
         '422':
+        - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
@@ -732,7 +735,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment; creates a new plan version. Conflicts are computed by comparing versions by planItemId.
+      description: Plan-layer local adjustment with version checks by planItemId. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS.
       security:
       - csrfHeader: []
       parameters:
@@ -783,6 +786,7 @@ paths:
         - PLAN_LAYER_FROZEN
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
+        - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
         - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
@@ -3205,6 +3209,13 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: includeDependencyBlockers
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Include the current aggregate of direct dependency blockers per goal. Does not affect filters or order.
       - name: sort
         in: query
         required: false
@@ -10600,7 +10611,7 @@ components:
           type: string
     McpIntegrationStatusVO:
       type: object
-      description: conflict is present for CONFLICT, checkFailure for UNKNOWN. Installed at project scope.
+      description: Project-scoped registration status. PARTIAL indicates an installer-owned entry that can be updated by reinstalling. WRITTEN_UNTRUSTED indicates a written Codex entry that requires project trust to be loaded. An installed configuration does not guarantee runtime connectivity. The conflict is present for CONFLICT and checkFailure for UNKNOWN.
       required: [state]
       properties:
         state:
@@ -10611,7 +10622,7 @@ components:
           $ref: '#/components/schemas/IntegrationCheckFailureReason'
     SkillIntegrationStatusVO:
       type: object
-      description: conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
+      description: Counts refer to the effective release. PARTIAL can indicate an installer-owned obsolete link pending cleanup. Conflicts is not empty for CONFLICT; checkFailure is present for UNKNOWN, in which case installedCount is null.
       required: [state, installedCount, expectedCount, conflicts]
       properties:
         state:
@@ -14356,6 +14367,11 @@ components:
           $ref: '#/components/schemas/ProgressRatioVO'
         tasks:
           $ref: '#/components/schemas/ProgressRatioVO'
+        dependencyBlockers:
+          type: array
+          description: Present only when includeDependencyBlockers=true. Contains each distinct TODO task with its unfinished direct predecessors when all TODO tasks for this goal are dependency-locked. An empty array means there are no TODO tasks or at least one is not dependency-locked.
+          items:
+            $ref: '#/components/schemas/GoalTaskDependencyVO'
         totalInvestmentSeconds:
           type:
           - integer
@@ -14371,6 +14387,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+    GoalTaskDependencyVO:
+      type: object
+      required:
+      - task
+      - unmetPredecessors
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        unmetPredecessors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskUnmetPredecessorVO'
     GoalListVO:
       type: object
       required:

@@ -18,7 +18,7 @@
 ## Answer
 
 - 预览用 `exclusiveTasksToDelete` 列出专属根任务与继承归属的子任务，并逐项展示共享任务的剩余归属。Web 确认成功后返回带原筛选的目标列表。目标和路线影响、确认提示、被阻断时的定位与刷新已由 Chromium 核对。[契约覆盖](../../planloom-clarify/assets/api-coverage/goal-soft-deletion-02-current-work.md) · [浏览器快照](../../../web/tests/expected/permanent-goal-task-browser.json)
-- SQLite `V9` 添加可空的 `deleted_at`。删除事务保留原目标、路线、任务及已有修订，标记整个专属树，关闭有效的已结束归属区间，并从共享根任务解除当前归属。升级联验读回了旧目标、共享任务、合法独立任务及历史已解除归属的任务。
+- SQLite `V9` 添加可空的 `deleted_at`。删除事务保留原目标、路线、任务及已有修订，标记整个专属树，用删除时刻关闭该目标仍有效的归属区间，并从共享根任务解除当前归属。升级联验读回了旧目标、共享任务、合法独立任务及历史已解除归属的任务。
 - 打包服务 HTTP Expect Test 通过 Web 和 MCP 读回当前目标、任务、目标筛选和排程候选。共享任务树保留其他归属，删除目标的筛选无匹配，旧目标、任务和里程碑写入被拒，旧任务标识不能用于草稿请求。归属改变或新增活跃引用使旧预览失效，MCP 无权预览或确认删除。[当前工作快照](../../../web/tests/expected/goal-soft-deletion-current-work.json) · [D01 引用](01-preview-blocking-references.md)
 - SQLite 注入幂等记录写入故障后，目标、专属任务、归属、规则和操作记录一同回滚。移除故障后同键提交和重放均返回 `200`，仅增加一条删除操作，失去最后一个目标的规则停用。浏览器模拟成功响应丢失，显示结果待核实，按原请求重新读取并重放，回到原目标列表。[恢复快照](../../../web/tests/expected/goal-deletion-recovery-browser.json)
 - 已完成的布局测量均为 `0`。HTTP 与 Chromium 删除相关用例 11 项通过，独立的正式画板对照用例按现有开关跳过。已有投入、成果证明、验收和更正的保护维持，历史读取、统计及创建请求重放由 [03](03-preserve-history-and-create-replays.md) 验收。

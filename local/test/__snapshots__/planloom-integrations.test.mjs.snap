@@ -30,6 +30,34 @@ exports[`两个应用把目录别名解析到同一项目，安装由共用锁�
 }
 `;
 
+exports[`仅修复本应用已写入的 Codex MCP 旧 Node 入口并保留 TOML 其他字节 1`] = `
+{
+  "conflict": [
+    {
+      "client": "CODEX",
+      "conflict": {
+        "existingTarget": "/usr/bin/true",
+        "name": "planloom",
+      },
+      "kind": "MCP",
+      "outcome": "CONFLICT",
+    },
+  ],
+  "onlyCommandChanged": true,
+  "repair": [
+    {
+      "client": "CODEX",
+      "kind": "MCP",
+      "outcome": "INSTALLED",
+    },
+  ],
+  "stale": {
+    "state": "PARTIAL",
+  },
+  "userModifiedPreserved": true,
+}
+`;
+
 exports[`先检查安装项与目录，在确认前不写入项目 1`] = `
 {
   "invalid": [
@@ -82,6 +110,91 @@ exports[`先检查安装项与目录，在确认前不写入项目 1`] = `
     "output": null,
     "stderr": "",
   },
+}
+`;
+
+exports[`发行包更替后核对 Skill 树并仅清理本次客户端已记录的废弃链接 1`] = `
+{
+  "files": [
+    [
+      "goal-planning/SKILL.md",
+      "new",
+    ],
+    [
+      "goal-planning/references/release.md",
+      "new reference",
+    ],
+    [
+      "new-skill/references/release.md",
+      "newly shipped reference",
+    ],
+  ],
+  "first": [
+    {
+      "conflicts": [],
+      "directory": {
+        "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+        "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+      },
+      "expectedCount": 3,
+      "installedCount": 3,
+      "state": "INSTALLED",
+    },
+    {
+      "conflicts": [],
+      "directory": {
+        "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+        "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+      },
+      "expectedCount": 3,
+      "installedCount": 3,
+      "state": "INSTALLED",
+    },
+  ],
+  "reinstalled": [
+    [
+      {
+        "client": "CODEX",
+        "kind": "SKILL",
+        "outcome": "INSTALLED",
+      },
+    ],
+    [
+      {
+        "conflicts": [],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills/",
+          "path": "<sandbox>/项目 ; $ ' & [ ]/.agents/skills",
+        },
+        "expectedCount": 3,
+        "installedCount": 3,
+        "state": "INSTALLED",
+      },
+      {
+        "conflicts": [],
+        "directory": {
+          "displayPath": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills/",
+          "path": "<sandbox>/项目 ; $ ' & [ ]/.claude/skills",
+        },
+        "expectedCount": 3,
+        "installedCount": 2,
+        "state": "PARTIAL",
+      },
+    ],
+  ],
+  "repeated": [
+    {
+      "client": "CODEX",
+      "kind": "SKILL",
+      "outcome": "ALREADY_INSTALLED",
+    },
+  ],
+  "retiredLinks": {
+    "claude": true,
+    "codex": false,
+    "oldProject": true,
+  },
+  "userLookalikeIntact": true,
 }
 `;
 
@@ -420,6 +533,37 @@ exports[`报告缺失或失效的稳定入口，并保持已有注册 1`] = `
       "outcome": "FAILED",
     },
   ],
+}
+`;
+
+exports[`正式发行包摘要无法核对时不回报安装成功 1`] = `
+{
+  "configRetained": true,
+  "items": [
+    {
+      "client": "CODEX",
+      "failure": {
+        "code": "VERIFICATION_FAILED",
+        "detail": "无法核对发行包中的 MCP 入口。",
+      },
+      "kind": "MCP",
+      "outcome": "FAILED",
+    },
+    {
+      "client": "CODEX",
+      "failure": {
+        "code": "VERIFICATION_FAILED",
+        "detail": "无法核对发行包或已安装的 Skill 文件。",
+      },
+      "kind": "SKILL",
+      "outcome": "FAILED",
+    },
+  ],
+  "mcp": {
+    "checkFailure": "UNPARSEABLE_OUTPUT",
+    "state": "UNKNOWN",
+  },
+  "skills": "UNKNOWN",
 }
 `;
 
