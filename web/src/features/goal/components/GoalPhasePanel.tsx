@@ -4,7 +4,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '
 import { phaseStatuses, type Milestone, type Phase } from '../types/goal';
 import { GoalEditDialog } from './GoalEditDialog';
 import { EvidenceConditions } from './OutcomeEvidence';
-import { RouteDeletionDialog } from './RouteDeletionDialog';
+import { GoalDeletionDialog } from './GoalDeletionDialog';
 
 export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onViewMilestone, onDeleted }: {
   goalId: string;
@@ -89,8 +89,11 @@ export function GoalPhasePanel({ goalId, phase, phases, milestones, sidebar, onV
           target={{ kind: 'phase', id: phase.phaseId }} data={phase}
           title="编辑阶段" triggerText="编辑名称与说明" />}
         {(phase.allowedActions.includes('DELETE')
-          || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <RouteDeletionDialog
-          goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={onDeleted} />}
+          || phase.blockedActions.some(action => action.action === 'DELETE' && action.reason !== 'GOAL_CANCELLED')) && <GoalDeletionDialog
+          goalId={goalId} target={{ kind: 'phase', id: phase.phaseId, name: phase.name }} onDeleted={deleted => {
+            setOpen(false);
+            onDeleted(deleted);
+          }} />}
       </footer>
     </DialogContent>
   </Dialog>;

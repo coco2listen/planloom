@@ -23,6 +23,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.vo.GoalDeletionPreviewVO;
 import com.planloom.goal.model.vo.GoalHeaderVO.BlockReason;
+import com.planloom.goal.model.vo.SharedTaskAttributionVO;
 import com.planloom.goal.service.GoalDeletionService;
 import com.planloom.goal.service.RouteDeletionResidue;
 import com.planloom.goal.service.RouteDeletionResidue.Matches;
@@ -30,14 +31,17 @@ import com.planloom.pendingchange.service.PendingChangeDeletionService;
 import com.planloom.rule.service.RuleCoreService;
 import com.planloom.rule.service.RuleCoreService.GoalScopeChange;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.model.entity.TaskGoalLink;
 import com.planloom.task.service.GoalTaskAttributionService;
 import com.planloom.task.service.GoalTaskAttributionService.AffectedTask;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -169,6 +173,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
             phases.stream().map(row -> ref(RefTargetType.PHASE, row.id(), row.name())).toList(),
             milestones.stream().map(row -> ref(RefTargetType.MILESTONE, row.id(), row.name())).toList(),
             conditions.size(), taskRefs(affectedTasks, true), taskRefs(affectedTasks, false),
+            sharedTaskAttributions(id, affectedTasks),
             affectedRules.stream().filter(change -> change.remaining().goalIds().isEmpty())
                 .map(GoalScopeChange::ref).toList(),
             mentions.notice());
@@ -228,6 +233,21 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     private static List<PreviewRefVO> taskRefs(List<AffectedTask> tasks, boolean independent) {
         return tasks.stream().filter(task -> (task.links().size() == 1) == independent)
             .map(task -> ref(RefTargetType.TASK, task.id(), task.name())).toList();
+    }
+
+    private List<SharedTaskAttributionVO> sharedTaskAttributions(long goalId, List<AffectedTask> affectedTasks) {
+        List<AffectedTask> shared = affectedTasks.stream().filter(task -> task.links().size() > 1).toList();
+        if (shared.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> remainingIds = shared.stream().flatMap(task -> task.links().stream())
+            .map(TaskGoalLink::goalId).filter(id -> id != goalId).collect(Collectors.toSet());
+        Map<Long, String> names = goals.selectByIds(remainingIds).stream()
+            .collect(Collectors.toMap(Goal::id, Goal::name));
+        return shared.stream().map(task -> new SharedTaskAttributionVO(
+            ref(RefTargetType.TASK, task.id(), task.name()),
+            task.links().stream().map(TaskGoalLink::goalId).filter(id -> id != goalId)
+                .map(id -> ref(RefTargetType.GOAL, id, names.get(id))).toList())).toList();
     }
 
     private Goal require(long id, boolean writing) {
