@@ -35,6 +35,7 @@ export type IntegrationStatusVO = {
   checkedAt: string;
   directory: LocalPath | null;
   recordedDirectory: LocalPath | null;
+  releaseVersion: string | null;
 };
 
 export type IntegrationItemDTO = { client: IntegrationClient; kind: IntegrationKind };

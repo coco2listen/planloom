@@ -5757,7 +5757,7 @@ paths:
         required: false
         schema:
           type: boolean
-        description: Only tasks the backend judges schedulable (true) or not (false).
+        description: Only tasks the backend judges ordinarily schedulable (true) or not (false). Every direct predecessor must be COMPLETED.
       - name: includeUnmetPredecessors
         in: query
         required: false
@@ -9694,7 +9694,7 @@ paths:
       - integration
       operationId: getIntegrationStatus
       summary: 读取 AI 集成状态
-      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable installation is UNKNOWN. Never returns credentials or whole client configurations. Available before initialization.'
+      description: 'Web only. Checks the supplied project directory, or the single recorded directory when omitted, and reads live project installation status. With no directory selected, the response has null paths. An unreadable integration status is UNKNOWN. Includes the effective local release version independently of client status. Never returns credentials or whole client configurations. Available before initialization.'
       parameters:
       - name: directory
         in: query
@@ -10648,7 +10648,7 @@ components:
           $ref: '#/components/schemas/SkillIntegrationStatusVO'
     IntegrationStatusVO:
       type: object
-      required: [clients, checkedAt, directory, recordedDirectory]
+      required: [clients, checkedAt, directory, recordedDirectory, releaseVersion]
       properties:
         directory:
           anyOf:
@@ -10658,6 +10658,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalPath'
           - type: 'null'
+        releaseVersion:
+          type: [string, 'null']
+          pattern: '^[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$'
+          description: Implementation-Version from the effective local release server.jar manifest; null when unavailable.
         clients:
           type: array
           items:
@@ -10942,6 +10946,7 @@ components:
       - TASK_COMPLETED
       - ANCESTOR_PAUSED_OR_CANCELLED
       - NO_ACTIVE_ATTRIBUTION_PATH
+      - DEPENDENCY_UNMET
       - REVIEW_NOT_SCHEDULABLE
       description: Why a linked task or review round is not schedulable (05 Q15, 06 Q19, Q22). Shared with the task module, which may append values.
     PlanVersionOrigin:
@@ -15888,6 +15893,27 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PreviewRefVO'
           - type: 'null'
+    TaskUnmetPredecessorVO:
+      type: object
+      required:
+      - type
+      - id
+      - name
+      - deleted
+      - status
+      properties:
+        type:
+          const: TASK
+        id:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+        deleted:
+          type: boolean
+        status:
+          type: string
+          enum: [TODO, PAUSED, CANCELLED]
     TaskListItemVO:
       type: object
       required:
@@ -15956,11 +15982,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotSchedulableReason'
-          description: Only for todo tasks the backend judges not schedulable; unmet dependencies are scheduling conflicts and are not listed (05 Q15).
+          description: Reasons a todo task cannot be scheduled. Includes DEPENDENCY_UNMET if any direct predecessor is not COMPLETED.
         unmetPredecessors:
           type: array
           items:
-            $ref: '#/components/schemas/PreviewRefVO'
+            $ref: '#/components/schemas/TaskUnmetPredecessorVO'
           description: Present only when includeUnmetPredecessors=true. Direct TASK references ordered by task id, including cancelled and cross-goal predecessors. Only COMPLETED satisfies a dependency. An empty array means no direct predecessors are unmet.
         hasPendingChange:
           type: boolean

@@ -1,3 +1,4 @@
+import { describeTaskPredecessors, TaskDependencyLock } from '../components/TaskDependencyLock';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
@@ -151,6 +152,8 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
     <header className="task-detail-head">
       <div className="task-detail-title">
         <h1 className="page-title">{task.name}</h1>
+        <TaskDependencyLock predecessorNames={describeTaskPredecessors(data.predecessors
+          .filter(row => !row.satisfied).map(row => ({ name: row.task.name, status: row.status })))} />
         <StatusBadge status={task.status} detail>{taskStatuses[task.status]}</StatusBadge>
         {task.archivedAt && <StatusBadge status="ARCHIVED" detail>已归档</StatusBadge>}
       </div>

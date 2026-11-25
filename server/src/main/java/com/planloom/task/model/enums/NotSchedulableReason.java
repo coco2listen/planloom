@@ -22,6 +22,9 @@ public enum NotSchedulableReason {
     /** 没有完整有效的目标归属路径。 */
     NO_ACTIVE_ATTRIBUTION_PATH,
 
+    /** 至少一个直接前置任务尚未完成。 */
+    DEPENDENCY_UNMET,
+
     /** 复习不可排程。 */
     REVIEW_NOT_SCHEDULABLE
 }

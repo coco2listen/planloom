@@ -1,0 +1,12 @@
+{
+  "reasons": {
+    "result": "NOT_SCHEDULABLE",
+    "reasons": [
+      "DEPENDENCY_UNMET"
+    ]
+  },
+  "lifecycle": "TODO",
+  "schedulable": [
+    "独立练习"
+  ]
+}

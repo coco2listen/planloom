@@ -73,6 +73,7 @@ import com.planloom.task.model.vo.TaskListAttributionVO;
 import com.planloom.task.model.vo.TaskListItemVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
+import com.planloom.task.model.vo.TaskUnmetPredecessorVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskCompletionParticipant;
@@ -313,9 +314,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
             ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
         List<DependencyRow> related = tasks.related(task.id());
-        return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs),
-            attributions.stream().map(link -> detailAttribution(link, refs)).toList(),
-            related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList(),
+        List<PredecessorVO> predecessors =
+            related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList();
+        return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs, predecessors),
+            attributions.stream().map(link -> detailAttribution(link, refs)).toList(), predecessors,
             related.stream().filter(row -> !row.predecessor())
                 .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
     }
@@ -335,7 +337,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             return new PlanTaskFacts(task.name(), displayedPath(attributions, facts.references()),
-                schedulability(task, path, attributions, facts.references()),
+                schedulability(task, path, attributions, facts.references(), List.of()),
                 instant(task.completedAt() == null ? changes.get(task.id()) : task.completedAt()),
                 predecessors.getOrDefault(task.id(), List.of()), task.canComplete());
         }));
@@ -412,7 +414,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     private static SchedulabilityVO schedulability(Task task, HierarchyRow hierarchy,
-        List<TaskGoalLink> attributions, References refs) {
+        List<TaskGoalLink> attributions, References refs, List<PredecessorVO> predecessors) {
         return switch (task.status()) {
             case COMPLETED -> new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING,
                 List.of(NotSchedulableReason.TASK_COMPLETED));
@@ -421,7 +423,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             case PAUSED -> new SchedulabilityVO(SchedulabilityStatus.NOT_SCHEDULABLE,
                 List.of(NotSchedulableReason.TASK_PAUSED));
             case TODO -> {
-                List<NotSchedulableReason> blockers = reasons(task, hierarchy, attributions, refs);
+                List<NotSchedulableReason> blockers = reasons(task, hierarchy, attributions, refs, predecessors);
                 yield new SchedulabilityVO(blockers.isEmpty() ? SchedulabilityStatus.SCHEDULABLE
                     : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
             }
@@ -490,8 +492,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return new TaskListVO(List.of(), 0);
         }
 
-        AttributionFacts facts = attributionFacts(candidates.stream().map(Task::id).collect(Collectors.toSet()));
+        Set<Long> candidateIds = candidates.stream().map(Task::id).collect(Collectors.toSet());
+        AttributionFacts facts = attributionFacts(candidateIds);
         References refs = facts.references();
+        Map<Long, List<PredecessorVO>> predecessors = directPredecessors(candidateIds);
 
         Map<Long, Actual> actual = HashMap.newHashMap(records.size());
         Stream.of(tasks.plannedSegments(), tasks.unplannedSegments(), tasks.plannedStates()).flatMap(List::stream)
@@ -504,7 +508,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             HierarchyRow path = facts.hierarchy().get(task.id());
             List<TaskGoalLink> attributions = facts.links(path);
             boolean hasStarted = started.contains(task.id());
-            List<NotSchedulableReason> reasons = reasons(task, path, attributions, refs);
+            List<NotSchedulableReason> reasons = reasons(task, path, attributions, refs,
+                predecessors.getOrDefault(task.id(), List.of()));
             boolean schedulable = task.status() == TaskStatus.TODO && reasons.isEmpty();
             if (matchesRelations(attributions, hasStarted, schedulable, filters)) {
                 matched.add(new MatchedTask(task, attributions, hasStarted, reasons));
@@ -514,15 +519,16 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         Map<Long, ActivityTagRefVO> tags =
             schedule.tagReferences(matched.stream().map(row -> row.task().activityTagId())
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
-        Map<Long, List<PredecessorVO>> predecessors = filters.includeUnmetPredecessors()
-            ? directPredecessors(matched.stream().map(row -> row.task().id()).collect(Collectors.toSet())) : Map.of();
         List<TaskListItemVO> rows = new ArrayList<>(matched.size());
         for (MatchedTask row : matched) {
             Task task = row.task();
             Actual fact = actual.get(task.id());
-            List<PreviewRefVO> unmet = filters.includeUnmetPredecessors()
+            List<TaskUnmetPredecessorVO> unmet = filters.includeUnmetPredecessors()
                 ? predecessors.getOrDefault(task.id(), List.of()).stream()
-                    .filter(previous -> !previous.satisfied()).map(PredecessorVO::task).toList()
+                    .filter(previous -> !previous.satisfied())
+                    .map(previous -> new TaskUnmetPredecessorVO(RefTargetType.TASK, previous.task().id(),
+                        previous.task().name(), previous.task().deleted(), previous.status()))
+                    .toList()
                 : null;
             rows.add(new TaskListItemVO(Long.toString(task.id()), task.name(),
                 task.parentId() == null ? null : taskRef(records.get(task.parentId())),
@@ -619,7 +625,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     private static List<NotSchedulableReason> reasons(Task task, HierarchyRow path, List<TaskGoalLink> attributions,
-        References refs) {
+        References refs, List<PredecessorVO> predecessors) {
         if (task.status() != TaskStatus.TODO) {
             return List.of();
         }
@@ -629,6 +635,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         }
         if (!attributions.isEmpty() && attributions.stream().noneMatch(link -> isActivePath(link, refs))) {
             reasons.add(NotSchedulableReason.NO_ACTIVE_ATTRIBUTION_PATH);
+        }
+        if (predecessors.stream().anyMatch(previous -> !previous.satisfied())) {
+            reasons.add(NotSchedulableReason.DEPENDENCY_UNMET);
         }
         return reasons;
     }

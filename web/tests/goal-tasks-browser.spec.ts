@@ -274,16 +274,12 @@ test('目标内容保留，关联任务区显示加载、读取失败和重试�
   const goToTasks = area.getByRole('link', { name: '查看任务页' })
   await goToTasks.waitFor()
   const empty = [await area.textContent(), await error.isVisible()]
-  const filtered = page.waitForResponse(response => {
-    const url = new URL(response.url())
-    return listRequest(url) && !url.searchParams.has('includeUnmetPredecessors')
-  })
   await goToTasks.click()
   await page.getByRole('heading', { name: '任务', exact: true }).waitFor()
-  const destination = new URL((await filtered).url()).searchParams
+  const destination = new URL(page.url()).searchParams
 
   expect(snapshot({ busy, failed, empty, destination: [new URL(page.url()).pathname,
-    destination.get('goalIds') === goalId, destination.get('status'), destination.get('includeArchived'),
+    JSON.parse(destination.get('goalIds') ?? 'null') === goalId, destination.get('status'), destination.get('includeArchived'),
   ] })).toMatchSnapshot('goal-tasks-states.json')
 })
 
