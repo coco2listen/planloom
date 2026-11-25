@@ -3209,6 +3209,13 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: includeDependencyBlockers
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Include the current aggregate of direct dependency blockers per goal. Does not affect filters or order.
       - name: sort
         in: query
         required: false
@@ -14360,6 +14367,11 @@ components:
           $ref: '#/components/schemas/ProgressRatioVO'
         tasks:
           $ref: '#/components/schemas/ProgressRatioVO'
+        dependencyBlockers:
+          type: array
+          description: Present only when includeDependencyBlockers=true. Contains each distinct TODO task with its unfinished direct predecessors when all TODO tasks for this goal are dependency-locked. An empty array means there are no TODO tasks or at least one is not dependency-locked.
+          items:
+            $ref: '#/components/schemas/GoalTaskDependencyVO'
         totalInvestmentSeconds:
           type:
           - integer
@@ -14375,6 +14387,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+    GoalTaskDependencyVO:
+      type: object
+      required:
+      - task
+      - unmetPredecessors
+      properties:
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        unmetPredecessors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskUnmetPredecessorVO'
     GoalListVO:
       type: object
       required:
