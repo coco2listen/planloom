@@ -33,3 +33,24 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
   }
   expect(JSON.stringify(results) + '\n').toMatchSnapshot('shell-narrow-root-overflow.json')
 })
+
+test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const result = []
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto(service.url + '/day/2026-11-19/draft')
+    await page.getByRole('navigation', { name: '主导航', exact: true }).waitFor()
+    const stops = []
+    for (let index = 0; index < 9; index++) {
+      await page.keyboard.press('Tab')
+      stops.push(await page.evaluate(() => {
+        const item = document.activeElement!
+        return [item.getAttribute('aria-label') ?? item.textContent?.trim(), item.getAttribute('aria-current'),
+          item.matches(':focus-visible') && getComputedStyle(item).outlineStyle === 'solid']
+      }))
+    }
+    result.push({ width, stops })
+  }
+  expect(JSON.stringify(result) + '\n').toMatchSnapshot('shell-navigation-tab-order.json')
+})

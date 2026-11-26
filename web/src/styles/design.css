@@ -124,6 +124,7 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "brand actions" "nav nav";
+    reading-flow: grid-rows;
     gap: var(--spacing-ui-1) var(--spacing-ui-2);
     padding-inline: var(--spacing-ui-3);
   }

@@ -111,7 +111,7 @@ export function MainLayout() {
   return (
     <>
       {admitted && <header className="topbar" data-schedule={inSchedule || undefined}>
-        <Link className="brand-link" to="/day" aria-label="Planloom 首页"><Brand /></Link>
+        <Link className="brand-link" to="/day" activeOptions={{ exact: true }} aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
           <Link to="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</Link>
           <Link to="/goals" search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" />目标{goalCount > 0 && <span className="pending-change-nav-badge">{goalCount}</span>}</Link>
