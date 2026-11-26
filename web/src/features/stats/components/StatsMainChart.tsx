@@ -46,7 +46,8 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string })
     </div> : !empty && <div className="stats-chart-summary">筛选范围内尚无执行记录。</div>}
     <div className="stats-main-plot" data-segment-count={measures.recordedSegmentCount} data-bucket-count={buckets.length}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 800, height: 204 }}>
-        <ComposedChart data={buckets} margin={{ top: 1, left: 0, bottom: 0, right: 0 }} accessibilityLayer>
+        <ComposedChart data={buckets} margin={{ top: 1, left: 0, bottom: 0, right: 0 }} accessibilityLayer
+          aria-label="投入与预计" desc="使用左右方向键查看各时段或日期的投入与预计。">
           <CartesianGrid vertical={false} stroke="var(--color-divider)" />
           {buckets.filter(bucket => bucket.weekend).map(bucket => <ReferenceArea key={bucket.startAt} x1={bucket.label}
             x2={bucket.label} y1={0} y2={top} fill="var(--color-secondary)" fillOpacity={1} strokeOpacity={0} />)}
@@ -58,7 +59,7 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string })
           <Tooltip animationDuration={0} filterNull={false} cursor={{ fill: 'var(--color-accent)', opacity: 0.25 }}
             content={({ active, payload }) => {
               const bucket = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
-              return active && bucket && !bucket.beyondAsOf ? <div className="panel stats-tooltip">
+              return active && bucket && !bucket.beyondAsOf ? <div className="panel stats-tooltip" role="status">
                 <strong>{bucket.label}</strong>
                 <span>预计 {statsDuration(bucket.expected)}</span>
                 <span>计划内 {statsDuration(bucket.plannedActualSeconds)}</span>

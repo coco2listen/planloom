@@ -178,3 +178,111 @@ test('统计趋势、构成、共享及日分桶在筛选和周期切换中保�
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('stats-analysis-formal.json');
   }
 });
+
+test.describe('窄屏统计的键盘与触点', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述', async ({ page, service }, info) => {
+    const { write, mcp } = await setupStats(page, service);
+    seedStatsAnalysisBoard((await service.readWorkspace()).database.path);
+    const longName = '历史类别' + 'Consistency09'.repeat(12);
+    await readData(await write('POST', 'goals', { name: longName }, mcp));
+    await page.goto(service.url + '/stats');
+    const plot = page.locator('.stats-main-plot');
+    const graph = plot.getByRole('application');
+    await graph.waitFor();
+    const scope = page.getByRole('button', { name: '统计范围' });
+    const tooltip = plot.locator('.stats-tooltip');
+    const observation = async () => ({
+      values: await tooltip.locator('strong, span').allTextContents(),
+      title: await graph.getAttribute('aria-label'),
+      tooltipRole: await tooltip.getAttribute('role'),
+      focusOnGraph: await graph.and(page.locator(':focus')).count(),
+    });
+    await scope.focus();
+    await page.keyboard.press('Tab');
+    await tooltip.waitFor();
+    const keyboard = await observation();
+    await scope.focus();
+    await tooltip.waitFor({ state: 'hidden' });
+    await plot.locator('.recharts-bar-rectangle path').nth(1).tap();
+    await tooltip.waitFor();
+    const touch = await observation();
+    await page.screenshot({ path: info.outputPath('stats-390-touch.png'), animations: 'disabled' });
+
+    const sample = () => plot.evaluate(node => {
+      const surface = node.querySelector('svg[role=application]')!;
+      return { fitsContainer: Math.abs(surface.getBoundingClientRect().width - node.getBoundingClientRect().width) < 1,
+        width: Math.round(surface.getBoundingClientRect().width),
+        runningAnimations: node.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length,
+        bucketCount: node.getAttribute('data-bucket-count'),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    const wide = await sample();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.waitForFunction(previous => document.querySelector('svg[role=application]')!.getBoundingClientRect().width < previous, wide.width);
+    const narrow = await sample();
+    const unassigned = page.getByRole('region', { name: '分类投入' }).getByText('未归属', { exact: true });
+    const hasUnassigned = await unassigned.count();
+    const running = await page.getByText(/有尚未计入的执行时段/).count();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await scope.tap();
+    await page.getByRole('button', { name: longName, exact: true }).tap();
+    await scope.getByText(longName, { exact: true }).waitFor();
+    const longScope = await scope.evaluate(node => ({
+      describesFullRange: node.getAttribute('aria-description') === node.textContent,
+      fitsFilter: node.getBoundingClientRect().right <= node.closest('.stats-filters')!.getBoundingClientRect().right,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    expect(JSON.stringify({ keyboard, touch, wide, narrow, hasUnassigned, running, longScope }, null, 2) + '\n')
+      .toMatchSnapshot('stats-narrow-chart-input.json');
+  });
+});
+
+test('容器刚从桌面缩到 360 时，旧图表尺寸留在绘图区内', async ({ page, service }) => {
+  await setupStats(page, service);
+  seedStatsAnalysisBoard((await service.readWorkspace()).database.path);
+  await page.addInitScript(() => {
+    const Native = window.ResizeObserver;
+    let held: Array<() => void> | undefined;
+    window.addEventListener('hold-chart-resize', () => { held = []; });
+    window.addEventListener('release-chart-resize', () => {
+      const callbacks = held;
+      held = undefined;
+      callbacks?.forEach(apply => apply());
+    });
+    window.ResizeObserver = class extends Native {
+      constructor(callback: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (held && entries.some(entry => entry.target.classList.contains('recharts-responsive-container'))) {
+            held.push(() => callback(entries, observer));
+          } else {
+            callback(entries, observer);
+          }
+        });
+      }
+    };
+  });
+  await page.goto(service.url + '/stats');
+  const allPlotsFit = () => page.waitForFunction(() => {
+    const plots = Array.from(document.querySelectorAll('.stats-main-plot, .stats-trend-plot'));
+    return plots.length === 2 && plots.every(plot => Math.abs(plot.getBoundingClientRect().width
+      - (plot.querySelector('svg[role=application]')?.getBoundingClientRect().width ?? 0)) < 1);
+  });
+  const sample = () => page.evaluate(() => ({
+    viewport: innerWidth,
+    plots: Array.from(document.querySelectorAll('.stats-main-plot, .stats-trend-plot')).map(plot =>
+      (plot.querySelector('svg[role=application]')?.getBoundingClientRect().width ?? 0) - plot.getBoundingClientRect().width > 1),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  await allPlotsFit();
+  const wide = await sample();
+  await page.evaluate(() => window.dispatchEvent(new Event('hold-chart-resize')));
+  await page.setViewportSize({ width: 360, height: 800 });
+  const beforeRead = await sample();
+  await page.evaluate(() => window.dispatchEvent(new Event('release-chart-resize')));
+  await allPlotsFit();
+  const afterRead = await sample();
+  expect(JSON.stringify({ wide, beforeRead, afterRead }, null, 2) + '\n').toMatchSnapshot('stats-resize-before-read.json');
+});
