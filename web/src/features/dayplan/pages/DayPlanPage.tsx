@@ -27,14 +27,15 @@ declare module '@tanstack/react-router' {
 }
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY'; id: string };
+type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
 
 const viewKey = (date: string) => 'planloom:day:view:' + date;
 
-function readPlanView(date: string): { itemId: string; scroll: number } | undefined {
+function readPlanView(date: string): PlanView | undefined {
   const saved = sessionStorage.getItem(viewKey(date));
   if (!saved) return undefined;
   try {
-    return JSON.parse(saved) as { itemId: string; scroll: number };
+    return JSON.parse(saved) as PlanView;
   } catch {
     return undefined;
   }
@@ -58,6 +59,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const router = useRouter();
   const focusHeading = useLocation({ select: location => location.state.focusDayHeading });
   const heading = useRef<HTMLHeadingElement>(null);
+  const taskLink = useRef<HTMLAnchorElement>(null);
   const activityDeletion = useDesignToast();
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
@@ -82,15 +84,21 @@ export function DayPlanPage({ date }: { date: string }) {
     if (data && focusHeading) focusDecisionHeading();
   }, [data, focusHeading]);
   const restorePending = useRef(Boolean(returnView));
+  const returnItem = returnView && data?.items.find(item => item.planItemId === returnView.itemId);
+  const nearbyItem = returnView?.neighborIds?.map(id => data?.items.find(item => item.planItemId === id)).find(Boolean);
   useLayoutEffect(() => {
     if (!data || !returnView || !restorePending.current) return;
     const frame = requestAnimationFrame(() => {
       restorePending.current = false;
       sessionStorage.removeItem(viewKey(date));
+      if (document.activeElement !== document.body) return;
       window.scrollTo(0, returnView.scroll);
+      const adjacent = nearbyItem && document.getElementById(`plan-item-${nearbyItem.planItemId}`)?.querySelector<HTMLButtonElement>('.day-item-title');
+      const target = returnItem ? taskLink.current : adjacent;
+      (target ?? heading.current)?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [data, date, returnView]);
+  }, [data, date, returnView, returnItem, nearbyItem]);
   if (!data) return <div className="day-page page-frame">
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error ? <div role="alert" className="day-alert">{errorMessage(plan.error)}
@@ -106,7 +114,8 @@ export function DayPlanPage({ date }: { date: string }) {
   const commandsDisabled = disconnected || commandPending || plan.isError;
   const timerCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
-    ? items.find((item) => item.planItemId === selection.id) ?? items[0]
+    ? items.find((item) => item.planItemId === selection.id)
+      ?? (selection.id === returnView?.itemId ? nearbyItem : undefined) ?? items[0]
     : selection ? undefined : items[0];
   const selectedActivity = selection?.kind === 'UNPLANNED_ACTIVITY'
     ? unplannedActivities.find((activity) => activity.unplannedActivityId === selection.id) : undefined;
@@ -295,11 +304,13 @@ export function DayPlanPage({ date }: { date: string }) {
           commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
           future={day.relation === 'FUTURE'} saved={!plan.isError}
           planActions={{ editTime: () => planEdit(selectedItem), remove: () => planRemove(selectedItem) }}
-          taskTitle={selectedItem.task && <Link to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
+          taskTitle={selectedItem.task && <Link ref={taskLink} to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
             className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
             state={{ fromDayPlan: date }} onClick={event => {
               if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-              sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY }));
+              const index = items.indexOf(selectedItem);
+              const neighborIds = [items[index + 1], items[index - 1]].flatMap(item => item ? [item.planItemId] : []);
+              sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY, neighborIds }));
             }}>{selectedItem.title}</Link>}
         />}
         {!showVersions && selectedActivity && <ExecutionDetails key={selectedActivity.unplannedActivityId}
