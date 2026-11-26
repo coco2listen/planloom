@@ -1,6 +1,7 @@
+import { useLocation } from '@tanstack/react-router';
 import { CircleX, X } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
@@ -13,6 +14,10 @@ import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { taskStatuses } from '../../task/types/task';
 import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
+import {
+  checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest,
+  type DayCommandRecovery, type DayRequest,
+} from '../hooks/useDayCommandRecovery';
 
 export function idempotencyHeaders(key: string): HeadersInit {
   return { 'Idempotency-Key': key };
@@ -49,14 +54,26 @@ export type DayForm = {
   variant?: 'activity-create' | 'timer-correction';
   invalidRangeMessage?: (input: DayFields) => string;
   submit: (data: DayFields, key: string) => Promise<unknown>;
+  readResult?: (data: DayFields, key: string) => Promise<boolean>;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   afterSave?: () => void;
   confirmationNote?: string;
   dialogClassName?: string;
   refreshAfterConflict?: boolean;
   initialError?: unknown;
-  retryKey?: string;
+  initialRequest?: DayRequest;
+  initialReadBack?: boolean;
+  initialReadError?: string;
+  resumeRead?: boolean;
+  restoreFocus?: () => void;
 };
+
+export function DayRecoveryNotice({ recovery, resume }: { recovery: DayCommandRecovery; resume: () => void }) {
+  return <div className="day-alert" role="status">
+    <span>{recovery.busy ? '正在核实上次操作…' : `「${recovery.action.title}」的结果待核实。`}</span>
+    <button className="day-link" type="button" disabled={recovery.busy} onClick={resume}>核实上次操作</button>
+  </div>;
+}
 
 export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   action: DayForm;
@@ -66,17 +83,16 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const disconnected = useServiceUnavailable();
-  const form = useForm<DayFields>();
+  const scope = useLocation({ select: location => location.pathname });
+  const form = useForm<DayFields>({ defaultValues: action.initialRequest?.data });
   const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
-  const retry = useRef<{ data: DayFields; key: string } | null>(
-    action.retryKey && action.initialError instanceof TransportError && action.initialError.uncertain
-      ? { data: {}, key: action.retryKey } : null,
-  );
+  const retry = useRef<DayRequest | null>(action.initialRequest ?? null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [discard, setDiscard] = useState(false);
-  const [readBack, setReadBack] = useState(false);
+  const [readBack, setReadBack] = useState(action.initialReadBack ?? false);
+  const [readError, setReadError] = useState(action.initialReadError ?? '');
   const [timerReadMessage, setTimerReadMessage] = useState('');
   const [error, setError] = useState<unknown>(action.initialError ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
@@ -94,23 +110,69 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     else close();
   }
 
+  async function finish(request: DayRequest) {
+    await refresh();
+    clearDayRequest(scope, request);
+    retry.current = null;
+    close();
+    action.afterSave?.();
+  }
+
+  async function checkLatest() {
+    setReadError('');
+    const request = retry.current;
+    try {
+      if (request && action.readResult) {
+        trackDayRequest(scope, action, request, true);
+        await checkDayRequestWorkspace(request);
+        if (await action.readResult(request.data, request.key)) {
+          await finish(request);
+          return true;
+        }
+      }
+      await refresh(!request || !action.readResult);
+      setReadBack(true);
+      return true;
+    } catch (cause) {
+      setReadBack(false);
+      if (request) setReadError(errorMessage(cause));
+      return false;
+    } finally {
+      if (request && retry.current === request) {
+        // 已确认的请求由 finish 清除。未确认的请求可以从原路由继续核实。
+        trackDayRequest(scope, action, request, false);
+      }
+    }
+  }
+
   async function submit(input: DayFields) {
     if (disconnected || busy.current || (retry.current && !readBack)) return;
-    const request = retry.current ?? { data: input, key: crypto.randomUUID() };
+    let request = retry.current;
     busy.current = true;
     setSaving(true);
-    setError(null);
     setTimerReadMessage('');
     try {
+      if (request && action.readResult) {
+        try {
+          await checkDayRequestWorkspace(request);
+        } catch (cause) {
+          setReadBack(false);
+          setReadError(errorMessage(cause));
+          return;
+        }
+      }
+      setError(null);
+      request ??= await prepareDayRequest(action, input, crypto.randomUUID());
+      trackDayRequest(scope, action, request, true);
       await action.submit(request.data, request.key);
-      await refresh();
-      close();
-      action.afterSave?.();
+      await finish(request);
     } catch (cause) {
-      if (cause instanceof TransportError && cause.uncertain) {
+      const uncertain = request && cause instanceof TransportError && (cause.uncertain || retry.current);
+      if (uncertain) {
         retry.current = request;
         setReadBack(false);
       } else {
+        if (request) clearDayRequest(scope, request);
         retry.current = null;
       }
       if (cause instanceof ZodError) {
@@ -120,8 +182,9 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         }
         setError(new Error('请检查输入格式与长度。'));
       } else {
-        setError(cause);
+        setError(uncertain && cause instanceof TransportError && !cause.uncertain ? new TransportError(true, cause) : cause);
       }
+      if (retry.current && action.readResult) await checkLatest();
     } finally {
       busy.current = false;
       setSaving(false);
@@ -133,12 +196,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     busy.current = true;
     setSaving(true);
     try {
-      await refresh(true);
-      setReadBack(true);
-      return true;
-    } catch {
-      setReadBack(false);
-      return false;
+      return await checkLatest();
     } finally {
       busy.current = false;
       setSaving(false);
@@ -161,17 +219,20 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   const uncertain = error instanceof TransportError && error.uncertain;
+  const resumeRead = useEffectEvent(readLatest);
+  useEffect(() => { if (action.resumeRead) void resumeRead(); }, [action.resumeRead]);
   useOnServiceRecovery(() => { if (uncertain && !readBack) void readLatest(); });
   const draftChanged = problem?.code === 'DRAFT_CHANGED' || problem?.code === 'SCHEDULING_CONFLICTS_UNRESOLVED'
     || problem?.code === 'SCHEDULE_NOT_CONFIGURED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
   return <Dialog title={action.title} close={cancel} busy={saving} className={action.dialogClassName}
+    restoreFocus={action.restoreFocus && (() => { action.restoreFocus?.(); return false; })}
     initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
     <FormProvider {...form}>
     <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
       data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
       onChange={() => { setDirty(true); setDiscard(false); }}>
-      <fieldset className="contents" disabled={uncertain}>{action.content}</fieldset>
+      <fieldset className="contents" disabled={uncertain || (saving && !!action.readResult)}>{action.content}</fieldset>
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
       {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
         {rangeError
@@ -208,6 +269,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         </div> : null}
         {((action.refreshAfterConflict && problem?.status === 409) || problem?.code === 'EXECUTION_DEPENDENCY_UNMET') && <button type="button" className="day-link"
           disabled={saving} onClick={() => { void readLatest().then(success => { if (success) close(); }); }}>读取最新反馈</button>}
+        {uncertain && readError && <p>读取失败：{readError}</p>}
         {uncertain && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
           {readBack ? '已读取，可手动重试' : '读取最新结果'}
         </button>}

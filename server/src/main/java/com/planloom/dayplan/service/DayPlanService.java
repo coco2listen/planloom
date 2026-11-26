@@ -154,6 +154,16 @@ public interface DayPlanService {
     public Replay<FormalPlanSummaryVO> publish(long draft, String key, PublishDraftDTO request);
 
     /**
+     * 按原幂等键、目标和请求内容核实已提交的草稿操作。
+     *
+     * @param draft 原草稿标识
+     * @param key 原请求的幂等键
+     * @param request 原请求的数据
+     * @return 已提交的操作结果，无匹配记录时为空
+     */
+    public Replay<FormalPlanSummaryVO> readPublishResult(long draft, String key, PublishDraftDTO request);
+
+    /**
      * 按草稿版本拒绝草稿并保留只读历史。
      *
      * @param draft 草稿标识
@@ -163,6 +173,16 @@ public interface DayPlanService {
      * @throws com.planloom.common.exception.BusinessException 草稿已变化、已过期或未明确提交拒绝理由的取值时
      */
     public Replay<DraftRecordVO> reject(long draft, String key, RejectDraftDTO request);
+
+    /**
+     * 按原幂等键、目标和请求内容核实已提交的草稿操作。
+     *
+     * @param draft 原草稿标识
+     * @param key 原请求的幂等键
+     * @param request 原请求的数据
+     * @return 已提交的操作结果，无匹配记录时为空
+     */
+    public Replay<DraftRecordVO> readRejectResult(long draft, String key, RejectDraftDTO request);
 
     /**
      * 新增正式计划项、初始化执行层并保存新的计划版本。

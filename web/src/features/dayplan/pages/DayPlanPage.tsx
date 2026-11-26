@@ -1,16 +1,16 @@
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Calendar, FileText, TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { DayPlanItemVO, FreeSlotVO } from '../types/dayplan';
 import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, errorMessage, RangeFields, readRange, idempotencyHeaders } from '../components/DayDialog';
+import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
@@ -19,6 +19,12 @@ import { PlanItemFields } from '../components/PlanItemFields';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    focusDayHeading?: boolean;
+  }
+}
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY'; id: string };
 
@@ -49,6 +55,9 @@ function displayActivityDuration(seconds: number | null) {
 
 export function DayPlanPage({ date }: { date: string }) {
   const disconnected = useServiceUnavailable();
+  const router = useRouter();
+  const focusHeading = useLocation({ select: location => location.state.focusDayHeading });
+  const heading = useRef<HTMLHeadingElement>(null);
   const activityDeletion = useDesignToast();
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
@@ -59,11 +68,19 @@ export function DayPlanPage({ date }: { date: string }) {
     ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
   const [showVersions, setShowVersions] = useState(false);
   const [adjustSchedule, setAdjustSchedule] = useState(false);
-  const { forms, pending: commandPending, openForm, closeForm, run, correctTimer,
+  const { forms, pending: commandPending, recovery, checkingWorkspace, resumeRecovery, openForm, closeForm, run, correctTimer,
     correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
       refresh, async () => (await plan.refetch({ throwOnError: true })).data,
     );
   const data = plan.data;
+  const focusDecisionHeading = useEffectEvent(() => {
+    heading.current?.focus({ preventScroll: true });
+    const location = router.state.location;
+    router.history.replace(location.href, { ...location.state, focusDayHeading: undefined });
+  });
+  useEffect(() => {
+    if (data && focusHeading) focusDecisionHeading();
+  }, [data, focusHeading]);
   const restorePending = useRef(Boolean(returnView));
   useLayoutEffect(() => {
     if (!data || !returnView || !restorePending.current) return;
@@ -87,6 +104,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const enabledTags = (tags.data ?? []).filter((tag) => !tag.disabledAt);
   const planTags = enabledTags.filter(tag => tag.category === 'TASK' || tag.includeInPlan);
   const commandsDisabled = disconnected || commandPending || plan.isError;
+  const timerCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
     ? items.find((item) => item.planItemId === selection.id) ?? items[0]
     : selection ? undefined : items[0];
@@ -149,7 +167,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const lifeCount = formalPlan?.lifeItemCount ?? 0;
 
   return <div className="day-page day-plan-page page-frame">
-    <DateBar day={day} compactPicker
+    <DateBar day={day} compactPicker headingRef={heading}
       summary={formalPlan ? <><span>{`正式计划 · 第 ${formalPlan.versionNo} 版`}</span>
         <span className="day-total">{`共 ${formalPlan.itemCount} 项`}{lifeCount > 0 && `（含生活计划项 ${lifeCount}）`}</span>
         {day.planLayerFrozen && ' · 计划层已冻结'}
@@ -175,11 +193,12 @@ export function DayPlanPage({ date }: { date: string }) {
       <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程，草稿才能发布。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
+    {recovery && !forms.length && !commandPending && <DayRecoveryNotice recovery={recovery} resume={resumeRecovery} />}
     {runningTimer && runningTimer.businessDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>
       <Link to="/day/$date" params={{ date: runningTimer.businessDate }} className="day-link">查看原业务日期</Link>
-      <button type="button" className="day-link" disabled={commandsDisabled} onClick={() => void run(stopTimerAction(runningTimer))}>现在停止</button>
-      <button type="button" className="day-link" disabled={commandsDisabled || timerReadPending}
+      <button type="button" className="day-link" disabled={timerCommandsDisabled} onClick={() => void run(stopTimerAction(runningTimer))}>现在停止</button>
+      <button type="button" className="day-link" disabled={timerCommandsDisabled || timerReadPending}
         onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
     </section>}
     {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
@@ -234,7 +253,7 @@ export function DayPlanPage({ date }: { date: string }) {
                 <span className="day-timing">计时中 · {formatLocal(runningTimer.startedAt, zone).slice(11)} 开始</span>
                 {item.hints.overPlannedDuration && <span className="day-over-duration">已超出计划时长</span>}
               </> : item.execution.actualSeconds == null ? item.kind === 'LIFE' ? '可选记录' : displayDuration(null) : `实耗 ${displayDuration(item.execution.actualSeconds)}`}</small>
-              <TimerButtons item={item} running={runningTimer} commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} />
+              <TimerButtons date={date} zone={zone} item={item} running={runningTimer} runningZone={timerZone} commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>
         </section>
@@ -263,7 +282,7 @@ export function DayPlanPage({ date }: { date: string }) {
                   {activity.actualSeconds != null && <small>实际耗时</small>}</>}
             </div>
             <div className="day-activity-action">
-              <TimerButtons activity={activity} running={runningTimer} commandsDisabled={commandsDisabled}
+              <TimerButtons date={date} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone} commandsDisabled={timerCommandsDisabled}
                 openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>

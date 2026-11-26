@@ -1,0 +1,33 @@
+{
+  "separate": {
+    "differentWorkspace": true,
+    "differentDraft": true,
+    "oldNotice": false,
+    "canPublish": true
+  },
+  "independent": 1,
+  "original": {
+    "sameWorkspace": true,
+    "version": 1,
+    "focus": {
+      "tag": "H1",
+      "text": "20日 星期五"
+    },
+    "writes": [
+      null,
+      201
+    ],
+    "reads": [
+      [
+        200,
+        false
+      ],
+      [
+        200,
+        false
+      ]
+    ],
+    "originalKey": true,
+    "originalBody": true
+  }
+}

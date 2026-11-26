@@ -85,8 +85,16 @@ export function publishDraft(draftId: string, payload: PublishDraftDTO, headers:
   return request<FormalPlanSummaryVO>(`/api/drafts/${draftId}/publish`, { method: 'POST', json: payload, headers });
 }
 
+export function readPublishDraftResult(draftId: string, payload: PublishDraftDTO, headers: HeadersInit) {
+  return request<FormalPlanSummaryVO | null>(`/api/drafts/${draftId}/publish/result`, { method: 'POST', json: payload, headers });
+}
+
 export function rejectDraft(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
   return request<DraftRecordVO>(`/api/drafts/${draftId}/reject`, { method: 'POST', json: payload, headers });
+}
+
+export function readRejectDraftResult(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
+  return request<DraftRecordVO | null>(`/api/drafts/${draftId}/reject/result`, { method: 'POST', json: payload, headers });
 }
 
 export function createPlanItem(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
