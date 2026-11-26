@@ -38,5 +38,10 @@
     "overflow": 0
   },
   "hasUnassigned": 1,
-  "running": 1
+  "running": 1,
+  "longScope": {
+    "describesFullRange": true,
+    "fitsFilter": true,
+    "overflow": 0
+  }
 }

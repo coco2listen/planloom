@@ -158,17 +158,13 @@ test('统计连续用所选周期导航，两段读取时保留上次口径、�
       search: location.search,
       period: document.querySelector('.stats-segmented button[aria-pressed=true]')?.textContent,
       date: document.querySelector('.stats-date-controls button[aria-label="打开日期选择器"]')?.textContent?.trim(),
-      active: focus?.getAttribute('aria-label') ?? focus?.textContent?.trim(),
+      active: focus?.getAttribute('aria-label') ?? (focus === document.body ? 'BODY' : focus?.textContent?.trim()),
       status: document.querySelector('.stats-period-state')?.textContent?.trim(),
       chart: chart && [Math.round(chart.getBoundingClientRect().top + scrollY), Math.round(chart.getBoundingClientRect().height)],
       buckets: mainPlot?.dataset.bucketCount ?? null,
       analysisTop: analysis && Math.round(analysis.getBoundingClientRect().top + scrollY),
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
-  });
-  await page.getByRole('heading', { name: '统计', exact: true }).evaluate(node => {
-    node.setAttribute('tabindex', '-1');
-    (node as HTMLElement).focus();
   });
   const month = await sample();
   try {

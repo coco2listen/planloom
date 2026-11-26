@@ -151,9 +151,10 @@ function ScopePicker({ data, change, disabled }: { data: StatsVO; change: (filte
   const goal = data.dimension === 'GOAL';
   const all = goal ? '全部目标' : '全部类别';
   const selected = data.filter.kind === 'OBJECT' ? data.filter.ref?.id ?? 'ALL' : data.filter.kind;
+  const label = data.filter.ref?.name ?? (selected === 'UNASSIGNED' ? '未归属' : all);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><button type="button" className="button-secondary stats-scope" aria-label="统计范围"
-      disabled={disabled}>{data.filter.ref?.name ?? (selected === 'UNASSIGNED' ? '未归属' : all)}<ChevronDown size={14} aria-hidden /></button></PopoverTrigger>
+      aria-description={label} title={label} disabled={disabled}><span>{label}</span><ChevronDown size={14} aria-hidden /></button></PopoverTrigger>
     <PopoverContent align="end" className="stats-scope-options" aria-label="统计范围">
       <button type="button" aria-pressed={selected === 'ALL'} onClick={() => choose()}>{all}</button>
       {goal ? <>
