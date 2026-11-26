@@ -17,6 +17,7 @@ import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
@@ -33,6 +34,18 @@ import java.util.Optional;
  * @since 2026-11-20
  */
 public interface ExecutionService {
+    /**
+     * 在当前规划空间核实 Web 执行请求是否已经提交。
+     *
+     * @param operationId 原写入的接口操作标识
+     * @param scope 原写入的路径范围
+     * @param key 原写入的幂等键
+     * @param request 绑定为原 DTO 的请求体
+     * @return 原请求的提交状态
+     * @throws com.planloom.common.exception.BusinessException 原请求用途、内容、作用范围或渠道不符，或对象已永久删除
+     */
+    public ExecutionWriteResultVO readWriteResult(String operationId, Object scope, String key, Object request);
+
     /**
      * 为新发布或新增的正式计划项初始化执行状态。
      *

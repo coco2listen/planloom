@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { TransportError } from '../../../lib/http';
+import { ProblemError, TransportError } from '../../../lib/http';
 import { getDayPlan } from '../../dayplan/api/dayplan';
 import { errorMessage, type DayForm } from '../../dayplan/components/DayDialog';
 import {
@@ -10,7 +10,7 @@ import type { DayPlanVO } from '../../dayplan/types/dayplan';
 import { stopTimerForm } from '../components/ExecutionDetails';
 
 export function useExecutionCommands(
-  refresh: (throwOnError?: boolean) => Promise<unknown>,
+  refresh: (throwOnError?: boolean, cancelRefetch?: boolean) => Promise<unknown>,
   readTimer: () => Promise<DayPlanVO | undefined>,
 ) {
   const { scope, recovery, checkingWorkspace } = useDayCommandRecovery();
@@ -45,7 +45,7 @@ export function useExecutionCommands(
     };
     const restoreFocus = () => { requestAnimationFrame(focusAction); };
     async function finish(request: DayRequest) {
-      await refresh();
+      await refresh(false, Boolean(action.readResult));
       clearDayRequest(scope, request);
       action.afterSave?.();
       if (action.readResult) focusAfterCommand.current = focusAction;
@@ -67,7 +67,7 @@ export function useExecutionCommands(
             await finish(request);
             return;
           }
-          await refresh();
+          await refresh(false, true);
           openForm({ ...retry, initialReadBack: true, restoreFocus });
         } catch (readError) {
           openForm({ ...retry, initialReadError: errorMessage(readError), restoreFocus });
@@ -75,7 +75,8 @@ export function useExecutionCommands(
         trackDayRequest(scope, action, request, false);
       } else {
         if (request) clearDayRequest(scope, request);
-        openForm(retry);
+        if (cause instanceof ProblemError && action.handleProblem?.(cause.problem)) await refresh(false, true);
+        else openForm(retry);
       }
     } finally {
       commandRunning.current = false;

@@ -40,6 +40,7 @@ async function workspacePath(signal?: AbortSignal) {
 }
 
 export async function prepareDayRequest(action: DayForm, data: DayFields, key: string): Promise<DayRequest> {
+  action.prepare?.(data, key);
   return { data, key, workspace: action.readResult ? await workspacePath() : undefined };
 }
 

@@ -59,6 +59,7 @@ import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
 import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.execution.model.vo.ExecutionNoteVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.execution.model.vo.UnplannedActivityBlockedActionVO;
@@ -208,6 +209,13 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final TaskQueryService taskQueries;
     private final ReviewRoundQueryService reviewRounds;
     private final ReviewPassLookupService reviewPasses;
+
+    @Override
+    @Transactional(readOnly = true)
+    public ExecutionWriteResultVO readWriteResult(String operationId, Object scope, String key, Object request) {
+        boolean committed = audit.replay(key, operationId, false, request, scope, saved -> saved.resourceId()) != null;
+        return new ExecutionWriteResultVO(committed);
+    }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)

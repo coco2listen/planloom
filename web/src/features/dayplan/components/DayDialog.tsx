@@ -31,6 +31,7 @@ export function errorMessage(error: unknown) {
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
   | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked', string>>;
 type DayFieldName = keyof DayFields;
+type DayConflictField = NonNullable<Problem['versionConflict']>['fields'][number];
 
 function inputName(path: PropertyKey[]): DayFieldName | undefined {
   const field = path[0];
@@ -51,11 +52,18 @@ export type DayForm = {
   danger?: boolean;
   content?: ReactNode;
   contentAfterFeedback?: ReactNode;
+  defaultValues?: DayFields;
   variant?: 'activity-create' | 'timer-correction';
   invalidRangeMessage?: (input: DayFields) => string;
+  prepare?: (data: DayFields, key: string) => void;
   submit: (data: DayFields, key: string) => Promise<unknown>;
   readResult?: (data: DayFields, key: string) => Promise<boolean>;
+  handleProblem?: (problem: Problem) => boolean;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
+  fieldResolution?: {
+    fields: Partial<Record<string, { label: string; display: (value: unknown) => string; useCurrent: (value: unknown) => DayFields }>>;
+    rebase: (version: number) => void;
+  };
   afterSave?: () => void;
   confirmationNote?: string;
   dialogClassName?: string;
@@ -78,13 +86,13 @@ export function DayRecoveryNotice({ recovery, resume }: { recovery: DayCommandRe
 export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   action: DayForm;
   close: () => void;
-  refresh: (throwOnError?: boolean) => Promise<unknown>;
+  refresh: (throwOnError?: boolean, cancelRefetch?: boolean) => Promise<unknown>;
   zone: string;
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const disconnected = useServiceUnavailable();
   const scope = useLocation({ select: location => location.pathname });
-  const form = useForm<DayFields>({ defaultValues: action.initialRequest?.data });
+  const form = useForm<DayFields>({ defaultValues: action.initialRequest?.data ?? action.defaultValues });
   const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const retry = useRef<DayRequest | null>(action.initialRequest ?? null);
@@ -103,6 +111,9 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const unmetDependencies = [...new Map(dependencyConflicts.map(dependency => [dependency.taskId, dependency])).values()];
   const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
   const temporalEditor = action.variant != null;
+  const resolvedFields = action.fieldResolution?.fields;
+  const conflictFields = problem?.versionConflict?.fields;
+  const hasFieldResolution = conflictFields?.length && conflictFields.every(({ field }) => resolvedFields?.[field]);
 
   function cancel() {
     if (busy.current) return;
@@ -111,7 +122,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function finish(request: DayRequest) {
-    await refresh();
+    await refresh(false, Boolean(action.readResult));
     clearDayRequest(scope, request);
     retry.current = null;
     close();
@@ -130,7 +141,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           return true;
         }
       }
-      await refresh(!request || !action.readResult);
+      await refresh(!request || !action.readResult, Boolean(action.readResult));
       setReadBack(true);
       return true;
     } catch (cause) {
@@ -175,6 +186,11 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         if (request) clearDayRequest(scope, request);
         retry.current = null;
       }
+      if (cause instanceof ProblemError && action.handleProblem?.(cause.problem)) {
+        await refresh(false, true);
+        close();
+        return;
+      }
       if (cause instanceof ZodError) {
         for (const issue of cause.issues) {
           const field = inputName(issue.path);
@@ -218,6 +234,24 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     }
   }
 
+  function resolveDayField(field: DayConflictField, useCurrent: boolean) {
+    const conflict = problem?.versionConflict;
+    const editor = resolvedFields?.[field.field];
+    if (!problem || !conflict || !editor || !action.fieldResolution) return;
+    if (useCurrent) {
+      for (const [name, value] of Object.entries(editor.useCurrent(field.currentValue))) {
+        form.resetField(name as DayFieldName, { defaultValue: value ?? '' });
+      }
+    }
+    const remaining = conflict.fields.filter(candidate => candidate !== field);
+    if (remaining.length) {
+      setError(new ProblemError(problem.status, { ...problem, versionConflict: { ...conflict, fields: remaining } }));
+    } else {
+      action.fieldResolution.rebase(conflict.currentVersion);
+      setError(null);
+    }
+  }
+
   const uncertain = error instanceof TransportError && error.uncertain;
   const resumeRead = useEffectEvent(readLatest);
   useEffect(() => { if (action.resumeRead) void resumeRead(); }, [action.resumeRead]);
@@ -257,11 +291,27 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
             onClick={() => void openTimerCorrection(segment.segmentId)}>修正结束时刻</button>}
         </li>)}</ul>}
         {timerReadMessage && <p role="status">{timerReadMessage}</p>}
-        {problem?.versionConflict?.fields.map((field) => <p key={field.field}>
+        {hasFieldResolution ? conflictFields?.map(field => {
+          const editor = resolvedFields?.[field.field];
+          if (!editor) return null;
+          return <fieldset key={field.field} className="day-conflict-field" aria-label={editor.label + '冲突'}>
+            <legend>{editor.label}已更新</legend>
+            <dl>
+              <dt>当前值</dt><dd>{editor.display(field.currentValue)}</dd>
+              <dt>你的修改</dt><dd>{editor.display(field.proposedValue)}</dd>
+            </dl>
+            {field.lastChange && <p className="day-panel-note">{displayBusinessTime(field.lastChange.changedAt, zone)} · {field.lastChange.clientLabel
+              ?? (field.lastChange.channel === 'WEB' ? 'Web' : field.lastChange.channel)}</p>}
+            <div className="day-actions">
+              <button type="button" className="button-secondary" disabled={disconnected || saving} onClick={() => resolveDayField(field, true)}>使用当前值</button>
+              <button type="button" className="button-secondary" disabled={disconnected || saving} onClick={() => resolveDayField(field, false)}>保留我的修改</button>
+            </div>
+          </fieldset>;
+        }) : conflictFields?.map((field) => <p key={field.field}>
           {field.field} · 当前值 {JSON.stringify(field.currentValue)} · 提交值 {JSON.stringify(field.proposedValue)}
           {field.lastChange && ` · ${field.lastChange.clientLabel ?? field.lastChange.channel}`}
         </p>)}
-        {problem?.versionConflict && action.resolveConflict ? <div className="day-actions">
+        {problem?.versionConflict && !hasFieldResolution && action.resolveConflict ? <div className="day-actions">
           <button type="button" disabled={saving} onClick={() => { void readLatest().then((success) => { if (success) close(); }); }}>使用当前值</button>
           <button type="button" disabled={saving} onClick={() => {
             void action.resolveConflict?.(problem).then((resolved) => { if (resolved) setError(null); });

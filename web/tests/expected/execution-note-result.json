@@ -1,0 +1,16 @@
+{
+  "pending": "待核实的修改",
+  "retryDisabled": true,
+  "UI": "待核实的修改",
+  "saveVisible": false,
+  "writes": [
+    200
+  ],
+  "reads": [
+    null,
+    true
+  ],
+  "sameKey": true,
+  "sameBody": true,
+  "web": "待核实的修改"
+}

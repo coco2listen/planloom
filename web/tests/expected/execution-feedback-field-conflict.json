@@ -1,0 +1,21 @@
+{
+  "cleanField": "另一端的问题",
+  "dirtyField": {
+    "value": "本地位置",
+    "selection": [
+      1,
+      3
+    ],
+    "focused": true
+  },
+  "competing": [
+    true,
+    true
+  ],
+  "preservedProgress": "0",
+  "saved": {
+    "progress": 0,
+    "position": "另一端的位置",
+    "issue": "另一端的问题"
+  }
+}
