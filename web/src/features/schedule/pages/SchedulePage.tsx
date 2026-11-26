@@ -116,6 +116,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding
       <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
         suggestions={suggestions} disabled={disabled} highlighted={highlighted} removedOverrides={current.removed}
         cellDraft={template.cell} cellDirty={template.cellDirty} editCell={template.editCell} setCell={template.setCell}
+        focusForCell={template.focusForCell} rememberCellFocus={template.rememberCellFocus}
         onChange={template.change} addOverride={template.addOverride}
         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
       {(showSaveBar || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">

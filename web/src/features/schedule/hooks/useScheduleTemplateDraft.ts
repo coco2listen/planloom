@@ -3,7 +3,7 @@ import { queryClient } from '../../../app/providers';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import { readScheduleTemplateResult, saveScheduleTemplate } from '../api/schedule';
-import { cellHasChanges, rebaseCellDraft, type CellDraft } from '../components/scheduleCellDraft';
+import { cellHasChanges, rebaseCellDraft, type CellDraft, type CellFocus, type GridSelection } from '../components/scheduleCellDraft';
 import { saveScheduleTemplateSchema } from '../api/validation';
 import {
   clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
@@ -68,6 +68,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     ? (saved.submission ? 'uncertain' : 'draft') : saved.phase ?? 'draft');
   const [reading, setReading] = useState(false);
   const locked = useRef(false);
+  const cellFocus = useRef<{ selection: GridSelection; focus: CellFocus }>(undefined);
   const clean = useMemo(() => page && initialDraft(page), [page]);
   const changes = draft ? templateChanges(draft.original, draft.grid) : 0;
   const current = draft && (changes || cell || phase !== 'draft') ? draft : clean;
@@ -75,10 +76,28 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   const stale = !!((changes || cell) && draft && page && !sameBaseline(page, draft));
   const visiblePhase = phase === 'draft' && stale ? 'conflict' : phase;
 
+  function focusForCell(currentCell: CellDraft) {
+    const remembered = cellFocus.current;
+    return remembered?.selection === currentCell.selection ? remembered.focus : currentCell.focus;
+  }
+
+  function cellWithFocus(currentCell: CellDraft | undefined) {
+    return currentCell && { ...currentCell, focus: focusForCell(currentCell) };
+  }
+
   useLayoutEffect(() => {
-    const value = changes || cell || phase !== 'draft' ? { draft, cell, phase, submission } : undefined;
+    const value = changes || cell || phase !== 'draft' ? { draft, cell: cellWithFocus(cell), phase, submission } : undefined;
     storeSessionDraft(storageKey, value);
   }, [storageKey, changes, draft, cell, phase, submission]);
+
+  function rememberCellFocus(selection: GridSelection, focus: CellFocus) {
+    if (cell?.selection !== selection) return;
+    const previous = focusForCell(cell);
+    if (previous?.key === focus.key && previous.selection?.join() === focus.selection?.join()) return;
+    // 光标和选区只供恢复使用，持久化时无需重新渲染矩阵。
+    cellFocus.current = { selection, focus };
+    storeSessionDraft(storageKey, { draft, cell: { ...cell, focus }, phase, submission });
+  }
 
   function reset() {
     storeSessionDraft(storageKey);
@@ -153,7 +172,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
       }
       const sent = retry && submission ? submission : { payload: parsed.data, key: crypto.randomUUID() };
       // 浏览器可能在收到回执前重载，发出写入前即保留原请求身份。
-      storeSessionDraft(storageKey, { draft: snapshot, cell, phase: 'saving', submission: sent });
+      storeSessionDraft(storageKey, { draft: snapshot, cell: cellWithFocus(cell), phase: 'saving', submission: sent });
       setSubmission(sent);
       let versionId: string;
       try {
@@ -231,7 +250,8 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
         grid = setGridColumn(grid, weekday, cells);
         if (!cells && latest && current.removed[weekday]) removed[weekday] = latest;
       }
-      if (cell) setCell(rebaseCellDraft(cell, { grid: current.grid, original: current.original, boundary: current.boundary },
+      if (cell) setCell(rebaseCellDraft({ ...cell, focus: focusForCell(cell) },
+        { grid: current.grid, original: current.original, boundary: current.boundary },
         { grid, original: refreshed.original, boundary: refreshed.boundary }));
       setDraft(cell || templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
       setPhase('draft');
@@ -244,5 +264,6 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     }
   }
 
-  return { current, changes, cell, cellDirty, setCell, editCell, phase: visiblePhase, reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
+  return { current, changes, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase,
+    reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
 }

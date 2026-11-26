@@ -40,7 +40,7 @@ function blocks(cells: GridCell[]) {
 }
 
 export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled, highlighted,
-  removedOverrides, cellDraft, cellDirty, editCell, setCell, onChange, addOverride, removeOverride, undoOverride }: {
+  removedOverrides, cellDraft, cellDirty, editCell, setCell, focusForCell, rememberCellFocus, onChange, addOverride, removeOverride, undoOverride }: {
   grid: TemplateGrid;
   boundary: number;
   tags: ActivityTagVO[];
@@ -52,6 +52,8 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
   cellDirty: boolean;
   editCell: (cell: CellDraft | undefined) => void;
   setCell: Dispatch<SetStateAction<CellDraft | undefined>>;
+  focusForCell: (cell: CellDraft) => CellDraft['focus'];
+  rememberCellFocus: (selection: GridSelection, focus: NonNullable<CellDraft['focus']>) => void;
   onChange: (grid: TemplateGrid) => void;
   addOverride: (weekday: number) => void;
   removeOverride: (weekday: number) => void;
@@ -94,11 +96,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
     if (input?.selectionStart != null && input.selectionEnd != null) {
       focus.selection = [input.selectionStart, input.selectionEnd, input.selectionDirection ?? 'none'];
     }
-    setCell(previous => {
-      if (previous?.selection !== active) return previous;
-      if (previous.focus?.key === key && previous.focus.selection?.join() === focus.selection?.join()) return previous;
-      return { ...previous, focus };
-    });
+    rememberCellFocus(active, focus);
   }
 
   const rememberSelection = useEffectEvent(() => {
@@ -117,12 +115,13 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
       event.preventDefault();
       return;
     }
-    if (!active || !cellDraft?.focus) return;
+    const remembered = cellDraft && focusForCell(cellDraft);
+    if (!active || !remembered) return;
     event.preventDefault();
     const focused = document.activeElement;
     const anchor = cellButton({ column: active.anchor.column, start: active.end });
     if (focused && focused !== document.body && focused !== anchor && !editor.current?.contains(focused)) return;
-    const { key, selection } = cellDraft.focus;
+    const { key, selection } = remembered;
     const target = key === 'grid' ? anchor
       : editor.current?.querySelector<HTMLElement>(`[data-editor-focus="${CSS.escape(key)}"]:not(:disabled)`);
     (target ?? anchor)?.focus({ preventScroll: true });

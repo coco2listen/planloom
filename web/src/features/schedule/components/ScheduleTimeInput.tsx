@@ -1,6 +1,6 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
-  type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
+  type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '../../../components/ui/popover';
 import './ScheduleTimeInput.css';
@@ -12,23 +12,22 @@ const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max));
 
 const rowHeight = 28;
 
-function TimeWheelOption({ id, option, selected, position, reducedMotion, onSelect }: {
+const TimeWheelOption = memo(function TimeWheelOption({ id, option, selected, position, reducedMotion }: {
   id: string;
   option: number;
   selected: boolean;
   position: MotionValue<number>;
   reducedMotion: boolean;
-  onSelect: (value: number, event: MouseEvent) => void;
 }) {
   const y = useTransform(position, current => (option - current) * rowHeight);
   const opacity = useTransform(position, current => Math.max(0, 1 - Math.abs(option - current) * 0.24));
   const rotation = useTransform(position, current => (4 - clamp(option - current + 4, 8)) * 18);
 
-  return <motion.div className="schedule-time-wheel-option" id={id} role="option" aria-selected={selected}
-    style={{ y, opacity, rotateX: reducedMotion ? 0 : rotation }} onClick={event => onSelect(option, event)}>
+  return <motion.div className="schedule-time-wheel-option" id={id} role="option" aria-selected={selected} data-time-option={option}
+    style={{ y, opacity, rotateX: reducedMotion ? 0 : rotation }}>
     {format(option)}
   </motion.div>;
-}
+});
 
 function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
   segment: typeof hour;
@@ -47,7 +46,7 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
   const suppressClick = useRef(false);
 
   const snap = useCallback((value: number) => {
-    if (reducedMotion) position.jump(value);
+    if (reducedMotion || position.get() === value) position.jump(value);
     else animate(position, value, { type: 'spring', stiffness: 360, damping: 32 });
   }, [position, reducedMotion]);
 
@@ -154,7 +153,8 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
     const next = keys[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    gesture.current?.();
+    if (drag.current) clearDrag();
+    else gesture.current?.();
     wheelOffset.current = 0;
     select(next);
   }
@@ -165,14 +165,16 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
       style={{ '--wheel-row-height': `${rowHeight}px` } as CSSProperties}
       aria-activedescendant={selected === center ? `${id}-${selected}` : undefined} onKeyDown={handleKeyDown}
       onMouseDown={event => event.preventDefault()}
+      onClick={event => {
+        if (!(event.target instanceof Element) || (event.detail && suppressClick.current)) return;
+        const target = event.target.closest<HTMLElement>('[data-time-option]');
+        if (target) select(Number(target.dataset.timeOption));
+      }}
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onLostPointerCapture={endDrag}
       onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) clearDrag(); }}>
       <div className="schedule-time-wheel-selection" aria-hidden="true" />
       {Array.from({ length: segment.max + 1 }, (_, option) => <TimeWheelOption key={option} id={`${id}-${option}`}
-        option={option} selected={option === selected} position={position} reducedMotion={reducedMotion} onSelect={(value, event) => {
-          if (event.detail && suppressClick.current) return;
-          select(value);
-        }} />)}
+        option={option} selected={option === selected} position={position} reducedMotion={reducedMotion} />)}
     </div>
   </div>;
 }
