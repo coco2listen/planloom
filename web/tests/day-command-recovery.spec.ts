@@ -118,8 +118,17 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
     return latest.segmentId
   }
 
+  await page.clock.install({ time: new Date('2026-11-20T04:00:00Z') })
   await page.goto(service.url + dayPage)
   const segment = await loseReceipt('开始', '/api/plan-items/' + item.planItemId + '/timer', '开始计时', /^现在停止$/)
+  const timing = page.getByText(/^计时中 · .* 开始$/)
+  const timerOutput = () => timing.evaluate(element => ({
+    text: element.textContent,
+    live: Boolean(element.closest('[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]')),
+  }))
+  const firstTick = await timerOutput()
+  await page.clock.runFor(3100)
+  results['运行中'] = [firstTick, await timerOutput()]
   await service.setClock('2026-11-20T04:10:00Z')
   await loseReceipt('停止', '/api/execution-segments/' + segment + '/stop', '现在停止', /^(开始|继续)计时$/)
   const versions = await session.data('GET', target + '/plan-versions')

@@ -405,7 +405,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
-          disabled={blocked || saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
+          aria-disabled={saving || undefined}
+          disabled={!saving && (blocked || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict)}>
           {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
         </button>
       </footer>

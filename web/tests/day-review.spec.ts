@@ -431,7 +431,11 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await started;
   const pending = modal.getByRole('button', { name: '提交中…', exact: true });
   const disabledWhilePending = await pending.isDisabled();
+  await browserFrame(page);
+  const keepsPendingFocus = await pending.evaluate(button => button === document.activeElement);
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  const staysOpenWhilePending = await pending.isVisible();
   releaseRequest();
   await modal.waitFor({ state: 'hidden' });
 
@@ -439,6 +443,7 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await badge.waitFor();
   const current = page.locator('.review-confirmation-times');
   const confirmed = await current.innerText();
+  const confirmationAnnouncements = await page.getByRole('status').filter({ hasText: '首次确认于' }).allTextContents();
   const afterConfirm = await page.getByRole('region', { name: '待核对提醒' }).locator('h2').innerText();
   samples.push(...await compareConfirmation(page, info, '复盘已确认'));
 
@@ -481,7 +486,8 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
 
   expect(JSON.stringify({
-    preview, focusReturned, requestCount, disabledWhilePending, confirmed, afterConfirm, updated, afterUpdate,
+    preview, focusReturned, requestCount, disabledWhilePending, keepsPendingFocus, staysOpenWhilePending,
+    confirmed, confirmationAnnouncements, afterConfirm, updated, afterUpdate,
     passed, undone, dayPlanCanPass, overflow: samples.map(({ variant, width, overflow }) => ({ variant, width, overflow })),
   }, null, 2) + '\n').toMatchSnapshot('s3-review-confirmation-browser.json');
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {

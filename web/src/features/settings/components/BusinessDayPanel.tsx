@@ -165,7 +165,7 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, ch
             {!hasZone && <option value={zoneId} disabled>{zoneId}</option>}
             {items.map(zone => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneId} · {zone.displayName}</option>)}
           </select>
-          {zones.isPending ? <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />
+          {zones.isPending ? <LoaderCircle size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
             : <ChevronDown size={14} aria-hidden="true" />}
         </span>
       </label>
@@ -184,7 +184,7 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, ch
       <div className="row justify-end settings-business-actions">
         <Button type="button" variant="outline" disabled={busy} onClick={cancel}>取消</Button>
         <Button type="submit" ref={submitRef} disabled={!canSave}>
-          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />}{retry ? '按原请求重试' : '保存'}
+          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{retry ? '按原请求重试' : '保存'}
         </Button>
       </div>
     </form>

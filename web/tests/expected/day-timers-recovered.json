@@ -21,6 +21,16 @@
     "count": 1,
     "actualSeconds": null
   },
+  "运行中": [
+    {
+      "text": "计时中 · 12:00 开始",
+      "live": false
+    },
+    {
+      "text": "计时中 · 12:00 开始",
+      "live": false
+    }
+  ],
   "停止": {
     "focus": {
       "tag": "BUTTON",

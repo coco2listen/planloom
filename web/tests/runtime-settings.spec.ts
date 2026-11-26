@@ -20,6 +20,7 @@ test('从当前服务和 macOS 配置读取独立的运行状态与启动方式'
 })
 
 test('用键盘切换启动方式并等待实际配置写入', async ({ page, service }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const plist = await launchAgentPath(service.home)
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
@@ -41,9 +42,13 @@ test('用键盘切换启动方式并等待实际配置写入', async ({ page, se
     const keyboardTarget = await panel.locator(':focus').textContent()
     await page.keyboard.press('Space')
     await panel.getByRole('status', { name: '正在切换为登录后自动启动' }).waitFor()
+    const animation = () => login.locator('svg').evaluate(icon => getComputedStyle(icon).animationName)
+    const moving = await animation()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     pending = { keyboardTarget, manualSelected: await manual.getAttribute('aria-pressed'),
       loginSelected: await login.getAttribute('aria-pressed'), manualDisabled: await manual.isDisabled(),
-      loginDisabled: await login.isDisabled(), dialogs: await page.getByRole('alertdialog').count() }
+      loginDisabled: await login.isDisabled(), dialogs: await page.getByRole('alertdialog').count(),
+      animation: [moving, await animation()] }
   } finally {
     release()
   }

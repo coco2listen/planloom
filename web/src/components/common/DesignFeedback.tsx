@@ -64,7 +64,7 @@ export function DesignAlert(props: DesignAlertProps) {
       <div className="ui-alert-actions">
         {cancel && <AlertDialogCancel disabled={busy}>{cancel}</AlertDialogCancel>}
         {action && confirm && <Button ref={actionRef} type="button" variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={confirm}>
-          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />}{action}
+          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{action}
         </Button>}
       </div>
     </AlertDialogContent>

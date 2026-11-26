@@ -82,7 +82,7 @@ export function PlanningSpacePanel({ read, connected, degraded, onboarding, rest
     <div className="row between settings-section-heading">
       <h2 className="section-title">数据</h2>
       {canRelocate && data && <Button variant="outline" size="sm" disabled={!enabled} onClick={() => setDialog('change')}>
-        {restart.busy && <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />}
+        {restart.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
         更换位置
       </Button>}
     </div>
