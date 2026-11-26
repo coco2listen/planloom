@@ -221,16 +221,22 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     } catch (cause) {
       if (request && request === retry.current && action.timerReceipt && isDeletedResource(cause)) {
         // 写端点也会因独立删除返回 410，先以原键回执判断是否提交。
-        retry.current = { ...request, failedTimerReplay: cause };
-        setError(new TransportError(true, cause));
+        const replay = { ...request, failedTimerReplay: cause };
+        retry.current = replay;
         setReadBack(false);
         await checkLatest();
+        if (retry.current === replay) setError(new TransportError(true, cause));
         return;
       }
       const uncertain = request && cause instanceof TransportError && (cause.uncertain || retry.current);
       if (uncertain) {
         retry.current = request;
         setReadBack(false);
+        // 自动核实时延续提交忙态，到需要用户介入时再显示核实入口。
+        if (action.readResult) {
+          await checkLatest();
+          if (retry.current !== request) return;
+        }
       } else {
         if (request) clearDayRequest(scope, request);
         retry.current = null;
@@ -249,7 +255,6 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       } else {
         setError(uncertain && cause instanceof TransportError && !cause.uncertain ? new TransportError(true, cause) : cause);
       }
-      if (retry.current && action.readResult) await checkLatest();
     } finally {
       busy.current = false;
       setSaving(false);

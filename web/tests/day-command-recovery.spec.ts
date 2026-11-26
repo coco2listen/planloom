@@ -38,12 +38,15 @@ test('发布已生效但浏览器丢回执时凭原请求的读回直接到正�
   const path = '/api/drafts/' + draft.draftId + '/publish'
   const writes: { status: number; key?: string; body: string | null }[] = []
   const reads: { status: number; key?: string; body: string | null }[] = []
+  let releaseRead: (() => void) | undefined
+  const heldRead = new Promise<void>(resolve => { releaseRead = resolve })
   await page.route(service.url + path, async route => {
     const response = await route.fetch()
     writes.push({ status: response.status(), key: route.request().headers()['idempotency-key'], body: route.request().postData() })
     await route.abort('failed')
   })
   await page.route(service.url + path + '/result', async route => {
+    await heldRead
     const response = await route.fetch()
     reads.push({ status: response.status(), key: route.request().headers()['idempotency-key'], body: route.request().postData() })
     await route.fulfill({ response })
@@ -52,7 +55,22 @@ test('发布已生效但浏览器丢回执时凭原请求的读回直接到正�
   await page.goto(service.url + draftPage)
   await page.getByRole('button', { name: '发布草稿', exact: true }).click()
   const initialFocus = await focus(page)
-  await page.getByRole('button', { name: '确认发布', exact: true }).click()
+  const resultRequested = page.waitForRequest(service.url + path + '/result')
+  const dialog = page.getByRole('dialog')
+  const busy = dialog.getByRole('button', { name: '提交中…', exact: true })
+  let recovering
+  try {
+    await page.getByRole('button', { name: '确认发布', exact: true }).click()
+    await resultRequested
+    await busy.waitFor()
+    recovering = {
+      busy: await busy.isVisible(),
+      alert: await dialog.getByRole('alert').isVisible(),
+      manualRead: await dialog.getByRole('button', { name: '读取最新结果', exact: true }).isVisible(),
+    }
+  } finally {
+    releaseRead?.()
+  }
   await page.waitForURL(service.url + dayPage, { timeout: 5_000 })
   await page.getByRole('heading', { level: 1 }).waitFor()
 
@@ -60,6 +78,7 @@ test('发布已生效但浏览器丢回执时凭原请求的读回直接到正�
   const versions = await session.data('GET', target + '/plan-versions')
   const report = {
     initialFocus,
+    recovering,
     route: new URL(page.url()).pathname,
     focus: await focus(page),
     writes: writes.map(write => write.status),

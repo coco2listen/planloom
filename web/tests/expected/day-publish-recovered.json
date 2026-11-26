@@ -3,6 +3,11 @@
     "tag": "BUTTON",
     "text": "取消"
   },
+  "recovering": {
+    "busy": true,
+    "alert": false,
+    "manualRead": false
+  },
   "route": "/day/2026-11-20",
   "focus": {
     "tag": "H1",
