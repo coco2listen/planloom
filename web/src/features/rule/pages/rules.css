@@ -87,6 +87,7 @@
 .rule-goal-option small { margin-inline-start: auto; }
 .rule-text-conflict > div { width: 100%; }
 .rule-text-conflict button { margin-block-start: 4px; }
+.rule-form button[aria-disabled=true] { opacity: .6; cursor: default; }
 .rule-empty { display: grid; gap: 4px; }
 @media (max-width: 550px) {
   .rule-scope-comparison { grid-template-columns: 1fr; gap: 4px; }

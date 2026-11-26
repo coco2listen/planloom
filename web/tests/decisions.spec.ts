@@ -213,3 +213,49 @@ test.describe('决策画板', () => {
     }
   })
 })
+
+test('决策读取失败后可原地重读，引用目标退出后仍可回看原规划结论', async ({ page, service }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { create, send, web } = await decisionSession(page, service)
+  const target = (await create('/goals', 'decision-target', { name: '将移除的目标' })).goal.goal
+  const targetPath = '/goals/' + target.goalId
+  const dependency = await create('/decisions', 'decision-dependency', { question: '下次查阅原始记录？', status: 'PENDING' })
+  await create('/decisions', 'decision-kept', { question: '如何续接规划？', status: 'CONFIRMED',
+    conclusion: '保留已经商定的范围。', dependsOnDecisionIds: [dependency.decisionId],
+    links: [{ targetType: 'GOAL', targetId: target.goalId }],
+  })
+  await page.route('**/api/decisions', route => route.fulfill({ status: 503, contentType: 'application/problem+json',
+    body: JSON.stringify({ type: 'about:blank', title: '暂不可用', detail: '暂时无法读取决策。', status: 503, code: 'SERVICE_UNAVAILABLE' }),
+  }), { times: 1 })
+  await page.goto(service.url + '/rules')
+  const section = page.getByRole('region', { name: '决策', exact: true })
+  const alert = section.getByRole('alert')
+  const message = await alert.getByText('暂时无法读取决策。', { exact: true }).textContent()
+  await alert.getByRole('button', { name: '重新读取', exact: true }).press('Enter')
+  const conclusion = section.getByRole('region', { name: '已确认' }).getByText('保留已经商定的范围。')
+  await conclusion.waitFor()
+  const focusAfterRetry = await section.getByRole('heading', { name: '决策', exact: true }).and(page.locator(':focus')).count()
+  const ruleFlow = section.getByText(/已确认只表示规划结论已定/)
+  const readOnlyCopy = await ruleFlow.textContent()
+  const targetLink = section.getByRole('link', { name: '目标 将移除的目标' })
+  await targetLink.waitFor()
+  const preview = await send('POST', targetPath + '/deletion-preview', 'preview-missing-decision-target', undefined, web)
+  const deleteQuery = new URLSearchParams({ baseVersion: '0', previewBasis: preview.data.previewBasis })
+  const deleted = await send('DELETE', targetPath + '?' + deleteQuery, 'remove-decision-target', undefined, web)
+  const missing = page.waitForResponse(response => response.request().method() === 'GET' && response.url().endsWith('/api' + targetPath))
+  await targetLink.press('Enter')
+  const response = await missing
+  const missingHeading = page.getByRole('heading', { name: '未找到目标' })
+  await missingHeading.waitFor()
+  const recovery = { status: response.status(), reason: await missingHeading.textContent(),
+    retry: await page.getByRole('button', { name: '重新读取', exact: true }).count() }
+  await page.goBack()
+  await conclusion.waitFor()
+  const after = await send('GET', '/decisions', 'decision-read-after-removal')
+  const confirmed = after.data.items.find((item: { status: string }) => item.status === 'CONFIRMED')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(JSON.stringify({ message, focusAfterRetry, readOnlyCopy, deleted: deleted.status, recovery,
+    returned: new URL(page.url()).pathname, confirmed: [confirmed.status, confirmed.conclusion, confirmed.links.length,
+      confirmed.dependsOn.map((item: { question: string }) => item.question)], overflow,
+  }, null, 2) + '\n').toMatchSnapshot('decisions-narrow-read-recovery.json')
+})
