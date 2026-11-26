@@ -8,7 +8,7 @@ import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
-import type { DayPlanItemVO, FreeSlotVO } from '../types/dayplan';
+import type { CreatePlanItemDTO, DayPlanItemVO, FreeSlotVO, UpdatePlanItemDTO } from '../types/dayplan';
 import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayFields } from '../components/DayDialog';
@@ -29,6 +29,7 @@ declare module '@tanstack/react-router' {
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY'; id: string };
 type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
+type PlanItemWrite = { itemId: string; body: UpdatePlanItemDTO } | { itemId?: undefined; body: CreatePlanItemDTO };
 
 const viewKey = (date: string) => 'planloom:day:view:' + date;
 
@@ -153,25 +154,35 @@ export function DayPlanPage({ date }: { date: string }) {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const neighbors = item ? neighboringItemIds(items, item) : [];
     let savedItemId: string | undefined;
-    let adjacentId: string | undefined;
+    let committed = false;
+    let prepared: { key: string; write: PlanItemWrite } | undefined;
     let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
-    async function send(input: DayFields, key: string, verify: boolean) {
+    function prepare(input: DayFields, key: string) {
       const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
-      const headers = idempotencyHeaders(key);
       if (item) {
-        const update = verify ? api.readUpdatePlanItemResult : api.updatePlanItem;
-        return (await update(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), headers)).data.data;
+        prepared = { key, write: { itemId: item.planItemId, body: updatePlanItemSchema.parse({ basePlanVersion, timeRange }) } };
+        return;
       }
       const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
       if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
       const review = input.kind === 'REVIEW' && selected
         ? { reviewSequenceId: selected.reviewSequenceId, round: selected.round } : undefined;
-      const create = verify ? api.readCreatePlanItemResult : api.createPlanItem;
-      const saved = (await create(date, createPlanItemSchema.parse({
+      prepared = { key, write: { body: createPlanItemSchema.parse({
         basePlanVersion, timeRange, activityTagId: input.activityTagId, review,
         kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
-      }), headers)).data.data;
+      }) } };
+    }
+    async function send(key: string, verify: boolean) {
+      if (prepared?.key !== key) throw new Error('缺少本次提交的数据，请重新保存。');
+      const { write } = prepared;
+      const headers = idempotencyHeaders(key);
+      if (write.itemId !== undefined) {
+        const update = verify ? api.readUpdatePlanItemResult : api.updatePlanItem;
+        return (await update(write.itemId, write.body, headers)).data.data;
+      }
+      const create = verify ? api.readCreatePlanItemResult : api.createPlanItem;
+      const saved = (await create(date, write.body, headers)).data.data;
       savedItemId = saved?.planItemId;
       return saved;
     }
@@ -181,12 +192,12 @@ export function DayPlanPage({ date }: { date: string }) {
         ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
         : <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
           dueRounds={schedulableRounds} />,
-      submit: (input, key) => send(input, key, false),
-      readResult: async (input, key) => (await send(input, key, true)) !== null,
-      afterSave: item ? () => {
-        if (!planItemButton(item.planItemId)) adjacentId = selectAdjacent(neighbors);
-      } : undefined,
+      prepare,
+      submit: (_, key) => send(key, false),
+      readResult: async (_, key) => (await send(key, true)) !== null,
+      afterSave: () => { committed = true; },
       restoreFocus: () => {
+        const adjacentId = committed && item && !planItemButton(item.planItemId) ? selectAdjacent(neighbors) : undefined;
         const replacement = savedItemId ? document.getElementById(`day-track-item-${savedItemId}`) : null;
         const adjacent = adjacentId ? planItemButton(adjacentId) : undefined;
         const target = [trigger, freeSlot ? replacement : null, adjacent, planItemsHeading.current].find(canRestoreFocus);
@@ -205,15 +216,16 @@ export function DayPlanPage({ date }: { date: string }) {
     if (planCommandsDisabled) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const neighbors = neighboringItemIds(items, item);
-    let adjacentId: string | undefined;
+    let committed = false;
     openForm({
       title: '删除计划项', submitLabel: '确认删除', danger: true,
       content: <p>从正式计划移除「{item.title}」 · {displayRange(item.timeRange, zone)}。</p>,
       submit: (_, key) => api.deletePlanItem(item.planItemId, item.planVersion, idempotencyHeaders(key)),
       readResult: async (_, key) => (await api.readDeletePlanItemResult(item.planItemId, item.planVersion, idempotencyHeaders(key))).data.data !== null,
       refreshAfterConflict: true,
-      afterSave: () => { adjacentId = selectAdjacent(neighbors); },
+      afterSave: () => { committed = true; },
       restoreFocus: () => {
+        const adjacentId = committed ? selectAdjacent(neighbors) : undefined;
         const adjacent = adjacentId ? planItemButton(adjacentId) : undefined;
         const target = [adjacent, trigger, planItemsHeading.current].find(canRestoreFocus);
         if (target && document.activeElement === document.body) target.focus();

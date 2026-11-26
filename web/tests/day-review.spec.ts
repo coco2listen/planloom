@@ -198,6 +198,43 @@ test('没有正式计划时只显示真实的计划外投入', async ({ page, se
   }
 });
 
+test('窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详情，刷新后事实一致', async ({ page, service }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(exampleNow));
+  const { request, post } = await setupReview(page, service);
+  const { activityTagId } = (await data(await request('activity-tags'))).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY');
+  const name = '连续复盘条目' + 'LongReviewReference'.repeat(8);
+  const carrier = await data(await post(`days/${reviewDate}/unplanned-activities`, { name, activityTagId }));
+  await data(await post('unplanned-activities/' + carrier.unplannedActivityId + '/timer', { baseVersion: carrier.version }));
+  await page.goto(service.url + `/day/${reviewDate}/review`);
+  const reminder = page.getByRole('region', { name: '待核对提醒' });
+  const timeline = page.getByRole('complementary', { name: '复盘时间轴' });
+  const marker = timeline.getByRole('button', { name: '实际：' + name, exact: true });
+  const sidebar = page.locator('.day-sidebar');
+  async function observe() {
+    await reminder.getByText(name, { exact: false }).waitFor();
+    await marker.focus();
+    await page.keyboard.press('Enter');
+    await sidebar.getByRole('heading', { name, exact: true }).scrollIntoViewIfNeeded();
+    await browserFrame(page);
+    return {
+      selection: await marker.getAttribute('aria-pressed'),
+      pending: (await reminder.innerText()).includes('的计时仍在运行'),
+      canStop: await reminder.getByRole('button', { name: '现在停止', exact: true }).isEnabled(),
+      detail: await sidebar.getByText('计划外活动', { exact: true }).count(),
+      totals: await page.locator('.review-overview dd').allTextContents(),
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    };
+  }
+  const before = await observe();
+  await page.reload();
+  const after = await observe();
+  const screenshot = info.outputPath('窄屏长名称待核对.png');
+  await reminder.screenshot({ path: screenshot, animations: 'disabled' });
+  await info.attach('窄屏长名称待核对', { path: screenshot, contentType: 'image/png' });
+  expect(JSON.stringify({ before, after }, null, 2) + '\n').toMatchSnapshot('day-review-long-narrow.json');
+});
+
 test('过去复盘的补录、作废和恢复只重算执行事实', async ({ page, service }) => {
   await service.setClock(exampleNow);
   const { request, post } = await setupReview(page, service);
