@@ -270,3 +270,45 @@ test('数据锚点穿过窄屏断点和上方读回，仍可用滚轮、键盘�
     pointer: { restored: pointer.inView, category: pointer.selected, focus: pointer.focus, overflow: pointer.overflow },
   }, null, 2) + '\n').toMatchSnapshot('settings-async-anchor-controls.json')
 })
+
+test('设置断线与换进程时原区块位置不跳动，缓存状态只提示一次', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const observations = []
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto(service.url + '/settings?category=data')
+    for (const section of sections) {
+      await page.getByRole('region', { name: section.category, exact: true })
+        .getByRole('button', { name: section.ready, exact: true }).waitFor()
+    }
+    const data = page.getByRole('region', { name: '数据', exact: true })
+    const change = data.getByRole('button', { name: '更换位置', exact: true })
+    await change.waitFor()
+    await data.focus()
+    const position = () => data.evaluate(async element => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return Math.round(element.getBoundingClientRect().top)
+    })
+    const before = await position()
+    await service.stopProcess()
+    await page.getByRole('button', { name: '服务不可用，刷新状态', exact: true }).waitFor()
+    const offline = {
+      offset: await position() - before,
+      focused: await data.evaluate(element => document.activeElement === element),
+      cacheMessages: await page.getByRole('main').getByText(/^缓存数据(?:可能已过期。)?$/).count(),
+      moveDisabled: await change.isDisabled(),
+      overflow: await horizontalOverflow(page),
+    }
+    await service.restartInitialized()
+    await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+    await change.and(data.locator(':enabled')).waitFor()
+    const recovered = {
+      offset: await position() - before,
+      focused: await data.evaluate(element => document.activeElement === element),
+      cacheMessages: await page.getByRole('main').getByText(/^缓存数据(?:可能已过期。)?$/).count(),
+      overflow: await horizontalOverflow(page),
+    }
+    observations.push({ width: viewport.width, offline, recovered })
+  }
+  expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('settings-disconnected-position.json')
+})

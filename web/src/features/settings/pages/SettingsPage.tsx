@@ -4,11 +4,12 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
+import { UiStatusPill } from '../../../components/common/DesignPills';
 import { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { useGetPlanningSpace, useWelcomeProgress } from '../../setup/api/setup';
 import { useCompleteWelcome } from '../../setup/hooks/useCompleteWelcome';
 import { useWelcomeSettings } from '../../setup/hooks/useWelcomeSettings';
-import { useGetHealth, WorkspaceAdmissionContext } from '../api/health';
+import { useGetHealth, useServiceUnavailable, WorkspaceAdmissionContext } from '../api/health';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
 import { RuntimePanel } from '../components/RuntimePanel';
@@ -43,9 +44,10 @@ export function SettingsPage() {
   const degraded = health.data?.data.data.status === 'DEGRADED';
   const connected = health.isSuccess;
   const workspace = useContext(WorkspaceAdmissionContext);
+  const cached = useServiceUnavailable() && planningSpace.data !== undefined && restart.state !== 'offline';
   const pid = health.data?.data.data.pid;
   const progress = useWelcomeProgress(connected && !degraded, pid);
-  const onboarding = !progress.data?.completedAt;
+  const onboarding = !(progress.data?.completedAt || (workspace.readOnly && workspace.admitted));
   const settings = useWelcomeSettings(onboarding, health, planningSpace);
   const finish = useCompleteWelcome(pid);
   const [active, setActive] = useState<SettingsCategory>(degraded ? 'data' : category ?? 'business-day');
@@ -140,6 +142,9 @@ export function SettingsPage() {
     <main className="page-frame settings-frame stack">
       <header className="settings-title">
         <h1 className="page-title">设置</h1>
+        <div role="status" className={cached ? undefined : 'sr-only'}>
+          {cached && <><UiStatusPill kind="warning">缓存数据</UiStatusPill><span className="sr-only">可能已过期。</span></>}
+        </div>
         {onboarding && (settings.passed === 4
           ? <Button variant="pill-primary" disabled={!progress.data || progress.isError || restart.busy || finish.isPending}
               onClick={() => finish.mutate(true, { onError: () => void settings.refresh() })}>

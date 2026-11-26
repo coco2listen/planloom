@@ -68,7 +68,9 @@ export function MainLayout() {
   const verifying = ready && !workspaceReady && Boolean(workspace);
   const readOnly = !workspaceReady && Boolean(workspace);
   const generation = workspace?.generation ?? 0;
-  const admission = useMemo(() => ({ generation, readOnly }), [generation, readOnly]);
+  const admittedWorkspace = workspace?.admitted ?? false;
+  const admission = useMemo(() => ({ generation, readOnly, admitted: admittedWorkspace }),
+    [admittedWorkspace, generation, readOnly]);
 
   useLayoutEffect(() => {
     if (candidate && pid !== undefined) {
