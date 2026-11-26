@@ -1,0 +1,38 @@
+{
+  "no-preference": {
+    "initialCentered": true,
+    "hadCapture": true,
+    "lost": true,
+    "beforeRelease": "09:30",
+    "canceledCentered": true,
+    "afterLostCapture": "09:30",
+    "afterArrow": "09:31",
+    "afterOldPointerRelease": "09:31",
+    "afterScrollTakeover": {
+      "value": "09:32",
+      "centered": true
+    },
+    "afterEscape": {
+      "open": false,
+      "focus": "开始时间"
+    }
+  },
+  "reduce": {
+    "initialCentered": true,
+    "hadCapture": true,
+    "lost": true,
+    "beforeRelease": "09:30",
+    "canceledCentered": true,
+    "afterLostCapture": "09:30",
+    "afterArrow": "09:31",
+    "afterOldPointerRelease": "09:31",
+    "afterScrollTakeover": {
+      "value": "09:32",
+      "centered": true
+    },
+    "afterEscape": {
+      "open": false,
+      "focus": "开始时间"
+    }
+  }
+}

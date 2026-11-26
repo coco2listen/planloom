@@ -263,6 +263,52 @@ class ScheduleContractTest {
     }
 
     @Test
+    void templateResultProvesOriginalKeyAndStaleConditionalWriteDoesNotCreateAVersion() throws Exception {
+        initialize("UTC", "00:00");
+        String payload = template(builtin("STUDY"), "09:00", "12:00").toString();
+        String resultPath = TEMPLATE + "/result";
+        String header = "X-Planloom-Template-Version";
+        Observation absent = request(write(post(resultPath), "local", payload));
+        Observation instance = request(write(put(TEMPLATE).header("X-Planloom-Service-Pid", "0"), "local", payload));
+        Observation concurrent = request(write(put(TEMPLATE), "other", payload));
+        String version = concurrent.data().path("versionId").asString();
+        Observation unknown = request(write(post(resultPath), "local", payload));
+        Observation stale = request(write(put(TEMPLATE).header(header, "unconfigured"), "local", payload));
+        Observation confirmed = request(write(post(resultPath), "other", payload));
+        Observation repeated = request(write(put(TEMPLATE).header(header, "unconfigured"), "other", payload));
+        Observation accepted = request(write(put(TEMPLATE).header(header, version), "local", payload));
+        Observation latest = request(get("/api/schedule"));
+        Observation mismatched = request(write(post(resultPath), "local",
+            template(builtin("WORK"), "09:00", "12:00").toString()));
+
+        assertThat("""
+            no key: %d %b
+            stale service: %d %s
+            identical other write: %d; original key lookup: %d %b
+            stale: %d %s
+            confirmed: %d same=%b; replay: %d same=%b
+            accepted: %d different=%b and current=%b
+            mismatched: %d %s
+            """.formatted(absent.status(), absent.data().isNull(), instance.status(), instance.code(),
+            concurrent.status(), unknown.status(), unknown.data().isNull(),
+            stale.status(), stale.code(),
+            confirmed.status(), confirmed.data().equals(concurrent.data()), repeated.status(), repeated.data()
+                .equals(concurrent.data()),
+            accepted.status(), !accepted.data().path("versionId").asString().equals(version),
+            accepted.data().equals(latest.data().path("template").path("version")),
+            mismatched.status(), mismatched.code()))
+            .isEqualTo("""
+                no key: 200 true
+                stale service: 409 VERSION_CONFLICT
+                identical other write: 201; original key lookup: 200 true
+                stale: 409 VERSION_CONFLICT
+                confirmed: 200 same=true; replay: 201 same=true
+                accepted: 201 different=true and current=true
+                mismatched: 422 IDEMPOTENCY_KEY_REUSED
+                """);
+    }
+
+    @Test
     void exceptionChangesStartAtSaveTimeAndTemplateSaveDoesNotCutTheException() throws Exception {
         initialize("UTC", "00:00");
         String study = builtin("STUDY");

@@ -1,6 +1,6 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
-  type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+  type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '../../../components/ui/popover';
 import './ScheduleTimeInput.css';
@@ -18,23 +18,24 @@ function TimeWheelOption({ id, option, selected, position, reducedMotion, onSele
   selected: boolean;
   position: MotionValue<number>;
   reducedMotion: boolean;
-  onSelect: (value: number) => void;
+  onSelect: (value: number, event: MouseEvent) => void;
 }) {
   const y = useTransform(position, current => (option - current) * rowHeight);
   const opacity = useTransform(position, current => Math.max(0, 1 - Math.abs(option - current) * 0.24));
   const rotation = useTransform(position, current => (4 - clamp(option - current + 4, 8)) * 18);
 
   return <motion.div className="schedule-time-wheel-option" id={id} role="option" aria-selected={selected}
-    style={{ y, opacity, rotateX: reducedMotion ? 0 : rotation }} onClick={() => onSelect(option)}>
+    style={{ y, opacity, rotateX: reducedMotion ? 0 : rotation }} onClick={event => onSelect(option, event)}>
     {format(option)}
   </motion.div>;
 }
 
-function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
+function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
   segment: typeof hour;
   selected: number;
   onSelect: (value: number) => void;
   reducedMotion: boolean;
+  gesture: { current: (() => void) | null };
 }) {
   const id = useId();
   const center = clamp(selected, segment.max);
@@ -43,6 +44,7 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
   const list = useRef<HTMLDivElement>(null);
   const wheelOffset = useRef(0);
   const drag = useRef<{ id: number; y: number; position: number; active: boolean }>(null);
+  const suppressClick = useRef(false);
 
   const snap = useCallback((value: number) => {
     if (reducedMotion) position.jump(value);
@@ -62,9 +64,35 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
     if (next !== selected) onSelect(next);
   }
 
+  function clearDrag() {
+    const previous = drag.current;
+    if (!previous) return;
+    drag.current = null;
+    gesture.current = null;
+    const node = list.current;
+    if (node?.hasPointerCapture(previous.id)) node.releasePointerCapture(previous.id);
+  }
+
+  function cancelDrag() {
+    if (!drag.current) return;
+    clearDrag();
+    snap(target.current);
+  }
+
+  const cancelOnBlur = useEffectEvent(cancelDrag);
+  useEffect(() => {
+    const blur = () => cancelOnBlur();
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('blur', blur);
+      if (drag.current) gesture.current = null;
+    };
+  }, [gesture]);
+
   const handleWheel = useEffectEvent((event: WheelEvent) => {
     if (event.ctrlKey || event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     event.preventDefault();
+    gesture.current?.();
     const distance = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? event.deltaY * rowHeight * 5
       : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * rowHeight : event.deltaY;
     wheelOffset.current += distance;
@@ -83,8 +111,12 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return;
+    gesture.current?.();
     wheelOffset.current = 0;
-    drag.current = { id: event.pointerId, y: event.clientY, position: position.get(), active: false };
+    suppressClick.current = false;
+    position.jump(target.current);
+    drag.current = { id: event.pointerId, y: event.clientY, position: target.current, active: false };
+    gesture.current = cancelDrag;
   }
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
@@ -94,6 +126,7 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
     if (!start.active) {
       if (Math.abs(distance) < 4) return;
       start.active = true;
+      suppressClick.current = true;
       position.stop();
       event.currentTarget.setPointerCapture(event.pointerId);
     }
@@ -103,12 +136,12 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
   function endDrag(event: PointerEvent<HTMLDivElement>) {
     const start = drag.current;
     if (start?.id !== event.pointerId) return;
-    drag.current = null;
-    if (!start.active) return;
     if (event.type !== 'pointerup') {
-      snap(center);
+      cancelDrag();
       return;
     }
+    clearDrag();
+    if (!start.active) return;
     // 快速松手时按当前速度多滚几档，再吸附到整档。
     const inertia = reducedMotion ? 0 : Math.max(-5, Math.min(5, position.getVelocity() * 0.12));
     select(Math.round(position.get() + inertia));
@@ -119,6 +152,8 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
     const next = keys[event.key];
     if (next === undefined) return;
     event.preventDefault();
+    gesture.current?.();
+    wheelOffset.current = 0;
     select(next);
   }
 
@@ -129,16 +164,20 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion }: {
       aria-activedescendant={selected === center ? `${id}-${selected}` : undefined} onKeyDown={handleKeyDown}
       onMouseDown={event => event.preventDefault()}
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onLostPointerCapture={endDrag}
-      onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) drag.current = null; }}>
+      onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) clearDrag(); }}>
       <div className="schedule-time-wheel-selection" aria-hidden="true" />
       {Array.from({ length: segment.max + 1 }, (_, option) => <TimeWheelOption key={option} id={`${id}-${option}`}
-        option={option} selected={option === selected} position={position} reducedMotion={reducedMotion} onSelect={select} />)}
+        option={option} selected={option === selected} position={position} reducedMotion={reducedMotion} onSelect={(value, event) => {
+          if (event.detail && suppressClick.current) return;
+          select(value);
+        }} />)}
     </div>
   </div>;
 }
 
-export function ScheduleTimeInput({ label, value, onChange }: {
+export function ScheduleTimeInput({ label, focusKey, value, onChange }: {
   label: string;
+  focusKey: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -146,6 +185,7 @@ export function ScheduleTimeInput({ label, value, onChange }: {
   const field = useRef<HTMLInputElement>(null);
   const firstDigit = useRef<{ segment: typeof hour; value: string }>(null);
   const restoreCaret = useRef<number>(null);
+  const gesture = useRef<(() => void) | null>(null);
   const [open, setOpen] = useState(false);
   const reducedMotion = !!useReducedMotion();
 
@@ -173,6 +213,7 @@ export function ScheduleTimeInput({ label, value, onChange }: {
   }
 
   function changeText(event: ChangeEvent<HTMLInputElement>) {
+    gesture.current?.();
     const { value: text, selectionStart } = event.currentTarget;
     const inserted = (event.nativeEvent as InputEvent).data;
     if (inserted && /^\d$/.test(inserted)) {
@@ -191,6 +232,7 @@ export function ScheduleTimeInput({ label, value, onChange }: {
   }
 
   function closeWheel() {
+    gesture.current?.();
     firstDigit.current = null;
     field.current?.focus();
     setOpen(false);
@@ -205,7 +247,9 @@ export function ScheduleTimeInput({ label, value, onChange }: {
       closeWheel();
       return;
     }
+    if (/^(Arrow(Left|Right|Up|Down)|Backspace|Delete|\d)$/.test(key)) gesture.current?.();
     if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      if (event.shiftKey) return;
       event.preventDefault();
       firstDigit.current = null;
       const next = key === 'ArrowLeft' ? hour : minute;
@@ -225,12 +269,15 @@ export function ScheduleTimeInput({ label, value, onChange }: {
   }
 
   return <Popover open={open} onOpenChange={next => {
-    if (!next) firstDigit.current = null;
+    if (!next) {
+      gesture.current?.();
+      firstDigit.current = null;
+    }
     setOpen(next);
   }}>
     <PopoverAnchor asChild>
       <Input ref={field} type="text" inputMode="numeric" autoComplete="off" className="schedule-time-input"
-        aria-label={label} aria-haspopup="dialog" aria-controls={open ? id : undefined}
+        aria-label={label} data-editor-focus={focusKey} aria-haspopup="dialog" aria-controls={open ? id : undefined}
         value={value} onChange={changeText} onKeyDown={handleKeyDown} onFocus={() => setOpen(true)}
         onClick={event => {
           firstDigit.current = null;
@@ -239,7 +286,7 @@ export function ScheduleTimeInput({ label, value, onChange }: {
           setOpen(true);
         }} />
     </PopoverAnchor>
-    <PopoverContent id={id} className="ui-theme schedule-time-wheel" aria-label={`${label}滚轮`}
+    <PopoverContent id={id} className="ui-theme schedule-time-wheel" aria-label={`${label}滚轮`} data-editor-focus={focusKey}
       side="bottom" align="start" sideOffset={6} collisionPadding={8}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}
@@ -248,7 +295,7 @@ export function ScheduleTimeInput({ label, value, onChange }: {
         if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
       }}>
       {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
-        reducedMotion={reducedMotion} selected={Number(value.slice(segment.start, segment.start + 2))}
+        reducedMotion={reducedMotion} gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
         onSelect={next => changeWheel(segment, next)} />)}
     </PopoverContent>
   </Popover>;
