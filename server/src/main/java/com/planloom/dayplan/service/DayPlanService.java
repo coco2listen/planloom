@@ -218,12 +218,33 @@ public interface DayPlanService {
      */
     public Replay<FormalPlanSummaryVO> deletePlanItem(long item, long base, String key);
 
-    /** 按原日期、内容和幂等键核实新增计划项；无匹配记录时为空。 */
+    /**
+     * 按原请求核实新增正式计划项。
+     *
+     * @param date 原请求指定的业务日期
+     * @param key 原请求的幂等键
+     * @param request 原计划项内容与基准版本
+     * @return 已提交的计划项标识，无匹配记录时为空
+     */
     public PlanItemWriteResultVO readCreatePlanItemResult(LocalDate date, String key, CreatePlanItemDTO request);
 
-    /** 按原计划项、内容和幂等键核实时段调整；无匹配记录时为空。 */
+    /**
+     * 按原请求核实正式计划项的时段调整。
+     *
+     * @param item 原请求的计划项标识
+     * @param key 原请求的幂等键
+     * @param request 原时段内容与基准版本
+     * @return 已提交的计划项标识，无匹配记录时为空
+     */
     public PlanItemWriteResultVO readUpdatePlanItemResult(long item, String key, UpdatePlanItemDTO request);
 
-    /** 按原计划项、版本和幂等键核实移除；无匹配记录时为空。 */
+    /**
+     * 按原请求核实正式计划项移除。
+     *
+     * @param item 原请求移除的计划项标识
+     * @param base 原请求的计划基准版本
+     * @param key 原请求的幂等键
+     * @return 已确认移除的计划项标识，无匹配记录时为空
+     */
     public PlanItemWriteResultVO readDeletePlanItemResult(long item, long base, String key);
 }
