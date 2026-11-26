@@ -179,6 +179,44 @@ public class GoalLifecycleController {
         return Result.success(lifecycle.archive(GoalChangeSupport.id(goalId), false, input, key));
     }
 
+    /**
+     * 核实目标归档的原始请求。
+     *
+     * @param goalId 目标标识
+     * @param key 原幂等键
+     * @param input 原请求
+     * @return 匹配回执对应的当前目标，未找到回执时返回空数据
+     */
+    @Operation(summary = "核实目标归档结果",
+        description = "Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.")
+    @PostMapping("/goals/{goalId}/archive/result")
+    public Result<GoalHeaderVO> getArchiveGoalResult(
+        @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO input) {
+
+        return Result.success(lifecycle.archiveResult(GoalChangeSupport.id(goalId), true, input, key));
+    }
+
+    /**
+     * 核实目标取消归档的原始请求。
+     *
+     * @param goalId 目标标识
+     * @param key 原幂等键
+     * @param input 原请求
+     * @return 匹配回执对应的当前目标，未找到回执时返回空数据
+     */
+    @Operation(summary = "核实目标取消归档结果",
+        description = "Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.")
+    @PostMapping("/goals/{goalId}/unarchive/result")
+    public Result<GoalHeaderVO> getUnarchiveGoalResult(
+        @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody VersionedActionDTO input) {
+
+        return Result.success(lifecycle.archiveResult(GoalChangeSupport.id(goalId), false, input, key));
+    }
+
     private static <T> ResponseEntity<Result<T>> outcome(T result, boolean mcp) {
         return mcp ? ResponseEntity.accepted().body(Result.pending(result)) : ResponseEntity.ok(Result.success(result));
     }

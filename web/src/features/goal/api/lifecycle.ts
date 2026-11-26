@@ -11,8 +11,6 @@ export function useGoalLifecycle(goalId: string) {
   const query = useQueryClient();
   const queryKey = ['goals', 'detail', goalId];
 
-  const cachedGoal = () => query.getQueryData<GoalDetail>(queryKey)?.goal;
-
   async function currentDetail() {
     return (await request<GoalDetail>('/api/goals/' + encodeURIComponent(goalId))).data.data;
   }
@@ -63,23 +61,5 @@ export function useGoalLifecycle(goalId: string) {
     refresh();
   }
 
-  async function applyArchive(goal: GoalHeader, action: ArchiveAction, headers: HeadersInit) {
-    const path = operationPath({ kind: 'goal', id: goal.goalId, name: goal.name, version: goal.version }, action);
-    const updated = (await request<GoalHeader>(path, { method: 'POST', json: { baseVersion: goal.version }, headers })).data.data;
-    query.setQueryData<GoalDetail>(queryKey, previous =>
-      previous && previous.goal.version <= updated.version ? { ...previous, goal: updated } : previous);
-    void query.invalidateQueries({ queryKey: ['goals'] });
-    void query.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
-    return updated;
-  }
-
-  async function refreshArchive() {
-    const latest = await currentDetail();
-    query.setQueryData<GoalDetail>(queryKey, previous =>
-      previous && previous.goal.version > latest.goal.version ? previous : latest);
-    void query.invalidateQueries({ queryKey: ['goals', 'list'] });
-    void query.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
-  }
-
-  return { cachedGoal, currentDetail, currentVersion, preview, previewCompletion, apply, applyArchive, refreshArchive };
+  return { currentDetail, currentVersion, preview, previewCompletion, apply };
 }
