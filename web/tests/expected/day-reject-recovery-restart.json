@@ -9,8 +9,10 @@
   "responses": [
     200,
     null,
+    null,
     200
   ],
+  "failureCanBeRetried": true,
   "sameKey": true,
   "sameBody": true,
   "formal": false,

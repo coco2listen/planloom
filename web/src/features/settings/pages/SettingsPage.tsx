@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Check, ChevronRight, House, TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
@@ -8,7 +8,7 @@ import { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { useGetPlanningSpace, useWelcomeProgress } from '../../setup/api/setup';
 import { useCompleteWelcome } from '../../setup/hooks/useCompleteWelcome';
 import { useWelcomeSettings } from '../../setup/hooks/useWelcomeSettings';
-import { useGetHealth } from '../api/health';
+import { useGetHealth, WorkspaceAdmissionContext } from '../api/health';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
 import { RuntimePanel } from '../components/RuntimePanel';
@@ -42,6 +42,7 @@ export function SettingsPage() {
   const planningSpace = useGetPlanningSpace();
   const degraded = health.data?.data.data.status === 'DEGRADED';
   const connected = health.isSuccess;
+  const workspace = useContext(WorkspaceAdmissionContext);
   const pid = health.data?.data.data.pid;
   const progress = useWelcomeProgress(connected && !degraded, pid);
   const onboarding = !progress.data?.completedAt;
@@ -52,6 +53,7 @@ export function SettingsPage() {
   const wasDegraded = useRef(false);
   const requestedCategory = useRef<SettingsCategory | undefined>(undefined);
   const anchor = useRef<({ category: SettingsCategory } & ReturnType<typeof anchorPosition>) | undefined>(undefined);
+  const enteringAnchor = useRef<SettingsCategory | undefined>(undefined);
 
   function jumpTo(next: SettingsCategory, focus = false) {
     const section = document.getElementById(sectionId(next));
@@ -67,16 +69,23 @@ export function SettingsPage() {
     wasDegraded.current = degraded;
     const previous = requestedCategory.current;
     requestedCategory.current = category;
-    if (enteredDegraded) {
-      jumpTo('data');
-      void navigate({ search: { category: 'data' }, replace: true });
-    } else if (category !== previous) {
-      if (category) jumpTo(category);
-      else {
-        anchor.current = undefined;
-        window.scrollTo(0, 0);
-        setActive('business-day');
+    const target = enteredDegraded ? 'data' : category;
+    if (enteredDegraded) void navigate({ search: { category: 'data' }, replace: true });
+    if (enteredDegraded || category !== previous) {
+      if (target) {
+        enteringAnchor.current = target;
+        jumpTo(target);
+        // 浏览器后退会在区块挂载后恢复自己的滚动位置。
+        const frame = window.requestAnimationFrame(() => {
+          if (enteringAnchor.current !== target) return;
+          enteringAnchor.current = undefined;
+          jumpTo(target);
+        });
+        return () => window.cancelAnimationFrame(frame);
       }
+      anchor.current = undefined;
+      window.scrollTo(0, 0);
+      setActive('business-day');
     }
   }, [category, degraded, navigate]);
 
@@ -89,9 +98,9 @@ export function SettingsPage() {
         const section = document.getElementById(sectionId(pinned.category));
         if (section) {
           const position = anchorPosition(section);
-          // 区块读回可能改变布局并让浏览器调整滚动位置，此时保留显式请求的锚点。
+          // 区块读回与窗口尺寸变化都可能触发浏览器滚动锚定。
           if (position.sectionTop !== pinned.sectionTop || position.documentHeight !== pinned.documentHeight ||
-            position.viewportHeight !== pinned.viewportHeight) {
+            position.viewportHeight !== pinned.viewportHeight || enteringAnchor.current === pinned.category) {
             jumpTo(pinned.category);
             return;
           }
@@ -107,6 +116,7 @@ export function SettingsPage() {
     }
     function releaseAnchor() {
       anchor.current = undefined;
+      enteringAnchor.current = undefined;
     }
     const interactionEvents = ['pointerdown', 'wheel', 'keydown'];
     const resize = new ResizeObserver(update);
@@ -162,7 +172,7 @@ export function SettingsPage() {
         <div className="settings-sections" ref={content}>
           {sections.map(({ category: key, title }) => <section key={key} id={sectionId(key)} tabIndex={-1}
             aria-label={title} className="stack">
-            {key === 'business-day' && <BusinessDayPanel canChange={connected && !degraded && !restart.busy} degraded={degraded} />}
+            {key === 'business-day' && <BusinessDayPanel key={workspace.generation} canChange={connected && !degraded && !restart.busy && !workspace.readOnly} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}
             {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} onboarding={onboarding} />}
             {key === 'data' && <PlanningSpacePanel read={planningSpace} connected={connected} degraded={degraded} onboarding={onboarding} restart={restart} />}

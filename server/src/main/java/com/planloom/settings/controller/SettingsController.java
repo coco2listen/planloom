@@ -183,4 +183,24 @@ public class SettingsController {
 
         return Result.success(settings.update(idempotencyKey, body));
     }
+
+    /**
+     * 核实指定业务日期设置请求是否已提交。
+     *
+     * @param key 原请求幂等键
+     * @param body 原写入载荷
+     * @return 已提交的结果或空数据
+     * @throws com.planloom.common.exception.BusinessException 原键与载荷不符
+     */
+    @Operation(
+        summary = "核实业务日期设置结果",
+        description = "Web only. Reads the outcome of the original key and request body in the current planning "
+            + "space. Does not apply or retry the update. Returns null if the request has not committed.")
+    @PostMapping("/settings/business-day/result")
+    public Result<BusinessDaySettingsOutcomeVO> readBusinessDaySettingsResult(
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
+
+        return Result.success(settings.readUpdateResult(key, body));
+    }
 }

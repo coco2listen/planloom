@@ -363,6 +363,7 @@ export function OutcomeEvidenceWriteFeedback({ write }: { write: ReturnType<type
   return <>
     <Feedback error={write.failure} />
     <Feedback error={write.recovery.error} />
+    {write.disconnected && <Feedback>连接并核对规划空间后可继续保存。</Feedback>}
     {write.readRequired && <Button variant="outline" size="sm" type="button" disabled={write.recovery.reading}
       onClick={() => void write.recovery.read()}>{write.recovery.reading ? '正在读回…' : '读取最新结果'}</Button>}
   </>;

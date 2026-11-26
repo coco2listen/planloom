@@ -574,6 +574,7 @@ test('拒绝草稿在原规划空间换进程后按原理由核实并返回业�
   const observations: { status: number | null; key?: string; body: string | null }[] = []
   let releaseRead: (() => void) | undefined
   const readHeld = new Promise<void>(resolve => { releaseRead = resolve })
+  const recoveryReadFailed = Promise.withResolvers<void>()
   await page.route(service.url + path, async route => {
     const response = await route.fetch()
     observations.push({ status: response.status(), key: route.request().headers()['idempotency-key'], body: route.request().postData() })
@@ -585,6 +586,10 @@ test('拒绝草稿在原规划空间换进程后按原理由核实并返回业�
       observations.push({ status: null, key: request.headers()['idempotency-key'], body: request.postData() })
       await readHeld
       await route.abort('failed')
+    } else if (observations.length === 2) {
+      observations.push({ status: null, key: request.headers()['idempotency-key'], body: request.postData() })
+      await route.abort('failed')
+      recoveryReadFailed.resolve()
     } else {
       const response = await route.fetch()
       observations.push({ status: response.status(), key: request.headers()['idempotency-key'], body: request.postData() })
@@ -598,11 +603,13 @@ test('拒绝草稿在原规划空间换进程后按原理由核实并返回业�
   const readIssued = page.waitForRequest(request => request.url().endsWith(path + '/result'))
   await dialog.getByRole('button', { name: '拒绝草稿', exact: true }).click()
   await readIssued
-  const rejoined = page.waitForResponse(response => response.url().endsWith('/api/welcome') && response.ok())
-  await service.restartInitialized()
+  await service.stopProcess()
+  await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
   releaseRead?.()
-  await rejoined
-  await page.getByRole('button', { name: '核实上次操作', exact: true }).click()
+  await service.restartInitialized()
+  await recoveryReadFailed.promise
+  const failed = await dialog.getByText(/^读取失败：/).textContent()
+  await dialog.getByRole('button', { name: '读取最新结果', exact: true }).click()
   await page.waitForURL(service.url + dayPage)
   await page.getByRole('heading', { level: 1 }).waitFor()
   const active = await session.data('GET', target)
@@ -613,7 +620,7 @@ test('拒绝草稿在原规划空间换进程后按原理由核实并返回业�
   expect(JSON.stringify({
     route: new URL(page.url()).pathname, focus: await focus(page),
     newProcess: before.pid !== after.pid, sameWorkspace: space.database.path === afterSpace.database.path,
-    responses: observations.map(row => row.status),
+    responses: observations.map(row => row.status), failureCanBeRetried: Boolean(failed),
     sameKey: Boolean(observations[0]?.key) && observations.every(row => row.key === observations[0].key),
     sameBody: observations.every(row => row.body === observations[0].body),
     formal: Boolean(active.formalPlan),

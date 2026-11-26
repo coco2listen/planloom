@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import type { BusinessDaySettingsVO } from '../src/features/settings/types/settings';
+import { goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server';
 
 const endpoint = '/api/settings/business-day';
@@ -68,7 +69,7 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
   const panel = page.getByRole('region', { name: '业务日期', exact: true });
   const modify = panel.getByRole('button', { name: '修改', exact: true });
   const boundary = panel.getByRole('combobox', { name: '日界（整点）', exact: true });
-  const save = panel.getByRole('button', { name: '保存', exact: true });
+  const save = panel.getByRole('button', { name: /^(保存|按原请求重试)$/ });
   const dialog = page.getByRole('alertdialog');
   const readBack = dialog.getByRole('button', { name: '读回当前配置', exact: true });
   const { read, write } = await webActions(page, service.url);
@@ -129,12 +130,95 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
   await dialog.waitFor();
   await readBack.click();
   await modify.waitFor();
+  await page.getByRole('status').filter({ hasText: '已保存，立即生效' }).waitFor();
   const committedWriteRecovery = {
     accepted: committedStatus, reusedKey: Boolean(droppedKey) && retriedKey === droppedKey,
     card: await panel.locator('dl').ariaSnapshot(), successToasts: await page.getByRole('status').filter({ hasText: '已保存' }).count(),
   };
   expect(JSON.stringify({ conflictObservation, versionRecovery, uncertainDialog, failedWriteRecovery, committedWriteRecovery }, null, 2) + '\n')
     .toMatchSnapshot('business-day-settings-recovery.json');
+});
+
+test('另一请求写入相同日界时，按原键读回不会认作自己的保存', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.goto(service.url + '/settings?category=business-day');
+  const panel = page.getByRole('region', { name: '业务日期', exact: true });
+  const modify = panel.getByRole('button', { name: '修改', exact: true });
+  const boundary = panel.getByRole('combobox', { name: '日界（整点）', exact: true });
+  const save = panel.getByRole('button', { name: '保存', exact: true });
+  const retry = panel.getByRole('button', { name: '按原请求重试', exact: true });
+  const dialog = page.getByRole('alertdialog');
+  const { read, write } = await webActions(page, service.url);
+  const original = await read<BusinessDaySettingsVO>(endpoint);
+
+  await modify.click();
+  await boundary.selectOption('06:00');
+  let firstKey: string | undefined;
+  let firstPayload: unknown;
+  const confirmations: unknown[] = [];
+  await page.route('**' + endpoint, async route => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    firstKey = route.request().headers()['idempotency-key'];
+    firstPayload = route.request().postDataJSON();
+    await page.unroute('**' + endpoint);
+    await route.abort();
+  });
+  await page.route('**' + endpoint + '/result', async route => {
+    const response = await route.fetch();
+    confirmations.push({ sameKey: route.request().headers()['idempotency-key'] === firstKey,
+      payload: route.request().postDataJSON(), status: response.status(), result: (await response.json()).data });
+    await route.fulfill({ response });
+  });
+  await save.click();
+  await dialog.waitFor();
+  await write('PUT', endpoint, { zoneId: 'Asia/Shanghai', boundaryTime: '06:00', baseVersion: original.version });
+  await dialog.getByRole('button', { name: '读回当前配置' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const afterRead = {
+    boundary: await boundary.count() ? await boundary.inputValue() : null,
+    retry: await retry.isVisible(), falselyClosed: await modify.isVisible(),
+    focus: await page.evaluate(() => document.activeElement?.textContent?.trim()),
+    toasts: await page.getByRole('status').filter({ hasText: '已保存' }).count(),
+  };
+  let attemptedRetry: unknown = null;
+  if (afterRead.retry) {
+    const sent = waitForSettings(page, 'PUT');
+    await retry.click();
+    const result = await sent;
+    await dialog.waitFor();
+    attemptedRetry = { status: result.status(), sameKey: result.request().headers()['idempotency-key'] === firstKey,
+      samePayload: JSON.stringify(result.request().postDataJSON()) === JSON.stringify(firstPayload),
+      message: await dialog.getByRole('heading').textContent() };
+  }
+  expect(JSON.stringify({ confirmations, afterRead, attemptedRetry }, null, 2) + '\n')
+    .toMatchSnapshot('business-day-settings-same-value-external.json');
+});
+
+test('设置三组的核实只读取当前空间中的原键，拒绝异体与 MCP 渠道', async ({ page, service }) => {
+  const { request, web, mcp } = await goalTestSession(page, service);
+  const day = await request('GET', '/settings/business-day');
+  const setup = [
+    { path: '/settings/business-day', method: 'PUT',
+      original: { baseVersion: day.body.data.version, zoneId: 'Asia/Shanghai', boundaryTime: '06:00' }, different: { boundaryTime: '07:00' } },
+    { path: '/schedule/settings', method: 'PATCH', original: { baseVersion: 0, focusMinutes: 58 }, different: { focusMinutes: 59 } },
+    { path: '/repetition/settings', method: 'PATCH', original: { baseVersion: 0, round1Days: 2 }, different: { round1Days: 3 } },
+  ];
+  const receipts = [];
+  for (const { path, method, original, different } of setup) {
+    const resultPath = path + '/result';
+    const key = path + '/receipt';
+    const absent = await request('POST', resultPath, original, web, key);
+    const written = await request(method, path, original, web, key);
+    const confirmed = await request('POST', resultPath, original, web, key);
+    const reused = await request('POST', resultPath, { ...original, ...different }, web, key);
+    const denied = await request('POST', resultPath, original, mcp, key);
+    receipts.push({
+      path, absent: [absent.status, absent.body.data], written: written.status,
+      confirmed: [confirmed.status, confirmed.body.data], reused: [reused.status, reused.body.code],
+      denied: [denied.status, denied.body.code],
+    });
+  }
+  expect(JSON.stringify(receipts, null, 2) + '\n').toMatchSnapshot('settings-write-results-http.json');
 });
 
 test('作息例外冲突只列日期，历史非整点日界只在取消待生效修改时可选', async ({ page, service }) => {

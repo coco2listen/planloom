@@ -7,15 +7,23 @@ import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { repetitionSettingsSchema, updateRepetitionSettings, type UpdateRepetitionSettingsDTO } from '../api/repetition';
+import { readRepetitionSettingsResult, repetitionSettingsSchema, updateRepetitionSettings, type UpdateRepetitionSettingsDTO } from '../api/repetition';
 import type { RepetitionSettingsVO } from '../types/repetition';
 
 const rounds = ['round1Days', 'round2Days', 'round3Days', 'round4Days', 'round5Days'] as const;
 
-export function useRepetitionFields(readLatest: () => Promise<unknown>, settings?: RepetitionSettingsVO) {
+export function useRepetitionFields(readLatest: () => Promise<{ repetitionSettings: RepetitionSettingsVO }>,
+  onConfirmed: (result: RepetitionSettingsVO) => void, settings: RepetitionSettingsVO) {
   const form = useForm({ resolver: zodResolver(repetitionSettingsSchema), defaultValues: settings && fieldValues(settings) });
   const key = useIdempotencyKey();
-  const recovery = useWriteReadBack(readLatest);
+  const recovery = useWriteReadBack(async () => {
+    if (!retry) return;
+    const result = (await readRepetitionSettingsResult(retry, key.headers(retry).headers)).data.data;
+    const latest = await readLatest().catch(error => {
+      if (!result) throw error;
+    });
+    if (result) onConfirmed(latest?.repetitionSettings ?? result);
+  });
   const { dirtyFields } = form.formState;
   const changed = rounds.filter((round) => dirtyFields[round]);
   const mutation = useMutation({

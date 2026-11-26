@@ -77,7 +77,9 @@ test('作息设置冲突可以先保存复习间隔，读回显示其他位置�
   await page.getByRole('button', { name: '时长与偏好' }).click();
   const dialog = page.getByRole('dialog', { name: '时长与偏好' });
   const focus = dialog.getByRole('spinbutton', { name: '每段专注' });
+  const rest = dialog.getByRole('spinbutton', { name: '休息' });
   await focus.fill('62');
+  await rest.fill('12');
   await dialog.getByRole('spinbutton', { name: '第 1 轮' }).fill('6');
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
   if (!csrf) throw new Error('缺少 Web CSRF Cookie');
@@ -99,21 +101,42 @@ test('作息设置冲突可以先保存复习间隔，读回显示其他位置�
     saved: await saved.textContent(), savedRound: await round.inputValue(), savedRoundDisabled: await round.isDisabled() };
   await read.click();
   await read.waitFor({ state: 'hidden' });
-  expect(JSON.stringify({ conflict, latest: await focus.inputValue(), saveDisabled: await save.isDisabled() }, null, 2) + '\n')
+  const recovered = { latest: await focus.inputValue(), keptRest: await rest.inputValue(), saveDisabled: await save.isDisabled() };
+  let payload: unknown = null;
+  if (!recovered.saveDisabled) {
+    const next = page.waitForRequest(request => request.url() === url && request.method() === 'PATCH');
+    await save.click();
+    payload = (await next).postDataJSON();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  expect(JSON.stringify({ conflict, recovered, payload }, null, 2) + '\n')
     .toMatchSnapshot('schedule-preference-settings-conflict.json');
 });
 
-test('时长与偏好部分成功后，读回并使用同一请求只重试待核实的组', async ({ page, service }) => {
+for (const committed of [true, false]) test(
+  committed ? '部分成功后读回已提交的复习间隔免去重试' : '部分成功后按原请求只重试未提交的复习间隔',
+  async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
   const writes: Array<{ path: string; body: unknown; key: string }> = [];
+  const receipts: unknown[] = [];
+  await page.route('**/api/repetition/settings/result', async route => {
+    const response = await route.fetch();
+    const data = (await response.json()).data;
+    receipts.push({ status: response.status(), sameKey: route.request().headers()['idempotency-key'] === writes[1]?.key,
+      samePayload: JSON.stringify(route.request().postDataJSON()) === JSON.stringify(writes[1]?.body),
+      round1: data?.round1Days ?? null });
+    await route.fulfill({ response });
+  });
   await page.route(/\/api\/(schedule|repetition)\/settings$/, async route => {
     if (route.request().method() !== 'PATCH') return route.continue();
     const path = new URL(route.request().url()).pathname;
     const key = (await route.request().allHeaders())['idempotency-key'];
     writes.push({ path, body: route.request().postDataJSON(), key });
     if (path.includes('repetition') && writes.length === 2) {
-      const response = await route.fetch();
-      if (!response.ok()) throw new Error(await response.text());
+      if (committed) {
+        const response = await route.fetch();
+        if (!response.ok()) throw new Error(await response.text());
+      }
       return route.abort();
     }
     return route.continue();
@@ -134,15 +157,20 @@ test('时长与偏好部分成功后，读回并使用同一请求只重试待�
   const read = page.waitForResponse(response => response.url() === service.url + '/api/schedule' && response.ok());
   await dialog.getByRole('button', { name: '读回', exact: true }).click();
   await read;
-  await retry.click();
+  const confirm = await Promise.race([
+    dialog.waitFor({ state: 'hidden' }).then(() => false),
+    retry.and(page.locator(':enabled')).waitFor().then(() => true),
+  ]);
+  if (confirm) await retry.click();
   await dialog.waitFor({ state: 'hidden' });
   expect(JSON.stringify({
     partial,
+    receipts,
     writes: writes.map(({ path, body }) => [path, body]),
-    sameKey: Boolean(writes[1]?.key) && writes[1].key === writes[2]?.key,
+    retrySameKey: writes[2] ? writes[1]?.key === writes[2].key : null,
   }, null, 2) + '\n')
-    .toMatchSnapshot('schedule-preference-partial.json');
-});
+    .toMatchSnapshot(committed ? 'schedule-preference-partial.json' : 'schedule-preference-partial-retry.json');
+  });
 
 test('时长与偏好写入成功但读回失败，重新打开仍显示确认值', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);

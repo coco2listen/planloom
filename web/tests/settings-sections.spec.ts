@@ -163,7 +163,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   const scroll = []
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.keyboard.press('Home')
+    await page.waitForFunction(() => scrollY === 0)
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
     const samples = [await inspectLayout()]
     const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
@@ -176,7 +177,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     }
     await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
     const bottom = await nav.locator('[aria-current="location"]').textContent()
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.keyboard.press('Home')
+    await page.waitForFunction(() => scrollY === 0)
     await nav.getByRole('link', { name: '业务日期', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
     scroll.push({ viewport, maxScroll, horizontalOverflow: await horizontalOverflow(page), samples, bottom })
   }
@@ -218,4 +220,53 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
       }
     })
   }
+})
+
+test('数据锚点穿过窄屏断点和上方读回，仍可用滚轮、键盘、指针接管', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  await page.setViewportSize({ width: 735, height: 900 })
+  const received = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  await page.route('**/api/integrations', async route => {
+    received.resolve()
+    await resume.promise
+    await route.continue()
+  }, { times: 1 })
+  await page.goto(service.url + '/settings?category=data')
+  await received.promise
+  await page.getByRole('button', { name: '复制规划空间位置', exact: true }).waitFor()
+  const nav = page.getByRole('navigation', { name: '设置分类' })
+  const data = page.getByRole('region', { name: '数据', exact: true })
+  const selected = nav.locator('[aria-current="location"]')
+  const sample = () => data.evaluate(async element => {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    const top = Math.round(element.getBoundingClientRect().top)
+    const active = document.querySelector('.settings-nav [aria-current="location"] > span')
+    return { top, y: Math.round(scrollY), inView: top >= 0 && top < innerHeight, selected: active?.textContent,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+  })
+  const wide = await sample()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const waiting = await sample()
+  resume.resolve()
+  await page.getByRole('region', { name: 'AI 集成', exact: true }).getByRole('heading', { name: 'Codex', exact: true }).waitFor()
+  const ready = await sample()
+  await page.mouse.move(200, 650)
+  await page.mouse.wheel(0, -240)
+  await page.waitForFunction(y => scrollY < y, ready.y)
+  const wheel = await sample()
+  await page.keyboard.press('Home')
+  await page.waitForFunction(() => scrollY === 0)
+  await selected.filter({ hasText: '业务日期' }).waitFor()
+  const keyboard = await sample()
+  await nav.getByRole('link', { name: '数据', exact: true }).click()
+  await selected.filter({ hasText: '数据' }).waitFor()
+  const pointer = { ...await sample(), focus: await data.evaluate(element => element === document.activeElement) }
+  expect(JSON.stringify({
+    wide: { visible: wide.inView, category: wide.selected, overflow: wide.overflow },
+    narrow: { visible: waiting.inView && ready.inView, category: ready.selected, delta: ready.top - waiting.top, overflow: [waiting.overflow, ready.overflow] },
+    wheel: { movedUp: wheel.y < ready.y, overflow: wheel.overflow },
+    keyboard: { scrollTop: keyboard.y, category: keyboard.selected, overflow: keyboard.overflow },
+    pointer: { restored: pointer.inView, category: pointer.selected, focus: pointer.focus, overflow: pointer.overflow },
+  }, null, 2) + '\n').toMatchSnapshot('settings-async-anchor-controls.json')
 })

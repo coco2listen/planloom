@@ -18,6 +18,6 @@
     "accepted": 200,
     "reusedKey": true,
     "card": "- term: 日界\n- definition: 06:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 06:00 — 11月20日 06:00",
-    "successToasts": 0
+    "successToasts": 1
   }
 }

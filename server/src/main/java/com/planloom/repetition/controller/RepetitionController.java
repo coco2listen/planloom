@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,5 +43,25 @@ public class RepetitionController {
         @Valid @RequestBody UpdateRepetitionSettingsDTO request) {
 
         return Result.success(repetition.updateSettings(key, request));
+    }
+
+    /**
+     * 核实指定复习默认间隔请求是否已提交。
+     *
+     * @param key 原请求幂等键
+     * @param request 原写入载荷
+     * @return 已提交请求对应的当前默认间隔或空数据
+     * @throws com.planloom.common.exception.BusinessException 原键与载荷不符
+     */
+    @Operation(
+        summary = "核实复习默认间隔结果",
+        description = "Web only. Matches the original key and request body in the current planning space. "
+            + "Returns the current intervals if the request committed, or null. Does not write intervals.")
+    @PostMapping("/repetition/settings/result")
+    public Result<RepetitionSettingsVO> readRepetitionSettingsResult(
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateRepetitionSettingsDTO request) {
+
+        return Result.success(repetition.readSettingsResult(key, request));
     }
 }
