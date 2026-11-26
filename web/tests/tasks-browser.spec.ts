@@ -54,6 +54,184 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
   expect(JSON.stringify({ returned, overflow }, null, 2) + '\n').toMatchSnapshot('tasks-browser.json')
 })
 
+test('新建任务的查看入口随最终筛选结果更新，并回到原筛选', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  await page.goto(service.url + '/tasks')
+  const search = page.getByRole('searchbox', { name: '搜索名称' })
+  await search.fill('原筛选')
+  await page.getByRole('button', { name: '新建独立任务' }).click()
+  const dialog = page.getByRole('dialog', { name: '新建独立任务' })
+  await dialog.getByLabel('名称（必填）').fill('快速筛选新任务')
+  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  const toast = page.locator('.task-toast')
+  const view = toast.getByRole('link', { name: '查看', exact: true })
+  await view.waitFor()
+  const hidden = await toast.getByRole('status').textContent()
+  const filter = async (value: string) => {
+    const read = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return response.ok() && url.pathname === '/api/tasks' && url.searchParams.get('q') === value
+    })
+    await search.fill(value)
+    await read
+  }
+  await search.fill('快速')
+  await filter('新任务')
+  const row = page.getByRole('link', { name: /快速筛选新任务/ })
+  await row.waitFor()
+  const visible = { status: await toast.getByRole('status').textContent(), actions: await view.count(),
+    focus: await search.evaluate(node => node === document.activeElement) }
+  await filter('仍不匹配')
+  await view.waitFor()
+  await view.click()
+  const destination = await page.getByRole('heading', { name: '快速筛选新任务', exact: true }).textContent()
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务' }).click()
+  await page.getByText('没有符合搜索与筛选条件的任务', { exact: true }).waitFor()
+  const returned = { search: await search.inputValue(), focus: await page.getByRole('heading', { name: '任务', exact: true })
+    .evaluate(node => node === document.activeElement) }
+  expect(JSON.stringify({ hidden, visible, destination, returned }, null, 2) + '\n').toMatchSnapshot('task-created-view-context.json')
+})
+
+test('已筛选任务在详情或列表中被取消后，键盘焦点移到相邻任务', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const name = (number: number) => '游标 ' + String(number).padStart(2, '0')
+  const created = await request.post(service.url + '/api/goals', {
+    headers: { ...mcp, 'Idempotency-Key': 'prepare-task-list-cursor' },
+    data: { name: '演练列表定位', tasks: Array.from({ length: 36 }, (_, index) => ({
+      clientRef: 'task-' + index, name: name(index), priority: 'HIGH',
+    })) },
+  })
+  if (!created.ok()) throw new Error(await created.text())
+  const { idMappings }: { idMappings: { clientRef: string; id: string }[] } = (await created.json()).data
+  const cancel = async (number: number) => {
+    const id = idMappings.find(mapping => mapping.clientRef === 'task-' + number)?.id
+    const response = await request.post(service.url + '/api/tasks/' + id + '/cancel', {
+      headers: { ...mcp, 'Idempotency-Key': 'external-cancel-' + number }, data: { baseVersion: 0 },
+    })
+    if (!response.ok()) throw new Error(await response.text())
+  }
+  const location = service.url + '/tasks?status=TODO&priority=HIGH&sort=NAME'
+  const row = (number: number) => page.getByRole('link', { name: new RegExp(name(number)) })
+  const nextPaint = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  const observe = () => page.evaluate(() => ({
+    focus: document.activeElement?.matches('.task-row-link')
+      ? document.activeElement.querySelector('strong')?.textContent : document.activeElement?.tagName,
+    scrolled: window.scrollY > 0,
+    focusVisible: document.activeElement?.matches('.task-row-link') && document.activeElement.getBoundingClientRect().top >= 0
+      && document.activeElement.getBoundingClientRect().bottom <= window.innerHeight,
+  }))
+  await page.goto(location)
+  await row(18).scrollIntoViewIfNeeded()
+  await row(18).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { name: name(18), exact: true }).waitFor()
+  await cancel(18)
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务' }).click()
+  await page.getByRole('status').getByText('共 35 项', { exact: true }).waitFor()
+  await nextPaint()
+  const returned = { ...await observe(), retainedSearch: new URL(page.url()).search === new URL(location).search }
+
+  await row(19).focus()
+  await cancel(19)
+  await page.getByRole('status').getByText('共 34 项', { exact: true }).waitFor()
+  await nextPaint()
+  const refreshed = await observe()
+  expect(JSON.stringify({ returned, refreshed }, null, 2) + '\n').toMatchSnapshot('task-list-missing-anchor.json')
+})
+
+test('子任务编辑在断线和换进程后保留输入，明确放弃才清掉草稿', async ({ page, request, service }, info) => {
+  await prepareWorkspace(page, service.url)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const created = await request.post(service.url + '/api/goals', {
+    headers: { ...mcp, 'Idempotency-Key': 'prepare-task-restart' },
+    data: { name: '练习保稿', tasks: [
+      { clientRef: 'root', name: '父任务' },
+      { clientRef: 'child', parentRef: 'root', name: '子任务', materials: '原资料', steps: '原步骤' },
+    ] },
+  })
+  if (!created.ok()) throw new Error(await created.text())
+  await page.goto(service.url + '/tasks')
+  await page.getByRole('link', { name: /父任务/ }).first().click()
+  await page.getByRole('link', { name: /子任务/ }).first().click()
+  await page.getByRole('heading', { name: '子任务', exact: true, level: 1 }).waitFor()
+  const api = service.url + '/api' + new URL(page.url()).pathname
+  const writes: unknown[] = []
+  page.on('request', outgoing => {
+    if (outgoing.url() === api + '/details' && outgoing.method() === 'PATCH') writes.push(outgoing.postDataJSON())
+  })
+
+  const editor = page.getByRole('dialog', { name: '编辑执行详情' })
+  const edit = page.getByRole('button', { name: /^编辑执行详情/ })
+  const materials = editor.getByLabel('资料与出处')
+  const save = editor.getByRole('button', { name: '保存', exact: true })
+  const fieldState = async () => ({
+    materials: await materials.inputValue(), steps: await editor.getByLabel('步骤').inputValue(),
+    focus: await materials.evaluate((input: HTMLTextAreaElement) => ({ active: input === document.activeElement,
+      selection: [input.selectionStart, input.selectionEnd] })),
+  })
+  const network = page.locator('.connection')
+  await edit.click()
+  await materials.fill('应保留的输入')
+  await materials.press('Shift+ArrowLeft')
+  await materials.press('Shift+ArrowLeft')
+  await page.context().setOffline(true)
+  await network.filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
+  const offline = { ...await fieldState(), saveDisabled: await save.isDisabled() }
+  const external = await request.patch(api, {
+    headers: { ...mcp, 'Idempotency-Key': 'change-clean-steps' }, data: { baseVersion: 0, steps: '新的步骤' },
+  })
+  if (!external.ok()) throw new Error(await external.text())
+  const recoveredRead = page.waitForResponse(response => response.url() === api && response.ok())
+  await page.context().setOffline(false)
+  await network.filter({ hasText: '已连接' }).waitFor({ timeout: 24000 })
+  await recoveredRead
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  const recovered = await fieldState()
+  const originalDialog = await editor.elementHandle()
+
+  const oldPid = (await service.health()).pid
+  await service.stopProcess()
+  await network.filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
+  const detailRead = page.waitForResponse(response => response.url() === api && response.ok())
+  await service.restartInitialized()
+  await detailRead
+  await editor.waitFor({ timeout: 2500 }).catch(() => undefined)
+  const restarted = { differentPid: (await service.health()).pid !== oldPid,
+    fields: await editor.isVisible() ? await fieldState() : null }
+  await info.attach('编辑浮层的进程恢复轨迹', { body: JSON.stringify({
+    originalDialogStillMounted: await originalDialog.evaluate(node => node.isConnected), recovered, restarted,
+  }, null, 2), contentType: 'application/json' })
+  let discard = null
+  if (await editor.isVisible()) {
+    await editor.getByRole('button', { name: '关闭', exact: true }).click()
+    const confirmation = page.getByRole('alertdialog', { name: '放弃未保存的修改？' })
+    if (await confirmation.isVisible()) {
+      await confirmation.getByRole('button', { name: '继续编辑' }).click()
+      const retained = await materials.inputValue()
+      await editor.getByRole('button', { name: '关闭', exact: true }).click()
+      await confirmation.getByRole('button', { name: '放弃修改' }).click()
+      await editor.waitFor({ state: 'hidden' })
+      const focused = await edit.evaluate(async node => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        return document.activeElement === node
+      })
+      await edit.click()
+      discard = { retained, focused, materials: await materials.inputValue(), steps: await editor.getByLabel('步骤').inputValue() }
+    }
+  }
+  if (!await editor.isVisible()) await edit.click()
+  await materials.fill('最终资料')
+  await save.click()
+  await editor.waitFor({ state: 'hidden' })
+  const result = await request.get(api, { headers: { Authorization: 'Bearer ' + await service.mcpToken() } })
+  if (!result.ok()) throw new Error(await result.text())
+  const { task: { materials: savedMaterials, steps } } = (await result.json()).data
+  expect(JSON.stringify({ offline, recovered, restarted, discard, writes, savedMaterials, steps }, null, 2) + '\n')
+    .toMatchSnapshot('task-edit-reconnect.json')
+})
+
 test('任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }

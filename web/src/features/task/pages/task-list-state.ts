@@ -2,10 +2,11 @@ import type { TaskSearch } from '../types/task';
 
 const key = 'planloom:tasks:view';
 
-interface TaskListView {
+export interface TaskListView {
   search: TaskSearch;
   selected: string;
   scroll: number;
+  neighbors?: string[];
 }
 
 export function readTaskListView(): TaskListView | undefined {
