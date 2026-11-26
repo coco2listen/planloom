@@ -63,7 +63,8 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding
   const phase = template.phase;
   const busy = phase === 'saving' || template.reading;
   const disabled = suspended || busy || phase !== 'draft';
-  const shouldGuard = !!template.changes || template.cellDirty || phase !== 'draft';
+  const showSaveBar = !!template.changes || phase !== 'draft';
+  const shouldGuard = showSaveBar || template.cellDirty;
   const blocker = useScheduleLeaveConfirmation(shouldGuard);
   const current = template.current;
   const grid = current?.grid;
@@ -115,7 +116,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding
         cellDraft={template.cell} cellDirty={template.cellDirty} editCell={template.editCell} setCell={template.setCell}
         onChange={template.change} addOverride={template.addOverride}
         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
-      {(shouldGuard || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
+      {(showSaveBar || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
         <div className="schedule-save-info">
           {busy && <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
           {!busy && <span className="schedule-save-dot" data-phase={phase} aria-hidden="true" />}

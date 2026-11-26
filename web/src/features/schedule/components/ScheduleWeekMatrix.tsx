@@ -213,12 +213,14 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
     window.addEventListener('pointercancel', finish);
     window.addEventListener('pointerout', leave);
     window.addEventListener('blur', clearPointer);
+    window.addEventListener('resize', clearPointer);
     window.addEventListener('keydown', escape, true);
     return () => {
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
       window.removeEventListener('pointerout', leave);
       window.removeEventListener('blur', clearPointer);
+      window.removeEventListener('resize', clearPointer);
       window.removeEventListener('keydown', escape, true);
     };
   }, []);

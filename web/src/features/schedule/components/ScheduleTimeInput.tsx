@@ -83,8 +83,10 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
   useEffect(() => {
     const blur = () => cancelOnBlur();
     window.addEventListener('blur', blur);
+    window.addEventListener('resize', blur);
     return () => {
       window.removeEventListener('blur', blur);
+      window.removeEventListener('resize', blur);
       if (drag.current) gesture.current = null;
     };
   }, [gesture]);
