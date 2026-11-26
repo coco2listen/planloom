@@ -13,10 +13,11 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
 import { EntityHistory } from '../../audit/components/EntityHistory';
 import { statsQueryKey } from '../../stats/api/stats';
+import { archivePending, useGoalArchive } from '../api/archive';
 import { useGoalDetail } from '../api/goals';
 import { GoalCompletionAction, goalCompletionMenuEntry } from '../components/GoalCompletionAction';
 import { GoalEditDialog } from '../components/GoalEditDialog';
-import { GoalArchiveAction } from '../components/GoalArchiveAction';
+import { GoalArchiveAction, GoalArchiveFeedback } from '../components/GoalArchiveAction';
 import { GoalActionsMenu, type GoalMenuEntry } from '../components/GoalActionsMenu';
 import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalPhasePanel } from '../components/GoalPhasePanel';
@@ -29,7 +30,7 @@ import { EvidenceConditions } from '../components/OutcomeEvidence';
 import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
 import type { GoalPendingChange } from '../types/pending-changes';
 import {
-  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalHeader, type GoalList, type Milestone, type Phase,
+  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalList, type Milestone, type Phase,
 } from '../types/goal';
 import { dateLabel, deadlineHint } from './goal-display';
 import { readGoalListView } from './goal-list-state';
@@ -43,8 +44,12 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const detail = useGoalDetail(goalId);
   const cache = useQueryClient();
   const navigate = useNavigate();
-  const [archivePending, setArchivePending] = useState<GoalHeader>();
+  const archive = useGoalArchive();
   const { toast, showToast, dismissToast } = useDesignToast();
+
+  function focusArchive() {
+    (document.getElementById('goal-archive-action') ?? heading.current)?.focus({ preventScroll: true });
+  }
 
   function onLifecycleApplied(message: string) {
     showToast({ kind: 'success', message });
@@ -123,8 +128,8 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     </main>;
   }
   const { goal: currentGoal, phases, milestones } = detail.data;
-  const archiveWritePending = archivePending?.goalId === goalId;
-  const goal = archiveWritePending ? archivePending : currentGoal;
+  const pendingArchive = archivePending(archive.entries[goalId]);
+  const goal = pendingArchive ?? currentGoal;
   const milestonesWithChanges = new Set(pending.flatMap(item =>
     item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
 
@@ -185,9 +190,8 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
         </div>
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
-          <GoalArchiveAction key={goalId} goal={goal} onPending={setArchivePending}
-            showToast={showToast} dismissToast={dismissToast} />
-          <GoalCompletionAction key={goalId} goal={goal} disabled={archiveWritePending} onApplied={message => {
+          <GoalArchiveAction archive={archive} goal={goal} fallbackFocus={focusArchive} />
+          <GoalCompletionAction key={goalId} goal={goal} disabled={Boolean(pendingArchive)} onApplied={message => {
             onLifecycleApplied(message);
             window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
           }} />
@@ -240,7 +244,9 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
         </div>
       </StickySidebar>
     </div>
-    <DesignToast toast={toast} dismiss={dismissToast} />
+    <GoalArchiveFeedback archive={archive} goalId={goalId} prepareFocus={() => focusArchive}>
+      <DesignToast toast={toast} dismiss={dismissToast} />
+    </GoalArchiveFeedback>
   </main>;
 }
 
