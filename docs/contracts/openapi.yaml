@@ -3960,6 +3960,66 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/goals/{goalId}/archive/result:
+    post:
+      tags:
+      - goal
+      operationId: getArchiveGoalResult
+      summary: 核实目标归档结果
+      description: Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/GoalId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: The exact request's current goal when committed, or null when the receipt is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NullableGoalHeaderVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/goals/{goalId}/unarchive:
     post:
       tags:
@@ -4017,6 +4077,66 @@ paths:
         '409':
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/goals/{goalId}/unarchive/result:
+    post:
+      tags:
+      - goal
+      operationId: getUnarchiveGoalResult
+      summary: 核实目标取消归档结果
+      description: Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/GoalId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: The exact request's current goal when committed, or null when the receipt is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NullableGoalHeaderVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
         '410':
         - RESOURCE_DELETED
         '422':
@@ -17339,6 +17459,21 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/GoalHeaderVO'
+    NullableGoalHeaderVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/GoalHeaderVO'
+          - type: 'null'
     GoalWriteOutcomeVOResult:
       type: object
       required:

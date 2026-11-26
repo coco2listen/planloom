@@ -172,10 +172,10 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request, String key) {
-        String name = archive ? "archiveGoal" : "unarchiveGoal";
-        var replay = audit.replay(key, name, false, request, id, saved -> header(saved.resourceId()));
+        String name = archiveOperation(archive);
+        GoalHeaderVO replay = archiveResult(id, archive, request, key);
         if (replay != null) {
-            return replay.body();
+            return replay;
         }
         Goal goal = support.existingGoal(id);
         GoalLifecycleCore.requireVersion(goal.version(), request.baseVersion(), false);
@@ -193,6 +193,18 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
         audit.revision(operation, "GOAL", id, version, "archivedAt", goal.archivedAt(), archivedAt);
         audit.record(key, name, false, request, id, HttpStatus.OK.value(), "GOAL", id, operation, now);
         return header(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public GoalHeaderVO archiveResult(long id, boolean archive, VersionedActionDTO request, String key) {
+        var replay =
+            audit.replay(key, archiveOperation(archive), false, request, id, saved -> header(saved.resourceId()));
+        return replay == null ? null : replay.body();
+    }
+
+    private static String archiveOperation(boolean archive) {
+        return archive ? "archiveGoal" : "unarchiveGoal";
     }
 
     private PendingChangeVO propose(long id, Action action, PendingChangeTargetType target, MajorActionDTO request,
