@@ -71,4 +71,15 @@ public interface GoalLifecycleService {
      */
     public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request, String key);
 
+    /**
+     * 按原始请求核实目标归档操作是否已提交。
+     *
+     * @param id 目标标识
+     * @param archive 是否归档
+     * @param request 原请求
+     * @param key 原幂等键
+     * @return 匹配回执对应的当前目标，未找到回执时返回 null
+     */
+    public GoalHeaderVO archiveResult(long id, boolean archive, VersionedActionDTO request, String key);
+
 }

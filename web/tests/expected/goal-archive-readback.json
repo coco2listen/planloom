@@ -1,34 +1,39 @@
 {
-  "uncertain": "结果待核实，请刷新读回后再重试。",
-  "beforeReading": {
-    "archiveDisabled": true,
-    "undoCompletionDisabled": true,
-    "retryDisabled": true,
-    "archivedBadge": 0,
-    "success": 0
-  },
-  "afterReading": {
-    "undoCompletionDisabled": true,
-    "archivedBadge": 0,
-    "attempts": 2
-  },
-  "result": "已重新归档「完成的方案」",
+  "archiveMessage": "已归档「完成的方案」",
+  "undoMessage": "已撤销归档「完成的方案」",
+  "pendingFocus": "归档操作 · 完成的方案",
+  "finalFocus": "设置",
+  "receiptStatus": [
+    200,
+    200
+  ],
   "attempts": [
+    [
+      "archive",
+      1
+    ],
+    [
+      "archive/result",
+      1
+    ],
     [
       "unarchive",
       2
     ],
     [
-      "archive",
-      3
-    ],
-    [
-      "archive",
-      3
+      "unarchive/result",
+      2
     ]
   ],
-  "newKeyForUndo": true,
-  "originalKeyOnRetry": true,
-  "finalVersion": 4,
-  "finalActions": 0
+  "exactIdentity": [
+    true,
+    true,
+    true
+  ],
+  "final": {
+    "version": 3,
+    "archived": false,
+    "status": "COMPLETED"
+  },
+  "retries": 0
 }

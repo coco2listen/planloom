@@ -3960,6 +3960,66 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/goals/{goalId}/archive/result:
+    post:
+      tags:
+      - goal
+      operationId: getArchiveGoalResult
+      summary: 核实目标归档结果
+      description: Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/GoalId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: The exact request's current goal when committed, or null when the receipt is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NullableGoalHeaderVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/goals/{goalId}/unarchive:
     post:
       tags:
@@ -4017,6 +4077,66 @@ paths:
         '409':
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/goals/{goalId}/unarchive/result:
+    post:
+      tags:
+      - goal
+      operationId: getUnarchiveGoalResult
+      summary: 核实目标取消归档结果
+      description: Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/GoalId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: The exact request's current goal when committed, or null when the receipt is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NullableGoalHeaderVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
         '410':
         - RESOURCE_DELETED
         '422':
@@ -7548,6 +7668,20 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
+      - name: X-Planloom-Template-Version
+        in: header
+        required: false
+        description: Latest saved template version reviewed by the editor, or `unconfigured` for the first save. A replay of an already committed original request wins over this precondition. Omit for legacy writes.
+        schema:
+          type: string
+          pattern: '^(unconfigured|[0-9]{1,19})$'
+      - name: X-Planloom-Service-Pid
+        in: header
+        required: false
+        description: Service process that verified the editor's planning space. Rejects a stale submission after a restart before the editor has verified the active space again. Omit for legacy writes.
+        schema:
+          type: string
+          pattern: '^[0-9]{1,19}$'
       requestBody:
         required: true
         content:
@@ -7561,6 +7695,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleTemplateVersionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - SCHEDULE_COVERAGE_INVALID
+        - ACTIVITY_TAG_UNAVAILABLE
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/schedule/template/result:
+    post:
+      tags: [schedule]
+      operationId: readScheduleTemplateResult
+      summary: 核实作息模板保存结果
+      description: Web-only read of a committed template save in the current planning space using the original key and body. This operation never saves a template. Data is null when the original key has not committed.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveScheduleTemplateDTO'
+      responses:
+        '200':
+          description: The version written by the original request, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ScheduleTemplateVersionVOResult'
+                - $ref: '#/components/schemas/VoidResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7582,8 +7770,6 @@ paths:
         - REQUEST_REJECTED
         '422':
         - IDEMPOTENCY_KEY_REUSED
-        - SCHEDULE_COVERAGE_INVALID
-        - ACTIVITY_TAG_UNAVAILABLE
         '503':
         - SERVICE_UNAVAILABLE
   /api/schedule/exceptions:
@@ -17339,6 +17525,21 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/GoalHeaderVO'
+    NullableGoalHeaderVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/GoalHeaderVO'
+          - type: 'null'
     GoalWriteOutcomeVOResult:
       type: object
       required:

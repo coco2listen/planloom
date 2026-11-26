@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 读取有效作息与可分配预算，管理作息模板、作息例外和活动标签。
@@ -147,11 +148,23 @@ public interface ScheduleService {
      * 保存基础模板和星期覆盖，并记录本次保存的生效时刻。
      *
      * @param key 幂等键
+     * @param version 已读取的最新模板版本，未配置为 unconfigured，空值不检查
      * @param request 本次保存的基础模板和星期覆盖
      * @return 写入或重放的 HTTP 状态与作息模板版本
-     * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、时段重叠或活动标签不可用时
+     * @throws com.planloom.common.exception.BusinessException 模板版本已更新、幂等请求冲突、时段重叠或活动标签不可用时
      */
-    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, SaveScheduleTemplateDTO request);
+    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,
+        SaveScheduleTemplateDTO request);
+
+    /**
+     * 查询原保存请求的幂等记录。
+     *
+     * @param key 原幂等键
+     * @param request 原保存请求
+     * @return 原请求保存的版本，原请求尚未提交时为空
+     * @throws com.planloom.common.exception.BusinessException 幂等键已用于其他请求时
+     */
+    public @Nullable Replay<ScheduleTemplateVersionVO> readTemplateResult(String key, SaveScheduleTemplateDTO request);
 
     /**
      * 检查是否已保存过作息基础模板。
