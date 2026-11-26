@@ -120,9 +120,9 @@ export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>>
 async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
   body: string | undefined,
+  { origin, token }: Awaited<ReturnType<typeof connection>>,
 ): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
   request.signal?.throwIfAborted();
-  const { origin, token } = await connection();
   const url = new URL(request.path, origin);
   if (url.origin !== new URL(origin).origin || !url.pathname.startsWith("/api/")) {
     throw new Error("Planloom 请求必须使用本机 API 路径。");
@@ -174,9 +174,11 @@ export async function requestPlanloom<Schemas extends Readonly<Record<number, z.
   request: PlanloomRequest<Schemas>,
   retryUncertain = false,
 ): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
+  request.signal?.throwIfAborted();
+  const initial = await connection();
   const body = request.body === undefined ? undefined : JSON.stringify(request.body);
   try {
-    return await sendPlanloom(request, body);
+    return await sendPlanloom(request, body, initial);
   } catch (error) {
     if (!retryUncertain || !(error instanceof PlanloomError) || error.kind !== "uncertain") {
       throw error;
@@ -185,19 +187,24 @@ export async function requestPlanloom<Schemas extends Readonly<Record<number, z.
   }
 
   try {
-    return await sendPlanloom(request, body);
+    const current = await connection();
+    // 令牌随进程轮换，同一幂等键只在原进程所用的规划空间内有效。
+    if (current.origin === initial.origin && current.token === initial.token) {
+      return await sendPlanloom(request, body, initial);
+    }
   } catch (error) {
     request.signal?.throwIfAborted();
     if (error instanceof PlanloomError && error.kind === "business" && error.problem.status !== 401
       && error.problem.status !== 403) {
       throw error;
     }
-    throw new PlanloomError("uncertain", {
-      type: "urn:planloom:problem:result-unverified",
-      title: "写入结果待核实",
-      status: 503,
-      code: "RESULT_UNVERIFIED",
-      detail: "无法确认写入结果。请使用读取工具核实当前状态，再决定是否重新提交。",
-    });
   }
+  request.signal?.throwIfAborted();
+  throw new PlanloomError("uncertain", {
+    type: "urn:planloom:problem:result-unverified",
+    title: "写入结果待核实",
+    status: 503,
+    code: "RESULT_UNVERIFIED",
+    detail: "无法确认写入结果。请使用读取工具核实当前状态，再决定是否重新提交。",
+  });
 }
