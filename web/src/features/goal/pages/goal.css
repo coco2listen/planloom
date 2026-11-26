@@ -185,3 +185,28 @@ body:has(.goal-route-deletion-dialog) .goal-phase-overlay { opacity: 0; }
 }
 
 .goal-impact-dialog .goal-lifecycle-dialog-heading { overflow-wrap: anywhere; }
+
+.goal-archive-feedback:not(:empty) {
+  position: fixed;
+  inset: auto var(--spacing-ui-6) var(--spacing-ui-6) auto;
+  z-index: 45;
+  display: grid;
+  gap: var(--spacing-ui-2);
+  width: min(360px, calc(100vw - 2 * var(--spacing-ui-6)));
+  max-height: min(50vh, 30rem);
+  overflow: auto;
+}
+
+.goal-archive-feedback .ui-toast { position: static; width: 100%; }
+.goal-archive-feedback:empty, .goal-archive-feedback-item:empty, .goal-archive-recovery:empty { display: none; }
+.goal-archive-recovery { display: grid; gap: var(--spacing-ui-2); justify-items: start; }
+.goal-archive-feedback-item:has(.feedback) {
+  display: grid;
+  gap: var(--spacing-ui-2);
+  padding: var(--spacing-ui-3);
+  border: 1px solid var(--color-ui-subtle);
+  border-radius: var(--radius-ui-lg);
+  background: var(--color-ui-surface);
+}
+
+#goal-archive-action[aria-disabled="true"] { cursor: default; opacity: .6; }

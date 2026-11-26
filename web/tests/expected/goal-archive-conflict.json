@@ -9,8 +9,14 @@
     "disabled": true,
     "archived": "已归档",
     "undo": 0,
+    "focus": "重新读取",
     "version": 4
   },
+  "expired": [
+    "撤销已失效",
+    "「完成的方案」已有更新，已保留较新版本。"
+  ],
+  "recoveredFocus": "取消归档",
   "fresh": [
     200,
     4
