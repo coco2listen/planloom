@@ -67,6 +67,12 @@ public class ExecutionController {
     /** 执行写入回执查询共用的契约说明。 */
     private static final String RESULT_DESCRIPTION = "Web-only receipt lookup. Send the original key, target and body. "
         + "Returns whether the exact request committed without applying or retrying it.";
+    /** 计时结果核实的 OpenAPI 说明。 */
+    private static final String TIMER_RESULT_DESCRIPTION =
+        "Web-only read of a committed request in the current planning space. Send the original key, target and body. "
+            + "The request never applies or retries the operation; data is null when no matching key has committed. "
+            + "A key bound to another request or channel is rejected. "
+            + "A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.";
 
     private final ExecutionService execution;
     private final UnplannedActivityDeletionService activityDeletion;
@@ -454,7 +460,7 @@ public class ExecutionController {
      *
      * @return 原操作影响的执行时段或空数据
      */
-    @Operation(summary = "核实计划项计时开始结果")
+    @Operation(summary = "核实计划项计时开始结果", description = TIMER_RESULT_DESCRIPTION)
     @PostMapping("/plan-items/{planItemId}/timer/result")
     public Result<ExecutionSegmentVO> readStartPlanItemTimerResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -494,7 +500,7 @@ public class ExecutionController {
      *
      * @return 原操作影响的执行时段或空数据
      */
-    @Operation(summary = "核实计划外活动计时开始结果")
+    @Operation(summary = "核实计划外活动计时开始结果", description = TIMER_RESULT_DESCRIPTION)
     @PostMapping("/unplanned-activities/{unplannedActivityId}/timer/result")
     public Result<ExecutionSegmentVO> readStartUnplannedActivityTimerResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -532,7 +538,7 @@ public class ExecutionController {
      *
      * @return 原操作影响的执行时段或空数据
      */
-    @Operation(summary = "核实计时停止结果")
+    @Operation(summary = "核实计时停止结果", description = TIMER_RESULT_DESCRIPTION)
     @PostMapping("/execution-segments/{segmentId}/stop/result")
     public Result<ExecutionSegmentVO> readStopTimerResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,

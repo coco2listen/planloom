@@ -14,8 +14,8 @@ info:
     - 成功响应一律为 `Result<T>` 包装（ADR 0012）：每种 `data` 定义一个 `<Data>Result` schema，
       只描述 HTTP 响应，Java 侧映射为 `com.planloom.common.result.Result<T>`。无业务数据时用 `VoidResult`。
     - 规划空间降级时，依赖数据库的业务 operation 返回 503 SERVICE_UNAVAILABLE；设置中的规划空间状态继续可读。
-    - Web 在核实规划空间后，可对非 GET、HEAD、OPTIONS 请求携带 `X-Planloom-Service-Pid`，值为已核实的健康检查 `pid`。
-      渠道与 CSRF 校验通过后，PID 不符的请求返回 409 `SERVICE_PROCESS_CHANGED`，不分派操作。无该头的请求沿用原语义。
+    - Web 可对读取和写入请求携带 `X-Planloom-Service-Pid`，将业务请求及本地设置操作绑定到对应的健康检查 `pid`。
+      渠道与适用的 CSRF 校验通过后，PID 不符的请求返回 409 `SERVICE_PROCESS_CHANGED`，不分派操作。无该头的请求沿用原语义。
       作息模板保存沿用其 `VERSION_CONFLICT`。MCP 沿用现有令牌和渠道规则。上述进程条件是全局请求级响应。
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
@@ -1587,7 +1587,7 @@ paths:
       - execution
       operationId: readStartPlanItemTimerResult
       summary: 核实计划项计时开始结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
       security:
       - csrfHeader: []
       parameters:
@@ -1614,8 +1614,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1631,8 +1631,8 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         '500':
@@ -1715,7 +1715,7 @@ paths:
       - execution
       operationId: readStartUnplannedActivityTimerResult
       summary: 核实计划外活动计时开始结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
       security:
       - csrfHeader: []
       parameters:
@@ -1742,8 +1742,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1759,8 +1759,8 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         '500':
@@ -1841,7 +1841,7 @@ paths:
       - execution
       operationId: readStopTimerResult
       summary: 核实计时停止结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
       security:
       - csrfHeader: []
       parameters:
@@ -1868,8 +1868,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1885,8 +1885,8 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         '500':

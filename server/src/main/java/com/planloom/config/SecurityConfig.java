@@ -133,8 +133,8 @@ public class SecurityConfig {
         protected boolean shouldNotFilter(HttpServletRequest request) {
             String path = request.getServletPath();
             // 模板保存沿用自己的进程与版本冲突响应。
-            return !path.startsWith("/api/") || SAFE_METHODS.contains(request.getMethod()) || isMcp(request)
-                || path.equals("/api/schedule/template");
+            return !path.startsWith("/api/") || isMcp(request)
+                || path.equals("/api/schedule/template") && !SAFE_METHODS.contains(request.getMethod());
         }
 
         @Override

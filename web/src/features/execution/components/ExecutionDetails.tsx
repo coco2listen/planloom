@@ -120,13 +120,24 @@ function executionConflictValue(value: unknown) {
   return field?.text ?? field?.integer?.toString() ?? field?.reference?.id ?? '';
 }
 
+async function readTimerSegment(read: () => ReturnType<typeof api.readStopTimerResult>) {
+  try {
+    return (await read()).data.data;
+  } catch (failure) {
+    if (failure instanceof ProblemError && failure.status === 410 && failure.problem.code === 'RESOURCE_DELETED') {
+      return 'segment-deleted' as const;
+    }
+    throw failure;
+  }
+}
+
 function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields) => ReturnType<typeof stopTimerSchema.parse>) {
   return {
     refreshAfterConflict: true,
     submit: (data: DayFields, key: string) => api.stopTimer(segment.segmentId, payload(data), idempotencyHeaders(key)),
     readResult: async (data: DayFields, key: string) => {
-      const result = (await api.readStopTimerResult(segment.segmentId, payload(data), idempotencyHeaders(key))).data.data;
-      if (!result) return false;
+      const result = await readTimerSegment(() => api.readStopTimerResult(segment.segmentId, payload(data), idempotencyHeaders(key)));
+      if (!result || result === 'segment-deleted') return result ?? false;
       if (result.segmentId !== segment.segmentId || result.businessDate !== segment.businessDate
         || result.ownerId !== segment.ownerId || result.ownerType !== segment.ownerType || result.state !== 'ENDED') {
         throw new Error('停止计时的执行时段还无法核实，请重新读取。');
@@ -344,10 +355,10 @@ export function TimerButtons({ item, activity, date, zone, running, runningZone,
         : api.startUnplannedActivityTimer(ownerId, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key)),
       readResult: async (_, key) => {
         const headers = idempotencyHeaders(key);
-        const { data: { data: segment } } = item
-          ? await api.readStartPlanItemTimerResult(ownerId, planPayload, headers)
-          : await api.readStartUnplannedActivityTimerResult(ownerId, payload, headers);
-        if (!segment) return false;
+        const segment = await readTimerSegment(() => item
+          ? api.readStartPlanItemTimerResult(ownerId, planPayload, headers)
+          : api.readStartUnplannedActivityTimerResult(ownerId, payload, headers));
+        if (!segment || segment === 'segment-deleted') return segment ?? false;
         if (!segment.segmentId || segment.ownerId !== ownerId || segment.ownerType !== ownerType || segment.businessDate !== date) {
           throw new Error('开始计时的执行时段还无法核实，请重新读取。');
         }

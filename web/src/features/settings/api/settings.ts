@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
-import { request } from '../../../lib/http';
+import { request, servicePidHeader } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type {
   BusinessDaySettingsOutcomeVO, BusinessDaySettingsVO,
@@ -29,8 +29,10 @@ export async function updateLaunchMode(payload: UpdateLaunchModeDTO) {
   return request<RuntimeStatusVO>(runtimeQueryKey[0] + '/launch-mode', { method: 'PUT', json });
 }
 
-export function restartLocalService(signal: AbortSignal) {
-  return request<null>(runtimeQueryKey[0] + '/restart', { method: 'POST', signal });
+export function restartLocalService(signal: AbortSignal, pid: number) {
+  return request<null>(runtimeQueryKey[0] + '/restart', {
+    method: 'POST', signal, headers: { [servicePidHeader]: String(pid) },
+  });
 }
 
 export function getBusinessDaySettings(signal?: AbortSignal) {

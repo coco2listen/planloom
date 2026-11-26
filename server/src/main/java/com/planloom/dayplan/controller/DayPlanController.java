@@ -61,6 +61,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class DayPlanController {
+    /** 草稿发布与拒绝结果核实的 OpenAPI 说明。 */
+    private static final String DRAFT_RESULT_DESCRIPTION =
+        "Web-only read of a committed request in the current planning space. Send the original key, target and body. "
+            + "The request never applies or retries the operation; data is null when no matching key has committed. "
+            + "A key bound to another request or channel is rejected.";
+    /** 正式计划项结果核实的 OpenAPI 说明。 */
+    private static final String PLAN_ITEM_RESULT_DESCRIPTION =
+        "Web-only lookup by original operation, scope, input and idempotency key. "
+            + "Reads the committed item identity even if the item was subsequently removed. "
+            + "Does not apply or repeat the write.";
+
     private final HttpServletResponse response;
     private final DayPlanService service;
     private final HttpServletRequest request;
@@ -290,7 +301,7 @@ public class DayPlanController {
      *
      * @return 已提交的结果或空数据
      */
-    @Operation(summary = "核实草稿发布结果")
+    @Operation(summary = "核实草稿发布结果", description = DRAFT_RESULT_DESCRIPTION)
     @PostMapping("/drafts/{draftId}/publish/result")
     public Result<FormalPlanSummaryVO> readPublishDraftResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
@@ -330,7 +341,7 @@ public class DayPlanController {
      *
      * @return 已提交的结果或空数据
      */
-    @Operation(summary = "核实草稿拒绝结果")
+    @Operation(summary = "核实草稿拒绝结果", description = DRAFT_RESULT_DESCRIPTION)
     @PostMapping("/drafts/{draftId}/reject/result")
     public Result<DraftRecordVO> readRejectDraftResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
@@ -415,7 +426,7 @@ public class DayPlanController {
     }
 
     /** 用原请求核实新增正式计划项是否已提交。 */
-    @Operation(summary = "核实新增正式计划项结果")
+    @Operation(summary = "核实新增正式计划项结果", description = PLAN_ITEM_RESULT_DESCRIPTION)
     @PostMapping("/days/{businessDate}/plan-items/result")
     public Result<PlanItemWriteResultVO> readCreatePlanItemResult(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -427,7 +438,7 @@ public class DayPlanController {
     }
 
     /** 用原请求核实时段调整是否已提交。 */
-    @Operation(summary = "核实修改正式计划项结果")
+    @Operation(summary = "核实修改正式计划项结果", description = PLAN_ITEM_RESULT_DESCRIPTION)
     @PostMapping("/plan-items/{planItemId}/update/result")
     public Result<PlanItemWriteResultVO> readUpdatePlanItemResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
@@ -439,7 +450,7 @@ public class DayPlanController {
     }
 
     /** 用原请求核实移除正式计划项是否已提交。 */
-    @Operation(summary = "核实移除正式计划项结果")
+    @Operation(summary = "核实移除正式计划项结果", description = PLAN_ITEM_RESULT_DESCRIPTION)
     @PostMapping("/plan-items/{planItemId}/delete/result")
     public Result<PlanItemWriteResultVO> readDeletePlanItemResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,

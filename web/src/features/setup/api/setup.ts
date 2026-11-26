@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { request } from '../../../lib/http';
+import { request, servicePidHeader } from '../../../lib/http';
 import type { PlanningSpaceVO, RelocationVO, WelcomeProgressVO } from '../types/setup';
 
 export const planningSpaceQueryKey = ['/api/settings/planning-space'] as const;
@@ -13,26 +13,30 @@ const relocationSchema = z.strictObject({
   confirmation: z.string().max(4096).optional(),
 });
 
-export function getPlanningSpace(signal?: AbortSignal) {
-  return request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal });
+export function getPlanningSpace(signal?: AbortSignal, pid?: number) {
+  return request<PlanningSpaceVO>(planningSpaceQueryKey[0], {
+    signal, headers: pid === undefined ? undefined : { [servicePidHeader]: String(pid) },
+  });
 }
 
 export function useGetPlanningSpace(process?: { pid?: number; enabled: boolean }) {
   return useQuery({
     queryKey: process ? [...planningSpaceQueryKey, process.pid] : planningSpaceQueryKey,
-    queryFn: ({ signal }) => getPlanningSpace(signal),
+    queryFn: ({ signal }) => getPlanningSpace(signal, process?.pid),
     enabled: process?.enabled,
   });
 }
 
-export function scheduleRelocation(input: RelocationVO & { confirmation?: string }) {
+export function scheduleRelocation(input: RelocationVO & { confirmation?: string }, pid: number) {
   return request<PlanningSpaceVO>(planningSpaceQueryKey[0] + '/relocation', {
-    method: 'POST', json: relocationSchema.parse(input),
+    method: 'POST', json: relocationSchema.parse(input), headers: { [servicePidHeader]: String(pid) },
   });
 }
 
-export function cancelRelocation() {
-  return request<PlanningSpaceVO>(planningSpaceQueryKey[0] + '/relocation', { method: 'DELETE' });
+export function cancelRelocation(pid: number) {
+  return request<PlanningSpaceVO>(planningSpaceQueryKey[0] + '/relocation', {
+    method: 'DELETE', headers: { [servicePidHeader]: String(pid) },
+  });
 }
 
 export function useWelcomeProgress(enabled: boolean, pid?: number) {

@@ -1,0 +1,36 @@
+{
+  "writes": [
+    200
+  ],
+  "deletions": [
+    200
+  ],
+  "reads": [
+    {
+      "status": null,
+      "sameKey": true,
+      "sameBody": true
+    },
+    {
+      "status": 410,
+      "code": "RESOURCE_DELETED",
+      "sameKey": true,
+      "sameBody": true
+    }
+  ],
+  "message": "原执行时段已永久删除。",
+  "announcement": "status",
+  "dialog": false,
+  "recovery": false,
+  "canStart": true,
+  "focus": {
+    "tag": "BUTTON",
+    "text": "开始计时"
+  },
+  "route": "/day/2026-11-20",
+  "plan": {
+    "version": 1,
+    "running": false,
+    "segments": 0
+  }
+}

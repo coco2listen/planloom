@@ -63,12 +63,13 @@ export function RulesPage({ children }: { children?: ReactNode }) {
       <ConnectionReadStatus time={query.dataUpdatedAt} />
       {query.isPending && <div className="rule-loading" role="status" aria-label="正在读取规则"><span /><span /><span /></div>}
       {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
-      {showProposals ? <section className="rule-new-proposals" aria-labelledby="rule-proposals-heading">
-        <header><h3 id="rule-proposals-heading">新规则提议</h3>
+      <section className={showProposals ? 'rule-new-proposals' : 'contents'}
+        aria-labelledby={showProposals ? 'rule-proposals-heading' : undefined}>
+        {showProposals && <header><h3 id="rule-proposals-heading">新规则提议</h3>
           {pendingCount > 0 && <span className="pending-change-badge">待确认 {pendingCount} 项</span>}
-        </header>
+        </header>}
         {newProposals}
-      </section> : newProposals}
+      </section>
       {group('临时规则', active.filter(rule => rule.scope.kind === 'TEMPORARY'))}
       {group('长期规则', active.filter(rule => rule.scope.kind !== 'TEMPORARY'))}
       {group('暂不适用的规则', items.filter(rule => rule.displayStatus !== 'ACTIVE'))}

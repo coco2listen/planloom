@@ -12,3 +12,5 @@
 | R4、R5、R7 | `restartLocalService`、`getHealth`、`getPlanningSpace` | 详见[重启本地服务接口对账](settings-restart-local-service.md)。 |
 
 [Spring 启动与 HTTP 测试](../../../../server/src/test/java/com/planloom/setup/PlanningSpaceStartupTest.java)覆盖保留用户文件、精确确认、取消、失败目标路径及源数据库在发布后被替换或修改时的保护。[安装包启动快照](../../../../server/src/test/runtime/workspace-startup.expected.json)覆盖旧版待处理请求、搬迁中断恢复与源目录为空时的移除。
+
+全站体验工单 13–14（SH04、SE06、SE07）在同环回端口实际替换两个隔离进程和 SQLite。旧页发出的 `POST /api/settings/planning-space/relocation` 在候选包中携带原 PID 并得到 `409 SERVICE_PROCESS_CHANGED`，新规划空间没有搬迁记录。新空间核实后再次打开弹窗时输入为空。撤回和重启也携带对应进程 PID，当前进程的降级恢复入口保留。读取业务列表同样使用可选的 PID 前置条件，旧页暂扣健康刷新时读新库返回 409，随后核实新库才显示其任务。无该头的外部调用沿用原行为。

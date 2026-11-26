@@ -297,6 +297,7 @@ test('设置断线与换进程时原区块位置不跳动，缓存状态只提�
       focused: await data.evaluate(element => document.activeElement === element),
       cacheMessages: await page.getByRole('main').getByText(/^缓存数据(?:可能已过期。)?$/).count(),
       moveDisabled: await change.isDisabled(),
+      status: await data.getByText(/^(正常使用|状态待核实)$/).textContent(),
       overflow: await horizontalOverflow(page),
     }
     await service.restartInitialized()
@@ -306,6 +307,7 @@ test('设置断线与换进程时原区块位置不跳动，缓存状态只提�
       offset: await position() - before,
       focused: await data.evaluate(element => document.activeElement === element),
       cacheMessages: await page.getByRole('main').getByText(/^缓存数据(?:可能已过期。)?$/).count(),
+      status: await data.getByText(/^(正常使用|状态待核实)$/).textContent(),
       overflow: await horizontalOverflow(page),
     }
     observations.push({ width: viewport.width, offline, recovered })

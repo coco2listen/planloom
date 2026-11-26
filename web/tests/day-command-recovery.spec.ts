@@ -140,6 +140,67 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
   expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('day-timers-recovered.json')
 })
 
+for (const firstReadFails of [false, true]) {
+  test(`计时回执丢失后${firstReadFails ? '重试' : '自动'}核实已永久删除的执行时段并解锁原日期`, async ({ page, service }) => {
+    const session = await goalTestSession(page, service)
+    const { data, request } = session
+    const draft = await seedDraft(session)
+    await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+    await service.setClock('2026-11-20T04:00:00Z')
+    const item = (await data('GET', target)).items[0]
+    const segment = await data('POST', '/plan-items/' + item.planItemId + '/timer', { baseVersion: item.execution.version })
+    await service.setClock('2026-11-20T04:10:00Z')
+    const segmentPath = '/execution-segments/' + segment.segmentId
+    const stopPath = service.url + '/api' + segmentPath + '/stop'
+    const writes: number[] = []
+    const deletions: number[] = []
+    const reads: unknown[] = []
+    let original: { key: string | undefined; body: string | null } | undefined
+    await page.route(stopPath, async route => {
+      original = { key: route.request().headers()['idempotency-key'], body: route.request().postData() }
+      const stopped = await route.fetch()
+      writes.push(stopped.status())
+      const { data: ended } = await stopped.json()
+      const deleted = await request('DELETE', segmentPath + '?baseVersion=' + ended.version)
+      deletions.push(deleted.status)
+      await route.abort('failed')
+    })
+    await page.route(stopPath + '/result', async route => {
+      const identity = { sameKey: !!original?.key && original.key === route.request().headers()['idempotency-key'],
+        sameBody: original?.body === route.request().postData() }
+      if (firstReadFails && !reads.length) {
+        reads.push({ status: null, ...identity })
+        await route.abort('failed')
+        return
+      }
+      const receipt = await route.fetch()
+      reads.push({ status: receipt.status(), code: (await receipt.json()).code, ...identity })
+      await route.fulfill({ response: receipt })
+    })
+
+    await page.goto(service.url + dayPage)
+    await page.getByRole('button', { name: '现在停止', exact: true }).press('Enter')
+    if (firstReadFails) await page.getByRole('button', { name: '读取最新结果' }).press('Enter')
+    const message = page.getByText(/^(原执行时段已永久删除。|读取失败：找不到执行时段)$/)
+    await message.waitFor()
+    const notice = await message.textContent()
+    const announcement = await message.getAttribute('role')
+    const dialog = page.getByRole('dialog')
+    const dialogVisible = await dialog.isVisible()
+    if (dialogVisible) await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    const plan = await data('GET', target)
+    const start = page.getByRole('button', { name: '开始计时', exact: true })
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
+    expect(JSON.stringify({ writes, deletions, reads, message: notice, announcement, dialog: dialogVisible,
+      recovery: await page.getByRole('button', { name: '核实上次操作' }).isVisible(),
+      canStart: await start.isVisible() && await start.isEnabled(),
+      focus: await focus(page),
+      route: new URL(page.url()).pathname,
+      plan: { version: plan.formalPlan.versionNo, running: !!plan.runningTimer, segments: plan.items[0].execution.segments.length },
+    }, null, 2) + '\n').toMatchSnapshot(firstReadFails ? 'day-timer-deleted-receipt-retry.json' : 'day-timer-deleted-receipt.json')
+  })
+}
+
 type Fault = 'before-commit' | 'first-read'
 type NetworkSample = { status: number | null; key?: string; body: string | null; attributed?: boolean }
 

@@ -14,11 +14,18 @@ test('规则页就地审核新规则，确认后显示规则与正文编辑', as
   const nav = page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '规则与决策' })
   await page.getByRole('heading', { name: '新规则提议', exact: true }).waitFor()
   const pending = await nav.innerText()
-  await page.getByRole('button', { name: '确认执行' }).click()
+  await page.getByRole('button', { name: '确认执行' }).press('Enter')
   const group = page.getByRole('region', { name: '长期规则', exact: true })
   await group.getByText('每周完成一次模拟面试。', { exact: true }).waitFor()
   await nav.getByText('1', { exact: true }).waitFor({ state: 'detached' })
-  const toast = await page.getByText('新规则已生效', { exact: true }).innerText()
+  const toast = await page.getByRole('status').filter({ hasText: '新规则已生效' }).innerText()
+  const focused = () => page.evaluate(() => {
+    const element = document.activeElement
+    return element === document.body ? 'BODY' : element?.getAttribute('aria-label') ?? element?.textContent?.trim()
+  })
+  const focusAfterConfirm = await focused()
+  await page.keyboard.press('Tab')
+  const focusAfterTab = await focused()
   await group.getByRole('button', { name: '编辑正文' }).click()
   const dialog = page.getByRole('dialog', { name: '编辑规则正文' })
   await dialog.getByLabel('新正文').fill('   ')
@@ -32,7 +39,8 @@ test('规则页就地审核新规则，确认后显示规则与正文编辑', as
   const restored = await dialog.getByLabel('新正文').inputValue()
   await dialog.getByRole('button', { name: '保存新版本' }).click()
   const updated = await group.getByText('每周完成两次模拟面试。', { exact: true }).innerText()
-  expect(JSON.stringify({ pending, after: await nav.innerText(), toast, focus, restored, updated, inputFailure, invalidSaveBlocked }, null, 2))
+  expect(JSON.stringify({ pending, after: await nav.innerText(), toast, focusAfterConfirm, focusAfterTab,
+    focus, restored, updated, inputFailure, invalidSaveBlocked }, null, 2))
     .toMatchSnapshot('rules-browser.json')
 })
 

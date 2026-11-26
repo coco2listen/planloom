@@ -46,6 +46,8 @@ export function SettingsPage() {
   const workspace = useContext(WorkspaceAdmissionContext);
   const cached = useServiceUnavailable() && planningSpace.data !== undefined && restart.state !== 'offline';
   const pid = health.data?.data.data.pid;
+  const currentPlanning = useGetPlanningSpace({ pid, enabled: connected && pid !== undefined });
+  const planningVerified = connected && currentPlanning.isSuccess && (degraded || !workspace.readOnly);
   const progress = useWelcomeProgress(connected && !degraded, pid);
   const onboarding = !(progress.data?.completedAt || (workspace.readOnly && workspace.admitted));
   const settings = useWelcomeSettings(onboarding, health, planningSpace);
@@ -180,7 +182,8 @@ export function SettingsPage() {
             {key === 'business-day' && <BusinessDayPanel key={workspace.generation} canChange={connected && !degraded && !restart.busy && !workspace.readOnly} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}
             {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} onboarding={onboarding} />}
-            {key === 'data' && <PlanningSpacePanel read={planningSpace} connected={connected} degraded={degraded} onboarding={onboarding} restart={restart} />}
+            {key === 'data' && <PlanningSpacePanel read={planningSpace} current={currentPlanning.data?.data.data}
+              pid={pid} verified={planningVerified} degraded={degraded} onboarding={onboarding} restart={restart} />}
           </section>)}
         </div>
       </div>

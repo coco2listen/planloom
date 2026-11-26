@@ -1,0 +1,18 @@
+{
+  "initial": {
+    "zone": "- group \"业务时区冲突\":\n  - text: 业务时区冲突\n  - term: 当前值\n  - definition: Asia/Taipei\n  - term: 我的修改\n  - definition: Asia/Tokyo\n  - button \"使用当前值\"\n  - button \"保留我的修改\"",
+    "boundary": "- group \"日界冲突\":\n  - text: 日界冲突\n  - term: 当前值\n  - definition: 07:00\n  - term: 我的修改\n  - definition: 06:00\n  - button \"使用当前值\"\n  - button \"保留我的修改\"",
+    "saveDisabled": true,
+    "overflow": 0
+  },
+  "resolved": {
+    "afterOne": {
+      "zone": "Asia/Taipei",
+      "saveDisabled": true
+    },
+    "status": 200,
+    "usedLatestVersion": true,
+    "zone": "Asia/Taipei",
+    "boundary": "06:00"
+  }
+}

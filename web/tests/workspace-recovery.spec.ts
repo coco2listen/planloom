@@ -1,3 +1,5 @@
+import { mkdtemp } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { prepareWorkspace, test } from './isolated-server'
@@ -159,6 +161,101 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
       error, retainedUntilAdmission, newDraft,
       tasks: await list() }, null, 2) + '\n')
       .toMatchSnapshot('new-workspace-stale-health.json')
+  } finally {
+    release.resolve()
+  }
+})
+
+test('旧页面在核实新规划空间前不会显示新库任务', async ({ page, browser, service }) => {
+  await prepareWorkspace(page, service.url)
+  await page.getByRole('link', { name: '任务', exact: true }).click()
+  await page.getByRole('button', { name: '新建独立任务', exact: true }).waitFor()
+  const release = Promise.withResolvers<void>()
+  const taskReads = Promise.withResolvers<void>()
+  await page.route(service.url + '/api/**', async route => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const path = new URL(route.request().url()).pathname
+    await (path === '/api/tasks' ? taskReads.promise : release.promise)
+    await route.continue().catch(() => {})
+  })
+  try {
+    await service.restartUninitialized()
+    const next = await browser.newPage()
+    const taskName = '新规划空间的独立任务'
+    try {
+      const { createTask } = await goalTestSession(next, service)
+      await createTask({ name: taskName })
+    } finally {
+      await next.close()
+    }
+    const result = page.waitForResponse(response => new URL(response.url()).pathname === '/api/tasks' &&
+      response.request().method() === 'GET', { timeout: 20000 })
+    taskReads.resolve()
+    const response = await result
+    const newTask = page.getByText(taskName, { exact: true })
+    if (response.ok()) await newTask.first().waitFor()
+    const staleView = {
+      status: response.status(),
+      code: (await response.json()).code,
+      matchedOriginalPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
+      disclosed: await newTask.count() > 0,
+    }
+    release.resolve()
+    await newTask.first().waitFor()
+    expect(JSON.stringify({ staleView, newSpaceAdmitted: await newTask.first().isVisible() }, null, 2) + '\n')
+      .toMatchSnapshot('new-workspace-stale-business-read.json')
+  } finally {
+    taskReads.resolve()
+    release.resolve()
+  }
+})
+
+test('旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁', async ({ page, browser, service }) => {
+  await prepareWorkspace(page, service.url)
+  await page.goto(service.url + '/settings?category=data')
+  const firstSpace = await service.readWorkspace()
+  const target = await mkdtemp(join(service.userHome, 'relocate-target-'))
+  const data = page.getByRole('region', { name: '数据', exact: true })
+  await data.getByRole('button', { name: '更换位置', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '更换规划空间位置', exact: true })
+  await dialog.getByRole('textbox', { name: '新位置', exact: true }).fill(target)
+  const release = Promise.withResolvers<void>()
+  await page.route(service.url + '/api/**', async route => {
+    if (!['GET', 'HEAD'].includes(route.request().method())) return route.fallback()
+    await release.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await service.restartUninitialized()
+    const next = await browser.newPage()
+    try {
+      await prepareWorkspace(next, service.url)
+    } finally {
+      await next.close()
+    }
+    await dialog.getByRole('textbox', { name: '新位置', exact: true }).fill(target)
+    const posting = page.waitForResponse(response => response.url().endsWith('/settings/planning-space/relocation') &&
+      response.request().method() === 'POST')
+    await dialog.getByRole('button', { name: '确认更换', exact: true }).press('Enter')
+    const response = await posting
+    const nextSpace = await service.readWorkspace()
+    const staleAction = {
+      status: response.status(),
+      code: (await response.json()).code,
+      matchedOriginalPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
+      differentWorkspace: nextSpace.database.path !== firstSpace.database.path,
+      nextWorkspaceHasPendingRelocation: nextSpace.pendingRelocation != null,
+    }
+    release.resolve()
+    let newTarget: string | null = null
+    if (response.status() === 409) {
+      await dialog.waitFor({ state: 'hidden' })
+      await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+      await data.getByRole('button', { name: '更换位置', exact: true }).click()
+      newTarget = await dialog.getByRole('textbox', { name: '新位置', exact: true }).inputValue()
+    }
+    expect(JSON.stringify({ staleAction, newTarget }, null, 2) + '\n')
+      .toMatchSnapshot('new-workspace-stale-relocation.json')
   } finally {
     release.resolve()
   }

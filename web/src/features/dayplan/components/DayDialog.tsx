@@ -60,7 +60,8 @@ export type DayForm = {
   invalidRangeMessage?: (input: DayFields) => string;
   prepare?: (data: DayFields, key: string) => void;
   submit: (data: DayFields, key: string) => Promise<unknown>;
-  readResult?: (data: DayFields, key: string) => Promise<boolean>;
+  readResult?: (data: DayFields, key: string) => Promise<boolean | 'segment-deleted'>;
+  onTimerSegmentDeleted?: () => void;
   handleProblem?: (problem: Problem) => boolean;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
   fieldResolution?: {
@@ -145,12 +146,13 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     else close();
   }
 
-  async function finish(request: DayRequest) {
+  async function finish(request: DayRequest, segmentDeleted = false) {
     await refresh(false, Boolean(action.readResult));
     clearDayRequest(scope, request);
     retry.current = null;
     close();
-    action.afterSave?.();
+    if (segmentDeleted) action.onTimerSegmentDeleted?.();
+    else action.afterSave?.();
   }
 
   async function checkLatest() {
@@ -160,8 +162,9 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       if (request && action.readResult) {
         trackDayRequest(scope, action, request, true);
         await checkDayRequestWorkspace(request);
-        if (await action.readResult(request.data, request.key)) {
-          await finish(request);
+        const result = await action.readResult(request.data, request.key);
+        if (result) {
+          await finish(request, result === 'segment-deleted');
           return true;
         }
       }

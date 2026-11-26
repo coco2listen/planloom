@@ -17,12 +17,40 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'nu
 const effectiveLabel = (date: string) => dateFormatter.format(new Date(date + 'T00:00:00Z'));
 
 type Configuration = Pick<UpdateBusinessDaySettingsDTO, 'zoneId' | 'boundaryTime'>;
-type Edit = { base: BusinessDaySettingsVO; value: Configuration };
+type ConfigurationField = keyof Configuration;
+type Choice = 'current' | 'mine';
+type Conflict = { latest: BusinessDaySettingsVO; fields: ConfigurationField[]; choices: Partial<Record<ConfigurationField, Choice>> };
+type Edit = { base: BusinessDaySettingsVO; value: Configuration; conflict?: Conflict };
 type Notice = { title: string; dates?: string[]; readBack?: 'receipt' | 'conflict' };
 type Operation = { payload: UpdateBusinessDaySettingsDTO; headers: HeadersInit };
+const configurationFields = ['zoneId', 'boundaryTime'] as const;
+const fieldLabels: Record<ConfigurationField, string> = { zoneId: '业务时区', boundaryTime: '日界' };
 
 function sameConfig(first: Configuration, second: Configuration) {
   return first.zoneId === second.zoneId && first.boundaryTime === second.boundaryTime;
+}
+
+function selectedConfiguration({ value, conflict }: Edit): Configuration {
+  const selected = { ...value };
+  if (conflict) {
+    for (const field of conflict.fields) {
+      if (conflict.choices[field] === 'current') selected[field] = conflict.latest.lastSaved[field];
+    }
+  }
+  return selected;
+}
+
+function mergeConfiguration(edit: Edit, latest: BusinessDaySettingsVO): Edit {
+  const base = edit.conflict?.latest ?? edit.base;
+  const previous = base.lastSaved;
+  const next = latest.lastSaved;
+  const value = selectedConfiguration(edit);
+  const fields = configurationFields.filter(field =>
+    value[field] !== previous[field] && next[field] !== previous[field] && value[field] !== next[field]);
+  for (const field of configurationFields) {
+    if (value[field] === previous[field]) value[field] = next[field];
+  }
+  return fields.length ? { base, value, conflict: { latest, fields, choices: {} } } : { base: latest, value };
 }
 
 export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; degraded: boolean }) {
@@ -35,6 +63,7 @@ export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; 
   const [retry, setRetry] = useState<Operation>();
   const modify = useRef<HTMLButtonElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
+  const firstChoice = useRef<HTMLButtonElement>(null);
   const reading = useRef(false);
   const key = useIdempotencyKey();
   const { toast, showToast, dismissToast } = useDesignToast();
@@ -75,12 +104,7 @@ export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; 
         showToast({ kind: 'success', message: outcomeMessage(committed) });
       } else {
         if (notice.readBack === 'conflict') {
-          const previous = edit.base.lastSaved;
-          const next = latest.lastSaved;
-          setEdit({ base: latest, value: {
-            zoneId: edit.value.zoneId === previous.zoneId ? next.zoneId : edit.value.zoneId,
-            boundaryTime: edit.value.boundaryTime === previous.boundaryTime ? next.boundaryTime : edit.value.boundaryTime,
-          } });
+          setEdit(mergeConfiguration(edit, latest));
           key.clear();
         }
         setNotice(undefined);
@@ -93,6 +117,14 @@ export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; 
       reading.current = false;
       setReadingBack(false);
     }
+  }
+
+  function choose(field: ConfigurationField, choice: Choice) {
+    setEdit(current => {
+      const conflict = current?.conflict;
+      if (!current || !conflict) return current;
+      return { ...current, conflict: { ...conflict, choices: { ...conflict.choices, [field]: choice } } };
+    });
   }
 
   return <>
@@ -110,12 +142,13 @@ export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; 
         stale="保留上次读取的业务日期配置。" />
       {data && <>
         {edit && <BusinessDayEditor edit={edit} canChange={editable} busy={save.isPending || readingBack}
-          retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton}
-          change={value => setEdit({ ...edit, value })} cancel={closeEditor}
+          retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton} firstChoiceRef={firstChoice}
+          change={(field, value) => setEdit({ ...edit, value: { ...edit.value, [field]: value } })}
+          choose={choose} cancel={closeEditor}
           submit={() => {
             if (notice?.readBack) setNoticeOpen(true);
             else {
-              const payload = { ...edit.value, baseVersion: edit.base.version };
+              const payload = { ...selectedConfiguration(edit), baseVersion: (edit.conflict?.latest ?? edit.base).version };
               save.mutate(retry ?? { payload, ...key.headers(payload) });
             }
           }} />}
@@ -131,26 +164,35 @@ export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; 
     {notice && noticeOpen && <DesignAlert kind="error" title={notice.title}
       objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{effectiveLabel(date)}</time></li>)}
       onClose={() => setNoticeOpen(false)}
-      fallbackFocus={() => submitButton.current?.focus({ preventScroll: true })}
+      fallbackFocus={() => {
+        const target = firstChoice.current && !firstChoice.current.disabled ? firstChoice.current : submitButton.current;
+        target?.focus({ preventScroll: true });
+      }}
       action={notice.readBack ? '读回当前配置' : undefined} actionBusy={readingBack} confirm={() => void readBack()} />}
     <DesignToast toast={toast} dismiss={dismissToast} />
   </>;
 }
 
-function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, change, cancel, submit }: {
+function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, firstChoiceRef, change, choose, cancel, submit }: {
   edit: Edit; canChange: boolean; busy: boolean; retry: boolean; locked: boolean;
-  submitRef: Ref<HTMLButtonElement>;
-  change: (value: Configuration) => void; cancel: () => void; submit: () => void;
+  submitRef: Ref<HTMLButtonElement>; firstChoiceRef: Ref<HTMLButtonElement>;
+  change: (field: ConfigurationField, value: string) => void;
+  choose: (field: ConfigurationField, choice: Choice) => void;
+  cancel: () => void; submit: () => void;
 }) {
   const zones = useListTimeZones();
   const items = zones.data?.data.data.items ?? [];
-  const hasZone = items.some(item => item.zoneId === edit.value.zoneId);
-  const { current, lastSaved } = edit.base;
-  const { boundaryTime, zoneId } = edit.value;
+  const { conflict } = edit;
+  const { current, lastSaved } = conflict?.latest ?? edit.base;
+  const value = selectedConfiguration(edit);
+  const { boundaryTime, zoneId } = value;
+  const hasZone = items.some(item => item.zoneId === zoneId);
   const fractionalCurrent = current.effectiveFromDate !== lastSaved.effectiveFromDate
     && !wholeHours.includes(current.boundaryTime) && current.zoneId === zoneId ? current.boundaryTime : undefined;
   const validBoundary = wholeHours.includes(boundaryTime) || boundaryTime === fractionalCurrent;
-  const canSave = canChange && !busy && (retry || (!zones.isError && hasZone && validBoundary && !sameConfig(edit.value, lastSaved)));
+  const awaitingChoice = conflict?.fields.some(field => !conflict.choices[field]);
+  const canSave = canChange && !busy && !awaitingChoice
+    && (retry || (!zones.isError && hasZone && validBoundary && !sameConfig(value, lastSaved)));
 
   return <>
     <form className="settings-business-editor" onSubmit={event => {
@@ -160,8 +202,8 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, ch
       <label className="field">
         <span>业务时区</span>
         <span className="settings-business-select">
-          <select value={zoneId} disabled={locked || busy || zones.isPending || zones.isError}
-            onChange={event => change({ boundaryTime, zoneId: event.target.value })}>
+          <select value={zoneId} disabled={locked || busy || conflict?.fields.includes('zoneId') || zones.isPending || zones.isError}
+            onChange={event => change('zoneId', event.target.value)}>
             {!hasZone && <option value={zoneId} disabled>{zoneId}</option>}
             {items.map(zone => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneId} · {zone.displayName}</option>)}
           </select>
@@ -172,8 +214,8 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, ch
       <label className="field">
         <span>日界（整点）</span>
         <span className="settings-business-select">
-          <select autoFocus value={boundaryTime} disabled={locked || busy}
-            onChange={event => change({ boundaryTime: event.target.value, zoneId })}>
+          <select autoFocus value={boundaryTime} disabled={locked || busy || conflict?.fields.includes('boundaryTime')}
+            onChange={event => change('boundaryTime', event.target.value)}>
             {!validBoundary && <option value={boundaryTime} disabled>{boundaryTime}</option>}
             {fractionalCurrent && <option value={fractionalCurrent}>{fractionalCurrent}（当前值）</option>}
             {wholeHours.map(hour => <option key={hour}>{hour}</option>)}
@@ -181,6 +223,24 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, ch
           <ChevronDown size={14} aria-hidden="true" />
         </span>
       </label>
+      {conflict && <div className="settings-business-conflicts">
+        <p className="muted">请逐项选择要保留的值。当前值自 <time dateTime={lastSaved.effectiveFromDate}>
+          {effectiveLabel(lastSaved.effectiveFromDate)}</time>起生效。</p>
+        {conflict.fields.map((field, index) => <fieldset key={field} className="settings-business-conflict">
+          <legend>{fieldLabels[field]}冲突</legend>
+          <dl className="settings-business-conflict-values">
+            <dt>当前值</dt><dd>{lastSaved[field]}</dd>
+            <dt>我的修改</dt><dd>{edit.value[field]}</dd>
+          </dl>
+          <div className="row settings-business-conflict-actions">
+            <Button ref={index === 0 ? firstChoiceRef : undefined} type="button" variant="outline"
+              aria-pressed={conflict.choices[field] === 'current'} disabled={locked || busy}
+              onClick={() => choose(field, 'current')}>使用当前值</Button>
+            <Button type="button" variant="outline" aria-pressed={conflict.choices[field] === 'mine'} disabled={locked || busy}
+              onClick={() => choose(field, 'mine')}>保留我的修改</Button>
+          </div>
+        </fieldset>)}
+      </div>}
       <div className="row justify-end settings-business-actions">
         <Button type="button" variant="outline" disabled={busy} onClick={cancel}>取消</Button>
         <Button type="submit" ref={submitRef} disabled={!canSave}>

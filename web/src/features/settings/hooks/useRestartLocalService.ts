@@ -28,12 +28,12 @@ export function useRestartLocalService(pid: number | undefined) {
     setState('requesting');
     let next: 'waiting' | 'offline' = 'waiting';
     try {
-      await restartLocalService(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
+      await restartLocalService(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), current.previousPid);
     } catch (error) {
       if (attempt.current !== current) return;
       if (error instanceof ProblemError) {
         attempt.current = undefined;
-        setState('failed');
+        setState(error.problem.code === 'SERVICE_PROCESS_CHANGED' ? 'idle' : 'failed');
         return;
       }
       next = 'offline';
@@ -62,8 +62,8 @@ export function useRestartLocalService(pid: number | undefined) {
       // 截止后原进程仍在线时，读回仍可能待处理的更换安排。
       await queryClient.cancelQueries({ queryKey: healthQueryKey, exact: true });
       queryClient.setQueryData(healthQueryKey, health);
-      await queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true });
-      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, exact: true });
+      await queryClient.cancelQueries({ queryKey: planningSpaceQueryKey });
+      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, type: 'active' });
       if (attempt.current === current) {
         attempt.current = undefined;
         setState(replaced ? 'idle' : 'incomplete');
@@ -88,6 +88,10 @@ export function useRestartLocalService(pid: number | undefined) {
     attempt.current?.controller.abort();
     attempt.current = undefined;
   }, []);
+
+  useEffect(() => {
+    setState(current => current === 'failed' || current === 'incomplete' ? 'idle' : current);
+  }, [pid]);
 
   return {
     state, restart, checkConnection, checking,
