@@ -1,6 +1,11 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { TransportError } from '../../../lib/http';
 import { getDayPlan } from '../../dayplan/api/dayplan';
 import { errorMessage, type DayForm } from '../../dayplan/components/DayDialog';
+import {
+  checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, restoreDayCommand, trackDayRequest, useDayCommandRecovery,
+  type DayRequest,
+} from '../../dayplan/hooks/useDayCommandRecovery';
 import type { DayPlanVO } from '../../dayplan/types/dayplan';
 import { stopTimerForm } from '../components/ExecutionDetails';
 
@@ -8,26 +13,70 @@ export function useExecutionCommands(
   refresh: (throwOnError?: boolean) => Promise<unknown>,
   readTimer: () => Promise<DayPlanVO | undefined>,
 ) {
+  const { scope, recovery } = useDayCommandRecovery();
   const [forms, setForms] = useState<DayForm[]>([]);
   const [pending, setPending] = useState(false);
   const [timerReadPending, setTimerReadPending] = useState(false);
   const [timerReadError, setTimerReadError] = useState('');
   const commandRunning = useRef(false);
   const timerReading = useRef(false);
+  const focusAfterCommand = useRef<() => void>(undefined);
+  useLayoutEffect(() => {
+    if (pending || recovery) return;
+    const focus = focusAfterCommand.current;
+    focusAfterCommand.current = undefined;
+    focus?.();
+  }, [pending, recovery]);
   const openForm = (action: DayForm) => setForms(current => [...current, action]);
   const closeForm = () => setForms(current => current.slice(0, -1));
+  const resumeRecovery = () => { if (recovery && !recovery.busy) openForm(restoreDayCommand(recovery)); };
 
   async function run(action: DayForm) {
-    if (commandRunning.current) return;
+    if (commandRunning.current || (action.readResult && recovery)) return;
     commandRunning.current = true;
     setPending(true);
     const key = crypto.randomUUID();
-    try {
-      await action.submit({}, key);
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const heading = trigger?.closest('.day-page')?.querySelector('h1');
+    const focusAction = () => {
+      if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+      const target = trigger?.isConnected && !trigger.matches(':disabled') ? trigger : heading;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+    };
+    const restoreFocus = () => { requestAnimationFrame(focusAction); };
+    async function finish(request: DayRequest) {
       await refresh();
+      clearDayRequest(scope, request);
       action.afterSave?.();
+      if (action.readResult) focusAfterCommand.current = focusAction;
+    }
+
+    let request: DayRequest | undefined;
+    try {
+      request = await prepareDayRequest(action, {}, key);
+      trackDayRequest(scope, action, request, true);
+      await action.submit(request.data, request.key);
+      await finish(request);
     } catch (cause) {
-      openForm({ ...action, initialError: cause, retryKey: key });
+      const uncertain = cause instanceof TransportError && cause.uncertain;
+      const retry = { ...action, initialError: cause, initialRequest: uncertain ? request : undefined };
+      if (request && action.readResult && uncertain) {
+        try {
+          await checkDayRequestWorkspace(request);
+          if (await action.readResult({}, key)) {
+            await finish(request);
+            return;
+          }
+          await refresh();
+          openForm({ ...retry, initialReadBack: true, restoreFocus });
+        } catch (readError) {
+          openForm({ ...retry, initialReadError: errorMessage(readError), restoreFocus });
+        }
+        trackDayRequest(scope, action, request, false);
+      } else {
+        if (request) clearDayRequest(scope, request);
+        openForm(retry);
+      }
     } finally {
       commandRunning.current = false;
       setPending(false);
@@ -66,5 +115,5 @@ export function useExecutionCommands(
     }
   }
 
-  return { forms, pending, openForm, closeForm, run, correctTimer, correctReminder, timerReadPending, timerReadError };
+  return { forms, pending, recovery, resumeRecovery, openForm, closeForm, run, correctTimer, correctReminder, timerReadPending, timerReadError };
 }

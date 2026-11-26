@@ -285,6 +285,23 @@ public class DayPlanController {
     }
 
     /**
+     * 用原请求核实草稿发布是否已提交。
+     *
+     * @return 已提交的结果或空数据
+     */
+    @Operation(summary = "核实草稿发布结果")
+    @PostMapping("/drafts/{draftId}/publish/result")
+    public Result<FormalPlanSummaryVO> readPublishDraftResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody PublishDraftDTO input) {
+
+        require(false);
+        Replay<FormalPlanSummaryVO> saved = service.readPublishResult(id(draft), key, input);
+        return Result.success(saved == null ? null : saved.body());
+    }
+
+    /**
      * 按草稿版本拒绝草稿并保留只读历史。
      *
      * @param draft 草稿标识
@@ -305,6 +322,23 @@ public class DayPlanController {
 
         require(false);
         return reply(service.reject(id(draft), key, input));
+    }
+
+    /**
+     * 用原请求核实草稿拒绝是否已提交。
+     *
+     * @return 已提交的结果或空数据
+     */
+    @Operation(summary = "核实草稿拒绝结果")
+    @PostMapping("/drafts/{draftId}/reject/result")
+    public Result<DraftRecordVO> readRejectDraftResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody RejectDraftDTO input) {
+
+        require(false);
+        Replay<DraftRecordVO> saved = service.readRejectResult(id(draft), key, input);
+        return Result.success(saved == null ? null : saved.body());
     }
 
     /**

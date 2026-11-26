@@ -33,11 +33,26 @@ function actionVersion(baseVersion: number) {
   return versionedActionSchema.parse({ baseVersion });
 }
 
+function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields) => ReturnType<typeof stopTimerSchema.parse>) {
+  return {
+    refreshAfterConflict: true,
+    submit: (data: DayFields, key: string) => api.stopTimer(segment.segmentId, payload(data), idempotencyHeaders(key)),
+    readResult: async (data: DayFields, key: string) => {
+      const result = (await api.readStopTimerResult(segment.segmentId, payload(data), idempotencyHeaders(key))).data.data;
+      if (!result) return false;
+      if (result.segmentId !== segment.segmentId || result.businessDate !== segment.businessDate
+        || result.ownerId !== segment.ownerId || result.ownerType !== segment.ownerType || result.state !== 'ENDED') {
+        throw new Error('停止计时的执行时段还无法核实，请重新读取。');
+      }
+      return true;
+    },
+  };
+}
+
 export function stopTimerAction(segment: ExecutionSegmentVO): DayForm {
   return {
     title: '停止计时', submitLabel: '现在停止',
-    submit: (_, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({ baseVersion: segment.version }),
-      idempotencyHeaders(key)),
+    ...stopTimerCommand(segment, () => stopTimerSchema.parse({ baseVersion: segment.version })),
   };
 }
 
@@ -55,9 +70,9 @@ export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, default
       </div>
     </>,
     contentAfterFeedback: <small className="muted">填写实际停止的时刻，系统不推测结束时刻。保存后计时停止，执行状态不变。</small>,
-    submit: (data, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({
+    ...stopTimerCommand(segment, data => stopTimerSchema.parse({
       baseVersion: segment.version, endedAt: { local: data.end },
-    }), idempotencyHeaders(key)),
+    })),
   };
 }
 
@@ -172,7 +187,10 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
 }
 
 type TimerProps = Owner & {
+  date: string;
+  zone: string;
   running?: ExecutionSegmentVO;
+  runningZone?: string;
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
@@ -184,9 +202,11 @@ function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
     : undefined;
 }
 
-export function TimerButtons({ item, activity, running, commandsDisabled, openForm, run }: TimerProps) {
+export function TimerButtons({ item, activity, date, zone, running, runningZone, commandsDisabled, openForm, run }: TimerProps) {
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
+  const ownerType = item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY';
+  const ownerRunning = running?.ownerType === ownerType && running.ownerId === ownerId;
   const actions = item?.allowedActions ?? activity?.allowedActions ?? [];
   const blocked = item?.blockedActions ?? activity?.blockedActions ?? [];
   const resume = item?.execution.status === 'COMPLETED' || item?.execution.status === 'INCOMPLETE';
@@ -197,22 +217,36 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
     : startBlock?.reason === 'TASK_DELETED' ? '关联任务已删除'
     : resumeRequired ? '确认恢复后开始计时' : startBlock?.reason;
   function start() {
-    if (version == null) return;
+    if (version == null || !ownerId) return;
+    const payload = { baseVersion: version, ...(running ? { stopRunningSegmentId: running.segmentId } : {}) };
+    const planPayload = { ...payload, ...(resume ? { resumeExecution: true } : {}) };
+    const previousStart = running && (runningZone ? displayBusinessTime(running.startedAt, runningZone) : running.startedAt);
     const form: DayForm = {
       title: running ? '停止并开始' : resume ? '恢复执行并开始计时' : '开始计时',
       submitLabel: running ? '停止并开始' : resume ? '恢复执行' : '开始计时',
-      content: running ? <p>停止「{running.ownerName}」的计时并开始「{item?.title ?? activity?.name}」的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
+      refreshAfterConflict: true,
+      content: running ? <p>{`停止「${running.ownerName}」从 ${previousStart} 开始的计时，并开始「${item?.title ?? activity?.name}」`}
+        {item && `（计划 ${displayRange(item.timeRange, zone)}）`}的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
         : resume ? <p>将「{item?.title}」恢复为进行中，并开始计时。</p> : undefined,
-      submit: (_, key) => {
-        const payload = { baseVersion: version, ...(running ? { stopRunningSegmentId: running.segmentId } : {}) };
-        return item ? api.startPlanItemTimer(item.planItemId, startPlanItemTimerSchema.parse({ ...payload, ...(resume ? { resumeExecution: true } : {}) }), idempotencyHeaders(key))
-          : api.startUnplannedActivityTimer(activity!.unplannedActivityId, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key));
+      submit: (_, key) => item
+        ? api.startPlanItemTimer(ownerId, startPlanItemTimerSchema.parse(planPayload), idempotencyHeaders(key))
+        : api.startUnplannedActivityTimer(ownerId, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key)),
+      readResult: async (_, key) => {
+        const headers = idempotencyHeaders(key);
+        const { data: { data: segment } } = item
+          ? await api.readStartPlanItemTimerResult(ownerId, planPayload, headers)
+          : await api.readStartUnplannedActivityTimerResult(ownerId, payload, headers);
+        if (!segment) return false;
+        if (!segment.segmentId || segment.ownerId !== ownerId || segment.ownerType !== ownerType || segment.businessDate !== date) {
+          throw new Error('开始计时的执行时段还无法核实，请重新读取。');
+        }
+        return true;
       },
     };
     if (running || resume) openForm(form);
     else run(form);
   }
-  if (actions.includes('STOP_TIMER') && running && running.ownerId === ownerId) {
+  if (actions.includes('STOP_TIMER') && running && ownerRunning) {
     return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run(stopTimerAction(running))}><Square aria-hidden size={15} /></button>;
   }
   if (!actions.includes('START_TIMER') && !startBlock) return null;
@@ -248,7 +282,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const isVoid = !!activity?.voided;
   const id = item?.planItemId ?? activity!.unplannedActivityId;
   const ownerName = item?.title ?? activity!.name;
-  const activeRunning = running?.ownerId === id ? running : undefined;
+  const activeRunning = running?.ownerId === id && running.ownerType === (item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY') ? running : undefined;
   const status = item?.execution.status;
   const executionRestrictionId = useId();
   const markInProgressBlock = item?.blockedActions.find(block => block.action === 'MARK_IN_PROGRESS');
