@@ -28,6 +28,16 @@
     "code": "REQUEST_REJECTED",
     "problem": true
   },
+  "webWithStalePidWithoutCsrf": {
+    "status": 403,
+    "code": "REQUEST_REJECTED",
+    "problem": true
+  },
+  "webWithStalePid": {
+    "status": 409,
+    "code": "SERVICE_PROCESS_CHANGED",
+    "problem": true
+  },
   "mcpOnWebOperation": {
     "status": 403,
     "code": "CHANNEL_FORBIDDEN",
