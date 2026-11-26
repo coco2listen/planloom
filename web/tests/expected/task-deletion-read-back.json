@@ -1,0 +1,23 @@
+{
+  "stale": "预览已过期。请重新预览，核对更新后的影响再确认。",
+  "beforeRefresh": {
+    "destructiveActions": 0,
+    "businessStatus": 200
+  },
+  "uncertainty": {
+    "message": "结果待核实，请刷新读回后再重试。",
+    "canDelete": 0,
+    "path": "原任务详情",
+    "writtenRequests": 2
+  },
+  "readBack": "当前已找不到任务。请按原请求重试以核实删除结果。",
+  "notice": "已永久删除「重核删除范围」",
+  "statuses": [
+    409,
+    200,
+    200
+  ],
+  "newKeyAfterRefresh": true,
+  "replayed": true,
+  "finalStatus": 404
+}
