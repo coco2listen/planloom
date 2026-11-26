@@ -105,16 +105,22 @@ export function MainLayout() {
   const confirmPath = useEffectEvent(() => health.refetch({ cancelRefetch: false }));
   useEffect(() => {
     if (!workspaceReady || view.pathname !== pathname || view.confirmed) return;
+    function confirmView() {
+      setView(current => current === view ? { ...view, confirmed: true } : current);
+    }
     // 首屏与重连已拿到新进程的健康回执，可以直接确认当前入口。
-    if (healthUpdatedAt() > view.previousHealthAt) {
-      setView({ ...view, confirmed: true });
+    const cached = queryClient.getQueryState<ApiResponse<HealthVO>>(healthQueryKey);
+    const cachedService = cached?.data?.data.data;
+    if (cached?.status === 'success' && cached.dataUpdatedAt > view.previousHealthAt
+      && cachedService?.status === 'UP' && cachedService.pid === pid) {
+      confirmView();
       return;
     }
     // 历史返回可能发生在下一次轮询前，先确认新入口拿到的健康状态仍有效。
     let current = true;
     void confirmPath().then(result => {
       const status = result.data?.data.data;
-      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setView({ ...view, confirmed: true });
+      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) confirmView();
     });
     return () => { current = false; };
   }, [pathname, pid, view, workspaceReady]);
