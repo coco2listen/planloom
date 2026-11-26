@@ -195,7 +195,7 @@ export function MainLayout() {
           <button className="connection" data-status={connectionState} onClick={refresh} aria-label={label + '，刷新状态'}>
             <Icon size={16} aria-hidden="true" />{label}
           </button>
-          <Link to="/settings" search={abnormal ? { category: 'data' } : {}}><Settings2 size={16} aria-hidden="true" />设置</Link>
+          <Link to="/settings" search={abnormal && !inSettings ? { category: 'data' } : {}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
       </header>}
       <DeletionNoticeContext.Provider value={announceDeletion}>

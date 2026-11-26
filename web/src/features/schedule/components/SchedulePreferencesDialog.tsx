@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Button } from '../../../components/ui/button';
@@ -68,10 +68,16 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const partial = repetitionFailed || settingsFailed;
   const settingsStatus = settingsSaved ? 'saved' : settingsConflict ? 'conflict' : settingsRetry ? 'uncertain' : undefined;
   const repetitionStatus = repetitionSaved ? 'saved' : repetition.conflict ? 'conflict' : repetition.retry ? 'uncertain' : undefined;
+  const finish = useEffectEvent(saved);
+  const bothConfirmed = settingsSaved && repetitionSaved && !busy;
+  useEffect(() => {
+    if (bothConfirmed) finish();
+  }, [bothConfirmed]);
 
   function moveFocus() {
     window.requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== saveButton.current?.closest('[role="dialog"]')) return;
       const target = saveButton.current?.disabled ? closeButton.current : saveButton.current;
       target?.focus({ preventScroll: true });
     });

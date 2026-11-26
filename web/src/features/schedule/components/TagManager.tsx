@@ -90,8 +90,10 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
   }
   function focusAfterEdit(id?: string) {
     window.requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
-      (id && document.getElementById(id) || createButton.current)?.focus({ preventScroll: true });
+      const active = document.activeElement;
+      if (active !== document.body && !active?.matches('.schedule-tags-dialog[role="dialog"]')) return;
+      const target = id ? document.getElementById(id) : null;
+      (target ?? createButton.current)?.focus({ preventScroll: true });
     });
   }
   function updateForm(value: ActivityTagVO | 'create' | undefined) {

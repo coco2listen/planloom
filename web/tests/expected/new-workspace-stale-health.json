@@ -9,5 +9,8 @@
   "status": 409,
   "code": "SERVICE_PROCESS_CHANGED",
   "matchedOriginalPid": true,
+  "error": "服务进程已更换，请核实规划空间后再操作。",
+  "retainedUntilAdmission": "原规划空间的未提交任务",
+  "newDraft": "",
   "tasks": []
 }
