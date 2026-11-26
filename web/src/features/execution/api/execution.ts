@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { createQuickFeedbackSchema, updateQuickFeedbackSchema } from './validation';
-import { ProblemError, request } from '../../../lib/http';
+import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type { TaskCompletionResult } from '../../task/types/task';
 import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
@@ -20,14 +20,8 @@ function executionWrite<Payload, Response>(path: string, method: 'POST' | 'PATCH
   return {
     write: (json, headers) => request<Response>(path, { method, json, headers }),
     readResult: async (json, headers) => {
-      try {
-        const { data } = await request<{ committed: boolean }>(path + '/result', { method: 'POST', json, headers });
-        return data.data.committed;
-      } catch (cause) {
-        // 原请求已通过指纹与渠道校验，当前投影会移除后来永久删除的对象。
-        if (cause instanceof ProblemError && cause.status === 410 && cause.problem.code === 'RESOURCE_DELETED') return true;
-        throw cause;
-      }
+      const { data } = await request<{ committed: boolean }>(path + '/result', { method: 'POST', json, headers });
+      return data.data.committed;
     },
   };
 }

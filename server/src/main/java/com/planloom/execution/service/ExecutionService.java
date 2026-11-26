@@ -42,7 +42,7 @@ public interface ExecutionService {
      * @param key 原写入的幂等键
      * @param request 绑定为原 DTO 的请求体
      * @return 原请求的提交状态
-     * @throws com.planloom.common.exception.BusinessException 原请求用途、内容、作用范围或渠道不符，或对象已永久删除
+     * @throws com.planloom.common.exception.BusinessException 原请求用途、内容、作用范围或渠道不符
      */
     public ExecutionWriteResultVO readWriteResult(String operationId, Object scope, String key, Object request);
 

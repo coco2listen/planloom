@@ -32,7 +32,8 @@
     ]
   ],
   "deletedReceipt": [
-    410,
-    "RESOURCE_DELETED"
+    200,
+    true,
+    0
   ]
 }

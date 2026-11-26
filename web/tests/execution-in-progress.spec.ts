@@ -179,7 +179,8 @@ test('复盘备注丢回执后用原请求归因，首次读取失败时保留�
   const query = new URLSearchParams({ baseVersion: String(voided.version), previewBasis: preview.previewBasis })
   await session.data('DELETE', endpoint + '?' + query)
   const removed = await session.request('POST', endpoint + '/result', savedRequest, session.web, writes[0].key)
-  expect(JSON.stringify({ ...evidence, deletedReceipt: [removed.status, removed.body.code] }, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
+  const latest = await session.data('GET', '/days/' + date + '/review')
+  expect(JSON.stringify({ ...evidence, deletedReceipt: [removed.status, removed.body.data.committed, latest.unplannedActivities.length] }, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
 })
 
 test('执行反馈逐字段解决冲突，干净字段读回后保留另一端修改', async ({ page, service }) => {

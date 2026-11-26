@@ -1103,8 +1103,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1115,7 +1113,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -1277,8 +1274,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1289,7 +1284,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -1841,8 +1835,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1853,7 +1845,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -1952,8 +1943,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -1964,7 +1953,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -2120,8 +2108,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -2132,7 +2118,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -2363,8 +2348,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -2375,7 +2358,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -2535,8 +2517,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -2547,7 +2527,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -2894,8 +2873,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -2906,7 +2883,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -3057,8 +3033,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -3069,7 +3043,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -3165,8 +3138,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -3177,7 +3148,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
@@ -3275,8 +3245,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -3287,7 +3255,6 @@ paths:
         '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
         '401': [MCP_TOKEN_INVALID]
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '410': [RESOURCE_DELETED]
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
