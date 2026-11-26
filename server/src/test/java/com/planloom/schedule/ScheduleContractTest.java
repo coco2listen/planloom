@@ -263,7 +263,7 @@ class ScheduleContractTest {
     }
 
     @Test
-    void templateResultProvesOriginalKeyAndStaleConditionalWriteDoesNotCreateAVersion() throws Exception {
+    void templateResultChecksOriginalKeyAndRejectsStaleWrites() throws Exception {
         initialize("UTC", "00:00");
         String payload = template(builtin("STUDY"), "09:00", "12:00").toString();
         String resultPath = TEMPLATE + "/result";
