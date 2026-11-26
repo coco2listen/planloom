@@ -4,7 +4,7 @@ import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetai
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
@@ -27,8 +27,10 @@ import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type Execut
 import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import type { Problem } from '../../../types/api';
+import type { TimeRange } from '../../../types/business-time';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { useGetDayReview } from '../../dayreview/api/dayreview';
+import { useDayWorkspace } from '../../dayplan/hooks/useDayCommandRecovery';
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
 
@@ -82,6 +84,22 @@ function useLiveExecution(id: string, isPlanItem: boolean) {
   return (isReview ? review : plan)?.unplannedActivities.find(row => row.unplannedActivityId === id);
 }
 
+function useCleanFieldReadback(baseline: DayFields, initialVersion: number, currentVersion: number | undefined, current?: DayFields) {
+  const { getValues, resetField, setValue } = useFormContext<DayFields>();
+  const latestVersion = useRef(initialVersion);
+  useEffect(() => {
+    if (!current || currentVersion === undefined || currentVersion <= latestVersion.current) return;
+    latestVersion.current = currentVersion;
+    for (const field of Object.keys(current) as (keyof DayFields)[]) {
+      if ((getValues(field) || '') === (baseline[field] ?? '') && current[field] !== baseline[field]) {
+        baseline[field] = current[field];
+        setValue(field, current[field] ?? '');
+        resetField(field, { defaultValue: current[field] ?? '' });
+      }
+    }
+  }, [baseline, current, currentVersion, getValues, resetField, setValue]);
+}
+
 function ExecutionFeedbackFields({ id, isPlanItem, baseline, version }: {
   id: string;
   isPlanItem: boolean;
@@ -89,19 +107,7 @@ function ExecutionFeedbackFields({ id, isPlanItem, baseline, version }: {
   version: number;
 }) {
   const current = useLiveExecution(id, isPlanItem);
-  const { getValues, resetField } = useFormContext<DayFields>();
-  const latestVersion = useRef(version);
-  useEffect(() => {
-    if (!current || current.version <= latestVersion.current) return;
-    latestVersion.current = current.version;
-    const values = executionFeedbackValues(current);
-    for (const field of executionFeedbackFields) {
-      if (getValues(field) === baseline[field] && values[field] !== baseline[field]) {
-        baseline[field] = values[field];
-        resetField(field, { defaultValue: values[field] });
-      }
-    }
-  }, [baseline, current, getValues, resetField]);
+  useCleanFieldReadback(baseline, version, current?.version, current && executionFeedbackValues(current));
   return <>
     <DayInput label="估计进度（%）" name="estimatedProgress" type="number" min={0} max={100} />
     <DayTextarea label="执行位置" name="executionPosition" maxLength={2000} />
@@ -110,8 +116,8 @@ function ExecutionFeedbackFields({ id, isPlanItem, baseline, version }: {
 }
 
 function executionConflictValue(value: unknown) {
-  const field = value as { text?: string; integer?: number } | null;
-  return field?.text ?? field?.integer?.toString() ?? '';
+  const field = value as { text?: string; integer?: number; reference?: { id: string } } | null;
+  return field?.text ?? field?.integer?.toString() ?? field?.reference?.id ?? '';
 }
 
 function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields) => ReturnType<typeof stopTimerSchema.parse>) {
@@ -232,6 +238,30 @@ function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewR
         <button type="button" className="day-link" onClick={() => void taskQuery.refetch()}>重新读取复习序列</button></p>}
       {taskQuery.isSuccess && options.length === 0 && !selected && <p className="muted">当前没有可关联的复习轮次。</p>}
     </>}
+  </>;
+}
+
+type ActivityFields = Pick<DayFields, 'name' | 'activityTagId' | 'taskId' | 'reviewMarked' | 'reviewSequenceId'>;
+
+function activityFields(activity: UnplannedActivityVO): ActivityFields {
+  return {
+    name: activity.name,
+    activityTagId: activity.activityTag.activityTagId,
+    taskId: activity.task?.taskId ?? '',
+    reviewMarked: activity.review ? 'yes' : '',
+    reviewSequenceId: activity.review ? reviewOption(activity.review.reviewSequenceId, activity.review.round) : '',
+  };
+}
+
+function ActivityEditFields({ activity, tags, baseline }: { activity: UnplannedActivityVO; tags: ActivityTagVO[]; baseline: ActivityFields }) {
+  const read = useLiveExecution(activity.unplannedActivityId, false);
+  const current = read && 'unplannedActivityId' in read ? read : activity;
+  useCleanFieldReadback(baseline, activity.version, current.version, activityFields(current));
+  return <>
+    <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
+    <TagField tags={tags} value={current.activityTag.activityTagId} />
+    <LinkedTaskField tags={tags} task={current.task ?? activity.task} />
+    <ReviewLinkFields task={current.task ?? activity.task} review={current.review ?? activity.review} />
   </>;
 }
 
@@ -372,6 +402,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     ? '关联任务已删除'
     : executionDependencyMessage(item?.executionDependencies ?? activity?.executionDependencies);
   const [completion, setCompletion] = useState<TaskCompletionAction>();
+  const [noteDirty, setNoteDirty] = useState(false);
+  const workspace = useDayWorkspace(true);
+  const previousWorkspace = useRef(workspace);
+  useLayoutEffect(() => { if (workspace) previousWorkspace.current = workspace; }, [workspace]);
+  const noteWorkspace = workspace ?? previousWorkspace.current;
+  const noteDraftKey = JSON.stringify([noteWorkspace, item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY', id]);
   const { toast, showToast, dismissToast } = useDesignToast();
   const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
@@ -394,12 +430,13 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     showToast({ kind: 'success', message });
   }
 
-  function editNote(text: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void) {
+  function editNote(text: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void, restoreFocus: () => void) {
     run({
       title: '编辑执行备注', submitLabel: '保存',
       ...executionCommand(executionWrite, () => updatePlanItemExecutionSchema.parse({ baseVersion, note: text || null })),
       handleProblem,
       afterSave,
+      restoreFocus,
     });
   }
 
@@ -467,24 +504,59 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
 
   function editActivity() {
     if (!activity) return;
+    const baseline = activityFields(activity);
+    let baseVersion = version;
+    function resolveField(field: 'name' | 'activityTagId' | 'taskId', label: string) {
+      return {
+        label,
+        display: (value: unknown) => {
+          const raw = executionConflictValue(value);
+          if (field === 'activityTagId') return tags.find(tag => tag.activityTagId === raw)?.name ?? raw;
+          return raw || '未填写';
+        },
+        useCurrent: (value: unknown) => {
+          baseline[field] = executionConflictValue(value);
+          return { [field]: baseline[field] };
+        },
+      };
+    }
     openForm({
       title: '编辑计划外活动', submitLabel: '保存',
-      content: <>
-        <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={activityNameMax} />
-        <TagField tags={tags} value={activity.activityTag.activityTagId} />
-        <LinkedTaskField tags={tags} task={activity.task} />
-        <ReviewLinkFields task={activity.task} review={activity.review} />
-      </>,
+      defaultValues: { ...baseline },
+      content: <ActivityEditFields activity={activity} tags={tags} baseline={baseline} />,
       ...executionCommand(api.updateUnplannedActivity(id), data => {
         const review = selectedReview(data);
-        const previous = activity.review;
-        const reviewChanged = review?.reviewSequenceId !== previous?.reviewSequenceId || review?.round !== previous?.round;
+        const reviewChanged = (review ? reviewOption(review.reviewSequenceId, review.round) : '') !== baseline.reviewSequenceId;
+        const name = data.name?.trim();
+        const nameChanged = name !== baseline.name;
+        const tagChanged = data.activityTagId !== baseline.activityTagId;
+        const taskChanged = (data.taskId || '') !== baseline.taskId;
+        if (!nameChanged && !tagChanged && !taskChanged && !reviewChanged) return null;
         return updateUnplannedActivitySchema.parse({
-          baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
-          taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
+          baseVersion, name: nameChanged ? name : undefined,
+          activityTagId: tagChanged ? data.activityTagId : undefined,
+          taskId: taskChanged ? data.taskId || null : undefined,
           review: reviewChanged ? review ?? null : undefined,
         });
       }),
+      fieldResolution: {
+        fields: {
+          name: resolveField('name', '活动名称'), activityTagId: resolveField('activityTagId', '活动标签'), taskId: resolveField('taskId', '关联任务'),
+          review: {
+            label: '复习轮次',
+            display: value => {
+              const raw = executionConflictValue(value);
+              return raw ? '第 ' + raw.split(':')[1] + ' 轮' : '未关联';
+            },
+            useCurrent: value => {
+              baseline.reviewSequenceId = executionConflictValue(value);
+              baseline.reviewMarked = baseline.reviewSequenceId ? 'yes' : '';
+              return { reviewMarked: baseline.reviewMarked, reviewSequenceId: baseline.reviewSequenceId };
+            },
+          },
+        },
+        rebase: latestVersion => { baseVersion = latestVersion; },
+      },
     });
   }
 
@@ -530,14 +602,16 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   }
 
   function segmentEdit(segment?: ExecutionSegmentVO) {
-    const original = segment?.endedAt ? { startAt: segment.startedAt, endAt: segment.endedAt } : undefined;
+    let original = segment?.endedAt ? { startAt: segment.startedAt, endAt: segment.endedAt } : undefined;
+    let baseVersion = segment?.version ?? version;
     const timeRange = (data: DayFields) => readRange(data, original, zone);
     const command = segment
       ? executionCommand(api.updateExecutionSegment(segment.segmentId), data =>
-        updateExecutionSegmentSchema.parse({ baseVersion: segment.version, timeRange: timeRange(data) }))
+        original && data.start === formatLocal(original.startAt, zone) && data.end === formatLocal(original.endAt, zone)
+          ? null : updateExecutionSegmentSchema.parse({ baseVersion, timeRange: timeRange(data) }))
       : item
         ? executionCommand(api.createPlanItemExecutionSegment(id), data =>
-          createPlanItemSegmentSchema.parse({ baseVersion: version, timeRange: timeRange(data) }))
+          createPlanItemSegmentSchema.parse({ baseVersion, timeRange: timeRange(data) }))
         : executionCommand(api.createUnplannedActivityExecutionSegment(id), data =>
           createUnplannedActivitySegmentSchema.parse({ timeRange: timeRange(data) }));
     openForm({
@@ -545,6 +619,29 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       content: <RangeFields start={segment ? formatLocal(segment.startedAt, zone) : undefined}
         end={segment?.endedAt ? formatLocal(segment.endedAt, zone) : undefined} />,
       ...command,
+      fieldResolution: segment ? {
+        fields: {
+          timeRange: {
+            label: '执行时段',
+            display: value => {
+              const interval = (value as { timeRange?: TimeRange } | null)?.timeRange;
+              return interval ? displayRange(interval, zone) : '未填写';
+            },
+            useCurrent: value => {
+              const interval = (value as { timeRange?: TimeRange } | null)?.timeRange;
+              if (!interval) return {};
+              original = interval;
+              return { start: formatLocal(interval.startAt, zone), end: formatLocal(interval.endAt, zone) };
+            },
+          },
+        },
+        rebase: latestVersion => { baseVersion = latestVersion; },
+      } : undefined,
+      resolveConflict: async problem => {
+        if (!problem.versionConflict) return false;
+        baseVersion = problem.versionConflict.currentVersion;
+        return true;
+      },
     });
   }
 
@@ -610,6 +707,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     const needsStop = activeRunning && (next === 'COMPLETED' || next === 'INCOMPLETE');
     const form: DayForm = {
       title: needsStop ? '停止计时并更新执行状态' : '更新执行状态',
+      refreshAfterConflict: true,
       submitLabel: '确认', content: <p>将「{ownerName}」标为{statusLabels[next]}。{needsStop && '进行中的计时将同时结束。'}</p>,
       ...executionCommand(api.executionStatusWrite(id), () => updateExecutionStatusSchema.parse({
         baseVersion: version, status: next, ...(needsStop ? { stopRunningSegmentId: activeRunning.segmentId } : {}),
@@ -650,7 +748,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           : ownerName)}</h2>
         {dispositionPending ? <span className="day-panel-note day-saved day-saved-conflict" role="status">
           <CircleCheck size={14} aria-hidden />其他修改已保存 · <span><TriangleAlert size={14} aria-hidden />处置意愿待解决</span>
-        </span> : saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+        </span> : saved && !noteDirty && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
@@ -775,8 +873,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <div role="region" aria-label="备注" className="day-detail-field day-note">
         <span>备注</span>
         <div>
-          <InlineNote note={note} version={version} zone={zone} editable={canEditNote && !note?.voided}
-            disabled={commandsDisabled} save={editNote} />
+          <InlineNote key={noteDraftKey} draftKey={noteDraftKey} note={note} version={version} zone={zone}
+            editable={Boolean(noteWorkspace) && canEditNote && !note?.voided} disabled={commandsDisabled || !workspace}
+            save={editNote} setDirty={setNoteDirty} />
           {note && !isVoid && <details className="day-note-actions">
             <summary className="day-item-icon" aria-label="备注操作"><Ellipsis aria-hidden size={16} /></summary>
             <div className="day-actions">
@@ -859,22 +958,55 @@ function StatusControl({ status, disabled, change, inProgressBlocked, describedB
 
 type NoteSource = NonNullable<NonNullable<Problem['versionConflict']>['fields'][number]['lastChange']>;
 type NoteBaseline = { text: string; version: number; source?: NoteSource };
+type NoteDraft = { value: string; base: NoteBaseline };
+type NoteSelection = Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection'>;
+const noteDrafts = new Map<string, { draft: NoteDraft; rejected?: NoteBaseline; selection?: NoteSelection }>();
 
-function InlineNote({ note, version, zone, editable, disabled, save }: {
+function InlineNote({ note, version, zone, draftKey, editable, disabled, save, setDirty }: {
   note?: { text: string; voided: boolean };
   version: number;
   zone: string;
+  draftKey: string;
   editable: boolean;
   disabled: boolean;
-  save: (value: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void) => void;
+  save: (value: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void, restoreFocus: () => void) => void;
+  setDirty: (dirty: boolean) => void;
 }) {
-  const [draft, setDraft] = useState<{ value: string; base: NoteBaseline }>();
-  const [rejected, setRejected] = useState<NoteBaseline>();
+  const [saved] = useState(() => noteDrafts.get(draftKey));
+  const [draft, setDraft] = useState(saved?.draft);
+  const [rejected, setRejected] = useState(saved?.rejected);
+  const [confirmed, setConfirmed] = useState<NoteBaseline>();
+  const restoreSelection = useRef(saved?.selection);
+  const selection = useRef(saved?.selection);
   const field = useRef<HTMLTextAreaElement>(null);
   const hint = useId();
-  const current: NoteBaseline = rejected && rejected.version >= version ? rejected : { text: note?.text ?? '', version };
+  const liveText = note?.text ?? '';
+  const current: NoteBaseline = rejected && rejected.version >= version ? rejected
+    : { text: liveText, version, source: rejected?.text === liveText ? rejected.source : undefined };
   const changed = Boolean(draft && draft.value.trim() !== draft.base.text);
   const conflict = changed && draft && current.version > draft.base.version && (rejected?.version === current.version || current.text !== draft.base.text);
+
+  useLayoutEffect(() => {
+    setDirty(changed);
+    if (draft && changed) noteDrafts.set(draftKey, { draft, rejected, selection: selection.current });
+    else noteDrafts.delete(draftKey);
+  }, [changed, draft, draftKey, rejected, setDirty]);
+  useLayoutEffect(() => {
+    const target = field.current;
+    const previous = restoreSelection.current;
+    if (!target || !previous || disabled) return;
+    restoreSelection.current = undefined;
+    if (document.activeElement !== document.body) return;
+    target.focus({ preventScroll: true });
+    target.setSelectionRange(previous.selectionStart, previous.selectionEnd, previous.selectionDirection);
+  }, [disabled]);
+
+  function rememberSelection(target: HTMLTextAreaElement) {
+    const { selectionStart, selectionEnd, selectionDirection } = target;
+    selection.current = { selectionStart, selectionEnd, selectionDirection };
+    const savedDraft = noteDrafts.get(draftKey);
+    if (savedDraft) savedDraft.selection = selection.current;
+  }
 
   function useCurrent() {
     field.current?.focus({ preventScroll: true });
@@ -899,15 +1031,23 @@ function InlineNote({ note, version, zone, editable, disabled, save }: {
     event.preventDefault();
     if (draft && changed && !conflict && editable && !disabled) {
       save(draft.value.trim(), draft.base.version, handleProblem, () => {
+        if (noteDrafts.get(draftKey)?.draft === draft) noteDrafts.delete(draftKey);
         setDraft(latest => latest === draft ? undefined : latest);
         setRejected(undefined);
-      });
+        setConfirmed({ text: draft.value.trim(), version: current.version });
+      }, () => field.current?.focus({ preventScroll: true }));
     }
   }}>
     <textarea ref={field} aria-label="备注" placeholder="未填写" maxLength={executionNoteMax}
       aria-describedby={conflict || !editable ? hint : undefined} readOnly={!editable}
-      value={draft?.value ?? current.text} onChange={event => {
+      value={draft?.value ?? (confirmed && current.version <= confirmed.version ? confirmed.text : current.text)}
+      onSelect={event => rememberSelection(event.currentTarget)} onKeyUp={event => rememberSelection(event.currentTarget)} onBlur={() => {
+        selection.current = undefined;
+        const savedDraft = noteDrafts.get(draftKey);
+        if (savedDraft) savedDraft.selection = undefined;
+      }} onChange={event => {
         const value = event.currentTarget.value;
+        rememberSelection(event.currentTarget);
         setDraft(previous => value === current.text && (!previous || previous.base.version === current.version)
           ? undefined : { value, base: previous?.base ?? current });
       }} />

@@ -17,15 +17,19 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-export function useDayCommandRecovery() {
-  const scope = useLocation({ select: location => location.pathname });
-  const entries = useSyncExternalStore(subscribe, () => pending.get(scope));
+export function useDayWorkspace(enabled: boolean) {
   const health = useGetHealth(undefined, false);
   const status = health.data?.data.data;
-  const identity = useGetPlanningSpace({ pid: status?.pid, enabled: !!entries && status?.status === 'UP' && !health.isError });
+  const identity = useGetPlanningSpace({ pid: status?.pid, enabled: enabled && status?.status === 'UP' && !health.isError });
   const space = identity.data?.data.data;
-  const path = !identity.isError && space?.status === 'AVAILABLE' ? space.database.path : undefined;
-  return { scope, recovery: path ? entries?.get(path) : undefined, checkingWorkspace: !!entries && !path };
+  return !identity.isError && space?.status === 'AVAILABLE' ? space.database.path : undefined;
+}
+
+export function useDayCommandRecovery(includeWorkspace = false) {
+  const scope = useLocation({ select: location => location.pathname });
+  const entries = useSyncExternalStore(subscribe, () => pending.get(scope));
+  const workspace = useDayWorkspace(includeWorkspace || !!entries);
+  return { scope, workspace, recovery: workspace ? entries?.get(workspace) : undefined, checkingWorkspace: !!entries && !workspace };
 }
 
 async function workspacePath() {
@@ -36,7 +40,11 @@ async function workspacePath() {
 
 export async function prepareDayRequest(action: DayForm, data: DayFields, key: string): Promise<DayRequest> {
   action.prepare?.(data, key);
-  return { data, key, workspace: action.readResult ? await workspacePath() : undefined };
+  const workspace = action.readResult ? await workspacePath() : undefined;
+  if (action.editorWorkspace && action.editorWorkspace !== workspace) {
+    throw new Error('规划空间已切换。请回到原规划空间继续编辑。');
+  }
+  return { data, key, workspace };
 }
 
 export async function checkDayRequestWorkspace(request: DayRequest) {

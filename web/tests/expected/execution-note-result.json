@@ -12,5 +12,23 @@
   ],
   "sameKey": true,
   "sameBody": true,
-  "web": "待核实的修改"
+  "web": "待核实的修改",
+  "independentKey": [
+    200,
+    false
+  ],
+  "rejected": [
+    [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ]
 }

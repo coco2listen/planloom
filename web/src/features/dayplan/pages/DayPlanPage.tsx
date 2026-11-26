@@ -323,7 +323,7 @@ export function DayPlanPage({ date }: { date: string }) {
       suspended={commandsDisabled || !canAdjustSchedule} close={() => setAdjustSchedule(false)}
       reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
     <DesignToast toast={activityDeletion.toast} dismiss={activityDeletion.dismissToast} />
-    {forms.map((form, index) => <DayDialog key={index} action={form} close={closeForm} refresh={refresh} zone={zone}
+    {forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={closeForm} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
   </div>;
 }

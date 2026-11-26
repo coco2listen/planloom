@@ -9,12 +9,25 @@ import {
 import type { DayPlanVO } from '../../dayplan/types/dayplan';
 import { stopTimerForm } from '../components/ExecutionDetails';
 
+type FormStack = { scope: string; workspace?: string; forms: DayForm[] };
+const editorForms = new Map<string, DayForm[]>();
+const emptyForms: DayForm[] = [];
+
+function editorFormKey(scope: string, workspace: string) {
+  return JSON.stringify([scope, workspace]);
+}
+
 export function useExecutionCommands(
   refresh: (throwOnError?: boolean, cancelRefetch?: boolean) => Promise<unknown>,
   readTimer: () => Promise<DayPlanVO | undefined>,
 ) {
-  const { scope, recovery, checkingWorkspace } = useDayCommandRecovery();
-  const [forms, setForms] = useState<DayForm[]>([]);
+  const { scope, workspace, recovery, checkingWorkspace } = useDayCommandRecovery(true);
+  const [stack, setStack] = useState<FormStack>();
+  const currentStack = stack?.scope === scope && (!workspace || !stack.workspace || stack.workspace === workspace) ? stack : undefined;
+  const editorKey = workspace ? editorFormKey(scope, workspace) : undefined;
+  const forms = currentStack?.forms ?? (editorKey ? editorForms.get(editorKey) : undefined) ?? emptyForms;
+  const liveStack = useRef<FormStack>({ scope, workspace, forms });
+  liveStack.current = { scope, workspace: workspace ?? currentStack?.workspace, forms };
   const [pending, setPending] = useState(false);
   const [timerReadPending, setTimerReadPending] = useState(false);
   const [timerReadError, setTimerReadError] = useState('');
@@ -27,12 +40,40 @@ export function useExecutionCommands(
     focusAfterCommand.current = undefined;
     focus?.();
   }, [pending, recovery]);
-  const openForm = (action: DayForm) => setForms(current => [...current, action]);
-  const closeForm = () => setForms(current => current.slice(0, -1));
+  function changeForms(update: (current: FormStack) => DayForm[]) {
+    const current = liveStack.current;
+    if (current.scope !== scope) return;
+    const next = { ...current, forms: update(current) };
+    if (current.workspace) {
+      const key = editorFormKey(scope, current.workspace);
+      const editors = next.forms.filter(form => form.editorDraft);
+      if (editors.length) editorForms.set(key, editors);
+      else editorForms.delete(key);
+    }
+    liveStack.current = next;
+    setStack(next);
+  }
+
+  function openForm(action: DayForm) {
+    changeForms(current => {
+      if (action.editorWorkspace && current.workspace && action.editorWorkspace !== current.workspace) return current.forms;
+      const editor = action.content && (action.prepare || action.variant === 'timer-correction');
+      return [...current.forms, editor ? {
+        ...action, editorWorkspace: action.editorWorkspace ?? current.workspace, editorDraft: action.editorDraft ?? { id: crypto.randomUUID() },
+      } : action];
+    });
+  }
+
+  const closeForm = () => changeForms(current => current.forms.slice(0, -1));
   const resumeRecovery = () => { if (recovery && !recovery.busy) openForm(restoreDayCommand(recovery)); };
 
-  async function run(action: DayForm) {
-    if (commandRunning.current || (action.readResult && (recovery || checkingWorkspace))) return;
+  async function run(form: DayForm) {
+    if (commandRunning.current || (form.readResult && checkingWorkspace)) return;
+    if (form.readResult && recovery) {
+      resumeRecovery();
+      return;
+    }
+    const action = form.prepare ? { ...form, editorWorkspace: workspace } : form;
     commandRunning.current = true;
     setPending(true);
     const key = crypto.randomUUID();
@@ -40,6 +81,10 @@ export function useExecutionCommands(
     const heading = trigger?.closest('.day-page')?.querySelector('h1');
     const focusAction = () => {
       if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+      if (action.restoreFocus) {
+        action.restoreFocus();
+        return;
+      }
       const target = trigger?.isConnected && !trigger.matches(':disabled') ? trigger : heading;
       if (target?.isConnected) target.focus({ preventScroll: true });
     };
