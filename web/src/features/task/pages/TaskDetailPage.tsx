@@ -42,6 +42,8 @@ function isTransition(action: string): action is TaskTransition {
 
 export function TaskDetailPage({ taskId }: { taskId: string }) {
   const fromDayPlan = useLocation({ select: location => location.state.fromDayPlan });
+  const fromDayView = useLocation({ select: location => location.state.fromDayView });
+  const dayDate = fromDayView?.date ?? fromDayPlan;
   const locationKey = useLocation({ select: location => location.state.__TSR_key });
   const router = useRouter();
   const list = readTaskListView();
@@ -82,8 +84,9 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
 
   return <main className="page-frame task-detail-page">
     <nav className="task-breadcrumb" aria-label="当前位置">
-      {fromDayPlan ? <Link to="/day/$date" params={{ date: fromDayPlan }} resetScroll={false}>
-        日计划 · {Number(fromDayPlan.slice(5, 7))}月{Number(fromDayPlan.slice(8))}日
+      {dayDate ? <Link to={fromDayView?.view === 'draft' ? '/day/$date/draft' : fromDayView?.view === 'review' ? '/day/$date/review' : '/day/$date'}
+        params={{ date: dayDate }} resetScroll={false}>
+        {fromDayView?.view === 'draft' ? '草稿' : fromDayView?.view === 'review' ? '复盘' : '日计划'} · {Number(dayDate.slice(5, 7))}月{Number(dayDate.slice(8))}日
       </Link> : <Link to="/tasks" search={list?.search ?? {}} resetScroll={false}>任务</Link>}
       {detail.data?.task.parent && <>
         <span aria-hidden="true">/</span>

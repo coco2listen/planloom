@@ -8,6 +8,7 @@
 | 日计划 `0:16205`、`0:16511`、不可排程警告 `0:18905`、新增计划项 `0:21718`。 | `getDayPlan`、`createPlanItem`、`updatePlanItem`、`listTasks`、`listActivityTags` | 标题、目标路径、活动标签与冲突来自正式计划聚合。新增已有任务后可继续调整时段。Web 可以带冲突保存。真实 HTTP 分别记录暂停任务与缺少休息的成功保存及冲突详情。Playwright 验证在新增表单选择任务时带入活动标签，保存后在计划项显示缺少休息的提示。 |
 | 悬停进入任务详情 `0:25428`、任务详情从日计划进入 `0:71040`。 | `getDayPlan`、`getTaskDetail` | 侧栏任务名称打开详情。面包屑显示来源业务日期。面包屑返回及浏览器后退均恢复原选中项及整页滚动。Playwright 以第二项、非零滚动和未来业务日期取证。 |
 | 版本记录 `0:66188`、`0:66441`、展开第 2 版 `0:68208`。 | `listPlanVersions` | 用稳定 `planItemId` 计算差异。版本按操作记录显示来源，快照保留 `kind` 与 `taskId`。真实 HTTP 核验 `ADDED`、`MOVED`、各版本时段、引用及冻结标志。 |
+| 正式计划写入结果待核实。 | `readCreatePlanItemResult`、`readUpdatePlanItemResult`、`readDeletePlanItemResult` | Web 只读核实以原渠道、幂等键、操作、目标及输入识别已提交操作。返回该次操作的计划项标识或空数据。正式计划和历史各从自身读取入口更新。Chromium 使用真实打包服务，丢失新增与移除回执时各读回一次。同一时段由另一请求写入时读回为空，按原键及正文重试仍返回 `VERSION_CONFLICT`。外端移除后可核实原新增或原时段调整，界面跟随最新相邻行。错误的原基准版本返回 `IDEMPOTENCY_KEY_REUSED`。 |
 | Components 的 Field/Input `0:140`、Choice `0:459`、Alert `0:477`、Dialog/Parts `0:511`、Tooltip `0:1806`、Exec/Status `0:1923`。 | 新增表单、冲突与任务详情跳转 | 草稿与正式计划复用任务选择、活动标签、起止时刻与 Dialog。显示排程冲突，支持鼠标与键盘打开任务详情。 |
 
 ## 验收差异
