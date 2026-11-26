@@ -1,5 +1,5 @@
-import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/')({
-  component: () => <Navigate to="/day" replace />,
+  beforeLoad: () => { throw redirect({ to: '/day', replace: true }); },
 });

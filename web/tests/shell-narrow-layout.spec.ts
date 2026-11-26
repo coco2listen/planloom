@@ -118,3 +118,82 @@ test('窄屏触点可打开日期浮层、辨认多位徽标和连接异常并�
       .toMatchSnapshot('shell-touch-badges-offline.json')
   } finally { await context.close() }
 })
+
+test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确页面', async ({ page, service }) => {
+  const location = () => {
+    const { pathname, search } = new URL(page.url())
+    return pathname + search
+  }
+  const nav = page.getByRole('navigation', { name: '主导航', exact: true })
+  const brand = page.getByRole('link', { name: 'Planloom 首页', exact: true })
+  const day = page.getByRole('heading', { name: '19日 星期四', exact: true })
+  const data = page.getByRole('navigation', { name: '设置分类', exact: true }).getByRole('link', { name: /^数据(?: |$)/ })
+  await page.goto(service.url + '/')
+  await page.getByRole('heading', { name: '欢迎使用 Planloom', exact: true }).waitFor()
+  const fresh = { location: location(), navigation: await nav.count() }
+  await page.goto(service.url + '/setup')
+  await page.waitForURL('**/settings?category=data')
+  await data.waitFor()
+  const initial = { location: location(), section: await data.getAttribute('aria-current'), navigation: await nav.count() }
+
+  await prepareWorkspace(page, service.url)
+  const progress = await page.request.get(service.url + '/api/welcome',
+    { headers: { 'Sec-Fetch-Site': 'same-origin', Origin: service.url } })
+  await page.goto(service.url + '/')
+  await day.waitFor()
+  const root = { location: location(), legacy: (await progress.json()).data }
+  await page.goto(service.url + '/welcome')
+  await page.getByRole('heading', { name: '目标', exact: true }).waitFor()
+  await nav.waitFor()
+  const replay = location()
+  await page.goto(service.url + '/setup')
+  await page.waitForURL('**/settings?category=data')
+  await data.waitFor()
+  const old = { location: location(), section: await data.getAttribute('aria-current'), navigation: await nav.count() }
+  await brand.focus()
+  await page.keyboard.press('Enter')
+  await day.waitFor()
+  const home = location()
+  await page.goBack()
+  await data.waitFor()
+  const back = { location: location(), section: await data.getAttribute('aria-current') }
+  await page.goForward()
+  await day.waitFor()
+  const forward = location()
+  await nav.getByRole('link', { name: '规则与决策', exact: true }).click()
+  await page.getByRole('heading', { name: '规则与决策', exact: true }).waitFor()
+  const degradedBack = await service.withoutDatabase(async () => {
+    await page.goBack()
+    await page.waitForURL('**/settings?category=data')
+    const unavailable = page.getByText('数据库暂时不可用，依赖数据库的设置无法读取或修改。', { exact: true })
+    await unavailable.waitFor()
+    return { location: location(), notice: await unavailable.textContent() }
+  })
+
+  expect(JSON.stringify({ fresh, initial, root, replay, old, home, back, forward, degradedBack }, null, 2) + '\n')
+    .toMatchSnapshot('shell-entry-history.json')
+})
+
+test('无效业务日期保留 HTTP 错误语义，并能从页面键盘返回；未来复盘保留日期', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const headings = page.getByRole('heading', { name: '业务日期无效', exact: true })
+  const day = page.getByRole('heading', { name: '19日 星期四', exact: true })
+  const invalid = []
+  for (const suffix of ['', '/draft', '/review']) {
+    const address = '/day/2026-02-30' + suffix
+    const response = await page.goto(service.url + address)
+    await headings.waitFor()
+    const focus = await page.evaluate(() => document.activeElement?.textContent?.trim())
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await day.waitFor()
+    invalid.push({ address, document: response?.status(), focus, returned: new URL(page.url()).pathname })
+  }
+  const badDate = await page.request.get(service.url + '/api/days/2026-02-30',
+    { headers: { 'Sec-Fetch-Site': 'same-origin', Origin: service.url } })
+  await page.goto(service.url + '/day/2026-11-21/review')
+  await page.waitForURL('**/day/2026-11-21')
+  await page.getByRole('heading', { name: '21日 星期六', exact: true }).waitFor()
+  expect(JSON.stringify({ invalid, http: [badDate.status(), badDate.headers()['content-type'], (await badDate.json()).code],
+    future: new URL(page.url()).pathname }, null, 2) + '\n').toMatchSnapshot('shell-invalid-business-date.json')
+})
