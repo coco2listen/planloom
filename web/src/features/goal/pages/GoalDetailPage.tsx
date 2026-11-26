@@ -72,8 +72,10 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const sidebar = useRef<HTMLDivElement>(null);
   const reviewTrigger = useRef<HTMLButtonElement>(null);
   const reviewNotice = useRef<HTMLDivElement>(null);
+  const reviewContainer = useRef<HTMLDivElement>(null);
   const [expandedMilestones, setExpandedMilestones] = useState<Record<string, boolean>>({});
   const [reviewSelection, setReviewSelection] = useState<ReviewSelection>();
+  const [focusReview, setFocusReview] = useState(true);
   const [reviewResults, setReviewResults] = useState<GoalPendingChange[]>([]);
   const [reviewLocked, setReviewLocked] = useState(false);
   const pending = (detail.data?.pendingChanges ?? []).filter(item => item.status === 'PENDING' &&
@@ -89,8 +91,8 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   useLayoutEffect(() => {
     if (!lastReview || lastReview.status === 'INVALIDATED' || reviewSelection !== 'summary' || pending.length !== 0) return;
     setReviewSelection('closed');
-    reviewNotice.current?.focus();
-  }, [lastReview, reviewSelection, pending.length]);
+    if (focusReview) reviewNotice.current?.focus();
+  }, [lastReview, reviewSelection, pending.length, focusReview]);
 
   function toggleMilestone(id: string, open: boolean) {
     setExpandedMilestones(current => ({ ...current, [id]: open }));
@@ -152,6 +154,11 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const selection = reviewSelection ?? 'closed';
   const activeReview = selection !== 'closed';
 
+  function selectReview(next: ReviewSelection) {
+    setFocusReview(true);
+    setReviewSelection(next);
+  }
+
   function closeReview() {
     setReviewSelection('closed');
     (reviewTrigger.current ?? heading.current)?.focus();
@@ -159,12 +166,13 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
 
   function closeSelectedReview() {
     if (pending.length > 1 || (typeof selection === 'object' && selection.status !== 'PENDING' && pending.length > 0)) {
-      setReviewSelection('summary');
+      selectReview('summary');
     } else closeReview();
   }
 
   function onReviewResult(result: GoalPendingChange) {
     if (result.status === 'PENDING') return;
+    setFocusReview(Boolean(reviewContainer.current?.contains(document.activeElement)));
     setReviewResults(previous => [...previous.filter(item => item.pendingChangeId !== result.pendingChangeId), result]);
     void cache.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
     if (result.status === 'INVALIDATED') {
@@ -216,7 +224,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
               {pending.length > 0 && <Button type="button" size="sm" variant="pill-neutral" ref={reviewTrigger}
                 className="goal-review-trigger" aria-expanded={activeReview} aria-controls="goal-pending-review"
                 disabled={reviewLocked}
-                onClick={() => activeReview ? closeReview() : setReviewSelection(initialSelection)}>
+                onClick={() => activeReview ? closeReview() : selectReview(initialSelection)}>
                 待确认变更 {pending.length}
               </Button>}
             </header>
@@ -234,9 +242,9 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
       <StickySidebar className="goal-detail-sidebar" label="目标属性与变更历史">
         <div className="goal-detail-side-content" ref={sidebar}>
           {lastReview && <GoalPendingReviewResult result={lastReview} notice={reviewNotice} />}
-          <div id="goal-pending-review" hidden={!activeReview}>
+          <div id="goal-pending-review" ref={reviewContainer} hidden={!activeReview}>
             {activeReview && <GoalPendingChanges selection={selection} changes={pending} phases={phases} milestones={milestones}
-              onSelect={setReviewSelection} onClose={selection === 'summary' ? closeReview : closeSelectedReview}
+              focusSelection={focusReview} onSelect={selectReview} onClose={selection === 'summary' ? closeReview : closeSelectedReview}
               onResult={onReviewResult} onLockChange={setReviewLocked} />}
           </div>
           <GoalAttributes key={'attributes-' + goalId} data={goal} />

@@ -13,10 +13,15 @@ const relocationSchema = z.strictObject({
   confirmation: z.string().max(4096).optional(),
 });
 
-export function useGetPlanningSpace() {
+export function getPlanningSpace(signal?: AbortSignal) {
+  return request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal });
+}
+
+export function useGetPlanningSpace(process?: { pid?: number; enabled: boolean }) {
   return useQuery({
-    queryKey: planningSpaceQueryKey,
-    queryFn: ({ signal }) => request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal }),
+    queryKey: process ? [...planningSpaceQueryKey, process.pid] : planningSpaceQueryKey,
+    queryFn: ({ signal }) => getPlanningSpace(signal),
+    enabled: process?.enabled,
   });
 }
 

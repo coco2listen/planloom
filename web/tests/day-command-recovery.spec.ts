@@ -263,7 +263,10 @@ test('发布中主动返回仍留在当前日期，重进原草稿可继续核�
     await route.fulfill({ response })
   })
   const prior = '/day/2026-11-19'
-  await page.goto(service.url + prior)
+  await page.goto(service.url + '/schedule')
+  await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()
+  await page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '日计划', exact: true }).click()
+  await page.waitForURL(service.url + prior)
   await page.getByRole('button', { name: '后一天', exact: true }).click()
   await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
   await page.getByRole('button', { name: '发布草稿', exact: true }).click()

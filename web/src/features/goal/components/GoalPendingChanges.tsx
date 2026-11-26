@@ -16,11 +16,12 @@ import { GoalImpactRow } from './GoalImpactRow';
 import { goalPendingChangeLabels as labels, type LifecycleAction, type LifecycleImpact } from '../types/lifecycle';
 import type { GoalPendingChange, RouteEditPreview } from '../types/pending-changes';
 
-export function GoalPendingChanges({ selection, changes, phases, milestones, onSelect, onClose, onResult, onLockChange }: {
+export function GoalPendingChanges({ selection, changes, phases, milestones, focusSelection, onSelect, onClose, onResult, onLockChange }: {
   selection: 'summary' | GoalPendingChange;
   changes: GoalPendingChange[];
   phases: Phase[];
   milestones: Milestone[];
+  focusSelection: boolean;
   onSelect: (change: GoalPendingChange) => void;
   onClose: () => void;
   onResult: (result: GoalPendingChange) => void;
@@ -29,7 +30,9 @@ export function GoalPendingChanges({ selection, changes, phases, milestones, onS
   const panel = useRef<HTMLElement>(null);
   const selectedId = selection === 'summary' ? undefined : selection.pendingChangeId;
   const invalid = selection !== 'summary' && selection.status === 'INVALIDATED';
-  useLayoutEffect(() => { panel.current?.focus(); }, [selectedId, invalid]);
+  useLayoutEffect(() => {
+    if (focusSelection) panel.current?.focus();
+  }, [selectedId, invalid, focusSelection]);
 
   if (selection === 'summary') return <section ref={panel} tabIndex={-1} className="panel ui-theme goal-review-panel goal-review-summary"
     aria-label="待确认变更摘要">
@@ -142,6 +145,7 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
     if (inProgress.current || disabled || !current.allowedActions.includes(action) ||
       (mustRevalidate && action !== 'REVALIDATE')) return;
     inProgress.current = true;
+    if (panel.current?.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
     setBusy(action);
     setError(undefined);
     setProjection(undefined);
@@ -172,6 +176,7 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
   async function read() {
     if (inProgress.current || disconnected) return;
     inProgress.current = true;
+    if (panel.current?.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
     setBusy('READ');
     try {
       await readResult();

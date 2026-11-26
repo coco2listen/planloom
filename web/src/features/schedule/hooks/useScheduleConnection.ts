@@ -1,10 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { type DesignBannerState } from '../../../components/common/DesignFeedback';
-import { request, serviceUnavailable } from '../../../lib/http';
+import { serviceUnavailable } from '../../../lib/http';
 import { useGetHealth } from '../../settings/api/health';
-import { planningSpaceQueryKey } from '../../setup/api/setup';
-import type { PlanningSpaceVO } from '../../setup/types/setup';
+import { useGetPlanningSpace } from '../../setup/api/setup';
 
 export function useScheduleConnection({ error, dataUpdatedAt, reload }: {
   error: unknown;
@@ -14,13 +12,9 @@ export function useScheduleConnection({ error, dataUpdatedAt, reload }: {
   const health = useGetHealth(undefined, false);
   const status = health.data?.data.data;
   const offline = health.isError || status?.status === 'DEGRADED' || serviceUnavailable(error);
-  const identity = useQuery({
-    queryKey: [...planningSpaceQueryKey, status?.pid],
-    queryFn: ({ signal }) => request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal }),
-    enabled: status?.status === 'UP' && !health.isError,
-    select: response => response.data.data,
-  });
-  const path = !identity.isError && identity.data?.status === 'AVAILABLE' ? identity.data.database.path : undefined;
+  const identity = useGetPlanningSpace({ pid: status?.pid, enabled: status?.status === 'UP' && !health.isError });
+  const identityData = identity.data?.data.data;
+  const path = !identity.isError && identityData?.status === 'AVAILABLE' ? identityData.database.path : undefined;
   const [space, setSpace] = useState<string>();
   const readLatest = useEffectEvent(reload);
 
