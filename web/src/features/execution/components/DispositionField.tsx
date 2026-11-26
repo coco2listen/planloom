@@ -1,9 +1,8 @@
 import { useId, useState } from 'react';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import type { Problem } from '../../../types/api';
-import { ProblemError } from '../../../lib/http';
 import { formatLocal } from '../../dayplan/components/DayFrame';
-import { idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
+import type { DayForm } from '../../dayplan/components/DayDialog';
 import { z } from 'zod';
 import { dispositionSchema } from '../api/validation';
 import type { DispositionVO } from '../types/execution';
@@ -31,13 +30,13 @@ function sourceLabel(source: Source, zone: string) {
   return month + '月' + day + '日 ' + time + ' · ' + channel;
 }
 
-export function DispositionField({ value, version, zone, disabled, run, update, onConflict }: {
+export function DispositionField({ value, version, zone, disabled, run, command, onConflict }: {
   value?: DispositionVO;
   version: number;
   zone: string;
   disabled: boolean;
   run: (action: DayForm) => void;
-  update: (baseVersion: number, proposed: DispositionVO | null, headers: HeadersInit) => Promise<unknown>;
+  command: (baseVersion: number, proposed: DispositionVO | null) => Pick<DayForm, 'prepare' | 'submit' | 'readResult'>;
   onConflict: (pending: boolean) => void;
 }) {
   const group = useId();
@@ -59,23 +58,20 @@ export function DispositionField({ value, version, zone, disabled, run, update, 
     run({
       title: '保存处置意愿',
       submitLabel: '保存',
-      async submit(_, key) {
-        try {
-          await update(baseVersion, proposed, idempotencyHeaders(key));
-          clear();
-        } catch (cause) {
-          const conflictResult: Problem['versionConflict'] = cause instanceof ProblemError && cause.problem.code === 'VERSION_CONFLICT'
-            ? cause.problem.versionConflict : undefined;
-          const field = conflictResult?.fields.find(entry => entry.field === 'disposition');
-          if (!conflictResult || !field) throw cause;
-          const current = fieldValue.safeParse(field.currentValue);
-          setConflict({
-            current: describe(current.success ? current.data.disposition : null),
-            proposed, source: field.lastChange, version: conflictResult.currentVersion,
-          });
-          setChoice(undefined);
-          onConflict(true);
-        }
+      ...command(baseVersion, proposed),
+      afterSave: clear,
+      handleProblem(problem) {
+        const conflictResult = problem.versionConflict;
+        const field = conflictResult?.fields.find(entry => entry.field === 'disposition');
+        if (!conflictResult || !field) return false;
+        const current = fieldValue.safeParse(field.currentValue);
+        setConflict({
+          current: describe(current.success ? current.data.disposition : null),
+          proposed, source: field.lastChange, version: conflictResult.currentVersion,
+        });
+        setChoice(undefined);
+        onConflict(true);
+        return true;
       },
     });
   }

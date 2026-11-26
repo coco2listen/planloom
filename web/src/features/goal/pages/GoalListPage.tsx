@@ -1,6 +1,6 @@
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Calendar, ChevronRight, CircleHelp, Clock3, Copy } from 'lucide-react';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
@@ -41,6 +41,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const focusSearch = () => document.getElementById('goal-search')?.focus({ preventScroll: true });
 
   const restoredSelection = useRef<string | undefined>(undefined);
+  const focusedCard = useRef<{ element: HTMLElement; view: GoalListView }>(undefined);
   const selectedId = selection?.selected;
   const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
   const returningWhileWriting = archiveStage === 'sending' || archiveStage === 'verifying' || archiveStage === 'refreshing';
@@ -69,6 +70,28 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     if (restoreId === deletedGoalId) setDeletedGoalId(undefined);
   }, [goals.data, goals.isFetching, loading, selectedId, selection, deletedGoalId, returningWhileWriting]);
 
+  useLayoutEffect(() => {
+    const removed = focusedCard.current;
+    if (loading || !removed || removed.element.isConnected) return;
+    focusedCard.current = undefined;
+    if (document.activeElement === document.body) {
+      restoreSelection(removed.view.selected, { ...removed.view, scroll: window.scrollY });
+    }
+  }, [goals.data, loading]);
+
+  useEffect(() => {
+    function releaseCard(event: Event) {
+      const element = focusedCard.current?.element;
+      if (element && event.target instanceof Node && !element.contains(event.target)) focusedCard.current = undefined;
+    }
+    document.addEventListener('focusin', releaseCard);
+    document.addEventListener('pointerdown', releaseCard);
+    return () => {
+      document.removeEventListener('focusin', releaseCard);
+      document.removeEventListener('pointerdown', releaseCard);
+    };
+  }, []);
+
   useEffect(() => {
     if (!selectedId) return;
     function saveScroll() {
@@ -81,9 +104,9 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   }, [search, selectedId]);
 
   function currentView(id: string): GoalListView {
-    const ids = goals.data?.items.map(item => item.goalId) ?? [];
-    const index = ids.indexOf(id);
-    const neighbors = index < 0 ? [] : [ids[index + 1], ids[index - 1]].filter(value => value !== undefined);
+    const items = goals.data?.items ?? [];
+    const index = items.findIndex(item => item.goalId === id);
+    const neighbors = index < 0 ? [] : [items[index + 1]?.goalId, items[index - 1]?.goalId].filter(value => value !== undefined);
     return { search, selected: id, scroll: window.scrollY, openedScroll: window.scrollY, neighbors };
   }
 
@@ -115,7 +138,9 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       <p className="sr-only" role="status">{loading ? '正在读取目标…' : goals.data ? `共 ${goals.data.total} 个` : ''}</p>
       {goals.data && goals.data.items.length > 0 && <ul className="goal-card-stack" role="list">
         {goals.data.items.map(item => <GoalCard key={item.goalId} item={item} selected={selection?.selected === item.goalId}
-          onNavigate={event => showDetail(event, item)} />)}
+          onNavigate={event => showDetail(event, item)} onFocus={event => {
+            if (event.target instanceof HTMLElement) focusedCard.current = { element: event.target, view: currentView(item.goalId) };
+          }} />)}
       </ul>}
       {loading && !goals.data?.items.length && <div className="goal-card-stack" aria-hidden="true">
         {[0, 1, 2].map(index => <Skeleton className="goal-card-skeleton motion-reduce:animate-none" key={index} />)}
@@ -143,14 +168,15 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   </main>;
 }
 
-function GoalCard({ item, selected, onNavigate }: {
+function GoalCard({ item, selected, onNavigate, onFocus }: {
   item: GoalListItem;
   selected: boolean;
   onNavigate: (event: MouseEvent) => void;
+  onFocus: (event: FocusEvent<HTMLLIElement>) => void;
 }) {
   const target = { goalId: item.goalId };
   const overdue = item.deadlineHint?.kind === 'OVERDUE' ? item.deadlineHint : undefined;
-  return <li className="goal-card transition-colors motion-reduce:transition-none" data-selected={selected || undefined}>
+  return <li className="goal-card transition-colors motion-reduce:transition-none" data-selected={selected || undefined} onFocus={onFocus}>
     <div className="goal-card-identity">
       <div className="goal-card-title">
         <h2>

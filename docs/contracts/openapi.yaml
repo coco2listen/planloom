@@ -1227,6 +1227,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/execution/result:
+    post:
+      tags:
+      - execution
+      operationId: readUpdatePlanItemExecutionResult
+      summary: 核实编辑计划项执行反馈结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanItemExecutionDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/plan-items/{planItemId}/disposition:
     patch:
       tags:
@@ -1358,6 +1398,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/execution/status/result:
+    post:
+      tags:
+      - execution
+      operationId: readUpdatePlanItemExecutionStatusResult
+      summary: 核实更新执行状态结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExecutionStatusDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/plan-items/{planItemId}/execution/complete-with-task:
     post:
       tags:
@@ -1879,6 +1959,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/execution-segments/result:
+    post:
+      tags:
+      - execution
+      operationId: readCreatePlanItemExecutionSegmentResult
+      summary: 核实补录计划项时段结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanItemSegmentDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}/execution-segments:
     post:
       tags:
@@ -1947,6 +2067,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/unplanned-activities/{unplannedActivityId}/execution-segments/result:
+    post:
+      tags:
+      - execution
+      operationId: readCreateUnplannedActivityExecutionSegmentResult
+      summary: 核实补录计划外活动时段结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnplannedActivitySegmentDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/execution-segments/{segmentId}:
     patch:
       tags:
@@ -2072,6 +2232,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/execution-segments/{segmentId}/result:
+    post:
+      tags:
+      - execution
+      operationId: readUpdateExecutionSegmentResult
+      summary: 核实修改执行时段结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExecutionSegmentDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/execution-segments/{segmentId}/void:
     post:
       tags:
@@ -2272,6 +2472,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/unplanned-activities/result:
+    post:
+      tags:
+      - execution
+      operationId: readCreateUnplannedActivityResult
+      summary: 核实记录计划外活动结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnplannedActivityDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}:
     patch:
       tags:
@@ -2401,6 +2641,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/unplanned-activities/{unplannedActivityId}/result:
+    post:
+      tags:
+      - execution
+      operationId: readUpdateUnplannedActivityResult
+      summary: 核实编辑计划外活动结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUnplannedActivityDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}/deletion-preview:
     post:
       tags:
@@ -2717,6 +2997,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/quick-feedback/result:
+    post:
+      tags:
+      - execution
+      operationId: readCreateQuickFeedbackResult
+      summary: 核实添加快捷反馈结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuickFeedbackDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/quick-feedback/{quickFeedbackId}:
     patch:
       tags:
@@ -2837,6 +3157,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/quick-feedback/{quickFeedbackId}/result:
+    post:
+      tags:
+      - execution
+      operationId: readUpdateQuickFeedbackResult
+      summary: 核实修改快捷反馈结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateQuickFeedbackDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/quick-feedback/{quickFeedbackId}/void:
     post:
       tags:
@@ -2902,6 +3262,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/quick-feedback/{quickFeedbackId}/void/result:
+    post:
+      tags:
+      - execution
+      operationId: readVoidQuickFeedbackResult
+      summary: 核实作废快捷反馈结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/quick-feedback/{quickFeedbackId}/restore:
     post:
       tags:
@@ -2969,6 +3369,46 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/quick-feedback/{quickFeedbackId}/restore/result:
+    post:
+      tags:
+      - execution
+      operationId: readRestoreQuickFeedbackResult
+      summary: 核实恢复快捷反馈结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/QuickFeedbackId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/plan-items/{planItemId}/execution/note/void:
     post:
       tags:
@@ -10658,6 +11098,12 @@ components:
         minimum: 1
         maximum: 5
   responses:
+    ExecutionWriteResult:
+      description: Whether the exact execution command committed in this planning space.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ExecutionWriteResultVOResult'
     Unavailable:
       description: Service unavailable.
       content:
@@ -10718,6 +11164,22 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    ExecutionWriteResultVO:
+      type: object
+      required: [committed]
+      properties:
+        committed:
+          type: boolean
+    ExecutionWriteResultVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ExecutionWriteResultVO'
     ResultCode:
       type: string
       description: Success code of the Result wrapper. Clients decide outcome by HTTP status and typed data, never by message.
