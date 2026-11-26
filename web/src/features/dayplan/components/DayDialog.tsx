@@ -94,8 +94,9 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const disconnected = useServiceUnavailable();
-  const workspace = useDayWorkspace(Boolean(action.editorWorkspace));
-  const blocked = disconnected || Boolean(action.editorWorkspace && action.editorWorkspace !== workspace);
+  const workspace = useDayWorkspace();
+  const blocked = disconnected || Boolean(action.editorDraft && !workspace)
+    || Boolean(action.editorWorkspace && action.editorWorkspace !== workspace);
   const scope = useLocation({ select: location => location.pathname });
   const dialogId = useId();
   const initialRequest = action.initialRequest ?? action.editorDraft?.request;

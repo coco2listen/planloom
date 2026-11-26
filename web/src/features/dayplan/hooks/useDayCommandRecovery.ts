@@ -17,7 +17,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-export function useDayWorkspace(enabled: boolean) {
+export function useDayWorkspace(enabled = false) {
   const health = useGetHealth(undefined, false);
   const status = health.data?.data.data;
   const identity = useGetPlanningSpace({ pid: status?.pid, enabled: enabled && status?.status === 'UP' && !health.isError });

@@ -64,6 +64,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class ExecutionController {
+    /** 执行写入回执查询共用的契约说明。 */
     private static final String RESULT_DESCRIPTION = "Web-only receipt lookup. Send the original key, target and body. "
         + "Returns whether the exact request committed without applying or retrying it.";
 
@@ -618,7 +619,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
 
-        return Result.success(execution.readWriteResult("createUnplannedActivityExecutionSegment", id(target), key, request));
+        return Result
+            .success(execution.readWriteResult("createUnplannedActivityExecutionSegment", id(target), key, request));
     }
 
     /**

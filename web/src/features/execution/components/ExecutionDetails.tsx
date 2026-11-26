@@ -79,8 +79,8 @@ function useLiveExecution(id: string, isPlanItem: boolean) {
   const isReview = useLocation({ select: location => location.pathname.endsWith('/review') });
   const { data: plan } = useGetDayPlan(date, { enabled: false });
   const { data: review } = useGetDayReview(date, false);
-  if (isPlanItem) return (isReview ? review?.items.map(row => row.item) : plan?.items)
-    ?.find(row => row.planItemId === id)?.execution;
+  if (isPlanItem) return isReview ? review?.items.find(row => row.item.planItemId === id)?.item.execution
+    : plan?.items.find(row => row.planItemId === id)?.execution;
   return (isReview ? review : plan)?.unplannedActivities.find(row => row.unplannedActivityId === id);
 }
 
@@ -404,7 +404,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     : executionDependencyMessage(item?.executionDependencies ?? activity?.executionDependencies);
   const [completion, setCompletion] = useState<TaskCompletionAction>();
   const [noteDirty, setNoteDirty] = useState(false);
-  const workspace = useDayWorkspace(true);
+  const workspace = useDayWorkspace();
   const previousWorkspace = useRef(workspace);
   useLayoutEffect(() => { if (workspace) previousWorkspace.current = workspace; }, [workspace]);
   const noteWorkspace = workspace ?? previousWorkspace.current;

@@ -1,3 +1,5 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
@@ -172,7 +174,12 @@ test('复盘备注丢回执后用原请求归因，首次读取失败时保留�
     independentKey: [unknown.status, unknown.body.data.committed],
     rejected: [wrongBody, wrongOwner, wrongChannel].map(response => [response.status, response.body.code]),
   }
-  expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
+  const voided = await session.data('POST', endpoint + '/void', { baseVersion: readBack.unplannedActivities[0].version })
+  const preview = await session.data('POST', endpoint + '/deletion-preview')
+  const query = new URLSearchParams({ baseVersion: String(voided.version), previewBasis: preview.previewBasis })
+  await session.data('DELETE', endpoint + '?' + query)
+  const removed = await session.request('POST', endpoint + '/result', savedRequest, session.web, writes[0].key)
+  expect(JSON.stringify({ ...evidence, deletedReceipt: [removed.status, removed.body.code] }, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
 })
 
 test('执行反馈逐字段解决冲突，干净字段读回后保留另一端修改', async ({ page, service }) => {
@@ -248,10 +255,9 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
   await linkedTask.selectOption(taskId)
   await start.fill('2026-11-20T03:50')
   await end.fill('2026-11-20T04:10')
-  await note.fill('保留跨日的活动备注')
-  await note.press('Home')
-  await note.press('ArrowRight')
-  await note.press('ArrowRight')
+  const draftNote = '保留跨日的活动备注'
+  await note.fill(draftNote)
+  for (let step = 0; step < draftNote.length - 2; step++) await note.press('ArrowLeft')
   for (let step = 0; step < 3; step++) await note.press('Shift+ArrowRight')
   const initialPid = (await service.health()).pid
   await service.stopProcess()
@@ -317,4 +323,48 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
     review: [review.unplannedActivityId === activity.unplannedActivityId, review.note.text, review.actualSeconds],
     task: [logged?.businessDate, logged?.entries.map((entry: { kind: string; actualSeconds: number }) => [entry.kind, entry.actualSeconds])],
   }, null, 2) + '\n').toMatchSnapshot('execution-activity-restart.json')
+})
+
+test('计划外活动表单只在原规划空间和日期恢复', async ({ page, service }) => {
+  const original = await goalTestSession(page, service)
+  const originalSpace = await service.readWorkspace()
+  const date = '2026-11-19'
+  const dayPage = service.url + '/day/' + date
+  const create = page.getByRole('button', { name: '记录计划外活动', exact: true })
+  const dialog = page.getByRole('dialog', { name: '记录计划外活动' })
+  const name = dialog.getByRole('textbox', { name: '活动名称' })
+  await page.goto(dayPage)
+  await create.click()
+  await name.fill('原空间的未提交活动')
+  await original.data('POST', '/settings/planning-space/relocation', {
+    mode: 'NEW', directory: join(service.userHome, 'execution-editor-space'), deleteOldDirectory: false,
+  })
+  await service.restartInitialized()
+  await page.waitForURL(service.url + '/welcome', { timeout: 25_000 })
+  const setup = await page.context().newPage()
+  const newSpace = await goalTestSession(setup, service)
+  await page.waitForURL(service.url + '/goals')
+  await page.getByRole('link', { name: '日计划', exact: true }).click()
+  await page.waitForURL(dayPage)
+  const oldFormVisibleInNewSpace = await dialog.isVisible()
+  const differentSpace = (await service.readWorkspace()).database.path !== originalSpace.database.path
+  await create.click()
+  const newFormValue = await name.inputValue()
+  await name.fill('新空间已记录活动')
+  await dialog.getByLabel('活动标签', { exact: true }).selectOption({ label: '工作' })
+  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const otherActivities = (await newSpace.data('GET', '/days/' + date)).unplannedActivities.map((row: { name: string }) => row.name)
+  await setup.close()
+
+  await service.stopProcess()
+  const path = join(service.home, 'config.json')
+  const config = JSON.parse(await readFile(path, 'utf8'))
+  await writeFile(path, JSON.stringify({ ...config, workspace: originalSpace.directory }))
+  await service.restartInitialized()
+  await dialog.waitFor({ timeout: 25_000 })
+  const originalActivities = (await original.data('GET', '/days/' + date)).unplannedActivities.length
+  expect(JSON.stringify({ differentSpace, oldFormVisibleInNewSpace, newFormValue, otherActivities,
+    returned: new URL(page.url()).pathname, retained: await name.inputValue(), originalActivities,
+  }, null, 2) + '\n').toMatchSnapshot('execution-activity-space-isolation.json')
 })

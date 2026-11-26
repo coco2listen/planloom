@@ -40,6 +40,13 @@ export function useExecutionCommands(
     focusAfterCommand.current = undefined;
     focus?.();
   }, [pending, recovery]);
+  useLayoutEffect(() => {
+    if (!workspace || !editorKey || !currentStack || currentStack.workspace) return;
+    const scoped = currentStack.forms.map(form => form.editorDraft ? { ...form, editorWorkspace: workspace } : form);
+    const editors = scoped.filter(form => form.editorDraft);
+    if (editors.length) editorForms.set(editorKey, editors);
+    setStack({ scope, workspace, forms: scoped });
+  }, [currentStack, editorKey, scope, workspace]);
   function changeForms(update: (current: FormStack) => DayForm[]) {
     const current = liveStack.current;
     if (current.scope !== scope) return;
