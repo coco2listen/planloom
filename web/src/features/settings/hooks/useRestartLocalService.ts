@@ -5,7 +5,7 @@ import { planningSpaceQueryKey } from '../../setup/api/setup';
 import { getHealth, healthQueryKey } from '../api/health';
 import { restartLocalService } from '../api/settings';
 
-type RestartState = 'idle' | 'requesting' | 'waiting' | 'offline' | 'failed' | 'incomplete';
+type RestartState = 'idle' | 'requesting' | 'waiting' | 'offline' | 'failed' | 'incomplete' | 'relocation-changed';
 
 type RestartAttempt = {
   previousPid: number;
@@ -20,7 +20,7 @@ export function useRestartLocalService(pid: number | undefined) {
   const [checking, setChecking] = useState(false);
   const watching = state === 'waiting' || state === 'offline';
 
-  async function restart() {
+  async function restart(relocationId: string) {
     if (!pid || attempt.current) return;
     const controller = new AbortController();
     const current = { previousPid: pid, controller, deadline: 0, checking: false };
@@ -28,10 +28,17 @@ export function useRestartLocalService(pid: number | undefined) {
     setState('requesting');
     let next: 'waiting' | 'offline' = 'waiting';
     try {
-      await restartLocalService(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), current.previousPid);
+      await restartLocalService(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), current.previousPid, relocationId);
     } catch (error) {
       if (attempt.current !== current) return;
       if (error instanceof ProblemError) {
+        if (error.problem.code === 'PLANNING_SPACE_RELOCATION_CHANGED') {
+          await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, type: 'active' });
+          if (attempt.current !== current) return;
+          attempt.current = undefined;
+          setState('relocation-changed');
+          return;
+        }
         attempt.current = undefined;
         setState(error.problem.code === 'SERVICE_PROCESS_CHANGED' ? 'idle' : 'failed');
         return;
@@ -90,7 +97,7 @@ export function useRestartLocalService(pid: number | undefined) {
   }, []);
 
   useEffect(() => {
-    setState(current => current === 'failed' || current === 'incomplete' ? 'idle' : current);
+    setState(current => current === 'failed' || current === 'incomplete' || current === 'relocation-changed' ? 'idle' : current);
   }, [pid]);
 
   return {

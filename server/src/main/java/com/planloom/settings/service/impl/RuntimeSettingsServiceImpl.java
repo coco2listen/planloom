@@ -13,12 +13,14 @@ import com.planloom.settings.model.vo.TimeZoneListVO;
 import com.planloom.settings.model.vo.TimeZoneVO;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.settings.service.RuntimeSettingsService;
+import com.planloom.setup.service.PlanningSpaceService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +39,7 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     private final Clock clock;
     private final BusinessDayService days;
     private final PendingChangeService pendingChanges;
+    private final PlanningSpaceService spaces;
 
     @Override
     public RuntimeStatusVO status() {
@@ -49,8 +52,9 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
     }
 
     @Override
-    public Runnable prepareRestart() {
-        return restart.prepare();
+    public Runnable prepareRestart(UUID relocationId) {
+        return relocationId == null ? restart.prepare()
+            : spaces.prepareRelocationRestart(relocationId, restart::prepare);
     }
 
     @Override

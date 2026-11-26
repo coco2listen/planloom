@@ -157,6 +157,7 @@ public enum ProblemCode {
     REVIEW_ROUND_ORDER,
     /** 规划空间新位置或删除确认无效。 */
     PLANNING_SPACE_LOCATION_INVALID,
+    PLANNING_SPACE_RELOCATION_CHANGED,
     /** 业务日期设置与当前配置相同，也没有可取消的待生效配置。 */
     NO_CHANGE,
     /** 调整业务日期设置会使所列日期的作息例外失效。 */

@@ -6,11 +6,13 @@ import com.planloom.setup.model.vo.PlanningSpaceVO;
 import com.planloom.setup.service.PlanningSpaceService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -56,12 +58,16 @@ public class PlanningSpaceController {
     /**
      * 撤回未执行的更换位置请求。
      *
+     * @param relocationId 用户核对的原搬迁标识，可空
      * @return 更新后的规划空间状态
      */
-    @Operation(summary = "取消规划空间搬迁")
+    @Operation(summary = "取消规划空间搬迁",
+        description = "Cancel the current pending relocation. "
+            + "When a relocation identity is supplied, it must match the current pending relocation.")
     @DeleteMapping("/settings/planning-space/relocation")
-    public Result<PlanningSpaceVO> cancelPlanningSpaceRelocation() {
+    public Result<PlanningSpaceVO> cancelPlanningSpaceRelocation(
+        @RequestHeader(value = "X-Planloom-Relocation-Id", required = false) UUID relocationId) {
 
-        return Result.success(spaces.cancelRelocation());
+        return Result.success(spaces.cancelRelocation(relocationId));
     }
 }

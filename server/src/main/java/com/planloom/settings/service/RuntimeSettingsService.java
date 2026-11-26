@@ -5,6 +5,7 @@ import com.planloom.settings.model.vo.AppShellVO;
 import com.planloom.settings.model.vo.RuntimeStatusVO;
 import com.planloom.settings.model.vo.HealthVO;
 import com.planloom.settings.model.vo.TimeZoneListVO;
+import java.util.UUID;
 
 /**
  * 提供本地服务健康、Web 顶栏状态及业务时区候选。
@@ -52,8 +53,9 @@ public interface RuntimeSettingsService {
     /**
      * 准备重启当前进程。
      *
+     * @param relocationId 关联的原搬迁标识，可空
      * @return 可在发送成功响应后执行的重启动作
      * @throws com.planloom.common.exception.BusinessException 无法确认进程归属或准备重启
      */
-    public Runnable prepareRestart();
+    public Runnable prepareRestart(UUID relocationId);
 }

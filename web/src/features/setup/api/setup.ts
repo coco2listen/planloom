@@ -5,6 +5,7 @@ import type { PlanningSpaceVO, RelocationVO, WelcomeProgressVO } from '../types/
 
 export const planningSpaceQueryKey = ['/api/settings/planning-space'] as const;
 export const welcomeQueryKey = ['/api/welcome'] as const;
+export const relocationIdHeader = 'X-Planloom-Relocation-Id';
 
 const relocationSchema = z.strictObject({
   mode: z.enum(['MOVE', 'NEW']),
@@ -33,9 +34,9 @@ export function scheduleRelocation(input: RelocationVO & { confirmation?: string
   });
 }
 
-export function cancelRelocation(pid: number) {
+export function cancelRelocation(pid: number, id: string) {
   return request<PlanningSpaceVO>(planningSpaceQueryKey[0] + '/relocation', {
-    method: 'DELETE', headers: { [servicePidHeader]: String(pid) },
+    method: 'DELETE', headers: { [servicePidHeader]: String(pid), [relocationIdHeader]: id },
   });
 }
 

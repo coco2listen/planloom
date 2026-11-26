@@ -1,6 +1,7 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request, servicePidHeader } from '../../../lib/http';
+import { relocationIdHeader } from '../../setup/api/setup';
 import type { ApiResponse } from '../../../types/api';
 import type {
   BusinessDaySettingsOutcomeVO, BusinessDaySettingsVO,
@@ -29,9 +30,9 @@ export async function updateLaunchMode(payload: UpdateLaunchModeDTO) {
   return request<RuntimeStatusVO>(runtimeQueryKey[0] + '/launch-mode', { method: 'PUT', json });
 }
 
-export function restartLocalService(signal: AbortSignal, pid: number) {
+export function restartLocalService(signal: AbortSignal, pid: number, relocationId: string) {
   return request<null>(runtimeQueryKey[0] + '/restart', {
-    method: 'POST', signal, headers: { [servicePidHeader]: String(pid) },
+    method: 'POST', signal, headers: { [servicePidHeader]: String(pid), [relocationIdHeader]: relocationId },
   });
 }
 

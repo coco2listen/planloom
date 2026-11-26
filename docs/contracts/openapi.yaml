@@ -10748,7 +10748,9 @@ paths:
       - settings
       operationId: restartLocalService
       summary: 重启本地服务
-      description: 'Web only. Accepts a restart of the current process at the same address. Available when the planning space is unavailable. Success confirms that the restart is prepared; use the health check to observe the new process. If the connection closes before a response is received, check health before retrying.'
+      description: 'Web only. Accepts a restart of the current process at the same address. Available when the planning space is unavailable. When a relocation identity is supplied, it must match the current pending relocation before restart preparation. Success confirms that the restart is prepared; use the health check to observe the new process. If the connection closes before a response is received, check health before retrying.'
+      parameters:
+      - $ref: '#/components/parameters/RelocationIdHeader'
       security:
       - csrfHeader: []
       responses:
@@ -10758,18 +10760,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
         '401':
         - MCP_TOKEN_INVALID
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '409':
+        - PLANNING_SPACE_RELOCATION_CHANGED
         '500':
         - INTERNAL_ERROR
         - SERVICE_RESTART_FAILED
@@ -10840,6 +10850,9 @@ paths:
       tags: [setup]
       operationId: cancelPlanningSpaceRelocation
       summary: 取消规划空间搬迁
+      description: Cancel the current pending relocation. When a relocation identity is supplied, it must match the current pending relocation.
+      parameters:
+      - $ref: '#/components/parameters/RelocationIdHeader'
       security:
       - csrfHeader: []
       responses:
@@ -10849,16 +10862,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PlanningSpaceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
       x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
         '401':
         - MCP_TOKEN_INVALID
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '409':
+        - PLANNING_SPACE_RELOCATION_CHANGED
   /api/welcome:
     get:
       tags: [setup]
@@ -11052,6 +11073,14 @@ components:
       scheme: bearer
       description: Local MCP access token, rotated on every service start and read from a 0600 file. An invalid token never falls back to the Web channel.
   parameters:
+    RelocationIdHeader:
+      name: X-Planloom-Relocation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: The original pending relocation ID shown when the user confirmed the action. Omitting it retains the previous request semantics.
     BusinessDate:
       name: businessDate
       in: path
@@ -11380,8 +11409,11 @@ components:
           description: Full current planning space path for destructive NEW.
     PendingRelocationVO:
       type: object
-      required: [mode, directory, deleteOldDirectory]
+      required: [id, mode, directory, deleteOldDirectory]
       properties:
+        id:
+          type: string
+          format: uuid
         mode:
           type: string
           enum: [MOVE, NEW]
@@ -20879,6 +20911,7 @@ components:
       - EXECUTION_DEPENDENCY_UNMET
       - FIXED_OCCUPATION_OVERLAP
       - PLANNING_SPACE_LOCATION_INVALID
+      - PLANNING_SPACE_RELOCATION_CHANGED
       - WELCOME_STEP_INVALID
       - MALFORMED_REQUEST
       - VALIDATION_FAILED
@@ -20968,6 +21001,7 @@ components:
         EXECUTION_DEPENDENCY_UNMET: 409
         FIXED_OCCUPATION_OVERLAP: 422
         PLANNING_SPACE_LOCATION_INVALID: 422
+        PLANNING_SPACE_RELOCATION_CHANGED: 409
         SERVICE_UNAVAILABLE: 503
         SERVICE_PROCESS_CHANGED: 409
         WELCOME_STEP_INVALID: 422

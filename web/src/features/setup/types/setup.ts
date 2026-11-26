@@ -22,7 +22,7 @@ export interface PlanningSpaceVO {
   residualPath?: string | null;
   relocationFailure?: string | null;
   relocationFailureTargetPath?: string | null;
-  pendingRelocation?: RelocationVO | null;
+  pendingRelocation?: (RelocationVO & { id: string }) | null;
   location: LocalPath;
   database: LocalPath;
   appDirectory: LocalPath;
