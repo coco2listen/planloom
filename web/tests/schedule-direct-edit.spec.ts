@@ -37,6 +37,8 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
       return false
     })
     const initialCentered = await waitCentered('30')
+    const neighborRotates = await minutes.getByRole('option', { name: '29', exact: true }).evaluate(node =>
+      Math.abs(new DOMMatrix(getComputedStyle(node).transform).m23) > 0.1)
     const box = (await minutes.boundingBox())!
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
@@ -77,9 +79,21 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
     await page.mouse.move(x, y - 84, { steps: 4 })
     await page.mouse.up()
     const afterScrollTakeover = { value: await input.inputValue(), centered: await waitCentered('32') }
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 28)
+    await page.mouse.up()
+    const pickedAfterRelease = (await input.inputValue()).slice(3)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    const centeredOnRepress = await waitCentered(pickedAfterRelease)
+    await page.mouse.move(x - box.width * 2, y)
+    await page.mouse.up()
+    const rapidRepress = { advanced: Number(pickedAfterRelease) > 32, centeredOnRepress,
+      kept: (await input.inputValue()).slice(3) === pickedAfterRelease }
     await page.keyboard.press('Escape')
     const afterEscape = { open: await wheel.isVisible(), focus: await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) }
-    results[reducedMotion] = { initialCentered, hadCapture: Boolean(capture), lost: lost === 'true', beforeRelease, canceledCentered, afterLostCapture, afterArrow, afterOldPointerRelease, afterScrollTakeover, afterEscape }
+    results[reducedMotion] = { initialCentered, neighborRotates, hadCapture: Boolean(capture), lost: lost === 'true', beforeRelease, canceledCentered, afterLostCapture, afterArrow, afterOldPointerRelease, afterScrollTakeover, rapidRepress, afterEscape }
   }
   expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('schedule-wheel-interruption.json')
 })

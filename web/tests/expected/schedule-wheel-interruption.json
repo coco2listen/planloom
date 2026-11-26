@@ -1,6 +1,7 @@
 {
   "no-preference": {
     "initialCentered": true,
+    "neighborRotates": true,
     "hadCapture": true,
     "lost": true,
     "beforeRelease": "09:30",
@@ -12,6 +13,11 @@
       "value": "09:32",
       "centered": true
     },
+    "rapidRepress": {
+      "advanced": true,
+      "centeredOnRepress": true,
+      "kept": true
+    },
     "afterEscape": {
       "open": false,
       "focus": "开始时间"
@@ -19,6 +25,7 @@
   },
   "reduce": {
     "initialCentered": true,
+    "neighborRotates": false,
     "hadCapture": true,
     "lost": true,
     "beforeRelease": "09:30",
@@ -29,6 +36,11 @@
     "afterScrollTakeover": {
       "value": "09:32",
       "centered": true
+    },
+    "rapidRepress": {
+      "advanced": true,
+      "centeredOnRepress": true,
+      "kept": true
     },
     "afterEscape": {
       "open": false,
