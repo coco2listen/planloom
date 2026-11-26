@@ -17,10 +17,11 @@ const blockers: Record<UnplannedActivityDeletionPreviewVO['blockedReasons'][numb
   TIMER_RUNNING: '请先结束正在运行的计时。',
 };
 
-export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refresh }: {
+export function UnplannedActivityDeletion({ activity, disabled, onDeleted, restoreFocus, refresh }: {
   activity: UnplannedActivityVO;
   disabled: boolean;
   onDeleted: (name: string) => void;
+  restoreFocus?: () => void;
   refresh: () => Promise<unknown>;
 }) {
   const { unplannedActivityId: id, businessDate } = activity;
@@ -90,6 +91,8 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refre
       await deleteUnplannedActivity(id, version, previewBasis, idempotency.headers({ version, previewBasis }).headers);
       removed.current = true;
       setOpen(false);
+      onDeleted(target.name);
+      void refresh();
     } catch (failure) {
       if (failure instanceof ProblemError
         && ['VERSION_CONFLICT', 'PREVIEW_OUTDATED', 'ACTIVITY_HAS_REVIEW_PASS', 'RECORD_NOT_VOIDED'].includes(failure.problem.code)) {
@@ -126,7 +129,7 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, refre
       onCloseAutoFocus={event => {
         if (removed.current) {
           event.preventDefault();
-          onDeleted(target.name);
+          if (document.activeElement === document.body) restoreFocus?.();
         } else if (blocked) {
           void refresh();
         }

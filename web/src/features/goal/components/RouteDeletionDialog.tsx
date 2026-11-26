@@ -1,6 +1,7 @@
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useGetHealth, useServiceUnavailable } from '../../settings/api/health';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { displayDuration } from '../../dayplan/components/DayFrame';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -9,6 +10,7 @@ import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useRouteDeletion, type DeletionBlocker, type DeletionPreview, type DeletionTarget, type ResidualTextMatch } from '../api/route-deletion';
+import { useGetPlanningSpace } from '../../setup/api/setup';
 
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
 
@@ -18,6 +20,9 @@ type Props<Kind extends DeletionTarget['kind']> = {
   target: DeletionTarget & { kind: Kind };
   onDeleted: (target: { kind: Kind; name: string }) => void;
 };
+
+type PreparedDeletion = Awaited<ReturnType<ReturnType<typeof useRouteDeletion>['preview']>>;
+type PendingDeletion = { preview: PreparedDeletion; headers: HeadersInit; error?: unknown };
 
 export const deletionBlockerLabels: Record<DeletionBlocker['kind'], string> = {
   TASK_ATTRIBUTIONS: '任务归属', OUTCOME_EVIDENCE: '成果证明', PHASE_SWITCH_HISTORY: '阶段切换',
@@ -53,18 +58,27 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   const api = useRouteDeletion(goalId);
   const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
+  const cache = useQueryClient();
+  const pid = useGetHealth(undefined, false).data?.data.data.pid;
+  const workspace = useGetPlanningSpace({ pid, enabled: pid !== undefined && !disconnected });
+  const space = workspace.data?.data.data.status === 'AVAILABLE' ? workspace.data.data.data.database.path : undefined;
+  const pendingKey = (path?: string) => ['route-deletion-write', target.kind, path, target.id] as const;
+  const { data: pending } = useQuery<PendingDeletion | null>({ queryKey: pendingKey(space), enabled: false });
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
   const sent = useRef(false);
+  const reopened = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<unknown>();
+  const [failure, setError] = useState<unknown>();
   const [outdated, setOutdated] = useState(false);
   const [exists, setExists] = useState<boolean>();
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
+  const [freshPreview, setPreview] = useState<PreparedDeletion>();
+  const preview = pending?.preview ?? freshPreview;
+  const error = pending?.error ?? failure;
   const recovery = useWriteReadBack(async () => {
     if (preview) setExists(await api.targetExists(target, preview.space));
     returnSafeFocus();
@@ -75,10 +89,20 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   const blocked = preview?.result.deletable === false;
   const uncertain = isUncertainWrite(error);
   const missing = error instanceof ProblemError && (error.status === 404 || error.status === 410);
-  const busy = sending || recovery.reading;
+  const writing = sending || Boolean(pending && !pending.error);
+  const busy = writing || recovery.reading;
   const retryPreview = outdated || (!preview && error !== undefined && !missing);
-  const readBack = uncertain && recovery.required;
+  const readBack = uncertain && (exists === undefined || recovery.required);
   const confirmable = preview?.result.deletable && !missing && !readBack;
+  const requireFor = useEffectEvent(recovery.requireFor);
+  const pendingError = pending?.error;
+  useEffect(() => { if (pendingError) requireFor(pendingError); }, [pendingError]);
+  useEffect(() => {
+    if (pending !== null || !reopened.current) return;
+    reopened.current = false;
+    setOpen(false);
+    menu?.close();
+  }, [menu, pending]);
 
   function returnSafeFocus() {
     if (document.activeElement === action.current) cancel.current?.focus({ preventScroll: true });
@@ -107,10 +131,11 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   }
 
   function toggle(next: boolean) {
-    if (sent.current || recovery.reading) return;
+    if (!next && (sent.current || busy)) return;
     setOpen(next);
     if (next) {
-      if (!uncertain) void prepare();
+      reopened.current = Boolean(pending && !pending.error);
+      if (!pending) void prepare();
     } else {
       menu?.close();
       loading.current?.abort();
@@ -123,15 +148,21 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   }
 
   async function confirm() {
-    if (disconnected || !confirmable || !preview || sent.current || recovery.reading) return;
-    const { version, result, space } = preview;
-    const basis = result.previewBasis;
+    if (disconnected || !confirmable || !preview || sent.current || busy) return;
+    const key = pendingKey(preview.space);
+    const prior = cache.getQueryData<PendingDeletion | null>(key);
+    if (prior && (!prior.error || exists === undefined || recovery.required)) return;
+    const prepared = prior?.preview ?? preview;
+    const { version, result: { previewBasis: basis }, space } = prepared;
+    const headers = prior?.headers ?? idempotency.headers({ version, basis }).headers;
     sent.current = true;
     setSending(true);
     setError(undefined);
     setExists(undefined);
+    cache.setQueryData<PendingDeletion>(key, { preview: prepared, headers });
     try {
-      await api.remove(target, version, basis, space, idempotency.headers({ version, basis }).headers);
+      await api.remove(target, version, basis, space, headers);
+      cache.setQueryData(key, null);
       deleted.current = true;
       setOpen(false);
       menu?.close();
@@ -139,6 +170,11 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
       if (routeTarget) api.reload();
       onDeleted({ kind: target.kind, name });
     } catch (failure) {
+      if (isUncertainWrite(failure)) {
+        cache.setQueryData<PendingDeletion>(key, { preview: prepared, headers, error: failure });
+      } else {
+        cache.setQueryData(key, null);
+      }
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(failure.problem.code)) {
         idempotency.clear();
         setOutdated(true);
@@ -213,7 +249,7 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
             else void confirm();
           }}>
           {preparing ? '正在预览…' : retryPreview ? '重新预览' : recovery.reading ? '正在读取…' : readBack ? '重新读取'
-            : sending ? '正在删除…' : uncertain ? '按原请求重试' : error ? '重试' : '永久删除'}
+            : writing ? '正在删除…' : uncertain ? '按原请求重试' : error ? '重试' : '永久删除'}
         </Button>}
       </footer>
     </DialogContent>

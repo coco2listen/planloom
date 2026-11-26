@@ -4,6 +4,7 @@ import {
 } from '../api/dayplan';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { dayReviewQueryKey } from '../../dayreview/api/dayreview';
+import { statsQueryKey } from '../../stats/api/stats';
 
 export function useDay(date: string) {
   const plan = useGetDayPlan(date, { refetchInterval: 5000 });
@@ -23,6 +24,7 @@ export function useRefreshDay(date: string) {
       client.invalidateQueries({ queryKey: ['tasks'] }, options),
       client.invalidateQueries({ queryKey: ['due-review-rounds'] }, options),
       client.invalidateQueries({ queryKey: ['goals'] }, options),
+      client.invalidateQueries({ queryKey: statsQueryKey }, options),
       client.invalidateQueries({ queryKey: dayPlanQueryKey(date) }, options),
       client.invalidateQueries({ queryKey: dayReviewQueryKey(date) }, options),
       client.invalidateQueries({ queryKey: draftQueryKey(date) }, options),

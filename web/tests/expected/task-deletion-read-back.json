@@ -10,6 +10,7 @@
     "path": "原任务详情",
     "writtenRequests": 2
   },
+  "resumedBeforeRead": true,
   "readBack": "当前已找不到任务。请按原请求重试以核实删除结果。",
   "notice": "已永久删除「重核删除范围」",
   "statuses": [

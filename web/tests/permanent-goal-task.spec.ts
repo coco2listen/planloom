@@ -362,13 +362,22 @@ test('任务删除遇到新版先重核，回执丢失先读回并按原请求�
   const previousPath = new URL(page.url()).pathname;
   const uncertainty = { message: await dialog.getByRole('alert').textContent(), canDelete: await confirm.count(),
     path: previousPath === path ? '原任务详情' : previousPath, writtenRequests: writes.length };
+  await page.keyboard.press('Escape');
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务', exact: true }).click();
+  await page.waitForURL('**/tasks');
+  await page.goBack();
+  await page.waitForURL('**' + path);
+  await page.getByRole('button', { name: '更多操作' }).press('Enter');
+  await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  await read.waitFor({ timeout: 3_000 });
+  const resumedBeforeRead = await confirm.count() === 0 && writes.length === 2;
   await read.press('Enter');
   const readBack = await dialog.getByRole('status').textContent();
   await dialog.getByRole('button', { name: '按原请求重试' }).press('Enter');
   const notice = await page.getByRole('status').filter({ hasText: '已永久删除' }).textContent();
   await page.waitForURL('**/tasks');
   const replayed = writes[1]?.key === writes[2]?.key && writes[1]?.query === writes[2]?.query;
-  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, readBack, notice, statuses: writes.map(write => write.status),
+  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, resumedBeforeRead, readBack, notice, statuses: writes.map(write => write.status),
     newKeyAfterRefresh: writes[0]?.key !== writes[1]?.key, replayed, finalStatus: (await request('GET', path)).status },
     null, 2) + '\n').toMatchSnapshot('task-deletion-read-back.json');
 });
