@@ -1,4 +1,4 @@
-import { Navigate } from '@tanstack/react-router';
+import { Navigate, useLocation } from '@tanstack/react-router';
 import { Brand } from '../../../components/common/Brand';
 import { Feedback } from '../../../components/common/Feedback';
 import { useGetSchedulePage } from '../../schedule/api/schedule';
@@ -13,6 +13,7 @@ import './WelcomePage.css';
 
 export function WelcomePage() {
   const health = useGetHealth();
+  const returnFocus = useLocation({ select: location => location.state.welcomeReturn === true });
   const service = health.data?.data.data;
   const progress = useWelcomeProgress(service?.status === 'UP' && !health.isError, service?.pid);
 
@@ -24,7 +25,7 @@ export function WelcomePage() {
         <h1>欢迎使用 Planloom</h1>
       </header>
       {progress.data
-        ? <WelcomeTasks health={health} />
+        ? <WelcomeTasks health={health} returnFocus={returnFocus} />
         : <Feedback error={progress.error} retry={progress.isError ? () => void progress.refetch() : undefined}>
           {progress.isPending ? '正在读取首次引导…' : null}
         </Feedback>}
@@ -32,7 +33,7 @@ export function WelcomePage() {
   </main>;
 }
 
-function WelcomeTasks({ health }: { health: ReturnType<typeof useGetHealth> }) {
+function WelcomeTasks({ health, returnFocus }: { health: ReturnType<typeof useGetHealth>; returnFocus: boolean }) {
   const planningSpace = useGetPlanningSpace();
   const settings = useWelcomeSettings(true, health, planningSpace);
   const schedule = useGetSchedulePage({ refetchOnMount: 'always' });
@@ -60,7 +61,7 @@ function WelcomeTasks({ health }: { health: ReturnType<typeof useGetHealth> }) {
   const failed = settings.failed?.error ?? schedule.error;
 
   return <>
-    <FocusSlot key={focus?.id ?? 'start'} task={focus} pending={complete.isPending} start={() => complete.mutate(false, {
+    <FocusSlot task={focus} pending={complete.isPending} returnFocus={returnFocus} start={() => complete.mutate(false, {
       onError: () => {
         void settings.refresh();
         void schedule.refetch();

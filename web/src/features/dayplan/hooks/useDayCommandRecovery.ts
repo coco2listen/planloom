@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
-import { request, TransportError } from '../../../lib/http';
+import { TransportError } from '../../../lib/http';
 import { useGetHealth } from '../../settings/api/health';
-import { planningSpaceQueryKey } from '../../setup/api/setup';
-import type { PlanningSpaceVO } from '../../setup/types/setup';
+import { getPlanningSpace, useGetPlanningSpace } from '../../setup/api/setup';
 import type { DayFields, DayForm } from '../components/DayDialog';
 
 export type DayRequest = { data: DayFields; key: string; workspace?: string };
@@ -22,19 +20,16 @@ function subscribe(listener: () => void) {
 export function useDayCommandRecovery() {
   const scope = useLocation({ select: location => location.pathname });
   const entries = useSyncExternalStore(subscribe, () => pending.get(scope));
-  const pid = useGetHealth(undefined, false).data?.data.data.pid;
-  const identity = useQuery({
-    queryKey: [...planningSpaceQueryKey, pid],
-    queryFn: ({ signal }) => workspacePath(signal),
-    enabled: !!entries && pid !== undefined,
-    staleTime: Infinity,
-  });
-  const recovery = identity.data ? entries?.get(identity.data) : undefined;
-  return { scope, recovery, checkingWorkspace: !!entries && !identity.data };
+  const health = useGetHealth(undefined, false);
+  const status = health.data?.data.data;
+  const identity = useGetPlanningSpace({ pid: status?.pid, enabled: !!entries && status?.status === 'UP' && !health.isError });
+  const space = identity.data?.data.data;
+  const path = !identity.isError && space?.status === 'AVAILABLE' ? space.database.path : undefined;
+  return { scope, recovery: path ? entries?.get(path) : undefined, checkingWorkspace: !!entries && !path };
 }
 
-async function workspacePath(signal?: AbortSignal) {
-  const { data: { data: space } } = await request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal });
+async function workspacePath() {
+  const { data: { data: space } } = await getPlanningSpace();
   if (space.status !== 'AVAILABLE') throw new Error('当前规划空间不可用，请检查连接后再核实。');
   return space.database.path;
 }

@@ -1,9 +1,11 @@
 import { Pencil } from 'lucide-react';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { FieldConflictChoices } from '../../../components/common/ContractFormFeedback';
+import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
@@ -33,6 +35,9 @@ const attributeFields = [
 type Field = Exclude<keyof TaskDetailsInput, 'baseVersion'>;
 type Values = Partial<Record<Field, string>>;
 type Conflict = NonNullable<Problem['versionConflict']>;
+type Draft = { baseVersion: number; baseline: Values; changes: Values };
+type SavedEditor = { open: boolean; draft: Draft; conflict?: Conflict; retryFields?: Field[]; focus?: EditorSelection };
+const drafts = new Map<string, SavedEditor>();
 
 function fieldValue(task: TaskView, name: Field) {
   if (name === 'activityTagId') return task.activityTag?.activityTagId ?? '';
@@ -50,19 +55,32 @@ function conflictValue(value: unknown): string {
   return ref && typeof ref === 'object' && 'id' in ref && typeof ref.id === 'string' ? ref.id : '';
 }
 
-export function TaskEditDialog({ task, section, refresh, readLatest }: {
+type Props = {
   task: TaskView;
   section: 'execution' | 'attributes';
   refresh: () => Promise<unknown>;
   readLatest: () => Promise<unknown>;
-}) {
+};
+
+export function TaskEditDialog(props: Props) {
+  const space = useEditorPlanningSpace();
+  if (!space) return null;
+  const draftKey = JSON.stringify([space, props.task.taskId, props.section]);
+  return <TaskEditor {...props} key={draftKey} draftKey={draftKey} space={space} />;
+}
+
+function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
   const formId = useId();
   const fields = section === 'execution' ? detailsFields : attributeFields;
   const title = section === 'execution' ? '编辑执行详情' : '编辑任务属性';
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<{ baseVersion: number; baseline: Values; changes: Values }>();
-  const [conflict, setConflict] = useState<Conflict>();
-  const [retryFields, setRetryFields] = useState<Field[]>();
+  const [saved] = useState(() => drafts.get(draftKey));
+  const [open, setOpen] = useState(saved?.open ?? false);
+  const [draft, setDraft] = useState<Draft | undefined>(saved?.draft);
+  const [conflict, setConflict] = useState<Conflict | undefined>(saved?.conflict);
+  const [retryFields, setRetryFields] = useState<Field[] | undefined>(saved?.retryFields);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const selection = useRef(saved?.focus);
+  const restoreSelection = useRef(saved?.open ? saved.focus : undefined);
   const [error, setError] = useState<unknown>();
   const disconnected = useServiceUnavailable();
   const recovery = useWriteReadBack(readLatest);
@@ -78,7 +96,33 @@ export function TaskEditDialog({ task, section, refresh, readLatest }: {
   const dirty = Object.keys(draft?.changes ?? {}).length > 0;
 
   const canEdit = task.allowedActions.includes('UPDATE_DETAILS') && fields.some(([, field]) => !locked(field));
+  useLayoutEffect(() => {
+    if (draft && dirty) drafts.set(draftKey, { open, draft, conflict, retryFields, focus: selection.current });
+    else drafts.delete(draftKey);
+  }, [conflict, dirty, draft, draftKey, open, retryFields]);
+
   if (!canEdit && !open && !dirty) return null;
+
+  function rememberSelection(target: EventTarget) {
+    selection.current = readEditorSelection(target);
+    const previous = drafts.get(draftKey);
+    if (previous) previous.focus = selection.current;
+  }
+
+  function closeEditor() {
+    if (inFlight.current || recovery.reading) return;
+    if (dirty && !uncertain) setConfirmLeave(true);
+    else setOpen(false);
+  }
+
+  function discard() {
+    drafts.delete(draftKey);
+    setConfirmLeave(false);
+    setDraft(undefined);
+    setConflict(undefined);
+    setRetryFields(undefined);
+    setOpen(false);
+  }
 
   function onOpenChange(next: boolean) {
     if (inFlight.current) return;
@@ -92,13 +136,19 @@ export function TaskEditDialog({ task, section, refresh, readLatest }: {
     setOpen(next);
   }
 
+  function currentValue(name: Field, basis?: Draft) {
+    return basis && task.version < basis.baseVersion ? basis.baseline[name] ?? fieldValue(task, name) : fieldValue(task, name);
+  }
+
   function change(name: Field, value: string) {
     setDraft(current => {
       if (!current) return current;
       const changes = { ...current.changes };
-      if (current.baseline[name] === value) delete changes[name];
+      const baseline = { ...current.baseline };
+      if (changes[name] === undefined) baseline[name] = currentValue(name, current);
+      if (baseline[name] === value) delete changes[name];
       else changes[name] = value;
-      return { ...current, changes };
+      return { baseVersion: dirty ? current.baseVersion : task.version, baseline, changes };
     });
   }
 
@@ -148,6 +198,7 @@ export function TaskEditDialog({ task, section, refresh, readLatest }: {
     setSaving(true);
     setError(undefined);
     try {
+      await checkEditorPlanningSpace(space);
       await updateTaskDetails(task.taskId, checked.data, idempotency.headers(checked.data).headers);
       idempotency.clear();
       original.current = undefined;
@@ -183,12 +234,18 @@ export function TaskEditDialog({ task, section, refresh, readLatest }: {
     </DialogTrigger>
     <DialogContent className="task-create-dialog task-edit-dialog" aria-describedby={undefined} showCloseButton={false}
       onInteractOutside={event => event.preventDefault()}
+      onOpenAutoFocus={event => {
+        const focus = restoreSelection.current;
+        restoreSelection.current = undefined;
+        if (focus && restoreEditorSelection(formId, focus)) event.preventDefault();
+      }}
       onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
       <DialogTitle>{title}</DialogTitle>
-      {draft && <form onSubmit={event => void save(event)}>
+      {draft && <form onSubmit={event => void save(event)} onFocus={event => rememberSelection(event.target)}
+        onSelect={event => rememberSelection(event.target)}>
         <fieldset disabled={saving}>
           {fields.map(([name, field, label]) => {
-            const value = draft.changes[name] ?? draft.baseline[name] ?? '';
+            const value = draft.changes[name] ?? currentValue(name, draft);
             const unavailable = uncertain || !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
             const changedByOther = conflict?.fields.find(item => item.field === name);
             const current = conflictValue(changedByOther?.currentValue);
@@ -204,9 +261,9 @@ export function TaskEditDialog({ task, section, refresh, readLatest }: {
                 {Object.entries(priorities).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
               </select> : name === 'needsReview' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
                 <option value="false">否</option><option value="true">是</option>
-              </select> : section === 'execution' || name === 'description' ? <textarea id={id} rows={3} maxLength={4000} value={value} disabled={unavailable}
+              </select> : section === 'execution' || name === 'description' ? <textarea id={id} data-edit-field={name} rows={3} maxLength={4000} value={value} disabled={unavailable}
                 onChange={event => change(name, event.target.value)} />
-                : <input id={id} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
+                : <input id={id} data-edit-field={name} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
                   min={name === 'estimatedMinutes' ? 1 : undefined} maxLength={name === 'name' ? 200 : undefined}
                   required={name === 'name'} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)} />}
               {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
@@ -221,10 +278,14 @@ export function TaskEditDialog({ task, section, refresh, readLatest }: {
           onClick={() => void recovery.read()}>读取最新结果</button>}
         <footer>
           {dirty && <small className="muted">有未保存的修改</small>}
-          <button type="button" className="button" disabled={saving} onClick={() => onOpenChange(false)}>关闭</button>
+          <button type="button" className="button" disabled={saving} onClick={closeEditor}>关闭</button>
           <button type="submit" className="button primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving || Boolean(conflict)}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
         </footer>
       </form>}
+      {confirmLeave && <DesignAlert title="放弃未保存的修改？" action="放弃修改" confirm={discard}
+        danger cancel="继续编辑" onCancel={() => setConfirmLeave(false)} fallbackFocus={() => trigger.current?.focus()}>
+        {title}
+      </DesignAlert>}
     </DialogContent>
   </Dialog>;
 }

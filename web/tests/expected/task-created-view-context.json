@@ -1,0 +1,13 @@
+{
+  "hidden": "已新建独立任务，不在当前筛选结果中",
+  "visible": {
+    "status": "已新建独立任务",
+    "actions": 0,
+    "focus": true
+  },
+  "destination": "快速筛选新任务",
+  "returned": {
+    "search": "仍不匹配",
+    "focus": true
+  }
+}
