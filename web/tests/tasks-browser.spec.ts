@@ -56,13 +56,21 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
 
 test('新建任务的查看入口随最终筛选结果更新，并回到原筛选', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(service.url + '/tasks')
+  const firstEmpty = await page.getByText('还没有任务', { exact: true }).textContent()
   const search = page.getByRole('searchbox', { name: '搜索名称' })
   await search.fill('原筛选')
   await page.getByRole('button', { name: '新建独立任务' }).click()
   const dialog = page.getByRole('dialog', { name: '新建独立任务' })
-  await dialog.getByLabel('名称（必填）').fill('快速筛选新任务')
-  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  const name = dialog.getByLabel('名称（必填）')
+  const create = dialog.getByRole('button', { name: '新建', exact: true })
+  await name.fill(' ')
+  await create.click()
+  const validation = { message: await dialog.getByRole('alert').textContent(), name: await name.inputValue() }
+  await name.fill('快速筛选新任务')
+  await create.click()
   const toast = page.locator('.task-toast')
   const view = toast.getByRole('link', { name: '查看', exact: true })
   await view.waitFor()
@@ -89,7 +97,9 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   await page.getByText('没有符合搜索与筛选条件的任务', { exact: true }).waitFor()
   const returned = { search: await search.inputValue(), focus: await page.getByRole('heading', { name: '任务', exact: true })
     .evaluate(node => node === document.activeElement) }
-  expect(JSON.stringify({ hidden, visible, destination, returned }, null, 2) + '\n').toMatchSnapshot('task-created-view-context.json')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(JSON.stringify({ firstEmpty, validation, hidden, visible, destination, returned, overflow }, null, 2) + '\n')
+    .toMatchSnapshot('task-created-view-context.json')
 })
 
 test('已筛选任务在详情或列表中被取消后，键盘焦点移到相邻任务', async ({ page, request, service }) => {

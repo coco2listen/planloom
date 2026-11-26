@@ -1,9 +1,9 @@
-import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Calendar, FileText, TriangleAlert } from 'lucide-react';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
@@ -60,7 +60,8 @@ export function DayPlanPage({ date }: { date: string }) {
   const focusHeading = useLocation({ select: location => location.state.focusDayHeading });
   const heading = useRef<HTMLHeadingElement>(null);
   const taskLink = useRef<HTMLAnchorElement>(null);
-  const activityDeletion = useDesignToast();
+  const announceDeletion = useContext(DeletionNoticeContext);
+  const activityHeading = useRef<HTMLHeadingElement>(null);
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
   const dueRounds = useDueReviewRounds(date, plan.data?.day.allowedActions.includes('CREATE_PLAN_ITEM') === true);
@@ -268,7 +269,7 @@ export function DayPlanPage({ date }: { date: string }) {
         </section>
         {showUnplanned && <section className="panel day-plan-card">
           <div className="day-panel-title">
-            <h2>计划外活动</h2>
+            <h2 ref={activityHeading} tabIndex={-1}>计划外活动</h2>
             {hasUnplannedCreate && !unplannedInPlanHeader && <button type="button" className="button-secondary"
               disabled={commandsDisabled || !enabledTags.length}
               onClick={() => openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>}
@@ -316,13 +317,12 @@ export function DayPlanPage({ date }: { date: string }) {
         {!showVersions && selectedActivity && <ExecutionDetails key={selectedActivity.unplannedActivityId}
           activity={selectedActivity} tags={enabledTags} zone={zone} running={runningTimer} saved={!plan.isError}
           commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
-          reportActivityDeletion={message => activityDeletion.showToast({ kind: 'success', message })} />}
+          reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />}
       </DaySidebar>
     </div>
     {adjustSchedule && <ExceptionEditor day={day} tags={enabledTags} existing={data.scheduleException}
       suspended={commandsDisabled || !canAdjustSchedule} close={() => setAdjustSchedule(false)}
       reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
-    <DesignToast toast={activityDeletion.toast} dismiss={activityDeletion.dismissToast} />
     {forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={closeForm} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
   </div>;

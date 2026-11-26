@@ -1,28 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
 import { useGetHealth } from '../features/settings/api/health';
-import { planningSpaceQueryKey } from '../features/setup/api/setup';
-import type { PlanningSpaceVO } from '../features/setup/types/setup';
-import { request } from './http';
+import { getPlanningSpace, useGetPlanningSpace } from '../features/setup/api/setup';
 
 export function useEditorPlanningSpace() {
   const health = useGetHealth(undefined, false);
   const service = health.data?.data.data;
-  return useQuery({
-    queryKey: [...planningSpaceQueryKey, service?.pid, 'editor'],
-    queryFn: ({ signal }) => readEditorPlanningSpace(signal),
-    enabled: service?.status === 'UP' && !health.isError,
-    staleTime: Infinity,
-  }).data;
-}
-
-async function readEditorPlanningSpace(signal?: AbortSignal) {
-  const { data: { data: space } } = await request<PlanningSpaceVO>(planningSpaceQueryKey[0], { signal });
-  if (space.status !== 'AVAILABLE') throw new Error('当前规划空间不可用，请恢复连接后再保存。');
-  return space.database.path;
+  const identity = useGetPlanningSpace({ pid: service?.pid, enabled: service?.status === 'UP' && !health.isError });
+  const space = identity.data?.data.data;
+  return space?.status === 'AVAILABLE' ? space.database.path : undefined;
 }
 
 export async function checkEditorPlanningSpace(space: string) {
-  if (space !== await readEditorPlanningSpace()) throw new Error('规划空间已切换。请回到原规划空间继续编辑。');
+  const { data: { data: current } } = await getPlanningSpace();
+  if (current.status !== 'AVAILABLE') throw new Error('当前规划空间不可用，请恢复连接后再保存。');
+  if (space !== current.database.path) throw new Error('规划空间已切换。请回到原规划空间继续编辑。');
 }
 
 export type EditorSelection = {

@@ -1,9 +1,9 @@
-import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, Navigate } from '@tanstack/react-router';
 import { Calendar, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
@@ -36,7 +36,8 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
   const refresh = useRefreshDay(date);
   const { data: tags } = useDayActivityTags();
-  const activityDeletion = useDesignToast();
+  const announceDeletion = useContext(DeletionNoticeContext);
+  const activityHeading = useRef<HTMLHeadingElement>(null);
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
@@ -105,7 +106,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             row={row} zone={zone} running={runningTimer} select={setSelection} selected={planItem === row.item} />)}</div>
         </section>
         <section className="panel day-plan-card">
-          <div className="day-panel-title"><span className="review-section-title"><h2>计划外活动</h2>
+          <div className="day-panel-title"><span className="review-section-title"><h2 ref={activityHeading} tabIndex={-1}>计划外活动</h2>
             <small className="muted">不改变正式计划</small></span>
             {!formalPlan && createActivity}
           </div>
@@ -122,10 +123,9 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             params={{ taskId: planItem.task.taskId }} className="day-task-link">{planItem.title}</Link>} />}
         {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
           running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null}
-          reportActivityDeletion={message => activityDeletion.showToast({ kind: 'success', message })} />}
+          reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />}
       </DaySidebar>
     </div>
-    <DesignToast toast={activityDeletion.toast} dismiss={activityDeletion.dismissToast} />
     {commands.forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={commands.closeForm}
       refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;

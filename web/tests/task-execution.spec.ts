@@ -800,12 +800,47 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
     '/days/' + dateTo + '/unplanned-activities', {
       name: '锁机制面试', activityTagId, taskId, timeRange: range(dateTo, '12:00', '12:10'),
     })
-  await pending.getByRole('button', { name: '确认执行', exact: true }).click()
+  const gate = Promise.withResolvers<void>()
+  const receipts: number[] = []
+  const taskNav = page.getByRole('navigation', { name: '主导航' }).locator('a[href="/tasks"]')
+  const badge = taskNav.getByText('1', { exact: true })
+  await badge.waitFor()
+  const freshDetail = page.waitForResponse(async response => response.url() === service.url + '/api' + taskPath && response.ok()
+    && (await response.json()).data.pendingChanges.length === 0)
+  await page.route('**/api/pending-changes/*/confirm', async route => {
+    const result = await route.fetch({ headers: { ...await route.request().allHeaders(), ...web }, maxRetries: 0 })
+    receipts.push(result.status())
+    await gate.promise
+    await route.fulfill({ response: result })
+  })
+  await pending.getByRole('button', { name: '确认执行', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  const confirming = pending.getByRole('button', { name: '执行中…', exact: true })
+  await confirming.waitFor()
+  const busyFocus = await confirming.evaluate(node => ({ focusStayed: node === document.activeElement,
+    ariaDisabled: node.getAttribute('aria-disabled') }))
+  await page.keyboard.press('Enter')
+  await badge.waitFor({ state: 'hidden' })
+  await freshDetail
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  const duringRefresh = await confirming.count() > 0 && await confirming.evaluate(node => node === document.activeElement)
+  gate.resolve()
   const invalid = pending.getByRole('alert')
-  await invalid.waitFor()
-  const invalidText = await invalid.innerText()
-  await compare('待确认变更_确认后已失效', 1440)
-  await pending.getByRole('button', { name: '知道了', exact: true }).click()
+  await invalid.waitFor({ timeout: 2500 }).catch(() => undefined)
+  const done = pending.getByRole('button', { name: '知道了', exact: true })
+  const outcomeFocused = await done.count() > 0 && await done.evaluate(node => node === document.activeElement)
+  const countCleared = await taskNav.textContent()
+  const invalidText = await invalid.isVisible() ? await invalid.innerText() : null
+  let afterDismiss = null
+  if (invalidText) {
+    await compare('待确认变更_确认后已失效', 1440)
+    await done.click()
+    await pending.waitFor({ state: 'hidden' })
+    afterDismiss = await page.evaluate(() => ({ tag: document.activeElement?.tagName,
+      name: document.activeElement?.matches('h2') ? document.activeElement.textContent : null }))
+  }
+  expect(JSON.stringify({ busyFocus, duringRefresh, outcomeFocused, countCleared, receipts, afterDismiss }, null, 2) + '\n')
+    .toMatchSnapshot('task-pending-review-focus.json')
   await write('/unplanned-activities/' + late.unplannedActivityId + '/void', { baseVersion: 0 })
   await page.reload()
 

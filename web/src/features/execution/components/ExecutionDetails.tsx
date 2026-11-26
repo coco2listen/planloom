@@ -380,11 +380,12 @@ type DetailsProps = Owner & {
   saved?: boolean;
   taskTitle?: ReactNode;
   reportActivityDeletion?: (title: string) => void;
+  restoreActivityListFocus?: () => void;
   planActions?: { editTime: () => void; remove: () => void };
 };
 
 export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
-  future, saved, taskTitle, planActions, reportActivityDeletion }: DetailsProps) {
+  future, saved, taskTitle, planActions, reportActivityDeletion, restoreActivityListFocus }: DetailsProps) {
   const execution = item?.execution ?? activity!;
   const version = execution.version;
   const actions: readonly (DayPlanItemVO['allowedActions'][number] | UnplannedActivityVO['allowedActions'][number])[] =
@@ -907,10 +908,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       {(actions.includes('VOID') || actions.includes('RESTORE')) && <button type="button" className="day-link day-detail-action" disabled={commandsDisabled}
         onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>}
       {canDelete && reportActivityDeletion && <UnplannedActivityDeletion activity={activity} disabled={commandsDisabled} refresh={refresh}
-        onDeleted={name => {
-          reportActivityDeletion('已永久删除计划外活动「' + name + '」');
-          void refresh();
-        }} />}
+        restoreFocus={restoreActivityListFocus}
+        onDeleted={name => reportActivityDeletion('已永久删除计划外活动「' + name + '」')} />}
       {activityPassBlocksVoid && <div>
         <button className="day-link" type="button" disabled>作废活动</button>
         <p className="day-panel-note">请先撤销达标，再作废活动</p>

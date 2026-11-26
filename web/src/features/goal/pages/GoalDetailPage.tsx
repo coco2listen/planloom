@@ -1,10 +1,10 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { DeletionNoticeContext, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Badge } from '../../../components/reui/badge';
 import { StickySidebar } from '../../../components/common/StickySidebar';
@@ -44,6 +44,9 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const detail = useGoalDetail(goalId);
   const cache = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
+  const locationKey = useLocation({ select: location => location.state.__TSR_key });
+  const announceDeletion = useContext(DeletionNoticeContext);
   const archive = useGoalArchive();
   const { toast, showToast, dismissToast } = useDesignToast();
 
@@ -60,8 +63,12 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
       if (!list?.items.some(item => item.goalId === goalId)) return list;
       return { items: list.items.filter(item => item.goalId !== goalId), total: list.total - 1 };
     });
-    await navigate({ to: '/goals', search: returnSearch, replace: true, resetScroll: false,
-      state: { deletedGoal: { id: goalId, name } } });
+    if (router.history.location.state.__TSR_key === locationKey) {
+      await navigate({ to: '/goals', search: returnSearch, replace: true, resetScroll: false,
+        state: { deletedGoal: { id: goalId, name } } });
+    } else {
+      announceDeletion('已删除目标「' + name + '」');
+    }
     void cache.invalidateQueries({ queryKey: statsQueryKey });
     for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
       void cache.invalidateQueries({ queryKey: [key] });
@@ -105,11 +112,15 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
 
   function onRouteDeleted({ kind, name }: Parameters<RouteDeleted>[0]) {
     const label = kind === 'phase' ? '阶段' : '里程碑';
-    showToast({ kind: 'success', message: '已永久删除' + label + '「' + name + '」' });
+    announceDeletion('已永久删除' + label + '「' + name + '」');
     void cache.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
     void cache.invalidateQueries({ queryKey: ['decisions'] });
     void cache.invalidateQueries({ queryKey: ['app-shell'] });
-    void cache.invalidateQueries({ queryKey: ['goals'] }).then(() => heading.current?.focus({ preventScroll: true }));
+    void cache.invalidateQueries({ queryKey: ['goals'] }).then(() => {
+      if (router.history.location.state.__TSR_key === locationKey && document.activeElement === document.body) {
+        heading.current?.focus({ preventScroll: true });
+      }
+    });
   }
   const previous = readGoalListView();
   const returnSearch = previous?.selected === goalId ? previous.search : {};
@@ -283,7 +294,8 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
     <div className="goal-edit-heading">
       <h2><button className="goal-attribute-trigger" ref={trigger} type="button" aria-expanded={expanded}
         aria-controls={attributesId} onClick={() => setExpanded(!expanded)}>目标属性</button></h2>
-      {expanded && data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
+      {data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
+        triggerHidden={!expanded} onResume={() => setExpanded(true)}
         target={{ kind: 'goal', id: data.goalId }} data={data} goalId={data.goalId}
         onSaved={({ impact }) => {
           setImpact(impact);

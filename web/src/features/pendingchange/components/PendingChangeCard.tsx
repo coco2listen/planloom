@@ -1,17 +1,19 @@
 import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { CircleCheck, CircleX, Clock3, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { usePendingChangeReview } from '../api/pending-changes';
 import type { PendingChange, PendingChangeAction } from '../types/pending-change';
 import './pending-change.css';
 
-export function PendingChangeCard<T extends PendingChange>({ change, label, onResult, onDismiss, children, appliedMessage, heading: headingText, readOnly = false }: {
+export function PendingChangeCard<T extends PendingChange>({ change, label, onResult, onDismiss, onReviewLockChange,
+  children, appliedMessage, heading: headingText, readOnly = false }: {
   change: T;
   label: string;
   onResult: (result: T) => void;
   onDismiss: () => void;
+  onReviewLockChange?: (change: T, locked: boolean) => void;
   children: ReactNode;
   appliedMessage?: ReactNode;
   heading?: string;
@@ -23,6 +25,11 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   const [error, setError] = useState<unknown>();
   const [checking, setChecking] = useState(false);
   const [hideToast, setHideToast] = useState(false);
+  const [toastFocused, setToastFocused] = useState(false);
+  const inFlight = useRef(false);
+  const card = useRef<HTMLElement>(null);
+  const resultFocus = useRef<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
   const heading = useId();
   const rejection = useId();
   const key = useIdempotencyKey();
@@ -31,16 +38,33 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   const pending = change.status === 'PENDING';
   const invalid = change.status === 'INVALIDATED';
   const mayRetry = !(error instanceof TransportError && error.uncertain);
-  const disabled = disconnected || readOnly || Boolean(busy) || checking || !mayRetry;
+  const unavailable = disconnected || readOnly || !mayRetry;
+  const working = Boolean(busy) || checking;
+  const disabled = unavailable || working;
   const confirmBlock = change.blockedActions.find(item => item.action === 'CONFIRM')?.reason;
 
   useEffect(() => {
-    if (change.status !== 'APPLIED') return;
+    if (change.status !== 'APPLIED' || toastFocused) return;
     const timeout = window.setTimeout(() => setHideToast(true), 7000);
     return () => window.clearTimeout(timeout);
-  }, [change.status]);
+  }, [change.status, toastFocused]);
+
+  useLayoutEffect(() => {
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    if (document.activeElement === document.body) resultFocus.current?.focus({ preventScroll: true });
+  }, [change]);
+
+  useLayoutEffect(() => {
+    onReviewLockChange?.(change, working || !mayRetry);
+  }, [change, mayRetry, onReviewLockChange, working]);
+
+  function resultTarget(element: HTMLElement | null) {
+    resultFocus.current = element;
+  }
 
   function accept(result: T) {
+    restoreFocus.current = !!card.current?.contains(document.activeElement);
     onResult(result);
     api.refresh();
     setError(undefined);
@@ -48,7 +72,8 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   }
 
   async function submit(action: PendingChangeAction) {
-    if (disabled) return;
+    if (disabled || inFlight.current) return;
+    inFlight.current = true;
     setBusy(action);
     setError(undefined);
     try {
@@ -59,17 +84,21 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       setError(failure);
       if (failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
     } finally {
+      inFlight.current = false;
       setBusy(undefined);
     }
   }
 
   async function read() {
+    if (inFlight.current || readOnly) return;
+    inFlight.current = true;
     setChecking(true);
     try {
       accept(await api.read());
     } catch (failure) {
       setError(error instanceof TransportError && error.uncertain ? error : failure);
     } finally {
+      inFlight.current = false;
       setChecking(false);
     }
   }
@@ -81,7 +110,8 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   }
 
   if (change.status === 'APPLIED') {
-    return hideToast ? null : <div className="pending-change-toast" role="status">
+    return hideToast ? null : <div className="pending-change-toast" role="status" ref={resultTarget} tabIndex={-1}
+      onFocus={() => setToastFocused(true)} onBlur={() => setToastFocused(false)}>
       <CircleCheck size={16} aria-hidden="true" />{appliedMessage ?? '已确认执行'}
     </div>;
   }
@@ -90,14 +120,14 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       <div>{change.status === 'REJECTED' ? '已拒绝待确认变更' : '待确认变更已被取代'}
         {change.rejectReason && <p>{change.rejectReason}</p>}
       </div>
-      <button type="button" className="button-secondary" onClick={onDismiss}>知道了</button>
+      <button type="button" className="button-secondary" ref={resultTarget} onClick={onDismiss}>知道了</button>
     </div>;
   }
 
-  return <section className="panel pending-change-card" data-status={change.status} aria-labelledby={heading} aria-busy={Boolean(busy) || checking}>
+  return <section className="panel pending-change-card" ref={card} data-status={change.status} aria-labelledby={heading} aria-busy={working}>
     <header>
       <Clock3 size={17} aria-hidden="true" />
-      <h2 id={heading}>{headingText ?? "待确认变更"}</h2>
+      <h2 id={heading} tabIndex={-1} ref={pending ? resultTarget : undefined}>{headingText ?? "待确认变更"}</h2>
       {!headingText && <span className="pending-change-badge">{label}</span>}
       {invalid && <span className="pending-change-badge pending-change-invalid">已失效</span>}
       <small className="muted">
@@ -126,23 +156,28 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
       <p>{mayRetry
         ? '保存失败：' + (error instanceof ProblemError ? error.message : '服务暂时不可用。')
         : '结果待核实：请求可能已被处理，但没有收到结果。'}</p>
-      {!mayRetry && <button type="button" className="pending-change-read" onClick={() => void read()} disabled={readOnly || checking}>重新读取</button>}
+      {!mayRetry && <button type="button" className="pending-change-read" onClick={() => void read()} disabled={readOnly}
+        aria-disabled={checking || undefined}>重新读取</button>}
     </div>}
-    {invalid && <footer><button type="button" className="button-secondary" onClick={onDismiss}>知道了</button></footer>}
+    {invalid && <footer><button type="button" className="button-secondary" ref={resultTarget} onClick={onDismiss}>知道了</button></footer>}
     {pending && (rejecting ? <form onSubmit={event => { event.preventDefault(); void submit('REJECT'); }}>
       <label htmlFor={rejection}>拒绝理由（选填）</label>
       <textarea id={rejection} value={reason} maxLength={2000} rows={2} disabled={disabled}
         onChange={event => setReason(event.target.value)} />
       <footer>
-        <button type="button" className="button-secondary" disabled={disabled} onClick={() => setRejecting(false)}>返回</button>
-        <button type="submit" className="button-primary" disabled={disabled}>{actionLabel('REJECT', '确认拒绝', '正在拒绝')}</button>
+        <button type="button" className="button-secondary" disabled={unavailable} aria-disabled={working || undefined}
+          onClick={() => { if (!disabled) setRejecting(false); }}>返回</button>
+        <button type="submit" className="button-primary" disabled={unavailable} aria-disabled={working || undefined}>
+          {actionLabel('REJECT', '确认拒绝', '正在拒绝')}</button>
       </footer>
     </form> : <footer>
       {change.allowedActions.includes('REVALIDATE') && <button type="button" className="button-secondary pending-change-revalidate"
-        disabled={disabled} onClick={() => void submit('REVALIDATE')}>{actionLabel('REVALIDATE', '重新校验', '校验中…')}</button>}
-      {change.allowedActions.includes('REJECT') && <button type="button" disabled={disabled} className="button-secondary"
-        onClick={() => setRejecting(true)}>拒绝</button>}
-      <button type="button" className="button-primary" disabled={disabled || !change.allowedActions.includes('CONFIRM')}
+        disabled={unavailable} aria-disabled={working || undefined}
+        onClick={() => void submit('REVALIDATE')}>{actionLabel('REVALIDATE', '重新校验', '校验中…')}</button>}
+      {change.allowedActions.includes('REJECT') && <button type="button" disabled={unavailable} aria-disabled={working || undefined}
+        className="button-secondary" onClick={() => { if (!disabled) setRejecting(true); }}>拒绝</button>}
+      <button type="button" className="button-primary" disabled={unavailable || !change.allowedActions.includes('CONFIRM')}
+        aria-disabled={working || undefined}
         onClick={() => void submit('CONFIRM')}>{actionLabel('CONFIRM', '确认执行', '执行中…')}</button>
     </footer>)}
   </section>;

@@ -1,7 +1,7 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Search, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
@@ -44,6 +44,8 @@ export function TaskListPage({ search, change }: {
     (goals.data?.items ?? []).map(item => [item.goalId, item.name])),
   };
   const queries = useQueryClient();
+  const router = useRouter();
+  const deletedTask = useLocation({ select: location => location.state.deletedTask });
 
   const saved = readTaskListView();
   const view = saved && sameTaskSearch(saved.search, search) ? saved : undefined;
@@ -67,11 +69,22 @@ export function TaskListPage({ search, change }: {
   });
 
   useLayoutEffect(() => {
-    if (!selectedId) restored.current = undefined;
-    if (!view || tasks.isPlaceholderData || tasks.isFetching || !tasks.data || restored.current === selectedId) return;
-    restored.current = selectedId;
-    if (document.activeElement === document.body) restoreView(view);
-  }, [tasks.data, tasks.isFetching, tasks.isPlaceholderData, selectedId, view]);
+    const restoreId = deletedTask ?? selectedId;
+    if (!restoreId) {
+      restored.current = undefined;
+      return;
+    }
+    if (tasks.isPlaceholderData || tasks.isFetching || !tasks.data || restored.current === restoreId) return;
+    restored.current = restoreId;
+    if (document.activeElement === document.body) {
+      if (view?.selected === restoreId) restoreView(view);
+      else heading.current?.focus();
+    }
+    if (deletedTask) {
+      const location = router.state.location;
+      router.history.replace(location.href, { ...location.state, deletedTask: undefined });
+    }
+  }, [deletedTask, router, tasks.data, tasks.isFetching, tasks.isPlaceholderData, selectedId, view]);
 
   useLayoutEffect(() => {
     const previous = focusedRow.current;
