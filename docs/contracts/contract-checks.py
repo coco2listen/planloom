@@ -13,6 +13,7 @@ import yaml
 
 spec = yaml.safe_load(open(sys.argv[1], encoding='utf-8'))
 schemas = spec['components']['schemas']
+responses = spec['components']['responses']
 pc = schemas['ProblemCode']
 codes, status_of = set(pc['enum']), pc.get('x-status', {})
 errors = []
@@ -25,6 +26,13 @@ WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceR
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None
 
+def success_results(response):
+    shared = ref_name(response)
+    if shared:
+        response = responses[shared]
+    schema = response['content']['application/json']['schema']
+    return [ref_name(choice) for choice in schema.get('oneOf', [schema])]
+
 for path, methods in spec['paths'].items():
     for method, op in methods.items():
         oid = op['operationId']
@@ -34,13 +42,17 @@ for path, methods in spec['paths'].items():
         for st, resp in op['responses'].items():
             if not str(st).startswith('2'):
                 continue
-            result = ref_name(resp['content']['application/json']['schema'])
-            data = schemas[result]['properties']['data']
-            target = ref_name(data) or next((ref_name(x) for x in data.get('anyOf', []) if ref_name(x)), None)
-            if target is None and data.get('type') != 'null':
-                errors.append(f'{oid}: {st} data has no type')
-            if target is not None and not target.endswith('VO'):
-                errors.append(f'{oid}: {st} data {target} must end with VO')
+            for result in success_results(resp):
+                if result not in schemas:
+                    errors.append(f'{oid}: {st} response must reference a Result schema')
+                    continue
+                data = schemas[result]['properties']['data']
+                for choice in data.get('oneOf', data.get('anyOf', [data])):
+                    target = ref_name(choice)
+                    if target is None and choice.get('type') != 'null':
+                        errors.append(f'{oid}: {st} data has no type')
+                    if target is not None and not target.endswith('VO'):
+                        errors.append(f'{oid}: {st} data {target} must end with VO')
         pcs = op.get('x-problem-codes')
         declared = {str(k) for k in op['responses'] if not str(k).startswith('2')}
         if pcs is None:
