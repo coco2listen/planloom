@@ -5,7 +5,7 @@
 .pending-change-card header small { margin-inline-start: auto; font-size: var(--text-sm); }
 .pending-change-card footer { justify-content: flex-end; }
 .pending-change-card footer button, .pending-change-result button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding-block: 5px; line-height: 20px; }
-.pending-change-card button:disabled { opacity: .55; cursor: default; }
+.pending-change-card button:is(:disabled, [aria-disabled="true"]) { opacity: .55; cursor: default; }
 .pending-change-card form { display: grid; gap: 5px; }
 .pending-change-card form footer { margin-block-start: 2px; }
 .pending-change-card textarea { width: calc(100% + 2px); margin-inline: -1px; resize: vertical; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-card); padding: 6px 10px; min-height: 82px; }
