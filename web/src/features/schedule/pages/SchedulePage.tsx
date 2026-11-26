@@ -76,7 +76,7 @@ export function SchedulePage() {
             : !data.configured ? <UiStatusPill kind="missing">未配置</UiStatusPill>
             : <UiStatusPill kind="saved">已保存</UiStatusPill>}
           {onboarding && <nav className="schedule-welcome-breadcrumb" aria-label="首次引导 › 作息">
-            <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}}>首次引导</Link>
+            <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}} state={{ welcomeReturn: true }}>首次引导</Link>
             <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">作息</span>
           </nav>}
         </div>

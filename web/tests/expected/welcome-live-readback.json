@@ -1,0 +1,67 @@
+{
+  "initial": {
+    "path": "/welcome",
+    "focus": [
+      "A",
+      "去设置",
+      "/settings"
+    ],
+    "overflow": 0
+  },
+  "separated": {
+    "install": 200,
+    "clients": [
+      [
+        "CODEX",
+        "INSTALLED",
+        "NOT_INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "NOT_INSTALLED",
+        "INSTALLED"
+      ]
+    ],
+    "focus": [
+      "A",
+      "去设置",
+      "/settings"
+    ],
+    "settings": "- region \"设置 3/4\":\n  - heading \"设置 3/4\" [level=2]\n  - link \"去设置\":\n    - /url: /settings\n  - paragraph: AI 集成部分安装"
+  },
+  "ready": {
+    "install": 200,
+    "focus": [
+      "A",
+      "去设置",
+      "/schedule"
+    ],
+    "overflow": 0
+  },
+  "configured": {
+    "save": 201,
+    "focus": [
+      "BUTTON",
+      "开始规划",
+      null
+    ],
+    "overflow": 0,
+    "progress": [
+      200,
+      {
+        "aiSkipped": null,
+        "completedAt": null
+      }
+    ]
+  },
+  "completed": {
+    "path": "/goals",
+    "progress": [
+      200,
+      {
+        "aiSkipped": false,
+        "completedAt": "2026-11-19T04:00:00Z"
+      }
+    ]
+  }
+}

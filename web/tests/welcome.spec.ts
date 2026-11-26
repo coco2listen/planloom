@@ -88,13 +88,75 @@ test('设置进度随真实安装更新，点击后从设置返回作息引导',
   await page.getByText('已保存', { exact: true }).waitFor();
   await scheduleBreadcrumb.getByRole('link', { name: '首次引导' }).click();
   const start = page.getByRole('button', { name: '开始规划', exact: true });
+  await start.waitFor();
+  const returned = { path: path(page), focus: await activeControl(page), overflow: await overflow(page) };
   await start.click();
   await page.waitForURL('**/goals');
   await mainNav(page).waitFor();
   const completed = { path: path(page), progress: await api.read(), nav: await mainNav(page).count() };
   const retry = await api.write('/api/welcome/complete', { aiSkipped: true });
-  expect(JSON.stringify({ welcome, settings, incomplete, needsTrust, ready, next, schedulePage, completed,
+  expect(JSON.stringify({ welcome, settings, incomplete, needsTrust, ready, next, schedulePage, returned, completed,
     retry: [retry.status(), (await retry.json()).data] }, null, 2) + '\n').toMatchSnapshot('welcome-progression.json');
+});
+
+function activeControl(page: Page) {
+  return page.evaluate(() => {
+    const control = document.activeElement;
+    return [control?.tagName, control?.matches('a,button') ? control.textContent?.trim() : null,
+      control?.getAttribute('href')];
+  });
+}
+
+test('欢迎页接受同一客户端的安装，逐项读回时保留键盘操作', async ({ page, service }) => {
+  const codex = await stageCodex(service);
+  await writeFile(join(service.home, 'integration-programs.json'),
+    JSON.stringify({ node: process.execPath, codex: '/usr/bin/true', claude: '/usr/bin/true' }));
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(service.url + '/welcome');
+  await page.getByRole('heading', { name: '欢迎使用 Planloom', exact: true }).waitFor();
+  const api = await browserApi(page, service.url);
+  const settings = page.getByRole('region', { name: '设置 3/4', exact: true });
+  const schedule = page.getByRole('region', { name: '作息', exact: true });
+  const start = page.getByRole('button', { name: '开始规划', exact: true });
+  await settings.getByRole('link', { name: '去设置' }).waitFor();
+  await page.clock.install();
+  await page.keyboard.press('Tab');
+  const initial = { path: path(page), focus: await activeControl(page), overflow: await overflow(page) };
+
+  async function readBack(endpoint: string) {
+    await page.clock.fastForward(5_100);
+    const response = visitRead(page, endpoint);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+    return response;
+  }
+
+  const split = await api.write('/api/integrations/install', { directory: codex.project,
+    items: [{ client: 'CODEX', kind: 'MCP' }, { client: 'CLAUDE_CODE', kind: 'SKILL' }] });
+  await codex.trust();
+  const { data: splitStatus } = await (await readBack('/api/integrations')).json();
+  await settings.getByText('AI 集成部分安装', { exact: true }).waitFor();
+  const separated = { install: split.status(), clients: splitStatus.clients.map(({ client, mcp, skills }:
+    IntegrationInstallResultVO['status']['clients'][number]) => [client, mcp.state, skills.state]),
+    focus: await activeControl(page), settings: await settings.ariaSnapshot() };
+
+  const both = await api.write('/api/integrations/install', { directory: codex.project,
+    items: [{ client: 'CODEX', kind: 'SKILL' }] });
+  await readBack('/api/integrations');
+  await schedule.getByRole('link', { name: '去设置' }).waitFor();
+  const ready = { install: both.status(), focus: await activeControl(page), overflow: await overflow(page) };
+
+  const saved = await api.saveTemplate();
+  await readBack('/api/schedule');
+  await start.waitFor();
+  const configured = { save: saved.status(), focus: await activeControl(page), overflow: await overflow(page),
+    progress: await api.read() };
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/goals');
+  await mainNav(page).waitFor();
+  expect(JSON.stringify({ initial, separated, ready, configured,
+    completed: { path: path(page), progress: await api.read() } }, null, 2) + '\n')
+    .toMatchSnapshot('welcome-live-readback.json');
 });
 
 test('作息已保存时，点击设置完成后直接进入主界面', async ({ page, service }) => {
