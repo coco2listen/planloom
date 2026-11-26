@@ -224,3 +224,52 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
       absent: !current.items.some(item => item.planItemId === savedId), slotRestored: await slot.count() },
   }, null, 2) + '\n').toMatchSnapshot('day-plan-lost-receipts.json');
 });
+
+test('已提交的时段调整后来被另端移除，读回原操作且跟随当前相邻行', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  seedReviewBoards((await service.readWorkspace()).database.path);
+  const date = '2026-11-16';
+  const day = service.url + '/api/days/' + date;
+  await page.goto(service.url + '/day/' + date);
+  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
+  if (!csrf) throw new Error('没有取得 Web CSRF Cookie');
+  const headers = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
+  const title = '整理面试笔记';
+  const neighbor = '算法练习：二叉树遍历';
+  const resource = service.url + '/api/plan-items/' + (await (await page.request.get(day, { headers })).json()).data.items
+    .find((item: DayPlanVO['items'][number]) => item.title === title).planItemId;
+  await page.getByRole('button', { name: title, exact: true }).click();
+  await page.getByRole('button', { name: '修改计划时段', exact: true }).click();
+  const form = page.getByRole('dialog', { name: '修改计划时段' });
+  await form.getByLabel('开始时刻').fill(date + 'T16:40');
+  await form.getByLabel('结束时刻').fill(date + 'T17:20');
+  const results: number[] = [];
+  await page.route(resource, async route => {
+    const saved = await route.fetch();
+    if (!saved.ok()) throw new Error(await saved.text());
+    const updated = (await saved.json()).data;
+    const removed = await page.request.delete(resource + '?basePlanVersion=' + updated.planVersion, {
+      headers: { ...headers, 'Idempotency-Key': 'another-window-removed-plan-item' },
+    });
+    if (!removed.ok()) throw new Error(await removed.text());
+    results.push(saved.status(), removed.status());
+    await route.abort('connectionreset');
+  }, { times: 1 });
+  const result = page.waitForResponse(resource + '/update/result');
+  await form.getByRole('button', { name: '保存', exact: true }).click();
+  const verified = await result;
+  const receipt = (await verified.json()).data;
+  await form.waitFor({ state: 'hidden' });
+  const settled = await page.evaluate(() => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve({
+      focus: document.activeElement === document.body ? 'BODY' : document.activeElement?.textContent?.trim(),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    })));
+  }));
+  const timeline = page.getByRole('complementary', { name: '业务日期时间轴' });
+  const current = (await (await page.request.get(day, { headers })).json()).data as DayPlanVO;
+  expect(JSON.stringify({ results, verified: [verified.status(), resource.endsWith('/' + receipt.planItemId)],
+    selected: await timeline.getByRole('button', { name: '定位到' + neighbor, exact: true }).getAttribute('aria-pressed'),
+    currentVersion: current.formalPlan?.versionNo, absent: !current.items.some(item => item.title === title), settled,
+  }, null, 2) + '\n').toMatchSnapshot('day-plan-edit-later-removed.json');
+});

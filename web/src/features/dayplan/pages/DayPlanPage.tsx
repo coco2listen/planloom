@@ -141,10 +141,19 @@ export function DayPlanPage({ date }: { date: string }) {
     document.getElementById(`plan-item-${id}`)?.scrollIntoView({ block: 'nearest' });
   }
 
+  function selectAdjacent(neighbors: string[]) {
+    if (!planItemsHeading.current) return undefined;
+    const adjacent = neighbors.find(id => canRestoreFocus(planItemButton(id)));
+    setSelection(adjacent ? { kind: 'PLAN_ITEM', id: adjacent } : undefined);
+    return adjacent;
+  }
+
   function planEdit(item?: DayPlanItemVO, freeSlot?: FreeSlotVO) {
     if (!formalPlan || planCommandsDisabled) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const neighbors = item ? neighboringItemIds(items, item) : [];
     let savedItemId: string | undefined;
+    let adjacentId: string | undefined;
     let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
     async function send(input: DayFields, key: string, verify: boolean) {
@@ -174,11 +183,15 @@ export function DayPlanPage({ date }: { date: string }) {
           dueRounds={schedulableRounds} />,
       submit: (input, key) => send(input, key, false),
       readResult: async (input, key) => (await send(input, key, true)) !== null,
-      restoreFocus: freeSlot ? () => {
-        const replacement = savedItemId ? document.getElementById(`day-track-item-${savedItemId}`) : null;
-        const target = [trigger, replacement, planItemsHeading.current].find(canRestoreFocus);
-        if (target && document.activeElement === document.body) target.focus();
+      afterSave: item ? () => {
+        if (!planItemButton(item.planItemId)) adjacentId = selectAdjacent(neighbors);
       } : undefined,
+      restoreFocus: () => {
+        const replacement = savedItemId ? document.getElementById(`day-track-item-${savedItemId}`) : null;
+        const adjacent = adjacentId ? planItemButton(adjacentId) : undefined;
+        const target = [trigger, freeSlot ? replacement : null, adjacent, planItemsHeading.current].find(canRestoreFocus);
+        if (target && document.activeElement === document.body) target.focus();
+      },
       resolveConflict: async (problem) => {
         await refresh();
         if (!problem.versionConflict) return false;
@@ -199,10 +212,7 @@ export function DayPlanPage({ date }: { date: string }) {
       submit: (_, key) => api.deletePlanItem(item.planItemId, item.planVersion, idempotencyHeaders(key)),
       readResult: async (_, key) => (await api.readDeletePlanItemResult(item.planItemId, item.planVersion, idempotencyHeaders(key))).data.data !== null,
       refreshAfterConflict: true,
-      afterSave: () => {
-        adjacentId = neighbors.find(id => canRestoreFocus(planItemButton(id)));
-        setSelection(adjacentId ? { kind: 'PLAN_ITEM', id: adjacentId } : undefined);
-      },
+      afterSave: () => { adjacentId = selectAdjacent(neighbors); },
       restoreFocus: () => {
         const adjacent = adjacentId ? planItemButton(adjacentId) : undefined;
         const target = [adjacent, trigger, planItemsHeading.current].find(canRestoreFocus);
