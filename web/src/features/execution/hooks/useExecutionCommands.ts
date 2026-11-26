@@ -13,7 +13,7 @@ export function useExecutionCommands(
   refresh: (throwOnError?: boolean) => Promise<unknown>,
   readTimer: () => Promise<DayPlanVO | undefined>,
 ) {
-  const { scope, recovery } = useDayCommandRecovery();
+  const { scope, recovery, checkingWorkspace } = useDayCommandRecovery();
   const [forms, setForms] = useState<DayForm[]>([]);
   const [pending, setPending] = useState(false);
   const [timerReadPending, setTimerReadPending] = useState(false);
@@ -32,7 +32,7 @@ export function useExecutionCommands(
   const resumeRecovery = () => { if (recovery && !recovery.busy) openForm(restoreDayCommand(recovery)); };
 
   async function run(action: DayForm) {
-    if (commandRunning.current || (action.readResult && recovery)) return;
+    if (commandRunning.current || (action.readResult && (recovery || checkingWorkspace))) return;
     commandRunning.current = true;
     setPending(true);
     const key = crypto.randomUUID();
@@ -115,5 +115,5 @@ export function useExecutionCommands(
     }
   }
 
-  return { forms, pending, recovery, resumeRecovery, openForm, closeForm, run, correctTimer, correctReminder, timerReadPending, timerReadError };
+  return { forms, pending, recovery, checkingWorkspace, resumeRecovery, openForm, closeForm, run, correctTimer, correctReminder, timerReadPending, timerReadError };
 }

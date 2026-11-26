@@ -85,7 +85,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
       <div className="day-main">
         {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} locate={locate}
-          disabled={commandsDisabled || commands.timerReadPending || !!commands.recovery}
+          disabled={commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery}
           correct={segment => void commands.correctReminder(segment.segmentId)}
           stop={segment => void commands.run(stopTimerAction(segment))} />}
         {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}

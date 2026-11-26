@@ -40,7 +40,7 @@ export function DayDraftPage({ date }: { date: string }) {
   const [showHistory, setShowHistory] = useState(false);
   const history = api.useListDraftRevisions(date, showHistory || draftRead.data === null);
   const router = useRouter();
-  const { recovery } = useDayCommandRecovery();
+  const { recovery, checkingWorkspace } = useDayCommandRecovery();
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -115,7 +115,7 @@ export function DayDraftPage({ date }: { date: string }) {
   }
 
   function decide(publish: boolean) {
-    if (!draft || recovery) return;
+    if (!draft || recovery || checkingWorkspace) return;
     const { draftId, draftVersion: baseDraftVersion } = draft;
     const publishPayload = publishDraftSchema.parse({ baseDraftVersion });
     const rejectPayload = (data: DayFields) => rejectDraftSchema.parse({ baseDraftVersion, reason: data.reason?.trim() || null });
@@ -190,10 +190,10 @@ export function DayDraftPage({ date }: { date: string }) {
       controls={<>
         <Link to="/day/$date" params={{ date }} className="button-secondary draft-return">返回日计划</Link>
         {draft && <>
-          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError || disconnected || !!recovery}
+          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError || disconnected || !!recovery || checkingWorkspace}
             onClick={() => decide(false)}>拒绝草稿</button>
           <button type="button" className="button-primary" title={publishHint}
-            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected || !!recovery} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
+            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected || !!recovery || checkingWorkspace} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
         </>}
       </>} />
     {recovery && !form && <DayRecoveryNotice recovery={recovery}

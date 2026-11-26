@@ -1,3 +1,4 @@
+import { useLocation } from '@tanstack/react-router';
 import { CircleX, X } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -14,7 +15,7 @@ import type { Problem } from '../../../types/api';
 import { taskStatuses } from '../../task/types/task';
 import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
 import {
-  checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest, useDayCommandRecovery,
+  checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest,
   type DayCommandRecovery, type DayRequest,
 } from '../hooks/useDayCommandRecovery';
 
@@ -82,7 +83,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const disconnected = useServiceUnavailable();
-  const { scope } = useDayCommandRecovery();
+  const scope = useLocation({ select: location => location.pathname });
   const form = useForm<DayFields>({ defaultValues: action.initialRequest?.data });
   const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);

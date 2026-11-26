@@ -1,3 +1,5 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, type Page, type Request } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
@@ -655,4 +657,66 @@ test('离开草稿后收到明确发布成功时不改动活动路由', async ({
     retainedRoute, nextUserRoute: new URL(page.url()).pathname,
     writes, status: result.status(), publishedDate: published.businessDate, versions: versions.items.length,
   }, null, 2) + '\n').toMatchSnapshot('day-publish-keeps-active-route.json')
+})
+
+test('新规划空间同日期可以独立发布，回到原空间才接续原请求', async ({ page, service }) => {
+  const originalSession = await goalTestSession(page, service)
+  const originalDraft = await seedDraft(originalSession)
+  const originalSpace = await service.readWorkspace()
+  const originalEndpoint = '/api/drafts/' + originalDraft.draftId + '/publish'
+  const originalEvidence = await observeFault(page, service.url + originalEndpoint, 'before-commit')
+  const recovery = page.getByRole('button', { name: '核实上次操作', exact: true })
+  const publish = page.getByRole('button', { name: '发布草稿', exact: true })
+  const confirm = page.getByRole('button', { name: '确认发布', exact: true })
+
+  await page.goto(service.url + draftPage)
+  await publish.click()
+  await confirm.click()
+  await page.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor()
+  await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
+  await recovery.waitFor()
+
+  await originalSession.data('POST', '/settings/planning-space/relocation', {
+    mode: 'NEW', directory: join(service.userHome, 'independent-workspace'), deleteOldDirectory: false,
+  })
+  await service.restartInitialized()
+  await page.waitForURL(service.url + '/welcome', { timeout: 25_000 })
+  const setupTab = await page.context().newPage()
+  const secondSession = await goalTestSession(setupTab, service)
+  const secondDraft = await seedDraft(secondSession)
+  await page.waitForURL(service.url + '/goals')
+  await page.getByRole('link', { name: '日计划', exact: true }).click()
+  await page.getByRole('button', { name: '后一天', exact: true }).click()
+  await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
+  await publish.and(page.locator(':enabled')).waitFor({ timeout: 5_000 })
+  const secondSpace = await service.readWorkspace()
+  const separate = {
+    differentWorkspace: secondSpace.database.path !== originalSpace.database.path,
+    differentDraft: secondDraft.draftId !== originalDraft.draftId,
+    oldNotice: await recovery.isVisible(),
+    canPublish: await publish.isEnabled(),
+  }
+  await publish.click({ timeout: 5_000 })
+  await confirm.click()
+  await page.waitForURL(service.url + dayPage)
+  const independent = (await secondSession.data('GET', target)).formalPlan?.versionNo
+  await setupTab.close()
+
+  // 仅在隔离夹具中重新打开保留的原 SQLite。
+  await service.stopProcess()
+  const configPath = join(service.home, 'config.json')
+  const config = JSON.parse(await readFile(configPath, 'utf8'))
+  await writeFile(configPath, JSON.stringify({ ...config, workspace: originalSpace.directory }))
+  await service.restartInitialized()
+  await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
+  await recovery.click()
+  await page.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor()
+  await page.getByRole('button', { name: '按原请求重试', exact: true }).click()
+  await page.waitForURL(service.url + dayPage)
+  const original = await originalSession.data('GET', target)
+  expect(JSON.stringify({
+    separate, independent,
+    original: { sameWorkspace: (await service.readWorkspace()).database.path === originalSpace.database.path,
+      version: original.formalPlan?.versionNo, focus: await focus(page), ...originalEvidence() },
+  }, null, 2) + '\n').toMatchSnapshot('day-commands-space-switch.json')
 })

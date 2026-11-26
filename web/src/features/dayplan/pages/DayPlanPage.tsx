@@ -68,7 +68,7 @@ export function DayPlanPage({ date }: { date: string }) {
     ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
   const [showVersions, setShowVersions] = useState(false);
   const [adjustSchedule, setAdjustSchedule] = useState(false);
-  const { forms, pending: commandPending, recovery, resumeRecovery, openForm, closeForm, run, correctTimer,
+  const { forms, pending: commandPending, recovery, checkingWorkspace, resumeRecovery, openForm, closeForm, run, correctTimer,
     correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
       refresh, async () => (await plan.refetch({ throwOnError: true })).data,
     );
@@ -104,7 +104,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const enabledTags = (tags.data ?? []).filter((tag) => !tag.disabledAt);
   const planTags = enabledTags.filter(tag => tag.category === 'TASK' || tag.includeInPlan);
   const commandsDisabled = disconnected || commandPending || plan.isError;
-  const timerCommandsDisabled = commandsDisabled || !!recovery;
+  const timerCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
     ? items.find((item) => item.planItemId === selection.id) ?? items[0]
     : selection ? undefined : items[0];
