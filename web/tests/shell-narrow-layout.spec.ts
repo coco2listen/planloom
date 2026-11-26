@@ -155,7 +155,7 @@ test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确�
   await day.waitFor()
   const home = location()
   await page.goBack()
-  await data.waitFor()
+  await data.and(page.locator('[aria-current="location"]')).waitFor()
   const back = { location: location(), section: await data.getAttribute('aria-current') }
   await page.goForward()
   await day.waitFor()

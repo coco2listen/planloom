@@ -85,7 +85,7 @@
 }
 .topbar-actions a[data-status="active"] { box-shadow: inset 0 0 0 1px var(--color-primary); color: var(--color-accent-foreground); background: var(--color-accent); }
 .connection { color: var(--color-ui-secondary); }
-.connection[data-status="degraded"] { color: var(--color-ui-warning-strong); }
+.connection[data-status="degraded"], .connection[data-status="verifying"] { color: var(--color-ui-warning-strong); }
 .connection[data-status="unavailable"] { color: var(--color-ui-danger-strong); background: var(--color-ui-danger-soft); }
 @media (max-width: 800px) {
   .topbar { padding-inline: var(--spacing-ui-3); gap: var(--spacing-ui-1); }

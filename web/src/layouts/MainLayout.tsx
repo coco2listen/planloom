@@ -1,14 +1,14 @@
 import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
-import { useGetHealth } from '../features/settings/api/health';
+import { useGetHealth, WorkspaceAdmissionContext } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
 import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
-import { healthQueryKey, serviceUnavailable } from '../lib/http';
+import { healthQueryKey, localServiceResource, serviceUnavailable, setWorkspaceAdmission } from '../lib/http';
 import { Brand } from '../components/common/Brand';
-import { useWelcomeProgress } from '../features/setup/api/setup';
+import { useGetPlanningSpace, useWelcomeProgress } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../components/common/DesignFeedback';
 import { validateSettingsSearch } from '../routes/settings';
@@ -19,7 +19,10 @@ const connectionStates = {
   connected: { label: '已连接', Icon: CloudCheck },
   degraded: { label: '服务异常', Icon: CloudAlert },
   unavailable: { label: '服务不可用', Icon: CloudOff },
+  verifying: { label: '正在核实规划空间', Icon: CloudAlert },
 };
+
+const workspaceScopedDrafts = new Set(['goal-archive', 'route-deletion-write']);
 
 export function MainLayout() {
   const { pathname, search } = useLocation();
@@ -31,8 +34,8 @@ export function MainLayout() {
   const unavailable = serviceUnavailable(health.error);
   const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
   const interrupted = useRef(false);
-  const previousPid = useRef<number | undefined>(undefined);
   const service = health.data?.data.data;
+  const pid = service?.pid;
   const deletion = useDesignToast();
   const clearDeletion = useEffectEvent(deletion.dismissToast);
   useEffect(() => { clearDeletion(); }, [service?.pid]);
@@ -41,18 +44,81 @@ export function MainLayout() {
     if (current?.pid === service?.pid) deletion.showToast({ kind: 'success', message });
   }
   const ready = service?.status === 'UP' && !health.isError;
-  const welcome = useWelcomeProgress(ready, service?.pid);
+  const welcome = useWelcomeProgress(ready, pid);
+  const planning = useGetPlanningSpace({ pid, enabled: ready });
+  const planningSpace = planning.data?.data.data;
+  const refreshPlanningIfNeeded = useEffectEvent(() => {
+    if (planningSpace?.status !== 'AVAILABLE') void planning.refetch({ cancelRefetch: false });
+  });
+  useEffect(() => {
+    if (ready) refreshPlanningIfNeeded();
+  }, [ready, pid]);
+  const availablePath = ready && !planning.isError && planningSpace?.status === 'AVAILABLE'
+    ? planningSpace.database.path : undefined;
+  const candidate = !welcome.isError && welcome.data ? availablePath : undefined;
   const inWelcome = pathname === '/welcome';
   const inSchedule = pathname === '/schedule';
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
   const admitted = Boolean(welcome.data?.completedAt);
-  const shell = useAppShell(ready && admitted && !inWelcome);
+  const [workspace, setWorkspace] = useState<{ pid: number; path: string; admitted: boolean; generation: number }>();
+  const [retainedPath, setRetainedPath] = useState<string>();
+  const previousPath = useRef<string | undefined>(undefined);
+  const switchingWorkspace = Boolean(candidate && workspace && candidate !== workspace.path);
+  const workspaceReady = Boolean(candidate && workspace?.pid === pid && workspace?.path === candidate);
+  const preserveOutlet = Boolean(workspace && retainedPath === pathname);
+  const verifying = ready && !workspaceReady && Boolean(workspace);
+  const readOnly = !workspaceReady && Boolean(workspace);
+  const generation = workspace?.generation ?? 0;
+  const admission = useMemo(() => ({ generation, readOnly }), [generation, readOnly]);
+
+  useLayoutEffect(() => {
+    if (candidate && pid !== undefined) {
+      if (switchingWorkspace) {
+        // 此时旧业务页面已卸载，仅丢弃与原规划空间绑定的查询。
+        queryClient.removeQueries({ predicate: query => {
+          const [resource] = query.queryKey;
+          return typeof resource === 'string' && !localServiceResource(resource) && !workspaceScopedDrafts.has(resource);
+        } });
+      }
+      if (workspace?.pid !== pid || workspace.path !== candidate || workspace.admitted !== admitted) {
+        setWorkspace({ pid, path: candidate, admitted, generation: generation + Number(switchingWorkspace) });
+      }
+    }
+  }, [admitted, candidate, generation, pid, switchingWorkspace, workspace]);
+
+  useLayoutEffect(() => {
+    setWorkspaceAdmission(workspace?.pid, readOnly);
+  }, [readOnly, workspace?.pid]);
+
+  const confirmPath = useEffectEvent(() => health.refetch({ cancelRefetch: false }));
+  useEffect(() => {
+    const previous = previousPath.current;
+    previousPath.current = pathname;
+    if (!workspaceReady) {
+      if (previous !== undefined && previous !== pathname) setRetainedPath(undefined);
+      return;
+    }
+    if (retainedPath === pathname) return;
+    if (retainedPath === undefined && previous === pathname) {
+      setRetainedPath(pathname);
+      return;
+    }
+    // 历史返回可能发生在下一次轮询前，先确认新入口拿到的健康状态仍有效。
+    let current = true;
+    void confirmPath().then(result => {
+      const status = result.data?.data.data;
+      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setRetainedPath(pathname);
+    });
+    return () => { current = false; };
+  }, [pathname, pid, retainedPath, workspaceReady]);
+
+  const shell = useAppShell(workspaceReady && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
   const ruleCount = shell.data?.pendingRuleChangeCount ?? 0;
   const businessDate = shell.data?.currentBusinessDate;
   const watchingAggregates = ['/goals', '/tasks', '/rules'].some(matchesSection);
-  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && ready && admitted), refetchInterval: 5000 });
+  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && workspaceReady && admitted), refetchInterval: 5000 });
   const running = timer.data?.runningTimer;
   const timerVersion = timer.isSuccess ? (running ? running.segmentId + ':' + running.version : null) : undefined;
   const lastShell = useRef<{ businessDate: string; goalCount: number; taskCount: number; ruleCount: number } | undefined>(undefined);
@@ -81,22 +147,20 @@ export function MainLayout() {
 
 
   useEffect(() => {
-    const changedProcess = previousPid.current !== undefined && previousPid.current !== service?.pid;
-    if (service) previousPid.current = service.pid;
-    if (unavailable || abnormal) {
+    if (readOnly || unavailable || abnormal) {
       interrupted.current = true;
-    } else if (ready && (interrupted.current || changedProcess)) {
+    } else if (workspaceReady && interrupted.current) {
       interrupted.current = false;
       void queryClient.refetchQueries({ type: 'active', predicate: query => query.queryKey[0] !== healthQueryKey[0] },
         { cancelRefetch: false });
     }
-  }, [unavailable, abnormal, ready, service]);
+  }, [abnormal, readOnly, unavailable, workspaceReady]);
 
   // 重定向只随目标和当前路径触发一次；跳转期间的重新渲染不能再次发起导航，否则会互相取消形成死循环。
   const redirectTo = !service || (ready && !welcome.data) ? undefined
-    : ready && !admitted && !inWelcome && !inSettings && !inSchedule ? '/welcome'
+    : ready && !admitted && !inWelcome && !inSettings && !inSchedule && (!workspace || workspaceReady) ? '/welcome'
     : inWelcome ? (ready ? undefined : '/settings')
-    : service.status === 'DEGRADED' && !inSettings && !inSchedule ? '/settings'
+    : service.status === 'DEGRADED' && !inSettings && !inSchedule && !preserveOutlet ? '/settings'
     : undefined;
   useEffect(() => {
     if (redirectTo === '/welcome') void router.navigate({ to: '/welcome', search: {}, replace: true });
@@ -106,21 +170,25 @@ export function MainLayout() {
   if (!service && (!inSchedule || health.isPending)) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
-  if (ready && !welcome.data && !inSchedule && !inSettings) return <main className="page-frame">
-    {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} /> : '正在读取规划空间…'}
+  if (ready && !inSchedule && !inSettings && !preserveOutlet && (!welcome.data || (admitted && !workspaceReady))) return <main className="page-frame">
+    {welcome.isError ? <Feedback error={welcome.error} retry={() => void welcome.refetch()} />
+      : planning.isError ? <Feedback error={planning.error} retry={() => void planning.refetch()} />
+      : '正在读取规划空间…'}
   </main>;
+  if (switchingWorkspace && !inSettings) return <main className="page-frame">正在读取规划空间…</main>;
   if (redirectTo) return <main className="page-frame">正在读取规划空间…</main>;
   if (inWelcome) return <Outlet />;
-  const connectionState = unavailable || (inSchedule && abnormal) ? 'unavailable' : abnormal ? 'degraded' : 'connected';
+  const connectionState = unavailable || (inSchedule && abnormal) ? 'unavailable'
+    : abnormal ? 'degraded' : verifying ? 'verifying' : 'connected';
   const { label, Icon } = connectionStates[connectionState];
   function refresh() {
-    void queryClient.refetchQueries({ type: 'active' });
-    void router.invalidate();
+    void queryClient.refetchQueries({ type: 'active', predicate: query => !verifying || localServiceResource(query.queryKey[0]) });
+    if (!verifying) void router.invalidate();
   }
 
   return (
-    <>
-      {admitted && <header className="topbar" data-schedule={inSchedule || undefined}>
+    <WorkspaceAdmissionContext.Provider value={admission}>
+      {(admitted || workspace?.admitted) && <header className="topbar" data-schedule={inSchedule || undefined}>
         <Link className="brand-link" to="/day" activeOptions={{ exact: true }} aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
           <Link to="/day" aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" />日计划</Link>
@@ -134,13 +202,13 @@ export function MainLayout() {
           <button className="connection" data-status={connectionState} onClick={refresh} aria-label={label + '，刷新状态'}>
             <Icon size={16} aria-hidden="true" />{label}
           </button>
-          <Link to="/settings" search={{}}><Settings2 size={16} aria-hidden="true" />设置</Link>
+          <Link to="/settings" search={abnormal ? { category: 'data' } : {}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
       </header>}
       <DeletionNoticeContext.Provider value={announceDeletion}>
-        <Outlet />
+        <Outlet key={inSettings ? undefined : generation} />
       </DeletionNoticeContext.Provider>
       <DesignToast toast={deletion.toast} dismiss={deletion.dismissToast} />
-    </>
+    </WorkspaceAdmissionContext.Provider>
   );
 }

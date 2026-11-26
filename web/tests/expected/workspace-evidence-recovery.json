@@ -1,0 +1,82 @@
+{
+  "first": {
+    "notes": "保留阶段证明草稿",
+    "link": "https://example.test/proof",
+    "focus": {
+      "active": true,
+      "selection": [
+        6,
+        8
+      ]
+    }
+  },
+  "offline": {
+    "draft": {
+      "notes": "保留阶段证明草稿",
+      "link": "https://example.test/proof",
+      "focus": {
+        "active": true,
+        "selection": [
+          6,
+          8
+        ]
+      }
+    },
+    "blocked": true
+  },
+  "firstReturn": {
+    "sameProcess": true,
+    "draft": {
+      "notes": "保留阶段证明草稿",
+      "link": "https://example.test/proof",
+      "focus": {
+        "active": true,
+        "selection": [
+          6,
+          8
+        ]
+      }
+    }
+  },
+  "degraded": {
+    "inPlace": true,
+    "samePath": true,
+    "draft": {
+      "notes": "保留阶段证明草稿",
+      "link": "https://example.test/proof",
+      "focus": {
+        "active": true,
+        "selection": [
+          6,
+          8
+        ]
+      }
+    },
+    "blocked": true
+  },
+  "duringAdmission": {
+    "samePath": true,
+    "readingScreen": false,
+    "originalMounted": true,
+    "blocked": true
+  },
+  "changedProcess": true,
+  "sameWorkspace": true,
+  "afterRestart": {
+    "openAfterRestart": true,
+    "draft": {
+      "notes": "保留阶段证明草稿",
+      "link": "https://example.test/proof",
+      "focus": {
+        "active": true,
+        "selection": [
+          6,
+          8
+        ]
+      }
+    },
+    "canSave": true,
+    "overflow": 0
+  },
+  "writes": []
+}

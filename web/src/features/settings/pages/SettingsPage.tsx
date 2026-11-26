@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Check, ChevronRight, House, TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
@@ -8,7 +8,7 @@ import { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { useGetPlanningSpace, useWelcomeProgress } from '../../setup/api/setup';
 import { useCompleteWelcome } from '../../setup/hooks/useCompleteWelcome';
 import { useWelcomeSettings } from '../../setup/hooks/useWelcomeSettings';
-import { useGetHealth } from '../api/health';
+import { useGetHealth, WorkspaceAdmissionContext } from '../api/health';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
 import { RuntimePanel } from '../components/RuntimePanel';
@@ -42,6 +42,7 @@ export function SettingsPage() {
   const planningSpace = useGetPlanningSpace();
   const degraded = health.data?.data.data.status === 'DEGRADED';
   const connected = health.isSuccess;
+  const workspace = useContext(WorkspaceAdmissionContext);
   const pid = health.data?.data.data.pid;
   const progress = useWelcomeProgress(connected && !degraded, pid);
   const onboarding = !progress.data?.completedAt;
@@ -162,7 +163,7 @@ export function SettingsPage() {
         <div className="settings-sections" ref={content}>
           {sections.map(({ category: key, title }) => <section key={key} id={sectionId(key)} tabIndex={-1}
             aria-label={title} className="stack">
-            {key === 'business-day' && <BusinessDayPanel canChange={connected && !degraded && !restart.busy} degraded={degraded} />}
+            {key === 'business-day' && <BusinessDayPanel key={workspace.generation} canChange={connected && !degraded && !restart.busy && !workspace.readOnly} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}
             {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} onboarding={onboarding} />}
             {key === 'data' && <PlanningSpacePanel read={planningSpace} connected={connected} degraded={degraded} onboarding={onboarding} restart={restart} />}

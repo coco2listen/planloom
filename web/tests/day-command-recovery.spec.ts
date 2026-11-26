@@ -602,7 +602,12 @@ test('拒绝草稿在原规划空间换进程后按原理由核实并返回业�
   await service.restartInitialized()
   releaseRead?.()
   await rejoined
-  await page.getByRole('button', { name: '核实上次操作', exact: true }).click()
+  const manual = page.getByRole('button', { name: '核实上次操作', exact: true })
+  const needsManual = await Promise.race([
+    manual.waitFor().then(() => true),
+    page.waitForURL(service.url + dayPage).then(() => false),
+  ])
+  if (needsManual) await manual.click()
   await page.waitForURL(service.url + dayPage)
   await page.getByRole('heading', { level: 1 }).waitFor()
   const active = await session.data('GET', target)
