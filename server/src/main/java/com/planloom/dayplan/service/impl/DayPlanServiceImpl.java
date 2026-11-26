@@ -680,16 +680,16 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     @Override
+    public Replay<FormalPlanSummaryVO> readPublishResult(long id, String key, PublishDraftDTO request) {
+        return audit.replay(key, "publishDraft", false, request, id,
+            record -> summary(mapper.selectById(record.resourceId())));
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<FormalPlanSummaryVO> publish(long id, String key, PublishDraftDTO request) {
         String operation = "publishDraft";
-        Replay<FormalPlanSummaryVO> replay = audit.replay(
-            key,
-            operation,
-            false,
-            request,
-            id,
-            record -> summary(mapper.selectById(record.resourceId())));
+        Replay<FormalPlanSummaryVO> replay = readPublishResult(id, key, request);
         if (replay != null) {
             return replay;
         }
@@ -737,16 +737,16 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     @Override
+    public Replay<DraftRecordVO> readRejectResult(long id, String key, RejectDraftDTO request) {
+        return audit.replay(key, "rejectDraft", false, request, id,
+            record -> draftRecord(requiredDraft(record.resourceId())));
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<DraftRecordVO> reject(long id, String key, RejectDraftDTO request) {
         String operation = "rejectDraft";
-        Replay<DraftRecordVO> replay = audit.replay(
-            key,
-            operation,
-            false,
-            request,
-            id,
-            record -> draftRecord(requiredDraft(record.resourceId())));
+        Replay<DraftRecordVO> replay = readRejectResult(id, key, request);
         if (replay != null) {
             return replay;
         }
