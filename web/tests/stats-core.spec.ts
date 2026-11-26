@@ -195,3 +195,38 @@ test('统计连续用所选周期导航，两段读取时保留上次口径、�
     releaseFirst();
   }
 });
+
+test('统计或时区读取失败时可在原位置重读，并返回所选周期控件', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z');
+  await prepareWorkspace(page, service.url);
+  await page.goto(service.url + '/stats');
+  const date = page.getByRole('button', { name: '打开日期选择器' });
+  await date.getByText('2026年11月').waitFor();
+  for (const [path, detail] of [['stats?period=WEEK', '暂时无法读取统计。'], ['days/2026-11-19', '暂时无法读取业务日。']] as const) {
+    await page.route('**/api/' + path, route => route.fulfill({ status: 503, contentType: 'application/problem+json',
+      body: JSON.stringify({ type: 'about:blank', title: '暂不可用', detail, status: 503, code: 'SERVICE_UNAVAILABLE' }),
+    }), { times: 1 });
+  }
+  const sample = () => page.evaluate(() => {
+    const focus = document.activeElement;
+    return {
+      date: document.querySelector('.stats-date-controls button[aria-label="打开日期选择器"]')?.textContent?.trim(),
+      buckets: document.querySelector('.stats-main-plot')?.getAttribute('data-bucket-count'),
+      focus: focus?.getAttribute('aria-label') ?? (focus === document.body ? 'BODY' : focus?.textContent),
+      error: document.querySelector('.stats-page [role=alert]')?.textContent ?? null,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  const retry = page.getByRole('button', { name: '重新读取', exact: true });
+  const repeat = async (period: string, label: string) => {
+    await page.getByRole('button', { name: period, exact: true }).press('Enter');
+    await retry.waitFor();
+    const failed = await sample();
+    await retry.press('Enter');
+    await date.getByText(label, { exact: true }).waitFor();
+    return { failed, recovered: await sample() };
+  };
+  const stats = await repeat('周', '11月16日–11月22日');
+  const zone = await repeat('日', '11月19日 周四');
+  expect(JSON.stringify({ stats, zone }, null, 2) + '\n').toMatchSnapshot('stats-read-retry.json');
+});

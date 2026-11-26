@@ -30,7 +30,6 @@ export function useStats(search: StatsSearch) {
   return useQuery<StatsVO>({
     queryKey: [...statsQueryKey, search],
     queryFn: ({ signal }) => request<StatsVO>(statsQueryKey[0] + query, { signal }).then(response => response.data.data),
-    placeholderData: previous => previous,
     refetchInterval: 5000,
   });
 }

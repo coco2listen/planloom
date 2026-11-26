@@ -178,3 +178,52 @@ test('统计趋势、构成、共享及日分桶在筛选和周期切换中保�
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('stats-analysis-formal.json');
   }
 });
+
+test.describe('窄屏统计的键盘与触点', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述', async ({ page, service }, info) => {
+    await setupStats(page, service);
+    seedStatsAnalysisBoard((await service.readWorkspace()).database.path);
+    await page.goto(service.url + '/stats');
+    const plot = page.locator('.stats-main-plot');
+    const graph = plot.getByRole('application');
+    await graph.waitFor();
+    const scope = page.getByRole('button', { name: '统计范围' });
+    const tooltip = plot.locator('.stats-tooltip');
+    const observation = async () => ({
+      values: await tooltip.locator('strong, span').allTextContents(),
+      title: await graph.getAttribute('aria-label'),
+      tooltipRole: await tooltip.getAttribute('role'),
+      focusOnGraph: await graph.and(page.locator(':focus')).count(),
+    });
+    await scope.focus();
+    await page.keyboard.press('Tab');
+    await tooltip.waitFor();
+    const keyboard = await observation();
+    await scope.focus();
+    await tooltip.waitFor({ state: 'hidden' });
+    await plot.locator('.recharts-bar-rectangle path').nth(1).tap();
+    await tooltip.waitFor();
+    const touch = await observation();
+    await page.screenshot({ path: info.outputPath('stats-390-touch.png'), animations: 'disabled' });
+
+    const sample = () => plot.evaluate(node => {
+      const surface = node.querySelector('svg[role=application]')!;
+      return { fitsContainer: Math.abs(surface.getBoundingClientRect().width - node.getBoundingClientRect().width) < 1,
+        width: Math.round(surface.getBoundingClientRect().width),
+        runningAnimations: node.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length,
+        bucketCount: node.getAttribute('data-bucket-count'),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    const wide = await sample();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.waitForFunction(previous => document.querySelector('svg[role=application]')!.getBoundingClientRect().width < previous, wide.width);
+    const narrow = await sample();
+    const unassigned = page.getByRole('region', { name: '分类投入' }).getByText('未归属', { exact: true });
+    expect(JSON.stringify({ keyboard, touch, wide, narrow,
+      hasUnassigned: await unassigned.count(), running: await page.getByText(/有尚未计入的执行时段/).count(),
+    }, null, 2) + '\n').toMatchSnapshot('stats-narrow-chart-input.json');
+  });
+});

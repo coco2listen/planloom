@@ -4,7 +4,7 @@ import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCh
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Feedback } from '../../../components/common/Feedback';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { displayTime } from '../../dayplan/components/DayFrame';
 import { useListGoals } from '../../goal/api/goals';
@@ -43,7 +43,7 @@ export function StatsPage() {
   const search = useSearch({ from: '/stats' });
   const navigate = useNavigate({ from: '/stats' });
   const stats = useStats(search);
-  const result = stats.isPlaceholderData ? undefined : stats.data;
+  const result = stats.data;
   const coordinateDate = result?.period === 'DAY' ? result.range.startDate : result?.runningSegment?.businessDate;
   const businessDay = useGetDayPlan(coordinateDate ?? '', { enabled: !!coordinateDate });
   const queriedZone = businessDay.data?.day.zoneId;
@@ -64,6 +64,20 @@ export function StatsPage() {
   const period = search.period ?? 'MONTH';
   const anchor = search.anchor ?? data?.currentBusinessDate;
   const following = anchor && nextAnchor(period, anchor, 1);
+  const selectedPeriod = useRef<HTMLButtonElement>(null);
+  const retryTrigger = useRef<Element | null>(null);
+
+  useLayoutEffect(() => {
+    const trigger = retryTrigger.current;
+    if (!trigger || trigger.isConnected) return;
+    retryTrigger.current = null;
+    if (document.activeElement === document.body) selectedPeriod.current?.focus({ preventScroll: true });
+  }, [stats.error, zoneError]);
+
+  function retry(read: () => Promise<unknown>) {
+    retryTrigger.current = document.activeElement;
+    void read();
+  }
 
   function move(interval: number) {
     if (!data || unavailable) return;
@@ -81,7 +95,7 @@ export function StatsPage() {
     <h1 className="page-title">统计</h1>
     <section className="panel stats-filters" aria-label="统计筛选">
       <div className="stats-segmented" aria-label="周期">{periods.map(([option, label]) => <button key={option}
-        type="button" disabled={unavailable} aria-pressed={period === option}
+        ref={period === option ? selectedPeriod : null} type="button" disabled={unavailable} aria-pressed={period === option}
         onClick={() => change({ period: option })}>{label}</button>)}</div>
       {data && anchor && <>
         <div className="stats-date-controls">
@@ -110,10 +124,10 @@ export function StatsPage() {
       </>}
     </section>
     <ConnectionReadStatus time={displayed?.time ?? 0} />
-    {stats.error && <Feedback error={stats.error} retry={() => void stats.refetch()}>
+    {stats.error && <Feedback error={stats.error} retry={() => retry(() => stats.refetch({ cancelRefetch: false }))}>
       {data && '统计可能已过期，正在显示上次读取的数据。'}
     </Feedback>}
-    {zoneError && <Feedback error={zoneError} retry={() => void businessDay.refetch()}>
+    {zoneError && <Feedback error={zoneError} retry={() => retry(() => businessDay.refetch({ cancelRefetch: false }))}>
       无法读取该业务日的时区。{data && '正在显示上次读取的统计。'}
     </Feedback>}
     {data ? <>
