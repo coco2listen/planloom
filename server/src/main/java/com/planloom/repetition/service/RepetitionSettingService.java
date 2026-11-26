@@ -34,4 +34,14 @@ public interface RepetitionSettingService {
      * @throws com.planloom.common.exception.BusinessException 版本或幂等键冲突，或缺少有效修改
      */
     public RepetitionSettingsVO updateSettings(String key, UpdateRepetitionSettingsDTO request);
+
+    /**
+     * 核对原复习默认间隔请求，读回相同规划空间下的设置。
+     *
+     * @param key 原请求幂等键
+     * @param request 原请求的轮次及编辑版本
+     * @return 请求已提交时返回当前默认间隔，未提交时返回 null
+     * @throws com.planloom.common.exception.BusinessException 原幂等键已用于其他请求
+     */
+    public RepetitionSettingsVO readSettingsResult(String key, UpdateRepetitionSettingsDTO request);
 }

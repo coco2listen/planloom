@@ -6,6 +6,14 @@
     "disabledUntilRead": true,
     "saved": 1
   },
+  "receipts": [
+    {
+      "status": 200,
+      "sameKey": true,
+      "samePayload": true,
+      "round1": 2
+    }
+  ],
   "writes": [
     [
       "/api/schedule/settings",
@@ -20,14 +28,7 @@
         "baseVersion": 0,
         "round1Days": 2
       }
-    ],
-    [
-      "/api/repetition/settings",
-      {
-        "baseVersion": 0,
-        "round1Days": 2
-      }
     ]
   ],
-  "sameKey": true
+  "retrySameKey": null
 }

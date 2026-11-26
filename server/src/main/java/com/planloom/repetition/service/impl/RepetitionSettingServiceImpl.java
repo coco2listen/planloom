@@ -70,12 +70,18 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
     }
 
     @Override
-    @Transactional(rollbackFor = RuntimeException.class)
-    public RepetitionSettingsVO updateSettings(String key, UpdateRepetitionSettingsDTO request) {
+    public RepetitionSettingsVO readSettingsResult(String key, UpdateRepetitionSettingsDTO request) {
         Replay<RepetitionSettingsVO> replay = audit.replay(
             key, UPDATE, false, request, null, saved -> view(settings.selectById(saved.resourceId())));
+        return replay == null ? null : replay.body();
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public RepetitionSettingsVO updateSettings(String key, UpdateRepetitionSettingsDTO request) {
+        RepetitionSettingsVO replay = readSettingsResult(key, request);
         if (replay != null) {
-            return replay.body();
+            return replay;
         }
 
         RepetitionSetting row = settings.selectById(1L);

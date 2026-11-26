@@ -46,6 +46,13 @@ export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO,
   return request<BusinessDaySettingsOutcomeVO>(businessDaySettingsQueryKey[0], { method: 'PUT', json, headers });
 }
 
+export function readBusinessDaySettingsResult(payload: UpdateBusinessDaySettingsDTO, headers: HeadersInit) {
+  const json = updateBusinessDaySettingsSchema.parse(payload);
+  return request<BusinessDaySettingsOutcomeVO | null>(businessDaySettingsQueryKey[0] + '/result', {
+    method: 'POST', json, headers,
+  });
+}
+
 export function useGetBusinessDaySettings<TData = ApiResponse<BusinessDaySettingsVO>>(
   options?: Pick<UseQueryOptions<ApiResponse<BusinessDaySettingsVO>, Error, TData>, 'select' | 'staleTime' | 'refetchInterval' | 'refetchOnMount' | 'enabled'>,
 ) {

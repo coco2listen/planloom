@@ -117,3 +117,7 @@ export function enableActivityTag(id: string, payload: { baseVersion: number }, 
 export function updateScheduleSettings(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
   return request<ScheduleSettingsVO>('/api/schedule/settings', { method: 'PATCH', json: payload, headers });
 }
+
+export function readScheduleSettingsResult(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
+  return request<ScheduleSettingsVO | null>('/api/schedule/settings/result', { method: 'POST', json: payload, headers });
+}

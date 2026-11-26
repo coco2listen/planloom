@@ -9056,6 +9056,59 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/schedule/settings/result:
+    post:
+      tags:
+      - schedule
+      operationId: readScheduleSettingsResult
+      summary: 核实作息设置结果
+      description: Web only. Matches the original key and request body in the current planning space. Returns the current preferences if the request committed, or null. Does not write preferences.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScheduleSettingsDTO'
+      responses:
+        '200':
+          description: The current preferences for a committed request, or null when the original request has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ScheduleSettingsVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/rules:
     get:
       tags:
@@ -10096,6 +10149,59 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/repetition/settings/result:
+    post:
+      tags:
+      - repetition
+      operationId: readRepetitionSettingsResult
+      summary: 核实复习默认间隔结果
+      description: Web only. Matches the original key and request body in the current planning space. Returns the current intervals if the request committed, or null. Does not write intervals.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRepetitionSettingsDTO'
+      responses:
+        '200':
+          description: The current intervals for a committed request, or null when the original request has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RepetitionSettingsVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/stats:
     get:
       tags:
@@ -10347,6 +10453,59 @@ paths:
         - NO_CHANGE
         - SCHEDULE_EXCEPTION_INVALID
         - INVALID_INTERVAL
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/settings/business-day/result:
+    post:
+      tags:
+      - settings
+      operationId: readBusinessDaySettingsResult
+      summary: 核实业务日期设置结果
+      description: Web only. Reads the outcome of the original key and request body in the current planning space. Does not apply or retry the update. Returns null if the request has not committed.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBusinessDaySettingsDTO'
+      responses:
+        '200':
+          description: The saved outcome and effective date, or null when the original request has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/BusinessDaySettingsOutcomeVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         '500':
