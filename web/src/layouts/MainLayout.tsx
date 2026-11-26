@@ -61,7 +61,7 @@ export function MainLayout() {
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
   const admitted = Boolean(welcome.data?.completedAt);
   const [workspace, setWorkspace] = useState<{ pid: number; path: string; admitted: boolean; generation: number }>();
-  const [view, setView] = useState({ pathname, confirmed: false });
+  const [view, setView] = useState({ pathname, confirmed: false, previousHealthAt: health.dataUpdatedAt });
   const switchingWorkspace = Boolean(candidate && workspace && candidate !== workspace.path);
   const workspaceReady = Boolean(candidate && workspace?.pid === pid && workspace?.path === candidate);
   const preserveOutlet = Boolean(workspace && view.pathname === pathname && view.confirmed);
@@ -90,20 +90,25 @@ export function MainLayout() {
   }, [readOnly, workspace?.pid]);
 
   useLayoutEffect(() => {
-    if (view.pathname !== pathname) setView({ pathname, confirmed: false });
-  }, [pathname, view.pathname]);
+    if (view.pathname !== pathname) setView({ pathname, confirmed: false, previousHealthAt: health.dataUpdatedAt });
+  }, [health.dataUpdatedAt, pathname, view.pathname]);
 
-  const confirmPath = useEffectEvent(() => health.refetch());
+  const confirmPath = useEffectEvent(() => health.refetch({ cancelRefetch: false }));
   useEffect(() => {
     if (!workspaceReady || view.pathname !== pathname || view.confirmed) return;
+    // 首屏与重连已拿到新进程的健康回执，可以直接确认当前入口。
+    if (health.dataUpdatedAt > view.previousHealthAt) {
+      setView({ ...view, confirmed: true });
+      return;
+    }
     // 历史返回可能发生在下一次轮询前，先确认新入口拿到的健康状态仍有效。
     let current = true;
     void confirmPath().then(result => {
       const status = result.data?.data.data;
-      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setView({ pathname, confirmed: true });
+      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setView({ ...view, confirmed: true });
     });
     return () => { current = false; };
-  }, [pathname, pid, view, workspaceReady]);
+  }, [health.dataUpdatedAt, pathname, pid, view, workspaceReady]);
 
   const shell = useAppShell(workspaceReady && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
