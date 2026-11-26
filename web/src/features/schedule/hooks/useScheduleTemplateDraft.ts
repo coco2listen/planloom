@@ -1,17 +1,15 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { queryClient } from '../../../app/providers';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
-import type { ApiResponse } from '../../../types/api';
-import { saveScheduleTemplate, schedulePageQueryKey } from '../api/schedule';
+import { readScheduleTemplateResult, saveScheduleTemplate } from '../api/schedule';
+import { cellHasChanges, rebaseCellDraft, type CellDraft } from '../components/scheduleCellDraft';
 import { saveScheduleTemplateSchema } from '../api/validation';
 import {
   clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
   type GridCell, type TemplateGrid,
 } from '../components/templateGrid';
-import type {
-  SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateSlotDTO, ScheduleTemplateSlotVO, ScheduleTemplateVersionVO,
-} from '../types/schedule';
+import type { SaveScheduleTemplateDTO, SchedulePageVO } from '../types/schedule';
 
 type Draft = {
   baseVersion: string | undefined;
@@ -39,65 +37,68 @@ function sameBaseline(page: SchedulePageVO, draft: Draft) {
   return page.template?.version.versionId === draft.baseVersion && sameBoundary(page, draft);
 }
 
-type TemplateSlot = ScheduleTemplateSlotDTO | ScheduleTemplateSlotVO;
+type Submission = { payload: SaveScheduleTemplateDTO; key: string; versionId?: string };
+type SessionDraft = { draft?: Draft; cell?: CellDraft; phase?: SavePhase; submission?: Submission };
 
-function templateContent(template: { baseSlots: TemplateSlot[]; weekdayOverrides: { weekday: number; slots: TemplateSlot[] }[] }) {
-  // 读取原始起止时间，避免周矩阵拆格后把不同的模板判为相同。
-  function slotsContent(slots: TemplateSlot[]) {
-    return slots.toSorted((left, right) => left.startTime.localeCompare(right.startTime)).map(slot => [
-      slot.startTime, slot.endTime, 'activityTagId' in slot ? slot.activityTagId : slot.activityTag.activityTagId,
-      slot.fixedOccupied,
-    ]);
+function sessionDraft(storageKey: string): SessionDraft {
+  try {
+    return JSON.parse(sessionStorage.getItem(storageKey) ?? '{}') ?? {};
+  } catch {
+    return {};
   }
-  return JSON.stringify([
-    slotsContent(template.baseSlots),
-    template.weekdayOverrides.toSorted((left, right) => left.weekday - right.weekday)
-      .map(({ weekday, slots }) => [weekday, slotsContent(slots)]),
-  ]);
 }
 
-function canRetry(page: SchedulePageVO, draft: Draft, payload: SaveScheduleTemplateDTO | undefined) {
-  return sameBaseline(page, draft) || !!(sameBoundary(page, draft) && page.template && payload
-    && templateContent(page.template) === templateContent(payload));
-}
-
-function cachedTemplate(page: SchedulePageVO, version: ScheduleTemplateVersionVO, payload: SaveScheduleTemplateDTO): SchedulePageVO {
-  function view(slots: SaveScheduleTemplateDTO['baseSlots']) {
-    return slots.flatMap(({ activityTagId, ...slot }) => {
-      const activityTag = page.activityTags.find(tag => tag.activityTagId === activityTagId);
-      return activityTag ? [{ ...slot, activityTag, crossesMidnight: slot.endTime <= slot.startTime,
-        allocatable: activityTag.category === 'TASK' && !slot.fixedOccupied }] : [];
-    });
+function storeSessionDraft(storageKey: string, value?: SessionDraft) {
+  try {
+    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
+    else sessionStorage.removeItem(storageKey);
+  } catch {
+    // 浏览器禁止写入会话存储时，留在当前页面仍可继续编辑。
   }
-  return { ...page, configured: true, template: {
-    version, baseSlots: view(payload.baseSlots),
-    weekdayOverrides: payload.weekdayOverrides.map(({ weekday, slots }) => ({ weekday, slots: view(slots) })),
-  } };
 }
 
-export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readLatest: () => Promise<SchedulePageVO>,
+export function useScheduleTemplateDraft(space: string, pid: number | undefined, page: SchedulePageVO | undefined, readLatest: () => Promise<SchedulePageVO>,
   notify: (result: { kind: 'success' | 'error'; message: string; retry?: () => void }) => void) {
-  const [draft, setDraft] = useState<Draft>();
-  const [phase, setPhase] = useState<SavePhase>('draft');
+  const storageKey = `planloom.schedule.draft.v1:${space}`;
+  const [saved] = useState(() => sessionDraft(storageKey));
+  const [draft, setDraft] = useState(saved.draft);
+  const [cell, setCell] = useState(saved.cell);
+  const [submission, setSubmission] = useState(saved.submission);
+  const [phase, setPhase] = useState<SavePhase>(() => saved.phase === 'saving'
+    ? (saved.submission ? 'uncertain' : 'draft') : saved.phase ?? 'draft');
   const [reading, setReading] = useState(false);
-  const submitted = useRef<SaveScheduleTemplateDTO>(undefined);
   const locked = useRef(false);
-  const keys = useIdempotencyKey();
-  const current = draft ?? (page && initialDraft(page));
-  const changes = current ? templateChanges(current.original, current.grid) : 0;
-  const stale = !!(changes && draft && page && !sameBaseline(page, draft));
+  const clean = useMemo(() => page && initialDraft(page), [page]);
+  const changes = draft ? templateChanges(draft.original, draft.grid) : 0;
+  const current = draft && (changes || cell || phase !== 'draft') ? draft : clean;
+  const cellDirty = cellHasChanges(cell) || !!cell?.conflicts?.length;
+  const stale = !!((changes || cell) && draft && page && !sameBaseline(page, draft));
   const visiblePhase = phase === 'draft' && stale ? 'conflict' : phase;
 
+  useLayoutEffect(() => {
+    const value = changes || cell || phase !== 'draft' ? { draft, cell, phase, submission } : undefined;
+    storeSessionDraft(storageKey, value);
+  }, [storageKey, changes, draft, cell, phase, submission]);
+
   function reset() {
+    storeSessionDraft(storageKey);
     setDraft(undefined);
+    setCell(undefined);
     setPhase('draft');
-    submitted.current = undefined;
-    keys.clear();
+    setSubmission(undefined);
+  }
+
+  function editCell(next: CellDraft | undefined) {
+    setDraft(previous => {
+      if (previous && (templateChanges(previous.original, previous.grid) || (next && cell))) return previous;
+      return next ? current : undefined;
+    });
+    setCell(next);
   }
 
   function change(grid: TemplateGrid, removed = current?.removed ?? {}) {
     if (!current || phase !== 'draft' || locked.current) return;
-    setDraft(templateChanges(current.original, grid) ? { ...current, grid, removed } : undefined);
+    setDraft(cell || templateChanges(current.original, grid) ? { ...current, grid, removed } : undefined);
   }
 
   function addOverride(column: number) {
@@ -125,9 +126,9 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
   }
 
   async function save(retry = false) {
-    if (!current || locked.current || (retry ? phase !== 'retry' : visiblePhase !== 'draft')) return;
+    if (pid === undefined || !current || cellDirty || locked.current || (retry ? phase !== 'retry' : visiblePhase !== 'draft')) return;
     const snapshot = current;
-    const payload = retry ? submitted.current : templatePayload(snapshot.grid, snapshot.boundary);
+    const payload = retry ? submission?.payload : templatePayload(snapshot.grid, snapshot.boundary);
     if (!payload) return;
     const parsed = saveScheduleTemplateSchema.safeParse(payload);
     if (!parsed.success) {
@@ -135,6 +136,7 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
       return;
     }
     locked.current = true;
+    setDraft(snapshot);
     setPhase('saving');
     try {
       const latest = await readLatest().catch(failure => {
@@ -142,24 +144,26 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         notify({ kind: 'error', message: errorMessage(failure) });
       });
       if (!latest) return;
-      if (!(retry ? canRetry(latest, snapshot, parsed.data) : sameBaseline(latest, snapshot))) {
+      if (!sameBaseline(latest, snapshot)
+        && !(retry && submission?.versionId && latest.template?.version.versionId === submission.versionId
+          && sameBoundary(latest, snapshot))) {
         setDraft(snapshot);
         setPhase('conflict');
         return;
       }
-      submitted.current = parsed.data;
-      const headers = keys.headers(parsed.data).headers;
+      const sent = retry && submission ? submission : { payload: parsed.data, key: crypto.randomUUID() };
+      // 浏览器可能在收到回执前重载，发出写入前即保留原请求身份。
+      storeSessionDraft(storageKey, { draft: snapshot, cell, phase: 'saving', submission: sent });
+      setSubmission(sent);
+      let versionId: string;
       try {
-        const response = await saveScheduleTemplate(parsed.data, headers);
-        const version = response.data.data;
-        queryClient.setQueryData<ApiResponse<SchedulePageVO>>(schedulePageQueryKey(), cached => {
-          const cachedVersion = cached?.data.data.template?.version.versionId;
-          // 重放可能确认的是旧版本。保留读回时已看到的其他版本，随后重新读取。
-          if (!cached || (retry && cachedVersion !== snapshot.baseVersion && cachedVersion !== version.versionId)) {
-            return cached;
-          }
-          return { ...cached, data: { ...cached.data, data: cachedTemplate(cached.data.data, version, parsed.data) } };
+        const response = await saveScheduleTemplate(parsed.data, {
+          'Idempotency-Key': sent.key,
+          'X-Planloom-Template-Version': snapshot.baseVersion ?? 'unconfigured',
+          'X-Planloom-Service-Pid': String(pid),
         });
+        versionId = response.data.data.versionId;
+        setSubmission({ ...sent, versionId });
       } catch (failure) {
         if (isUncertainWrite(failure)) {
           setDraft(snapshot);
@@ -168,13 +172,21 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         }
         throw failure;
       }
+      const confirmed = await readLatest().catch(() => undefined);
+      if (confirmed?.template?.version.versionId !== versionId) {
+        setDraft(snapshot);
+        setPhase(confirmed ? 'conflict' : 'uncertain');
+        return;
+      }
       reset();
-      void Promise.all([
-        queryClient.invalidateQueries({ queryKey: schedulePageQueryKey() }),
-        queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') }),
-      ]);
+      void queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') });
     } catch (failure) {
+      if (failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT') {
+        setPhase('conflict');
+        return;
+      }
       setPhase('draft');
+      setSubmission(undefined);
       notify({ kind: 'error', message: errorMessage(failure) });
     } finally {
       locked.current = false;
@@ -188,7 +200,18 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     try {
       const latest = await readLatest();
       if (visiblePhase === 'uncertain') {
-        setPhase(canRetry(latest, current, submitted.current) ? 'retry' : 'conflict');
+        if (submission?.versionId && submission.versionId === latest.template?.version.versionId) {
+          reset();
+          void queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') });
+          return;
+        }
+        const original = submission && (await readScheduleTemplateResult(submission.payload, submission.key)).data.data;
+        if (submission && original && original.versionId === latest.template?.version.versionId && sameBoundary(latest, current)) {
+          setSubmission({ ...submission, versionId: original.versionId });
+          setPhase('retry');
+        } else {
+          setPhase(!original && sameBaseline(latest, current) ? 'retry' : 'conflict');
+        }
         return;
       }
       const refreshed = initialDraft(latest);
@@ -208,10 +231,11 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
         grid = setGridColumn(grid, weekday, cells);
         if (!cells && latest && current.removed[weekday]) removed[weekday] = latest;
       }
-      setDraft(templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
+      if (cell) setCell(rebaseCellDraft(cell, { grid: current.grid, original: current.original, boundary: current.boundary },
+        { grid, original: refreshed.original, boundary: refreshed.boundary }));
+      setDraft(cell || templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
       setPhase('draft');
-      submitted.current = undefined;
-      keys.clear();
+      setSubmission(undefined);
     } catch (failure) {
       notify({ kind: 'error', message: errorMessage(failure), retry: () => void recover() });
     } finally {
@@ -220,5 +244,5 @@ export function useScheduleTemplateDraft(page: SchedulePageVO | undefined, readL
     }
   }
 
-  return { current, changes, phase: visiblePhase, reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
+  return { current, changes, cell, cellDirty, setCell, editCell, phase: visiblePhase, reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
 }
