@@ -203,8 +203,8 @@ test('执行反馈逐字段解决冲突，干净字段读回后保留另一端�
   const dayPath = '/api/days/' + date
   const readBack = page.waitForResponse(async response => new URL(response.url()).pathname === dayPath
     && response.request().method() === 'GET' && response.ok()
-    && (await response.json()).data.unplannedActivities[0].issue === '另一端的问题')
-  await data('PATCH', endpoint, { baseVersion: initial.version, executionPosition: '另一端的位置', issue: '另一端的问题' })
+    && (await response.json()).data.unplannedActivities[0].issue === ' 另一端的问题 ')
+  await data('PATCH', endpoint, { baseVersion: initial.version, executionPosition: '另一端的位置', issue: ' 另一端的问题 ' })
   await readBack
   await nextPaint(page)
   const cleanField = await issue.inputValue()

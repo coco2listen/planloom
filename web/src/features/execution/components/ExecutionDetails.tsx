@@ -570,8 +570,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       content: <ExecutionFeedbackFields id={id} isPlanItem={!!item} baseline={baseline} version={version} />,
       ...executionCommand(executionWrite, data => {
         const estimatedProgress = data.estimatedProgress ?? '';
-        const executionPosition = data.executionPosition?.trim() ?? '';
-        const issue = data.issue?.trim() ?? '';
+        const executionPosition = data.executionPosition ?? '';
+        const issue = data.issue ?? '';
         const changedProgress = estimatedProgress !== baseline.estimatedProgress;
         const changedPosition = executionPosition !== baseline.executionPosition;
         const changedIssue = issue !== baseline.issue;
@@ -579,8 +579,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         return updatePlanItemExecutionSchema.parse({
           baseVersion,
           estimatedProgress: changedProgress ? (estimatedProgress ? Number(estimatedProgress) : null) : undefined,
-          executionPosition: changedPosition ? executionPosition || null : undefined,
-          issue: changedIssue ? issue || null : undefined,
+          executionPosition: changedPosition ? executionPosition.trim() || null : undefined,
+          issue: changedIssue ? issue.trim() || null : undefined,
         });
       }),
       fieldResolution: {
