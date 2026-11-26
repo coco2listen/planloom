@@ -3,7 +3,7 @@ import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Search, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { DeadlineFilter, MultiFilter, SelectMenu } from '../../../components/common/ListFilters';
 import { useListGoals } from '../../goal/api/goals';
@@ -18,7 +18,7 @@ import {
   notSchedulableReasons, startedOptions, taskDeadlines, taskSorts, taskStatuses,
   type Started, type TaskListItem, type TaskSearch, type TaskSort,
 } from '../types/task';
-import { readTaskListView, rememberTaskListView, sameTaskSearch } from './task-list-state';
+import { readTaskListView, rememberTaskListView, sameTaskSearch, type TaskListView } from './task-list-state';
 import './task-list.css';
 
 const defaultStatuses = ['TODO', 'PAUSED'];
@@ -48,8 +48,9 @@ export function TaskListPage({ search, change }: {
   const saved = readTaskListView();
   const view = saved && sameTaskSearch(saved.search, search) ? saved : undefined;
   const selectedId = view?.selected;
-  const selectedScroll = view?.scroll;
   const restored = useRef<string | undefined>(undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusedRow = useRef<{ element: HTMLAnchorElement; neighbors: string[] }>(undefined);
   const [created, setCreated] = useState<{ taskId: string; name: string; visible: boolean }>();
   const [holdToast, setHoldToast] = useState(false);
   const selectedGoals = search.goalIds?.split(',') ?? [];
@@ -58,19 +59,37 @@ export function TaskListPage({ search, change }: {
     || search.activityTagIds || search.priority || search.deadline || search.started || search.includeArchived;
   const clear = () => change({ status: 'all', sort: search.sort });
 
+  const restoreView = useEffectEvent((previous: TaskListView) => {
+    window.scrollTo(0, previous.scroll);
+    focusTask([previous.selected, ...(previous.neighbors ?? [])]);
+  });
+
   useLayoutEffect(() => {
-    if (!selectedId || tasks.isPlaceholderData || !tasks.data) {
-      restored.current = undefined;
-      return;
+    if (!selectedId) restored.current = undefined;
+    if (!view || tasks.isPlaceholderData || tasks.isFetching || !tasks.data || restored.current === selectedId) return;
+    restored.current = selectedId;
+    if (document.activeElement === document.body) restoreView(view);
+  }, [tasks.data, tasks.isFetching, tasks.isPlaceholderData, selectedId, view]);
+
+  useLayoutEffect(() => {
+    const previous = focusedRow.current;
+    if (!previous || previous.element.isConnected) return;
+    focusedRow.current = undefined;
+    if (document.activeElement === document.body) focusTask(previous.neighbors);
+  }, [tasks.data]);
+
+  useEffect(() => {
+    function releaseRow(event: Event) {
+      const element = focusedRow.current?.element;
+      if (element && event.target instanceof Node && !element.contains(event.target)) focusedRow.current = undefined;
     }
-    if (restored.current === selectedId) return;
-    const frame = requestAnimationFrame(() => {
-      restored.current = selectedId;
-      document.getElementById('task-' + selectedId)?.focus({ preventScroll: true });
-      window.scrollTo(0, selectedScroll ?? 0);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [tasks.data, tasks.isPlaceholderData, selectedId, selectedScroll]);
+    document.addEventListener('focusin', releaseRow);
+    document.addEventListener('pointerdown', releaseRow);
+    return () => {
+      document.removeEventListener('focusin', releaseRow);
+      document.removeEventListener('pointerdown', releaseRow);
+    };
+  }, []);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -89,8 +108,26 @@ export function TaskListPage({ search, change }: {
     return () => window.clearTimeout(timeout);
   }, [created, holdToast]);
 
-  function selected(taskId: string) {
-    rememberTaskListView({ search, selected: taskId, scroll: window.scrollY });
+  function neighbors(taskId: string) {
+    const items = tasks.data?.items ?? [];
+    const index = items.findIndex(task => task.taskId === taskId);
+    return index < 0 ? [] : [items[index + 1], items[index - 1]].filter(item => item !== undefined).map(item => item.taskId);
+  }
+
+  function focusTask(ids: string[]) {
+    const link = ids.map(id => document.getElementById('task-' + id)).find(element => element !== null);
+    if (!link) {
+      heading.current?.focus();
+      return;
+    }
+    link.focus({ preventScroll: true });
+    const rect = link.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) link.scrollIntoView({ block: 'center' });
+  }
+
+  function selected(event: MouseEvent, taskId: string) {
+    if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    rememberTaskListView({ search, selected: taskId, scroll: window.scrollY, neighbors: neighbors(taskId) });
   }
 
   async function revealCreated(task: { taskId: string; name: string }) {
@@ -112,7 +149,7 @@ export function TaskListPage({ search, change }: {
   const sort = search.sort ?? 'DUE_DATE';
   return <main className="page-frame task-list-page">
     <header className="task-list-heading">
-      <h1 className="page-title">任务</h1>
+      <h1 className="page-title" ref={heading} tabIndex={-1}>任务</h1>
       <CreateIndependentTaskDialog readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
         disabled={tasks.isError || tasks.isPending} tags={tagOptions}
         onCreated={task => void revealCreated(task)} />
@@ -173,7 +210,8 @@ export function TaskListPage({ search, change }: {
         {columns.map(label => <span key={label}>{label}</span>)}
       </div>}
       {tasks.data?.items.map(item => <TaskRow key={item.taskId} item={item} selected={item.taskId === selectedId}
-        highlighted={item.taskId === created?.taskId && created.visible} onOpen={() => selected(item.taskId)} />)}
+        highlighted={item.taskId === created?.taskId && created.visible} onOpen={event => selected(event, item.taskId)}
+        onFocus={event => { focusedRow.current = { element: event.currentTarget, neighbors: neighbors(item.taskId) }; }} />)}
       {tasks.isPending && Array.from({ length: 6 }, (_, index) => <div className="task-skeleton" aria-hidden="true" key={index} />)}
       {empty && allTasks.data && <div className="task-empty">
         {allTasks.data.total ? <>
@@ -191,17 +229,18 @@ export function TaskListPage({ search, change }: {
       }}>
       <p role="status">{created.visible ? '已新建独立任务' : '已新建独立任务，不在当前筛选结果中'}</p>
       {!created.visible && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }}
-        onClick={() => selected(created.taskId)}>查看</Link>}
+        onClick={event => selected(event, created.taskId)}>查看</Link>}
       <button aria-label="关闭通知" className="list-plain-button" onClick={() => setCreated(undefined)}><X size={16} /></button>
     </aside>}
   </main>;
 }
 
-function TaskRow({ item, selected, highlighted, onOpen }: {
+function TaskRow({ item, selected, highlighted, onOpen, onFocus }: {
   item: TaskListItem;
   selected: boolean;
   highlighted: boolean;
-  onOpen: () => void;
+  onOpen: (event: MouseEvent) => void;
+  onFocus: (event: FocusEvent<HTMLAnchorElement>) => void;
 }) {
   const [first, ...others] = item.attributions;
   const tag = item.activityTag;
@@ -211,7 +250,7 @@ function TaskRow({ item, selected, highlighted, onOpen }: {
   const dependencyMessage = taskDependencyMessage(item.unmetPredecessors ?? []);
   const date = item.dueDate?.split('-').map(Number);
   return <TaskDependencyLock message={dependencyMessage}><Link className="task-row task-row-link" id={'task-' + item.taskId} to="/tasks/$taskId"
-    params={{ taskId: item.taskId }} onClick={onOpen} data-selected={selected || undefined}
+    params={{ taskId: item.taskId }} onClick={onOpen} onFocus={onFocus} data-selected={selected || undefined}
     data-highlighted={highlighted || undefined} aria-description={reasons || undefined}>
     <div>
       <div className="task-row-name">

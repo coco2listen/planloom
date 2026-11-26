@@ -54,6 +54,54 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
   expect(JSON.stringify({ returned, overflow }, null, 2) + '\n').toMatchSnapshot('tasks-browser.json')
 })
 
+test('已筛选任务在详情或列表中被取消后，键盘焦点移到相邻任务', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const name = (number: number) => '游标 ' + String(number).padStart(2, '0')
+  const created = await request.post(service.url + '/api/goals', {
+    headers: { ...mcp, 'Idempotency-Key': 'prepare-task-list-cursor' },
+    data: { name: '演练列表定位', tasks: Array.from({ length: 36 }, (_, index) => ({
+      clientRef: 'task-' + index, name: name(index), priority: 'HIGH',
+    })) },
+  })
+  if (!created.ok()) throw new Error(await created.text())
+  const { idMappings }: { idMappings: { clientRef: string; id: string }[] } = (await created.json()).data
+  const cancel = async (number: number) => {
+    const id = idMappings.find(mapping => mapping.clientRef === 'task-' + number)?.id
+    const response = await request.post(service.url + '/api/tasks/' + id + '/cancel', {
+      headers: { ...mcp, 'Idempotency-Key': 'external-cancel-' + number }, data: { baseVersion: 0 },
+    })
+    if (!response.ok()) throw new Error(await response.text())
+  }
+  const location = service.url + '/tasks?status=TODO&priority=HIGH&sort=NAME'
+  const row = (number: number) => page.getByRole('link', { name: new RegExp(name(number)) })
+  const nextPaint = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  const observe = () => page.evaluate(() => ({
+    focus: document.activeElement?.matches('.task-row-link')
+      ? document.activeElement.querySelector('strong')?.textContent : document.activeElement?.tagName,
+    scrolled: window.scrollY > 0,
+    focusVisible: document.activeElement?.matches('.task-row-link') && document.activeElement.getBoundingClientRect().top >= 0
+      && document.activeElement.getBoundingClientRect().bottom <= window.innerHeight,
+  }))
+  await page.goto(location)
+  await row(18).scrollIntoViewIfNeeded()
+  await row(18).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { name: name(18), exact: true }).waitFor()
+  await cancel(18)
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务' }).click()
+  await page.getByRole('status').getByText('共 35 项', { exact: true }).waitFor()
+  await nextPaint()
+  const returned = { ...await observe(), retainedSearch: new URL(page.url()).search === new URL(location).search }
+
+  await row(19).focus()
+  await cancel(19)
+  await page.getByRole('status').getByText('共 34 项', { exact: true }).waitFor()
+  await nextPaint()
+  const refreshed = await observe()
+  expect(JSON.stringify({ returned, refreshed }, null, 2) + '\n').toMatchSnapshot('task-list-missing-anchor.json')
+})
+
 test('任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
