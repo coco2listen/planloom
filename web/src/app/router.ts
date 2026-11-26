@@ -8,6 +8,7 @@ declare module '@tanstack/react-router' {
     fromDayPlan?: string;
     welcomeReturn?: boolean;
     deletedGoal?: { id: string; name: string };
+    deletedTask?: string;
   }
 
   interface Register {

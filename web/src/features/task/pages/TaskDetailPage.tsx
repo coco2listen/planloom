@@ -4,9 +4,9 @@ import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBac
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, FlagTriangleRight } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
@@ -23,10 +23,11 @@ import { TaskAttributionCorrection } from '../components/TaskAttributionCorrecti
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
 import { RouteDeletionDialog } from '../../goal/components/RouteDeletionDialog';
-import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
-  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
+  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry,
+  type TaskList, type TaskStatus, type TaskTransition,
 } from '../types/task';
 import { readTaskListView } from './task-list-state';
 import './task-list.css';
@@ -40,19 +41,26 @@ function isTransition(action: string): action is TaskTransition {
 
 export function TaskDetailPage({ taskId }: { taskId: string }) {
   const fromDayPlan = useLocation({ select: location => location.state.fromDayPlan });
+  const locationKey = useLocation({ select: location => location.state.__TSR_key });
+  const router = useRouter();
   const list = readTaskListView();
   const detail = useTaskDetail(taskId);
   const cache = useQueryClient();
   const navigate = useNavigate();
-  const [taskDeleted, setTaskDeleted] = useState<string>();
-  const { toast, showToast, dismissToast } = useDesignToast(() => {
-    void navigate({ to: '/tasks', search: list?.search ?? {}, replace: true });
-  });
+  const announceDeletion = useContext(DeletionNoticeContext);
 
-  function onTaskDeleted(name: string) {
-    setTaskDeleted(taskId);
-    showToast({ kind: 'success', message: '已永久删除「' + name + '」' });
+  async function onTaskDeleted(name: string) {
+    cache.setQueriesData<TaskList>({ queryKey: ['tasks', 'list'] }, list => {
+      if (!list?.items.some(item => item.taskId === taskId)) return list;
+      return { ...list, items: list.items.filter(item => item.taskId !== taskId), total: list.total - 1 };
+    });
+    if (router.history.location.state.__TSR_key === locationKey) {
+      await navigate({ to: '/tasks', search: list?.selected === taskId ? list.search : {},
+        replace: true, resetScroll: false, state: { deletedTask: taskId } });
+    }
+    announceDeletion('已永久删除「' + name + '」');
     void cache.invalidateQueries({ queryKey: ['decisions'] });
+    void cache.invalidateQueries({ queryKey: ['entity-history'] });
     void refresh();
   }
 
@@ -71,12 +79,6 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     ]);
   }
 
-  if (taskDeleted === taskId) {
-    return <main className="page-frame task-detail-page">
-      <Link to="/tasks" search={list?.search ?? {}} replace>返回任务列表</Link>
-      <DesignToast toast={toast} dismiss={dismissToast} />
-    </main>;
-  }
   return <main className="page-frame task-detail-page">
     <nav className="task-breadcrumb" aria-label="当前位置">
       {fromDayPlan ? <Link to="/day/$date" params={{ date: fromDayPlan }} resetScroll={false}>
@@ -91,7 +93,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh}
-      onDeleted={name => onTaskDeleted(name)}
+      onDeleted={name => void onTaskDeleted(name)}
       readLatest={() => detail.refetch({ throwOnError: true, cancelRefetch: false })} />
       : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;

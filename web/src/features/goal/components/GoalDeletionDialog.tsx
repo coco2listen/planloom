@@ -41,7 +41,9 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const [failure, setFailure] = useState<{ stage: 'preview' | 'delete'; error: unknown }>();
   const [exists, setExists] = useState<boolean>();
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
-  const recovery = useWriteReadBack(async () => { setExists(await api.targetExists(target)); });
+  const recovery = useWriteReadBack(async () => {
+    if (preview) setExists(await api.targetExists(target, preview.space));
+  });
   const label = labels[target.kind];
   const deletingGoal = target.kind === 'goal';
   const action = deletingGoal ? '删除' : '永久删除';
@@ -96,15 +98,16 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
 
   async function confirm() {
     if (disconnected || !preview?.result.deletable || busy || recovery.required) return;
-    const { version, result, name: confirmedName } = preview;
+    const { version, result, space, name: confirmedName } = preview;
     const basis = result.previewBasis;
     setSending(true);
     try {
-      await api.remove(target, version, basis, idempotency.headers({ version, basis }).headers);
+      await api.remove(target, version, basis, space, idempotency.headers({ version, basis }).headers);
       deleted.current = confirmedName;
       setOpen(false);
       menu?.close();
       idempotency.clear();
+      onDeleted({ kind: target.kind, name: confirmedName });
     } catch (error) {
       if (error instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(error.problem.code)) {
         idempotency.clear();
@@ -136,7 +139,6 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       onCloseAutoFocus={event => {
         if (deleted.current !== undefined) {
           event.preventDefault();
-          onDeleted({ kind: target.kind, name: deleted.current });
           deleted.current = undefined;
         } else if (menu) {
           event.preventDefault();
