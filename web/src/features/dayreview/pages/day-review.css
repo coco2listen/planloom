@@ -18,6 +18,7 @@
 .review-checks h2 { font-size: var(--text-base); font-weight: var(--font-weight-medium); }
 .review-checks > div { display: grid; gap: 6px; }
 .review-check-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; font-size: var(--text-sm); }
+.review-check-line p { min-width: 0; overflow-wrap: anywhere; }
 .review-check-line[data-kind=RUNNING_TIMER] { min-height: 28px; }
 .review-check-line button { flex: none; }
 .review-checks small { color: var(--color-foreground-soft); font-size: var(--text-xs); }

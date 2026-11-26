@@ -1012,6 +1012,157 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/plan-items/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readCreatePlanItemResult
+      summary: 核实新增正式计划项结果
+      description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanItemDTO'
+      responses:
+        '200':
+          description: The committed request's plan item identity, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanItemWriteResultVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/update/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readUpdatePlanItemResult
+      summary: 核实修改正式计划项结果
+      description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanItemDTO'
+      responses:
+        '200':
+          description: The committed request's plan item identity, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanItemWriteResultVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/delete/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readDeletePlanItemResult
+      summary: 核实移除正式计划项结果
+      description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/BasePlanVersionQuery'
+      responses:
+        '200':
+          description: The committed request's plan item identity, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanItemWriteResultVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/plan-items/{planItemId}/execution:
     patch:
       tags:
@@ -14199,6 +14350,25 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DayPlanItemVO'
+    PlanItemWriteResultVO:
+      type: object
+      required: [planItemId]
+      properties:
+        planItemId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+    PlanItemWriteResultVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          oneOf:
+          - $ref: '#/components/schemas/PlanItemWriteResultVO'
+          - type: 'null'
     PlanVersionPageVOResult:
       type: object
       required:

@@ -20,6 +20,7 @@ import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
 import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import com.planloom.dayplan.service.DayPlanService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -411,6 +412,42 @@ public class DayPlanController {
 
         require(false);
         return reply(service.deletePlanItem(id(item), base, key));
+    }
+
+    /** 用原请求核实新增正式计划项是否已提交。 */
+    @Operation(summary = "核实新增正式计划项结果")
+    @PostMapping("/days/{businessDate}/plan-items/result")
+    public Result<PlanItemWriteResultVO> readCreatePlanItemResult(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreatePlanItemDTO input) {
+
+        require(false);
+        return Result.success(service.readCreatePlanItemResult(date, key, input));
+    }
+
+    /** 用原请求核实时段调整是否已提交。 */
+    @Operation(summary = "核实修改正式计划项结果")
+    @PostMapping("/plan-items/{planItemId}/update/result")
+    public Result<PlanItemWriteResultVO> readUpdatePlanItemResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdatePlanItemDTO input) {
+
+        require(false);
+        return Result.success(service.readUpdatePlanItemResult(id(item), key, input));
+    }
+
+    /** 用原请求核实移除正式计划项是否已提交。 */
+    @Operation(summary = "核实移除正式计划项结果")
+    @PostMapping("/plan-items/{planItemId}/delete/result")
+    public Result<PlanItemWriteResultVO> readDeletePlanItemResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+        @NotNull @Min(value = 0L) @RequestParam("basePlanVersion") Long base,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        require(false);
+        return Result.success(service.readDeletePlanItemResult(id(item), base, key));
     }
 
     private boolean mcp() {
