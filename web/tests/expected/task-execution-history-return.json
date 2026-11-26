@@ -1,0 +1,13 @@
+{
+  "loadingFocus": true,
+  "retryFocus": true,
+  "destinationWasOriginalDate": true,
+  "sameTask": true,
+  "sameLoadedDates": true,
+  "afterReturn": {
+    "scrolled": true,
+    "sameScroll": true,
+    "focused": true,
+    "visible": true
+  }
+}

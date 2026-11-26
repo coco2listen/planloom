@@ -830,11 +830,17 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   const done = pending.getByRole('button', { name: '知道了', exact: true })
   const outcomeFocused = await done.count() > 0 && await done.evaluate(node => node === document.activeElement)
   const countCleared = await taskNav.textContent()
-  expect(JSON.stringify({ busyFocus, duringRefresh, outcomeFocused, countCleared, receipts }, null, 2) + '\n')
+  const invalidText = await invalid.isVisible() ? await invalid.innerText() : null
+  let afterDismiss = null
+  if (invalidText) {
+    await compare('待确认变更_确认后已失效', 1440)
+    await done.click()
+    await pending.waitFor({ state: 'hidden' })
+    afterDismiss = await page.evaluate(() => ({ tag: document.activeElement?.tagName,
+      name: document.activeElement?.matches('h2') ? document.activeElement.textContent : null }))
+  }
+  expect(JSON.stringify({ busyFocus, duringRefresh, outcomeFocused, countCleared, receipts, afterDismiss }, null, 2) + '\n')
     .toMatchSnapshot('task-pending-review-focus.json')
-  const invalidText = await invalid.innerText()
-  await compare('待确认变更_确认后已失效', 1440)
-  await done.click()
   await write('/unplanned-activities/' + late.unplannedActivityId + '/void', { baseVersion: 0 })
   await page.reload()
 

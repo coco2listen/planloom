@@ -8,5 +8,9 @@
   "countCleared": "任务",
   "receipts": [
     200
-  ]
+  ],
+  "afterDismiss": {
+    "tag": "H2",
+    "name": "完成标准与执行详情"
+  }
 }
