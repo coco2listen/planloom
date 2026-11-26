@@ -1,11 +1,11 @@
 import { useLocation } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
-import { TransportError } from '../../../lib/http';
+import { TransportError, type ProblemError } from '../../../lib/http';
 import { useGetHealth } from '../../settings/api/health';
 import { getPlanningSpace, useGetPlanningSpace } from '../../setup/api/setup';
 import type { DayFields, DayForm } from '../components/DayDialog';
 
-export type DayRequest = { data: DayFields; key: string; workspace?: string };
+export type DayRequest = { data: DayFields; key: string; workspace?: string; failedTimerReplay?: ProblemError };
 export type DayCommandRecovery = { action: DayForm; request: DayRequest; busy: boolean };
 
 // 路由退出不会取消已经发出的写入。同一标签页内保留原请求，直到结果明确。

@@ -24,7 +24,8 @@ import type { DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/type
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
-import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
+import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage,
+  isDeletedResource, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import type { Problem } from '../../../types/api';
 import type { TimeRange } from '../../../types/business-time';
@@ -124,7 +125,7 @@ async function readTimerSegment(read: () => ReturnType<typeof api.readStopTimerR
   try {
     return (await read()).data.data;
   } catch (failure) {
-    if (failure instanceof ProblemError && failure.status === 410 && failure.problem.code === 'RESOURCE_DELETED') {
+    if (isDeletedResource(failure)) {
       return 'segment-deleted' as const;
     }
     throw failure;
@@ -134,6 +135,7 @@ async function readTimerSegment(read: () => ReturnType<typeof api.readStopTimerR
 function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields) => ReturnType<typeof stopTimerSchema.parse>) {
   return {
     refreshAfterConflict: true,
+    timerReceipt: true as const,
     submit: (data: DayFields, key: string) => api.stopTimer(segment.segmentId, payload(data), idempotencyHeaders(key)),
     readResult: async (data: DayFields, key: string) => {
       const result = await readTimerSegment(() => api.readStopTimerResult(segment.segmentId, payload(data), idempotencyHeaders(key)));
@@ -347,6 +349,7 @@ export function TimerButtons({ item, activity, date, zone, running, runningZone,
       title: running ? '停止并开始' : resume ? '恢复执行并开始计时' : '开始计时',
       submitLabel: running ? '停止并开始' : resume ? '恢复执行' : '开始计时',
       refreshAfterConflict: true,
+      timerReceipt: true,
       content: running ? <p>{`停止「${running.ownerName}」从 ${previousStart} 开始的计时，并开始「${item?.title ?? activity?.name}」`}
         {item && `（计划 ${displayRange(item.timeRange, zone)}）`}的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
         : resume ? <p>将「{item?.title}」恢复为进行中，并开始计时。</p> : undefined,

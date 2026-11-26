@@ -201,6 +201,85 @@ for (const firstReadFails of [false, true]) {
   })
 }
 
+for (const originalCommitted of [true, false]) {
+  test(`计时重放返回 410 时按原键区分${originalCommitted ? '已提交后删除' : '独立删除'}`, async ({ page, service }) => {
+    const session = await goalTestSession(page, service)
+    const { data, request, web } = session
+    const draft = await seedDraft(session)
+    await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+    await service.setClock('2026-11-20T04:00:00Z')
+    const item = (await data('GET', target)).items[0]
+    const segment = await data('POST', '/plan-items/' + item.planItemId + '/timer', { baseVersion: item.execution.version })
+    await service.setClock('2026-11-20T04:10:00Z')
+    const segmentPath = '/execution-segments/' + segment.segmentId
+    const stopPath = service.url + '/api' + segmentPath + '/stop'
+    let original: Request | undefined
+    const replayResults: unknown[] = []
+    const reads: unknown[] = []
+    const matchOriginal = (sent: Request) => ({
+      sameKey: !!original && sent.headers()['idempotency-key'] === original.headers()['idempotency-key'],
+      sameBody: !!original && sent.postData() === original.postData(),
+    })
+    const replayed = Promise.withResolvers<void>()
+    await page.route(stopPath, async route => {
+      if (!original) {
+        original = route.request()
+        return route.abort('failed')
+      }
+      const response = await route.fetch()
+      replayResults.push([response.status(), (await response.json()).code, matchOriginal(route.request())])
+      await route.fulfill({ response })
+      replayed.resolve()
+    })
+    await page.route(stopPath + '/result', async route => {
+      if (originalCommitted && reads.length === 1) {
+        reads.push([null, matchOriginal(route.request())])
+        return route.abort('failed')
+      }
+      const response = await route.fetch()
+      const body = await response.json()
+      reads.push([response.status(), body.code, body.data == null, matchOriginal(route.request())])
+      await route.fulfill({ response })
+    })
+
+    await page.goto(service.url + dayPage)
+    await page.getByRole('button', { name: '现在停止', exact: true }).press('Enter')
+    const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
+    await page.getByRole('button', { name: '已读取，可手动重试' }).waitFor()
+    const first = original as Request | undefined
+    if (!first) throw new Error('未截获原计时请求')
+    const key = originalCommitted ? first.headers()['idempotency-key'] : 'external-stop'
+    const stopped = await data('POST', segmentPath + '/stop', first.postDataJSON(), web, key)
+    const deletion = await request('DELETE', segmentPath + '?baseVersion=' + stopped.version)
+    await retry.press('Enter')
+    await replayed.promise
+    let readFailure: unknown = null
+    if (originalCommitted) {
+      const failure = page.getByText(/^(读取失败：连接已中断，请检查本地服务。|找不到执行时段)$/)
+      await failure.waitFor()
+      if (reads.length === 2) {
+        readFailure = { notice: await failure.textContent(), disabled: await retry.isDisabled() }
+        await page.getByRole('button', { name: '读取最新结果' }).press('Enter')
+      }
+    }
+    const message = page.getByText(/^(原执行时段已永久删除。|原计时请求未提交。找不到执行时段|找不到执行时段)$/)
+    await message.waitFor()
+    const notice = await message.textContent()
+    const dialog = page.getByRole('dialog')
+    const dialogVisible = await dialog.isVisible()
+    const submit = dialog.getByRole('button', { name: '现在停止', exact: true })
+    const submitDisabled = dialogVisible ? await submit.isDisabled() : null
+    if (dialogVisible) await dialog.getByRole('button', { name: '取消', exact: true }).press('Enter')
+    const start = page.getByRole('button', { name: '开始计时', exact: true })
+    const plan = await data('GET', target)
+    expect(JSON.stringify({ deletion: deletion.status, replayResults, reads, readFailure, notice, dialogVisible, submitDisabled,
+      recovery: await page.getByRole('button', { name: '核实上次操作' }).isVisible(),
+      canStart: await start.isVisible() && await start.isEnabled(), running: !!plan.runningTimer,
+      segments: plan.items[0].execution.segments.length,
+    }, null, 2) + '\n').toMatchSnapshot(originalCommitted ? 'day-timer-replay-deleted-receipt.json' : 'day-timer-replay-deleted-target.json')
+  })
+}
+
 type Fault = 'before-commit' | 'first-read'
 type NetworkSample = { status: number | null; key?: string; body: string | null; attributed?: boolean }
 

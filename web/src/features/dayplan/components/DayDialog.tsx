@@ -29,6 +29,10 @@ export function errorMessage(error: unknown) {
     : error instanceof Error ? error.message : '操作失败，请重试。';
 }
 
+export function isDeletedResource(error: unknown): error is ProblemError {
+  return error instanceof ProblemError && error.status === 410 && error.problem.code === 'RESOURCE_DELETED';
+}
+
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
   | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked', string>>;
 type DayFieldName = keyof DayFields;
@@ -61,6 +65,7 @@ export type DayForm = {
   prepare?: (data: DayFields, key: string) => void;
   submit: (data: DayFields, key: string) => Promise<unknown>;
   readResult?: (data: DayFields, key: string) => Promise<boolean | 'segment-deleted'>;
+  timerReceipt?: true;
   onTimerSegmentDeleted?: () => void;
   handleProblem?: (problem: Problem) => boolean;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
@@ -112,6 +117,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const [discard, setDiscard] = useState(false);
   const [readBack, setReadBack] = useState(action.initialReadBack ?? false);
   const [readError, setReadError] = useState(action.initialReadError ?? '');
+  const [timerReplayRejected, setTimerReplayRejected] = useState(false);
   const [timerReadMessage, setTimerReadMessage] = useState('');
   const [error, setError] = useState<unknown>(action.initialError ?? action.editorDraft?.error ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
@@ -167,6 +173,14 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           await finish(request, result === 'segment-deleted');
           return true;
         }
+        if (request.failedTimerReplay) {
+          await refresh(false, true);
+          clearDayRequest(scope, request);
+          retry.current = null;
+          setTimerReplayRejected(true);
+          setError(new Error('原计时请求未提交。' + request.failedTimerReplay.message));
+          return false;
+        }
       }
       await refresh(!request || !action.readResult, Boolean(action.readResult));
       setReadBack(true);
@@ -184,7 +198,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function submit(input: DayFields) {
-    if (blocked || busy.current || (retry.current && !readBack)) return;
+    if (blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
     let request = retry.current;
     busy.current = true;
     setSaving(true);
@@ -205,6 +219,14 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       await action.submit(request.data, request.key);
       await finish(request);
     } catch (cause) {
+      if (request && request === retry.current && action.timerReceipt && isDeletedResource(cause)) {
+        // 写端点也会因独立删除返回 410，先以原键回执判断是否提交。
+        retry.current = { ...request, failedTimerReplay: cause };
+        setError(new TransportError(true, cause));
+        setReadBack(false);
+        await checkLatest();
+        return;
+      }
       const uncertain = request && cause instanceof TransportError && (cause.uncertain || retry.current);
       if (uncertain) {
         retry.current = request;
@@ -409,7 +431,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
           aria-disabled={saving || undefined}
-          disabled={!saving && (blocked || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict)}>
+          disabled={!saving && (blocked || timerReplayRejected || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict)}>
           {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
         </button>
       </footer>
