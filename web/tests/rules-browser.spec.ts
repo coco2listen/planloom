@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
+import { goalTestSession } from './goal-detail-fixture'
 
 test('规则页就地审核新规则，确认后显示规则与正文编辑', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
@@ -141,4 +142,74 @@ test('业务日切换后在原规则页刷新生效状态并保留显示选项',
   expect(JSON.stringify({ before, after: await expired.locator('.rule-badge').innerText(),
     sameLocation: page.url() === location, optionRetained: await option.isChecked() }, null, 2) + '\n')
     .toMatchSnapshot('rules-day-refresh.json')
+})
+
+test('窄屏规则正文冲突保留两值和输入，按用户选择读取实际版本', async ({ page, service }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { data, mcp } = await goalTestSession(page, service)
+  const dates = { dateFrom: '2026-11-19', dateTo: '2026-11-24', goalIds: [] }
+  const original = '每天先复习。'
+  const long = 'ABCDEF0123456789'.repeat(16)
+  const external = '当前安排 ' + long + ' 最后回顾。'
+  const edited = '我的安排 ' + long + ' 先补题。'
+  const { rule } = await data('POST', '/rules', { body: original, ...dates }, mcp)
+  const rulePath = '/rules/' + rule.ruleId
+  await page.goto(service.url + '/rules')
+  const article = (name: string) => page.getByRole('article', { name, exact: true })
+  await article(original).waitFor()
+  const includeDisabled = page.getByRole('switch', { name: '显示已停用' })
+  await includeDisabled.press('Space')
+  const dialog = page.getByRole('dialog', { name: '编辑规则正文' })
+  const input = dialog.getByLabel('新正文')
+  const conflict = dialog.getByRole('alert').filter({ hasText: '其他渠道已修改正文' })
+  const chooseCurrent = conflict.getByRole('button', { name: /使用当前值|保留其他修改/ })
+  const chooseMine = conflict.getByRole('button', { name: /保留我的修改|使用本页修改/ })
+  const nextPatch = () => page.waitForResponse(response => response.url().endsWith('/api' + rulePath)
+    && response.request().method() === 'PATCH')
+  const readBody = async () => {
+    const list = await data('GET', '/rules?includeDisabled=true')
+    const row = list.items.find((item: { ruleId: string }) => item.ruleId === rule.ruleId)
+    return [row.version, row.body]
+  }
+  const edit = async (before: string, local: string, server: string, baseVersion: number) => {
+    await article(before).getByRole('button', { name: '编辑正文' }).press('Enter')
+    await input.fill(local)
+    await input.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(1, 4))
+    await data('PATCH', rulePath, { baseVersion, body: server }, mcp)
+    const patch = nextPatch()
+    await dialog.getByRole('button', { name: '保存新版本' }).press('Enter')
+    const response = await patch
+    await conflict.waitFor()
+    return [response.status(), (await response.json()).versionConflict.fields[0].lastChange.channel]
+  }
+  const firstConflict = await edit(original, edited, external, 0)
+  const choiceLabels = await conflict.getByRole('button').allTextContents()
+  const beforeChoice = {
+    values: [await conflict.getByText(edited, { exact: true }).count(), await conflict.getByText(external, { exact: true }).count()],
+    input: await input.evaluate(node => {
+      const field = node as HTMLTextAreaElement
+      return { startsWith: field.value.slice(0, 4), selection: [field.selectionStart, field.selectionEnd] }
+    }),
+    help: await conflict.locator('time').getAttribute('datetime', { timeout: 1500 }).catch(() => null),
+    focusesCurrent: await chooseCurrent.and(page.locator(':focus')).count(),
+    overflow: await dialog.evaluate(node => [node.scrollWidth - node.clientWidth,
+      document.documentElement.scrollWidth - document.documentElement.clientWidth]),
+  }
+  await chooseCurrent.press('Enter')
+  await dialog.waitFor({ state: 'hidden' })
+  await article(external).getByRole('button', { name: '编辑正文' }).and(page.locator(':focus')).waitFor()
+  const current = await readBody()
+  const localRetry = '自己复习旧内容，再做新题。'
+  const secondConflict = await edit(external, localRetry, '他端又修改了正文。', 1)
+  const retry = nextPatch()
+  await chooseMine.press('Enter')
+  const written = await retry
+  await article(localRetry).waitFor()
+  const mine = await readBody()
+  expect(JSON.stringify({ firstConflict, labels: choiceLabels, beforeChoice,
+    current: [current[0], current[1] === external], secondConflict,
+    mine: [written.status(), written.request().postDataJSON().baseVersion, ...mine],
+    filterRetained: await includeDisabled.isChecked(),
+  }, null, 2) + '\n').toMatchSnapshot('rules-narrow-text-conflict.json')
 })
