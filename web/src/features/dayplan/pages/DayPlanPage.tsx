@@ -7,6 +7,7 @@ import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useStat
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
+import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import type { DayPlanItemVO, FreeSlotVO } from '../types/dayplan';
 import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
@@ -353,6 +354,7 @@ export function DayPlanPage({ date }: { date: string }) {
           future={day.relation === 'FUTURE'} saved={!plan.isError}
           planActions={{ editTime: () => planEdit(selectedItem), remove: () => planRemove(selectedItem), disabled: planCommandsDisabled }}
           taskTitle={selectedItem.task && <Link ref={taskLink} to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
+            hash={selectedItem.review && reviewRoundAnchor(selectedItem.review)}
             className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
             state={{ fromDayPlan: date }} onClick={event => {
               if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;

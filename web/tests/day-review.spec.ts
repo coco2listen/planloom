@@ -65,6 +65,53 @@ const exampleNow = '2026-11-16T14:30:00Z';
 const widths = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const visualTolerance = 7_000;
 
+test('到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口', async ({ page, service }) => {
+  const { mcp } = await setupReview(page, service);
+  const database = (await service.readWorkspace()).database.path;
+  seedReviewBoards(database);
+  seedConfirmableReviewActivity(database);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tomorrow = '2026-11-17';
+  await data(await page.request.put(service.url + `/api/days/${tomorrow}/draft`, {
+    headers: { ...mcp, 'Idempotency-Key': randomUUID() },
+    data: { draftId: null, baseDraftVersion: null, items: [], aiSummary: null, unscheduledTasks: [] },
+  }));
+  const cases = [
+    { date: reviewDate, view: '', title: 'MySQL 索引原理' },
+    { date: reviewDate, view: '/review', title: 'MySQL 索引原理' },
+    { date: tomorrow, view: '/draft', title: 'JVM 内存模型' },
+  ];
+  const capture = () => page.evaluate(() => {
+    const active = document.activeElement;
+    return { path: location.pathname, anchor: location.hash,
+      focus: active === document.body ? 'BODY' : active?.firstElementChild?.textContent ?? active?.textContent,
+      scroll: window.scrollY > 0,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  const observations = [];
+  for (const entry of cases) {
+    const source = `/day/${entry.date}${entry.view}`;
+    await page.goto(service.url + source);
+    const link = page.getByRole('link', { name: entry.title, exact: true });
+    await link.scrollIntoViewIfNeeded();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: '复习', exact: true }).waitFor();
+    await browserFrame(page);
+    const task = await capture();
+    const returnLink = page.getByRole('navigation', { name: '当前位置' }).getByRole('link').first();
+    const breadcrumb = (await returnLink.innerText()).trim();
+    await returnLink.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(url => !url.pathname.startsWith('/tasks/'));
+    if (new URL(page.url()).pathname === source) await link.waitFor();
+    await browserFrame(page);
+    observations.push({ breadcrumb, task, returned: await capture() });
+  }
+  expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('day-review-round-return.json');
+});
+
 test('复盘正式画板：当日待核对、过去版本、未来回跳与双侧栏滚动', async ({ page, service }, info) => {
   await service.setClock(exampleNow);
   await page.clock.setFixedTime(new Date(exampleNow));

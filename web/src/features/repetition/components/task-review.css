@@ -27,6 +27,7 @@
 }
 
 .task-review-sequence li + li { border-top: 1px solid var(--color-divider); }
+.task-review-sequence li:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
 .task-review-sequence li:first-child { min-height: 34px; }
 .task-review-sequence li strong { font-weight: var(--font-weight-medium); }
 .task-review-sequence .task-review-confirm-hint { min-height: 36px; font-size: var(--text-sm); line-height: 18px; }

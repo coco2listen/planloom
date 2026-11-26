@@ -3,6 +3,7 @@ import { ConnectionReadStatus } from '../../../components/common/ConnectionReadS
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
+import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import { useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
@@ -15,6 +16,7 @@ import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '.
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
 import { restoreDayCommand, useDayCommandRecovery } from '../hooks/useDayCommandRecovery';
+import { useDayTaskReturn } from '../hooks/useDayTaskReturn';
 import './day-draft.css';
 
 const changeLabels: Record<DraftChangeKind, string> = {
@@ -52,6 +54,8 @@ export function DayDraftPage({ date }: { date: string }) {
   const [showReasons, setShowReasons] = useState(false);
   const day = plan.data?.day;
   const draft = draftRead.data;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { remember } = useDayTaskReturn(!!day && !draftRead.isPending && (!draft || !dueRounds.isPending), heading);
 
   if (!day) return <div className="day-page page-frame">
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
@@ -174,7 +178,7 @@ export function DayDraftPage({ date }: { date: string }) {
         : undefined;
   return <div className="day-page day-draft-page page-frame" data-task-draft={taskDraft || undefined}
     data-task-draft-unconfigured={missingSchedule || undefined}>
-    <DateBar compactPicker={taskDraft} day={day} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
+    <DateBar compactPicker={taskDraft} day={day} headingRef={heading} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
       summary={draft ? <>
         {draft.latestAiRevision && <span className="draft-revision">
           AI {draft.latestAiRevision.kind === 'GENERATED' && taskDraft ? '生成' : '更新'}于 {taskDraft
@@ -282,7 +286,9 @@ export function DayDraftPage({ date }: { date: string }) {
           <h2>到期复习</h2>
           <ul className="draft-due-rounds">
             {dueRounds.data.items.map((round) => <li key={round.reviewSequenceId}>
-              <Link to="/tasks/$taskId" params={{ taskId: round.task.id }}>{round.task.name}</Link>
+              <Link to="/tasks/$taskId" params={{ taskId: round.task.id }} hash={reviewRoundAnchor(round)}
+                id={'due-' + reviewRoundAnchor(round)} state={{ fromDayView: { date, view: 'draft' } }}
+                onClick={event => remember(event)}>{round.task.name}</Link>
               <small>第 {round.round} 轮 · {monthDay(round.dueDate)}到期
                 {round.overdueDays != null && ` · 逾期 ${round.overdueDays} 天`}</small>
               {round.reviewSchedulable.result === 'NOT_SCHEDULABLE' && <small>

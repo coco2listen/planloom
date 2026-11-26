@@ -10,6 +10,8 @@ import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan } from '../../dayplan/api/dayplan';
 import { DayDialog, DayRecoveryNotice, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
+import { useDayTaskReturn } from '../../dayplan/hooks/useDayTaskReturn';
+import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
@@ -37,12 +39,16 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const refresh = useRefreshDay(date);
   const { data: tags } = useDayActivityTags();
   const announceDeletion = useContext(DeletionNoticeContext);
+  const heading = useRef<HTMLHeadingElement>(null);
   const activityHeading = useRef<HTMLHeadingElement>(null);
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const commandsDisabled = useServiceUnavailable() || commands.pending || error != null;
-  const [selection, setSelection] = useState<ReviewSelection>();
+  const { returned, remember } = useDayTaskReturn(true, heading);
+  const [selection, setSelection] = useState<ReviewSelection | undefined>(() =>
+    returned?.selectedId && items.some(row => row.item.planItemId === returned.selectedId)
+      ? { kind: 'PLAN_ITEM', id: returned.selectedId } : undefined);
   const active: ReviewSelection | undefined = selection ?? (items[0] && { kind: 'PLAN_ITEM', id: items[0].item.planItemId });
   const planItem = active?.kind === 'PLAN_ITEM' ? items.find(row => row.item.planItemId === active.id)?.item : undefined;
   const activity = active?.kind === 'UNPLANNED_ACTIVITY' ? unplannedActivities.find(row => row.unplannedActivityId === active.id) : undefined;
@@ -60,7 +66,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <DateBar day={day} compactPicker review
+    <DateBar day={day} compactPicker review headingRef={heading}
       badge={confirmation ? '复盘 · 已确认' : '复盘 · 未确认'}
       badgeTone={confirmation ? 'confirmed' : undefined}
       badgesAfter={confirmation?.updatedAfterConfirmation && <span className="day-badge">复盘确认后有更新</span>}
@@ -120,7 +126,9 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
         {planItem && <ExecutionDetails key={planItem.planItemId} item={planItem} tags={enabledTags} zone={zone}
           running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh}
           saved={error == null} taskTitle={planItem.task && <Link to="/tasks/$taskId"
-            params={{ taskId: planItem.task.taskId }} className="day-task-link">{planItem.title}</Link>} />}
+            params={{ taskId: planItem.task.taskId }} hash={planItem.review && reviewRoundAnchor(planItem.review)}
+            state={{ fromDayView: { date, view: 'review' } }} id={'review-task-' + planItem.planItemId}
+            onClick={event => remember(event, planItem.planItemId)} className="day-task-link">{planItem.title}</Link>} />}
         {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
           running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null}
           reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />}

@@ -3,6 +3,10 @@ import type { ReactNode } from 'react';
 import type { ReviewRoundVO } from '../../dayplan/types/dayplan';
 import { displayRange } from '../../dayplan/components/DayFrame';
 
+export function reviewRoundAnchor(review: { reviewSequenceId: string; round: number }) {
+  return `review-round-${review.reviewSequenceId}-${review.round}`;
+}
+
 export function ReviewRoundDetails({ review, zone, action }: { review: ReviewRoundVO; zone: string; action?: ReactNode }) {
   const passed = review.passedAt && new Intl.DateTimeFormat('zh-CN', {
     timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',

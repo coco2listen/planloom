@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useLocation } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Input } from '../../../components/ui/input';
@@ -10,6 +11,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { getSchedulePage, schedulePageQueryKey } from '../../schedule/api/schedule';
 import { transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
 import type { ReviewSequence } from '../types/repetition';
+import { reviewRoundAnchor } from './ReviewRoundDetails';
 import './task-review.css';
 
 const statuses = { ACTIVE: '进行中', PAUSED: '已暂停', ENDED: '已结束', VOIDED: '已作废' } as const;
@@ -25,8 +27,20 @@ export function TaskReviewPanel({ review, taskName, refresh }: {
   taskName: string;
   refresh: () => Promise<unknown>;
 }) {
+  const hash = useLocation({ select: location => location.hash });
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (!hash.startsWith('review-round-')) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const round = document.getElementById(hash) ?? heading.current;
+      round?.focus({ preventScroll: true });
+      round?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
   return <section className="panel task-detail-section task-review-panel">
-    <h2>复习</h2>
+    <h2 ref={heading} tabIndex={-1}>复习</h2>
     <dl className="task-detail-facts"><div><dt>需要复习</dt>
       <dd>{review.needsReview ? '是' : '否'}{review.locked && '（已锁定）'}</dd></div></dl>
     {!review.locked && <small className="muted">{review.needsReview
@@ -94,7 +108,8 @@ function SequenceCard({ sequence, taskName, refresh }: {
       <h3>复习序列 <StatusBadge status={tones[sequence.status]}>{statuses[sequence.status]}</StatusBadge></h3>
       <p className="muted">基准：{shortDate(sequence.baseBusinessDate)} 确认完成</p>
     </div>
-    <ol>{sequence.rounds.map(round => <li key={round.round}>
+    <ol>{sequence.rounds.map(round => <li key={round.round}
+      id={reviewRoundAnchor({ reviewSequenceId: sequence.reviewSequenceId, round: round.round })} tabIndex={-1}>
       <strong>第 {round.round} 轮</strong>
       <span className="muted">间隔 {round.intervalDays} 天</span>
       <span className="muted">{round.dueDate ? `到期 ${shortDate(round.dueDate)}` : `上一轮完成后 ${round.intervalDays} 天`}
