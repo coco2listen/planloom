@@ -35,6 +35,8 @@ public enum ProblemCode {
     DRAFT_CHANGED,
     /** 本地服务或规划空间数据库不可用。 */
     SERVICE_UNAVAILABLE,
+    /** Web 请求基于另一个本地服务进程，未执行操作。 */
+    SERVICE_PROCESS_CHANGED,
     /** MCP 进程无法核实写入是否已经生效。 */
     RESULT_UNVERIFIED,
     /** 服务内部异常阻止请求完成。 */
