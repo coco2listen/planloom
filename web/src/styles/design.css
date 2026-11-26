@@ -121,21 +121,21 @@
 body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
 
 @media (max-width: 700px) {
-  .topbar[data-compact-navigation] {
+  .topbar {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "brand actions" "nav nav";
     gap: var(--spacing-ui-1) var(--spacing-ui-2);
     padding-inline: var(--spacing-ui-3);
   }
-  .topbar[data-compact-navigation] .brand-link { grid-area: brand; }
-  .topbar[data-compact-navigation] .topbar-actions { grid-area: actions; }
-  .topbar[data-compact-navigation] nav {
+  .topbar .brand-link { grid-area: brand; }
+  .topbar .topbar-actions { grid-area: actions; }
+  .topbar nav {
     grid-area: nav;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border-radius: var(--radius-ui-xl);
   }
-  .topbar[data-compact-navigation] nav a { justify-content: center; white-space: nowrap; }
+  .topbar nav a { justify-content: center; white-space: nowrap; }
 }
 
 .ui-alert[data-slot="alert-dialog-content"] {
