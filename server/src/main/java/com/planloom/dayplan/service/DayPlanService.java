@@ -15,6 +15,7 @@ import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
 import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -216,4 +217,13 @@ public interface DayPlanService {
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、版本冲突或该项已有有效执行事实时
      */
     public Replay<FormalPlanSummaryVO> deletePlanItem(long item, long base, String key);
+
+    /** 按原日期、内容和幂等键核实新增计划项；无匹配记录时为空。 */
+    public PlanItemWriteResultVO readCreatePlanItemResult(LocalDate date, String key, CreatePlanItemDTO request);
+
+    /** 按原计划项、内容和幂等键核实时段调整；无匹配记录时为空。 */
+    public PlanItemWriteResultVO readUpdatePlanItemResult(long item, String key, UpdatePlanItemDTO request);
+
+    /** 按原计划项、版本和幂等键核实移除；无匹配记录时为空。 */
+    public PlanItemWriteResultVO readDeletePlanItemResult(long item, long base, String key);
 }

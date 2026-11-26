@@ -270,7 +270,7 @@ type DetailsProps = Owner & {
   taskTitle?: ReactNode;
   reportActivityDeletion?: (title: string) => void;
   restoreActivityListFocus?: () => void;
-  planActions?: { editTime: () => void; remove: () => void };
+  planActions?: { editTime: () => void; remove: () => void; disabled: boolean };
 };
 
 export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
@@ -706,10 +706,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <div className="day-detail-field"><span>时段</span><div className="day-row day-plan-time">
         <span>{displayRange(item.timeRange, zone)} · {displayDuration(item.plannedMinutes * 60)}</span>
         {planActions && actions.includes('EDIT_TIME_RANGE') && <button type="button" className="day-item-icon"
-          aria-label="修改计划时段" title="修改计划时段" disabled={commandsDisabled} onClick={planActions.editTime}><Pencil size={16} aria-hidden /></button>}
+          aria-label="修改计划时段" title="修改计划时段" disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}><Pencil size={16} aria-hidden /></button>}
       </div></div>
       {planActions && (canDelete || deleteBlock) && <div className="day-row">
-        <button type="button" className="day-link day-detail-action" disabled={commandsDisabled || !canDelete}
+        <button type="button" className="day-link day-detail-action" disabled={commandsDisabled || planActions.disabled || !canDelete}
           onClick={planActions.remove}>删除计划项</button>
         {deleteReason && <span className="day-panel-note">{deleteReason}</span>}
       </div>}

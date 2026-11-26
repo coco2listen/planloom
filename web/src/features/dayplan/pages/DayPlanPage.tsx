@@ -10,7 +10,7 @@ import { useDueReviewRounds } from '../../repetition/api/repetition';
 import type { DayPlanItemVO, FreeSlotVO } from '../types/dayplan';
 import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders } from '../components/DayDialog';
+import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayFields } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
@@ -41,6 +41,19 @@ function readPlanView(date: string): PlanView | undefined {
   }
 }
 
+function planItemButton(id: string) {
+  return document.getElementById(`plan-item-${id}`)?.querySelector<HTMLButtonElement>('.day-item-title');
+}
+
+function neighboringItemIds(items: DayPlanItemVO[], item: DayPlanItemVO) {
+  const index = items.indexOf(item);
+  return [items[index + 1], items[index - 1]].flatMap(candidate => candidate ? [candidate.planItemId] : []);
+}
+
+function canRestoreFocus(target: HTMLElement | null | undefined): target is HTMLElement {
+  return !!target?.isConnected && target !== document.body && !target.matches(':disabled');
+}
+
 function activityTime(activity: UnplannedActivityVO, zone: string) {
   const ended = activity.segments.filter(segment => segment.endedAt && !segment.voidSource);
   const single = ended.length === 1 ? ended[0] : undefined;
@@ -59,6 +72,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const router = useRouter();
   const focusHeading = useLocation({ select: location => location.state.focusDayHeading });
   const heading = useRef<HTMLHeadingElement>(null);
+  const planItemsHeading = useRef<HTMLHeadingElement>(null);
   const taskLink = useRef<HTMLAnchorElement>(null);
   const announceDeletion = useContext(DeletionNoticeContext);
   const activityHeading = useRef<HTMLHeadingElement>(null);
@@ -94,7 +108,7 @@ export function DayPlanPage({ date }: { date: string }) {
       sessionStorage.removeItem(viewKey(date));
       if (document.activeElement !== document.body) return;
       window.scrollTo(0, returnView.scroll);
-      const adjacent = nearbyItem && document.getElementById(`plan-item-${nearbyItem.planItemId}`)?.querySelector<HTMLButtonElement>('.day-item-title');
+      const adjacent = nearbyItem && planItemButton(nearbyItem.planItemId);
       const target = returnItem ? taskLink.current : adjacent;
       (target ?? heading.current)?.focus({ preventScroll: true });
     });
@@ -113,6 +127,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const enabledTags = (tags.data ?? []).filter((tag) => !tag.disabledAt);
   const planTags = enabledTags.filter(tag => tag.category === 'TASK' || tag.includeInPlan);
   const commandsDisabled = disconnected || commandPending || plan.isError;
+  const planCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
   const timerCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
     ? items.find((item) => item.planItemId === selection.id)
@@ -126,27 +141,43 @@ export function DayPlanPage({ date }: { date: string }) {
   }
 
   function planEdit(item?: DayPlanItemVO, freeSlot?: FreeSlotVO) {
-    if (!formalPlan) return;
+    if (!formalPlan || planCommandsDisabled) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    let savedItemId: string | undefined;
     let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
+    async function send(input: DayFields, key: string, verify: boolean) {
+      const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
+      const headers = idempotencyHeaders(key);
+      if (item) {
+        const update = verify ? api.readUpdatePlanItemResult : api.updatePlanItem;
+        return (await update(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), headers)).data.data;
+      }
+      const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
+      if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
+      const review = input.kind === 'REVIEW' && selected
+        ? { reviewSequenceId: selected.reviewSequenceId, round: selected.round } : undefined;
+      const create = verify ? api.readCreatePlanItemResult : api.createPlanItem;
+      const saved = (await create(date, createPlanItemSchema.parse({
+        basePlanVersion, timeRange, activityTagId: input.activityTagId, review,
+        kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
+      }), headers)).data.data;
+      savedItemId = saved?.planItemId;
+      return saved;
+    }
     openForm({
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: item
         ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
         : <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
           dueRounds={schedulableRounds} />,
-      submit: (input, key) => {
-        const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
-        if (item) return api.updatePlanItem(item.planItemId, updatePlanItemSchema.parse({ basePlanVersion, timeRange }), idempotencyHeaders(key));
-        const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
-        if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
-        const review = input.kind === 'REVIEW' && selected
-          ? { reviewSequenceId: selected.reviewSequenceId, round: selected.round } : undefined;
-        return api.createPlanItem(date, createPlanItemSchema.parse({
-          basePlanVersion, timeRange, activityTagId: input.activityTagId, review,
-          kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
-        }), idempotencyHeaders(key));
-      },
+      submit: (input, key) => send(input, key, false),
+      readResult: async (input, key) => (await send(input, key, true)) !== null,
+      restoreFocus: freeSlot ? () => {
+        const replacement = savedItemId ? document.getElementById(`day-track-item-${savedItemId}`) : null;
+        const target = [trigger, replacement, planItemsHeading.current].find(canRestoreFocus);
+        if (target && document.activeElement === document.body) target.focus();
+      } : undefined,
       resolveConflict: async (problem) => {
         await refresh();
         if (!problem.versionConflict) return false;
@@ -157,9 +188,25 @@ export function DayPlanPage({ date }: { date: string }) {
   }
 
   function planRemove(item: DayPlanItemVO) {
+    if (planCommandsDisabled) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const neighbors = neighboringItemIds(items, item);
+    let adjacentId: string | undefined;
     openForm({
-      title: '删除计划项', submitLabel: '确认删除', danger: true, content: <p>从正式计划移除「{item.title}」。</p>,
+      title: '删除计划项', submitLabel: '确认删除', danger: true,
+      content: <p>从正式计划移除「{item.title}」 · {displayRange(item.timeRange, zone)}。</p>,
       submit: (_, key) => api.deletePlanItem(item.planItemId, item.planVersion, idempotencyHeaders(key)),
+      readResult: async (_, key) => (await api.readDeletePlanItemResult(item.planItemId, item.planVersion, idempotencyHeaders(key))).data.data !== null,
+      refreshAfterConflict: true,
+      afterSave: () => {
+        adjacentId = neighbors.find(id => canRestoreFocus(planItemButton(id)));
+        setSelection(adjacentId ? { kind: 'PLAN_ITEM', id: adjacentId } : undefined);
+      },
+      restoreFocus: () => {
+        const adjacent = adjacentId ? planItemButton(adjacentId) : undefined;
+        const target = [adjacent, trigger, planItemsHeading.current].find(canRestoreFocus);
+        if (target && document.activeElement === document.body) target.focus();
+      },
     });
   }
 
@@ -214,15 +261,15 @@ export function DayPlanPage({ date }: { date: string }) {
     {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
     <div className="day-grid" data-has-detail={showVersions || Boolean(selectedItem || selectedActivity)}>
       <Timeline day={day} formalLayout slots={scheduleTrack} freeSlots={data.freeSlots} items={items}
-        createInSlot={canAddPlanItem && !commandsDisabled && planTags.length > 0 ? slot => planEdit(undefined, slot) : undefined} activeId={selectedItem?.planItemId} select={selectItem} />
+        createInSlot={canAddPlanItem && !planCommandsDisabled && planTags.length > 0 ? slot => planEdit(undefined, slot) : undefined} activeId={selectedItem?.planItemId} select={selectItem} />
       <div className="day-main">
         <section className="panel day-plan-card">
           <div className="day-panel-title">
-            <h2>计划项</h2>
+            <h2 ref={planItemsHeading} tabIndex={-1}>计划项</h2>
             <div className="day-actions">
               {unplannedInPlanHeader && <button type="button" className="day-create-activity" disabled={commandsDisabled || !enabledTags.length}
                 onClick={() => openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>}
-              {canAddPlanItem && <button className="button-secondary" type="button" disabled={commandsDisabled || !planTags.length}
+              {canAddPlanItem && <button className="button-secondary" type="button" disabled={planCommandsDisabled || !planTags.length}
                 onClick={() => planEdit()}>新增计划项</button>}
             </div>
           </div>
@@ -304,13 +351,12 @@ export function DayPlanPage({ date }: { date: string }) {
           item={selectedItem} tags={enabledTags} zone={zone} running={runningTimer}
           commandsDisabled={commandsDisabled} openForm={openForm} run={(action) => void run(action)} refresh={refresh}
           future={day.relation === 'FUTURE'} saved={!plan.isError}
-          planActions={{ editTime: () => planEdit(selectedItem), remove: () => planRemove(selectedItem) }}
+          planActions={{ editTime: () => planEdit(selectedItem), remove: () => planRemove(selectedItem), disabled: planCommandsDisabled }}
           taskTitle={selectedItem.task && <Link ref={taskLink} to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
             className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
             state={{ fromDayPlan: date }} onClick={event => {
               if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-              const index = items.indexOf(selectedItem);
-              const neighborIds = [items[index + 1], items[index - 1]].flatMap(item => item ? [item.planItemId] : []);
+              const neighborIds = neighboringItemIds(items, selectedItem);
               sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY, neighborIds }));
             }}>{selectedItem.title}</Link>}
         />}

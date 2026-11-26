@@ -90,6 +90,7 @@ import com.planloom.dayplan.model.vo.FreeSlotVO;
 import com.planloom.dayplan.model.vo.OccupationConflictDetailVO;
 import com.planloom.dayplan.model.vo.PlanItemBlockedActionVO;
 import com.planloom.dayplan.model.vo.PlanItemHintsVO;
+import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionChangeVO;
 import com.planloom.dayplan.model.vo.PlanVersionDraftOriginVO;
 import com.planloom.dayplan.model.vo.PlanVersionItemVO;
@@ -202,6 +203,9 @@ public class DayPlanServiceImpl implements DayPlanService {
      * 正式计划项幂等记录使用的资源类型。
      */
     private static final String ITEM = "PLAN_ITEM";
+    private static final String CREATE_PLAN_ITEM = "createPlanItem";
+    private static final String UPDATE_PLAN_ITEM = "updatePlanItem";
+    private static final String DELETE_PLAN_ITEM = "deletePlanItem";
     private final PlanVersionItemMapper versionRows;
     private final DraftRevisionItemMapper draftRows;
     private final DayPlanMapper mapper;
@@ -774,7 +778,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request) {
-        String operation = "createPlanItem";
+        String operation = CREATE_PLAN_ITEM;
         Replay<DayPlanItemVO> replay = audit.replay(
             key,
             operation,
@@ -822,7 +826,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<DayPlanItemVO> updatePlanItem(long id, String key, UpdatePlanItemDTO request) {
-        String operation = "updatePlanItem";
+        String operation = UPDATE_PLAN_ITEM;
         Replay<DayPlanItemVO> replay = audit.replay(
             key,
             operation,
@@ -875,7 +879,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<FormalPlanSummaryVO> deletePlanItem(long id, long base, String key) {
-        String operation = "deletePlanItem";
+        String operation = DELETE_PLAN_ITEM;
         Replay<FormalPlanSummaryVO> replay = audit.replay(
             key,
             operation,
@@ -916,6 +920,28 @@ public class DayPlanServiceImpl implements DayPlanService {
             operationId,
             now,
             summary(mapper.selectById(plan.getId()), remaining));
+    }
+
+    @Override
+    public PlanItemWriteResultVO readCreatePlanItemResult(LocalDate date, String key, CreatePlanItemDTO request) {
+        return planItemWriteResult(audit.replay(key, CREATE_PLAN_ITEM, false, request, date,
+            record -> record.resourceId()));
+    }
+
+    @Override
+    public PlanItemWriteResultVO readUpdatePlanItemResult(long id, String key, UpdatePlanItemDTO request) {
+        return planItemWriteResult(audit.replay(key, UPDATE_PLAN_ITEM, false, request, id,
+            record -> record.resourceId()));
+    }
+
+    @Override
+    public PlanItemWriteResultVO readDeletePlanItemResult(long id, long base, String key) {
+        // 删除的原响应资源是正式计划，核实所用的计划项身份来自原请求范围。
+        return planItemWriteResult(audit.replay(key, DELETE_PLAN_ITEM, false, base, id, record -> id));
+    }
+
+    private static PlanItemWriteResultVO planItemWriteResult(Replay<Long> saved) {
+        return saved == null ? null : new PlanItemWriteResultVO(text(saved.body()));
     }
 
     @Override

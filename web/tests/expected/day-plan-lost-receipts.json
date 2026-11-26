@@ -1,0 +1,48 @@
+{
+  "prefill": [
+    "2026-11-16T15:10",
+    "2026-11-16T16:30"
+  ],
+  "observed": [
+    {
+      "phase": "新增",
+      "status": 200,
+      "resultMatches": true,
+      "originalKey": true,
+      "originalBody": true
+    },
+    {
+      "phase": "移除",
+      "status": 200,
+      "resultMatches": true,
+      "originalKey": true,
+      "originalBody": true
+    }
+  ],
+  "afterCreate": {
+    "active": "定位到回看 JVM 内存模型笔记",
+    "overflow": 0,
+    "scroll": true
+  },
+  "stillSelected": "true",
+  "afterRemove": {
+    "active": "整理面试笔记",
+    "overflow": 0,
+    "scroll": true
+  },
+  "selectedAfterRemove": "true",
+  "recordedAfterRemoval": {
+    "status": 200,
+    "originalItem": true
+  },
+  "wrongVersion": {
+    "status": 422,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  "current": {
+    "version": 5,
+    "itemCount": 7,
+    "absent": true,
+    "slotRestored": 1
+  }
+}

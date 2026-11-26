@@ -150,7 +150,7 @@ export function Timeline({ day, slots, freeSlots, items, activeId, select, forma
           <Plus size={12} aria-hidden />
         </button>;
       })}
-      {items.map((item) => <button key={item.planItemId} aria-label={`定位到${item.title}`} title={item.title}
+      {items.map((item) => <button key={item.planItemId} id={`day-track-item-${item.planItemId}`} aria-label={`定位到${item.title}`} title={item.title}
         className="day-track-item" data-tone={(item.activityTag.colorKey ?? item.activityTag.builtinCode)?.toLowerCase()} aria-pressed={activeId === item.planItemId}
         style={position(item.timeRange)} onClick={() => select(item.planItemId)} />)}
     </div>

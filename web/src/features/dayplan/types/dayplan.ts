@@ -16,6 +16,7 @@ export type ReviewRefDTO = z.output<typeof reviewRefSchema>;
 export type TimeRangeDTO = z.output<typeof timeRangeSchema>;
 export type UpdateDraftItemDTO = z.output<typeof updateDraftItemSchema>;
 export type UpdatePlanItemDTO = z.output<typeof updatePlanItemSchema>;
+export type PlanItemWriteResultVO = { planItemId: string };
 type PlanItemKind = z.output<typeof planItemKindSchema>;
 
 export interface ReplaceDraftDTO {
