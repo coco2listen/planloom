@@ -213,3 +213,42 @@ test('窄屏规则正文冲突保留两值和输入，按用户选择读取实�
     filterRetained: await includeDisabled.isChecked(),
   }, null, 2) + '\n').toMatchSnapshot('rules-narrow-text-conflict.json')
 })
+
+test('窄屏逐项拒绝与确认规则提议，核对导航数量和实际生效范围', async ({ page, service }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { data, mcp } = await goalTestSession(page, service)
+  const proposal = (body: string) => data('POST', '/rules', { body, dateFrom: null, dateTo: null, goalIds: [] }, mcp)
+  const kept = '使用规划中的复习分类。'
+  const rejected = '不适用的提议。'
+  await proposal(kept)
+  await proposal(rejected)
+  await page.goto(service.url + '/rules')
+  const nav = page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '规则与决策' })
+  const pending = page.getByRole('region', { name: '新规则提议' })
+  const filter = page.getByRole('switch', { name: '显示已停用' })
+  await pending.waitFor()
+  await filter.press('Space')
+  const before = await nav.innerText()
+  const rejectedCard = pending.locator('.pending-change-card').filter({ hasText: rejected })
+  await rejectedCard.getByRole('button', { name: '拒绝', exact: true }).press('Enter')
+  const reason = rejectedCard.getByLabel('拒绝理由（选填）')
+  await reason.fill('采用另一条适用的规则。')
+  await rejectedCard.getByRole('button', { name: '确认拒绝', exact: true }).press('Enter')
+  const rejectedResult = page.getByRole('status').filter({ hasText: '已拒绝待确认变更' })
+  await rejectedResult.waitFor()
+  await nav.getByText('1', { exact: true }).waitFor()
+  const declined = { feedback: (await rejectedResult.innerText()).replace(/\n+/g, '\n'), nav: await nav.innerText(),
+    focused: await rejectedResult.getByRole('button', { name: '知道了' }).and(page.locator(':focus')).count() }
+  const keptCard = pending.locator('.pending-change-card').filter({ hasText: kept })
+  const impact = await keptCard.getByText(/确认后创建这条长期规则/).textContent()
+  await keptCard.getByRole('button', { name: '确认执行', exact: true }).press('Enter')
+  await page.getByRole('region', { name: '长期规则' }).getByRole('article', { name: kept }).waitFor()
+  const applied = await page.getByRole('status').filter({ hasText: '新规则已生效' }).innerText()
+  await nav.getByText('1', { exact: true }).waitFor({ state: 'detached' })
+  const facts = await data('GET', '/rules?includeDisabled=true')
+  expect(JSON.stringify({ before, declined, impact, applied, after: await nav.innerText(),
+    active: facts.items.map((item: { body: string; scope: { kind: string } }) => [item.body, item.scope.kind]),
+    filter: await filter.isChecked(), overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }, null, 2) + '\n').toMatchSnapshot('rules-narrow-review-result.json')
+})

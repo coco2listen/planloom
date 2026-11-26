@@ -1,6 +1,7 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { FileText, FlagTriangleRight, GitFork, List, Lock, Milestone, Route } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
+import { useLayoutEffect, useRef } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { useDecisions } from '../api/decisions';
 import type { Decision, DecisionLink, DecisionStatus } from '../types/decision';
@@ -70,9 +71,18 @@ function DecisionGroup({ status, count, items }: { status: DecisionStatus; count
 export function DecisionSection() {
   const query = useDecisions();
   const data = query.data;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retryTrigger = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (query.isError || !retryTrigger.current) return;
+    const trigger = retryTrigger.current;
+    retryTrigger.current = null;
+    if (!trigger.isConnected && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [query.isError]);
+
   return <section className="decisions-section" aria-labelledby="decisions-heading">
     <header>
-      <h2 id="decisions-heading">决策</h2>
+      <h2 id="decisions-heading" tabIndex={-1} ref={heading}>决策</h2>
       {data && <span>共 {data.total} 项</span>}
       <span className="decision-readonly"><Lock aria-hidden="true" />只读</span>
     </header>
@@ -81,7 +91,10 @@ export function DecisionSection() {
       <span /><span /><span />
     </div>}
     <ConnectionReadStatus time={query.dataUpdatedAt} />
-    {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
+    {query.isError && <Feedback error={query.error} retry={() => {
+      retryTrigger.current = document.activeElement;
+      void query.refetch({ cancelRefetch: false });
+    }} />}
     {data?.total === 0 && <div className="panel decision-empty"><List aria-hidden="true" />
       <strong>还没有决策</strong><p>在规划对话中记录决策后，可在这里查看。</p>
     </div>}
