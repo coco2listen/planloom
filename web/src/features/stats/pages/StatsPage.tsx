@@ -9,21 +9,23 @@ import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { displayTime } from '../../dayplan/components/DayFrame';
 import { useListGoals } from '../../goal/api/goals';
 import { useListActivityTags } from '../../schedule/api/schedule';
+import { useServiceUnavailable } from '../../settings/api/health';
 import { useStats } from '../api/stats';
 import { statsDuration, shortStatsDate } from '../components/StatsDuration';
 import { StatsBreakdown } from '../components/StatsBreakdown';
 import { StatsTrend } from '../components/StatsTrend';
 import { StatsMainChart } from '../components/StatsMainChart';
-import type { StatsSearch, StatsVO } from '../types/stats';
+import type { StatsPeriod, StatsSearch, StatsVO } from '../types/stats';
 import './stats.css';
 
 const periods = [['DAY', '日'], ['WEEK', '周'], ['MONTH', '月']] as const;
 const dimensions = [['GOAL', '按目标'], ['ACTIVITY_TAG', '按活动类别']] as const;
 
-function nextAnchor(data: StatsVO, interval: number) {
-  const value = new Date(data.range.startDate + 'T12:00:00Z');
-  if (data.period === 'MONTH') value.setUTCMonth(value.getUTCMonth() + interval);
-  else value.setUTCDate(value.getUTCDate() + interval * (data.period === 'WEEK' ? 7 : 1));
+function nextAnchor(period: StatsPeriod, anchor: string, interval: number) {
+  const value = new Date(anchor + 'T12:00:00Z');
+  if (period === 'MONTH') value.setUTCMonth(value.getUTCMonth() + interval, 1);
+  else if (period === 'WEEK') value.setUTCDate(value.getUTCDate() - (value.getUTCDay() + 6) % 7 + interval * 7);
+  else value.setUTCDate(value.getUTCDate() + interval);
   return value.toISOString().slice(0, 10);
 }
 
@@ -41,10 +43,35 @@ export function StatsPage() {
   const search = useSearch({ from: '/stats' });
   const navigate = useNavigate({ from: '/stats' });
   const stats = useStats(search);
-  const data = stats.data;
-  const coordinateDate = data?.period === 'DAY' ? data.range.startDate : data?.runningSegment?.businessDate;
+  const result = stats.isPlaceholderData ? undefined : stats.data;
+  const coordinateDate = result?.period === 'DAY' ? result.range.startDate : result?.runningSegment?.businessDate;
   const businessDay = useGetDayPlan(coordinateDate ?? '', { enabled: !!coordinateDate });
-  const zone = businessDay.data?.day.zoneId;
+  const queriedZone = businessDay.data?.day.zoneId;
+  const [previousRead, setPreviousRead] = useState<{ data: StatsVO; zone?: string; time: number }>();
+  const currentRead = result && (!coordinateDate || queriedZone)
+    ? { data: result, zone: queriedZone, time: stats.dataUpdatedAt } : undefined;
+  // 统计事实和时区都齐备后一起替换视图，等待读回时主图保留原来的数据和位置。
+  if (currentRead && (previousRead?.data !== currentRead.data || previousRead.zone !== queriedZone || previousRead.time !== currentRead.time)) {
+    setPreviousRead(currentRead);
+  }
+  const displayed = currentRead ?? previousRead;
+  const data = displayed?.data;
+  const zone = displayed?.zone;
+  const zoneError = coordinateDate && !queriedZone ? businessDay.error : undefined;
+  const readError = stats.error ?? zoneError;
+  const reading = !currentRead && !readError;
+  const unavailable = useServiceUnavailable();
+  const period = search.period ?? 'MONTH';
+  const anchor = search.anchor ?? data?.currentBusinessDate;
+  const following = anchor && nextAnchor(period, anchor, 1);
+
+  function move(interval: number) {
+    if (!data || unavailable) return;
+    void navigate({ search: previous => {
+      const date = nextAnchor(previous.period ?? 'MONTH', previous.anchor ?? data.currentBusinessDate, interval);
+      return date > data.currentBusinessDate ? previous : { ...previous, anchor: date };
+    }, replace: true });
+  }
 
   function change(patch: StatsSearch) {
     void navigate({ search: previous => ({ ...previous, ...patch }), replace: true });
@@ -53,34 +80,41 @@ export function StatsPage() {
   return <main className="page-frame stats-page">
     <h1 className="page-title">统计</h1>
     <section className="panel stats-filters" aria-label="统计筛选">
-      <div className="stats-segmented" aria-label="周期">{periods.map(([period, label]) => <button key={period}
-        type="button" disabled={stats.isError} aria-pressed={(search.period ?? 'MONTH') === period}
-        onClick={() => change({ period })}>{label}</button>)}</div>
-      {data && <>
+      <div className="stats-segmented" aria-label="周期">{periods.map(([option, label]) => <button key={option}
+        type="button" disabled={unavailable} aria-pressed={period === option}
+        onClick={() => change({ period: option })}>{label}</button>)}</div>
+      {data && anchor && <>
         <div className="stats-date-controls">
-          <button type="button" className="stats-period-arrow" aria-label="上一个周期" disabled={stats.isError}
-            onClick={() => change({ anchor: nextAnchor(data, -1) })}><ChevronLeft size={16} aria-hidden /></button>
-          <BusinessDatePicker label="日期" value={search.anchor ?? data.currentBusinessDate} iconOnly
-            triggerText={periodLabel(data)} today={data.currentBusinessDate} latest={data.currentBusinessDate} disabled={stats.isError}
+          <button type="button" className="stats-period-arrow" aria-label="上一个周期" disabled={unavailable}
+            onClick={() => move(-1)}><ChevronLeft size={16} aria-hidden /></button>
+          <BusinessDatePicker label="日期" value={anchor} iconOnly
+            triggerText={periodLabel(data)} today={data.currentBusinessDate} latest={data.currentBusinessDate} disabled={unavailable}
             onChange={anchor => change({ anchor })} />
           <button type="button" className="stats-period-arrow" aria-label="下一个周期"
-            disabled={stats.isError || nextAnchor(data, 1) > data.currentBusinessDate}
-            onClick={() => change({ anchor: nextAnchor(data, 1) })}><ChevronRight size={16} aria-hidden /></button>
-          <button type="button" className="stats-today" disabled={stats.isError}
+            disabled={unavailable} aria-disabled={!!following && following > data.currentBusinessDate}
+            onClick={() => move(1)}><ChevronRight size={16} aria-hidden /></button>
+          <button type="button" className="stats-today" disabled={unavailable}
             onClick={() => change({ anchor: undefined })}>今天</button>
-          <small className="stats-period-state" data-complete={data.range.complete}>{data.range.complete ? '已结束' : '不完整'}</small>
+          <small className="stats-period-state" role="status" data-complete={!reading && data.range.complete}>
+            {reading ? <>读取中<span className="sr-only">，仍显示 {periodLabel(data)} 的统计</span></>
+              : data.range.complete ? '已结束' : '不完整'}
+          </small>
         </div>
         <div className="stats-filter-end">
           <div className="stats-segmented stats-dimension" aria-label="统计维度">{dimensions.map(([dimension, label]) =>
             <button type="button" key={dimension} aria-pressed={(search.dimension ?? 'GOAL') === dimension}
-              disabled={stats.isError} onClick={() => change({ dimension, filter: undefined })}>{label}</button>)}</div>
-          <ScopePicker data={data} disabled={stats.isError} change={filter => change({ filter })} />
+              disabled={unavailable} onClick={() => change({ dimension, filter: undefined })}>{label}</button>)}</div>
+          <ScopePicker data={data} disabled={unavailable || data.dimension !== (search.dimension ?? 'GOAL')}
+            change={filter => change({ filter })} />
         </div>
       </>}
     </section>
-    <ConnectionReadStatus time={stats.dataUpdatedAt} />
+    <ConnectionReadStatus time={displayed?.time ?? 0} />
     {stats.error && <Feedback error={stats.error} retry={() => void stats.refetch()}>
       {data && '统计可能已过期，正在显示上次读取的数据。'}
+    </Feedback>}
+    {zoneError && <Feedback error={zoneError} retry={() => void businessDay.refetch()}>
+      无法读取该业务日的时区。{data && '正在显示上次读取的统计。'}
     </Feedback>}
     {data ? <>
       <StatsKpis data={data} />
@@ -88,11 +122,9 @@ export function StatsPage() {
         有尚未计入的执行时段：{shortStatsDate(data.runningSegment.businessDate).replace('/', '月')}日 {displayTime(data.runningSegment.startedAt, zone)}
         {' '}开始的计时仍在进行中，结束后按开始业务日期计入统计。
       </p>}
-      {coordinateDate && !zone && businessDay.isError && <Feedback error={businessDay.error}
-        retry={() => void businessDay.refetch()}>无法读取该业务日的时区。</Feedback>}
-      {(data.period !== 'DAY' || zone) && <StatsMainChart data={data} zone={zone} />}
+      <StatsMainChart data={data} zone={zone} />
       <div className="stats-analysis"><StatsBreakdown data={data} /><StatsTrend data={data} /></div>
-    </> : !stats.error && <div className="panel stats-loading" role="status">正在读取统计…</div>}
+    </> : !readError && <div className="panel stats-loading" role="status">正在读取统计…</div>}
   </main>;
 }
 

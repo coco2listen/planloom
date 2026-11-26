@@ -122,3 +122,76 @@ test('统计页面按目标筛选更新指标和主图，保留缺失与零值�
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('stats-core-formal.json');
   }
 });
+
+test('统计连续用所选周期导航，两段读取时保留上次口径、图表位置与按键焦点', async ({ page, service }) => {
+  await service.setClock('2026-11-19T04:00:00Z');
+  await prepareWorkspace(page, service.url);
+  await page.goto(service.url + '/stats');
+  const date = page.getByRole('button', { name: '打开日期选择器' });
+  await date.getByText('2026年11月').waitFor();
+
+  let firstStarted!: () => void;
+  let releaseFirst!: () => void;
+  const firstStartedReading = new Promise<void>(done => { firstStarted = done; });
+  const firstHeld = new Promise<void>(done => { releaseFirst = done; });
+  await page.route('**/api/stats?period=DAY', async route => {
+    firstStarted();
+    await firstHeld;
+    await route.continue().catch(() => {});
+  }, { times: 1 });
+  let dateStarted!: (businessDate: string) => void;
+  let releaseDate!: () => void;
+  const dateStartedReading = new Promise<string>(done => { dateStarted = done; });
+  const dateHeld = new Promise<void>(done => { releaseDate = done; });
+  await page.route(/\/api\/days\/\d{4}-\d{2}-\d{2}$/, async route => {
+    dateStarted(new URL(route.request().url()).pathname.split('/').at(-1)!);
+    await dateHeld;
+    await route.continue();
+  }, { times: 1 });
+
+  const sample = () => page.evaluate(() => {
+    const chart = document.querySelector<HTMLElement>('.stats-chart');
+    const mainPlot = document.querySelector<HTMLElement>('.stats-main-plot');
+    const analysis = document.querySelector<HTMLElement>('.stats-analysis');
+    const focus = document.activeElement;
+    return {
+      search: location.search,
+      period: document.querySelector('.stats-segmented button[aria-pressed=true]')?.textContent,
+      date: document.querySelector('.stats-date-controls button[aria-label="打开日期选择器"]')?.textContent?.trim(),
+      active: focus?.getAttribute('aria-label') ?? focus?.textContent?.trim(),
+      status: document.querySelector('.stats-period-state')?.textContent?.trim(),
+      chart: chart && [Math.round(chart.getBoundingClientRect().top + scrollY), Math.round(chart.getBoundingClientRect().height)],
+      buckets: mainPlot?.dataset.bucketCount ?? null,
+      analysisTop: analysis && Math.round(analysis.getBoundingClientRect().top + scrollY),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  await page.getByRole('heading', { name: '统计', exact: true }).evaluate(node => {
+    node.setAttribute('tabindex', '-1');
+    (node as HTMLElement).focus();
+  });
+  const month = await sample();
+  try {
+    await page.getByRole('button', { name: '日', exact: true }).press('Enter');
+    await firstStartedReading;
+    const awaitingStats = await sample();
+    const previousDay = page.waitForResponse(response => new URL(response.url()).pathname === '/api/stats'
+      && new URL(response.url()).searchParams.has('anchor'));
+    await page.getByRole('button', { name: '上一个周期', exact: true }).press('Enter');
+    const received = await previousDay;
+    const facts = (await received.json()).data as StatsVO;
+    const requestedZone = await dateStartedReading;
+    const awaitingZone = await sample();
+    releaseDate();
+    await page.locator('.stats-main-plot[data-bucket-count="6"]').waitFor();
+    const day = await sample();
+    releaseFirst();
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const afterFirst = await sample();
+    expect(JSON.stringify({ month, awaitingStats, requested: [facts.period, facts.range.startDate, requestedZone],
+      awaitingZone, day, afterFirst }, null, 2) + '\n').toMatchSnapshot('stats-pending-period.json');
+  } finally {
+    releaseDate();
+    releaseFirst();
+  }
+});
