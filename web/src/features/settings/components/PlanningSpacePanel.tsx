@@ -10,7 +10,7 @@ import { FieldRow } from '../../../components/common/FieldRow';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { ProblemError } from '../../../lib/http';
-import { cancelRelocation, planningSpaceQueryKey, scheduleRelocation, type useGetPlanningSpace } from '../../setup/api/setup';
+import { cancelRelocation, planningSpaceProcessQueryKey, planningSpaceQueryKey, scheduleRelocation, type useGetPlanningSpace } from '../../setup/api/setup';
 import type { PlanningSpaceVO, RelocationVO } from '../../setup/types/setup';
 import type { ApiResponse } from '../../../types/api';
 import { healthQueryKey } from '../api/health';
@@ -59,7 +59,7 @@ function spaceNotices(data: PlanningSpaceVO, degraded: boolean): SpaceNotice[] {
 async function cachePlanningSpace(response: ApiResponse<PlanningSpaceVO>, pid: number) {
   const stillCurrent = () => queryClient.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data.pid === pid;
   if (!stillCurrent()) return false;
-  const scopedKey = [...planningSpaceQueryKey, pid];
+  const scopedKey = planningSpaceProcessQueryKey(pid);
   await Promise.all([
     queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true }),
     queryClient.cancelQueries({ queryKey: scopedKey, exact: true }),
@@ -199,7 +199,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
     onSuccess: async (response, operation) => { await cachePlanningSpace(response, operation.servicePid); },
     onError: async (error, { servicePid, relocation }) => {
       await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, type: 'active' });
-      const current = queryClient.getQueryState<ApiResponse<PlanningSpaceVO>>([...planningSpaceQueryKey, servicePid]);
+      const current = queryClient.getQueryState<ApiResponse<PlanningSpaceVO>>(planningSpaceProcessQueryKey(servicePid));
       const changed = error instanceof ProblemError && error.problem.code === 'PLANNING_SPACE_RELOCATION_CHANGED';
       const path = changed ? (current?.status === 'success' ? current.data?.data.data.pendingRelocation?.directory : undefined) : relocation.directory;
       setProblem({ title: error instanceof ProblemError ? error.message : '无法确认取消更换的结果', path });

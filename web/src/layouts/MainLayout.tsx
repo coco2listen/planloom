@@ -8,7 +8,7 @@ import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
 import { healthQueryKey, localServiceResource, serviceUnavailable, setWorkspaceAdmission } from '../lib/http';
 import { Brand } from '../components/common/Brand';
-import { useGetPlanningSpace, useWelcomeProgress } from '../features/setup/api/setup';
+import { planningSpaceQueryKey, useGetPlanningSpace, useWelcomeProgress, welcomeQueryKey } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../components/common/DesignFeedback';
 import { validateSettingsSearch } from '../routes/settings';
@@ -37,7 +37,7 @@ export function MainLayout() {
   const health = useGetHealth(3000);
   const unavailable = serviceUnavailable(health.error);
   const abnormal = health.isError || health.data?.data.data.status === 'DEGRADED';
-  const interrupted = useRef(false);
+  const interrupted = useRef<{ pid?: number } | undefined>(undefined);
   const service = health.data?.data.data;
   const pid = service?.pid;
   const initialPid = useRef<number | undefined>(undefined);
@@ -78,8 +78,8 @@ export function MainLayout() {
   const readOnly = !workspaceReady && Boolean(workspace);
   const generation = workspace?.generation ?? 0;
   const admittedWorkspace = workspace?.admitted ?? false;
-  const admission = useMemo(() => ({ generation, readOnly, admitted: admittedWorkspace }),
-    [admittedWorkspace, generation, readOnly]);
+  const admission = useMemo(() => ({ generation, readOnly, admitted: admittedWorkspace, workspace }),
+    [admittedWorkspace, generation, readOnly, workspace]);
 
   useLayoutEffect(() => {
     if (candidate && pid !== undefined) {
@@ -118,11 +118,26 @@ export function MainLayout() {
     }
     // 历史返回可能发生在下一次轮询前，先确认新入口拿到的健康状态仍有效。
     let current = true;
-    void confirmPath().then(result => {
-      const status = result.data?.data.data;
-      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) confirmView();
+    function confirmAfterNavigation() {
+      void confirmPath().then(result => {
+        const status = result.data?.data.data;
+        if (current && !result.isError && status?.status === 'UP' && status.pid === pid) confirmView();
+      });
+    }
+    if (document.hidden) {
+      confirmAfterNavigation();
+      return () => { current = false; };
+    }
+    // 先呈现新入口，再发起本次导航的健康核实。
+    let pending: number | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      pending = window.setTimeout(confirmAfterNavigation, 0);
     });
-    return () => { current = false; };
+    return () => {
+      current = false;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(pending);
+    };
   }, [pathname, pid, view, workspaceReady]);
 
   const shell = useAppShell(workspaceReady && admitted && !inWelcome);
@@ -161,13 +176,27 @@ export function MainLayout() {
 
   useEffect(() => {
     if (readOnly || unavailable || abnormal) {
-      interrupted.current = true;
-    } else if (workspaceReady && interrupted.current) {
-      interrupted.current = false;
-      void queryClient.refetchQueries({ type: 'active', predicate: query => query.queryKey[0] !== healthQueryKey[0] },
-        { cancelRefetch: false });
+      interrupted.current ??= { pid: workspace?.pid };
+      return;
     }
-  }, [abnormal, readOnly, unavailable, workspaceReady]);
+    if (!workspaceReady || !interrupted.current) return;
+    const restarted = interrupted.current.pid !== pid;
+    interrupted.current = undefined;
+    const recoveredPlanning = restarted ? planning.data : undefined;
+    if (recoveredPlanning && queryClient.getQueryState(planningSpaceQueryKey)) {
+      // 设置等入口沿用无 PID 键保留缓存显示。用已核实的规划空间回执更新这份缓存。
+      void queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true });
+      queryClient.setQueryData(planningSpaceQueryKey, recoveredPlanning);
+    }
+    void queryClient.refetchQueries({ type: 'active', predicate: query => {
+      const [resource, process] = query.queryKey;
+      // 新进程的引导和规划空间回执已用于放行，接着刷新其余数据。
+      const verifiedPlanningQuery = resource === planningSpaceQueryKey[0] &&
+        (process === pid || (process === undefined && recoveredPlanning));
+      const verified = restarted && (verifiedPlanningQuery || (resource === welcomeQueryKey[0] && process === pid));
+      return resource !== healthQueryKey[0] && !verified;
+    } }, { cancelRefetch: false });
+  }, [abnormal, pid, planning.data, readOnly, unavailable, workspace?.pid, workspaceReady]);
 
   // 重定向只随目标和当前路径触发一次；跳转期间的重新渲染不能再次发起导航，否则会互相取消形成死循环。
   const redirectTo = !service || (ready && !welcome.data) ? undefined

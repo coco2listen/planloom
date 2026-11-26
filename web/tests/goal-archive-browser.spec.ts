@@ -141,6 +141,120 @@ test('归档和撤销分别丢失响应，按原版本及幂等键核实已提�
     .toMatchSnapshot('goal-archive-readback.json')
 })
 
+test('换进程核实同一规划空间时，已提交的归档仍可撤销', async ({ page, service }) => {
+  const { completed, data } = await seedTerminalGoals(page, service)
+  await page.goto(service.url + completed)
+  const archivedResponse = Promise.withResolvers<number>()
+  const releaseArchive = Promise.withResolvers<void>()
+  const planningStarted = Promise.withResolvers<void>()
+  const releasePlanning = Promise.withResolvers<void>()
+  const archiveUrl = service.url + '/api' + completed + '/archive'
+  const originalPid = (await service.health()).pid
+  const connection = page.getByRole('button', { name: '已连接，刷新状态', exact: true })
+  await connection.waitFor()
+  await page.route(archiveUrl, async route => {
+    const response = await route.fetch()
+    const body = await response.body()
+    archivedResponse.resolve(response.status())
+    await releaseArchive.promise
+    await route.fulfill({ status: response.status(), headers: response.headers(), body })
+  }, { times: 1 })
+  await page.route(service.url + '/api/settings/planning-space', async route => {
+    const requestPid = route.request().headers()['x-planloom-service-pid']
+    if (requestPid && requestPid !== String(originalPid)) {
+      planningStarted.resolve()
+      await releasePlanning.promise
+    }
+    await route.continue()
+  })
+  try {
+    await details(page).getByRole('button', { name: '归档', exact: true }).click()
+    const archiveStatus = await archivedResponse.promise
+    await service.restartInitialized()
+    await planningStarted.promise
+    releaseArchive.resolve()
+    const message = await toast(page).locator('.ui-toast-message').textContent()
+    const undo = toast(page).getByRole('button', { name: '撤销', exact: true })
+    const undoWhileVerifying = await undo.count()
+    releasePlanning.resolve()
+    await connection.waitFor()
+    const undoAfterRecovery = await undo.count()
+    if (undoAfterRecovery) {
+      await undo.click()
+      await toast(page).getByText('已撤销归档「完成的方案」', { exact: true }).waitFor()
+    }
+    const final = (await data('GET', completed)).goal
+    expect(JSON.stringify({ archiveStatus, changedPid: (await service.health()).pid !== originalPid, message,
+      undoWhileVerifying, undoAfterRecovery, archived: Boolean(final.archivedAt), version: final.version }, null, 2) + '\n')
+      .toMatchSnapshot('goal-archive-restart-inflight.json')
+  } finally {
+    releaseArchive.resolve()
+    releasePlanning.resolve()
+  }
+})
+
+test('旧进程预检回执晚到时，撤销按原请求核实后可重试', async ({ page, service }) => {
+  const { completed, data } = await seedTerminalGoals(page, service)
+  await page.goto(service.url + completed)
+  const undo = toast(page).getByRole('button', { name: '撤销', exact: true })
+  await details(page).getByRole('button', { name: '归档', exact: true }).click()
+  await undo.waitFor()
+  const originalPid = (await service.health()).pid
+  const oldPlanning = Promise.withResolvers<void>()
+  const newPlanning = Promise.withResolvers<void>()
+  const releaseOld = Promise.withResolvers<void>()
+  const releaseNew = Promise.withResolvers<void>()
+  const attempts: { path: string; baseVersion: number; key: string | undefined }[] = []
+  page.on('request', request => {
+    const path = request.url().slice((service.url + '/api' + completed).length)
+    if (request.url().startsWith(service.url + '/api' + completed + '/') &&
+        request.method() === 'POST' && path.startsWith('/unarchive')) {
+      attempts.push({ path, baseVersion: request.postDataJSON().baseVersion, key: request.headers()['idempotency-key'] })
+    }
+  })
+  await page.route(service.url + '/api/settings/planning-space', async route => {
+    const requestPid = route.request().headers()['x-planloom-service-pid']
+    if (requestPid === String(originalPid)) {
+      const response = await route.fetch({
+        headers: { ...await route.request().allHeaders(), 'sec-fetch-site': 'same-origin' },
+      })
+      const body = await response.body()
+      oldPlanning.resolve()
+      await releaseOld.promise
+      return route.fulfill({ status: response.status(), headers: response.headers(), body })
+    }
+    if (requestPid) {
+      newPlanning.resolve()
+      await releaseNew.promise
+    }
+    await route.continue()
+  })
+  try {
+    await undo.click()
+    await oldPlanning.promise
+    await service.restartInitialized()
+    await newPlanning.promise
+    releaseOld.resolve()
+    await page.getByText('无法连接 Planloom 服务。', { exact: true }).first().waitFor()
+    const pending = await page.getByRole('group', { name: '核实归档' })
+      .getByText('无法连接 Planloom 服务。', { exact: true }).count()
+    releaseNew.resolve()
+    const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
+    if (pending) {
+      await retry.click()
+      await toast(page).getByText('已撤销归档「完成的方案」', { exact: true }).waitFor()
+    }
+    const final = (await data('GET', completed)).goal
+    expect(JSON.stringify({ pending, requests: attempts.map(({ path, baseVersion }) => [path, baseVersion]),
+      sameKey: Boolean(attempts[0]?.key && attempts[0].key === attempts[1]?.key),
+      archived: Boolean(final.archivedAt), version: final.version }, null, 2) + '\n')
+      .toMatchSnapshot('goal-archive-restart-preflight.json')
+  } finally {
+    releaseOld.resolve()
+    releaseNew.resolve()
+  }
+})
+
 test('撤销遇到更新版本时读回，保留另一端写入的归档状态', async ({ page, service, browser }) => {
   const { completed, data } = await seedTerminalGoals(page, service)
   const detailUrl = service.url + '/api' + completed

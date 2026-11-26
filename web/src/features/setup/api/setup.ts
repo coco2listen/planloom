@@ -4,6 +4,7 @@ import { request, servicePidHeader } from '../../../lib/http';
 import type { PlanningSpaceVO, RelocationVO, WelcomeProgressVO } from '../types/setup';
 
 export const planningSpaceQueryKey = ['/api/settings/planning-space'] as const;
+export const planningSpaceProcessQueryKey = (pid?: number) => [...planningSpaceQueryKey, pid] as const;
 export const welcomeQueryKey = ['/api/welcome'] as const;
 export const relocationIdHeader = 'X-Planloom-Relocation-Id';
 
@@ -22,7 +23,7 @@ export function getPlanningSpace(signal?: AbortSignal, pid?: number) {
 
 export function useGetPlanningSpace(process?: { pid?: number; enabled: boolean }) {
   return useQuery({
-    queryKey: process ? [...planningSpaceQueryKey, process.pid] : planningSpaceQueryKey,
+    queryKey: process ? planningSpaceProcessQueryKey(process.pid) : planningSpaceQueryKey,
     queryFn: ({ signal }) => getPlanningSpace(signal, process?.pid),
     enabled: process?.enabled,
   });

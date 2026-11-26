@@ -96,43 +96,64 @@ export function SettingsPage() {
   useLayoutEffect(() => {
     const main = content.current;
     if (!main) return;
-    function update() {
+    const sectionNodes = sections.flatMap(({ category }) => {
+      const node = main.querySelector<HTMLElement>('#' + sectionId(category));
+      return node ? [{ category, node }] : [];
+    });
+    function readLayout() {
+      const scrollY = window.scrollY;
+      return {
+        scrollY,
+        documentHeight: document.documentElement.scrollHeight,
+        viewportHeight: window.innerHeight,
+        positions: sectionNodes.map(({ category, node }) => ({ category, top: node.getBoundingClientRect().top + scrollY })),
+      };
+    }
+    let layout = readLayout();
+    function updateActive(scrollY: number) {
+      const atBottom = scrollY > 0 && Math.ceil(scrollY + layout.viewportHeight) >= layout.documentHeight;
+      const current = layout.positions.findLast(({ top }) => top <= scrollY + 32);
+      setActive(atBottom ? 'data' : current?.category ?? 'business-day');
+    }
+    function updateLayout() {
+      layout = readLayout();
       const pinned = anchor.current;
       if (pinned) {
-        const section = document.getElementById(sectionId(pinned.category));
-        if (section) {
-          const position = anchorPosition(section);
+        const position = layout.positions.find(({ category }) => category === pinned.category);
+        if (position) {
           // 区块读回与窗口尺寸变化都可能触发浏览器滚动锚定。
-          if (position.sectionTop !== pinned.sectionTop || position.documentHeight !== pinned.documentHeight ||
-            position.viewportHeight !== pinned.viewportHeight || enteringAnchor.current === pinned.category) {
+          if (Math.round(position.top) !== pinned.sectionTop || layout.documentHeight !== pinned.documentHeight ||
+            layout.viewportHeight !== pinned.viewportHeight || enteringAnchor.current === pinned.category) {
             jumpTo(pinned.category);
             return;
           }
-          if (position.scrollY === pinned.scrollY) return;
+          if (layout.scrollY === pinned.scrollY) return;
         }
         anchor.current = undefined;
       }
-      const atBottom = window.scrollY > 0 &&
-        Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
-      const current = sections.findLast(({ category }) =>
-        (document.getElementById(sectionId(category))?.getBoundingClientRect().top ?? Infinity) <= 32);
-      setActive(atBottom ? 'data' : current?.category ?? 'business-day');
+      updateActive(layout.scrollY);
+    }
+    function onScroll() {
+      // 用户接管后，滚动只需用布局观察器已记录的区块位置。
+      if (anchor.current) updateLayout();
+      else updateActive(window.scrollY);
     }
     function releaseAnchor() {
       anchor.current = undefined;
       enteringAnchor.current = undefined;
     }
     const interactionEvents = ['pointerdown', 'wheel', 'keydown'];
-    const resize = new ResizeObserver(update);
-    for (const section of main.children) resize.observe(section);
+    const resize = new ResizeObserver(updateLayout);
+    resize.observe(document.body);
+    for (const { node } of sectionNodes) resize.observe(node);
     for (const event of interactionEvents) window.addEventListener(event, releaseAnchor, { passive: true, capture: true });
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', updateLayout);
     return () => {
       resize.disconnect();
       for (const event of interactionEvents) window.removeEventListener(event, releaseAnchor, true);
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', updateLayout);
     };
   }, []);
 

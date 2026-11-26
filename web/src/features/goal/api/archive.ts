@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ProblemError, request, TransportError } from '../../../lib/http';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
-import { planningSpaceQueryKey, useGetPlanningSpace } from '../../setup/api/setup';
+import { useContext } from 'react';
+import { healthQueryKey, ProblemError, request, servicePidHeader, TransportError } from '../../../lib/http';
+import { useOnServiceRecovery, useServiceUnavailable, WorkspaceAdmissionContext } from '../../settings/api/health';
+import type { HealthVO } from '../../settings/types/health';
+import { getPlanningSpace, planningSpaceProcessQueryKey, planningSpaceQueryKey } from '../../setup/api/setup';
 import type { PlanningSpaceVO } from '../../setup/types/setup';
 import type { ApiResponse } from '../../../types/api';
 import type { GoalDetail, GoalHeader } from '../types/goal';
@@ -30,12 +32,13 @@ export function archivePending(entry: ArchiveEntry | undefined) {
 
 export function useGoalArchive() {
   const query = useQueryClient();
-  const planning = useGetPlanningSpace();
-  const space = planning.data?.data.data.database.path;
+  const { workspace } = useContext(WorkspaceAdmissionContext);
+  const space = workspace?.path;
+  const serviceHeaders = workspace ? { [servicePidHeader]: String(workspace.pid) } : undefined;
   const disconnected = useServiceUnavailable();
   const key = ['goal-archive', space] as const;
   const { data: entries = noEntries } = useQuery<Entries>({ queryKey: key, enabled: false, gcTime: Infinity });
-  const ready = Boolean(space && planning.data?.data.data.status === 'AVAILABLE' && !planning.isError && !disconnected);
+  const ready = Boolean(workspace && !disconnected);
 
   function replace(goalId: string, entry?: ArchiveEntry) {
     query.setQueryData<Entries>(key, current => {
@@ -66,7 +69,7 @@ export function useGoalArchive() {
   }
 
   async function confirmSpace() {
-    const current = (await request<PlanningSpaceVO>(planningSpaceQueryKey[0])).data.data;
+    const current = (await getPlanningSpace(undefined, workspace?.pid)).data.data;
     if (current.database.path !== space || current.status !== 'AVAILABLE') {
       void query.invalidateQueries({ queryKey: planningSpaceQueryKey });
       throw new Error('规划空间已更换或不可用。');
@@ -74,7 +77,10 @@ export function useGoalArchive() {
   }
 
   function ensureCurrentSpace() {
-    const current = query.getQueryData<ApiResponse<PlanningSpaceVO>>(planningSpaceQueryKey)?.data.data;
+    const pid = query.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data.pid;
+    const current = (query.getQueryData<ApiResponse<PlanningSpaceVO>>(planningSpaceProcessQueryKey(pid))
+      // 新进程尚未核实期间，收到的原进程回执仍归属原规划空间。
+      ?? query.getQueryData<ApiResponse<PlanningSpaceVO>>(planningSpaceProcessQueryKey(workspace?.pid)))?.data.data;
     if (!current || current.database.path !== space || current.status !== 'AVAILABLE') throw new Error('规划空间已更换或不可用。');
   }
 
@@ -83,12 +89,12 @@ export function useGoalArchive() {
   async function submit<T>(write: Write, receipt = false) {
     const path = goalPath(write.goal.goalId) + '/' + write.action.toLowerCase();
     return (await request<T>(path + (receipt ? '/result' : ''), {
-      method: 'POST', json: { baseVersion: write.goal.version }, headers: { 'Idempotency-Key': write.key },
+      method: 'POST', json: { baseVersion: write.goal.version }, headers: { ...serviceHeaders, 'Idempotency-Key': write.key },
     })).data.data;
   }
 
   async function readGoal(id: string) {
-    const detail = (await request<GoalDetail>(goalPath(id))).data.data;
+    const detail = (await request<GoalDetail>(goalPath(id), { headers: serviceHeaders })).data.data;
     ensureCurrentSpace();
     return detail;
   }
@@ -180,7 +186,10 @@ export function useGoalArchive() {
       return await settle(write, await submit<GoalHeader>(write));
     } catch (failure) {
       if (failure instanceof TransportError && failure.uncertain) return verify(write, failure);
-      if (failure instanceof ProblemError && failure.status === 409) {
+      if (failure instanceof TransportError ||
+          (failure instanceof ProblemError && failure.problem.code === 'SERVICE_PROCESS_CHANGED')) {
+        replace(id, { stage: 'verify', write, error: failure });
+      } else if (failure instanceof ProblemError && failure.status === 409) {
         await reconcile({ stage: 'conflict', write, error: failure });
       } else {
         notify(write, { kind: 'error', message: failure instanceof Error ? failure.message : '归档操作失败。',
