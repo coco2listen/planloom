@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ProblemError, request } from '../../../lib/http';
+import { getPlanningSpace } from '../../setup/api/setup';
 import type { TaskDetail } from '../../task/types/task';
 import type { GoalDetail, Reference } from '../types/goal';
 
@@ -45,11 +46,21 @@ export function useRouteDeletion(goalId?: string) {
   const cache = useQueryClient();
 
   async function preview(target: DeletionTarget, signal: AbortSignal) {
-    const row = await readTarget(target, signal);
+    const [row, space] = await Promise.all([readTarget(target, signal), readSpace(signal)]);
 
     if (!row) throw new Error('该对象已从目标路线移除');
     const result = (await request<DeletionPreview>(path(target) + '/deletion-preview', { method: 'POST', signal })).data.data;
-    return { result, version: row.version, name: row.name };
+    return { result, version: row.version, name: row.name, space };
+  }
+
+  async function readSpace(signal?: AbortSignal) {
+    const { data: { data } } = await getPlanningSpace(signal);
+    if (data.status !== 'AVAILABLE') throw new Error('规划空间不可用。');
+    return data.database.path;
+  }
+
+  async function requireSameSpace(space: string) {
+    if (await readSpace() !== space) throw new Error('规划空间已更换。请关闭后重新预览。');
   }
 
   async function readTarget(target: DeletionTarget, signal?: AbortSignal) {
@@ -61,7 +72,8 @@ export function useRouteDeletion(goalId?: string) {
       : detail.milestones.find(milestone => milestone.milestoneId === target.id);
   }
 
-  async function targetExists(target: DeletionTarget) {
+  async function targetExists(target: DeletionTarget, space: string) {
+    await requireSameSpace(space);
     try {
       return Boolean(await readTarget(target));
     } catch (error) {
@@ -70,7 +82,8 @@ export function useRouteDeletion(goalId?: string) {
     }
   }
 
-  async function remove(target: DeletionTarget, version: number, basis: string, headers: HeadersInit) {
+  async function remove(target: DeletionTarget, version: number, basis: string, space: string, headers: HeadersInit) {
+    await requireSameSpace(space);
     const parameters = new URLSearchParams({ baseVersion: String(version), previewBasis: basis });
     await request<null>(path(target) + '?' + parameters, { method: 'DELETE', headers });
   }

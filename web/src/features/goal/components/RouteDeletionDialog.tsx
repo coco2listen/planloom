@@ -57,14 +57,18 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   const deleted = useRef(false);
   const sent = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<unknown>();
   const [outdated, setOutdated] = useState(false);
   const [exists, setExists] = useState<boolean>();
-  const [preview, setPreview] = useState<{ result: DeletionPreview; name: string; version: number }>();
-  const recovery = useWriteReadBack(async () => { setExists(await api.targetExists(target)); });
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
+  const recovery = useWriteReadBack(async () => {
+    if (preview) setExists(await api.targetExists(target, preview.space));
+    returnSafeFocus();
+  });
   const label = { phase: '阶段', milestone: '里程碑', goal: '目标', task: '任务' }[target.kind];
   const routeTarget = target.kind === 'phase' || target.kind === 'milestone';
   const name = preview?.name ?? target.name;
@@ -76,6 +80,10 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   const readBack = uncertain && recovery.required;
   const confirmable = preview?.result.deletable && !missing && !readBack;
 
+  function returnSafeFocus() {
+    if (document.activeElement === action.current) cancel.current?.focus({ preventScroll: true });
+  }
+
   async function prepare() {
     loading.current?.abort();
     const controller = new AbortController();
@@ -86,7 +94,10 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
     setPreview(undefined);
     try {
       const next = await api.preview(target, controller.signal);
-      if (!controller.signal.aborted) setPreview(next);
+      if (!controller.signal.aborted) {
+        setPreview(next);
+        returnSafeFocus();
+      }
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof TransportError
         ? new Error('未能获取删除预览。请重试预览。', { cause: failure }) : failure);
@@ -113,14 +124,14 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
 
   async function confirm() {
     if (disconnected || !confirmable || !preview || sent.current || recovery.reading) return;
-    const { version, result } = preview;
+    const { version, result, space } = preview;
     const basis = result.previewBasis;
     sent.current = true;
     setSending(true);
     setError(undefined);
     setExists(undefined);
     try {
-      await api.remove(target, version, basis, idempotency.headers({ version, basis }).headers);
+      await api.remove(target, version, basis, space, idempotency.headers({ version, basis }).headers);
       deleted.current = true;
       setOpen(false);
       menu?.close();
@@ -133,6 +144,7 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
         setOutdated(true);
         setPreview(undefined);
         recovery.clear();
+        returnSafeFocus();
       } else {
         setError(failure);
         recovery.requireFor(failure);
@@ -192,7 +204,7 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
         <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} aria-disabled={busy || undefined}>
           {blocked || missing ? '知道了' : '取消'}
         </Button></DialogClose>
-        {(preparing || retryPreview || readBack || confirmable) && <Button type="button"
+        {(preparing || retryPreview || readBack || confirmable) && <Button type="button" ref={action}
           variant={confirmable ? 'destructive' : 'default'} aria-disabled={disconnected || busy || preparing || undefined}
           onClick={() => {
             if (disconnected || busy || preparing) return;
