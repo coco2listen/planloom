@@ -8,7 +8,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan } from '../../dayplan/api/dayplan';
-import { DayDialog, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
+import { DayDialog, DayRecoveryNotice, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
@@ -79,12 +79,13 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
           onClick={() => commands.openForm(confirmationForm(data))}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
       </>} />
     <ConnectionReadStatus time={readAt} />
+    {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
       <div className="day-main">
         {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} locate={locate}
-          disabled={commandsDisabled || commands.timerReadPending}
+          disabled={commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery}
           correct={segment => void commands.correctReminder(segment.segmentId)}
           stop={segment => void commands.run(stopTimerAction(segment))} />}
         {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}

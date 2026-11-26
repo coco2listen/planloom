@@ -373,6 +373,21 @@ public class ExecutionController {
     }
 
     /**
+     * 用原请求核实计划项计时开始是否已提交。
+     *
+     * @return 原操作影响的执行时段或空数据
+     */
+    @Operation(summary = "核实计划项计时开始结果")
+    @PostMapping("/plan-items/{planItemId}/timer/result")
+    public Result<ExecutionSegmentVO> readStartPlanItemTimerResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody StartPlanItemTimerDTO request) {
+
+        return Result.success(execution.readStartPlanItemTimerResult(id(planItemId), key, request));
+    }
+
+    /**
      * 以服务端时刻开始活动计时，可同时停止绑定的旧计时。
      *
      * @param activityId 计划外活动标识
@@ -398,6 +413,21 @@ public class ExecutionController {
     }
 
     /**
+     * 用原请求核实计划外活动计时开始是否已提交。
+     *
+     * @return 原操作影响的执行时段或空数据
+     */
+    @Operation(summary = "核实计划外活动计时开始结果")
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/timer/result")
+    public Result<ExecutionSegmentVO> readStartUnplannedActivityTimerResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody StartUnplannedActivityTimerDTO request) {
+
+        return Result.success(execution.readStartActivityTimerResult(id(activityId), key, request));
+    }
+
+    /**
      * 停止当前计时，使用服务端时间或提交的结束时刻。
      *
      * @param segmentId 执行时段标识
@@ -418,6 +448,21 @@ public class ExecutionController {
         @Valid @RequestBody StopTimerDTO request) {
 
         return Result.success(execution.stopTimer(id(segmentId), key, request));
+    }
+
+    /**
+     * 用原请求核实计时停止是否已提交。
+     *
+     * @return 原操作影响的执行时段或空数据
+     */
+    @Operation(summary = "核实计时停止结果")
+    @PostMapping("/execution-segments/{segmentId}/stop/result")
+    public Result<ExecutionSegmentVO> readStopTimerResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody StopTimerDTO request) {
+
+        return Result.success(execution.readStopTimerResult(id(segmentId), key, request));
     }
 
     /**

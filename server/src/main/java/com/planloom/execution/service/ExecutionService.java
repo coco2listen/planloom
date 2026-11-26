@@ -267,6 +267,16 @@ public interface ExecutionService {
     public ExecutionSegmentVO startPlanItemTimer(long id, String key, StartPlanItemTimerDTO request);
 
     /**
+     * 用原幂等键、目标和请求内容核实已提交的计时操作。
+     *
+     * @param id 原操作目标标识
+     * @param key 原请求的幂等键
+     * @param request 原请求的数据
+     * @return 操作所影响的执行时段，无匹配记录时为空
+     */
+    public ExecutionSegmentVO readStartPlanItemTimerResult(long id, String key, StartPlanItemTimerDTO request);
+
+    /**
      * 以服务端时刻开始活动计时，可同时停止绑定的旧计时。
      *
      * @param id 计划外活动标识
@@ -278,6 +288,16 @@ public interface ExecutionService {
     public ExecutionSegmentVO startActivityTimer(long id, String key, StartUnplannedActivityTimerDTO request);
 
     /**
+     * 用原幂等键、目标和请求内容核实已提交的计时操作。
+     *
+     * @param id 原操作目标标识
+     * @param key 原请求的幂等键
+     * @param request 原请求的数据
+     * @return 操作所影响的执行时段，无匹配记录时为空
+     */
+    public ExecutionSegmentVO readStartActivityTimerResult(long id, String key, StartUnplannedActivityTimerDTO request);
+
+    /**
      * 停止当前计时，使用服务端时间或提交的结束时刻。
      *
      * @param id 执行时段标识
@@ -287,6 +307,16 @@ public interface ExecutionService {
      * @throws com.planloom.common.exception.BusinessException 计时已变化、版本不符或结束时刻无效时
      */
     public ExecutionSegmentVO stopTimer(long id, String key, StopTimerDTO request);
+
+    /**
+     * 用原幂等键、目标和请求内容核实已提交的计时操作。
+     *
+     * @param id 原操作目标标识
+     * @param key 原请求的幂等键
+     * @param request 原请求的数据
+     * @return 操作所影响的执行时段，无匹配记录时为空
+     */
+    public ExecutionSegmentVO readStopTimerResult(long id, String key, StopTimerDTO request);
 
     /**
      * 为计划项补录已结束的执行时段，可在同一事务更新执行状态。

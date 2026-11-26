@@ -605,6 +605,64 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/drafts/{draftId}/publish/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readPublishDraftResult
+      summary: 核实草稿发布结果
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishDraftDTO'
+      responses:
+        '200':
+          description: The committed request's resource, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/FormalPlanSummaryVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/drafts/{draftId}/reject:
     post:
       tags:
@@ -660,6 +718,64 @@ paths:
         '409':
         - DRAFT_CHANGED
         - DRAFT_EXPIRED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/drafts/{draftId}/reject/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readRejectDraftResult
+      summary: 核实草稿拒绝结果
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/DraftId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectDraftDTO'
+      responses:
+        '200':
+          description: The committed request's resource, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/DraftRecordVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
         '422':
         - IDEMPOTENCY_KEY_REUSED
         '500':
@@ -1231,6 +1347,64 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/plan-items/{planItemId}/timer/result:
+    post:
+      tags:
+      - execution
+      operationId: readStartPlanItemTimerResult
+      summary: 核实计划项计时开始结果
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPlanItemTimerDTO'
+      responses:
+        '200':
+          description: The committed request's resource, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ExecutionSegmentVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/unplanned-activities/{unplannedActivityId}/timer:
     post:
       tags:
@@ -1301,6 +1475,64 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/unplanned-activities/{unplannedActivityId}/timer/result:
+    post:
+      tags:
+      - execution
+      operationId: readStartUnplannedActivityTimerResult
+      summary: 核实计划外活动计时开始结果
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartUnplannedActivityTimerDTO'
+      responses:
+        '200':
+          description: The committed request's resource, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ExecutionSegmentVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/execution-segments/{segmentId}/stop:
     post:
       tags:
@@ -1365,6 +1597,64 @@ paths:
         - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
         - INVALID_TIME_RANGE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/execution-segments/{segmentId}/stop/result:
+    post:
+      tags:
+      - execution
+      operationId: readStopTimerResult
+      summary: 核实计时停止结果
+      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SegmentId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopTimerDTO'
+      responses:
+        '200':
+          description: The committed request's resource, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ExecutionSegmentVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':

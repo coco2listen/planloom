@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Info, Plus } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import type { BusinessDayVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
@@ -43,7 +43,7 @@ function shiftDate(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, compactPicker, review }: {
+export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, compactPicker, review, headingRef }: {
   day: BusinessDayVO;
   badge?: string;
   badgeTone?: string;
@@ -52,6 +52,7 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
   controls?: ReactNode;
   compactPicker?: boolean;
   review?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const navigate = useNavigate();
   const date = day.businessDate;
@@ -65,7 +66,7 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
   return <header className="day-date">
     <div className="muted day-caption">{year} 年 {Number(month)} 月</div>
     <div className="day-row">
-      <h1>{Number(number)}日 <small>{weekday}</small></h1>
+      <h1 ref={headingRef} tabIndex={-1}>{Number(number)}日 <small>{weekday}</small></h1>
       {badge && <span className="day-badge" data-tone={badgeTone}>{badge}</span>}
       {badgesAfter}
       <nav className="day-actions" aria-label="日期导航">

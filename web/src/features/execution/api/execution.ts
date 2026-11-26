@@ -100,12 +100,24 @@ export function startPlanItemTimer(id: string, payload: StartPlanItemTimerDTO, h
   return request<ExecutionSegmentVO>(`/api/plan-items/${id}/timer`, { method: 'POST', json: payload, headers });
 }
 
+export function readStartPlanItemTimerResult(id: string, payload: StartPlanItemTimerDTO, headers: HeadersInit) {
+  return request<ExecutionSegmentVO | null>(`/api/plan-items/${id}/timer/result`, { method: 'POST', json: payload, headers });
+}
+
 export function startUnplannedActivityTimer(id: string, payload: StartUnplannedActivityTimerDTO, headers: HeadersInit) {
   return request<ExecutionSegmentVO>(`/api/unplanned-activities/${id}/timer`, { method: 'POST', json: payload, headers });
 }
 
+export function readStartUnplannedActivityTimerResult(id: string, payload: StartUnplannedActivityTimerDTO, headers: HeadersInit) {
+  return request<ExecutionSegmentVO | null>(`/api/unplanned-activities/${id}/timer/result`, { method: 'POST', json: payload, headers });
+}
+
 export function stopTimer(id: string, payload: StopTimerDTO, headers: HeadersInit) {
   return request<ExecutionSegmentVO>(`/api/execution-segments/${id}/stop`, { method: 'POST', json: payload, headers });
+}
+
+export function readStopTimerResult(id: string, payload: StopTimerDTO, headers: HeadersInit) {
+  return request<ExecutionSegmentVO | null>(`/api/execution-segments/${id}/stop/result`, { method: 'POST', json: payload, headers });
 }
 
 export function createPlanItemExecutionSegment(id: string, payload: CreatePlanItemSegmentDTO, headers: HeadersInit) {
