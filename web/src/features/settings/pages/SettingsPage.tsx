@@ -90,13 +90,12 @@ export function SettingsPage() {
         const section = document.getElementById(sectionId(pinned.category));
         if (section) {
           const position = anchorPosition(section);
-          // 区块读回可能改变布局并让浏览器调整滚动位置，此时保留显式请求的锚点。
+          // 读回、窗口尺寸变化和浏览器历史恢复滚动位置时，保留显式请求的区块。
           if (position.sectionTop !== pinned.sectionTop || position.documentHeight !== pinned.documentHeight ||
-            position.viewportHeight !== pinned.viewportHeight) {
+            position.viewportHeight !== pinned.viewportHeight || position.scrollY !== pinned.scrollY) {
             jumpTo(pinned.category);
-            return;
           }
-          if (position.scrollY === pinned.scrollY) return;
+          return;
         }
         anchor.current = undefined;
       }

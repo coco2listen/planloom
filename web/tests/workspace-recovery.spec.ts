@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
-import { test } from './isolated-server'
+import { prepareWorkspace, test } from './isolated-server'
 
 test('阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接', async ({ page, service }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -22,8 +22,11 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
     await page.getByRole('dialog', { name: '项目实践', exact: true }).getByRole('button', { name: '记录成果证明' }).click()
   }
   const writes: string[] = []
+  let observingAdmission = false
+  let readsDuringAdmission = 0
   page.on('request', request => {
     if (request.method() === 'PUT' && /\/api\/outcome-conditions\/\d+\/evidence$/.test(request.url())) writes.push(request.method())
+    if (observingAdmission && request.method() === 'GET' && new URL(request.url()).pathname === '/api' + path) readsDuringAdmission++
   })
   await openEvidence()
   const notes = form.getByLabel('说明', { exact: true })
@@ -74,6 +77,7 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
   const arrival = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   await page.route(service.url + '/api/welcome', async route => {
+    observingAdmission = true
     arrival.resolve()
     await release.promise
     await route.continue()
@@ -86,9 +90,14 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
     readingScreen: await page.getByText('正在读取规划空间…', { exact: true }).isVisible(),
     originalMounted: await beforeRestart.evaluate(node => node.isConnected),
     blocked: await form.isVisible() && await form.getByRole('button', { name: '保存证明' }).isDisabled(),
+    announced: await form.getByText('连接并核对规划空间后可继续保存。', { exact: true }).isVisible(),
+    businessReads: readsDuringAdmission,
   }
+  observingAdmission = false
+  const updated = page.waitForResponse(response => response.ok() && new URL(response.url()).pathname === '/api' + path)
   release.resolve()
   await connection.getByText('已连接', { exact: true }).waitFor({ timeout: 24000 })
+  await updated
   await page.locator('h1').filter({ hasText: '成果证明重启核验' }).waitFor()
   const openAfterRestart = await form.isVisible()
   if (!openAfterRestart) await openEvidence()
@@ -99,4 +108,49 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
   expect(JSON.stringify({ first, offline, firstReturn, degraded, duringAdmission,
     changedProcess: (await service.health()).pid !== pid, sameWorkspace: (await service.readWorkspace()).database.path === workspace,
     afterRestart, writes }, null, 2) + '\n').toMatchSnapshot('workspace-evidence-recovery.json')
+})
+test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间', async ({ page, browser, request, service }) => {
+  await prepareWorkspace(page, service.url)
+  const oldSpace = (await service.readWorkspace()).database.path
+  await page.getByRole('link', { name: '任务', exact: true }).click()
+  const connection = page.locator('.connection')
+  await connection.getByText('已连接', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '新建独立任务' }).click()
+  const dialog = page.getByRole('dialog', { name: '新建独立任务' })
+  const draft = '原规划空间的未提交任务'
+  await dialog.getByRole('textbox', { name: '名称（必填）' }).fill(draft)
+  const release = Promise.withResolvers<void>()
+  await page.route(service.url + '/api/health', async route => {
+    await release.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await service.restartUninitialized()
+    const second = await browser.newPage()
+    try {
+      await prepareWorkspace(second, service.url)
+    } finally {
+      await second.close()
+    }
+    const list = async () => {
+      const response = await request.get(service.url + '/api/tasks', { headers: { 'Sec-Fetch-Site': 'same-origin' } })
+      if (!response.ok()) throw new Error('新规划空间任务读取失败，HTTP ' + response.status())
+      return (await response.json()).data.items.map((item: { name: string }) => item.name)
+    }
+    const before = { sameOrigin: new URL(page.url()).origin === service.url,
+      newPid: (await service.health()).pid !== service.pid,
+      differentDatabase: (await service.readWorkspace()).database.path !== oldSpace,
+      presentedConnection: await connection.innerText(), tasks: await list() }
+    const result = page.waitForResponse(response => response.url() === service.url + '/api/tasks/independent'
+      && response.request().method() === 'POST', { timeout: 8000 })
+    await dialog.getByRole('button', { name: '新建', exact: true }).press('Enter')
+    const response = await result
+    expect(JSON.stringify({ before, status: response.status(),
+      code: (await response.json()).code,
+      matchedOriginalPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
+      tasks: await list() }, null, 2) + '\n')
+      .toMatchSnapshot('new-workspace-stale-health.json')
+  } finally {
+    release.resolve()
+  }
 })

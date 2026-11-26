@@ -80,9 +80,14 @@ test('活动标签编辑保留并发改名，提交打开表单时的版本和�
   const patch = result.request().postDataJSON();
   const latest: ActivityTagVO = (await data('GET', '/activity-tags')).items.find((item: ActivityTagVO) =>
     item.activityTagId === tag.activityTagId);
+  await manager.getByRole('button', { name: '保存标签', exact: true }).waitFor({ state: 'hidden' });
+  const semanticFocus = await page.evaluate(async () => {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return document.activeElement?.getAttribute('aria-label') ?? null;
+  });
   expect(JSON.stringify({ status: result.status(), code: (await result.json()).code,
     usedOriginalVersion: patch.baseVersion === tag.version, submitted: [patch.colorKey, patch.name ?? null],
-    latest: [latest.colorKey, latest.name],
+    latest: [latest.colorKey, latest.name], semanticFocus,
   }, null, 2) + '\n').toMatchSnapshot('schedule-tag-concurrent-edit.json');
 });
 

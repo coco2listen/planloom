@@ -31,6 +31,8 @@ type TagAction =
   | { kind: 'update'; tagId: string; data: UpdateActivityTagDTO }
   | { kind: 'disable' | 'enable'; tagId: string; data: { baseVersion: number } };
 
+const tagActionId = (id: string, action: 'edit' | 'disable' | 'enable') => 'schedule-tag-' + id + '-' + action;
+
 export function TagManager({ close, reload, page, grid, boundary, locate, suspended }: {
   suspended: boolean;
   close: () => void;
@@ -42,6 +44,7 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
 }) {
   const tags = page.activityTags;
   const locating = useRef(false);
+  const createButton = useRef<HTMLButtonElement>(null);
   const [edit, setEdit] = useState<ActivityTagVO | 'create'>();
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
   const [submitted, setSubmitted] = useState<TagAction>();
@@ -57,7 +60,7 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
         case 'enable': return enableActivityTag(change.tagId, change.data, headers);
       }
     },
-    onSuccess: response => {
+    onSuccess: (response, change) => {
       setEdit(undefined);
       setAction(undefined);
       requestKey.clear();
@@ -66,12 +69,14 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
         if (!cached) return cached;
         const data = cached.data.data;
         const exists = data.activityTags.some(tag => tag.activityTagId === saved.activityTagId);
-        const activityTags = exists ? data.activityTags.map(tag => tag.activityTagId === saved.activityTagId ? saved : tag)
+        const activityTags = exists ? data.activityTags.map(tag =>
+          tag.activityTagId === saved.activityTagId && tag.version <= saved.version ? saved : tag)
           : [...data.activityTags, saved];
         return { ...cached, data: { ...cached.data, data: { ...data, activityTags } } };
       });
       void queryClient.invalidateQueries({ queryKey: ['/api/activity-tags'] });
       void reload().catch(() => {});
+      focusAfterEdit(tagActionId(saved.activityTagId, change.kind === 'disable' ? 'enable' : change.kind === 'enable' ? 'disable' : 'edit'));
     },
     onError: recovery.requireFor,
   });
@@ -83,7 +88,17 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
     setSubmitted(change);
     save.mutate(change);
   }
+  function focusAfterEdit(id?: string) {
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      (id && document.getElementById(id) || createButton.current)?.focus({ preventScroll: true });
+    });
+  }
   function updateForm(value: ActivityTagVO | 'create' | undefined) {
+    if (!value && (edit || action)) {
+      focusAfterEdit(edit && edit !== 'create' ? tagActionId(edit.activityTagId, 'edit')
+        : action ? tagActionId(action.tag.activityTagId, action.kind) : undefined);
+    }
     setEdit(value);
     setAction(undefined);
     save.reset();
@@ -100,7 +115,7 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
     <fieldset disabled={suspended || save.isPending || !!retry} className="schedule-tag-list">
       <div className="row between">
         <span className="schedule-muted">{tags.filter(tag => !tag.disabledAt).length} 个启用</span>
-        <Button variant="outline" size="sm" onClick={() => updateForm('create')}>新建活动标签</Button>
+        <Button ref={createButton} variant="outline" size="sm" onClick={() => updateForm('create')}>新建活动标签</Button>
       </div>
       {edit === 'create' && <TagForm value="create" tags={tags} cancel={() => updateForm(undefined)} submit={mutate} />}
       {save.isError && submitted?.kind === 'create' && <Feedback error={save.error} />}
@@ -113,9 +128,9 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
               <span className="schedule-tag-name" style={scheduleTagTone(tag)}>{tag.name}</span>
               <div className="row">
                 {tag.allowedActions.includes('UPDATE') && (!tag.builtinCode || tag.category === 'LIFE') &&
-                  <Button variant="ghost" size="sm" aria-label={`编辑${tag.name}`} onClick={() => updateForm(tag)}>编辑</Button>}
+                  <Button id={tagActionId(tag.activityTagId, 'edit')} variant="ghost" size="sm" aria-label={`编辑${tag.name}`} onClick={() => updateForm(tag)}>编辑</Button>}
                 {(['disable', 'enable'] as const).filter(kind => tag.allowedActions.includes(kind === 'disable' ? 'DISABLE' : 'ENABLE'))
-                  .map(kind => <Button key={kind} variant="ghost" size="sm"
+                  .map(kind => <Button key={kind} id={tagActionId(tag.activityTagId, kind)} variant="ghost" size="sm"
                     onClick={() => { updateForm(undefined); setAction({ kind, tag }); }}
                     aria-label={(kind === 'disable' ? '停用' : '恢复启用') + tag.name}>{kind === 'disable' ? '停用' : '恢复'}</Button>)}
               </div>

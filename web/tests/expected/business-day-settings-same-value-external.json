@@ -3,9 +3,9 @@
     {
       "sameKey": true,
       "payload": {
-        "zoneId": "Asia/Shanghai",
         "boundaryTime": "06:00",
-        "baseVersion": 0
+        "zoneId": "Asia/Shanghai",
+        "baseVersion": 1
       },
       "status": 200,
       "result": null

@@ -58,7 +58,9 @@
     "samePath": true,
     "readingScreen": false,
     "originalMounted": true,
-    "blocked": true
+    "blocked": true,
+    "announced": true,
+    "businessReads": 0
   },
   "changedProcess": true,
   "sameWorkspace": true,

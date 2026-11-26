@@ -61,11 +61,10 @@ export function MainLayout() {
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
   const admitted = Boolean(welcome.data?.completedAt);
   const [workspace, setWorkspace] = useState<{ pid: number; path: string; admitted: boolean; generation: number }>();
-  const [retainedPath, setRetainedPath] = useState<string>();
-  const previousPath = useRef<string | undefined>(undefined);
+  const [view, setView] = useState({ pathname, confirmed: false });
   const switchingWorkspace = Boolean(candidate && workspace && candidate !== workspace.path);
   const workspaceReady = Boolean(candidate && workspace?.pid === pid && workspace?.path === candidate);
-  const preserveOutlet = Boolean(workspace && retainedPath === pathname);
+  const preserveOutlet = Boolean(workspace && view.pathname === pathname && view.confirmed);
   const verifying = ready && !workspaceReady && Boolean(workspace);
   const readOnly = !workspaceReady && Boolean(workspace);
   const generation = workspace?.generation ?? 0;
@@ -90,27 +89,21 @@ export function MainLayout() {
     setWorkspaceAdmission(workspace?.pid, readOnly);
   }, [readOnly, workspace?.pid]);
 
-  const confirmPath = useEffectEvent(() => health.refetch({ cancelRefetch: false }));
+  useLayoutEffect(() => {
+    if (view.pathname !== pathname) setView({ pathname, confirmed: false });
+  }, [pathname, view.pathname]);
+
+  const confirmPath = useEffectEvent(() => health.refetch());
   useEffect(() => {
-    const previous = previousPath.current;
-    previousPath.current = pathname;
-    if (!workspaceReady) {
-      if (previous !== undefined && previous !== pathname) setRetainedPath(undefined);
-      return;
-    }
-    if (retainedPath === pathname) return;
-    if (retainedPath === undefined && previous === pathname) {
-      setRetainedPath(pathname);
-      return;
-    }
+    if (!workspaceReady || view.pathname !== pathname || view.confirmed) return;
     // 历史返回可能发生在下一次轮询前，先确认新入口拿到的健康状态仍有效。
     let current = true;
     void confirmPath().then(result => {
       const status = result.data?.data.data;
-      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setRetainedPath(pathname);
+      if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setView({ pathname, confirmed: true });
     });
     return () => { current = false; };
-  }, [pathname, pid, retainedPath, workspaceReady]);
+  }, [pathname, pid, view, workspaceReady]);
 
   const shell = useAppShell(workspaceReady && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;

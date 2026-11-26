@@ -163,7 +163,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   const scroll = []
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.keyboard.press('Home')
+    await page.waitForFunction(() => scrollY === 0)
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
     const samples = [await inspectLayout()]
     const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
@@ -176,7 +177,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     }
     await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
     const bottom = await nav.locator('[aria-current="location"]').textContent()
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.keyboard.press('Home')
+    await page.waitForFunction(() => scrollY === 0)
     await nav.getByRole('link', { name: '业务日期', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
     scroll.push({ viewport, maxScroll, horizontalOverflow: await horizontalOverflow(page), samples, bottom })
   }

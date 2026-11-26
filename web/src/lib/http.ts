@@ -3,6 +3,7 @@ import type { HealthVO } from '../features/settings/types/health';
 import type { ApiResponse, Problem, Result } from '../types/api';
 
 export const healthQueryKey = ['/api/health'] as const;
+const servicePidHeader = 'X-Planloom-Service-Pid';
 
 // 这些接口用于核对连接或恢复本地服务，不读取当前数据库中的业务对象。
 export function localServiceResource(resource: unknown) {
@@ -46,6 +47,7 @@ export async function request<T>(url: string, { json, ...init }: RequestOptions 
     if (health?.pid !== verifiedWorkspacePid || (writes && (workspaceReadOnly || health?.status !== 'UP'))) {
       throw new TransportError(false);
     }
+    if (writes && !headers.has(servicePidHeader)) headers.set(servicePidHeader, String(verifiedWorkspacePid));
   }
   if (writes) {
     if (serviceUnavailable(queryClient.getQueryState(healthQueryKey)?.error)) throw new TransportError(false);
@@ -63,6 +65,7 @@ export async function request<T>(url: string, { json, ...init }: RequestOptions 
   const contentType = response.headers.get('content-type') ?? '';
   if (contentType.startsWith('application/problem+json')) {
     const problem = await response.json().catch(cause => { throw new TransportError(writes, cause, true); }) as Problem;
+    if (problem.code === 'SERVICE_PROCESS_CHANGED') void queryClient.invalidateQueries({ queryKey: healthQueryKey });
     throw new ProblemError(response.status, problem);
   }
   if (!response.ok || !contentType.includes('json')) throw new TransportError(writes, undefined, true);
