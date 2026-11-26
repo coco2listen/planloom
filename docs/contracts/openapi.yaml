@@ -14,6 +14,9 @@ info:
     - 成功响应一律为 `Result<T>` 包装（ADR 0012）：每种 `data` 定义一个 `<Data>Result` schema，
       只描述 HTTP 响应，Java 侧映射为 `com.planloom.common.result.Result<T>`。无业务数据时用 `VoidResult`。
     - 规划空间降级时，依赖数据库的业务 operation 返回 503 SERVICE_UNAVAILABLE；设置中的规划空间状态继续可读。
+    - Web 在核实规划空间后，可对非 GET、HEAD、OPTIONS 请求携带 `X-Planloom-Service-Pid`，值为已核实的健康检查 `pid`。
+      渠道与 CSRF 校验通过后，PID 不符的请求返回 409 `SERVICE_PROCESS_CHANGED`，不分派操作。无该头的请求沿用原语义。
+      作息模板保存沿用其 `VERSION_CONFLICT`。MCP 沿用现有令牌和渠道规则。上述进程条件是全局请求级响应。
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
@@ -20891,6 +20894,7 @@ components:
       - SEGMENT_OVERLAP
       - DRAFT_CHANGED
       - SERVICE_UNAVAILABLE
+      - SERVICE_PROCESS_CHANGED
       - RESULT_UNVERIFIED
       - INTERNAL_ERROR
       - DRAFT_EXPIRED
@@ -20965,6 +20969,7 @@ components:
         FIXED_OCCUPATION_OVERLAP: 422
         PLANNING_SPACE_LOCATION_INVALID: 422
         SERVICE_UNAVAILABLE: 503
+        SERVICE_PROCESS_CHANGED: 409
         WELCOME_STEP_INVALID: 422
         MALFORMED_REQUEST: 400
         VALIDATION_FAILED: 400
