@@ -36,6 +36,7 @@ export function MainLayout() {
   const interrupted = useRef(false);
   const service = health.data?.data.data;
   const pid = service?.pid;
+  const initialPid = useRef<number | undefined>(undefined);
   const deletion = useDesignToast();
   const clearDeletion = useEffectEvent(deletion.dismissToast);
   useEffect(() => { clearDeletion(); }, [service?.pid]);
@@ -88,8 +89,10 @@ export function MainLayout() {
   }, [admitted, candidate, generation, pid, switchingWorkspace, workspace]);
 
   useLayoutEffect(() => {
-    setWorkspaceAdmission(workspace?.pid, readOnly);
-  }, [readOnly, workspace?.pid]);
+    // 设置和作息在引导进度读回前已可进入，先绑定首个健康回执。
+    if (pid !== undefined) initialPid.current ??= pid;
+    setWorkspaceAdmission(workspace?.pid ?? initialPid.current, readOnly);
+  }, [pid, readOnly, workspace?.pid]);
 
   useLayoutEffect(() => {
     if (view.pathname !== pathname) setView({ pathname, confirmed: false, previousHealthAt: health.dataUpdatedAt });

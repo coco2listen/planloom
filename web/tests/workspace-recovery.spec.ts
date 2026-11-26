@@ -260,3 +260,48 @@ test('旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁
     release.resolve()
   }
 })
+
+test('首次设置的引导请求未返回时，旧业务日期也不能写入新规划空间', async ({ page, browser, request, service }) => {
+  const original = await browser.newPage()
+  try {
+    await prepareWorkspace(original, service.url)
+  } finally {
+    await original.close()
+  }
+
+  const release = Promise.withResolvers<void>()
+  await page.route(service.url + '/api/welcome', async route => {
+    await release.promise
+    await route.continue().catch(() => {})
+  })
+  const path = '/api/settings/business-day'
+  const businessDay = page.getByRole('region', { name: '业务日期', exact: true })
+  await page.goto(service.url + '/settings')
+  await businessDay.getByRole('button', { name: '修改', exact: true }).click()
+  await businessDay.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
+
+  await page.route(service.url + '/api/**', async route => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    await release.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await service.restartUninitialized()
+    const next = await browser.newPage()
+    try {
+      await prepareWorkspace(next, service.url)
+    } finally {
+      await next.close()
+    }
+    const result = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PUT')
+    await businessDay.getByRole('button', { name: '保存', exact: true }).press('Enter')
+    const response = await result
+    const current = await request.get(service.url + path, { headers: { 'Sec-Fetch-Site': 'same-origin' } })
+    expect(JSON.stringify({ status: response.status(), code: (await response.json()).code,
+      matchedOriginalPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
+      newSpaceSavedBoundary: (await current.json()).data.lastSaved.boundaryTime }, null, 2) + '\n')
+      .toMatchSnapshot('new-workspace-stale-initial-settings.json')
+  } finally {
+    release.resolve()
+  }
+})
