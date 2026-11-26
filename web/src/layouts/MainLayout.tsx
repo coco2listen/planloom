@@ -24,6 +24,10 @@ const connectionStates = {
 
 const workspaceScopedDrafts = new Set(['goal-archive', 'route-deletion-write']);
 
+function healthUpdatedAt() {
+  return queryClient.getQueryState(healthQueryKey)?.dataUpdatedAt ?? 0;
+}
+
 export function MainLayout() {
   const { pathname, search } = useLocation();
   const router = useRouter();
@@ -62,7 +66,11 @@ export function MainLayout() {
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
   const admitted = Boolean(welcome.data?.completedAt);
   const [workspace, setWorkspace] = useState<{ pid: number; path: string; admitted: boolean; generation: number }>();
-  const [view, setView] = useState({ pathname, confirmed: false, previousHealthAt: health.dataUpdatedAt });
+  const [view, setView] = useState(() => ({ pathname, confirmed: false, previousHealthAt: healthUpdatedAt() }));
+  if (view.pathname !== pathname) {
+    // 提交新路由前重置核实状态，避免入口先渲染一遍再随状态更新重渲染。
+    setView({ pathname, confirmed: false, previousHealthAt: healthUpdatedAt() });
+  }
   const switchingWorkspace = Boolean(candidate && workspace && candidate !== workspace.path);
   const workspaceReady = Boolean(candidate && workspace?.pid === pid && workspace?.path === candidate);
   const preserveOutlet = Boolean(workspace && view.pathname === pathname && view.confirmed);
@@ -94,15 +102,11 @@ export function MainLayout() {
     setWorkspaceAdmission(workspace?.pid ?? initialPid.current, readOnly);
   }, [pid, readOnly, workspace?.pid]);
 
-  useLayoutEffect(() => {
-    if (view.pathname !== pathname) setView({ pathname, confirmed: false, previousHealthAt: health.dataUpdatedAt });
-  }, [health.dataUpdatedAt, pathname, view.pathname]);
-
   const confirmPath = useEffectEvent(() => health.refetch({ cancelRefetch: false }));
   useEffect(() => {
     if (!workspaceReady || view.pathname !== pathname || view.confirmed) return;
     // 首屏与重连已拿到新进程的健康回执，可以直接确认当前入口。
-    if (health.dataUpdatedAt > view.previousHealthAt) {
+    if (healthUpdatedAt() > view.previousHealthAt) {
       setView({ ...view, confirmed: true });
       return;
     }
@@ -113,7 +117,7 @@ export function MainLayout() {
       if (current && !result.isError && status?.status === 'UP' && status.pid === pid) setView({ ...view, confirmed: true });
     });
     return () => { current = false; };
-  }, [health.dataUpdatedAt, pathname, pid, view, workspaceReady]);
+  }, [pathname, pid, view, workspaceReady]);
 
   const shell = useAppShell(workspaceReady && admitted && !inWelcome);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;

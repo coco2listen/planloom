@@ -8,12 +8,19 @@ import { BusinessDatePicker } from '../../../components/common/BusinessDatePicke
 import { DaySidebar } from './DaySidebar';
 import './day.css';
 
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
+const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' });
+
 export function formatLocal(instant: string, zone: string) {
-  const parts = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(instant));
-  return parts.replace(' ', 'T');
+  let formatter = localFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    localFormatters.set(zone, formatter);
+  }
+  return formatter.format(new Date(instant)).replace(' ', 'T');
 }
 
 export function displayBusinessTime(instant: string, zone: string) {
@@ -62,7 +69,7 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
     if (next) void navigate({ to: review ? '/day/$date/review' : '/day/$date', params: { date: next } });
   }
   const [year, month, number] = date.split('-');
-  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+  const weekday = weekdayFormatter.format(new Date(date + 'T12:00:00Z'));
   return <header className="day-date">
     <div className="muted day-caption">{year} 年 {Number(month)} 月</div>
     <div className="day-row">
