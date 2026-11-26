@@ -242,7 +242,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
 
   let feedback;
   if (checking) {
-    feedback = <><LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+    feedback = <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
       <span className="sr-only">正在检查目录</span></>;
   } else if (directoryError) {
     feedback = <><UiStatusPill kind="error">{directoryError.label}</UiStatusPill>
@@ -381,7 +381,7 @@ function ClientRow({ client, status, outcomes, active, canInstall, install, show
       <FieldRow label={<h3>{name}</h3>} action={(action || active) && <Button type="button" variant="outline" size="sm"
         className="integration-install" disabled={!canInstall}
         aria-label={active ? undefined : action + ' ' + name + ' 集成'} onClick={install}>
-        {active && <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />}
+        {active && <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
         {active ? '安装中…' : action}
       </Button>}>
         <div className="integration-badges">

@@ -48,6 +48,8 @@
 .day-dialog-form { display: grid; gap: 12px; }
 .day-dialog-form label { display: grid; gap: 4px; }
 .day-dialog-form footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.day-dialog-form button[type=submit][aria-disabled=true] { cursor: default; opacity: .6; }
+.day-dialog-form .button-primary[type=submit][aria-disabled=true] { background: var(--color-primary); }
 .plan-item-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
@@ -429,6 +431,9 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-review-mark input:checked { border-color: var(--color-primary); background: var(--color-primary); }
 .day-review-mark input:checked::before { transform: translateX(14px); }
 .day-review-mark input:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .day-review-mark input::before { transition: none; }
+}
 .day-review-scope { display: grid; gap: 8px; min-width: 0; }
 .day-review-requirements {
   display: grid;

@@ -85,14 +85,16 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding
       <header className="schedule-heading">
         <div className="schedule-title-group">
           <h1>作息</h1>
-          {suspended ? <UiStatusPill kind="readonly">只读</UiStatusPill>
-            : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>
-            : phase === 'uncertain' || phase === 'retry' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
-            : phase === 'conflict' ? <UiStatusPill kind="conflict">有冲突</UiStatusPill>
-            : template.changes ? <UiStatusPill kind="dirty">{template.changes} 处未保存</UiStatusPill>
-            : template.cellDirty ? <UiStatusPill kind="dirty">格内有未应用改动</UiStatusPill>
-            : !data.configured ? <UiStatusPill kind="missing">未配置</UiStatusPill>
-            : <UiStatusPill kind="saved">已保存</UiStatusPill>}
+          <span role="status" className="inline-flex">
+            {suspended ? <UiStatusPill kind="readonly">只读</UiStatusPill>
+              : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>
+              : phase === 'uncertain' || phase === 'retry' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
+              : phase === 'conflict' ? <UiStatusPill kind="conflict">有冲突</UiStatusPill>
+              : template.changes ? <UiStatusPill kind="dirty">{template.changes} 处未保存</UiStatusPill>
+              : template.cellDirty ? <UiStatusPill kind="dirty">格内有未应用改动</UiStatusPill>
+              : !data.configured ? <UiStatusPill kind="missing">未配置</UiStatusPill>
+              : <UiStatusPill kind="saved">已保存</UiStatusPill>}
+          </span>
           {onboarding && <nav className="schedule-welcome-breadcrumb" aria-label="首次引导 › 作息">
             <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}} state={{ welcomeReturn: true }}>首次引导</Link>
             <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">作息</span>
