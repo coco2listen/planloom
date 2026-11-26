@@ -53,6 +53,7 @@ export function SettingsPage() {
   const wasDegraded = useRef(false);
   const requestedCategory = useRef<SettingsCategory | undefined>(undefined);
   const anchor = useRef<({ category: SettingsCategory } & ReturnType<typeof anchorPosition>) | undefined>(undefined);
+  const enteringAnchor = useRef<SettingsCategory | undefined>(undefined);
 
   function jumpTo(next: SettingsCategory, focus = false) {
     const section = document.getElementById(sectionId(next));
@@ -68,16 +69,23 @@ export function SettingsPage() {
     wasDegraded.current = degraded;
     const previous = requestedCategory.current;
     requestedCategory.current = category;
-    if (enteredDegraded) {
-      jumpTo('data');
-      void navigate({ search: { category: 'data' }, replace: true });
-    } else if (category !== previous) {
-      if (category) jumpTo(category);
-      else {
-        anchor.current = undefined;
-        window.scrollTo(0, 0);
-        setActive('business-day');
+    const target = enteredDegraded ? 'data' : category;
+    if (enteredDegraded) void navigate({ search: { category: 'data' }, replace: true });
+    if (enteredDegraded || category !== previous) {
+      if (target) {
+        enteringAnchor.current = target;
+        jumpTo(target);
+        // 浏览器后退会在区块挂载后恢复自己的滚动位置。
+        const frame = window.requestAnimationFrame(() => {
+          if (enteringAnchor.current !== target) return;
+          enteringAnchor.current = undefined;
+          jumpTo(target);
+        });
+        return () => window.cancelAnimationFrame(frame);
       }
+      anchor.current = undefined;
+      window.scrollTo(0, 0);
+      setActive('business-day');
     }
   }, [category, degraded, navigate]);
 
@@ -90,12 +98,13 @@ export function SettingsPage() {
         const section = document.getElementById(sectionId(pinned.category));
         if (section) {
           const position = anchorPosition(section);
-          // 读回、窗口尺寸变化和浏览器历史恢复滚动位置时，保留显式请求的区块。
+          // 区块读回与窗口尺寸变化都可能触发浏览器滚动锚定。
           if (position.sectionTop !== pinned.sectionTop || position.documentHeight !== pinned.documentHeight ||
-            position.viewportHeight !== pinned.viewportHeight || position.scrollY !== pinned.scrollY) {
+            position.viewportHeight !== pinned.viewportHeight || enteringAnchor.current === pinned.category) {
             jumpTo(pinned.category);
+            return;
           }
-          return;
+          if (position.scrollY === pinned.scrollY) return;
         }
         anchor.current = undefined;
       }
@@ -107,6 +116,7 @@ export function SettingsPage() {
     }
     function releaseAnchor() {
       anchor.current = undefined;
+      enteringAnchor.current = undefined;
     }
     const interactionEvents = ['pointerdown', 'wheel', 'keydown'];
     const resize = new ResizeObserver(update);
