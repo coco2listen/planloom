@@ -127,3 +127,4 @@
   color: var(--color-destructive);
   margin: 0;
 }
+.task-history-more button[aria-disabled="true"] { opacity: .55; cursor: default; }
