@@ -1,6 +1,57 @@
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
 
+test('换进程后目标属性保稿、更新干净字段并保持编辑焦点', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const created = await request.post(service.url + '/api/goals', {
+    headers: { ...mcp, 'Idempotency-Key': 'prepare-goal-restart' },
+    data: { name: '待编辑目标', description: '原说明' },
+  })
+  if (!created.ok()) throw new Error(await created.text())
+  const id = (await created.json()).data.goal.goal.goalId
+  const api = service.url + '/api/goals/' + id
+  await page.goto(service.url + '/goals/' + id)
+  await page.getByRole('button', { name: '目标属性', exact: true }).click()
+  const edit = page.getByRole('button', { name: '编辑目标属性', exact: true })
+  await edit.click()
+  const editor = page.getByRole('dialog', { name: '编辑目标属性', exact: true })
+  const name = editor.getByLabel('名称', { exact: true })
+  await name.fill('保留目标草稿')
+  await name.press('Shift+ArrowLeft')
+  await name.press('Shift+ArrowLeft')
+  const external = await request.patch(api, {
+    headers: { ...mcp, 'Idempotency-Key': 'update-goal-description' },
+    data: { baseVersion: 0, description: '另一端的新说明' },
+  })
+  if (!external.ok()) throw new Error(await external.text())
+
+  const initialPid = (await service.health()).pid
+  await service.stopProcess()
+  await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
+  const detailRead = page.waitForResponse(response => response.url() === api && response.ok())
+  await service.restartInitialized()
+  await detailRead
+  await editor.waitFor({ timeout: 2500 }).catch(() => undefined)
+  const resumed = await editor.isVisible() ? {
+    name: await name.inputValue(), description: await editor.getByLabel('说明', { exact: true }).inputValue(),
+    focus: await name.evaluate((input: HTMLInputElement) => ({ active: input === document.activeElement,
+      selection: [input.selectionStart, input.selectionEnd] })),
+  } : null
+  let sent = null
+  if (resumed) {
+    const patch = page.waitForRequest(outgoing => outgoing.url() === api && outgoing.method() === 'PATCH')
+    await editor.getByRole('button', { name: '保存', exact: true }).click()
+    sent = (await patch).postDataJSON()
+    await editor.waitFor({ state: 'hidden' })
+  }
+  const current = await request.get(api, { headers: { Authorization: 'Bearer ' + await service.mcpToken() } })
+  if (!current.ok()) throw new Error(await current.text())
+  const { name: savedName, description } = (await current.json()).data.goal
+  expect(JSON.stringify({ differentPid: (await service.health()).pid !== initialPid, resumed, sent, savedName, description }, null, 2) + '\n')
+    .toMatchSnapshot('goal-edit-reconnect.json')
+})
+
 test('阶段编辑在原面板保存并返回同一阶段', async ({ page, request, service }, info) => {
   await prepareWorkspace(page, service.url)
   const created = await request.post(service.url + '/api/goals', {
