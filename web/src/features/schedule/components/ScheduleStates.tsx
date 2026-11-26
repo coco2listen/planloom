@@ -23,15 +23,18 @@ export function ScheduleReadState({ pending, fetching, error, retry }: {
 export function useScheduleLeaveConfirmation(dirty: boolean) {
   return useBlocker({
     shouldBlockFn: ({ current, next }) => dirty && current.pathname !== next.pathname,
-    enableBeforeUnload: dirty,
+    enableBeforeUnload: false,
     disabled: !dirty,
     withResolver: true,
   });
 }
 
-export function ScheduleLeaveConfirmation({ blocker }: { blocker: ReturnType<typeof useScheduleLeaveConfirmation> }) {
+export function ScheduleLeaveConfirmation({ blocker, discard }: {
+  blocker: ReturnType<typeof useScheduleLeaveConfirmation>;
+  discard: () => void;
+}) {
   if (blocker.status !== 'blocked') return null;
-  return <DesignAlert title="有未保存的改动" action="放弃并离开" confirm={blocker.proceed}
+  return <DesignAlert title="有未保存的改动" action="放弃并离开" confirm={() => { discard(); blocker.proceed(); }}
     cancel="留下" onCancel={blocker.reset} danger>
     离开后，未保存的作息改动将丢失。
   </DesignAlert>;

@@ -1,6 +1,8 @@
 package com.planloom.schedule.controller;
 
 import com.planloom.audit.service.AuditService;
+import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.common.model.dto.VersionedActionDTO;
@@ -122,6 +124,8 @@ public class ScheduleController {
      * 保存基础模板及可选的整日星期覆盖，自保存时刻生效。
      *
      * @param key 请求头中的幂等键
+     * @param pid 编辑器确认规划空间时的进程，空值表示旧调用方没有进程条件
+     * @param version 编辑器已读取的模板版本，空值表示旧调用方没有版本条件
      * @param request 本次保存的作息模板
      * @return 包含新作息模板版本的成功响应
      * @throws com.planloom.common.exception.BusinessException 幂等请求冲突、时段重叠或标签不可用时
@@ -132,11 +136,38 @@ public class ScheduleController {
     @PutMapping("/schedule/template")
     public Result<ScheduleTemplateVersionVO> saveScheduleTemplate(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Pattern(regexp = "^(unconfigured|[0-9]{1,19})$") @RequestHeader(
+            value = "X-Planloom-Template-Version", required = false) String version,
+        @Nullable @Pattern(regexp = "^[0-9]{1,19}$") @RequestHeader(value = "X-Planloom-Service-Pid",
+            required = false) String pid,
         @Valid @RequestBody SaveScheduleTemplateDTO request) {
 
-        AuditService.Replay<ScheduleTemplateVersionVO> result = schedule.saveTemplate(key, request);
+        if (pid != null && !pid.equals(Long.toString(ProcessHandle.current().pid()))) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "服务进程已更换，请读回作息");
+        }
+        AuditService.Replay<ScheduleTemplateVersionVO> result = schedule.saveTemplate(key, version, request);
         response.setStatus(result.status());
         return Result.success(result.body());
+    }
+
+    /**
+     * 用原请求核实模板是否已保存。
+     *
+     * @param key 原幂等键
+     * @param request 原保存请求
+     * @return 原请求保存的版本，尚未保存时数据为空
+     * @throws com.planloom.common.exception.BusinessException 原幂等键用于其他请求时
+     */
+    @Operation(summary = "核实作息模板保存结果",
+        description = "Web-only read of a committed template save in the current planning space using the original key "
+            + "and body. This operation never saves a template. Data is null when the original key has not committed.")
+    @PostMapping("/schedule/template/result")
+    public Result<ScheduleTemplateVersionVO> readScheduleTemplateResult(
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody SaveScheduleTemplateDTO request) {
+
+        AuditService.Replay<ScheduleTemplateVersionVO> saved = schedule.readTemplateResult(key, request);
+        return Result.success(saved == null ? null : saved.body());
     }
 
     /**
